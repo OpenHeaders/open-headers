@@ -39,6 +39,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Chaque requête de cet onglet, en direct',
   'popup.home.inspect': 'Inspecter cet onglet',
   'popup.home.inspectUnavailable': 'Cette page ne peut pas être inspectée.',
+  'popup.home.inspectAsk.body':
+    'Avec le mode débogage actif, la fenêtre affiche aussi les corps de réponse et la console, et le navigateur ' +
+    'affiche ce bandeau sur tous les onglets.',
+  'popup.home.inspectAsk.turnOn': 'Activer et inspecter',
+  'popup.home.inspectAsk.without': 'Inspecter sans',
   'popup.home.inspectShort': 'Inspecter',
 
   // ── Footer ─────────────────────────────────────────────────────────

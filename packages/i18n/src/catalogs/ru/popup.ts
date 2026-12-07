@@ -68,6 +68,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Каждый запрос этой вкладки, в реальном времени',
   'popup.home.inspect': 'Изучить эту вкладку',
   'popup.home.inspectUnavailable': 'Эту страницу нельзя изучить.',
+  'popup.home.inspectAsk.body':
+    'При включённом режиме отладки окно показывает также тела ответов и консоль, а браузер показывает этот баннер ' +
+    'на каждой вкладке.',
+  'popup.home.inspectAsk.turnOn': 'Включить и изучить',
+  'popup.home.inspectAsk.without': 'Изучить без него',
   'popup.home.inspectShort': 'Изучить',
 
   // ── Footer ─────────────────────────────────────────────────────────

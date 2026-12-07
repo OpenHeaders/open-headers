@@ -51,6 +51,9 @@ export const popup = {
   'popup.home.devtoolsFact': '此标签页的每个请求，实时显示',
   'popup.home.inspect': '检查此标签页',
   'popup.home.inspectUnavailable': '此页面无法检查。',
+  'popup.home.inspectAsk.body': '调试模式开启时，窗口还会显示响应体和控制台，浏览器会在每个标签页上显示此横幅。',
+  'popup.home.inspectAsk.turnOn': '开启并检查',
+  'popup.home.inspectAsk.without': '不开启直接检查',
   'popup.home.inspectShort': '检查',
 
   // ── Footer ─────────────────────────────────────────────────────────

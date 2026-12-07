@@ -41,6 +41,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Every request of this tab, live',
   'popup.home.inspect': 'Inspect this tab',
   'popup.home.inspectUnavailable': 'This page cannot be inspected.',
+  'popup.home.inspectAsk.body':
+    'With Debug mode on, the window also shows response bodies and the Console, and the browser shows this banner ' +
+    'on every tab.',
+  'popup.home.inspectAsk.turnOn': 'Turn on and inspect',
+  'popup.home.inspectAsk.without': 'Inspect without it',
   'popup.home.inspectShort': 'Inspect',
 
   // ── Footer ─────────────────────────────────────────────────────────

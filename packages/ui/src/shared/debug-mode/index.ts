@@ -1,5 +1,5 @@
 export { DebuggingBarGlyph, DebuggingBarNote } from './DebuggingBarGlyph';
-export type { DebugModeAskProps } from './DebugModeAsk';
+export type { DebugModeAskAct, DebugModeAskProps } from './DebugModeAsk';
 export { DebugModeAsk } from './DebugModeAsk';
 export { DebugModeDormantNotice } from './DebugModeDormantNotice';
 export type { DebugModePillProps } from './DebugModePill';

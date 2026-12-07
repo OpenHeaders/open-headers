@@ -71,6 +71,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Fiecare cerere a acestei file, în timp real',
   'popup.home.inspect': 'Inspectați această filă',
   'popup.home.inspectUnavailable': 'Această pagină nu poate fi inspectată.',
+  'popup.home.inspectAsk.body':
+    'Cu modul Depanare activ, fereastra afișează și corpurile răspunsurilor și consola, iar browserul afișează ' +
+    'acest banner pe fiecare filă.',
+  'popup.home.inspectAsk.turnOn': 'Activați și inspectați',
+  'popup.home.inspectAsk.without': 'Inspectați fără el',
   'popup.home.inspectShort': 'Inspectați',
 
   // ── Footer ─────────────────────────────────────────────────────────

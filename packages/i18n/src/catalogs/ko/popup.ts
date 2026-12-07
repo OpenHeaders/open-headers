@@ -55,6 +55,10 @@ export const popup = {
   'popup.home.devtoolsFact': '이 탭의 모든 요청을 실시간으로',
   'popup.home.inspect': '이 탭 검사',
   'popup.home.inspectUnavailable': '이 페이지는 검사할 수 없습니다.',
+  'popup.home.inspectAsk.body':
+    '디버그 모드가 켜져 있으면 창에 응답 본문과 콘솔도 표시되고, 브라우저가 모든 탭에 이 배너를 표시합니다.',
+  'popup.home.inspectAsk.turnOn': '켜고 검사',
+  'popup.home.inspectAsk.without': '켜지 않고 검사',
   'popup.home.inspectShort': '검사',
 
   // ── Footer ─────────────────────────────────────────────────────────

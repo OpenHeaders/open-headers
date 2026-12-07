@@ -6,6 +6,11 @@
  * a second press, leaves everything as it was. The card's tick stops the
  * question — only together with the word — and from then on a press turns
  * Debug mode on at once. Turning it off is never asked.
+ *
+ * A press that goes on to an act of its own hands it to the card: the
+ * card says that act, runs it after the word, and offers it without Debug
+ * mode as a third way out. Where nothing is asked such a press runs its
+ * act alone — it never turns Debug mode on unasked.
  */
 
 import '../helpers/resize-observer';
@@ -83,6 +88,12 @@ describe('a press that turns Debug mode on', () => {
     expect(within(asked).getByTestId('debugging-bar-glyph').textContent).toContain(
       '“Open Headers” started debugging this browser',
     );
+    expect(within(asked).queryAllByTestId('debugging-bar-glyph-row')).toHaveLength(0);
+    expect(
+      within(asked)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Turn on']);
     expect(get('inspection.cdpEnabled')).toBe(false);
   });
 
@@ -172,5 +183,132 @@ describe('a press that turns Debug mode on', () => {
     // Not kept waiting for the next time it is off.
     act(() => set('inspection.cdpEnabled', false));
     expect(askCardShown()).toBe(false);
+  });
+});
+
+describe('a press that goes on to an act of its own', () => {
+  /** Debug mode, as each run of the act found it. */
+  const ran: boolean[] = [];
+
+  const ActHarness: React.FC = () => {
+    const turnOn = useDebugModeTurnOn();
+    const run = (): void => {
+      ran.push(get('inspection.cdpEnabled'));
+    };
+    return (
+      <DebugModeAsk
+        ask={turnOn}
+        act={{
+          title: 'Open the list',
+          drawing: <i data-testid="act-drawing" />,
+          body: 'With Debug mode on the list says more.',
+          withDebugMode: 'Turn on and open',
+          withoutDebugMode: 'Open without it',
+          run,
+        }}
+      >
+        <button type="button" data-asks={turnOn.asks} onClick={turnOn.asking || turnOn.asks ? turnOn.request : run}>
+          press
+        </button>
+      </DebugModeAsk>
+    );
+  };
+
+  const asks = (): string | null => screen.getByRole('button', { name: 'press' }).getAttribute('data-asks');
+
+  beforeEach(() => {
+    ran.length = 0;
+  });
+
+  it('says the act in the card — its name, its drawing, its sentence, its three ways out', async () => {
+    render(<ActHarness />);
+    press();
+
+    const asked = await card();
+    expect(asked.textContent).toContain('Open the list');
+    expect(asked.textContent).toContain('With Debug mode on the list says more.');
+    expect(within(asked).getByTestId('act-drawing')).toBeTruthy();
+    expect(within(asked).queryByTestId('debugging-bar-glyph')).toBeNull();
+    expect(asked.textContent).not.toContain('Turn on Debug mode?');
+    expect(
+      within(asked)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Open without it', 'Cancel', 'Turn on and open']);
+    expect(within(asked).getByRole('checkbox', { name: "Don't show again" })).toBeTruthy();
+    expect(ran).toEqual([]);
+  });
+
+  it('at the word turns Debug mode on first, then runs the act, and goes on asking', async () => {
+    render(<ActHarness />);
+    press();
+    fireEvent.click(within(await card()).getByRole('button', { name: 'Turn on and open' }));
+
+    expect(ran).toEqual([true]);
+    expect(get('inspection.cdpAskBeforeEnable')).toBe(true);
+    await cardGone();
+  });
+
+  it('by the third way runs the act alone: Debug mode left off, the tick not kept', async () => {
+    render(<ActHarness />);
+    press();
+    const asked = await card();
+    fireEvent.click(within(asked).getByRole('checkbox', { name: "Don't show again" }));
+    fireEvent.click(within(asked).getByRole('button', { name: 'Open without it' }));
+
+    expect(ran).toEqual([false]);
+    expect(get('inspection.cdpEnabled')).toBe(false);
+    expect(get('inspection.cdpAskBeforeEnable')).toBe(true);
+    await cardGone();
+  });
+
+  it('runs nothing on Cancel', async () => {
+    render(<ActHarness />);
+    press();
+    fireEvent.click(within(await card()).getByRole('button', { name: 'Cancel' }));
+
+    await cardGone();
+    expect(ran).toEqual([]);
+    expect(get('inspection.cdpEnabled')).toBe(false);
+  });
+
+  it('once the tick has gone with the word, a press runs the act alone and never turns Debug mode on', async () => {
+    render(<ActHarness />);
+    press();
+    const asked = await card();
+    fireEvent.click(within(asked).getByRole('checkbox', { name: "Don't show again" }));
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on and open' }));
+    expect(get('inspection.cdpAskBeforeEnable')).toBe(false);
+    await cardGone();
+
+    act(() => set('inspection.cdpEnabled', false));
+    press();
+
+    expect(ran).toEqual([true, false]);
+    expect(get('inspection.cdpEnabled')).toBe(false);
+    expect(askCardShown()).toBe(false);
+  });
+
+  it('with Debug mode on, a press runs the act alone', () => {
+    set('inspection.cdpEnabled', true);
+    render(<ActHarness />);
+    press();
+
+    expect(ran).toEqual([true]);
+    expect(askCardShown()).toBe(false);
+  });
+
+  it('asks only while Debug mode is off and the question is on', () => {
+    render(<ActHarness />);
+    expect(asks()).toBe('true');
+
+    act(() => set('inspection.cdpEnabled', true));
+    expect(asks()).toBe('false');
+
+    act(() => {
+      set('inspection.cdpEnabled', false);
+      set('inspection.cdpAskBeforeEnable', false);
+    });
+    expect(asks()).toBe('false');
   });
 });

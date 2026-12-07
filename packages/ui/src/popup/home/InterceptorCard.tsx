@@ -1,11 +1,10 @@
 import { BugOutlined } from '@ant-design/icons';
 import { getCapability } from '@openheaders/core/capabilities';
-import { hostNavigation } from '@openheaders/core/navigation';
 import type { ExtensionRuleType } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { RequestRulesIcon } from '@openheaders/ui/shared/icons';
-import { Button, Tooltip } from 'antd';
+import { Button } from 'antd';
 import type React from 'react';
 import { useCallback, useState } from 'react';
 import { AddRulePalette } from '../components/AddRulePalette';
@@ -15,6 +14,7 @@ import { usePopupKeyActions } from '../shortcuts/KeyboardNavContext';
 import CompanionRow from './CompanionRow';
 import CreateButton from './CreateButton';
 import { countApplying, isRulePage } from './home-counts';
+import InspectButton from './InspectButton';
 import PillarCard, { type PillarLayout } from './PillarCard';
 import RulesActiveSwitch from './RulesActiveSwitch';
 import { useOpenIntent } from './useOpenIntent';
@@ -23,8 +23,9 @@ import { useTabRules } from './useTabRules';
 /**
  * Browser Interceptor: what applies on this tab, whether rules run, and the
  * way to its panel. Where the host can open the panel in a window of its
- * own, "Inspect this tab" does that and the row's own press shows how to
- * reach the panel inside DevTools; elsewhere the button shows those steps.
+ * own, "Inspect this tab" does that ({@link InspectButton}) and the row's
+ * own press shows how to reach the panel inside DevTools; elsewhere the
+ * button shows those steps.
  */
 const InterceptorCard: React.FC<{ layout: PillarLayout }> = ({ layout }) => {
   const t = useT();
@@ -43,14 +44,6 @@ const InterceptorCard: React.FC<{ layout: PillarLayout }> = ({ layout }) => {
     [openIntent],
   );
   const showSteps = useCallback(() => setStepsOpen(true), []);
-  // The tab is read at the press: the window opens on the tab the person is on then.
-  const inspect = useCallback(() => {
-    if (!openWindow) return;
-    void hostNavigation
-      .getActiveTab()
-      .then((active) => (active ? openWindow(active.id) : undefined))
-      .catch(() => {});
-  }, [openWindow]);
   usePopupKeyActions({ onOpenInterceptor: open, onAddRule: newRule ? togglePalette : undefined });
 
   let fact: string | null = null;
@@ -92,13 +85,12 @@ const InterceptorCard: React.FC<{ layout: PillarLayout }> = ({ layout }) => {
         onOpen={openWindow ? showSteps : undefined}
       >
         {openWindow ? (
-          <Tooltip title={cannotInspect ? t('popup.home.inspectUnavailable') : undefined}>
-            <span className="oh-home-inspect-hold">
-              <Button size="small" className="oh-home-inspect" disabled={cannotInspect} onClick={inspect}>
-                {inspectLabel}
-              </Button>
-            </span>
-          </Tooltip>
+          <InspectButton
+            label={inspectLabel}
+            unavailable={cannotInspect}
+            openWindow={openWindow}
+            placement={worded ? 'right' : 'bottom'}
+          />
         ) : (
           <Button size="small" className="oh-home-inspect" onClick={showSteps}>
             {inspectLabel}

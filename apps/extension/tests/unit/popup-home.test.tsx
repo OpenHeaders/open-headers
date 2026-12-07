@@ -10,10 +10,13 @@
  *     it is drawn on, and a side action does not also open its area;
  *   - the Active switch writes the setting the header's switch wrote;
  *   - the keys: W, 1, 2, A and Shift+P, quiet while a field has the focus;
- *   - the side panel draws rows, the popup cards.
+ *   - the side panel draws rows, the popup cards;
+ *   - where the host opens the panel in a window, Inspect asks first while
+ *     Debug mode is off, and never turns it on unasked.
  */
 
 import '../helpers/resize-observer';
+import '@openheaders/ui/workbench/settings/schema/inspection';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -28,11 +31,13 @@ import {
   configureSettingsStorage,
   initSettingsStore,
   get as storeGet,
+  set as storeSet,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { askCardShown, findAskCard } from '../helpers/debug-mode-ask';
 
 interface TabRule {
   id: string;
@@ -402,20 +407,127 @@ describe('what a press of the home sends', () => {
       openWindow.mockReset();
       openWindow.mockResolvedValue({ ok: true });
       registerCapability('inspectorWindow', openWindow);
+      // Debug mode's settings are read under the browser's debugging capability.
+      registerCapability('cdpInspection', () => true);
       installActiveTab(7);
     });
 
     afterEach(() => {
       unregisterCapability('inspectorWindow');
+      unregisterCapability('cdpInspection');
     });
 
-    it('Inspect this tab opens the window on the tab the person is on, and no card', async () => {
+    const wayOut = async (name: string): Promise<HTMLElement> =>
+      within(await findAskCard()).getByRole('button', { name });
+    const tick = async (): Promise<void> => {
+      fireEvent.click(within(await findAskCard()).getByRole('checkbox', { name: "Don't show again" }));
+    };
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it('with Debug mode on, Inspect this tab opens the window on the tab the person is on, and asks nothing', async () => {
+      storeSet('inspection.cdpEnabled', true);
       press(drawHome(), '.oh-home-inspect');
 
       await waitFor(() => expect(openWindow).toHaveBeenCalledWith(7));
       expect(openWindow).toHaveBeenCalledTimes(1);
+      expect(askCardShown()).toBe(false);
       expect(screen.queryByText('Debug Network')).toBeNull();
       expect(mockOpenWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('with Debug mode off the press asks first: the window drawn by the banner, and no window opened', async () => {
+      press(drawHome(), '.oh-home-inspect');
+
+      const card = await findAskCard();
+      expect(card.textContent).toContain('Inspect this tab');
+      expect(card.textContent).toContain(
+        'With Debug mode on, the window also shows response bodies and the Console, ' +
+          'and the browser shows this banner on every tab.',
+      );
+      expect(card.textContent).not.toContain('Turn on Debug mode?');
+      const drawing = within(card).getByTestId('debugging-bar-glyph');
+      expect(drawing.textContent).toContain('“Open Headers” started debugging this browser');
+      expect(within(drawing).getAllByTestId('debugging-bar-glyph-row')).toHaveLength(3);
+      await settle();
+      expect(openWindow).not.toHaveBeenCalled();
+      expect(storeGet('inspection.cdpEnabled')).toBe(false);
+      expect(screen.queryByText('Debug Network')).toBeNull();
+    });
+
+    it('Turn on and inspect turns Debug mode on, then opens the window on the tab', async () => {
+      const debugModeAtTheOpen: boolean[] = [];
+      openWindow.mockImplementation(() => {
+        debugModeAtTheOpen.push(storeGet('inspection.cdpEnabled'));
+        return Promise.resolve({ ok: true });
+      });
+      press(drawHome(), '.oh-home-inspect');
+      fireEvent.click(await wayOut('Turn on and inspect'));
+
+      await waitFor(() => expect(openWindow).toHaveBeenCalledWith(7));
+      expect(openWindow).toHaveBeenCalledTimes(1);
+      expect(debugModeAtTheOpen).toEqual([true]);
+      expect(storeGet('inspection.cdpAskBeforeEnable')).toBe(true);
+      await waitFor(() => expect(askCardShown()).toBe(false));
+    });
+
+    it('Inspect without it opens the window and leaves Debug mode off, and its tick is not kept', async () => {
+      press(drawHome(), '.oh-home-inspect');
+      await tick();
+      fireEvent.click(await wayOut('Inspect without it'));
+
+      await waitFor(() => expect(openWindow).toHaveBeenCalledWith(7));
+      expect(openWindow).toHaveBeenCalledTimes(1);
+      expect(storeGet('inspection.cdpEnabled')).toBe(false);
+      expect(storeGet('inspection.cdpAskBeforeEnable')).toBe(true);
+      await waitFor(() => expect(askCardShown()).toBe(false));
+    });
+
+    it('Cancel opens nothing and leaves Debug mode off', async () => {
+      press(drawHome(), '.oh-home-inspect');
+      fireEvent.click(await wayOut('Cancel'));
+
+      await waitFor(() => expect(askCardShown()).toBe(false));
+      await settle();
+      expect(openWindow).not.toHaveBeenCalled();
+      expect(storeGet('inspection.cdpEnabled')).toBe(false);
+    });
+
+    it('a second press takes the card back and opens nothing', async () => {
+      const container = drawHome();
+      press(container, '.oh-home-inspect');
+      await findAskCard();
+      press(container, '.oh-home-inspect');
+
+      await waitFor(() => expect(askCardShown()).toBe(false));
+      await settle();
+      expect(openWindow).not.toHaveBeenCalled();
+    });
+
+    it('the tick with Turn on and inspect stops the question', async () => {
+      press(drawHome(), '.oh-home-inspect');
+      await tick();
+      fireEvent.click(await wayOut('Turn on and inspect'));
+
+      await waitFor(() => expect(openWindow).toHaveBeenCalledTimes(1));
+      expect(storeGet('inspection.cdpEnabled')).toBe(true);
+      expect(storeGet('inspection.cdpAskBeforeEnable')).toBe(false);
+    });
+
+    it('where the question is stopped, the press opens the window and leaves Debug mode off', async () => {
+      storeSet('inspection.cdpAskBeforeEnable', false);
+      press(drawHome(), '.oh-home-inspect');
+
+      await waitFor(() => expect(openWindow).toHaveBeenCalledWith(7));
+      expect(askCardShown()).toBe(false);
+      expect(storeGet('inspection.cdpEnabled')).toBe(false);
+    });
+
+    it('asks from the side panel’s Inspect too', async () => {
+      press(drawHome('sidepanel'), '.oh-home-inspect');
+
+      expect((await findAskCard()).textContent).toContain('Turn on and inspect');
+      await settle();
+      expect(openWindow).not.toHaveBeenCalled();
     });
 
     it('the row’s own press opens the card that says how to reach the panel, and no window', async () => {
@@ -435,6 +547,7 @@ describe('what a press of the home sends', () => {
       expect(await screen.findByText('This page cannot be inspected.')).toBeTruthy();
       fireEvent.click(button);
       expect(openWindow).not.toHaveBeenCalled();
+      expect(askCardShown()).toBe(false);
     });
 
     it('on a page that can be inspected the button says nothing more', async () => {
@@ -455,6 +568,7 @@ describe('what a press of the home sends', () => {
 
     it('with no tab to read, a press opens nothing', async () => {
       installActiveTab(null);
+      storeSet('inspection.cdpEnabled', true);
       press(drawHome(), '.oh-home-inspect');
 
       await new Promise((resolve) => setTimeout(resolve, 0));

@@ -51,6 +51,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Cada solicitud de esta pestaña, en vivo',
   'popup.home.inspect': 'Inspeccionar esta pestaña',
   'popup.home.inspectUnavailable': 'Esta página no se puede inspeccionar.',
+  'popup.home.inspectAsk.body':
+    'Con el modo de depuración activo, la ventana también muestra los cuerpos de respuesta y la consola, y el ' +
+    'navegador muestra este aviso en todas las pestañas.',
+  'popup.home.inspectAsk.turnOn': 'Activar e inspeccionar',
+  'popup.home.inspectAsk.without': 'Inspeccionar sin él',
   'popup.home.inspectShort': 'Inspeccionar',
 
   // ── Footer ─────────────────────────────────────────────────────────

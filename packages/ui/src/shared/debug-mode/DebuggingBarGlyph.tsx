@@ -11,6 +11,7 @@ import { theme } from 'antd';
 import type React from 'react';
 
 const PAGE_LINE_WIDTHS = ['58%', '80%', '44%'] as const;
+const INSPECTOR_ROWS = ['GET  /api/user  200', 'POST /api/cart  200', 'GET  /logo.svg  200'] as const;
 
 /** The banner alone, lit. */
 const DebuggingBar: React.FC<{ style?: React.CSSProperties }> = ({ style }) => {
@@ -47,23 +48,22 @@ const DebuggingBar: React.FC<{ style?: React.CSSProperties }> = ({ style }) => {
   );
 };
 
-/**
- * The banner where the browser draws it: a small browser window in the
- * line style of the popup's "open DevTools" drawings, the banner lit
- * under its title.
- */
-export const DebuggingBarGlyph: React.FC = () => {
+/** A small window in the line style of the popup's "open DevTools" drawings. */
+const WindowFrame: React.FC<{ title: string; style?: React.CSSProperties; children: React.ReactNode }> = ({
+  title,
+  style,
+  children,
+}) => {
   const { token } = theme.useToken();
   return (
     <div
-      aria-hidden
-      data-testid="debugging-bar-glyph"
       style={{
         border: `1px solid ${token.colorBorder}`,
         borderRadius: 6,
         overflow: 'hidden',
         background: token.colorBgContainer,
         textAlign: 'left',
+        ...style,
       }}
     >
       <div
@@ -85,17 +85,69 @@ export const DebuggingBarGlyph: React.FC = () => {
             <i key={dot} style={{ width: 5, height: 5, borderRadius: '50%', background: token.colorTextTertiary }} />
           ))}
         </span>
-        example.com
+        {title}
       </div>
-      <DebuggingBar style={{ margin: 3 }} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: '7px 9px 9px' }}>
-        {PAGE_LINE_WIDTHS.map((width) => (
-          <i
-            key={width}
-            style={{ display: 'block', height: 4, width, borderRadius: 2, background: token.colorFillSecondary }}
-          />
-        ))}
-      </div>
+      {children}
+    </div>
+  );
+};
+
+/**
+ * The banner where the browser draws it: a small browser window, the
+ * banner lit under its title. With `inspector`, the window "Inspect this
+ * tab" opens stands over the page's corner, its requests listed.
+ */
+export const DebuggingBarGlyph: React.FC<{ inspector?: boolean }> = ({ inspector }) => {
+  const { token } = theme.useToken();
+  return (
+    <div
+      aria-hidden
+      data-testid="debugging-bar-glyph"
+      style={inspector ? { position: 'relative', margin: '0 6px 8px 0' } : undefined}
+    >
+      <WindowFrame title="example.com">
+        <DebuggingBar style={{ margin: 3 }} />
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 5,
+            // The page keeps room under its lines for the window that stands over it.
+            padding: inspector ? '7px 9px 30px' : '7px 9px 9px',
+          }}
+        >
+          {PAGE_LINE_WIDTHS.map((width) => (
+            <i
+              key={width}
+              style={{ display: 'block', height: 4, width, borderRadius: 2, background: token.colorFillSecondary }}
+            />
+          ))}
+        </div>
+      </WindowFrame>
+      {inspector && (
+        <WindowFrame
+          title="Open Headers"
+          style={{ position: 'absolute', right: -6, bottom: -8, width: 128, boxShadow: token.boxShadowTertiary }}
+        >
+          {INSPECTOR_ROWS.map((row, index) => (
+            <div
+              key={row}
+              data-testid="debugging-bar-glyph-row"
+              style={{
+                padding: '1px 6px',
+                whiteSpace: 'pre',
+                fontFamily: token.fontFamilyCode,
+                fontSize: 8,
+                lineHeight: 1.55,
+                color: index === 1 ? token.colorPrimary : token.colorTextSecondary,
+                background: index === 1 ? token.colorPrimaryBg : undefined,
+              }}
+            >
+              {row}
+            </div>
+          ))}
+        </WindowFrame>
+      )}
     </div>
   );
 };

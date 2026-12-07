@@ -52,6 +52,11 @@ export const popup = {
   'popup.home.devtoolsFact': 'Jede Anfrage dieses Tabs, live',
   'popup.home.inspect': 'Diesen Tab untersuchen',
   'popup.home.inspectUnavailable': 'Diese Seite kann nicht untersucht werden.',
+  'popup.home.inspectAsk.body':
+    'Mit eingeschaltetem Debug-Modus zeigt das Fenster auch Antwort-Bodys und die Konsole, und der Browser zeigt ' +
+    'dieses Banner in jedem Tab an.',
+  'popup.home.inspectAsk.turnOn': 'Einschalten und untersuchen',
+  'popup.home.inspectAsk.without': 'Ohne Debug-Modus untersuchen',
   'popup.home.inspectShort': 'Untersuchen',
 
   // ── Footer ─────────────────────────────────────────────────────────

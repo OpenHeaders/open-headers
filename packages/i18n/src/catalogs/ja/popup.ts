@@ -53,6 +53,10 @@ export const popup = {
   'popup.home.devtoolsFact': 'このタブのすべてのリクエストをライブで表示',
   'popup.home.inspect': 'このタブを検査',
   'popup.home.inspectUnavailable': 'このページは検査できません。',
+  'popup.home.inspectAsk.body':
+    'デバッグモードがオンの場合、ウィンドウにはレスポンスボディとコンソールも表示され、ブラウザーはこのバナーをすべてのタブに表示します。',
+  'popup.home.inspectAsk.turnOn': 'オンにして検査',
+  'popup.home.inspectAsk.without': 'オフのまま検査',
   'popup.home.inspectShort': '検査',
 
   // ── Footer ─────────────────────────────────────────────────────────

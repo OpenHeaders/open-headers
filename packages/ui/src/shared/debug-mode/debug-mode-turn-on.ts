@@ -9,12 +9,17 @@
  * off, and from then on a press turns Debug mode on at once.
  *
  * Turning Debug mode off is never asked.
+ *
+ * A press that goes on to something of its own reads `asks`: where nothing
+ * is asked it does that act alone and leaves Debug mode as it stands.
  */
 
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useState } from 'react';
 
 export interface DebugModeTurnOn {
+  /** Debug mode is off, and a press that wants it on is asked first. */
+  asks: boolean;
   /** The card is open, waiting for the word. */
   asking: boolean;
   /** A press that wants Debug mode on. A second press takes the ask back. */
@@ -50,5 +55,5 @@ export function useDebugModeTurnOn(): DebugModeTurnOn {
 
   const cancel = useCallback(() => setAsking(false), []);
 
-  return { asking, request, confirm, cancel };
+  return { asks: !enabled && askFirst, asking, request, confirm, cancel };
 }
