@@ -1765,24 +1765,35 @@ describe('a list of names of an open row', () => {
     return asked;
   }
 
-  const listOf = (outlineKey: string) => within(rowOf(outlineKey)).queryByTestId('spec-visual-list');
-  const itemsOf = (outlineKey: string, testId: string): HTMLElement[] => {
-    const list = listOf(outlineKey);
-    return list === null ? [] : within(list).queryAllByTestId(testId);
+  /** The heading of the card's section a list stands in. */
+  const headingOver = (list: HTMLElement) =>
+    list.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent ?? null;
+  /** The lists an open row draws; under one heading of its card where one is said. */
+  const listsOf = (outlineKey: string, heading?: string): HTMLElement[] =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-visual-list')
+      .filter((list) => heading === undefined || headingOver(list) === heading);
+  const listOf = (outlineKey: string, heading?: string): HTMLElement | null => {
+    const lists = listsOf(outlineKey, heading);
+    if (lists.length > 1) throw new Error(`the row ${outlineKey} draws ${lists.length} lists there`);
+    return lists[0] ?? null;
   };
+  const itemsOf = (outlineKey: string, testId: string, heading?: string): HTMLElement[] =>
+    listsOf(outlineKey, heading).flatMap((list) => within(list).queryAllByTestId(testId));
   /** The parts a list draws a tick for: the reference each goes by, the name it reads, whether it is marked. */
-  const parts = (outlineKey: string) =>
-    itemsOf(outlineKey, 'spec-visual-list-part').map((item) => [
+  const parts = (outlineKey: string, heading?: string) =>
+    itemsOf(outlineKey, 'spec-visual-list-part', heading).map((item) => [
       item.getAttribute('data-value'),
       item.textContent,
       within(item).getByRole<HTMLInputElement>('checkbox').checked,
     ]);
-  const strays = (outlineKey: string) =>
-    itemsOf(outlineKey, 'spec-visual-list-stray').map((item) => [
+  const strays = (outlineKey: string, heading?: string) =>
+    itemsOf(outlineKey, 'spec-visual-list-stray', heading).map((item) => [
       item.textContent,
       within(item).getByRole<HTMLInputElement>('checkbox').checked,
       item.getAttribute('data-ruled-out'),
     ]);
+  /** The tick of a reference, in whichever of the row's lists holds it. */
   function tick(outlineKey: string, written: string): HTMLInputElement {
     const item = [
       ...itemsOf(outlineKey, 'spec-visual-list-part'),
@@ -1828,7 +1839,7 @@ describe('a list of names of an open row', () => {
     ]);
     expect(within(rowOf(COMMANDS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
     sayCaret('operations', RECEIVE);
-    expect(parts(RECEIVE)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(parts(RECEIVE, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
     expect(within(rowOf(RECEIVE)).getByTestId('spec-card-note').textContent).toBe(
       'No message is listed, so every message of the channel applies.',
     );
@@ -1836,14 +1847,12 @@ describe('a list of names of an open row', () => {
 
   it('stands for an operation’s messages under a heading of its own, before the messages it lists', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
-    expect(headings(SEND)).toEqual(['Messages', 'createNote', 'Reply']);
-    expect(parts(SEND)).toEqual([
+    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Reply']);
+    expect(parts(SEND, 'Messages')).toEqual([
       [CREATE, 'createNote', true],
       [PING, 'ping', false],
     ]);
-    expect(listOf(SEND)?.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent).toBe(
-      'Messages',
-    );
+    expect(listsOf(SEND).map(headingOver)).toEqual(['Operation Traits', 'Messages', 'Reply']);
     expect(within(rowOf(SEND)).queryByTestId('spec-card-note')).toBeNull();
   });
 
@@ -1865,7 +1874,7 @@ describe('a list of names of an open row', () => {
       [{ path: MESSAGES, written: CREATE, listed: false }],
       [{ path: MESSAGES, written: PING, listed: true }],
     ]);
-    expect(parts(SEND).map(([, , marked]) => marked)).toEqual([true, false]);
+    expect(parts(SEND, 'Messages').map(([, , marked]) => marked)).toEqual([true, false]);
   });
 
   it('reads the text the tab then says: the marks, and the note once the list is gone', () => {
@@ -1899,7 +1908,7 @@ describe('a list of names of an open row', () => {
 
   it('draws what the list holds that is none of its parts as the text writes it, marked, after them; its tick takes it out', () => {
     const asked = renderOpen(MOVED, 'operations', SEND);
-    expect(parts(SEND)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(parts(SEND, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
     expect(strays(SEND)).toEqual([[CREATE, true, 'true']]);
     const stray = tick(SEND, CREATE);
     expect(stray.getAttribute('aria-label')).toBe(CREATE);
@@ -1914,7 +1923,7 @@ describe('a list of names of an open row', () => {
     expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
     act(() => sayOutline(MOVED.replace(`    messages:\n      - $ref: '${CREATE}'\n`, '')));
     expect(strays(SEND)).toEqual([]);
-    expect(parts(SEND)).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
+    expect(parts(SEND, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
   });
 
   it('draws in the warning colour what its format rules out, and not what it may hold: a reusable channel’s servers', () => {
@@ -2001,6 +2010,181 @@ describe('a list of names of an open row', () => {
     expect(listOf(SEND)).toBeNull();
     expect(headings(SEND)).toEqual(['createNote', 'Reply']);
     expect(rowOf(SEND).querySelector('input')).toBeNull();
+  });
+});
+
+describe('a reply’s messages and a part’s traits of an open row', () => {
+  const SEND = 'asyncOperation:sendCreateNote';
+  const RECEIVE = 'asyncOperation:onNoteEvent';
+  const NOTE_EVENT = 'message:NoteEvent';
+  const CREATED = '#/channels/noteReplies/messages/noteCreated';
+  const DELIVERED = '#/components/operationTraits/delivered';
+  const REPLY_CHANNEL = "      channel:\n        $ref: '#/channels/noteReplies'\n";
+  const REPLY_LISTED = `      messages:\n        - $ref: '${CREATED}'\n`;
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  /** The section of an open row's card that stands under a heading. */
+  function sectionOf(outlineKey: string, heading: string): HTMLElement {
+    const section = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-heading')
+      .find((el) => el.textContent === heading)
+      ?.closest('section');
+    if (!(section instanceof HTMLElement)) throw new Error(`the row ${outlineKey} draws no ${heading}`);
+    return section;
+  }
+  const headings = (outlineKey: string) =>
+    within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-heading')
+      .map((heading) => heading.textContent);
+  const listIn = (outlineKey: string, heading: string) =>
+    within(sectionOf(outlineKey, heading)).queryByTestId('spec-visual-list');
+  /** What a section's list draws: each part's reference, name and mark, then each stray's text and whether it is ruled out. */
+  const drawn = (outlineKey: string, heading: string) => {
+    const section = within(sectionOf(outlineKey, heading));
+    return [
+      ...section
+        .queryAllByTestId('spec-visual-list-part')
+        .map((item) => [
+          item.getAttribute('data-value'),
+          item.textContent,
+          within(item).getByRole<HTMLInputElement>('checkbox').checked,
+        ]),
+      ...section
+        .queryAllByTestId('spec-visual-list-stray')
+        .map((item) => [item.textContent, item.getAttribute('data-ruled-out')]),
+    ];
+  };
+  const tickIn = (outlineKey: string, heading: string, written: string): HTMLInputElement => {
+    const item = sectionOf(outlineKey, heading).querySelector(`[data-value="${written}"]`);
+    if (!(item instanceof HTMLElement)) throw new Error(`${heading} of ${outlineKey} draws no tick for ${written}`);
+    return within(item).getByRole<HTMLInputElement>('checkbox');
+  };
+  const fieldsIn = (outlineKey: string, heading: string) =>
+    within(sectionOf(outlineKey, heading))
+      .queryAllByTestId('spec-card-field')
+      .map((field) => [field.getAttribute('data-field'), field.textContent]);
+
+  it('draws a part’s traits under their heading: a tick for every reusable trait of its kind, the ones it lists marked', () => {
+    renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
+    expect(drawn(RECEIVE, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', true]]);
+    // The name stands once, beside its tick: the names the card lists are not drawn again.
+    expect(within(sectionOf(RECEIVE, 'Operation Traits')).queryAllByTestId('spec-card-link')).toEqual([]);
+    expect(tickIn(RECEIVE, 'Operation Traits', DELIVERED).getAttribute('aria-label')).toBe('delivered');
+  });
+
+  it('draws them unmarked, with no sentence, for a part that lists none', () => {
+    renderOpen(NOTE_TOPICS, 'operations', SEND);
+    expect(headings(SEND)).toEqual(['Operation Traits', 'Messages', 'createNote', 'Reply']);
+    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
+    expect(within(rowOf(SEND)).queryByTestId('spec-card-note')).toBeNull();
+  });
+
+  it('draws a reply’s messages in the reply’s `messages` field, in place of the names joined there', () => {
+    renderOpen(NOTE_TOPICS, 'operations', SEND);
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', true]]);
+    const field = listIn(SEND, 'Reply')?.closest('[data-testid="spec-card-field"]');
+    if (!(field instanceof HTMLElement)) throw new Error('the list stands in no field');
+    expect([field.getAttribute('data-field'), field.textContent]).toEqual(['messages', 'messagesnoteCreated']);
+    // The name stands once, the link beside its tick.
+    expect(
+      within(field)
+        .getAllByTestId('spec-card-go')
+        .map((lead) => lead.getAttribute('data-outline-key')),
+    ).toEqual(['channel:noteReplies:message:noteCreated']);
+    expect(fieldsIn(SEND, 'Reply').map(([name]) => name)).toEqual(['channel', 'address', 'messages']);
+  });
+
+  it('asks the tab by where the reply and the part write their lists, and keeps no mark itself', () => {
+    const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
+    fireEvent.click(tickIn(SEND, 'Reply', CREATED));
+    fireEvent.click(tickIn(SEND, 'Operation Traits', DELIVERED));
+    expect(asked.onListed.mock.calls).toEqual([
+      [{ path: ['operations', 'sendCreateNote', 'reply', 'messages'], written: CREATED, listed: false }],
+      [{ path: ['operations', 'sendCreateNote', 'traits'], written: DELIVERED, listed: true }],
+    ]);
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', true]]);
+    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', false]]);
+    expect(openRows()).toEqual([SEND]);
+  });
+
+  it('reads the text the tab then says: the field stays, its tick unmarked, once the reply lists none', () => {
+    renderOpen(NOTE_TOPICS, 'operations', SEND);
+    act(() => sayOutline(NOTE_TOPICS.replace(REPLY_LISTED, '')));
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', false]]);
+    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'messagesnoteCreated']);
+    act(() =>
+      sayOutline(
+        NOTE_TOPICS.replace(
+          `${REPLY_LISTED}components:\n`,
+          `${REPLY_LISTED}    traits:\n      - $ref: '${DELIVERED}'\ncomponents:\n`,
+        ),
+      ),
+    );
+    expect(drawn(SEND, 'Operation Traits')).toEqual([[DELIVERED, 'delivered', true]]);
+    expect(openRows()).toEqual([SEND]);
+  });
+
+  it('draws what a reply lists with no channel to take it from as the text writes it, ruled out, and no field once it lists none', () => {
+    const lost = NOTE_TOPICS.replace(REPLY_CHANNEL, '');
+    expect(lost).not.toBe(NOTE_TOPICS);
+    renderOpen(lost, 'operations', SEND);
+    expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'true']]);
+    act(() => sayOutline(lost.replace(REPLY_LISTED, '')));
+    // No name stands to tick: the place alone draws nothing.
+    expect(listIn(SEND, 'Reply')).toBeNull();
+    expect(fieldsIn(SEND, 'Reply')).toEqual([['address', 'address$message.header#/replyTo']]);
+  });
+
+  it('draws no traits for a message in a text with no trait of a message, and a tick for each once it holds one', () => {
+    renderOpen(NOTE_TOPICS, 'components', 'components:messages', NOTE_EVENT);
+    expect(openRows()).toEqual([NOTE_EVENT]);
+    expect(headings(NOTE_EVENT)).not.toContain('Message Traits');
+    expect(within(rowOf(NOTE_EVENT)).queryByTestId('spec-visual-list')).toBeNull();
+    act(() =>
+      sayOutline(
+        NOTE_TOPICS.replace(
+          '  operationTraits:\n',
+          '  messageTraits:\n    traced:\n      contentType: application/json\n  operationTraits:\n',
+        ),
+      ),
+    );
+    expect(drawn(NOTE_EVENT, 'Message Traits')).toEqual([['#/components/messageTraits/traced', 'traced', false]]);
+  });
+
+  it('draws a trait of another file as the text writes it, and marks ruled out a pointer that is no trait of the kind', () => {
+    const others = NOTE_TOPICS.replace(
+      `      - $ref: '${DELIVERED}'\n`,
+      "      - $ref: 'shared.yaml#/traits/audited'\n      - $ref: '#/components/operationTraits/gone'\n",
+    );
+    expect(others).not.toBe(NOTE_TOPICS);
+    renderOpen(others, 'operations', RECEIVE);
+    expect(drawn(RECEIVE, 'Operation Traits')).toEqual([
+      [DELIVERED, 'delivered', false],
+      ['shared.yaml#/traits/audited', 'false'],
+      ['#/components/operationTraits/gone', 'true'],
+    ]);
+  });
+
+  it('is the names alone on a text that takes no edit from the page: a reply’s joined in its field, a part’s traits as links', () => {
+    sayOutline(NOTE_TOPICS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret('operations', SEND);
+    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'messagesnoteCreated']);
+    sayCaret('operations', RECEIVE);
+    expect(
+      within(sectionOf(RECEIVE, 'Operation Traits'))
+        .queryAllByTestId('spec-card-link')
+        .map((link) => link.textContent),
+    ).toEqual(['delivered']);
+    expect(within(rowOf(RECEIVE)).queryByTestId('spec-visual-list')).toBeNull();
+    expect(rowOf(RECEIVE).querySelector('input')).toBeNull();
   });
 });
 

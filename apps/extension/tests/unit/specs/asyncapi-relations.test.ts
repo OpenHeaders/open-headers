@@ -12,12 +12,15 @@
  * Any other place names no part.
  *
  * A list of names: an operation's `messages` can name the messages of
- * its channel, a channel's `servers` the document's own servers — and
- * the reusable ones too where the channel is a reusable one. Each is
- * said by its name, the key of its row and a pointer to it, the ones
- * the list names marked; what else the list holds is said as the text
- * writes it, ruled out where the format takes no other. An item that
- * is no reference is not said.
+ * its channel, and a reply's those of the channel the reply is on —
+ * none where it says no channel; a channel's `servers` the document's
+ * own servers — and the reusable ones too where the channel is a
+ * reusable one; an operation's `traits` the reusable traits of an
+ * operation and a message's those of a message. Each is said by its
+ * name, the key of its row and a pointer to it, the ones the list names
+ * marked; what else the list holds is said as the text writes it, ruled
+ * out where the format takes no other. An item that is no reference is
+ * not said.
  */
 
 import { asyncApiListedAt, asyncApiNamedAt } from '@openheaders/ui/workbench/components/specs/asyncapi-relations';
@@ -383,6 +386,132 @@ describe('the servers a channel is on', () => {
   });
 });
 
+describe('the messages a reply lists', () => {
+  const REPLY = ['operations', 'sendCreateNote', 'reply', 'messages'];
+  const CREATED = '#/channels/noteReplies/messages/noteCreated';
+  const noteCreated = (said: boolean) => ({
+    written: CREATED,
+    name: 'noteCreated',
+    outlineKey: 'channel:noteReplies:message:noteCreated',
+    said,
+  });
+
+  it('are of the channel the reply is on, the ones it lists marked, and none marked where it lists none', () => {
+    expect(listedAt(NOTE_TOPICS, ...REPLY)).toEqual({ parts: [noteCreated(true)], strays: [] });
+    const none = swapped(NOTE_TOPICS, `      messages:\n        - $ref: '${CREATED}'\n`, '');
+    expect(listedAt(none, ...REPLY)).toEqual({ parts: [noteCreated(false)], strays: [] });
+  });
+
+  it('says a message of any other channel as the text writes it, ruled out: one of the operation’s own channel', () => {
+    const own = swapped(
+      NOTE_TOPICS,
+      `        - $ref: '${CREATED}'\n`,
+      "        - $ref: '#/channels/noteCommands/messages/createNote'\n",
+    );
+    expect(listedAt(own, ...REPLY)).toEqual({
+      parts: [noteCreated(false)],
+      strays: [{ written: '#/channels/noteCommands/messages/createNote', ruledOut: true }],
+    });
+  });
+
+  it('can name none where the reply says no channel: what it lists is said as the text writes it, ruled out', () => {
+    const lost = swapped(NOTE_TOPICS, "      channel:\n        $ref: '#/channels/noteReplies'\n", '');
+    expect(listedAt(lost, ...REPLY)).toEqual({ parts: [], strays: [{ written: CREATED, ruledOut: true }] });
+    const bare = swapped(lost, `      messages:\n        - $ref: '${CREATED}'\n`, '');
+    expect(listedAt(bare, ...REPLY)).toEqual({ parts: [], strays: [] });
+  });
+
+  it('are those of its own channel for a reusable operation’s reply and for a reusable reply', () => {
+    expect(listedAt(REUSABLE, 'components', 'operations', 'shared', 'reply', 'messages')).toEqual({
+      parts: [noteCreated(false)],
+      strays: [],
+    });
+    expect(listedAt(REUSABLE, 'components', 'replies', 'back', 'messages')?.parts.map((part) => part.name)).toEqual([
+      'createNote',
+      'ping',
+    ]);
+  });
+});
+
+describe('the traits an operation or a message takes', () => {
+  const RECEIVE = ['operations', 'onNoteEvent', 'traits'];
+  const DELIVERED = '#/components/operationTraits/delivered';
+  const delivered = (said: boolean) => ({
+    written: DELIVERED,
+    name: 'delivered',
+    outlineKey: 'component:operationTraits:delivered',
+    said,
+  });
+  const traced = {
+    written: '#/components/messageTraits/traced',
+    name: 'traced',
+    outlineKey: 'component:messageTraits:traced',
+    said: false,
+  };
+  /** The fixture with a reusable trait of a message. */
+  const TRACED = swapped(
+    NOTE_TOPICS,
+    '  operationTraits:\n',
+    '  messageTraits:\n    traced:\n      contentType: application/json\n  operationTraits:\n',
+  );
+
+  it('are the reusable traits of an operation for an operation, the ones it lists marked', () => {
+    expect(listedAt(NOTE_TOPICS, ...RECEIVE)).toEqual({ parts: [delivered(true)], strays: [] });
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'traits')).toEqual({
+      parts: [delivered(false)],
+      strays: [],
+    });
+    expect(listedAt(REUSABLE, 'components', 'operations', 'shared', 'traits')).toEqual({
+      parts: [delivered(false)],
+      strays: [],
+    });
+  });
+
+  it('are the reusable traits of a message for a message: a reusable one, and one a channel writes itself', () => {
+    expect(listedAt(TRACED, 'components', 'messages', 'NoteEvent', 'traits')).toEqual({ parts: [traced], strays: [] });
+    expect(listedAt(TRACED, 'channels', 'noteCommands', 'messages', 'createNote', 'traits')).toEqual({
+      parts: [traced],
+      strays: [],
+    });
+    // Each kind takes its own: an operation none of a message's.
+    expect(listedAt(TRACED, ...RECEIVE)).toEqual({ parts: [delivered(true)], strays: [] });
+  });
+
+  it('holds no part in a text with no reusable trait of the kind', () => {
+    expect(listedAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'traits')).toEqual({ parts: [], strays: [] });
+  });
+
+  it('says a trait of another file as the text writes it, and rules out a pointer into this text that is none of them', () => {
+    const others = swapped(
+      TRACED,
+      `      - $ref: '${DELIVERED}'\n`,
+      [
+        "      - $ref: 'shared.yaml#/traits/audited'",
+        "      - $ref: '#/components/operationTraits/gone'",
+        "      - $ref: '#/components/messageTraits/traced'",
+        '',
+      ].join('\n'),
+    );
+    expect(listedAt(others, ...RECEIVE)).toEqual({
+      parts: [delivered(false)],
+      strays: [
+        { written: 'shared.yaml#/traits/audited', ruledOut: false },
+        { written: '#/components/operationTraits/gone', ruledOut: true },
+        { written: '#/components/messageTraits/traced', ruledOut: true },
+      ],
+    });
+  });
+
+  it('says nothing of a trait written in place', () => {
+    const inPlace = swapped(
+      NOTE_TOPICS,
+      `      - $ref: '${DELIVERED}'\n`,
+      `      - description: Kept for a day\n      - $ref: '${DELIVERED}'\n`,
+    );
+    expect(listedAt(inPlace, ...RECEIVE)).toEqual({ parts: [delivered(true)], strays: [] });
+  });
+});
+
 describe('a place that is no list of names', () => {
   it('is any other list, and one of these keywords in a part of another kind or deeper than a part', () => {
     expect(listedAt(NOTE_TOPICS, 'channels', 'noteEvents', 'messages')).toBeNull();
@@ -394,5 +523,27 @@ describe('a place that is no list of names', () => {
     expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'bindings', 'messages')).toBeNull();
     expect(listedAt(NOTE_TOPICS, 'operations', 'messages')).toBeNull();
     expect(listedAt(NOTE_TOPICS, 'messages')).toBeNull();
+  });
+
+  it('is `traits` of a part that takes none: a server, a channel, a reply, a trait', () => {
+    expect(listedAt(NOTE_TOPICS, 'servers', 'production', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteEvents', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'reply', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'components', 'operationTraits', 'delivered', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'traits')).toBeNull();
+  });
+
+  it('is a reply’s other lists, a reply the format knows no place for, and a place deeper than what lists', () => {
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'reply', 'servers')).toBeNull();
+    // A reply is one an operation writes in place, or a reusable one: the document has no section of them.
+    expect(listedAt(NOTE_TOPICS, 'replies', 'back', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'reply', 'address', 'messages')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteCommands', 'reply', 'messages')).toBeNull();
+    // A message is a reusable one, or one a channel writes under its `messages`.
+    expect(listedAt(NOTE_TOPICS, 'messages', 'NoteEvent', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteCommands', 'parameters', 'noteId', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'operations', 'sendCreateNote', 'messages', '0', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteCommands', 'messages', 'createNote', 'payload', 'traits')).toBeNull();
+    expect(listedAt(NOTE_TOPICS, 'channels', 'noteCommands', 'messages', 'traits')).toBeNull();
   });
 });

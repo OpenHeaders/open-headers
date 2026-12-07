@@ -7,7 +7,8 @@
  * part in block style — and the format then says which parts the list
  * can name. No list where the text writes it in flow style, in a text
  * written in JSON, at a place the format knows no list of names for,
- * and in a text no reader reads.
+ * in a text no reader reads, and where the list holds no name and can
+ * name none: nothing stands there to tick.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -30,6 +31,7 @@ function swapped(was: string, next: string): string {
 }
 
 const SEND = ['operations', 'sendCreateNote', 'messages'];
+const REPLY = ['operations', 'sendCreateNote', 'reply', 'messages'];
 
 describe('what a list of names holds and can hold', () => {
   it('is the parts its format says it can name, where the text writes it in block style', () => {
@@ -43,6 +45,27 @@ describe('what a list of names holds and can hold', () => {
       ['production', true],
       ['development', false],
     ]);
+    expect(listAt(NOTE_TOPICS, ...REPLY)?.parts.map((part) => [part.name, part.said])).toEqual([['noteCreated', true]]);
+    expect(
+      listAt(NOTE_TOPICS, 'operations', 'onNoteEvent', 'traits')?.parts.map((part) => [part.name, part.said]),
+    ).toEqual([['delivered', true]]);
+  });
+
+  it('is none where the list holds no name and can name none: nothing stands there to tick', () => {
+    // A message's traits, in a text that holds no reusable trait of a message.
+    expect(listAt(NOTE_TOPICS, 'components', 'messages', 'NoteEvent', 'traits')).toBeNull();
+    // A reply's messages, where the reply says no channel and lists none.
+    const bare = swapped(
+      "      channel:\n        $ref: '#/channels/noteReplies'\n      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n",
+      '',
+    );
+    expect(listAt(bare, ...REPLY)).toBeNull();
+    // What such a reply still lists stands there to take out.
+    const lost = swapped("      channel:\n        $ref: '#/channels/noteReplies'\n", '');
+    expect(listAt(lost, ...REPLY)).toEqual({
+      parts: [],
+      strays: [{ written: '#/channels/noteReplies/messages/noteCreated', ruledOut: true }],
+    });
   });
 
   it('is them, none named, where the part writes no such list yet', () => {

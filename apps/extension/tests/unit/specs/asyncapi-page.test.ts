@@ -304,7 +304,8 @@ describe('the card of an open row', () => {
       '',
     ].join('\n');
     const ping = rowCardOf('message:Ping', text);
-    expect(ping.sections.map(names).slice(0, 2)).toEqual([['contentType'], ['op']]);
+    // Between the two stands the place of the traits the message could list: a section of names, no fields.
+    expect(ping.sections.map(names).slice(0, 3)).toEqual([['contentType'], null, ['op']]);
     expect(ping.sections.slice(1)).toEqual(cardOf('message:Ping', text).sections);
     // A schema's mark is no value of its own, so its fields stay its properties alone.
     expect(rowCardOf('schema:Note')).toEqual(cardOf('schema:Note'));

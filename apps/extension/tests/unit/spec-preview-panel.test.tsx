@@ -86,10 +86,10 @@ function sayOutline(behind = false): void {
   publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text: NOTES_API, behind });
 }
 
-function sayAsyncOutline(): void {
-  const groups = buildSpecOutlineGroups(NOTE_TOPICS, 'asyncapi');
+function sayAsyncOutline(text = NOTE_TOPICS): void {
+  const groups = buildSpecOutlineGroups(text, 'asyncapi');
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'asyncapi', text: NOTE_TOPICS, behind: false });
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'asyncapi', text, behind: false });
 }
 
 function renderPanel(activeTab: WorkbenchTab | null, active = true) {
@@ -324,6 +324,85 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws a reply’s messages as the names joined in its field, and no field for a reply that lists none', () => {
+    const fields = () => {
+      const reply = screen
+        .getAllByTestId('spec-card-heading')
+        .find((node) => node.textContent === 'Reply')
+        ?.closest('section');
+      if (!(reply instanceof HTMLElement)) throw new Error('the card draws no Reply');
+      return within(reply)
+        .queryAllByTestId('spec-card-field')
+        .map((node) => node.textContent);
+    };
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(fields()).toEqual([
+      'channelnoteRepliesnotes/replies',
+      'address$message.header#/replyTo',
+      'messagesnoteCreated',
+    ]);
+    const LISTED = "      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n";
+    act(() => sayAsyncOutline(NOTE_TOPICS.replace(LISTED, '')));
+    expect(fields()).toEqual(['channelnoteRepliesnotes/replies', 'address$message.header#/replyTo']);
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws nothing for a reusable reply that says no more than its description: no section stands empty', () => {
+    const text = NOTE_TOPICS.replace(
+      '  operationTraits:\n',
+      '  replies:\n    back:\n      description: Sent back once\n  operationTraits:\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', ['components', 'components:replies', 'component:replies:back']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('back');
+    expect(screen.queryAllByTestId('spec-card-field')).toEqual([]);
+    // What refers to it is its one section.
+    expect(screen.getByTestId('spec-card').querySelectorAll('section')).toHaveLength(1);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['Used by']);
+  });
+
+  it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {
+    // A reply that says nothing the card reads: its heading stands, as it did, with nothing under it.
+    const bare = NOTE_TOPICS.replace(
+      "      address:\n        location: $message.header#/replyTo\n      channel:\n        $ref: '#/channels/noteReplies'\n      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n",
+      '      x-kept: true\n',
+    );
+    expect(bare).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(bare);
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
+    const reply = screen.getAllByTestId('spec-card-heading')[1].closest('section');
+    expect(reply?.querySelector('[data-testid="spec-card-field"]')).toBeNull();
+
+    // A schema that stands for another, which has no field: the section says the schema it is of.
+    const alias = NOTE_TOPICS.replace(
+      '  schemas:\n',
+      "  schemas:\n    Alias:\n      $ref: '#/components/schemas/Plain'\n    Plain:\n      type: string\n",
+    );
+    expect(alias).not.toBe(NOTE_TOPICS);
+    act(() => sayAsyncOutline(alias));
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Alias']));
+    expect(textOf('spec-card-title')).toBe('Alias');
+    const sections = [...screen.getByTestId('spec-card').querySelectorAll('section')];
+    expect(sections.map((section) => section.textContent)).toEqual(['Plain', 'Used byNothing refers to it.']);
+  });
+
+  it('draws the traits a part takes as the names that lead to them, and no heading for a part that takes none', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('delivered');
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:messages', 'message:NoteEvent']));
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).not.toContain('Message Traits');
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
   });
 
   it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {

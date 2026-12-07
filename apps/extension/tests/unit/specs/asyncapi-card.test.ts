@@ -419,6 +419,64 @@ describe('an operation’s card', () => {
     ]);
   });
 
+  it('says where it writes the list of its traits: with the names it lists, as the place alone where it lists none', () => {
+    expect(grouped(receive, 'components:operationTraits')).toMatchObject({
+      listAt: ['operations', 'onNoteEvent', 'traits'],
+    });
+    expect(grouped(send, 'components:operationTraits')).toEqual({
+      kind: 'links',
+      heading: { kind: 'group', outlineKey: 'components:operationTraits', text: 'traits' },
+      chips: [],
+      links: [],
+      listAt: ['operations', 'sendCreateNote', 'traits'],
+    });
+    // A trait written in place is no name: the section is the place alone.
+    const inPlace = cardOf(
+      NOTE_TOPICS.replace(
+        "      - $ref: '#/components/operationTraits/delivered'\n",
+        '      - description: Kept for a day\n',
+      ),
+      'asyncOperation:onNoteEvent',
+    );
+    expect(grouped(inPlace, 'components:operationTraits')).toMatchObject({
+      links: [],
+      listAt: ['operations', 'onNoteEvent', 'traits'],
+    });
+  });
+
+  it('says no place for traits written in flow style, nor for those of an operation read through a reference', () => {
+    const traits = (of: SpecCard) =>
+      of.sections.filter((s) => s.heading?.kind === 'group' && s.heading.outlineKey === 'components:operationTraits');
+    const flow = cardOf(
+      NOTE_TOPICS.replace(
+        "    traits:\n      - $ref: '#/components/operationTraits/delivered'\n",
+        "    traits: [{ $ref: '#/components/operationTraits/delivered' }]\n",
+      ),
+      'asyncOperation:onNoteEvent',
+    );
+    expect(traits(flow)).toHaveLength(1);
+    expect(traits(flow)[0]).toMatchObject({ links: [{ label: 'delivered' }] });
+    expect(traits(flow)[0]).not.toHaveProperty('listAt');
+    const referred = NOTE_TOPICS.replace(
+      '  sendCreateNote:\n',
+      "  viaReference:\n    $ref: '#/components/operations/shared'\n  sendCreateNote:\n",
+    ).replace(
+      'components:\n',
+      "components:\n  operations:\n    shared:\n      action: send\n      channel:\n        $ref: '#/channels/noteEvents'\n      reply:\n        channel:\n          $ref: '#/channels/noteReplies'\n",
+    );
+    // It lists none, and a list it could write is the reusable operation's: no section at all.
+    expect(traits(cardOf(referred, 'asyncOperation:viaReference'))).toEqual([]);
+    expect(traits(cardOf(referred, 'component:operations:shared'))).toMatchObject([
+      { links: [], listAt: ['components', 'operations', 'shared', 'traits'] },
+    ]);
+    // Its reply's messages, written in the operation it stands for, are that operation's too.
+    const messagesOf = (of: SpecCard) => fieldsOf(labelled(of, 'reply')).filter((field) => field.name === 'messages');
+    expect(messagesOf(cardOf(referred, 'asyncOperation:viaReference'))).toEqual([]);
+    expect(messagesOf(cardOf(referred, 'component:operations:shared'))).toEqual([
+      plain('messages', { listAt: ['components', 'operations', 'shared', 'reply', 'messages'] }),
+    ]);
+  });
+
   it('takes every message of its channel where it lists none, and says so', () => {
     expect(grouped(receive, 'components:messages')).toMatchObject({ kind: 'links', links: [], note: 'everyMessage' });
     expect(named(receive, 'noteEvent')).toMatchObject({ headingKey: 'channel:noteEvents:message:noteEvent' });
@@ -487,9 +545,34 @@ describe('an operation’s card', () => {
         facts: ['notes/replies'],
       }),
       plain('address', { facts: ['$message.header#/replyTo'] }),
-      plain('messages', { type: [{ text: 'noteCreated', outlineKey: 'channel:noteReplies:message:noteCreated' }] }),
+      // The names it lists, and where the reply writes the list of them.
+      plain('messages', {
+        type: [{ text: 'noteCreated', outlineKey: 'channel:noteReplies:message:noteCreated' }],
+        listAt: ['operations', 'sendCreateNote', 'reply', 'messages'],
+      }),
     ]);
     expect(receive.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'reply')).toBe(false);
+  });
+
+  it('keeps its reply’s `messages` as the list’s place alone where the reply lists none', () => {
+    const LISTED = "      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n";
+    const messagesOf = (text: string) =>
+      fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply')).filter(
+        (field) => field.name === 'messages',
+      );
+    expect(messagesOf(NOTE_TOPICS.replace(LISTED, ''))).toEqual([
+      plain('messages', { listAt: ['operations', 'sendCreateNote', 'reply', 'messages'] }),
+    ]);
+    // Written in flow style, the list is the names alone; none written so is no field.
+    const flow = NOTE_TOPICS.replace(
+      LISTED,
+      "      messages: [{ $ref: '#/channels/noteReplies/messages/noteCreated' }]\n",
+    );
+    expect(flow).not.toBe(NOTE_TOPICS);
+    expect(messagesOf(flow)).toEqual([
+      plain('messages', { type: [{ text: 'noteCreated', outlineKey: 'channel:noteReplies:message:noteCreated' }] }),
+    ]);
+    expect(messagesOf(NOTE_TOPICS.replace(LISTED, '      messages: []\n'))).toEqual([]);
   });
 
   it('names a channel the text does not hold without a lead, and goes to no address', () => {
@@ -558,6 +641,13 @@ describe('an operation’s card', () => {
     expect(fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply'))[0].type).toEqual([
       { text: 'noteReplies', outlineKey: 'channel:noteReplies' },
     ]);
+    // The list of its messages is the reusable reply's to write: its own card says where, the operation's none.
+    expect(fieldsOf(cardOf(text, 'component:replies:back').sections[0])[1]).toEqual(
+      plain('messages', { listAt: ['components', 'replies', 'back', 'messages'] }),
+    );
+    expect(
+      fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply')).map((field) => field.name),
+    ).toEqual(['channel']);
   });
 });
 
@@ -631,6 +721,43 @@ describe('a message’s card', () => {
       chip: 'application/cloudevents+json',
       ref: { text: 'NoteEvent', outlineKey: 'message:NoteEvent' },
     });
+  });
+
+  it('says where it writes the list of its traits, and names the ones it lists', () => {
+    const traits = (of: SpecCard) =>
+      of.sections.filter((s) => s.heading?.kind === 'group' && s.heading.outlineKey === 'components:messageTraits');
+    const place = {
+      kind: 'links',
+      heading: { kind: 'group', outlineKey: 'components:messageTraits', text: 'traits' },
+      chips: [],
+      links: [],
+    };
+    expect(traits(reusable)).toEqual([{ ...place, listAt: ['components', 'messages', 'NoteEvent', 'traits'] }]);
+    expect(traits(listed)).toEqual([
+      { ...place, listAt: ['channels', 'noteCommands', 'messages', 'createNote', 'traits'] },
+    ]);
+    // Listed by reference, a list it could write is the reusable message's.
+    expect(traits(card('channel:noteEvents:message:noteEvent'))).toEqual([]);
+    const traced = cardOf(
+      NOTE_TOPICS.replace(
+        '    NoteEvent:\n      title: Note event\n',
+        "    NoteEvent:\n      title: Note event\n      traits:\n        - $ref: '#/components/messageTraits/traced'\n        - $ref: 'shared.yaml#/traits/audited'\n",
+      ).replace(
+        '  operationTraits:\n',
+        '  messageTraits:\n    traced:\n      contentType: application/json\n  operationTraits:\n',
+      ),
+      'message:NoteEvent',
+    );
+    expect(traits(traced)).toEqual([
+      {
+        ...place,
+        links: [
+          { label: 'traced', outlineKey: 'component:messageTraits:traced' },
+          { label: 'shared.yaml#/traits/audited', external: true },
+        ],
+        listAt: ['components', 'messages', 'NoteEvent', 'traits'],
+      },
+    ]);
   });
 });
 

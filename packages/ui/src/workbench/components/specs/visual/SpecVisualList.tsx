@@ -1,6 +1,7 @@
 /**
  * SpecVisualList — a list of names on a spec's page: the messages an
- * operation lists, the servers a channel is on. Every part the list can
+ * operation or a reply lists, the servers a channel is on, the traits a
+ * part takes. Every part the list can
  * name stands on one row with a tick, the ones the text lists marked;
  * a press on a tick asks for the part to be listed, or to be listed no
  * longer, and the spec's tab writes it. Nothing ticked is kept here:

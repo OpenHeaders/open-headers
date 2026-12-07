@@ -13,10 +13,14 @@
  * it, never that part's text again; the channel an operation or a reply
  * is on says where its reference is written too, for a page that names
  * another in its place. A list of such names — the messages an
- * operation lists, the servers a channel is on — says where the part
- * writes it, for a page that ticks them; the operation's has a section
- * of its own for that, which is the list's place alone where the card
- * draws each message it lists under the message's own heading.
+ * operation or a reply lists, the servers a channel is on, the traits
+ * an operation or a message takes — says where the part writes it, for
+ * a page that ticks them; the operation's messages have a section of
+ * their own for that, which is the list's place alone where the card
+ * draws each message it lists under the message's own heading. Where
+ * a reply lists no message, and a part no trait, the field and the
+ * section are the list's place alone: which parts the list could name
+ * is not the card's to say (`asyncapi-relations`).
  *
  * The plain values a card draws as its mark and its box — a server's
  * host, pathname and protocol, a channel's address, an operation's
@@ -289,7 +293,9 @@ function tagsSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] 
 
 function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiComponentKind): SpecCardSection[] {
   const links = namedLinks(reader, own(read.value, 'traits'), [...read.path, 'traits'], () => ({}));
-  return linksIfAny(groupHeading(asyncApiComponentGroupKey(kind), 'traits'), links);
+  const at = listedAt(reader.reading, read, 'traits');
+  if (links.length === 0 && at === undefined) return [];
+  return [linksSection(groupHeading(asyncApiComponentGroupKey(kind), 'traits'), links, undefined, at)];
 }
 
 /** A map of named entries that each say a default, allowed values or examples — a server's variables, a channel's parameters. */
@@ -525,7 +531,12 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
     const ref = refOf(entry);
     return ref === undefined ? [] : [[namePart(reading, ref)]];
   });
-  if (messages.length > 0) fields.push(plainField('messages', { type: joinedTypes(messages, ', ') }));
+  const listAt = listedAt(reading, reply, 'messages');
+  if (messages.length > 0 || listAt !== undefined) {
+    fields.push(
+      plainField('messages', { type: joinedTypes(messages, ', '), ...(listAt !== undefined ? { listAt } : {}) }),
+    );
+  }
   return fields;
 }
 

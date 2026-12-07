@@ -12,13 +12,16 @@
  * written.
  *
  * A list names several, each item a reference. An operation lists
- * messages, and the format takes those of its channel and no other; a
- * channel lists the servers it is on — one of the document's own the
- * document's own servers and no other, a reusable one any server the
- * text holds, and one in another file too. A reference a list holds
- * that names none of the parts it can is said as the text writes it,
- * with whether the format rules it out. An item that is no reference
- * names no part and is not said.
+ * messages, and so does a reply: the format takes those of the channel
+ * each is on and no other, so a reply that says no channel can name
+ * none. A channel lists the servers it is on — one of the document's
+ * own the document's own servers and no other, a reusable one any
+ * server the text holds, and one in another file too. An operation and
+ * a message list the traits they take: the reusable traits of their
+ * kind, and one in another file too. A reference a list holds that
+ * names none of the parts it can is said as the text writes it, with
+ * whether the format rules it out. An item that is no reference names
+ * no part and is not said.
  */
 
 import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
@@ -27,6 +30,39 @@ import type { SpecListPart, SpecValueList, SpecValuePart } from './spec-value-sh
 
 const REUSABLE = 'components';
 
+/** What names other parts: an operation, a reply, a channel, a message. */
+type Sayer = 'operation' | 'reply' | 'channel' | 'message';
+
+function sayerOf(
+  reusable: boolean,
+  section: string,
+  inner: string | undefined,
+  innerName: string | undefined,
+): Sayer | null {
+  if (inner === undefined) {
+    if (section === 'operations') return 'operation';
+    if (section === 'channels') return 'channel';
+    if (reusable && section === 'replies') return 'reply';
+    return reusable && section === 'messages' ? 'message' : null;
+  }
+  if (innerName === undefined) return section === 'operations' && inner === 'reply' ? 'reply' : null;
+  return section === 'channels' && inner === 'messages' ? 'message' : null;
+}
+
+/**
+ * What is written at a place, where it is one that names other parts,
+ * and whether it is written among the reusable parts: an operation, the
+ * reply it writes in place or a reusable reply, a channel, a reusable
+ * message or a channel's own; null for any other place.
+ */
+function sayerAt(at: readonly string[]): { sayer: Sayer; reusable: boolean } | null {
+  const reusable = at[0] === REUSABLE;
+  const [section, name, inner, innerName, ...deeper] = reusable ? at.slice(1) : at;
+  if (name === undefined || deeper.length > 0) return null;
+  const sayer = sayerOf(reusable, section, inner, innerName);
+  return sayer === null ? null : { sayer, reusable };
+}
+
 /**
  * Whether a place is the reference by which an operation or a reply
  * says its channel, and whether what says it is written among the
@@ -34,12 +70,8 @@ const REUSABLE = 'components';
  */
 function channelNamer(at: readonly string[]): { reusable: boolean } | null {
   if (at[at.length - 1] !== '$ref' || at[at.length - 2] !== 'channel') return null;
-  const reusable = at[0] === REUSABLE;
-  const holder = at.slice(reusable ? 1 : 0, -2);
-  const [section, , inner] = holder;
-  const operation = section === 'operations' && (holder.length === 2 || (holder.length === 3 && inner === 'reply'));
-  const reply = reusable && section === 'replies' && holder.length === 2;
-  return operation || reply ? { reusable } : null;
+  const said = sayerAt(at.slice(0, -2));
+  return said !== null && (said.sayer === 'operation' || said.sayer === 'reply') ? { reusable: said.reusable } : null;
 }
 
 /**
@@ -79,12 +111,12 @@ function listable({ path, name, outlineKey }: AsyncApiPart): Listable {
  * format takes no other there; null for a place that is no such list.
  */
 function listables(reading: AsyncApiReading, at: readonly string[]): { parts: Listable[]; alone: boolean } | null {
-  const reusable = at[0] === REUSABLE;
   const holder = at.slice(0, -1);
-  const [section, name, ...deeper] = reusable ? holder.slice(1) : holder;
-  if (name === undefined || deeper.length > 0) return null;
+  const said = sayerAt(holder);
+  if (said === null) return null;
+  const { sayer, reusable } = said;
   const keyword = at[at.length - 1];
-  if (section === 'operations' && keyword === 'messages') {
+  if (keyword === 'messages' && (sayer === 'operation' || sayer === 'reply')) {
     const channel = reading.follow(own(valueAt(reading.root, holder), 'channel'), [...holder, 'channel']);
     const parts = reading.messagesOf(channel).map((message): Listable => {
       const outlineKey = reading.partAt(message.path)?.outlineKey;
@@ -92,9 +124,13 @@ function listables(reading: AsyncApiReading, at: readonly string[]): { parts: Li
     });
     return { parts, alone: true };
   }
-  if (section === 'channels' && keyword === 'servers') {
+  if (keyword === 'servers' && sayer === 'channel') {
     const servers = reusable ? [...reading.servers, ...reading.componentsOf('servers')] : reading.servers;
     return { parts: servers.map(listable), alone: !reusable };
+  }
+  if (keyword === 'traits' && (sayer === 'operation' || sayer === 'message')) {
+    const traits = reading.componentsOf(sayer === 'operation' ? 'operationTraits' : 'messageTraits');
+    return { parts: traits.map(listable), alone: false };
   }
   return null;
 }

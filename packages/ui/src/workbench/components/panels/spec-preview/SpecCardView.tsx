@@ -17,8 +17,9 @@
  * and for its head, and how a list of names is (`DrawList`), in place
  * of the names the card lists; the window says neither, and a value
  * reads as text, a part's name as the link it is, a list as its names.
- * A section that is a list's place alone is a host's to draw: the
- * window draws none of it.
+ * A section or a field that is a list's place alone is a host's to
+ * draw: the window draws none of it, nor a section that would then
+ * stand with no heading and nothing under it.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -179,8 +180,24 @@ export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> =
   );
 };
 
-const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal; drawValue?: DrawValue }> = ({
+/** A field as its section draws it: with the host's ticks, where it says a list's place and the host ticks it. */
+interface DrawnField {
+  field: SpecCardField;
+  ticks: React.ReactNode;
+}
+
+/** The fields a section draws: one that is a list's place alone — no name — only where the host ticks it. */
+function drawnFields(section: SpecCardSection, drawList: DrawList | undefined): DrawnField[] {
+  if (section.kind !== 'fields') return [];
+  return section.fields.flatMap((field) => {
+    const ticks = field.listAt !== undefined ? (drawList?.(field.listAt) ?? null) : null;
+    return ticks === null && field.listAt !== undefined && field.type.length === 0 ? [] : [{ field, ticks }];
+  });
+}
+
+const FieldRow: React.FC<{ field: SpecCardField; ticks: React.ReactNode; onReveal: Reveal; drawValue?: DrawValue }> = ({
   field,
+  ticks,
   onReveal,
   drawValue,
 }) => {
@@ -194,11 +211,12 @@ const FieldRow: React.FC<{ field: SpecCardField; onReveal: Reveal; drawValue?: D
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
         <b style={{ overflowWrap: 'anywhere', ...(field.deprecated ? STRUCK : {}) }}>{field.name}</b>
-        {field.type.length > 0 && (
-          <span style={{ color: token.colorTextSecondary }}>
-            <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />
-          </span>
-        )}
+        {ticks ??
+          (field.type.length > 0 && (
+            <span style={{ color: token.colorTextSecondary }}>
+              <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />
+            </span>
+          ))}
         {field.facts.length > 0 && (
           <span style={{ color: token.colorTextTertiary, fontSize: 11, overflowWrap: 'anywhere' }}>
             {field.facts.join(' · ')}
@@ -263,10 +281,13 @@ const Section: React.FC<{
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   const listAt = section.kind === 'links' ? section.listAt : undefined;
   const ticks = listAt !== undefined ? (drawList?.(listAt) ?? null) : null;
+  const fields = drawnFields(section, drawList);
   // A list's place alone — no name, no note — is drawn by the host that ticks it, or not at all.
   const placeAlone =
     section.kind === 'links' && listAt !== undefined && section.links.length === 0 && section.note === undefined;
   if (placeAlone && ticks === null) return null;
+  // So is a section with no heading whose every field was one.
+  if (section.kind === 'fields' && heading === null && section.of.length === 0 && fields.length === 0) return null;
   return (
     <section style={{ marginTop: heading === null ? 10 : 14 }}>
       {heading !== null && (
@@ -320,10 +341,15 @@ const Section: React.FC<{
           {t(NOTE_KEYS[section.note])}
         </div>
       )}
-      {section.kind === 'fields' &&
-        section.fields.map((field) => (
-          <FieldRow key={field.name} field={field} onReveal={onReveal} drawValue={drawValue} />
-        ))}
+      {fields.map((drawn) => (
+        <FieldRow
+          key={drawn.field.name}
+          field={drawn.field}
+          ticks={drawn.ticks}
+          onReveal={onReveal}
+          drawValue={drawValue}
+        />
+      ))}
       {section.kind === 'links' &&
         (ticks ??
           section.links.map((link) => (

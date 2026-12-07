@@ -10,7 +10,8 @@
  * box says so as a field too (`lineFields`), and one it draws as its
  * title or its quiet line beside it (`titleAt`, `subtitleAt`). A list
  * of names the part writes itself says where it is written the same
- * way (`listAt`), for a page that ticks them. The card
+ * way (`listAt`), for a page that ticks them: on the section that
+ * lists the names, or on the field that does. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  */
@@ -41,6 +42,13 @@ export interface SpecCardField {
   required: boolean;
   deprecated: boolean;
   description?: string;
+  /**
+   * Where the text writes the list the type's names are the items of,
+   * when the part writes it itself and a page can add to it and take
+   * from it: the names from the text's root down to its key. A field
+   * with no type that says it is the list's place alone.
+   */
+  listAt?: readonly string[];
 }
 
 export interface SpecCardLink {

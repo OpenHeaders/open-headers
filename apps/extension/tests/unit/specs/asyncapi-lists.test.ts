@@ -3,22 +3,26 @@
  * open row's card lists says where the text writes it, and what a tick
  * does to the text.
  *
- * Pins the contract: every list a card says a place for is one the
- * door answers with a part to tick (`spec-value-lists`), and every part
- * of it has a plan: listed, the list then names it and every other
- * mark stands; taken back out, the text is the one before. The card
- * says the list's place after either, so the ticks stay drawn. Run
+ * Pins the contract: every list a card says a place for — on a section
+ * of names or on a field of them — is one the format knows a list of
+ * names for (`asyncapi-relations`), and the door answers it wherever a
+ * name stands there to tick (`spec-value-lists`). Every part of a list
+ * the door answers has a plan: listed, the list then names it and every
+ * other mark stands; taken back out, the text is the one before. The
+ * card says the list's place after either, so the ticks stay drawn. Run
  * through the real engine, the built-in rules draw from every text so
  * written what the text drew before.
  *
  * A message an operation still lists of the channel it was on is said
  * by the door as none of its parts, ruled out; the rules and the reader
- * say nothing of it, before its tick takes it out or after.
+ * say nothing of it, before its tick takes it out or after. Nor do they
+ * of a reply that lists no message, or one of a channel it is not on.
  */
 
 import { readSpecProblems } from '@openheaders/core/spec-problems';
 import { lintSpecText } from '@openheaders/spec-rules/engine/lint';
 import { ASYNCAPI_COMPONENT_KINDS } from '@openheaders/ui/workbench/components/specs/asyncapi-part-keys';
+import { asyncApiListedAt } from '@openheaders/ui/workbench/components/specs/asyncapi-relations';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { planSpecListed } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
@@ -31,10 +35,35 @@ import { type SpecValueList, specValueList } from '@openheaders/ui/workbench/com
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 
+/** The fixture with a reusable trait of a message, a reusable operation that says a reply, and a reusable reply. */
+const REUSABLE = NOTE_TOPICS.replace(
+  '  operationTraits:\n',
+  [
+    '  messageTraits:',
+    '    traced:',
+    '      contentType: application/json',
+    '  operations:',
+    '    shared:',
+    '      action: send',
+    '      channel:',
+    "        $ref: '#/channels/noteCommands'",
+    '      reply:',
+    '        channel:',
+    "          $ref: '#/channels/noteReplies'",
+    '  replies:',
+    '    back:',
+    '      channel:',
+    "        $ref: '#/channels/noteCommands'",
+    '  operationTraits:',
+    '',
+  ].join('\n'),
+);
+
 const TEXTS: ReadonlyArray<[string, string]> = [
   ['the MQTT starter', ASYNCAPI_30_MQTT_SCAFFOLD],
   ['the WebSocket starter', ASYNCAPI_30_WEBSOCKET_SCAFFOLD],
   ['the fixture', NOTE_TOPICS],
+  ['the fixture with reusable parts that list', REUSABLE],
 ];
 
 function sourceOf(text: string) {
@@ -43,11 +72,15 @@ function sourceOf(text: string) {
   return readSpecCardSource(text, 'asyncapi', groups);
 }
 
-/** The outline keys of every part the page has a row for. */
-function rowKeys(text: string): string[] {
+function readingOf(text: string) {
   const { document } = sourceOf(text);
   if (document?.format !== 'asyncapi') throw new Error('the text has no reader');
-  const { reading } = document;
+  return document.reading;
+}
+
+/** The outline keys of every part the page has a row for. */
+function rowKeys(text: string): string[] {
+  const reading = readingOf(text);
   return [
     ...reading.servers,
     ...reading.channels,
@@ -56,15 +89,23 @@ function rowKeys(text: string): string[] {
   ].map((part) => part.outlineKey);
 }
 
-/** Where each list a row's card says a place for is written. */
+/** Where each list a row's card says a place for is written: on a section of names, or on a field of them. */
 function places(text: string, key: string): string[][] {
   const card = buildSpecRowCard(sourceOf(text), key);
-  return (card?.sections ?? []).flatMap((section) =>
-    section.kind === 'links' && section.listAt !== undefined ? [[...section.listAt]] : [],
-  );
+  return (card?.sections ?? []).flatMap((section) => {
+    if (section.kind === 'links') return section.listAt !== undefined ? [[...section.listAt]] : [];
+    if (section.kind !== 'fields') return [];
+    return section.fields.flatMap((field) => (field.listAt !== undefined ? [[...field.listAt]] : []));
+  });
 }
 
 const everyPlace = (text: string): string[][] => rowKeys(text).flatMap((key) => places(text, key));
+
+/** The places of a row's card where a name stands to tick: the ones the door answers. */
+const tickable = (text: string, key: string): string[][] =>
+  places(text, key).filter((at) => specValueList(sourceOf(text), at) !== null);
+
+const everyTickable = (text: string): string[][] => rowKeys(text).flatMap((key) => tickable(text, key));
 
 function listAt(text: string, at: readonly string[]): SpecValueList {
   const list = specValueList(sourceOf(text), at);
@@ -88,19 +129,47 @@ const findings = async (text: string): Promise<string[]> =>
   );
 
 describe('where a card says a list of names is written', () => {
-  it.each(TEXTS)('is, in %s, a place the door answers with a part to tick', (_name, text) => {
-    const all = everyPlace(text);
-    expect(all.length).toBeGreaterThan(3);
-    for (const at of all) expect(listAt(text, at).parts.length, at.join('/')).toBeGreaterThan(0);
-  });
+  it.each(TEXTS)(
+    'is, in %s, a place the format knows a list of names for, which the door answers where a name stands to tick',
+    (_name, text) => {
+      const reading = readingOf(text);
+      const all = everyPlace(text);
+      expect(everyTickable(text).length).toBeGreaterThan(3);
+      for (const at of all) {
+        const known = asyncApiListedAt(reading, at);
+        if (known === null) throw new Error(`the format knows no list of names at ${at.join('/')}`);
+        const names = known.parts.length + known.strays.length;
+        expect(specValueList(sourceOf(text), at) !== null, at.join('/')).toBe(names > 0);
+      }
+    },
+  );
 
-  it('is under an operation’s `messages` and a channel’s `servers`, of the part itself', () => {
-    expect(everyPlace(NOTE_TOPICS)).toEqual([
+  it('is under a channel’s `servers`, an operation’s `traits` and `messages`, its reply’s `messages` and a message’s `traits`', () => {
+    const drawn = [
       ['channels', 'noteEvents', 'servers'],
       ['channels', 'noteCommands', 'servers'],
       ['channels', 'noteReplies', 'servers'],
+      ['operations', 'onNoteEvent', 'traits'],
       ['operations', 'onNoteEvent', 'messages'],
+      ['operations', 'sendCreateNote', 'traits'],
       ['operations', 'sendCreateNote', 'messages'],
+      ['operations', 'sendCreateNote', 'reply', 'messages'],
+    ];
+    expect(everyTickable(NOTE_TOPICS)).toEqual(drawn);
+    // The fixture holds no trait of a message: its message's card says the place, and no name stands there.
+    expect(everyPlace(NOTE_TOPICS)).toEqual([...drawn, ['components', 'messages', 'NoteEvent', 'traits']]);
+  });
+
+  it('is, among the reusable parts, under an operation’s lists and its reply’s, a reply’s `messages` and a message’s `traits`', () => {
+    const reusable = everyTickable(REUSABLE)
+      .filter((at) => at[0] === 'components')
+      .map((at) => at.join('/'));
+    expect(reusable.sort()).toEqual([
+      'components/messages/NoteEvent/traits',
+      'components/operations/shared/messages',
+      'components/operations/shared/reply/messages',
+      'components/operations/shared/traits',
+      'components/replies/back/messages',
     ]);
   });
 });
@@ -111,7 +180,7 @@ describe('a tick of a list of names', () => {
     (_name, text) => {
       let ticks = 0;
       for (const key of rowKeys(text)) {
-        for (const at of places(text, key)) {
+        for (const at of tickable(text, key)) {
           const before = listAt(text, at);
           before.parts.forEach((part, index) => {
             const next = ticked(text, at, part.written, !part.said);
@@ -135,7 +204,7 @@ describe('a tick of a list of names', () => {
     async (_name, text) => {
       const before = await findings(text);
       const problems = readSpecProblems(text, 'asyncapi');
-      for (const at of everyPlace(text)) {
+      for (const at of everyTickable(text)) {
         for (const part of listAt(text, at).parts) {
           const next = ticked(text, at, part.written, !part.said);
           const said = `${at.join('/')} ${part.name}`;
@@ -177,6 +246,78 @@ describe('a list’s last name taken out, and its first written', () => {
     // Written so, the channel is in flow style: a page ticks nothing of it until its text is written out.
     expect(specValueList(sourceOf(empty), at)).toBeNull();
   }, 30_000);
+});
+
+describe('a reply’s messages and a part’s traits, ticked', () => {
+  const REPLY = ['operations', 'sendCreateNote', 'reply', 'messages'];
+  const CREATED = '#/channels/noteReplies/messages/noteCreated';
+  const DELIVERED = '#/components/operationTraits/delivered';
+  const LISTED = `      messages:\n        - $ref: '${CREATED}'\n`;
+
+  it('writes a reply’s list as the reply’s last lines, and takes it back out with its last name', () => {
+    const none = NOTE_TOPICS.replace(LISTED, '');
+    expect(none).not.toBe(NOTE_TOPICS);
+    expect(marks(listAt(none, REPLY))).toEqual([false]);
+    expect(ticked(none, REPLY, CREATED, true)).toBe(NOTE_TOPICS);
+    expect(ticked(NOTE_TOPICS, REPLY, CREATED, false)).toBe(none);
+  });
+
+  it('writes a reply that said its messages alone as an empty one, which the rules read as they read it before', async () => {
+    const alone = NOTE_TOPICS.replace(
+      "      address:\n        location: $message.header#/replyTo\n      channel:\n        $ref: '#/channels/noteReplies'\n",
+      '',
+    );
+    expect(alone).not.toBe(NOTE_TOPICS);
+    // It says no channel, so the one name it lists is none it can: its tick takes it out.
+    expect(listAt(alone, REPLY)).toEqual({ parts: [], strays: [{ written: CREATED, ruledOut: true }] });
+    const empty = ticked(alone, REPLY, CREATED, false);
+    expect(empty).toBe(alone.replace(`    reply:\n${LISTED}`, '    reply: {}\n'));
+    expect(await findings(empty)).toEqual(await findings(alone));
+    expect(readSpecProblems(empty, 'asyncapi')).toEqual(readSpecProblems(alone, 'asyncapi'));
+    expect(specValueList(sourceOf(empty), REPLY)).toBeNull();
+  }, 30_000);
+
+  it('draws nothing from the rules or the reader for a reply that lists none, or one of a channel it is not on', async () => {
+    const before = await findings(NOTE_TOPICS);
+    const problems = readSpecProblems(NOTE_TOPICS, 'asyncapi');
+    const elsewhere = NOTE_TOPICS.replace(
+      `        - $ref: '${CREATED}'\n`,
+      "        - $ref: '#/channels/noteCommands/messages/createNote'\n",
+    );
+    expect(listAt(elsewhere, REPLY).strays).toEqual([
+      { written: '#/channels/noteCommands/messages/createNote', ruledOut: true },
+    ]);
+    for (const text of [NOTE_TOPICS.replace(LISTED, ''), elsewhere]) {
+      expect(await findings(text)).toEqual(before);
+      expect(readSpecProblems(text, 'asyncapi')).toEqual(problems);
+    }
+  }, 30_000);
+
+  it('writes an operation’s first trait as its last lines, and takes the list’s key with its last', () => {
+    const SEND = ['operations', 'sendCreateNote', 'traits'];
+    const first = ticked(NOTE_TOPICS, SEND, DELIVERED, true);
+    expect(first).toBe(
+      NOTE_TOPICS.replace(
+        `${LISTED}components:\n`,
+        `${LISTED}    traits:\n      - $ref: '${DELIVERED}'\ncomponents:\n`,
+      ),
+    );
+    expect(first).not.toBe(NOTE_TOPICS);
+    const RECEIVE = ['operations', 'onNoteEvent', 'traits'];
+    expect(ticked(NOTE_TOPICS, RECEIVE, DELIVERED, false)).toBe(
+      NOTE_TOPICS.replace(`    traits:\n      - $ref: '${DELIVERED}'\n`, ''),
+    );
+  });
+
+  it('takes out the item that is the reference, and leaves a trait written in place before it', () => {
+    const RECEIVE = ['operations', 'onNoteEvent', 'traits'];
+    const inPlace = NOTE_TOPICS.replace(
+      `      - $ref: '${DELIVERED}'\n`,
+      `      - description: Kept for a day\n      - $ref: '${DELIVERED}'\n`,
+    );
+    expect(inPlace).not.toBe(NOTE_TOPICS);
+    expect(ticked(inPlace, RECEIVE, DELIVERED, false)).toBe(inPlace.replace(`      - $ref: '${DELIVERED}'\n`, ''));
+  });
 });
 
 describe('a message an operation still lists of the channel it was on', () => {

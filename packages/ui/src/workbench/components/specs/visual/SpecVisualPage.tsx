@@ -33,11 +33,13 @@
  * written in it stays under the eye.
  *
  * A list of names an open row's part writes itself — the messages an
- * operation lists, the servers a channel is on — is a row of ticks
- * where the card lists the names (`SpecVisualList`): the page asks by
- * where the list is written which parts it can name
- * (`spec-value-lists`), and a tick asks the tab for a part listed, or
- * listed no longer. The caret stays in the part, so its row stays open.
+ * operation or its reply lists, the servers a channel is on, the traits
+ * an operation or a message takes — is a row of ticks where the card
+ * lists the names (`SpecVisualList`): the page asks by where the list
+ * is written which parts it can name (`spec-value-lists`), and a tick
+ * asks the tab for a part listed, or listed no longer. A list that
+ * holds no name and can name none draws nothing. The caret stays in
+ * the part, so its row stays open.
  *
  * The text's undo history is reached from the page: its undo and redo
  * keys are steps of the tab's own, outside a field a text is typed in,

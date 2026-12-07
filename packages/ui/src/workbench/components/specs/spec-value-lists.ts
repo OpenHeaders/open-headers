@@ -7,8 +7,10 @@
  * The text says whether it writes there a list a page can change by
  * itself (`yaml-list`); the format says which parts the list can name,
  * and which of what it holds is none of them (`asyncapi-relations`). A
- * card says where a list is written, and no more: a view that changes
- * no text asks nothing here.
+ * list that holds no name and can name none — a reply's messages where
+ * it says no channel, a part's traits in a text with none of its kind —
+ * is no list to tick. A card says where a list is written, and no more:
+ * a view that changes no text asks nothing here.
  */
 
 import { asyncApiListedAt } from './asyncapi-relations';
@@ -21,5 +23,6 @@ export type { SpecListPart, SpecListStray, SpecValueList } from './spec-value-sh
 export function specValueList(source: SpecCardSource, at: readonly string[]): SpecValueList | null {
   const { document } = source;
   if (document?.format !== 'asyncapi' || !document.reading.takesItemsAt(at)) return null;
-  return asyncApiListedAt(document.reading, at);
+  const listed = asyncApiListedAt(document.reading, at);
+  return listed === null || listed.parts.length + listed.strays.length === 0 ? null : listed;
 }

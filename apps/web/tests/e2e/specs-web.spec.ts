@@ -94,6 +94,12 @@
  *       key with the last; a listed message of another channel is drawn
  *       as the text writes it and its tick takes it out; the page's undo
  *       and redo keys step each from the tick.
+ *   T19 Visual lets a reply list its messages and a part its traits: a
+ *       tick for every reusable trait of an operation once the text
+ *       holds one, and for every message of the channel a reply is on,
+ *       in the reply's own field; nothing drawn where no name stands to
+ *       tick; the page's undo and redo keys step each from the tick;
+ *       Spec Preview draws the names alone.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2056,4 +2062,187 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   await page.keyboard.press(undo);
   await expect(tickOf(PRESENCE, '#/servers/production')).toBeChecked();
   await expect(presence).toHaveAttribute('data-open', 'true');
+});
+
+// ── T19: a reply's messages and a part's traits ticked on the Visual face ──
+
+test('T19 — Visual lets a reply list its messages and a part its traits: an operation draws no traits while the text holds no trait of an operation, and a tick for each once it holds one, unmarked and with no sentence; a tick writes the list and the row stays open with the focus on the tick; the page’s undo and redo keys step it from the tick, and the mark pressed takes the list out; a reusable reply draws no messages until it says a channel, then a tick for every message of that channel in its own field; put on another channel, the message it still lists is drawn as the text writes it and its tick takes it out with the page holding the focus; Spec Preview draws the names alone, and no traits for an operation that takes none', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Traits');
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const OPERATION = 'asyncOperation:sendSubscribe';
+  const OTHER = 'asyncOperation:onNoteEvent';
+  const TRAIT = '#/components/operationTraits/newOperationTrait';
+  const REPLY = 'component:replies:newReply';
+  const PING = '#/channels/presence/messages/ping';
+  const SUBSCRIBE = '#/channels/noteEvents/messages/subscribe';
+  const operation = visualRow(OPERATION);
+  const other = visualRow(OTHER);
+  const reply = visualRow(REPLY);
+  const lackAdd = (group: string) =>
+    visual.locator(`[data-testid="spec-visual-lack"][data-lack="${group}"]`).getByTestId('spec-visual-lack-add');
+  /** The traits an open row draws, under their heading, and the tick of the one trait the text holds. */
+  const traitsOf = (outlineKey: string) =>
+    visualRow(outlineKey)
+      .locator('section')
+      .filter({ has: page.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits$/ }) });
+  const traitTick = (outlineKey: string) =>
+    traitsOf(outlineKey)
+      .locator(`[data-testid="spec-visual-list-part"][data-value="${TRAIT}"]`)
+      .getByTestId('spec-visual-list-tick');
+  /** The messages the reply's open row lists: its field, a part's tick by the pointer to it, and what is none of its parts. */
+  const messages = reply.locator('[data-testid="spec-card-field"][data-field="messages"]');
+  const messageTick = (written: string) =>
+    messages
+      .locator(`[data-testid="spec-visual-list-part"][data-value="${written}"]`)
+      .getByTestId('spec-visual-list-tick');
+  const strays = messages.getByTestId('spec-visual-list-stray');
+
+  // The text holds no trait of an operation: an operation's open row draws no traits, and its one list is
+  // its messages'.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(traitsOf(OPERATION)).toHaveCount(0);
+  await expect(operation.getByTestId('spec-visual-list')).toHaveCount(1);
+
+  // A trait of an operation, from the fold of the kinds the text lacks: every operation's open row then
+  // draws a tick for it, unmarked, named by the trait, with no sentence under the heading.
+  await visual.getByTestId('spec-visual-more-press').click();
+  await lackAdd('components:operationTraits').click();
+  await expect(visualRow('component:operationTraits:newOperationTrait')).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(traitsOf(OPERATION).getByTestId('spec-visual-list-part')).toHaveText(['newOperationTrait']);
+  await expect(traitTick(OPERATION)).not.toBeChecked();
+  await expect(traitTick(OPERATION)).toHaveAttribute('aria-label', 'newOperationTrait');
+  await expect(traitsOf(OPERATION).getByTestId('spec-card-note')).toHaveCount(0);
+
+  // A press on the tick writes the list with that trait: the mark follows, the row stays open and the tick
+  // holds the focus.
+  await traitTick(OPERATION).click();
+  await expect(traitTick(OPERATION)).toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(traitTick(OPERATION)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the tick, takes the list back; redo writes it again. The tick keeps the focus.
+  await page.keyboard.press(undo);
+  await expect(traitTick(OPERATION)).not.toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(traitTick(OPERATION)).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(traitTick(OPERATION)).toBeChecked();
+  await expect(traitTick(OPERATION)).toBeFocused();
+
+  // The mark pressed takes the trait out, and the list with it: the tick stands unmarked under its heading.
+  // Undo brings it back.
+  await traitTick(OPERATION).click();
+  await expect(traitTick(OPERATION)).not.toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(traitTick(OPERATION)).toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A reusable reply, from the same fold, says no channel: no message stands to tick, and it draws no
+  // `messages` at all.
+  await lackAdd('components:replies').click();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  await expect(messages).toHaveCount(0);
+  await expect(reply.getByTestId('spec-visual-list')).toHaveCount(0);
+
+  // More fields writes its channel, naming the document's last: the reply then draws a tick for every
+  // message of that channel in its `messages` field, unmarked, with no sentence.
+  await reply.getByTestId('spec-visual-fields-press').click();
+  await reply.locator('[data-testid="spec-visual-field-add"][data-field="channel"]').click();
+  await expect(messages.getByTestId('spec-visual-list-part')).toHaveText(['ping']);
+  await expect(messageTick(PING)).not.toBeChecked();
+  await expect(messageTick(PING)).toHaveAttribute('aria-label', 'ping');
+  await expect(reply.getByTestId('spec-card-note')).toHaveCount(0);
+
+  // A press on the tick writes the list as the reply's own lines; undo and redo step it from the tick.
+  await messageTick(PING).click();
+  await expect(messageTick(PING)).toBeChecked();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await expect(messageTick(PING)).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await page.keyboard.press(undo);
+  await expect(messageTick(PING)).not.toBeChecked();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await expect(messageTick(PING)).toBeFocused();
+  await page.keyboard.press(redo);
+  await expect(messageTick(PING)).toBeChecked();
+  await expect(messageTick(PING)).toBeFocused();
+
+  // The reply is put on another channel: its ticks are that channel's messages, and the message it still
+  // lists is none of them. It is drawn after them, ticked, as the text writes it.
+  await reply
+    .locator('[data-testid="spec-card-field"][data-field="channel"]')
+    .getByTestId('spec-visual-value-names')
+    .click();
+  await page.locator('[data-testid="spec-visual-value-pick-option"][data-value="#/channels/noteEvents"]').click();
+  await expect(messages.getByTestId('spec-visual-list-part')).toHaveText(['subscribe', 'noteEvent']);
+  await expect(messageTick(SUBSCRIBE)).not.toBeChecked();
+  await expect(strays).toHaveText([PING]);
+  await expect(strays).toHaveAttribute('data-ruled-out', 'true');
+  await expect(strays.getByTestId('spec-visual-list-tick')).toBeChecked();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Its tick takes it out, and the list with it: the page holds the focus, the row stays open, and the
+  // field stays with its ticks unmarked. A tick then writes the list anew.
+  await strays.getByTestId('spec-visual-list-tick').click();
+  await expect(strays).toHaveCount(0);
+  await expect(visual).toBeFocused();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await expect(messages.getByTestId('spec-visual-list-part')).toHaveText(['subscribe', 'noteEvent']);
+  await messageTick(SUBSCRIBE).click();
+  await expect(messageTick(SUBSCRIBE)).toBeChecked();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // Spec Preview reads the reply and draws the message it lists as a name in its field: no tick.
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('newReply');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="messages"]')).toHaveText(
+    'messagessubscribe',
+  );
+  await expect(preview.getByTestId('spec-visual-list')).toHaveCount(0);
+
+  // An operation that takes no trait: the page draws the tick it could mark, Spec Preview no traits at all.
+  await other.getByTestId('spec-visual-row-press').click();
+  await expect(other).toHaveAttribute('data-open', 'true');
+  await expect(traitTick(OTHER)).not.toBeChecked();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('onNoteEvent');
+  await expect(preview.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits$/ })).toHaveCount(0);
+
+  // The one that takes the trait reads in Spec Preview as the trait's name under the heading: no tick.
+  await operation.getByTestId('spec-visual-row-press').click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
+  await expect(preview.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits$/ })).toHaveCount(1);
+  await expect(preview.getByTestId('spec-card-link').filter({ hasText: 'newOperationTrait' })).toHaveCount(1);
+  await expect(preview.getByTestId('spec-visual-list')).toHaveCount(0);
+
+  // The text's own face holds each list as items of its own lines, a quoted pointer each.
+  await operation.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText(`- $ref: '${TRAIT}'`);
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await reply.getByTestId('spec-visual-row-press').click();
+  await expect(reply).toHaveAttribute('data-open', 'true');
+  await reply.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(lines).toContainText(`- $ref: '${SUBSCRIBE}'`);
+  await expect(lines).not.toContainText(PING);
 });
