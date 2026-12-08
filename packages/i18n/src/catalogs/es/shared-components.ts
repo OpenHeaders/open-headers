@@ -452,6 +452,7 @@ export const sharedComponents = {
   'shared.docs.pageCount': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '{count} página',
+      many: '{count} páginas',
       other: '{count} páginas',
     }),
   'shared.docs.newArea': 'nuevo',
