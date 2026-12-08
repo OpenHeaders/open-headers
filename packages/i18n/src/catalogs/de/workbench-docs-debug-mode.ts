@@ -36,9 +36,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': 'sitzt in der Fußzeile jeder Oberfläche, direkt links von',
   'workbench.docs.body.debugMode.systemStatusLink': 'Systemstatus',
   'workbench.docs.body.debugMode.control1Suffix':
-    '. Der eingebaute Schalter schaltet ihn ein und aus, der farbige Punkt verfolgt seinen Zustand, und ' +
-    'Punkt + Beschriftung öffnen ein Popover mit allem Übrigen — Reichweite, angeheftete Tabs und die Liste ' +
-    'der gerade angehängten Tabs.',
+    '. Der eingebaute Schalter schaltet ihn ein und aus, der farbige Punkt verfolgt seinen Zustand, und Punkt + Beschriftung öffnen ein Popover mit allem Übrigen — Reichweite, angeheftete Tabs und eine Zeichnung der Browserfenster, in der die angehängten Tabs umrandet sind.',
   'workbench.docs.body.debugMode.surfaceCaption':
     'Der eingebaute Schalter schaltet ihn ein; Punkt + Beschriftung öffnen das Popover für alles Übrige.',
   'workbench.docs.body.debugMode.scopeHeading': 'Wählen, was inspiziert wird',
@@ -60,12 +58,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'Diesen Browser-Tab einbeziehen',
   'workbench.docs.body.debugMode.consent1Suffix':
     '— so hängst du genau diesen einen Tab an, ohne die Reichweite für alles andere auszuweiten.',
-  'workbench.docs.body.debugMode.attached1Prefix': 'Die Liste',
-  'workbench.docs.body.debugMode.attachedTabs': 'Angehängte Tabs',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'zeigt jeden Tab, den der Debug-Modus gerade steuert, jeweils mit einer Aktion zum Springen in den Tab. ' +
-    'Die angehängte Menge wird immer neu aus deiner Reichweite, deinen angehefteten Tabs und den offenen ' +
-    'Panels berechnet — sie spiegelt die Gegenwart, nie einen veralteten Schnappschuss.',
+  'workbench.docs.body.debugMode.drawn1':
+    'Das Popover zeichnet die Fenster des Browsers mit ihren Tabs: Ein Tab, den der Debug-Modus gerade steuert, ist grün umrandet, ein pausierter gelb, und ein Klick auf einen gezeichneten Tab wechselt zu ihm. Die angehängte Menge wird immer neu aus deiner Reichweite, deinen angehefteten Tabs und den offenen Panels berechnet — sie spiegelt die Gegenwart, nie einen veralteten Schnappschuss.',
   'workbench.docs.body.debugMode.scopeCaption':
     'Die angehängte Menge wird jedes Mal abgeleitet — erneutes Anhängen spielt sie nach, nichts wird gespeichert.',
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'Das Banner gilt für den ganzen Browser',

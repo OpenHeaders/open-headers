@@ -1870,8 +1870,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    'El modo de depuración vive en el pie — un interruptor en línea lo activa; el punto y la etiqueta abren ' +
-    'un popover con el alcance, el pin por pestaña y la lista de pestañas adjuntas.',
+    'El modo de depuración vive en el pie — un interruptor en línea lo activa; el punto y la etiqueta abren un popover con el alcance, el pin por pestaña y un dibujo de las pestañas del navegador con la adjunta rodeada por un anillo.',
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'El modo de depuración vive en el pie',
   'workbench.docs.diagrams.debugMode.surfaceCaption': 'El interruptor lo activa · punto + etiqueta abren el popover.',
   'workbench.docs.diagrams.debugMode.debugMode': 'Modo de depuración',
@@ -1879,8 +1878,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': 'Inspeccionar',
   'workbench.docs.diagrams.debugMode.scopeBoth': 'Ambas ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'Incluir esta pestaña',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'Pestañas adjuntas (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': 'Pestaña #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     'El conjunto adjunto se deriva: el alcance elegido unido a las pestañas fijadas, intersectado con el ' +
     'interruptor maestro. Con el modo apagado, nada se adjunta.',

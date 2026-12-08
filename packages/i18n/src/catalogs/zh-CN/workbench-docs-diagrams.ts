@@ -1650,7 +1650,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    '调试模式位于页脚——内联开关负责启停；圆点和标签打开一个弹出层，含范围、按标签页固定和已附加标签页列表。',
+    '调试模式位于页脚——内联开关负责启停；圆点和标签打开一个弹出层，含范围、按标签页固定，以及一幅浏览器标签页的示意图，其中已附加的标签页带有圈框。',
   'workbench.docs.diagrams.debugMode.surfaceTitle': '调试模式位于页脚',
   'workbench.docs.diagrams.debugMode.surfaceCaption': '开关负责启停 · 圆点 + 标签打开弹出层。',
   'workbench.docs.diagrams.debugMode.debugMode': '调试模式',
@@ -1658,8 +1658,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': '检查',
   'workbench.docs.diagrams.debugMode.scopeBoth': '两者 ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': '包含此标签页',
-  'workbench.docs.diagrams.debugMode.attachedTabs': '已附加标签页（1）',
-  'workbench.docs.diagrams.debugMode.tabRow': '标签页 #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     '附加集合是推导出来的：所选范围与固定标签页取并集，再与总开关取交集。调试模式关闭时不附加任何标签页。',
   'workbench.docs.diagrams.debugMode.scopeTitle': '附加的对象',

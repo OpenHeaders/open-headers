@@ -1762,7 +1762,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    'デバッグモードはフッターにあります。インラインのスイッチで切り替え、ドットとラベルはスコープ、タブごとのピン、アタッチ済みタブの一覧を持つポップオーバーを開きます。',
+    'デバッグモードはフッターにあります。インラインのスイッチで切り替え、ドットとラベルはスコープ、タブごとのピン、アタッチ済みのタブを枠で囲んだブラウザーのタブの図を持つポップオーバーを開きます。',
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'デバッグモードはフッターにある',
   'workbench.docs.diagrams.debugMode.surfaceCaption': 'スイッチで切り替え · ドット + ラベルでポップオーバーを開く。',
   'workbench.docs.diagrams.debugMode.debugMode': 'デバッグモード',
@@ -1770,8 +1770,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': '検査',
   'workbench.docs.diagrams.debugMode.scopeBoth': '両方 ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'このタブを含める',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'アタッチ済みのタブ（1）',
-  'workbench.docs.diagrams.debugMode.tabRow': 'タブ #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     'アタッチされる集合は導出されます：選んだスコープとピン留めしたタブの和集合を、マスタースイッチと交差させたもの。デバッグモードがオフなら何もアタッチされません。',
   'workbench.docs.diagrams.debugMode.scopeTitle': '何がアタッチされるか',

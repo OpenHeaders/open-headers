@@ -35,9 +35,7 @@ export const workbenchDocsDebugMode = {
     'está en el pie de página de cada superficie, justo a la izquierda de',
   'workbench.docs.body.debugMode.systemStatusLink': 'Estado del sistema',
   'workbench.docs.body.debugMode.control1Suffix':
-    '. El conmutador integrado lo activa y lo desactiva, el punto de color sigue su salud, y el punto + etiqueta ' +
-    'abren un popover con todo lo demás — alcance, pestañas fijadas y la lista de pestañas adjuntas en este ' +
-    'momento.',
+    '. El conmutador integrado lo activa y lo desactiva, el punto de color sigue su salud, y el punto + etiqueta abren un popover con todo lo demás — alcance, pestañas fijadas y un dibujo de las ventanas del navegador con las pestañas adjuntas rodeadas por un anillo.',
   'workbench.docs.body.debugMode.surfaceCaption':
     'El conmutador integrado lo activa; el punto + etiqueta abren el popover para todo lo demás.',
   'workbench.docs.body.debugMode.scopeHeading': 'Elegir qué inspeccionar',
@@ -59,12 +57,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'Incluir esta pestaña del navegador',
   'workbench.docs.body.debugMode.consent1Suffix':
     'para fijar solo esa pestaña sin ampliar el alcance para todo lo demás.',
-  'workbench.docs.body.debugMode.attached1Prefix': 'La lista',
-  'workbench.docs.body.debugMode.attachedTabs': 'Pestañas adjuntas',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'muestra cada pestaña que el modo de depuración está dirigiendo en este momento, cada una con una acción ' +
-    'para saltar a esa pestaña. El conjunto adjunto se recalcula siempre a partir de tu alcance, tus pestañas ' +
-    'fijadas y los paneles abiertos — refleja el presente, nunca una instantánea obsoleta.',
+  'workbench.docs.body.debugMode.drawn1':
+    'El popover dibuja las ventanas del navegador con sus pestañas: una pestaña que el modo de depuración está dirigiendo en este momento lleva un anillo verde, una en pausa uno amarillo, y al pulsar una pestaña dibujada se cambia a ella. El conjunto adjunto se recalcula siempre a partir de tu alcance, tus pestañas fijadas y los paneles abiertos — refleja el presente, nunca una instantánea obsoleta.',
   'workbench.docs.body.debugMode.scopeCaption':
     'El conjunto adjunto se deriva cada vez — volver a adjuntar lo reproduce, no se almacena nada.',
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'El aviso abarca todo el navegador',

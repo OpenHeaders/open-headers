@@ -36,7 +36,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': '알약은 모든 화면의 푸터에서',
   'workbench.docs.body.debugMode.systemStatusLink': '시스템 상태',
   'workbench.docs.body.debugMode.control1Suffix':
-    '의 바로 왼쪽에 있습니다. 인라인 스위치로 켜고 끄며, 색 점이 상태를 따라가고, 점과 레이블을 누르면 나머지 전부, 즉 범위, 탭별 고정, 현재 연결된 탭 목록을 담은 팝오버가 열립니다.',
+    '의 바로 왼쪽에 있습니다. 인라인 스위치로 켜고 끄며, 색 점이 상태를 따라가고, 점과 레이블을 누르면 나머지 전부, 즉 범위, 탭별 고정, 연결된 탭에 테두리를 두른 브라우저 창 그림을 담은 팝오버가 열립니다.',
   'workbench.docs.body.debugMode.surfaceCaption':
     '인라인 스위치로 켜고, 점과 레이블로 나머지 전부를 담은 팝오버를 엽니다.',
   'workbench.docs.body.debugMode.scopeHeading': '검사할 대상 고르기',
@@ -56,10 +56,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': '이 브라우저 탭 포함',
   'workbench.docs.body.debugMode.consent1Suffix':
     '고정 항목이 나타나므로, 나머지의 범위를 넓히지 않고 그 탭 하나만 연결할 수 있습니다.',
-  'workbench.docs.body.debugMode.attached1Prefix': '이',
-  'workbench.docs.body.debugMode.attachedTabs': '연결된 탭',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    '목록은 디버그 모드가 지금 구동 중인 모든 탭을 보여 주며, 각 탭에는 해당 탭으로 이동하는 작업이 있습니다. 연결 집합은 항상 범위, 고정, 열려 있는 패널에서 다시 계산되므로, 오래된 스냅샷이 아니라 현재를 반영합니다.',
+  'workbench.docs.body.debugMode.drawn1':
+    '팝오버는 브라우저의 창과 그 탭을 그려 보여 줍니다. 디버그 모드가 지금 구동 중인 탭은 초록색 테두리로, 일시 중지된 탭은 노란색 테두리로 표시되며, 그려진 탭을 누르면 해당 탭으로 전환됩니다. 연결 집합은 항상 범위, 고정, 열려 있는 패널에서 다시 계산되므로, 오래된 스냅샷이 아니라 현재를 반영합니다.',
   'workbench.docs.body.debugMode.scopeCaption':
     '연결 집합은 매번 도출됩니다. 다시 연결하면 재생될 뿐, 아무것도 저장되지 않습니다.',
   'workbench.docs.body.debugMode.bannerCalloutTitle': '배너는 브라우저 전체에 표시됩니다',

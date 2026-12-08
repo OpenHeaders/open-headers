@@ -1890,8 +1890,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    'Режим отладки живёт в футере — встроенный переключатель включает его; точка и подпись открывают поповер с ' +
-    'областью, закреплением по вкладкам и списком подключённых вкладок.',
+    'Режим отладки живёт в футере — встроенный переключатель включает его; точка и подпись открывают поповер с областью, закреплением по вкладкам и рисунком вкладок браузера, где подключённая вкладка обведена.',
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'Режим отладки живёт в футере',
   'workbench.docs.diagrams.debugMode.surfaceCaption': 'Переключатель включает его · точка + подпись открывают поповер.',
   'workbench.docs.diagrams.debugMode.debugMode': 'Режим отладки',
@@ -1899,8 +1898,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': 'Подключать к',
   'workbench.docs.diagrams.debugMode.scopeBoth': 'Обе ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'Включить эту вкладку',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'Подключённые вкладки (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': 'Вкладка #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     'Набор подключённых вкладок выводится: выбранная область объединяется с закреплёнными вкладками и пересекается с главным ' +
     'переключателем. При выключенном режиме отладки ничего не подключается.',

@@ -439,6 +439,20 @@ describe('the status pills', () => {
   it.each([STATUS_DOCS_SECTION_ID, DEBUG_DOCS_SECTION_ID])('open a page the workbench holds — %s', (id) => {
     expect(WORKBENCH_DOCS.find(id)).toMatchObject({ part: null });
   });
+
+  it('Debug mode’s page says its popover draws the browser, and its first diagram rings one drawn tab in place of a list', () => {
+    const { container } = draw(sectionOf(DEBUG_DOCS_SECTION_ID));
+    const page = container.textContent ?? '';
+    expect(page).toContain(t('workbench.docs.body.debugMode.drawn1'));
+    expect(page).not.toContain('Attached tabs');
+    expect(page).not.toContain('Tab #11 · example.com');
+
+    const surface = [...container.querySelectorAll('svg[role="img"]')].find(
+      (svg) => svg.getAttribute('aria-label') === t('workbench.docs.diagrams.debugMode.surfaceAria'),
+    );
+    expect(surface?.querySelectorAll('[data-ring="attached"]')).toHaveLength(1);
+    expect(surface?.textContent).toContain(t('workbench.docs.diagrams.debugMode.attached'));
+  });
 });
 
 describe('the DevTools panel’s Docs window', () => {
