@@ -409,6 +409,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': '방 참가',
   'shared.sampleCollection.noteTopics.name': '토픽별 노트 이벤트',
   'shared.sampleCollection.noteUpdated.name': '노트가 수정됨',
+  'shared.sampleCollection.folder.workflow': '워크플로의 노트',
+  'shared.sampleCollection.createNoteStep.name': '다시 읽을 노트 만들기',
+  'shared.sampleCollection.readCreatedNote.name': '만든 노트 읽기',
+  'shared.sampleCollection.inWorkflow.description':
+    '앞 단계가 캡처한 값을 읽으므로 단독이 아니라 워크플로의 단계로 전송됩니다.',
+  'shared.sampleCollection.example.name': '노트를 만든 다음 다시 읽기',
   'shared.sampleCollection.workflow.name': '토큰을 최신으로 유지',
   'shared.sampleCollection.add': '샘플 컬렉션 추가',
   'shared.sampleCollection.menu': '샘플 컬렉션',

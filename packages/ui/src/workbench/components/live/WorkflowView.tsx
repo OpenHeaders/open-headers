@@ -95,6 +95,8 @@ interface Props {
   /** Every environment's cache row of the workflow — absent for a draft never saved. */
   runs?: LiveWorkflowRunSnapshot[];
   boundVars?: LiveVariable[];
+  /** Whether the person may add the sample collection — a workflow with no step offers an example on it. */
+  mayAddSample?: boolean;
   /** What opens a request's own tab — a step's panel opens the request the step names. */
   requestOpeners?: StepRequestOpeners;
 }
@@ -113,6 +115,7 @@ const WorkflowView: React.FC<Props> = ({
   cacheRun: latestCacheRun,
   runs,
   boundVars,
+  mayAddSample,
   requestOpeners,
 }) => {
   const model = useWorkflowFormModel(draft, setDraft);
@@ -232,6 +235,7 @@ const WorkflowView: React.FC<Props> = ({
           cacheRun={cacheRun}
           boundVars={boundVars}
           stepChoices={model.stepChoices}
+          mayAddSample={mayAddSample}
           requestOpeners={requestOpeners}
         />
       </div>

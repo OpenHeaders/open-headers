@@ -237,6 +237,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       openCreateMqttRequestTab,
       openCreateGraphqlRequestTab,
       openRequestFolderOverview,
+      openCreateLiveWorkflow,
     },
     createOffers,
   );
@@ -754,6 +755,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         draftName={tab.draftName ?? tab.label}
         seedSteps={tab.liveWorkflowSeedSteps}
         mayRun={editorOffers.workflow.run}
+        mayAddSample={createOffers.sampleCollection}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         requestOpeners={requestOpenersBeside}

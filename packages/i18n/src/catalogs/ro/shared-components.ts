@@ -438,6 +438,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Intrare într-o cameră',
   'shared.sampleCollection.noteTopics.name': 'Evenimente pentru notițe, pe subiecte',
   'shared.sampleCollection.noteUpdated.name': 'O notiță este modificată',
+  'shared.sampleCollection.folder.workflow': 'Note într-un flux de lucru',
+  'shared.sampleCollection.createNoteStep.name': 'Creare notă de recitit',
+  'shared.sampleCollection.readCreatedNote.name': 'Citire notă creată',
+  'shared.sampleCollection.inWorkflow.description':
+    'Citește ce au capturat pașii dinaintea sa, deci se trimite ca pas al unui flux de lucru, nu singură.',
+  'shared.sampleCollection.example.name': 'Creați o notă, apoi recitiți-o',
   'shared.sampleCollection.workflow.name': 'Ține tokenul la zi',
   'shared.sampleCollection.add': 'Adăugați colecția exemplu',
   'shared.sampleCollection.menu': 'Colecție exemplu',

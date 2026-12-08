@@ -36,7 +36,10 @@ export type LiveStorageDocRef =
 export interface WorkflowSeedStep {
   requestUid: string;
   requestName: string;
+  /** The HTTP verb — or the kind's code, `GQL` or `MQTT`. */
   method: string;
+  /** Present for a request of a kind: a GraphQL request seeds a call, an MQTT request a listen. */
+  kind?: 'graphql' | 'mqtt';
 }
 
 /**

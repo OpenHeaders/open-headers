@@ -4,7 +4,7 @@
  * notes sample (`server/notes-sample.ts`), the server the collection
  * dials as written: real Chromium with the built extension, no daemon.
  *
- *   S1  The press on the empty section's link: the ten requests land in
+ *   S1  The press on the empty section's link: the twelve requests land in
  *       the drawn order, the notice names the pieces, Sign in opens.
  *   S2  The vault's `API_KEY` set in the Vault row, and nothing sent yet:
  *       the server's count of calls is the same after the browser is
@@ -86,11 +86,11 @@ async function rowIds(prefix: string, count: number): Promise<string[]> {
   return found.evaluateAll((els) => els.map((el) => el.getAttribute('data-item-id') ?? ''));
 }
 
-/** Expand the collection, then its two folders: a request has no row until its container is open. */
+/** Expand the collection, then its three folders: a request has no row until its container is open. */
 async function expandSample(): Promise<void> {
   const rows = new TreeRows(page);
   for (const id of await rowIds('req-col-', 1)) await rows.expandIfCollapsed(id);
-  for (const id of await rowIds('req-folder-', 2)) await rows.expandIfCollapsed(id);
+  for (const id of await rowIds('req-folder-', 3)) await rows.expandIfCollapsed(id);
 }
 
 async function workflowUid(): Promise<string> {
@@ -133,7 +133,7 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-test('S1 — the press on the empty section lands the ten requests in order and opens Sign in', async () => {
+test('S1 — the press on the empty section lands the twelve requests in order and opens Sign in', async () => {
   await page.getByTestId('sidebar-add-sample-collection').click();
   await expect(page.locator('.ant-message-notice-title').last()).toContainText(
     `Added "Notes sample" with its Protobuf spec, the workflow "${WORKFLOW_NAME}" and the live variable accessToken`,
@@ -149,6 +149,8 @@ test('S1 — the press on the empty section lands the ten requests in order and 
     /Create a note/,
     /The signed-in user and their notes/,
     /A note is created/,
+    /Create a note to read back/,
+    /Read the created note/,
     /GetNote/,
     /Note events/,
     /Join a room/,

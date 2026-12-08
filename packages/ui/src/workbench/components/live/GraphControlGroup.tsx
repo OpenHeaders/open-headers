@@ -24,13 +24,19 @@ export function stackedGroupSize(buttons: number): Size {
   return { width: BUTTON + BOX_EDGE, height: buttons * BUTTON + BOX_EDGE };
 }
 
-const GraphControlGroup: React.FC<{ stacked?: boolean; children: React.ReactNode }> = ({
-  stacked = false,
-  children,
-}) => {
+/** The class of a control that rests dim over the graph and is whole under the pointer (the editor stylesheet). */
+export const GRAPH_CHROME_CLASS = 'oh-wf-graph-chrome';
+
+const GraphControlGroup: React.FC<{
+  stacked?: boolean;
+  /** The group is one of the pane's own, standing over the graph: it rests dim. */
+  resting?: boolean;
+  children: React.ReactNode;
+}> = ({ stacked = false, resting = false, children }) => {
   const { token } = theme.useToken();
   return (
     <div
+      className={resting ? GRAPH_CHROME_CLASS : undefined}
       style={{
         display: 'flex',
         flexDirection: stacked ? 'column' : 'row',

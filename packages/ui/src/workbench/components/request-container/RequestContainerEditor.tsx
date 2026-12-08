@@ -62,7 +62,7 @@ import {
 import { App, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RequestContainerSection } from '../../types';
+import type { RequestContainerSection, WorkflowSeedStep } from '../../types';
 import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
 import { ContainerTitle } from '../container/ContainerTitle';
 import { useContainerSection } from '../container/use-container-section';
@@ -106,6 +106,8 @@ export interface RequestContainerOverviewActions {
   }) => void;
   onCreateMqttRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateGraphqlRequest?: (context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in where a workflow may be made: a new one opens on the requests ticked in the container. */
+  onCreateWorkflow?: (context: { seedSteps: WorkflowSeedStep[]; name: string }) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 

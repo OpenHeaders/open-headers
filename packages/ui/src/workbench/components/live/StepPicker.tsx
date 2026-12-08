@@ -4,6 +4,8 @@
  * then the saved requests with their collection path. A kind taken is a
  * step with nothing picked yet; a request taken is a call on it — a
  * listen, for a request that opens a session. Enter takes the first row.
+ * A kind's row says at its right what the kind acts on (S88): the request
+ * kinds it takes today, and greyed, with a hover, the ones to come.
  *
  * `StepPickerPopover` hangs it on a door: the button that opens it, or a
  * point of the graph.
@@ -11,16 +13,20 @@
 
 import { SearchOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Input, Popover, theme } from 'antd';
+import { Input, Popover, Tooltip, theme } from 'antd';
 import type { TooltipPlacement } from 'antd/es/tooltip';
 import type React from 'react';
 import { useState } from 'react';
+import { requestKindMeta } from '../../request-kind-menu';
+import { REQUEST_KIND_COLORS } from '../sidebar/icons';
+import type { StepAction } from './step-action';
 import { STEP_KIND_WORD } from './step-facts';
 import {
   matchesStepSearch,
   offeredStepActions,
   offeredStepRequests,
   pickOfRequest,
+  STEP_ACTION_REQUEST_KINDS,
   type StepPick,
   type StepPickerChoices,
 } from './step-picker';
@@ -36,11 +42,40 @@ interface StepPickerProps {
 
 interface PickerRow {
   testId: string;
-  /** What a search reads, and the row's hover name. */
+  /** The row's hover name. */
   text: string;
+  /** What a search reads: the row's name, and for a kind the codes of the requests it takes today. */
+  search: string;
   label: React.ReactNode;
   pick: StepPick;
+  /** A step kind's row: what the kind acts on stands at its right. */
+  action?: StepAction;
 }
+
+/** What a step kind acts on: the request kinds it takes today in their own tint, the ones to come greyed. */
+const StepKindRequestKinds: React.FC<{ action: StepAction }> = ({ action }) => {
+  const t = useT();
+  const { now, soon } = STEP_ACTION_REQUEST_KINDS[action];
+  return (
+    <span className="oh-wf-picker-kinds" data-testid={`wf-step-picker-kinds-${action}`}>
+      {now.map((kind) => (
+        <span key={kind} style={{ color: REQUEST_KIND_COLORS[kind] }}>
+          {requestKindMeta(kind).code}
+        </span>
+      ))}
+      {soon.map((kind) => {
+        const meta = requestKindMeta(kind);
+        return (
+          <Tooltip key={kind} title={t('workbench.editors.live.picker.kindSoon', { kind: t(meta.labelKey) })}>
+            <span className="oh-wf-picker-kind--soon" data-testid={`wf-step-picker-soon-${action}-${kind}`}>
+              {meta.code}
+            </span>
+          </Tooltip>
+        );
+      })}
+    </span>
+  );
+};
 
 const HEAD: React.CSSProperties = {
   padding: '6px 4px 2px',
@@ -68,20 +103,29 @@ const StepPicker: React.FC<StepPickerProps> = ({ open, choices, onPick, onClose 
   const kinds: PickerRow[] = offeredStepActions(choices.sessionAuthoring)
     .map((action): PickerRow => {
       const text = t(STEP_KIND_WORD[action]);
-      return { testId: `wf-step-picker-kind-${action}`, text, label: text, pick: { kind: 'action', action } };
+      const codes = STEP_ACTION_REQUEST_KINDS[action].now.map((kind) => requestKindMeta(kind).code);
+      return {
+        testId: `wf-step-picker-kind-${action}`,
+        text,
+        search: [text, ...codes].join(' '),
+        label: text,
+        pick: { kind: 'action', action },
+        action,
+      };
     })
-    .filter((row) => matchesStepSearch(row.text, query));
+    .filter((row) => matchesStepSearch(row.search, query));
   const offered = offeredStepRequests(choices);
   const requests: PickerRow[] = buildRequestPickerOptions(offered, token)
     .map(
       (option, index): PickerRow => ({
         testId: `wf-step-picker-request-${option.value}`,
         text: option.title,
+        search: option.title,
         label: option.label,
         pick: pickOfRequest(offered[index]),
       }),
     )
-    .filter((row) => matchesStepSearch(row.text, query));
+    .filter((row) => matchesStepSearch(row.search, query));
   const first = kinds[0] ?? requests[0];
 
   const rowsOf = (rows: PickerRow[]) =>
@@ -89,13 +133,14 @@ const StepPicker: React.FC<StepPickerProps> = ({ open, choices, onPick, onClose 
       <button
         key={row.testId}
         type="button"
-        className="oh-wf-picker-row"
+        className={row.action === undefined ? 'oh-wf-picker-row' : 'oh-wf-picker-row oh-wf-picker-row--kind'}
         data-testid={row.testId}
         data-first={row === first ? 'true' : undefined}
-        title={row.text}
+        title={row.action === undefined ? row.text : undefined}
         onClick={() => take(row.pick)}
       >
         {row.label}
+        {row.action !== undefined && <StepKindRequestKinds action={row.action} />}
       </button>
     ));
 

@@ -28,13 +28,14 @@ const BOTTOM_MIN = 220;
 const BOTTOM_MAX_RATIO = 0.6;
 const EDITOR_MIN = 400;
 
-// First-open viewport ratios. Inspector seeds at 31% (1.3× the legacy
-// 24%) because Docs + Scope live there and benefit from reading width.
-// Reset behavior is owned by Allotment's native sashreset → side panes'
-// `preferredSize` (set to each pane's min in ShellLayout), so reset
-// snaps to min-width.
+// First-open viewport ratios. Inspector seeds at six tenths of the 31%
+// it once took: the editor between the two side panes keeps the room.
+// On a laptop that is under the pane's minimum, so it opens at
+// INSPECTOR_MIN; a wide screen gives it more. Reset behavior is owned
+// by Allotment's native sashreset → side panes' `preferredSize` (set to
+// each pane's min in ShellLayout), so reset snaps to min-width.
 const SIDEBAR_SEED_RATIO = 0.22;
-const INSPECTOR_SEED_RATIO = 0.31;
+const INSPECTOR_SEED_RATIO = 0.186;
 // Bottom seeds at half the viewport so the terminal / TUI dashboard
 // opens in its full two-column layout (it collapses to one pane at a
 // time when the terminal grid falls under ~16 rows), never as a
@@ -130,8 +131,7 @@ function computeSizes(vw: number, vh: number, persisted: PersistedLayout | null)
   // rule / request names without truncating, without eating too much
   // editor width. The left-bottom pane (API Requests) shares the same
   // width, so widening the sidebar widens both stacked tool windows.
-  // Inspector seeds wider (Docs + Scope live there) and the bottom
-  // panel takes a bit under half the viewport height.
+  // The bottom panel takes a bit under half the viewport height.
   return {
     sidebar: {
       preferred: clamp(Math.round(vw * SIDEBAR_SEED_RATIO), SIDEBAR_MIN, SIDEBAR_MAX),

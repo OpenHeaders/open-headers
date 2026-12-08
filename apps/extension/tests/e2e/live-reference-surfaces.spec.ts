@@ -48,7 +48,7 @@ async function openRequest(name: string): Promise<void> {
   await workbench.showRequestsView();
   const rows = new TreeRows(page);
   for (const id of await rowIds('req-col-', 1)) await rows.expandIfCollapsed(id);
-  for (const id of await rowIds('req-folder-', 2)) await rows.expandIfCollapsed(id);
+  for (const id of await rowIds('req-folder-', 3)) await rows.expandIfCollapsed(id);
   await page.locator('[data-item-id^="request-"]').filter({ hasText: name }).click();
 }
 

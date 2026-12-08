@@ -110,6 +110,8 @@
    * judged it and one a run took. `blocked` is the one colour the design
    * does not have: a step this host cannot run. */
   --oh-wf-bg: #f5f5f7;
+  /* A dot of the graph's ground: just there, under everything. */
+  --oh-wf-ground-dot: #d2d2d7;
   --oh-wf-surface: #ffffff;
   --oh-wf-text: #1d1d1f;
   --oh-wf-text-secondary: #6e6e73;
@@ -140,9 +142,22 @@
   --oh-wf-capture-bg: #e6f4f4;
 }
 
+[data-theme='light'] {
+  /* Workflow view — the graph's ground follows a light theme: halfway
+   * between an editor's own ground and the gutter around the panes, a
+   * shade apart from both. Its dots are the text's colour, faint. Each
+   * colour names the default theme's own where a theme's is not in reach. */
+  --oh-wf-bg: color-mix(in srgb, var(--ant-color-bg-container, #ffffff) 50%, var(--ant-color-bg-layout, #e8e8e8));
+  --oh-wf-ground-dot: color-mix(in srgb, var(--ant-color-text, rgba(0, 0, 0, 0.88)) 16%, transparent);
+}
+
 [data-theme='dark'] {
-  /* Workflow view — the dark theme reads the app's own tokens. */
-  --oh-wf-bg: var(--ant-color-bg-layout);
+  /* Workflow view — the dark theme reads the app's own tokens. The
+   * graph's ground is the light themes' rule: halfway between an
+   * editor's own ground and the gutter. A node stands a shade over it,
+   * told by its edge. */
+  --oh-wf-bg: color-mix(in srgb, var(--ant-color-bg-container, #141414) 50%, var(--ant-color-bg-layout, #262626));
+  --oh-wf-ground-dot: var(--ant-color-border);
   --oh-wf-surface: var(--ant-color-bg-elevated);
   --oh-wf-text: var(--ant-color-text);
   --oh-wf-text-secondary: var(--ant-color-text-secondary);

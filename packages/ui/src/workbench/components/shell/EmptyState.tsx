@@ -11,20 +11,13 @@
  * make it; one that opens a page (workspace variables, the vault) stays.
  */
 
-import {
-  FolderAddOutlined,
-  ImportOutlined,
-  RightOutlined,
-  SisternodeOutlined,
-  SwapOutlined,
-  ToolOutlined,
-} from '@ant-design/icons';
+import { FolderAddOutlined, ImportOutlined, SisternodeOutlined, SwapOutlined, ToolOutlined } from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
 import { ApiRequestsIcon, RequestRulesIcon, VariablesIcon } from '@openheaders/ui/shared/icons';
 import { usePopoverViewportFit } from '@openheaders/ui/shared/popover';
 import { Dropdown, type MenuProps, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { forwardRef, useState } from 'react';
+import { useState } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import type { CreateOffers } from '../../offers/create-offers';
 import { type RequestKind, buildRequestKindMenuItems } from '../../request-kind-menu';
@@ -32,6 +25,7 @@ import { buildRuleTypeMenuItemsWithTemplates, templatesBadge } from '../../rule-
 import { useSettingValue } from '../../settings/hooks';
 import CappedMenuPopup from '../shared/CappedMenuPopup';
 import { scopeBadge } from '../shared/scope-colors';
+import ActionRow from './ActionRow';
 
 const { Text } = Typography;
 
@@ -119,40 +113,6 @@ function buildVariableScopeMenuItems(
     },
   ];
 }
-
-interface ActionRowProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  icon: React.ReactNode;
-  label: string;
-  description: string;
-  showDescription: boolean;
-  hasMenu?: boolean;
-}
-
-/**
- * One create gesture. A native button so it works both standalone
- * (`onClick`) and as an Ant `Dropdown` trigger (ref + injected handlers
- * flow through `...rest`).
- */
-const ActionRow = forwardRef<HTMLButtonElement, ActionRowProps>(
-  ({ icon, label, description, showDescription, hasMenu, className, ...rest }, ref) => (
-    // `className` is merged, not overwritten — when this row is an Ant
-    // `Dropdown` trigger, Ant clones it with its own `ant-dropdown-trigger`
-    // class; dropping `oh-empty-action` here would strip the flex layout.
-    <button type="button" className={`oh-empty-action${className ? ` ${className}` : ''}`} ref={ref} {...rest}>
-      <span className="oh-empty-action-icon">{icon}</span>
-      <span className="oh-empty-action-text">
-        <span className="oh-empty-action-label">{label}</span>
-        {showDescription && (
-          <Text type="secondary" className="oh-empty-action-desc">
-            {description}
-          </Text>
-        )}
-      </span>
-      {hasMenu && <RightOutlined className="oh-empty-action-chevron" aria-hidden="true" />}
-    </button>
-  ),
-);
-ActionRow.displayName = 'ActionRow';
 
 /** Sticky footer row of a create menu — styled like a dropdown item but
  *  rendered outside the scroller so it never scrolls away. */

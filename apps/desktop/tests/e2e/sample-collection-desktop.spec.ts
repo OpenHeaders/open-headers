@@ -3,16 +3,16 @@
  * empty workspace of the built app:
  *
  *   D1  every piece lands: the notice names the spec, the workflow and
- *       the live variable, the ten requests stand in the drawn order,
+ *       the live variable, the twelve requests stand in the drawn order,
  *       Sign in opens.
  *
- * The press is eighteen writes, each made the moment the one before it
+ * The press is twenty-one writes, each made the moment the one before it
  * is answered and each reading what the window knows of the ones
  * before: a request takes its place after its parent's last child, the
  * workflow's save looks the workflow up. So the leg holds only while a
  * write's answer reaches the window after the broadcast of that write —
  * an answer that came first gave two siblings one place and left the
- * workflow unsaved ("with gaps — 17 created, 1 failed").
+ * workflow unsaved ("with gaps — 20 created, 1 failed").
  *
  * Nothing is seeded and nothing is sent. Requires
  * `pnpm turbo build --filter=@openheaders/desktop`.
@@ -45,11 +45,11 @@ async function rowIds(prefix: string, count: number): Promise<string[]> {
   return found.evaluateAll((els) => els.map((el) => el.getAttribute('data-item-id') ?? ''));
 }
 
-/** Expand the collection, then its two folders: a request has no row until its container is open. */
+/** Expand the collection, then its three folders: a request has no row until its container is open. */
 async function expandSample(): Promise<void> {
   const rows = new TreeRows(page);
   for (const id of await rowIds('req-col-', 1)) await rows.expandIfCollapsed(id);
-  for (const id of await rowIds('req-folder-', 2)) await rows.expandIfCollapsed(id);
+  for (const id of await rowIds('req-folder-', 3)) await rows.expandIfCollapsed(id);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -97,7 +97,7 @@ test.afterAll(async () => {
   await electronApp?.close().catch(() => undefined);
 });
 
-test('D1 — the press lands every piece, the ten requests in the drawn order, and opens Sign in', async () => {
+test('D1 — the press lands every piece, the twelve requests in the drawn order, and opens Sign in', async () => {
   await page.getByTestId('sidebar-add-sample-collection').click();
   await expect(page.locator('.ant-message-notice-title').last()).toContainText(
     `Added "Notes sample" with its Protobuf spec, the workflow "${WORKFLOW_NAME}" and the live variable accessToken`,
@@ -113,6 +113,8 @@ test('D1 — the press lands every piece, the ten requests in the drawn order, a
     /Create a note/,
     /The signed-in user and their notes/,
     /A note is created/,
+    /Create a note to read back/,
+    /Read the created note/,
     /GetNote/,
     /Note events/,
     /Join a room/,

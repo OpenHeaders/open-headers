@@ -426,6 +426,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Join a room',
   'shared.sampleCollection.noteTopics.name': 'Note events by topic',
   'shared.sampleCollection.noteUpdated.name': 'A note is updated',
+  'shared.sampleCollection.folder.workflow': 'Notes in a workflow',
+  'shared.sampleCollection.createNoteStep.name': 'Create a note to read back',
+  'shared.sampleCollection.readCreatedNote.name': 'Read the created note',
+  'shared.sampleCollection.inWorkflow.description':
+    'Reads what the steps before it captured, so it is sent as a step of a workflow, not by itself.',
+  'shared.sampleCollection.example.name': 'Create a note, then read it back',
   'shared.sampleCollection.workflow.name': 'Keep the token fresh',
   'shared.sampleCollection.add': 'Add the sample collection',
   'shared.sampleCollection.menu': 'Sample Collection',

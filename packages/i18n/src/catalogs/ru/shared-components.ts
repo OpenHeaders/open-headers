@@ -438,6 +438,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Войти в комнату',
   'shared.sampleCollection.noteTopics.name': 'События заметок по темам',
   'shared.sampleCollection.noteUpdated.name': 'Заметка изменена',
+  'shared.sampleCollection.folder.workflow': 'Заметки в рабочем процессе',
+  'shared.sampleCollection.createNoteStep.name': 'Создать заметку для повторного чтения',
+  'shared.sampleCollection.readCreatedNote.name': 'Прочитать созданную заметку',
+  'shared.sampleCollection.inWorkflow.description':
+    'Читает то, что захватили предыдущие шаги, поэтому отправляется как шаг рабочего процесса, а не отдельно.',
+  'shared.sampleCollection.example.name': 'Создать заметку, затем прочитать её',
   'shared.sampleCollection.workflow.name': 'Поддерживать токен актуальным',
   'shared.sampleCollection.add': 'Добавить пример коллекции',
   'shared.sampleCollection.menu': 'Пример коллекции',

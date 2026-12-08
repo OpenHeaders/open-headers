@@ -400,6 +400,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': '加入房间',
   'shared.sampleCollection.noteTopics.name': '按主题的笔记事件',
   'shared.sampleCollection.noteUpdated.name': '有笔记被更新',
+  'shared.sampleCollection.folder.workflow': '工作流中的笔记',
+  'shared.sampleCollection.createNoteStep.name': '创建待回读的笔记',
+  'shared.sampleCollection.readCreatedNote.name': '读取已创建的笔记',
+  'shared.sampleCollection.inWorkflow.description':
+    '读取前面步骤捕获的值，因此作为工作流的一个步骤发送，而不是单独发送。',
+  'shared.sampleCollection.example.name': '创建笔记，然后读回',
   'shared.sampleCollection.workflow.name': '保持 token 最新',
   'shared.sampleCollection.add': '添加示例集合',
   'shared.sampleCollection.menu': '示例集合',

@@ -4,8 +4,25 @@
  * requests a step can act on. Pure.
  */
 
+import type { RequestKind } from '../../request-kind-menu';
 import { STEP_ACTIONS, type StepAction } from './step-action';
 import type { StepRequestChoice } from './workflow-step-request-options';
+
+/**
+ * The kinds of request a step kind acts on (the workflow runs plan, the
+ * kinds table): the ones a step of that kind takes today, then the ones
+ * the table gives it and no step speaks yet. A kind of request with one
+ * shot and a stream is under each step kind that takes a part of it.
+ */
+export const STEP_ACTION_REQUEST_KINDS: Record<
+  StepAction,
+  { now: readonly RequestKind[]; soon: readonly RequestKind[] }
+> = {
+  call: { now: ['http', 'graphql'], soon: ['grpc'] },
+  listen: { now: ['mqtt'], soon: ['websocket', 'socketio', 'graphql', 'grpc'] },
+  send: { now: ['mqtt'], soon: ['websocket', 'socketio', 'grpc'] },
+  expect: { now: ['mqtt'], soon: ['websocket', 'socketio', 'graphql', 'grpc'] },
+};
 
 /** A row of the picker, taken: a kind with nothing picked yet, or a saved request to act on. */
 export type StepPick =

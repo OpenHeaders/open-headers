@@ -228,8 +228,10 @@ export function validateWorkflowShape(workflow: LiveWorkflow): StructuralError[]
   if (cycles.length > 0) return errors;
 
   // ── Phase I — at least one root step must exist ───────────────
+  // A workflow of no steps has none to be a root: its emptiness is the
+  // schema's to refuse, not a dependency fault.
   const hasRoot = workflow.steps.some((step, i) => effectiveDependsOn(step, i, workflow).length === 0);
-  if (!hasRoot) {
+  if (workflow.steps.length > 0 && !hasRoot) {
     errors.push({
       issue: 'no-root-step',
       stepId: null,

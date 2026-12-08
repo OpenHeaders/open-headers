@@ -8,7 +8,7 @@
  *     rule may be made, and none otherwise;
  *   - a request container's Overview is handed a create for every
  *     request kind where a request may be made, and none of any kind
- *     otherwise;
+ *     otherwise; its "Create Workflow…" follows the workflow act alone;
  *   - each family follows its own acts, and the rows' openers are handed
  *     in whoever looks.
  */
@@ -43,6 +43,7 @@ function requestOpeners(): RequestOverviewOpeners {
     openCreateMqttRequestTab: vi.fn(),
     openCreateGraphqlRequestTab: vi.fn(),
     openRequestFolderOverview: vi.fn(),
+    openCreateLiveWorkflow: vi.fn(),
   };
 }
 
@@ -107,5 +108,16 @@ describe("a request container's Overview", () => {
 
     expect(forRules.onCreateRequest).toBeUndefined();
     expect(forRequests.onCreateRequest).toBeDefined();
+  });
+
+  it('is handed “Create Workflow…” where a workflow may be made, whatever the request acts say', () => {
+    const openers = requestOpeners();
+    const forEverything = requestOverviewActions(openers, createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING));
+    const forReading = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_ONLY_READS));
+    const forRequests = requestOverviewActions(requestOpeners(), createOffersOf(A_PERSON_WHO_MAKES_REQUESTS_ALONE));
+
+    expect(forEverything.onCreateWorkflow).toBe(openers.openCreateLiveWorkflow);
+    expect(forReading.onCreateWorkflow).toBeUndefined();
+    expect(forRequests.onCreateWorkflow).toBeUndefined();
   });
 });

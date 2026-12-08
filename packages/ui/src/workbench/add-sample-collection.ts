@@ -52,6 +52,10 @@ export interface AddSampleCollectionInput {
 }
 
 export interface AddedSampleCollection {
+  /** The collection's name as it landed. */
+  name: string;
+  /** Each request that landed, by its key in the plan. */
+  requestUids: ReadonlyMap<string, string>;
   /** The request the workflow sends — the one to open first. */
   signIn: { uid: string; name: string } | null;
   workflow: LiveWorkflow | null;
@@ -173,5 +177,5 @@ export async function addSampleCollection(input: AddSampleCollectionInput): Prom
     }
   }
 
-  return { signIn, workflow, created, failed };
+  return { name, requestUids, signIn, workflow, created, failed };
 }

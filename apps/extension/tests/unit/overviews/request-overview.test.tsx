@@ -12,6 +12,9 @@
  *     the one they stand on;
  *   - Add Request is drawn only where a create is handed in: without
  *     one the list reads on and an empty collection offers nothing;
+ *   - "Create Workflow…" is drawn only where a workflow may be made, and
+ *     opens the request picker on the container: its confirm hands over
+ *     the container's name and the requests ticked;
  *   - the search reads what a request holds too: those rows stand after
  *     the name hits and say where they matched, an authorization by its
  *     type alone; "nothing matches" is said once the content was read.
@@ -186,11 +189,13 @@ function renderOverview(
   uid: string,
   overrides: Partial<RequestsContextValue> = {},
   create: 'handed in' | 'withheld' = 'handed in',
+  workflow: 'handed in' | 'withheld' = 'withheld',
 ) {
   const opened = {
     onSelectRequest: vi.fn(),
     onSelectGrpcRequest: vi.fn(),
     onOpenFolderOverview: vi.fn(),
+    onCreateWorkflow: vi.fn(),
   };
   render(
     <RequestsContext.Provider value={makeRequestsValue(overrides)}>
@@ -203,6 +208,7 @@ function renderOverview(
         onSelectMqttRequest={vi.fn()}
         onSelectGraphqlRequest={vi.fn()}
         onCreateRequest={create === 'withheld' ? undefined : vi.fn()}
+        onCreateWorkflow={workflow === 'withheld' ? undefined : opened.onCreateWorkflow}
         onOpenFolderOverview={opened.onOpenFolderOverview}
       />
     </RequestsContext.Provider>,
@@ -434,6 +440,34 @@ describe('RequestOverview — a collection', () => {
     expect(screen.getByText('No requests yet')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Add Request/ })).toBeNull();
   });
+
+  it('“Create Workflow…” is drawn only where a workflow may be made', () => {
+    renderOverview('collection', 'col00001');
+    expect(screen.queryByTestId('oh-overview-create-workflow')).toBeNull();
+    cleanup();
+
+    renderOverview('collection', 'col00001', {}, 'handed in', 'handed in');
+    expect(screen.getByTestId('oh-overview-create-workflow').textContent).toBe('Create Workflow…');
+  });
+
+  it('“Create Workflow…” opens the picker on the collection, and its confirm hands over the requests ticked', async () => {
+    const opened = renderOverview('collection', 'col00001', {}, 'handed in', 'handed in');
+    fireEvent.click(screen.getByTestId('oh-overview-create-workflow'));
+
+    const confirm = await screen.findByTestId('wf-from-requests-create');
+    // The two HTTP requests, in the tree's order; a gRPC request makes no step yet.
+    expect(confirm.textContent).toBe('Create Workflow (2 steps)');
+    expect(screen.queryByTestId('wf-from-requests-node-grp00001')).toBeNull();
+    fireEvent.click(confirm);
+
+    expect(opened.onCreateWorkflow).toHaveBeenCalledWith({
+      name: 'Probe',
+      seedSteps: [
+        { requestUid: 'req00002', requestName: 'Create shelf', method: 'POST' },
+        { requestUid: 'req00001', requestName: 'Ping', method: 'GET' },
+      ],
+    });
+  });
 });
 
 describe('RequestOverview — a folder', () => {
@@ -448,5 +482,16 @@ describe('RequestOverview — a folder', () => {
   it('a folder that is gone says so', () => {
     renderOverview('folder', 'fldgone1');
     expect(screen.getByText('Folder not found')).toBeTruthy();
+  });
+
+  it('“Create Workflow…” on a folder names the folder and reads its own requests', async () => {
+    const opened = renderOverview('folder', 'fld00001', {}, 'handed in', 'handed in');
+    fireEvent.click(screen.getByTestId('oh-overview-create-workflow'));
+    fireEvent.click(await screen.findByTestId('wf-from-requests-create'));
+
+    expect(opened.onCreateWorkflow).toHaveBeenCalledWith({
+      name: 'Library',
+      seedSteps: [{ requestUid: 'req00002', requestName: 'Create shelf', method: 'POST' }],
+    });
   });
 });

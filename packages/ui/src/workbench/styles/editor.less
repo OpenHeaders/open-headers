@@ -623,7 +623,9 @@
 
 // ── Workflow view ──────────────────────────────────────────────────
 // The graph and its docked panel on one grid. Side by side the panel's
-// track is `--oh-workflow-panel-width`; in an editor pane too narrow for
+// track is `--oh-workflow-panel-width` — four tenths of the pane until a
+// drag sets it, which is the panel's least width (360px) in the narrowest
+// pane that shows the two side by side; in an editor pane too narrow for
 // that the two stack — the graph above, the panel under it — and the
 // track is `--oh-workflow-panel-height`. A divider's drag writes its one
 // property and nothing else; each is capped so the graph keeps room.
@@ -634,7 +636,9 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) min(var(--oh-workflow-panel-height, 58%), 85%);
+  // Stacked, the panel rests at three tenths of the pane — its least
+  // height (160px) in a short one — and a drag takes it to 85% at most.
+  grid-template-rows: minmax(0, 1fr) min(var(--oh-workflow-panel-height, max(160px, 30%)), 85%);
 }
 
 .oh-workflow-view-graph {
@@ -668,16 +672,298 @@
   }
 }
 
-// The bar of the selected step rests dim over the graph, and is whole under the pointer, under the keys, and while
-// its step picker is open.
-.oh-wf-graph-bar {
+// A step kind's row: its word, and at its right what the kind acts on —
+// the request kinds it takes today in their own tint, the ones to come
+// greyed.
+.oh-wf-picker-row--kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-wf-picker-kinds {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'SF Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.oh-wf-picker-kind--soon {
+  color: var(--ant-color-text-quaternary);
+}
+
+// A workflow with no step: the ways to begin, in the middle of the graph.
+// The graph under it keeps its own gestures everywhere but on the rows.
+.oh-wf-start {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.oh-wf-start-lead {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--oh-wf-text-secondary);
+}
+
+// What stands over the graph rests dim, so the graph is what the eye
+// meets: the bar of the selected step, and the graph's own controls — the
+// groups along the pane's foot, the map in its corner, the button that
+// adds a step. Each is whole under the pointer, under the keys, and while
+// what it opened is open.
+.oh-wf-graph-bar,
+.oh-wf-graph-chrome {
   opacity: 0.5;
   transition: opacity 0.15s ease;
 
   &:hover,
   &:focus-within,
-  &[data-picker-open='true'] {
+  &:focus-visible,
+  &[data-picker-open='true'],
+  &[data-open='true'] {
     opacity: 1;
+  }
+}
+
+// The graph's legend: three small cards side by side, each a drawing of
+// its subject over the gestures that act on it. A card is as wide as its
+// longest row, within bounds; past them a row's words wrap under its cap.
+.oh-wf-legend {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ant-color-text);
+}
+
+.oh-wf-legend-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.oh-wf-legend-cards {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.oh-wf-legend-card {
+  flex: none;
+  min-width: 150px;
+  max-width: 210px;
+}
+
+.oh-wf-legend-subject {
+  margin: 8px 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-wf-legend-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+  font-size: 11.5px;
+
+  > kbd,
+  > .oh-wf-legend-or {
+    flex: none;
+  }
+}
+
+.oh-wf-legend-or {
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-wf-legend-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  color: var(--ant-color-text-secondary);
+
+  > span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+}
+
+// A card's drawing: a piece of the graph's own ground, with its marks small.
+.oh-wf-legend-scene {
+  position: relative;
+  height: 74px;
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  background-color: var(--oh-wf-bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--oh-wf-ground-dot) 1px, transparent 1.5px);
+  background-size: 13px 13px;
+}
+
+.oh-wf-legend-node {
+  position: absolute;
+  left: 50%;
+  width: 118px;
+  height: 46px;
+  margin-left: -59px;
+  border-radius: 7px;
+  background: var(--oh-wf-surface);
+  box-shadow: var(--oh-wf-node-shadow);
+
+  &[data-selected='true'] {
+    box-shadow: 0 0 0 2px var(--oh-wf-accent);
+  }
+}
+
+// Cut by the node's own corners, so the start bar follows its top edge.
+.oh-wf-legend-node-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.oh-wf-legend-node-start {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--oh-wf-accent);
+}
+
+.oh-wf-legend-node-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 14px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--oh-wf-card-border);
+  background: var(--oh-wf-card-head);
+}
+
+.oh-wf-legend-node-code,
+.oh-wf-legend-node-name {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.oh-wf-legend-node-code {
+  width: 14px;
+}
+
+.oh-wf-legend-node-name {
+  width: 30px;
+  background: var(--oh-wf-quiet);
+}
+
+.oh-wf-legend-node-kind {
+  width: 16px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 2px;
+  background: var(--oh-wf-tag-bg);
+}
+
+.oh-wf-legend-node-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 7px;
+}
+
+.oh-wf-legend-node-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.2px solid var(--oh-wf-idle);
+  border-radius: 50%;
+}
+
+.oh-wf-legend-node-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  > span {
+    height: 3.5px;
+    border-radius: 2px;
+    background: var(--oh-wf-idle);
+  }
+}
+
+// The line runs from the ring under the upper node down to the lower one.
+.oh-wf-legend-line {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  margin-left: -5px;
+  fill: var(--oh-wf-line);
+  stroke: var(--oh-wf-line);
+}
+
+.oh-wf-legend-ring {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border: 2px solid var(--oh-wf-accent);
+  border-radius: 50%;
+  background: var(--oh-wf-surface);
+}
+
+.oh-wf-legend-map {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 40px;
+  height: 27px;
+  border-radius: 4px;
+  background: var(--oh-wf-surface);
+  box-shadow: var(--oh-wf-node-shadow);
+
+  &::before,
+  &::after {
+    position: absolute;
+    width: 12px;
+    height: 5px;
+    border-radius: 1px;
+    background: var(--oh-wf-idle);
+    content: '';
+  }
+
+  &::before {
+    top: 6px;
+    left: 8px;
+  }
+
+  &::after {
+    top: 15px;
+    left: 18px;
   }
 }
 
@@ -756,7 +1042,9 @@
 
 @container editor (min-width: 900px) {
   .oh-workflow-view {
-    grid-template-columns: minmax(0, 1fr) min(var(--oh-workflow-panel-width, 620px), 55%);
+    // At rest the graph has six tenths of the pane and the panel four —
+    // 620px at most on a wide pane; a drag takes the panel to 55% at most.
+    grid-template-columns: minmax(0, 1fr) min(var(--oh-workflow-panel-width, min(620px, 40%)), 55%);
     grid-template-rows: minmax(0, 1fr);
   }
 

@@ -411,6 +411,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'ルームに参加する',
   'shared.sampleCollection.noteTopics.name': 'トピック別のノートのイベント',
   'shared.sampleCollection.noteUpdated.name': 'ノートが更新された',
+  'shared.sampleCollection.folder.workflow': 'ワークフロー内のノート',
+  'shared.sampleCollection.createNoteStep.name': '読み戻すノートを作成',
+  'shared.sampleCollection.readCreatedNote.name': '作成したノートを読む',
+  'shared.sampleCollection.inWorkflow.description':
+    '前のステップがキャプチャした値を読むため、単独ではなくワークフローのステップとして送信されます。',
+  'shared.sampleCollection.example.name': 'ノートを作成して読み戻す',
   'shared.sampleCollection.workflow.name': 'トークンを最新に保つ',
   'shared.sampleCollection.add': 'サンプルコレクションを追加',
   'shared.sampleCollection.menu': 'サンプルコレクション',

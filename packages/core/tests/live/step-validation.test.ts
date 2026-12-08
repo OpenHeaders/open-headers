@@ -317,6 +317,10 @@ describe('validateWorkflowShape — Phase I (DAG + gates + priority)', () => {
     expect(errors.some((e) => e.issue === 'no-root-step')).toBe(false);
   });
 
+  it('names no missing root for a workflow of no steps — a draft not yet begun', () => {
+    expect(validateWorkflowShape(wf([]))).toEqual([]);
+  });
+
   it('flags gate clause referencing unknown stepId', () => {
     const errors = validateWorkflowShape(
       wf([

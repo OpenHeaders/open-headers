@@ -24,8 +24,10 @@
  *   can replace the draft tab with a fresh edit tab. Optional `seedSteps`
  *   preseeds the draft's steps in declared order (one from the Request
  *   editor's "Use response in workflow" action, many from the request
- *   tree's "Create Workflow…" picker). It has run nowhere; Run is in
- *   view and off, with an (i) that says a save comes first.
+ *   tree's "Create Workflow…" picker). With none the draft holds no step
+ *   and the graph offers the ways to begin; a save waits for the first
+ *   one. It has run nowhere; Run is in view and off, with an (i) that
+ *   says a save comes first.
  *
  * The header is the screen's toolbar in both modes (the workflows
  * redesign, Screen layout): after the name one phrase for the run the
@@ -72,18 +74,15 @@ import { useLiveWorkflowCache } from '@openheaders/ui/shared/hooks/readers/useLi
 import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
 import { useLiveWorkflows } from '@openheaders/ui/shared/hooks/readers/useLiveWorkflows';
 import {
-  type DraftStep,
   type DraftWorkflow,
   draftFromWorkflow as draftFromWorkflowCore,
   isWorkflowComplete,
   isWorkflowSchedulePaused,
-  newDraftCapture,
   planLiveVariableReconcile,
   stripDraftSteps,
   workflowNeedsUpdate,
 } from '@openheaders/core/live';
 import { canonicalJson, LIVE_WORKFLOW_ENTITY_TYPE } from '@openheaders/core/sync';
-import { generateUid } from '@openheaders/core/utils';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { EntityConflictBanner, EntityConflictDialog, hasDialogOnlyConflict } from '@openheaders/ui/shared/conflicts';
@@ -104,7 +103,6 @@ import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import EditorHeader from '../shell/EditorHeader';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
-import { appendDraftStep } from './graph-edit';
 import { classifyRun, pickActiveRun, statusColor } from './live-display';
 import {
   canRunWorkflowHere,
@@ -124,6 +122,7 @@ import { keepNodePlaces, useKeptNodePlaces } from './use-kept-node-places';
 import { useRunByHand } from './use-run-by-hand';
 import { useWorkflowPlace } from './use-workflow-place';
 import { useShownWorkflowRun } from './use-workflow-run';
+import { stageSeedSteps } from './workflow-seed';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 import WorkflowView from './WorkflowView';
 
@@ -151,23 +150,17 @@ function fingerprint(d: Draft): string {
 }
 
 function emptyDraft(seedSteps?: readonly WorkflowSeedStep[]): Draft {
-  // One step per seed (tree order), each with the same whole-body
-  // default capture step 1 always started with; no seeds = one blank step.
-  const seeds = seedSteps && seedSteps.length > 0 ? seedSteps : [undefined];
-  const steps: DraftStep[] = seeds.map((seed, i) => ({
-    uid: generateUid(),
-    id: `step${i + 1}`,
-    requestUid: seed?.requestUid ?? '',
-    captures: [newDraftCapture('capture1', { kind: 'whole-body' })],
-  }));
-  return {
+  // No seeds = no step: the graph offers the ways to begin. One step per
+  // seed otherwise (tree order), a call with its whole response captured.
+  const blank: Draft = {
     name: '',
     description: '',
-    steps,
+    steps: [],
     refresh: { kind: 'manual' },
     enabled: true,
     waitBetweenCallsMs: 0,
   };
+  return seedSteps && seedSteps.length > 0 ? stageSeedSteps(blank, seedSteps, { captureBody: true }) : blank;
 }
 
 // Re-aliased to match existing component call sites.
@@ -234,6 +227,8 @@ interface CreateProps {
   seedSteps?: WorkflowSeedStep[];
   /** The header's Run, off until a save, is drawn only for who may run a workflow. */
   mayRun: boolean;
+  /** Whether the person may add the sample collection: the start's example adds it where the workspace holds none. */
+  mayAddSample?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** Called when the draft persists. Host replaces the tab with an edit tab. */
@@ -339,12 +334,7 @@ const EditMode: React.FC<EditProps> = ({
       baselineLiveWorkflowRef.current = e;
       if (!seedSteps || seedSteps.length === 0 || seedAppliedRef.current || workflowNeedsUpdate(e)) return;
       seedAppliedRef.current = true;
-      replaceDraft((d) => {
-        if (!d) return d;
-        let next = d;
-        for (const seed of seedSteps) next = appendDraftStep(next, seed.requestUid).draft;
-        return next;
-      });
+      replaceDraft((d) => (d ? stageSeedSteps(d, seedSteps, { captureBody: false }) : d));
     },
   });
   const isDirty = reprime.isDirty;
@@ -720,6 +710,7 @@ const CreateMode: React.FC<CreateProps> = ({
   draftName,
   seedSteps,
   mayRun,
+  mayAddSample = false,
   onDirtyChange,
   registerSaveRef,
   onCreated,
@@ -750,6 +741,11 @@ const CreateMode: React.FC<CreateProps> = ({
   const isDirty = useMemo(() => fingerprint(draft) !== seedFp, [draft, seedFp]);
 
   const handleSave = useCallback(async () => {
+    // A workflow of no steps cannot be stored: the save says so.
+    if (draft.steps.length === 0) {
+      message.error(t('workbench.editors.live.workflow.noSteps'));
+      return;
+    }
     // A step with nothing picked cannot be stored: the save says which.
     const unpicked = firstStepWithNothingPicked(draft.steps);
     if (unpicked !== undefined) {
@@ -851,6 +847,7 @@ const CreateMode: React.FC<CreateProps> = ({
         onMovePlaces={movePlaces}
         selectedStepUid={selectedStepUid}
         onSelectStep={setSelectedStepUid}
+        mayAddSample={mayAddSample}
         requestOpeners={requestOpeners}
       />
     </div>

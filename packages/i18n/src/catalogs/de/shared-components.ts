@@ -430,6 +430,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Einem Raum beitreten',
   'shared.sampleCollection.noteTopics.name': 'Notiz-Ereignisse nach Topic',
   'shared.sampleCollection.noteUpdated.name': 'Eine Notiz wird geändert',
+  'shared.sampleCollection.folder.workflow': 'Notizen in einem Workflow',
+  'shared.sampleCollection.createNoteStep.name': 'Notiz zum Zurücklesen anlegen',
+  'shared.sampleCollection.readCreatedNote.name': 'Angelegte Notiz lesen',
+  'shared.sampleCollection.inWorkflow.description':
+    'Liest, was die Schritte davor erfasst haben, und wird deshalb als Schritt eines Workflows gesendet, nicht allein.',
+  'shared.sampleCollection.example.name': 'Notiz anlegen, dann zurücklesen',
   'shared.sampleCollection.workflow.name': 'Token aktuell halten',
   'shared.sampleCollection.add': 'Beispielsammlung hinzufügen',
   'shared.sampleCollection.menu': 'Beispielsammlung',

@@ -21,6 +21,7 @@ import { getHostStorage, type HostStorage, setHostStorage, UI, wsKeys } from '@o
 import type { GraphqlRequest, LiveWorkflow, MqttRequest, Request } from '@openheaders/core/types';
 import type { StepRequestOpeners } from '@openheaders/ui/workbench/components/live/step-facts';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
+import type { WorkflowSeedStep } from '@openheaders/ui/workbench/types';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
 import * as v from 'valibot';
@@ -97,6 +98,7 @@ const needsUpdateFixture: LiveWorkflow = v.parse(LiveWorkflowSchema, {
 // write doors.
 let workflowState: LiveWorkflow = workflowFixture;
 const updateWorkflowMock = vi.fn(async (..._args: unknown[]) => ({ success: true }));
+const createWorkflowMock = vi.fn(async (..._args: unknown[]) => null);
 const refreshNowMock = vi.fn(async (..._args: unknown[]) => ({ success: true }));
 // The pause's write has its own suite; here a press of the header's row is watched.
 const pauseWrite = vi.hoisted(() => ({ press: vi.fn(async (..._args: unknown[]) => ({ ok: true })) }));
@@ -110,7 +112,7 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useLiveWorkflows', () => ({
   useLiveWorkflows: () => ({
     workflows: [workflowState],
     isReady: true,
-    createWorkflow: vi.fn(),
+    createWorkflow: createWorkflowMock,
     updateWorkflow: updateWorkflowMock,
     deleteWorkflow: vi.fn(),
     refreshNow: refreshNowMock,
@@ -196,6 +198,7 @@ afterEach(() => {
   };
   workflowState = workflowFixture;
   updateWorkflowMock.mockClear();
+  createWorkflowMock.mockClear();
   refreshNowMock.mockClear();
   pauseWrite.press.mockClear();
 });
@@ -280,6 +283,29 @@ function runButton(): HTMLElement {
 /** Add a call with nothing picked: the graph's "+ Step", then the picker's Call. */
 function addCallStep(): void {
   fireEvent.click(screen.getByTestId('wf-graph-add-step'));
+  fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
+}
+
+/** A workflow never saved, as "New workflow" opens it — or on the steps a seeding door hands it. */
+function renderNewWorkflow(
+  props: { seedSteps?: WorkflowSeedStep[]; registerSaveRef?: (save: () => void) => void; mayAddSample?: boolean } = {},
+) {
+  return render(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App>
+        <AwarenessIdentityProvider value={testIdentity}>
+          <InAShownWorkspace>
+            <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} {...props} />
+          </InAShownWorkspace>
+        </AwarenessIdentityProvider>
+      </App>
+    </ConfigProvider>,
+  );
+}
+
+/** Begin a workflow that holds no step with a call: the start's "Add step", then the picker's Call. */
+function beginWithCall(): void {
+  fireEvent.click(screen.getByTestId('wf-start-add-step'));
   fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
 }
 
@@ -1172,19 +1198,14 @@ describe('LiveWorkflowEditor — undo and redo', () => {
   });
 
   it('a draft never saved has its history too', () => {
-    render(
-      <App>
-        <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
-        </AwarenessIdentityProvider>
-      </App>,
-    );
+    renderNewWorkflow();
     expect(undoButton()).toHaveProperty('disabled', true);
 
-    addStep();
+    beginWithCall();
+    expect(screen.getByTestId('wf-graph-node-step1')).toBeTruthy();
     fireEvent.click(undoButton());
 
-    expect(screen.queryByTestId('wf-graph-node-step2')).toBeNull();
+    expect(screen.queryByTestId('wf-graph-node-step1')).toBeNull();
     expect(redoButton()).toHaveProperty('disabled', false);
   });
 
@@ -1497,61 +1518,53 @@ describe('LiveWorkflowEditor — the minimap and the start mark', () => {
     expect(screen.getByTestId('wf-graph-node-step2').textContent).toBe('step2CallNo request selected');
   });
 
-  /** The legend's lines in order: its title, each group's name, then what is done and how, a row at a time. */
-  const legendLines = async (): Promise<Array<string | null>> => {
+  /** The legend's cards in order, each its subject over its rows: a row's caps, then what the gesture does. */
+  const legendCards = async (): Promise<Array<{ subject: string | null; rows: Array<string | null> }>> => {
     fireEvent.mouseEnter(screen.getByTestId('wf-graph-legend-toggle'));
-    return Array.from((await screen.findByTestId('wf-graph-legend')).children).map((line) => line.textContent);
+    const legend = await screen.findByTestId('wf-graph-legend');
+    return within(legend)
+      .getAllByTestId(/^wf-graph-legend-card-/)
+      .map((card) => ({
+        subject: within(card).getByTestId(/^wf-graph-legend-subject-/).textContent,
+        rows: within(card)
+          .getAllByTestId(/^wf-graph-legend-row-/)
+          .map((row) => row.textContent),
+      }));
   };
 
-  it('the legend is a titled list in three groups, each row what is done and then how', async () => {
+  it('the legend is three cards — a step, a connection, the view — each row a gesture’s cap and what it does', async () => {
     renderEditor();
 
-    expect(await legendLines()).toEqual([
-      'Shortcuts',
-      'Steps',
-      'Open a step',
-      'Click it',
-      'Step actions',
-      'Right-click it',
-      'Connect two steps',
-      'Drag from the ring under a step',
-      'Move a step',
-      'Drag it',
-      'Delete a step or line',
-      '⌫',
-      'View',
-      'Pan',
-      'Drag the background',
-      'Zoom',
-      'Scroll or pinch',
-      'History',
-      'Undo',
-      expect.any(String),
-      'Redo',
-      expect.any(String),
+    expect(await legendCards()).toEqual([
+      { subject: 'A step', rows: ['Clickopens it', 'Right-clickits actions', 'Dragmoves it'] },
+      { subject: 'A connection', rows: ['Dragthe ring: connects', '⌫deletes what is selected'] },
+      { subject: 'The view', rows: ['Dragthe ground: pans', 'ScrollorPinchzooms'] },
     ]);
-    // A key is drawn as its cap; a gesture is said in words.
-    const caps = Array.from(screen.getByTestId('wf-graph-legend').querySelectorAll('kbd'));
-    expect(caps).toHaveLength(3);
-    expect(caps[0].textContent).toBe('⌫');
+    const legend = screen.getByTestId('wf-graph-legend');
+    expect(legend.firstElementChild?.textContent).toBe('Shortcuts');
+    // Undo and redo stand at the foot, each chord one cap.
+    const foot = within(legend).getByTestId('wf-graph-legend-foot');
+    expect(foot.textContent).toMatch(/^.+Undo.+Redo$/);
+    expect(foot.querySelectorAll('kbd')).toHaveLength(2);
+    // A gesture is drawn as a cap as a key is: eight on the cards, two at the foot.
+    expect(legend.querySelectorAll('kbd')).toHaveLength(10);
   });
 
   it('the legend names the minimap once there is one', async () => {
     renderEditor();
     addStep();
 
-    expect(await legendLines()).toContain('Drag the background, or the map');
+    expect((await legendCards())[2].rows[0]).toBe('Dragthe ground or the map: pans');
   });
 
-  it('a workflow that takes no edit has no row for what it cannot do', async () => {
+  it('a workflow that takes no edit has no card and no row for what it cannot do', async () => {
     workflowState = needsUpdateFixture;
     renderEditor();
-    const lines = await legendLines();
 
-    expect(lines.slice(0, 5)).toEqual(['Shortcuts', 'Steps', 'Open a step', 'Click it', 'View']);
-    for (const gone of ['Step actions', 'Connect two steps', 'Move a step', 'Delete a step or line']) {
-      expect(lines).not.toContain(gone);
-    }
+    expect(await legendCards()).toEqual([
+      { subject: 'A step', rows: ['Clickopens it'] },
+      { subject: 'The view', rows: [expect.stringMatching(/pans$/), 'ScrollorPinchzooms'] },
+    ]);
   });
 });
 
@@ -1574,15 +1587,62 @@ describe('LiveWorkflowEditor — the step picker', () => {
     Array.from(screen.getByTestId('wf-step-picker').querySelectorAll('.oh-wf-picker-row')).map((row) =>
       row.getAttribute('data-testid'),
     );
+  /** A kind's word: its row's own text, ahead of what the kind acts on. */
+  const kindWord = (action: string): string | null | undefined =>
+    screen.getByTestId(`wf-step-picker-kind-${action}`).firstChild?.textContent;
+  /** The request kinds a kind's row names, in the order drawn. */
+  const kindTakes = (action: string): Array<string | null> =>
+    Array.from(screen.getByTestId(`wf-step-picker-kinds-${action}`).children).map((kind) => kind.textContent);
+  /** The greyed ones among them, by test id. */
+  const soonOf = (action: string): Array<string | null> =>
+    Array.from(screen.getByTestId(`wf-step-picker-kinds-${action}`).querySelectorAll('.oh-wf-picker-kind--soon')).map(
+      (kind) => kind.getAttribute('data-testid'),
+    );
 
   it('"+ Step" opens the picker over a call and the saved requests, and adds no step by itself', () => {
     renderEditor();
     openPicker();
 
     expect(rows()).toEqual(['wf-step-picker-kind-call', 'wf-step-picker-request-reqtestfxt']);
-    expect(screen.getByTestId('wf-step-picker-kind-call').textContent).toBe('Call');
+    expect(kindWord('call')).toBe('Call');
     expect(screen.getByTestId('wf-step-picker-request-reqtestfxt').textContent).toBe('GETFixture request');
     expect(screen.queryByTestId('wf-graph-node-step2')).toBeNull();
+  });
+
+  // S88: a kind's row says what it acts on.
+  it('a kind says at its right the request kinds it takes today, then greyed the ones to come', () => {
+    registerCapability('workflowSessionAuthoring', () => true);
+    renderEditor();
+    openPicker();
+
+    expect(kindTakes('call')).toEqual(['HTTP', 'GQL', 'gRPC']);
+    expect(kindTakes('listen')).toEqual(['MQTT', 'WS', 'S.IO', 'GQL', 'gRPC']);
+    expect(kindTakes('send')).toEqual(['MQTT', 'WS', 'S.IO', 'gRPC']);
+    expect(kindTakes('expect')).toEqual(['MQTT', 'WS', 'S.IO', 'GQL', 'gRPC']);
+    expect(soonOf('call')).toEqual(['wf-step-picker-soon-call-grpc']);
+    expect(soonOf('send')).toEqual([
+      'wf-step-picker-soon-send-websocket',
+      'wf-step-picker-soon-send-socketio',
+      'wf-step-picker-soon-send-grpc',
+    ]);
+  });
+
+  it('a search for a request kind’s code lists the kinds of step that take it today', () => {
+    registerCapability('workflowSessionAuthoring', () => true);
+    requestsState = { ...requestsState, mqttRequests: [mqttRequest] };
+    renderEditor();
+    openPicker();
+    fireEvent.change(search(), { target: { value: 'mqtt' } });
+
+    expect(rows()).toEqual([
+      'wf-step-picker-kind-listen',
+      'wf-step-picker-kind-send',
+      'wf-step-picker-kind-expect',
+      'wf-step-picker-request-mqttreq1',
+    ]);
+
+    fireEvent.change(search(), { target: { value: 'grpc' } });
+    expect(rows()).toEqual([]);
   });
 
   it('where session steps are authored it offers the four kinds, and the requests a listen opens', () => {
@@ -1599,7 +1659,7 @@ describe('LiveWorkflowEditor — the step picker', () => {
       'wf-step-picker-request-reqtestfxt',
       'wf-step-picker-request-mqttreq1',
     ]);
-    expect(screen.getByTestId('wf-step-picker-kind-expect').textContent).toBe('Wait');
+    expect(kindWord('expect')).toBe('Wait');
   });
 
   it('lists no request a listen opens where session steps are not authored', () => {
@@ -2207,13 +2267,8 @@ describe('LiveWorkflowEditor — moving the nodes', () => {
   });
 
   it('a draft never saved is arranged too', () => {
-    render(
-      <App>
-        <AwarenessIdentityProvider value={testIdentity}>
-          <LiveWorkflowEditor mode="create" mayRun onCreated={vi.fn()} />
-        </AwarenessIdentityProvider>
-      </App>,
-    );
+    renderNewWorkflow();
+    beginWithCall();
 
     dragNode('step1', 100, 50);
 
@@ -2508,6 +2563,303 @@ describe('LiveWorkflowEditor — the header is the toolbar', () => {
     expect(screen.getByTestId('wf-panel-policy')).toBeTruthy();
     expect(screen.queryByTestId('wf-run-status-strip')).toBeNull();
     expect(screen.queryByTestId('wf-panel-tab-history')).toBeNull();
+  });
+});
+
+// ── The graph's own controls rest dim ─────────────────────────────
+//
+// The workflow runs plan, Decisions log, S88: what stands over the graph
+// rests dim, as the selected step's bar does (S41) — the groups along the
+// pane's foot, the map, the button that adds a step — and is whole under
+// the pointer, and while what it opened is open (the editor stylesheet's
+// one rule, by this class).
+
+describe('LiveWorkflowEditor — the graph’s own controls', () => {
+  const resting = (testId: string): boolean => screen.getByTestId(testId).closest('.oh-wf-graph-chrome') !== null;
+
+  it('rest dim: the three groups of the foot and “Add Step”, which is whole while its picker is open', () => {
+    renderEditor();
+    const add = screen.getByTestId('wf-graph-add-step');
+
+    expect(add.textContent).toBe('Add Step');
+    expect(resting('wf-graph-add-step')).toBe(true);
+    expect(resting('wf-graph-undo')).toBe(true);
+    expect(resting('wf-graph-fit')).toBe(true);
+    expect(resting('wf-graph-zoom-in')).toBe(true);
+    expect(add.getAttribute('data-open')).toBeNull();
+
+    fireEvent.click(add);
+    expect(add.getAttribute('data-open')).toBe('true');
+  });
+
+  it('the selected step’s bar keeps its own rest: its group is dimmed once, by the bar', () => {
+    withSizedPane(() => {
+      renderEditor();
+      openStep('only');
+
+      const bar = screen.getByTestId('wf-graph-bar');
+      expect(bar.className).toContain('oh-wf-graph-bar');
+      expect(bar.querySelector('.oh-wf-graph-chrome')).toBeNull();
+    });
+  });
+});
+
+// ── A new workflow's start ────────────────────────────────────────
+//
+// The workflow runs plan, Decisions log, S88: a new workflow opens with
+// no step, and its graph offers the ways to begin — the step picker, or
+// steps made from a collection's requests.
+
+describe('LiveWorkflowEditor — a new workflow’s start', () => {
+  const notesTrees = [
+    {
+      uid: 'colnotes1',
+      name: 'Notes sample',
+      tree: [
+        { type: 'request', uid: 'reqnote01', name: 'List notes', path: 'requests/notes/list-reqnote01', method: 'GET' },
+        {
+          type: 'folder',
+          uid: 'fldnotes1',
+          name: 'Writes',
+          path: 'requests/notes/writes-fldnotes1',
+          children: [
+            {
+              type: 'request',
+              uid: 'reqnote02',
+              name: 'Create a note',
+              path: 'requests/notes/writes-fldnotes1/create-reqnote02',
+              method: 'POST',
+            },
+          ],
+        },
+        { type: 'grpc-request', uid: 'grpcnote1', name: 'GetNote', path: 'requests/notes/get-grpcnote1' },
+      ],
+    },
+    { uid: 'colempty1', name: 'Streams only', tree: [] },
+  ];
+  const withNotes = (): void => {
+    requestsState = {
+      ...requestsState,
+      requests: [
+        makeRequest({ uid: 'reqnote01', name: 'List notes' }),
+        makeRequest({ uid: 'reqnote02', name: 'Create a note', method: 'POST' }),
+      ],
+      collectionTrees: notesTrees,
+    };
+  };
+
+  it('opens with no step: the graph offers the ways to begin, and the Steps card says there is none', () => {
+    renderNewWorkflow();
+
+    expect(screen.queryByTestId('wf-graph-node-step1')).toBeNull();
+    expect(screen.getByTestId('wf-start')).toBeTruthy();
+    expect(screen.getByTestId('wf-start-add-step').textContent).toContain('Add step');
+    expect(screen.getByTestId('wf-start-from-collection').textContent).toContain('From a collection');
+    expect(screen.getByTestId('wf-steps-none').textContent).toBe('No step yet.');
+  });
+
+  it('“Add step” opens the picker; the step taken is the first, and the start is gone until it is undone', () => {
+    renderNewWorkflow();
+    fireEvent.click(screen.getByTestId('wf-start-add-step'));
+    expect(screen.getByTestId('wf-step-picker')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('wf-step-picker-kind-call'));
+
+    expect(screen.getByTestId('wf-graph-node-step1')).toBeTruthy();
+    expect(screen.queryByTestId('wf-start')).toBeNull();
+    expect(screen.queryByTestId('wf-steps-none')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('wf-graph-undo'));
+    expect(screen.getByTestId('wf-start')).toBeTruthy();
+  });
+
+  it('shows the first steps as a first view does, whatever the empty graph was zoomed to', () => {
+    withSizedPane(() => {
+      renderNewWorkflow();
+      const canvas = screen.getByTestId('wf-graph-pane').firstElementChild;
+      if (!(canvas instanceof HTMLElement)) throw new Error('the graph did not mount');
+      fireEvent.click(screen.getByTestId('wf-graph-zoom-in'));
+      expect(canvas.style.transform).not.toBe('translate(272px, 0px) scale(1)');
+
+      beginWithCall();
+
+      // One step is 256 wide with its margins: a pane of 800 shows it from 272 left of it, at the top.
+      expect(canvas.style.transform).toBe('translate(272px, 0px) scale(1)');
+    });
+  });
+
+  it('“From a collection” lists the containers a step can be made from, and stages a step for each request ticked', async () => {
+    withNotes();
+    renderNewWorkflow();
+    fireEvent.click(screen.getByTestId('wf-start-from-collection'));
+
+    expect(await screen.findByTestId('wf-start-container-colnotes1')).toBeTruthy();
+    expect(screen.getByTestId('wf-start-container-fldnotes1').textContent).toBe('Writes');
+    expect(screen.queryByTestId('wf-start-container-colempty1')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('wf-start-container-colnotes1'));
+    const confirm = await screen.findByTestId('wf-from-requests-create');
+    expect(confirm.textContent).toBe('Add 2 steps');
+    expect(screen.queryByTestId('wf-from-requests-node-grpcnote1')).toBeNull();
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(screen.getByTestId('wf-graph-node-step2')).toBeTruthy());
+    expect(screen.getByTestId('wf-graph-node-step1').textContent).toContain('List notes');
+    expect(screen.getByTestId('wf-graph-node-step2').textContent).toContain('Create a note');
+    expect(screen.queryByTestId('wf-start')).toBeNull();
+  });
+
+  it('with no saved request “From a collection” is off and says so', () => {
+    requestsState = { requests: [], graphqlRequests: [], mqttRequests: [], collectionTrees: [], isReady: true };
+    renderNewWorkflow();
+
+    const row = screen.getByTestId('wf-start-from-collection');
+    expect(row).toHaveProperty('disabled', true);
+    expect(row.textContent).toContain('No saved request yet');
+  });
+
+  it('a save with no step says to add one, and makes no workflow', async () => {
+    let save: (() => void) | undefined;
+    renderNewWorkflow({
+      registerSaveRef: (fn) => {
+        save = fn;
+      },
+    });
+
+    act(() => save?.());
+
+    expect(await screen.findByText('Add a step before saving.')).toBeTruthy();
+    expect(createWorkflowMock).not.toHaveBeenCalled();
+  });
+
+  it('a workflow opened on a seeding door’s steps has them, and no start', () => {
+    renderNewWorkflow({
+      seedSteps: [{ requestUid: 'reqtestfxt', requestName: 'Fixture request', method: 'GET' }],
+    });
+
+    expect(screen.getByTestId('wf-graph-node-step1').textContent).toContain('Fixture request');
+    expect(screen.getByTestId('wf-graph-node-step1').textContent).toContain('capture1');
+    expect(screen.queryByTestId('wf-start')).toBeNull();
+  });
+
+  it('a saved workflow has no start: it always holds a step', () => {
+    renderEditor();
+
+    expect(screen.queryByTestId('wf-start')).toBeNull();
+  });
+
+  // The third start: an example on the sample collection, whose two
+  // requests written for a workflow read the steps before them.
+  describe('the example', () => {
+    const sampleTrees = [
+      {
+        uid: 'colsmpl01',
+        name: 'Notes sample',
+        tree: [
+          {
+            type: 'request',
+            uid: 'reqsign01',
+            name: 'Sign in',
+            path: 'requests/notes/sign-in-reqsign01',
+            method: 'POST',
+          },
+          {
+            type: 'folder',
+            uid: 'fldwflow1',
+            name: 'Notes in a workflow',
+            path: 'requests/notes/workflow-fldwflow1',
+            children: [
+              {
+                type: 'request',
+                uid: 'reqmake01',
+                name: 'Create a note to read back',
+                path: 'requests/notes/workflow-fldwflow1/create-reqmake01',
+                method: 'POST',
+              },
+              {
+                type: 'request',
+                uid: 'reqread01',
+                name: 'Read the created note',
+                path: 'requests/notes/workflow-fldwflow1/read-reqread01',
+                method: 'GET',
+              },
+            ],
+          },
+          {
+            type: 'mqtt-request',
+            uid: 'mqttreq1',
+            name: 'Note events by topic',
+            path: 'requests/notes/topics-mqttreq1',
+          },
+        ],
+      },
+    ];
+    const withSample = (): void => {
+      requestsState = {
+        ...requestsState,
+        requests: [
+          makeRequest({ uid: 'reqsign01', name: 'Sign in', method: 'POST' }),
+          makeRequest({ uid: 'reqmake01', name: 'Create a note to read back', method: 'POST' }),
+          makeRequest({ uid: 'reqread01', name: 'Read the created note' }),
+        ],
+        mqttRequests: [{ ...mqttRequest, name: 'Note events by topic' }],
+        collectionTrees: sampleTrees,
+      };
+    };
+    const nodeIds = (): Array<string | null> =>
+      Array.from(document.querySelectorAll('[data-testid^="wf-graph-node-"]')).map((node) =>
+        node.getAttribute('data-testid'),
+      );
+
+    afterEach(() => {
+      unregisterCapability('workflowSessionAuthoring');
+    });
+
+    it('is offered on the sample the workspace holds, and its press makes the workflow’s steps', async () => {
+      withSample();
+      renderNewWorkflow();
+
+      const row = screen.getByTestId('wf-start-example');
+      expect(row.textContent).toContain('Example: Create a note, then read it back');
+      fireEvent.click(row);
+
+      await waitFor(() => expect(screen.queryByTestId('wf-start')).toBeNull());
+      expect(nodeIds()).toEqual(['wf-graph-node-signIn', 'wf-graph-node-createNote', 'wf-graph-node-readNote']);
+      expect(screen.getByTestId('wf-graph-node-createNote').textContent).toContain('Create a note to read back');
+      expect(screen.getByTestId('wf-graph-edge-signIn-createNote')).toBeTruthy();
+    });
+
+    it('holds a listen and a wait where session steps are authored', async () => {
+      registerCapability('workflowSessionAuthoring', () => true);
+      withSample();
+      renderNewWorkflow();
+      fireEvent.click(screen.getByTestId('wf-start-example'));
+
+      await waitFor(() => expect(screen.queryByTestId('wf-start')).toBeNull());
+      expect(nodeIds().sort()).toEqual(
+        [
+          'wf-graph-node-createNote',
+          'wf-graph-node-events',
+          'wf-graph-node-noteEvent',
+          'wf-graph-node-readNote',
+          'wf-graph-node-signIn',
+        ].sort(),
+      );
+    });
+
+    it('says it adds the sample collection where the workspace holds none and the person may add it', () => {
+      renderNewWorkflow({ mayAddSample: true });
+
+      expect(screen.getByTestId('wf-start-example').textContent).toContain(
+        'Adds the sample collection, then its steps',
+      );
+    });
+
+    it('is not offered where the workspace holds no sample and the person may not add one', () => {
+      renderNewWorkflow({ mayAddSample: false });
+
+      expect(screen.queryByTestId('wf-start-example')).toBeNull();
+    });
   });
 });
 
