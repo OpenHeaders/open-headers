@@ -10,6 +10,9 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { theme } from 'antd';
 import type React from 'react';
 
+const BANNER_NAME = '“Open Headers”';
+const BANNER_WORDS = 'started debugging this browser';
+const BANNER_CANCEL = 'Cancel';
 const PAGE_LINE_WIDTHS = ['58%', '80%', '44%'] as const;
 const INSPECTOR_ROWS = ['GET  /api/user  200', 'POST /api/cart  200', 'GET  /logo.svg  200'] as const;
 
@@ -36,12 +39,12 @@ const DebuggingBar: React.FC<{ style?: React.CSSProperties }> = ({ style }) => {
       }}
     >
       <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        <b style={{ color: token.colorPrimary }}>“Open Headers”</b> started debugging this browser
+        <b style={{ color: token.colorPrimary }}>{BANNER_NAME}</b> {BANNER_WORDS}
       </span>
       <span
         style={{ flex: 'none', padding: '0 6px', border: `1px solid ${token.colorBorder}`, borderRadius: 8, fontSize: 8.5 }}
       >
-        Cancel
+        {BANNER_CANCEL}
       </span>
       <span style={{ flex: 'none', color: token.colorTextTertiary }}>✕</span>
     </div>

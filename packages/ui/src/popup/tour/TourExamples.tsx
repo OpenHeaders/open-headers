@@ -16,6 +16,10 @@ import type React from 'react';
 /** The page drawn where the person is on one rules cannot run on. */
 const SAMPLE_SITE = 'app.openheaders.com';
 const REQUEST_ADDRESS = 'api.openheaders.com/login';
+const REQUEST_BODY = '{ "user": "{{user}}", "pass": "{{pass}}" }';
+const RESPONSE_LINE = '200 OK · 124 ms';
+const FIRST_ROW_TIME = '12 ms';
+const SECOND_ROW_TIME = '3 ms';
 
 /** The mark of the rule the tour draws, as a rule row carries it. */
 export const TourRuleMark: React.FC = () =>
@@ -62,13 +66,13 @@ export const PanelExample: React.FC = () => {
           <span className="oh-tour-method">GET</span>
           <span className="oh-tour-row-url">/api/me</span>
           <TourRuleMark />
-          <span className="oh-tour-row-time">12 ms</span>
+          <span className="oh-tour-row-time">{FIRST_ROW_TIME}</span>
         </div>
         <div className="oh-tour-row">
           <span className="oh-tour-ok">304</span>
           <span className="oh-tour-method">GET</span>
           <span className="oh-tour-row-url">cdn.openheaders.com/app.css</span>
-          <span className="oh-tour-row-time">3 ms</span>
+          <span className="oh-tour-row-time">{SECOND_ROW_TIME}</span>
         </div>
       </div>
     </div>
@@ -85,8 +89,8 @@ export const RequestExample: React.FC<{ withBody?: boolean }> = ({ withBody }) =
         <span className="oh-tour-request-url">{REQUEST_ADDRESS}</span>
         <span className="oh-tour-send">{t('workbench.editors.request.send.label')}</span>
       </div>
-      {withBody && <div className="oh-tour-line">{'{ "user": "{{user}}", "pass": "{{pass}}" }'}</div>}
-      <div className="oh-tour-line oh-tour-ok">200 OK · 124 ms</div>
+      {withBody && <div className="oh-tour-line">{REQUEST_BODY}</div>}
+      <div className="oh-tour-line oh-tour-ok">{RESPONSE_LINE}</div>
     </div>
   );
 };
