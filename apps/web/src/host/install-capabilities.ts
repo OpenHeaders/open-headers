@@ -55,8 +55,8 @@ if (isPublicView()) {
   // writes nothing, and the serving daemon cuts the call in flight.
   registerCapability('workflowRunStop', () => true);
 
-  // Listen, Send and Expect are offered in a step's type selector only
-  // in a build that opts in (the workflow runs plan, Decisions log, S16).
+  // Listen, Send and Expect are offered in a step's type selector unless
+  // the build opts out (the workflow runs plan, Decisions log, S16 and S88).
   if (__WORKFLOW_SESSION_AUTHORING__) registerCapability('workflowSessionAuthoring', () => true);
 
   // API requests open their sockets on the connected daemon's Node

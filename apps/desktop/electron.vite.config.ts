@@ -268,10 +268,10 @@ export default defineConfig({
     },
     define: {
       'process.env.RUNNING_IN_PRODUCTION': JSON.stringify(true),
-      // A build's opt-in to authoring a workflow's session steps: off
-      // unless the build sets the variable. The agent's save tool runs
+      // Whether the build authors a workflow's session steps: on unless
+      // the build sets the variable to 0. The agent's save tool runs
       // in this process; the renderer target reads the same variable.
-      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
     },
   },
 
@@ -437,9 +437,9 @@ export default defineConfig({
       // extension's vite.config.ts injects this from its manifest
       // version; desktop uses its own package.json version (CalVer).
       __APP_VERSION__: JSON.stringify(pkgVersion),
-      // A build's opt-in to authoring a workflow's session steps: off
-      // unless the build sets the variable.
-      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+      // Whether the build authors a workflow's session steps: on unless
+      // the build sets the variable to 0.
+      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
     },
   },
 });

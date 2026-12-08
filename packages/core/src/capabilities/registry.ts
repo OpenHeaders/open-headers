@@ -1281,11 +1281,10 @@ export interface Capabilities {
 
   /**
    * Declares that this surface offers Listen, Send and Expect in a
-   * step's type selector (the workflow runs plan, Decisions log, S16):
-   * a build opts in, and one that does not leaves it absent — no release
-   * authors a session step until every released build reads one. A
-   * session step that exists is edited whether or not this is present.
-   * Presence is the whole signal.
+   * step's type selector (the workflow runs plan, Decisions log, S16 and
+   * S88): every build declares it unless it opts out at build time, and
+   * one that opts out leaves it absent. A session step that exists is
+   * edited whether or not this is present. Presence is the whole signal.
    */
   workflowSessionAuthoring?: () => boolean;
 

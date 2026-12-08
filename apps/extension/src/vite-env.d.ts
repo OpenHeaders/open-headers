@@ -19,8 +19,8 @@ declare const __BUILD_INFO__: {
 
 /**
  * Whether this build authors a workflow's session steps — injected by
- * Vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, off when it is
- * absent. `src/host/install-workflow-authoring.ts` is its one reader.
+ * Vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, on unless it is
+ * `0`. `src/host/install-workflow-authoring.ts` is its one reader.
  */
 declare const __WORKFLOW_SESSION_AUTHORING__: boolean;
 

@@ -689,8 +689,8 @@ const WORKFLOW_SESSION_STEPS_SHAPE =
 export interface WriteToolOptions {
   /**
    * This build authors a workflow's session steps (the workflow runs
-   * plan, Decisions log, S16) — a build's opt-in, handed over by its
-   * host. Absent = off: `workflows_save` authors calls alone.
+   * plan, Decisions log, S16 and S88) — the build's own answer, handed
+   * over by its host. Absent = off: `workflows_save` authors calls alone.
    */
   workflowSessionAuthoring?: boolean;
   /**

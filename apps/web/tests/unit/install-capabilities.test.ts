@@ -4,8 +4,8 @@
  * steps included, and stops a run a person started (S45), and declares
  * both; the anonymous public view has no wire a step could go out
  * through and declares that it runs none.
- * A signed-in tab authors session steps only in a build that opts in
- * (Decisions log, S16).
+ * A signed-in tab authors session steps unless the build opts out
+ * (Decisions log, S16 and S88).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ async function installed() {
 }
 
 describe('install-capabilities — workflows', () => {
-  // The build's opt-in is a constant the bundler writes in; a test run
+  // The build's answer is a constant the bundler writes in; a test run
   // has no bundler, so each case states it.
   beforeEach(() => {
     vi.resetModules();
@@ -55,12 +55,12 @@ describe('install-capabilities — workflows', () => {
     expect(hasCapability('workflowRunStop')).toBe(false);
   });
 
-  it('a build that did not opt in authors no session step', async () => {
+  it('a build that opted out authors no session step', async () => {
     const { hasCapability } = await installed();
     expect(hasCapability('workflowSessionAuthoring')).toBe(false);
   });
 
-  it('a build that opted in authors them in a signed-in tab, and never in the public view', async () => {
+  it('a build that did not opt out authors them in a signed-in tab, and never in the public view', async () => {
     vi.stubGlobal('__WORKFLOW_SESSION_AUTHORING__', true);
     expect((await installed()).hasCapability('workflowSessionAuthoring')).toBe(true);
 

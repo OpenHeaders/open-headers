@@ -34,8 +34,8 @@ declare global {
 
   /**
    * Whether this build authors a workflow's session steps — injected by
-   * electron-vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, off
-   * when it is absent. `src/renderer/host/install-capabilities.ts` is its
+   * electron-vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, on
+   * unless it is `0`. `src/renderer/host/install-capabilities.ts` is its
    * one reader.
    */
   const __WORKFLOW_SESSION_AUTHORING__: boolean;
