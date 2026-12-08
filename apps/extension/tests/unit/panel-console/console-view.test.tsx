@@ -120,8 +120,8 @@ interface RenderOptions {
   remoteCapture?: { available: boolean; enabled: boolean; capturing: boolean };
 }
 
-function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
-  return render(
+function viewElement(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
+  return (
     <ConsoleView
       entries={entries}
       xhrLogEntries={options.xhrLogEntries ?? []}
@@ -133,8 +133,12 @@ function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {
       reveal={options.reveal ?? null}
       onRevealConsumed={options.onRevealConsumed ?? vi.fn()}
       remoteCapture={options.remoteCapture}
-    />,
+    />
   );
+}
+
+function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
+  return render(viewElement(entries, options));
 }
 
 function makeContext(over: Partial<JsContext> & Pick<JsContext, 'contextKey'>): JsContext {
@@ -837,6 +841,87 @@ describe('ConsoleView REPL prompt + echo rows (JS contexts Phase D)', () => {
     expect(input.value).toBe('two');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(input.value).toBe('draft');
+  });
+
+  const prompt = (): HTMLInputElement => screen.getByLabelText('Console prompt') as HTMLInputElement;
+
+  it('a typed line comes back when the prompt mounts again on its tab', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('document.title');
+  });
+
+  it('a typed line comes back after capture stops and starts on its tab', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    mockScope.cdpOwned = false;
+    view.rerender(viewElement([], { contexts: [] }));
+    expect(screen.queryByLabelText('Console prompt')).toBeNull();
+    mockScope.cdpOwned = true;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('document.title');
+  });
+
+  it('a typed line belongs to its tab: another tab has its own, and a return shows it again', () => {
+    let tab = 5;
+    installNavigation(vi.fn(), () => tab);
+    let view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    view.unmount();
+
+    tab = 6;
+    view = renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
+    fireEvent.change(prompt(), { target: { value: 'location.href' } });
+    view.unmount();
+
+    tab = 5;
+    view = renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('document.title');
+    view.unmount();
+
+    tab = 6;
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('location.href');
+  });
+
+  it('the tab moving under a mounted prompt shows the new tab’s line, and Enter runs it there alone', () => {
+    let tab = 5;
+    installNavigation(vi.fn(), () => tab);
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+
+    tab = 6;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('');
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    expect(bridgeCallSpy).not.toHaveBeenCalledWith('consoleEval', expect.anything());
+
+    tab = 5;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('document.title');
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    expect(bridgeCallSpy).toHaveBeenCalledWith('consoleEval', expect.objectContaining({ tabId: 5 }));
+  });
+
+  it('a line that was run leaves nothing behind', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: '41 + 1' } });
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
+  });
+
+  it('a line emptied by hand leaves nothing behind', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document' } });
+    fireEvent.change(prompt(), { target: { value: '' } });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
   });
 
   it('renders command/result rows with the chevron glyphs and error results with the badge', () => {

@@ -649,6 +649,7 @@ export function ConsoleView({
     },
     [effectiveContextKey],
   );
+  const promptTabId = hostNavigation.inspectedTabId();
 
   return (
     <div className="dt-panel">
@@ -918,7 +919,13 @@ export function ConsoleView({
         )}
       </div>
       {capturing && remoteCapture === undefined && (
-        <ConsolePrompt contextKey={effectiveContextKey} onSubmit={evaluate} onPreview={previewExpression} />
+        <ConsolePrompt
+          key={promptTabId ?? 'none'}
+          tabId={promptTabId}
+          contextKey={effectiveContextKey}
+          onSubmit={evaluate}
+          onPreview={previewExpression}
+        />
       )}
     </div>
   );

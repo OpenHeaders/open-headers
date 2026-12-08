@@ -103,6 +103,23 @@ export function pushConsolePromptHistory(expression: string): void {
 }
 
 /**
+ * The prompt's typed, not yet run line of each inspected tab — the prompt
+ * unmounts with its view and when the panel moves to another tab. Beside
+ * the prefs, not in them: a keystroke notifies no subscriber.
+ */
+const promptDrafts = new Map<number, string>();
+
+export function consolePromptDraft(tabId: number | null): string {
+  return tabId === null ? '' : (promptDrafts.get(tabId) ?? '');
+}
+
+export function setConsolePromptDraft(tabId: number | null, text: string): void {
+  if (tabId === null) return;
+  if (text.length === 0) promptDrafts.delete(tabId);
+  else promptDrafts.set(tabId, text);
+}
+
+/**
  * Track the `top` context across renders; a key change (both sides live)
  * is a navigation — without "Preserve log", the view cuts to the entries
  * that arrive from here on.
@@ -130,5 +147,6 @@ export function useConsolePrefs(): ConsolePrefs {
 export function resetConsolePrefs(): void {
   prefs = defaults;
   lastTopKey = null;
+  promptDrafts.clear();
   emit();
 }

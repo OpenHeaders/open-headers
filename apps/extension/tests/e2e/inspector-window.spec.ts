@@ -44,6 +44,9 @@
  *      browser in place of a list: the debugged tab is ringed as attached,
  *      the window's own tab is not pressed, and a press on another drawn
  *      tab switches the browser to it.
+ *  11. A line typed in the Console and not run stays with its tab: the tab
+ *      the window moves to has a line of its own, the tab it comes back to
+ *      shows the line it left, and Enter runs it in that tab.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -549,4 +552,47 @@ test('Debug mode’s card draws the browser, rings the debugged tab, and a press
   await expect(drawn).toHaveAttribute('title', `Switch to ${target.name}`);
   await drawn.click();
   await expect.poll(() => isActive(target.id)).toBe(true);
+});
+
+test('a line typed in the Console stays with its tab, and runs there alone', async () => {
+  const held = await hold();
+  const home = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true });
+  await expect.poll(debuggedTabs).toEqual([home]);
+  const homeTab = await workbenchPage.evaluate(async (tabId) => {
+    const tab = await chrome.tabs.get(tabId);
+    return { windowId: tab.windowId, title: tab.title ?? '' };
+  }, home);
+
+  const consoleTab = windowPage.locator('[data-tool-window="console"]').first();
+  if ((await consoleTab.getAttribute('aria-selected')) !== 'true') await consoleTab.click();
+  const prompt = windowPage.locator('.dt-console-prompt-input');
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await prompt.fill('document.title');
+
+  // Another web page comes in front: the window moves, and its Console has no line of the tab it left.
+  const arriving = context.waitForEvent('page');
+  const away = await bringInFront(homeTab.windowId, `${origin}/typed`);
+  const awayPage = await arriving;
+  await expectMovedInPlace(away);
+  await awayPage.waitForLoadState('load');
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await expect(prompt).toHaveValue('');
+  await prompt.fill('location.pathname');
+
+  // The tab it left comes in front again: its line is there, and Enter runs it in that tab.
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await expect(prompt).toHaveValue('document.title');
+  await prompt.press('Enter');
+  await expect(
+    windowPage.locator('.dt-console-row[data-source="result"]').filter({ hasText: homeTab.title }),
+  ).toHaveCount(1, { timeout: 10_000 });
+  await expect(prompt).toHaveValue('');
+
+  // The other tab kept its own.
+  await bringBack(away);
+  await expectMovedInPlace(away);
+  await expect(prompt).toHaveValue('location.pathname');
 });
