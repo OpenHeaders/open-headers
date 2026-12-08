@@ -225,12 +225,11 @@ describe('what the model refuses, the save tool refuses by the same sentence', (
 });
 
 describe('a workflow that holds a session exposes its captures like any other', () => {
+  // A snapshot is listed by uid, and a binding's uid is minted at random: the bindings are read by name.
   const bindings = () =>
-    snapshotLiveVariablePostStates(wsId).map(({ liveVariable: { name, stepId, captureName } }) => ({
-      name,
-      stepId,
-      captureName,
-    }));
+    snapshotLiveVariablePostStates(wsId)
+      .map(({ liveVariable: { name, stepId, captureName } }) => ({ name, stepId, captureName }))
+      .sort((a, b) => a.name.localeCompare(b.name));
 
   it('binds a call’s capture and an expect’s at the create', async () => {
     const result = (await call('workflows_save', {
@@ -246,8 +245,8 @@ describe('a workflow that holds a session exposes its captures like any other', 
       '{{live.deviceState}}',
     ]);
     expect(bindings()).toEqual([
-      { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
       { name: 'deviceState', stepId: 'status', captureName: 'state' },
+      { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
     ]);
   });
 

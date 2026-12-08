@@ -13,7 +13,7 @@ import type { Request } from '@openheaders/core/types';
 import { buildEmptyRequest } from '@openheaders/core/utils';
 import { useConvertRequestToGraphql } from '@openheaders/ui/workbench/hooks/useConvertRequestToGraphql';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App, Modal } from 'antd';
+import { App, ConfigProvider, Modal } from 'antd';
 import type { FC } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,11 +23,17 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
   useRequests: () => ({ convertRequestToGraphql }),
 }));
 
-// A confirmation is drawn outside the mounted tree, and a closed one lingers in jsdom: the page is emptied too.
-afterEach(() => {
+// Motion off: jsdom never ends an animation, and a confirmation that closed would stay drawn.
+ConfigProvider.config({ theme: { token: { motion: false } } });
+
+const confirmations = (): HTMLElement[] => screen.queryAllByTestId('request-convert-graphql-confirm');
+
+// A confirmation is drawn outside the mounted tree, on a timer of its own: the teardown waits for the last one to
+// go, so none is drawn after the page is gone.
+afterEach(async () => {
   Modal.destroyAll();
+  await waitFor(() => expect(confirmations()).toEqual([]));
   cleanup();
-  document.body.replaceChildren();
   vi.clearAllMocks();
 });
 
@@ -57,13 +63,7 @@ function pressTheOpener(): void {
   fireEvent.click(screen.getByText('Convert the request'));
 }
 
-/** Whether the confirmation is shown: a closed one lingers in jsdom, marked as leaving. */
-function confirmationShown(): boolean {
-  return screen.queryAllByTestId('request-convert-graphql-confirm').some((body) => {
-    const modal = body.closest('.ant-modal');
-    return modal !== null && !/-leave/.test(modal.className);
-  });
-}
+const confirmationShown = (): boolean => confirmations().length > 0;
 
 describe("the confirmation of a request's convert to GraphQL", () => {
   it('opens for who may convert, and its Convert sends the conversion', async () => {
@@ -84,7 +84,7 @@ describe("the confirmation of a request's convert to GraphQL", () => {
     rerender(opener(true));
     pressTheOpener();
     await waitFor(() => expect(confirmationShown()).toBe(true));
-    expect(screen.queryAllByTestId('request-convert-graphql-confirm')).toHaveLength(1);
+    expect(confirmations()).toHaveLength(1);
   });
 
   it('closes if the answer is lost while it is open, sends nothing, and stays closed when it comes back', async () => {
