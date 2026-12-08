@@ -160,12 +160,14 @@ test.describe('Disconnected State', () => {
     expect(text).toBeTruthy();
   });
 
-  test('the home is present: Open workspace first, then the two pillars as cards', async () => {
+  test('the home is present: its main actions first, then the two pillars as cards', async () => {
     const home = page.locator('.content .oh-home');
     await expect(home).toBeVisible();
     await expect(home).toHaveAttribute('data-layout', 'card');
-    await expect(home.locator('> *').first()).toHaveClass('oh-home-open-workspace');
+    await expect(home.locator('> *').first()).toHaveClass('oh-home-actions');
+    await expect(home.locator('.oh-home-actions > *').first()).toHaveClass(/oh-home-open-workspace/);
     await expect(home.locator('.oh-home-open-workspace')).toContainText('Open workspace');
+    await expect(home.locator('.oh-home-actions .oh-home-inspect')).toContainText('Inspect this tab');
     await expect(home.locator('.oh-home-card')).toHaveCount(2);
     await expect(home.locator('[data-pillar="interceptor"] .oh-home-card-name')).toHaveText('Browser Interceptor');
     await expect(home.locator('[data-pillar="api-requests"] .oh-home-card-name')).toHaveText('API Requests');
@@ -193,6 +195,26 @@ test.describe('Disconnected State', () => {
     expect(requests.x).toBeGreaterThanOrEqual(interceptor.x + interceptor.width);
     expect(Math.abs(interceptor.width - requests.width)).toBeLessThan(1);
     expect(requests.x + requests.width).toBeLessThanOrEqual(800);
+  });
+
+  test('Open workspace and Inspect this tab stand side by side, each as wide as the card under it', async () => {
+    const box = async (selector: string): Promise<{ x: number; y: number; width: number; height: number }> => {
+      const found = await page.locator(selector).boundingBox();
+      if (!found) throw new Error(`${selector} is not drawn`);
+      return found;
+    };
+    const open = await box('.oh-home-open-workspace');
+    const inspect = await box('.oh-home-inspect');
+    const interceptor = await box('[data-pillar="interceptor"]');
+    const requests = await box('[data-pillar="api-requests"]');
+
+    expect(Math.abs(open.y - inspect.y)).toBeLessThan(1);
+    expect(Math.abs(open.height - inspect.height)).toBeLessThan(1);
+    expect(Math.abs(open.x - interceptor.x)).toBeLessThan(1);
+    expect(Math.abs(open.width - interceptor.width)).toBeLessThan(1);
+    expect(Math.abs(inspect.x - requests.x)).toBeLessThan(1);
+    expect(Math.abs(inspect.width - requests.width)).toBeLessThan(1);
+    await expect(page.locator('[data-companion="devtools"] .ant-btn')).toHaveCount(0);
   });
 
   test('the DevTools panel row opens the card that says how to reach the panel', async () => {

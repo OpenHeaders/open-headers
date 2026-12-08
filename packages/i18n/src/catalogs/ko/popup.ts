@@ -53,6 +53,7 @@ export const popup = {
   'popup.home.workflowsFact': ({ count }, locale) => plural(locale, Number(count), { other: '워크플로 {count}개' }),
   'popup.home.noWorkflows': '아직 워크플로가 없습니다',
   'popup.home.devtoolsFact': '이 탭의 모든 요청을 실시간으로',
+  'popup.home.devtoolsInBrowserFact': '규칙과 요청을 브라우저 DevTools 안에서',
   'popup.home.inspect': '이 탭 검사',
   'popup.home.inspectUnavailable': '이 페이지는 검사할 수 없습니다.',
   'popup.home.inspectAsk.body':

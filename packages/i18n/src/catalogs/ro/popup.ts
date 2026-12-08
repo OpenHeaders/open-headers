@@ -69,6 +69,7 @@ export const popup = {
     }),
   'popup.home.noWorkflows': 'Niciun flux de lucru încă',
   'popup.home.devtoolsFact': 'Fiecare cerere a acestei file, în timp real',
+  'popup.home.devtoolsInBrowserFact': 'Reguli și cereri, în DevTools din browser',
   'popup.home.inspect': 'Inspectați această filă',
   'popup.home.inspectUnavailable': 'Această pagină nu poate fi inspectată.',
   'popup.home.inspectAsk.body':

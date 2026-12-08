@@ -50,6 +50,7 @@ export const popup = {
     plural(locale, Number(count), { one: '{count} Workflow', other: '{count} Workflows' }),
   'popup.home.noWorkflows': 'Noch keine Workflows',
   'popup.home.devtoolsFact': 'Jede Anfrage dieses Tabs, live',
+  'popup.home.devtoolsInBrowserFact': 'Regeln und Anfragen, in den DevTools des Browsers',
   'popup.home.inspect': 'Diesen Tab untersuchen',
   'popup.home.inspectUnavailable': 'Diese Seite kann nicht untersucht werden.',
   'popup.home.inspectAsk.body':

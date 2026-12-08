@@ -49,6 +49,7 @@ export const popup = {
   'popup.home.workflowsFact': ({ count }, locale) => plural(locale, Number(count), { other: '{count} 个工作流' }),
   'popup.home.noWorkflows': '还没有工作流',
   'popup.home.devtoolsFact': '此标签页的每个请求，实时显示',
+  'popup.home.devtoolsInBrowserFact': '规则和请求，位于浏览器 DevTools 中',
   'popup.home.inspect': '检查此标签页',
   'popup.home.inspectUnavailable': '此页面无法检查。',
   'popup.home.inspectAsk.body': '调试模式开启时，窗口还会显示响应体和控制台，浏览器会在每个标签页上显示此横幅。',

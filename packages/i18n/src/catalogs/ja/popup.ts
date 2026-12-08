@@ -51,6 +51,7 @@ export const popup = {
     plural(locale, Number(count), { other: '{count} 件のワークフロー' }),
   'popup.home.noWorkflows': 'ワークフローはまだありません',
   'popup.home.devtoolsFact': 'このタブのすべてのリクエストをライブで表示',
+  'popup.home.devtoolsInBrowserFact': 'ルールとリクエストをブラウザーの DevTools 内で表示',
   'popup.home.inspect': 'このタブを検査',
   'popup.home.inspectUnavailable': 'このページは検査できません。',
   'popup.home.inspectAsk.body':

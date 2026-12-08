@@ -11,7 +11,8 @@
  *   - the Active switch writes the setting the header's switch wrote;
  *   - the keys: W, 1, 2, A and Shift+P, quiet while a field has the focus;
  *   - the side panel draws rows, the popup cards;
- *   - where the host opens the panel in a window, Inspect asks first while
+ *   - where the host opens the panel in a window, Inspect this tab stands
+ *     beside Open workspace as the home's second action, asks first while
  *     Debug mode is off, and never turns it on unasked.
  */
 
@@ -178,8 +179,12 @@ describe('what the home draws', () => {
     const container = drawHome();
     const home = one<HTMLElement>(container, '.oh-home');
 
-    expect(home.firstElementChild?.className).toBe('oh-home-open-workspace');
-    expect(home.firstElementChild?.textContent).toContain('Open workspace');
+    const actions = one<HTMLElement>(home, ':scope > .oh-home-actions');
+    expect(home.firstElementChild).toBe(actions);
+    expect(actions.childElementCount).toBe(1);
+    expect(actions.firstElementChild?.classList.contains('oh-home-open-workspace')).toBe(true);
+    expect(one<HTMLElement>(actions, '.oh-home-action-name').textContent).toBe('Open workspace');
+    expect(one<HTMLElement>(actions, '.oh-home-action-hint').textContent).toBe('Switches to its tab when it is open');
     const pillars = [...container.querySelectorAll<HTMLElement>('.oh-home-card')];
     expect(pillars.map((card) => card.dataset.pillar)).toEqual(['interceptor', 'api-requests']);
     expect(one<HTMLElement>(pillars[0], '.oh-home-card-name').textContent).toBe('Browser Interceptor');
@@ -537,33 +542,52 @@ describe('what a press of the home sends', () => {
       expect(openWindow).not.toHaveBeenCalled();
     });
 
-    it('on a page that cannot be inspected the button is disabled and says why', async () => {
-      page.tabUrl = 'chrome://extensions/';
-      const container = drawHome();
-      const button = one<HTMLButtonElement>(container, '.oh-home-inspect');
-      expect(button.disabled).toBe(true);
+    it('stands beside Open workspace as the home’s second action, on both surfaces', () => {
+      for (const mode of ['popup', 'sidepanel'] as const) {
+        const container = drawHome(mode);
+        const actions = one<HTMLElement>(container, '.oh-home > .oh-home-actions');
+        const names = [...actions.querySelectorAll('.oh-home-action-name')].map((name) => name.textContent);
 
-      fireEvent.mouseEnter(one<HTMLElement>(container, '.oh-home-inspect-hold'));
-      expect(await screen.findByText('This page cannot be inspected.')).toBeTruthy();
+        expect(names).toEqual(['Open workspace', 'Inspect this tab']);
+        expect(actions.lastElementChild?.classList.contains('oh-home-inspect')).toBe(true);
+        cleanup();
+      }
+    });
+
+    it('leaves the DevTools panel row no button of its own, and the row says the panel is inside DevTools', () => {
+      const container = drawHome();
+
+      expect(container.querySelector(`${DEVTOOLS} .ant-btn`)).toBeNull();
+      expect(factOf(container, DEVTOOLS)).toBe('Rules and requests, inside the browser’s DevTools');
+    });
+
+    it('on a page that cannot be inspected the action is disabled and its line says why', async () => {
+      page.tabUrl = 'chrome://extensions/';
+      const button = one<HTMLButtonElement>(drawHome(), '.oh-home-inspect');
+      expect(button.disabled).toBe(true);
+      expect(one<HTMLElement>(button, '.oh-home-action-hint').textContent).toBe('This page cannot be inspected.');
+
       fireEvent.click(button);
+      await settle();
       expect(openWindow).not.toHaveBeenCalled();
       expect(askCardShown()).toBe(false);
     });
 
-    it('on a page that can be inspected the button says nothing more', async () => {
-      const container = drawHome();
-      expect(one<HTMLButtonElement>(container, '.oh-home-inspect').disabled).toBe(false);
+    it('on a page that can be inspected its line says what the window shows', () => {
+      const button = one<HTMLButtonElement>(drawHome(), '.oh-home-inspect');
 
-      fireEvent.mouseEnter(one<HTMLElement>(container, '.oh-home-inspect-hold'));
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(screen.queryByText('This page cannot be inspected.')).toBeNull();
+      expect(button.disabled).toBe(false);
+      expect(one<HTMLElement>(button, '.oh-home-action-name').textContent).toBe('Inspect this tab');
+      expect(one<HTMLElement>(button, '.oh-home-action-hint').textContent).toBe('Every request of this tab, live');
     });
 
-    it('until the tab is known the button stands as it always did', () => {
+    it('until the tab is known the action stands as it does on a page it can open', () => {
       page.tabUrl = undefined;
       page.tabRules = null;
+      const button = one<HTMLButtonElement>(drawHome(), '.oh-home-inspect');
 
-      expect(one<HTMLButtonElement>(drawHome(), '.oh-home-inspect').disabled).toBe(false);
+      expect(button.disabled).toBe(false);
+      expect(one<HTMLElement>(button, '.oh-home-action-hint').textContent).toBe('Every request of this tab, live');
     });
 
     it('with no tab to read, a press opens nothing', async () => {

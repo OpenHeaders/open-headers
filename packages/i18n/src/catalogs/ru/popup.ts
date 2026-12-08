@@ -66,6 +66,7 @@ export const popup = {
     }),
   'popup.home.noWorkflows': 'Рабочих процессов пока нет',
   'popup.home.devtoolsFact': 'Каждый запрос этой вкладки, в реальном времени',
+  'popup.home.devtoolsInBrowserFact': 'Правила и запросы — в DevTools браузера',
   'popup.home.inspect': 'Изучить эту вкладку',
   'popup.home.inspectUnavailable': 'Эту страницу нельзя изучить.',
   'popup.home.inspectAsk.body':
