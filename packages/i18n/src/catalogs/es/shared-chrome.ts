@@ -7,6 +7,7 @@
  * Scratch = Boceto; cold wake = reactivación en frío.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -29,14 +30,10 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Adjuntar a',
   'shared.chrome.debug.includeThisTab': 'Incluir esta pestaña del navegador',
   'shared.chrome.debug.pinThisTabAria': 'Fijar esta pestaña del navegador',
-  'shared.chrome.debug.attachedTabs': 'Pestañas adjuntas',
-  'shared.chrome.debug.noTabsAttached': 'Aún no hay pestañas adjuntas',
   'shared.chrome.debug.bannerNote':
     'Mientras el modo de depuración está activo, el aviso del navegador «OH started debugging this browser» ' +
     'se muestra en todas las pestañas — no solo en las que está adjunto.',
-  'shared.chrome.debug.tabNumber': 'Pestaña #{number}',
   'shared.chrome.debug.tabFallback': 'Pestaña {id}',
-  'shared.chrome.debug.onThisTab': 'Estás en esta pestaña',
   'shared.chrome.debug.switchTo': 'Cambiar a {target}',
   'shared.chrome.debug.dormantTooltip':
     'El modo de depuración está activo, pero esta pestaña queda fuera de su alcance — los efectos nav / worker ' +
@@ -46,8 +43,14 @@ export const sharedChrome = {
   'shared.chrome.debug.tabOutOfScope': 'Pestaña fuera de alcance',
   'shared.chrome.debug.pausedOnTab': 'El modo de depuración está en pausa en esta pestaña.',
   'shared.chrome.debug.pausedShort': 'En pausa en esta pestaña',
-  'shared.chrome.debug.pausedTabs': 'Pestañas en pausa',
   'shared.chrome.debug.resume': 'Reanudar',
+  'shared.chrome.debug.pausedOn': 'En pausa en «{tab}»',
+  'shared.chrome.debug.browserWindow': 'Ventana {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} pestaña', many: '{count} pestañas', other: '{count} pestañas' }),
+  'shared.chrome.debug.legendAttached': 'adjunta',
+  'shared.chrome.debug.legendPaused': 'en pausa',
+  'shared.chrome.debug.legendActive': 'activa en su ventana',
   'shared.chrome.debug.ask.title': '¿Activar el modo de depuración?',
   'shared.chrome.debug.ask.body':
     'Mientras el modo de depuración está activo, el navegador muestra este aviso en todas las pestañas.',

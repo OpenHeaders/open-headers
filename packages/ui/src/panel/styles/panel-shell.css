@@ -179,19 +179,8 @@
 }
 
 .dt-held-card-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
   padding-top: 8px;
   border-top: 1px solid var(--ant-color-border-secondary);
-  font-size: 10.5px;
-  color: var(--ant-color-text-tertiary);
-}
-
-.dt-held-card-legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 
 .dt-held-strip-divider {

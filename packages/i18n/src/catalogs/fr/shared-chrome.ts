@@ -5,6 +5,7 @@
  * xhr/fetch, boot.interactive).
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -27,14 +28,10 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Attacher à',
   'shared.chrome.debug.includeThisTab': 'Inclure cet onglet du navigateur',
   'shared.chrome.debug.pinThisTabAria': 'Épingler cet onglet du navigateur',
-  'shared.chrome.debug.attachedTabs': 'Onglets attachés',
-  'shared.chrome.debug.noTabsAttached': 'Aucun onglet attaché pour le moment',
   'shared.chrome.debug.bannerNote':
     'Tant que le mode débogage est actif, le bandeau du navigateur « OH started debugging this browser » ' +
     "s'affiche sur tous les onglets — pas seulement ceux auxquels il est attaché.",
-  'shared.chrome.debug.tabNumber': 'Onglet #{number}',
   'shared.chrome.debug.tabFallback': 'Onglet {id}',
-  'shared.chrome.debug.onThisTab': 'Vous êtes sur cet onglet',
   'shared.chrome.debug.switchTo': 'Passer à {target}',
   'shared.chrome.debug.dormantTooltip':
     'Le mode débogage est actif, mais cet onglet est hors de son périmètre — les effets nav / worker / OOPIF de ' +
@@ -43,8 +40,14 @@ export const sharedChrome = {
   'shared.chrome.debug.tabOutOfScope': 'Onglet hors périmètre',
   'shared.chrome.debug.pausedOnTab': 'Le mode débogage est en pause sur cet onglet.',
   'shared.chrome.debug.pausedShort': 'En pause sur cet onglet',
-  'shared.chrome.debug.pausedTabs': 'Onglets en pause',
   'shared.chrome.debug.resume': 'Reprendre',
+  'shared.chrome.debug.pausedOn': 'En pause sur « {tab} »',
+  'shared.chrome.debug.browserWindow': 'Fenêtre {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} onglet', many: '{count} onglets', other: '{count} onglets' }),
+  'shared.chrome.debug.legendAttached': 'attaché',
+  'shared.chrome.debug.legendPaused': 'en pause',
+  'shared.chrome.debug.legendActive': 'actif dans sa fenêtre',
   'shared.chrome.debug.ask.title': 'Activer le mode débogage ?',
   'shared.chrome.debug.ask.body':
     'Tant que le mode débogage est actif, le navigateur affiche ce bandeau sur tous les onglets.',

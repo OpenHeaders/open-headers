@@ -8,7 +8,12 @@
  * present the control is fully interactive.
  *
  * Plus the paused tabs: the surface's own paused tab says so on the
- * popover's first line, the others are listed, each with its Resume.
+ * popover's first line, each of the others on a line of its own, with its
+ * Resume.
+ *
+ * Plus the browser, drawn small while Debug mode is on: each window with
+ * its tabs, an attached tab ringed and a paused one, a pin on a pinned one,
+ * and a press on a drawn tab that jumps to it.
  *
  * Plus the switch: turning Debug mode on asks first, from the switch and
  * from the chord alike; turning it off does not.
@@ -17,7 +22,8 @@
 import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/inspection';
 import '@openheaders/ui/workbench/settings/schema/keyboard';
-import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { setPeerNavigator } from '@openheaders/core/awareness';
+import { type BrowserWindowView, registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { type HostNavigation, setHostNavigation } from '@openheaders/core/navigation';
 import type { CdpRosterTab } from '@openheaders/core/types';
 import { DebugModePill } from '@openheaders/ui/shared/debug-mode';
@@ -69,6 +75,8 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   unregisterCapability('cdpInspection');
+  unregisterCapability('browserWindows');
+  setPeerNavigator({ navigate: () => Promise.resolve(false), canNavigate: () => false });
   setCurrentHost('extension');
   __resetStoreForTests();
   vi.restoreAllMocks();
@@ -136,9 +144,7 @@ describe('DebugModePill paused tabs', () => {
     await openControls();
 
     const list = await screen.findByTestId('debug-mode-paused-tabs');
-    expect(list.textContent).toContain('Paused tabs');
-    expect(list.textContent).toContain('Cart');
-    expect(list.textContent).not.toContain('Checkout');
+    expect(list.textContent).toBe('Paused on “Cart”Resume');
 
     fireEvent.click(within(list).getByText('Resume'));
     expect(mockCall).toHaveBeenCalledWith('resumeCdpTab', { tabId: 9 });
@@ -164,8 +170,7 @@ describe('DebugModePill paused tabs', () => {
     await openControls();
 
     const list = await screen.findByTestId('debug-mode-paused-tabs');
-    expect(list.textContent).toContain('Checkout');
-    expect(list.textContent).toContain('Cart');
+    expect(list.textContent).toBe('Paused on “Checkout”ResumePaused on “Cart”Resume');
     expect(screen.queryByTestId('debug-mode-paused-here')).toBeNull();
     expect(within(list).getAllByText('Resume')).toHaveLength(2);
   });
@@ -273,5 +278,162 @@ describe('DebugModePill capability gate', () => {
 
     expect(screen.getByRole('button', { name: 'Debug mode controls' })).toBeTruthy();
     expect(screen.queryByLabelText(HINT)).toBeNull();
+  });
+});
+
+describe('DebugModePill browser', () => {
+  const tabOf = (tabId: number, title: string, active = false) => ({ tabId, title, iconUrl: null, active });
+  const WINDOWS: BrowserWindowView[] = [
+    { windowId: 1, tabs: [tabOf(5, 'Workspace'), tabOf(7, 'Checkout', true)] },
+    { windowId: 2, tabs: [tabOf(9, 'Cart', true)] },
+  ];
+  const rosterTab = (tabId: number, title: string): CdpRosterTab => pausedTab(tabId, title);
+
+  /** A host that reads the browser. Says how many listen to it. */
+  function readBrowser(windows: readonly BrowserWindowView[]): () => number {
+    const listeners = new Set<() => void>();
+    registerCapability('browserWindows', () => ({
+      get: () => windows,
+      subscribe(onChange) {
+        listeners.add(onChange);
+        return () => {
+          listeners.delete(onChange);
+        };
+      },
+    }));
+    return () => listeners.size;
+  }
+
+  /** What the background reports of Debug mode. */
+  function installStatus(context: { tabs?: CdpRosterTab[]; pausedTabs?: CdpRosterTab[]; pinnedTabs?: number[] }): void {
+    mockCall.mockResolvedValue({
+      snapshot: {
+        cdp: {
+          state: 'green',
+          message: 'On',
+          context: { enabled: true, tabs: [], pausedTabs: [], pinnedTabs: [], ...context },
+        },
+      },
+    });
+  }
+
+  async function openBrowser(tabSource: 'active' | 'none' = 'active'): Promise<HTMLElement> {
+    render(<DebugModePill tabSource={tabSource} />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    await openControls();
+    return screen.findByTestId('debug-mode-browser');
+  }
+
+  const ringsOf = (browser: HTMLElement): (string | undefined)[] =>
+    [...browser.querySelectorAll<HTMLElement>('[data-testid="mini-browser-tab"]')].map((tab) => tab.dataset.ring);
+
+  beforeEach(() => {
+    registerCapability('cdpInspection', () => true);
+    set('inspection.cdpEnabled', true);
+    installActiveTab(7);
+  });
+
+  it('draws each browser window with its tabs, in place of a list of the attached ones', async () => {
+    readBrowser(WINDOWS);
+    installStatus({ tabs: [rosterTab(7, 'Checkout')] });
+    const browser = await openBrowser();
+
+    const heads = [...browser.querySelectorAll('.oh-mini-browser-head')].map((head) => head.textContent);
+    expect(heads).toEqual(['Window 12 tabs', 'Window 21 tab']);
+    expect(screen.queryByText('Attached tabs')).toBeNull();
+    expect(screen.queryByText('No tabs attached yet')).toBeNull();
+  });
+
+  it('rings the tabs Debug mode is attached to, and the paused ones, and says what the rings mean', async () => {
+    readBrowser(WINDOWS);
+    installStatus({ tabs: [rosterTab(7, 'Checkout')], pausedTabs: [pausedTab(9, 'Cart')] });
+    const browser = await openBrowser();
+
+    await waitFor(() => expect(ringsOf(browser)).toEqual([undefined, 'attached', 'paused']));
+    expect(browser.querySelector('.oh-mini-browser-legend')?.textContent).toBe('attachedpausedactive in its window');
+  });
+
+  it('rings none while Debug mode is attached to no tab', async () => {
+    readBrowser(WINDOWS);
+    installStatus({});
+    const browser = await openBrowser();
+
+    expect(ringsOf(browser)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('marks an attached tab that is pinned, and no other', async () => {
+    readBrowser(WINDOWS);
+    installStatus({ tabs: [rosterTab(5, 'Workspace'), rosterTab(7, 'Checkout')], pinnedTabs: [5, 9] });
+    const browser = await openBrowser();
+
+    await waitFor(() => expect(browser.querySelectorAll('.oh-mini-browser-pin')).toHaveLength(1));
+    const [workspace] = browser.querySelectorAll('[data-testid="mini-browser-tab"]');
+    expect(workspace.querySelector('.oh-mini-browser-pin')).not.toBeNull();
+  });
+
+  it('a press on a drawn tab jumps to it, and the surface’s own tab is not pressed', async () => {
+    const navigate = vi.fn(() => Promise.resolve(true));
+    setPeerNavigator({ navigate, canNavigate: () => true });
+    readBrowser(WINDOWS);
+    installStatus({ tabs: [rosterTab(7, 'Checkout')] });
+    const browser = await openBrowser();
+
+    const [workspace, checkout, cart] = browser.querySelectorAll('[data-testid="mini-browser-tab"]');
+    expect([workspace.tagName, checkout.tagName, cart.tagName]).toEqual(['BUTTON', 'SPAN', 'BUTTON']);
+    expect(cart.getAttribute('title')).toBe('Switch to Cart');
+
+    fireEvent.click(cart);
+    expect(navigate).toHaveBeenCalledWith({ kind: 'chrome-tab', tabId: 9, windowId: 2 });
+  });
+
+  it('presses no tab where the host cannot jump to one', async () => {
+    readBrowser(WINDOWS);
+    installStatus({ tabs: [rosterTab(7, 'Checkout')] });
+    const browser = await openBrowser();
+
+    expect(browser.querySelector('button')).toBeNull();
+  });
+
+  it('draws the paused tab amber and keeps its line with Resume under the drawing', async () => {
+    readBrowser(WINDOWS);
+    installStatus({ pausedTabs: [pausedTab(9, 'Cart')] });
+    await openBrowser();
+
+    const list = await screen.findByTestId('debug-mode-paused-tabs');
+    expect(list.textContent).toBe('Paused on “Cart”Resume');
+    fireEvent.click(within(list).getByText('Resume'));
+    expect(mockCall).toHaveBeenCalledWith('resumeCdpTab', { tabId: 9 });
+  });
+
+  it('reads the browser only once its card is open', async () => {
+    const listening = readBrowser(WINDOWS);
+    installStatus({});
+    render(<DebugModePill tabSource="active" />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    expect(listening()).toBe(0);
+
+    await openControls();
+    expect(listening()).toBe(1);
+  });
+
+  it('draws no browser while Debug mode is off', async () => {
+    readBrowser(WINDOWS);
+    set('inspection.cdpEnabled', false);
+    mockCall.mockResolvedValue({ snapshot: { cdp: { state: 'green', message: 'Off', context: { enabled: false } } } });
+    render(<DebugModePill tabSource="active" />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    await openControls();
+
+    expect(screen.queryByTestId('debug-mode-browser')).toBeNull();
+  });
+
+  it('draws no browser where the host reads none, and keeps the paused tabs’ lines', async () => {
+    installStatus({ pausedTabs: [pausedTab(9, 'Cart')] });
+    render(<DebugModePill tabSource="active" />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    await openControls();
+
+    expect(screen.queryByTestId('debug-mode-browser')).toBeNull();
+    expect((await screen.findByTestId('debug-mode-paused-tabs')).textContent).toBe('Paused on “Cart”Resume');
   });
 });

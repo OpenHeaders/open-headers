@@ -40,6 +40,10 @@
  *      window but the Inspect window, the one last in front marked, the tab
  *      the window is on ringed with its site's icon; it is gone again when
  *      the pointer leaves.
+ *  10. Debug mode's card, opened from the window's footer, draws the same
+ *      browser in place of a list: the debugged tab is ringed as attached,
+ *      the window's own tab is not pressed, and a press on another drawn
+ *      tab switches the browser to it.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -506,4 +510,38 @@ test('the Follow label opens a card that draws the browser, with the window’s 
   // The pointer leaves: the card is gone.
   await windowPage.mouse.move(700, 500);
   await expect(card).toHaveCount(0);
+});
+
+test('Debug mode’s card draws the browser, rings the debugged tab, and a press on a drawn tab switches to it', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  await expect.poll(debuggedTabs).toEqual([heldTab]);
+  const windows = await workbenchPage.evaluate(
+    async (inspectWindowId) => (await chrome.windows.getAll()).filter((each) => each.id !== inspectWindowId).length,
+    held?.windowId ?? -1,
+  );
+
+  await windowPage.getByRole('button', { name: 'Debug mode controls' }).hover();
+  const browser = windowPage.getByTestId('debug-mode-browser');
+  await expect(browser).toBeVisible();
+  await expect(browser.getByTestId('mini-browser-window')).toHaveCount(windows);
+  await expect(browser.locator('.oh-mini-browser-legend')).toHaveText('attachedpausedactive in its window');
+
+  // The tab the window is on is the debugged one: ringed, and not pressed — the window is already on it.
+  const attached = browser.locator('[data-testid="mini-browser-tab"][data-ring="attached"]');
+  await expect(attached).toHaveCount(1);
+  await expect(attached).toHaveText('Site /other');
+  expect(await attached.evaluate((tab) => tab.tagName)).toBe('SPAN');
+
+  // A press on another drawn tab — one that is not its window's active tab — switches the browser to it.
+  const isActive = (tabId: number): Promise<boolean> =>
+    workbenchPage.evaluate(async (id) => (await chrome.tabs.get(id)).active, tabId);
+  const target = (await isActive(first.id))
+    ? { id: second.id, name: 'Site /second' }
+    : { id: first.id, name: 'Site /first' };
+  expect(await isActive(target.id)).toBe(false);
+  const drawn = browser.getByRole('button', { name: target.name, exact: true });
+  await expect(drawn).toHaveAttribute('title', `Switch to ${target.name}`);
+  await drawn.click();
+  await expect.poll(() => isActive(target.id)).toBe(true);
 });

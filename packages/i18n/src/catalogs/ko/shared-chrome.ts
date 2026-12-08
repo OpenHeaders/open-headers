@@ -18,6 +18,7 @@
  * noun (항목은) — never 은/는, 이/가 directly.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -40,21 +41,22 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': '연결 대상',
   'shared.chrome.debug.includeThisTab': '이 브라우저 탭 포함',
   'shared.chrome.debug.pinThisTabAria': '이 브라우저 탭 고정',
-  'shared.chrome.debug.attachedTabs': '연결된 탭',
-  'shared.chrome.debug.noTabsAttached': '아직 연결된 탭이 없습니다',
   'shared.chrome.debug.bannerNote':
     '디버그 모드가 켜져 있는 동안 브라우저 배너 “OH started debugging this browser”가 모든 탭에 표시됩니다. 연결된 탭에만 표시되는 것이 아닙니다.',
-  'shared.chrome.debug.tabNumber': '탭 #{number}',
   'shared.chrome.debug.tabFallback': '탭 {id}',
-  'shared.chrome.debug.onThisTab': '지금 이 탭에 있습니다',
   'shared.chrome.debug.switchTo': '{target} 탭으로 전환',
   'shared.chrome.debug.dormantTooltip':
     '디버그 모드는 켜져 있지만 이 탭은 그 범위 밖입니다. 디버그 계층 규칙의 nav / worker / OOPIF 효과는 여기서 잠들어 있습니다. 디버그 모드에서 범위에 넣으세요 (범위를 바꾸거나 이 탭을 고정). 페이지 요청 (xhr/fetch)에는 계속 작용합니다.',
   'shared.chrome.debug.tabOutOfScope': '범위 밖의 탭',
   'shared.chrome.debug.pausedOnTab': '이 탭에서 디버그 모드가 일시 중지되었습니다.',
   'shared.chrome.debug.pausedShort': '이 탭에서 일시 중지됨',
-  'shared.chrome.debug.pausedTabs': '일시 중지된 탭',
   'shared.chrome.debug.resume': '다시 시작',
+  'shared.chrome.debug.pausedOn': '“{tab}”에서 일시 중지됨',
+  'shared.chrome.debug.browserWindow': '창 {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) => plural(locale, Number(count), { other: '탭 {count}개' }),
+  'shared.chrome.debug.legendAttached': '연결됨',
+  'shared.chrome.debug.legendPaused': '일시 중지됨',
+  'shared.chrome.debug.legendActive': '해당 창에서 활성',
   'shared.chrome.debug.ask.title': '디버그 모드를 켜시겠습니까?',
   'shared.chrome.debug.ask.body': '디버그 모드가 켜져 있는 동안 브라우저가 모든 탭에 이 배너를 표시합니다.',
   'shared.chrome.debug.ask.turnOn': '켜기',

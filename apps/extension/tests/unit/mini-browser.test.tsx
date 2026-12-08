@@ -1,20 +1,23 @@
 /**
  * MiniBrowser — the browser drawn small: which tabs of a window are drawn
  * and which keep their names, and the drawing itself — each window with its
- * tabs, the window the person was last in marked, a tab ringed, a tab's
- * name shown as text.
+ * tabs, the window the person was last in marked, a tab ringed for one of
+ * three reasons, a pin, a tab's name shown as text, and a tab that is a
+ * button where the card gives it a press.
  */
 
 import type { BrowserTabView, BrowserWindowView } from '@openheaders/core/capabilities';
 import {
   CROWDED_LEAD_TABS,
   MiniBrowser,
+  MiniBrowserLegend,
+  type MiniBrowserPress,
   type MiniBrowserRing,
   NAMED_TABS_MAX,
   tabsToDraw,
 } from '@openheaders/ui/shared/mini-browser';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const tabOf = (tabId: number, over: Partial<BrowserTabView> = {}): BrowserTabView => ({
   tabId,
@@ -168,5 +171,84 @@ describe('the drawing', () => {
 
     expect(window.querySelector('img')).toBeNull();
     expect(tabsIn(window)[0].textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+});
+
+describe('the drawing’s other rings, its pin and its press', () => {
+  const WINDOWS: BrowserWindowView[] = [
+    { windowId: 1, tabs: [tabOf(5, { title: 'Workspace' }), tabOf(7, { title: 'Dashboard', active: true })] },
+    { windowId: 2, tabs: [tabOf(9, { title: 'Docs', active: true })] },
+  ];
+
+  function draw(options: {
+    rings?: Record<number, MiniBrowserRing>;
+    pinned?: number[];
+    pressOf?: (windowId: number, tab: BrowserTabView) => MiniBrowserPress | null;
+  }): HTMLElement[] {
+    render(
+      <MiniBrowser
+        windows={WINDOWS}
+        windowName={(place) => `Window ${place}`}
+        tabCount={(count) => `${count} tabs`}
+        front={null}
+        ringOf={(tabId) => options.rings?.[tabId] ?? null}
+        pinnedOf={options.pinned ? (tabId) => options.pinned?.includes(tabId) ?? false : undefined}
+        pressOf={options.pressOf}
+      />,
+    );
+    return screen.getAllByTestId('mini-browser-tab');
+  }
+
+  it('rings a tab as attached or as paused, each its own way', () => {
+    const tabs = draw({ rings: { 5: 'attached', 9: 'paused' } });
+
+    expect(tabs.map((tab) => tab.dataset.ring)).toEqual(['attached', undefined, 'paused']);
+  });
+
+  it('shows a pin on the tabs it is told are pinned', () => {
+    const tabs = draw({ pinned: [7] });
+
+    expect(tabs.map((tab) => tab.querySelector('.oh-mini-browser-pin') !== null)).toEqual([false, true, false]);
+  });
+
+  it('draws every tab to be read where the card gives no press', () => {
+    const tabs = draw({});
+
+    expect(tabs.map((tab) => tab.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN']);
+  });
+
+  it('makes a button of each tab the card gives a press, says what the press does, and does it', () => {
+    const go = vi.fn();
+    const pressOf = vi.fn((windowId: number, tab: BrowserTabView) =>
+      tab.tabId === 7 ? null : { title: `Switch to ${tab.title}`, go: () => go(windowId, tab.tabId) },
+    );
+    const tabs = draw({ pressOf });
+
+    expect(tabs.map((tab) => tab.tagName)).toEqual(['BUTTON', 'SPAN', 'BUTTON']);
+    expect(tabs[2].getAttribute('title')).toBe('Switch to Docs');
+    expect(tabs[2].getAttribute('type')).toBe('button');
+
+    fireEvent.click(tabs[2]);
+    expect(go).toHaveBeenCalledWith(2, 9);
+  });
+});
+
+describe('the legend under the drawing', () => {
+  it('shows each mark beside its words, in the order given', () => {
+    render(
+      <MiniBrowserLegend
+        marks={[
+          ['attached', 'attached'],
+          ['paused', 'paused'],
+          ['active', 'active in its window'],
+        ]}
+      />,
+    );
+
+    const legend = document.querySelector('.oh-mini-browser-legend');
+    expect(
+      [...(legend?.querySelectorAll<HTMLElement>('.oh-mini-browser-key') ?? [])].map((key) => key.dataset.mark),
+    ).toEqual(['attached', 'paused', 'active']);
+    expect(legend?.textContent).toBe('attachedpausedactive in its window');
   });
 });

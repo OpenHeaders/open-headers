@@ -41,6 +41,7 @@ import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
 import { createRoot } from 'react-dom/client';
 import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
+import { createBrowserWindows } from '@/host/browser-windows';
 import { companionReveal } from '@/host/companion-reveal';
 import { desktopLaunch } from '@/host/desktop-launch';
 import { nmAutoPair } from '@/host/nm-auto-pair';
@@ -101,6 +102,12 @@ registerCapability('delegatedMockDispatch', () => true);
 
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.
+// With it, the browser's windows and tabs, which Debug mode's card draws:
+// the popup / panel / sidepanel get this via `install-capabilities`.
+if (getBrowserAPI().debugger !== undefined) {
+  const browserWindows = createBrowserWindows();
+  registerCapability('browserWindows', () => browserWindows);
+}
 
 // Subscribe every entity mirror to `syncBroadcast` and kick off each
 // snapshot RPC before React mounts — see `eager-mirror-init.ts` for

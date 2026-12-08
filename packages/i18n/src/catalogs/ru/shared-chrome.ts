@@ -26,6 +26,7 @@
  * sandwich reads `v{version} уже доступна!` (версия f.).
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -48,21 +49,28 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Подключать к',
   'shared.chrome.debug.includeThisTab': 'Включить эту вкладку браузера',
   'shared.chrome.debug.pinThisTabAria': 'Закрепить эту вкладку браузера',
-  'shared.chrome.debug.attachedTabs': 'Подключённые вкладки',
-  'shared.chrome.debug.noTabsAttached': 'Подключённых вкладок пока нет',
   'shared.chrome.debug.bannerNote':
     'Пока режим отладки включён, баннер браузера «OH started debugging this browser» показывается на каждой вкладке — не только на подключённых.',
-  'shared.chrome.debug.tabNumber': 'Вкладка #{number}',
   'shared.chrome.debug.tabFallback': 'Вкладка {id}',
-  'shared.chrome.debug.onThisTab': 'Вы на этой вкладке',
   'shared.chrome.debug.switchTo': 'Переключиться на вкладку {target}',
   'shared.chrome.debug.dormantTooltip':
     'Режим отладки включён, но эта вкладка вне его области действия — эффекты nav / worker / OOPIF ваших правил уровня отладки здесь неактивны. Включите её в область действия из режима отладки (измените область или закрепите эту вкладку). Над запросами страницы (xhr/fetch) они по-прежнему работают.',
   'shared.chrome.debug.tabOutOfScope': 'Вкладка вне области действия',
   'shared.chrome.debug.pausedOnTab': 'Режим отладки приостановлен на этой вкладке.',
   'shared.chrome.debug.pausedShort': 'Приостановлен на этой вкладке',
-  'shared.chrome.debug.pausedTabs': 'Приостановленные вкладки',
   'shared.chrome.debug.resume': 'Возобновить',
+  'shared.chrome.debug.pausedOn': 'Приостановлен на «{tab}»',
+  'shared.chrome.debug.browserWindow': 'Окно {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} вкладка',
+      few: '{count} вкладки',
+      many: '{count} вкладок',
+      other: '{count} вкладок',
+    }),
+  'shared.chrome.debug.legendAttached': 'подключена',
+  'shared.chrome.debug.legendPaused': 'приостановлена',
+  'shared.chrome.debug.legendActive': 'активна в своём окне',
   'shared.chrome.debug.ask.title': 'Включить режим отладки?',
   'shared.chrome.debug.ask.body': 'Пока режим отладки включён, браузер показывает этот баннер на каждой вкладке.',
   'shared.chrome.debug.ask.turnOn': 'Включить',

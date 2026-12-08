@@ -12,7 +12,7 @@
 import type { HeldInspectorWindowStays, HeldInspectorWindowView } from '@openheaders/core/capabilities';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { MiniBrowser, MiniBrowserKey, useBrowserWindows } from '@openheaders/ui/shared/mini-browser';
+import { MiniBrowser, MiniBrowserLegend, useBrowserWindows } from '@openheaders/ui/shared/mini-browser';
 import type React from 'react';
 
 const STAYS_KEYS: Record<HeldInspectorWindowStays, MessageKey> = {
@@ -62,14 +62,12 @@ export const HeldWindowFollowCard: React.FC<HeldWindowFollowCardProps> = ({ view
             ringOf={(tabId) => (tabId === tab?.id ? 'inspected' : null)}
           />
           <div className="dt-held-card-legend">
-            <span>
-              <MiniBrowserKey mark="active" />
-              {t('panel.heldWindow.card.legendActive')}
-            </span>
-            <span>
-              <MiniBrowserKey mark="inspected" />
-              {t('panel.heldWindow.card.legendOn')}
-            </span>
+            <MiniBrowserLegend
+              marks={[
+                ['active', t('panel.heldWindow.card.legendActive')],
+                ['inspected', t('panel.heldWindow.card.legendOn')],
+              ]}
+            />
           </div>
         </>
       )}

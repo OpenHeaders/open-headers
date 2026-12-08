@@ -16,6 +16,7 @@
  * space.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -38,21 +39,23 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'アタッチ先',
   'shared.chrome.debug.includeThisTab': 'このブラウザータブを含める',
   'shared.chrome.debug.pinThisTabAria': 'このブラウザータブをピン留め',
-  'shared.chrome.debug.attachedTabs': 'アタッチ済みのタブ',
-  'shared.chrome.debug.noTabsAttached': 'アタッチされたタブはまだありません',
   'shared.chrome.debug.bannerNote':
     'デバッグモードがオンの間、ブラウザーのバナー「OH started debugging this browser」はすべてのタブに表示されます。アタッチしたタブだけではありません。',
-  'shared.chrome.debug.tabNumber': 'タブ #{number}',
   'shared.chrome.debug.tabFallback': 'タブ {id}',
-  'shared.chrome.debug.onThisTab': '現在このタブにいます',
   'shared.chrome.debug.switchTo': '{target} に切り替え',
   'shared.chrome.debug.dormantTooltip':
     'デバッグモードはオンですが、このタブはそのスコープ外です。デバッグ層のルールの nav / worker / OOPIF への効果はここでは休止しています。デバッグモードからスコープに入れてください（スコープを変更するか、このタブをピン留めします）。ページのリクエスト（xhr/fetch）には引き続き作用します。',
   'shared.chrome.debug.tabOutOfScope': 'タブはスコープ外',
   'shared.chrome.debug.pausedOnTab': 'このタブではデバッグモードが一時停止中です。',
   'shared.chrome.debug.pausedShort': 'このタブで一時停止中',
-  'shared.chrome.debug.pausedTabs': '一時停止中のタブ',
   'shared.chrome.debug.resume': '再開',
+  'shared.chrome.debug.pausedOn': '「{tab}」で一時停止中',
+  'shared.chrome.debug.browserWindow': 'ウィンドウ {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のタブ' }),
+  'shared.chrome.debug.legendAttached': 'アタッチ済み',
+  'shared.chrome.debug.legendPaused': '一時停止中',
+  'shared.chrome.debug.legendActive': 'ウィンドウ内でアクティブ',
   'shared.chrome.debug.ask.title': 'デバッグモードをオンにしますか？',
   'shared.chrome.debug.ask.body': 'デバッグモードがオンの間、ブラウザーはこのバナーをすべてのタブに表示します。',
   'shared.chrome.debug.ask.turnOn': 'オンにする',
