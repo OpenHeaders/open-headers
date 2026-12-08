@@ -28,7 +28,9 @@
  * remote turns it on. While it is on, the hold moves to a tab that stays in
  * front (`inspector-window-follow` names it) as a press moves it, without
  * bringing the window forward; and the window outlives its tab — it holds
- * none until one comes in front. For Debug mode its tab is then no session
+ * none until one comes in front. A tab it comes back to under the same
+ * turn-on is the session it left (`followedSession`), so the tab's watch
+ * goes on and its list comes back. For Debug mode its tab is then no session
  * of its own but stands under one ask, that turn-on of following
  * (`onFollowed`), so a Cancel answers for every tab the window moves to.
  * Turned off, the tab the window is left on stays under that ask; a press
@@ -50,7 +52,7 @@ import {
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { FollowedTab } from './cdp-asks';
-import { tabToFollow } from './inspector-window-follow';
+import { followedSession, tabToFollow } from './inspector-window-follow';
 import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
@@ -68,7 +70,7 @@ export interface InspectorWindowOptions {
   onSessions(tabId: number, sessions: readonly string[]): void;
   /** The tab the window holds under an ask of following changed (`null` = none). */
   onFollowed(followed: FollowedTab | null): void;
-  /** A new hold began on the tab: its watch starts over. */
+  /** The hold took the tab as this session: a new one starts its watch over, one the tab has goes on. */
   onSessionStart(tabId: number, token: string, openedAtWallMs: number): void;
 }
 
@@ -173,7 +175,9 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   const move = async (tabId: number): Promise<void> => {
     if (!(await tabAt(tabId))) return;
     // The hold and the tab in front may have changed while the browser answered.
-    if (hold && tabToFollow(front, hold) === tabId) begin({ ...hold, tabId, token: crypto.randomUUID() });
+    if (hold?.follow && tabToFollow(front, hold) === tabId) {
+      begin({ ...hold, tabId, token: followedSession(hold, tabId) });
+    }
   };
 
   /** A woken background: the kept hold stands only if its window does, and its tab. */
@@ -236,9 +240,13 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         const { windowId } = hold;
         // The window's page reads the record and points itself at the tab.
         if (hold.tabId !== tabId) {
-          const pressed = { tabId, token: crypto.randomUUID(), incognito };
-          // With following off, a press holds its tab anew: under no ask made before it.
-          begin(hold.follow ? { ...hold, ...pressed } : { ...hold, ...pressed, followId: null });
+          // Following, a press moves as the tab in front does. With following off it holds its tab anew:
+          // a new session, under no ask made before it.
+          begin(
+            hold.follow
+              ? { ...hold, tabId, token: followedSession(hold, tabId), incognito }
+              : { ...hold, tabId, token: crypto.randomUUID(), incognito, followId: null, followFrom: null },
+          );
         }
         await focus(windowId);
         return { ok: true };
@@ -254,6 +262,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           token: crypto.randomUUID(),
           follow: false,
           followId: null,
+          followFrom: null,
           incognito,
         });
         return { ok: true };
@@ -266,8 +275,12 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       await ready;
       if (!hold || askingTabId !== hold.windowTabId) return false;
       if (hold.follow !== follow) {
-        // Each turn-on is a new ask; turned off, the tab it is left on stays under the one it had.
-        setHold(follow ? { ...hold, follow: true, followId: crypto.randomUUID() } : { ...hold, follow: false });
+        // Each turn-on is a new ask, and names every tab's session anew but that of the tab it finds the
+        // window on; turned off, the tab it is left on stays under the ask it had.
+        const followFrom = hold.tabId === null ? null : { tabId: hold.tabId, token: hold.token };
+        setHold(
+          follow ? { ...hold, follow: true, followId: crypto.randomUUID(), followFrom } : { ...hold, follow: false },
+        );
       }
       return true;
     },

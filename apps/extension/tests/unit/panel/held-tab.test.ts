@@ -44,6 +44,7 @@ const hold = (tabId: number, windowTabId = OWN_TAB) => ({
   token: 'held',
   follow: false,
   followId: null,
+  followFrom: null,
   incognito: false,
 });
 

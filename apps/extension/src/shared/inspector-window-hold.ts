@@ -26,7 +26,11 @@ interface HeldWindow {
 interface OnTab {
   /** The tab it inspects. */
   readonly tabId: number;
-  /** Its identity as a session of that tab, new with every hold. */
+  /**
+   * Its identity as a session of that tab: new with every press, and while
+   * following the one the turn-on names for the tab, so a tab the window
+   * comes back to is the session it left.
+   */
   readonly token: string;
 }
 
@@ -47,10 +51,19 @@ type Following =
   | { readonly follow: true; readonly followId: string }
   | { readonly follow: false; readonly followId: string | null };
 
-/** The window held on a tab. */
-export type InspectorWindowTabHold = HeldWindow & OnTab & Following;
+/**
+ * The session the window had when following was last turned on (`null`
+ * when it held no tab, and until a first turn-on). That tab keeps it for the
+ * turn-on; every other tab's session is named by the turn-on itself.
+ */
+interface TurnedOnAt {
+  readonly followFrom: OnTab | null;
+}
 
-export type InspectorWindowHold = HeldWindow & (OnTab | OnNone) & Following;
+/** The window held on a tab. */
+export type InspectorWindowTabHold = HeldWindow & OnTab & Following & TurnedOnAt;
+
+export type InspectorWindowHold = HeldWindow & (OnTab | OnNone) & Following & TurnedOnAt;
 
 export function isInspectorWindowHold(value: unknown): value is InspectorWindowHold {
   if (typeof value !== 'object' || value === null) return false;
@@ -59,11 +72,15 @@ export function isInspectorWindowHold(value: unknown): value is InspectorWindowH
   const onNone = hold.tabId === null && hold.token === null;
   const following = hold.follow === true && typeof hold.followId === 'string';
   const notFollowing = hold.follow === false && (hold.followId === null || typeof hold.followId === 'string');
+  const from = hold.followFrom;
+  const turnedOnAt =
+    from === null || (typeof from === 'object' && Number.isInteger(from.tabId) && typeof from.token === 'string');
   return (
     Number.isInteger(hold.windowId) &&
     Number.isInteger(hold.windowTabId) &&
     (onTab || onNone) &&
     (following || notFollowing) &&
+    turnedOnAt &&
     typeof hold.incognito === 'boolean'
   );
 }

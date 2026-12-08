@@ -1,11 +1,12 @@
 /**
  * `inspector-window-follow` — the tab a following Inspect window moves to:
- * the tab in front, unless the window cannot show it.
+ * the tab in front, unless the window cannot show it; and the session it has
+ * of that tab, one a tab for a turn-on.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { tabToFollow } from '@/background/correlator-host/inspector-window-follow';
+import { followedSession, tabToFollow } from '@/background/correlator-host/inspector-window-follow';
 import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
 
@@ -16,6 +17,7 @@ const HOLD: InspectorWindowHold = {
   token: 'held',
   follow: true,
   followId: 'turn-on',
+  followFrom: null,
   incognito: false,
 };
 
@@ -69,5 +71,31 @@ describe('the tab a following window moves to', () => {
 
   it('moves among private tabs when it was pressed on one', () => {
     expect(tabToFollow(front({ incognito: true }), { ...HOLD, incognito: true })).toBe(6);
+  });
+});
+
+describe('the session a following window has of a tab', () => {
+  const turnOn = { followId: 'turn-on', followFrom: { tabId: 5, token: 'pressed' } };
+
+  it('is one for the tab under a turn-on, however often the window comes to it', () => {
+    expect(followedSession(turnOn, 6)).toBe(followedSession({ ...turnOn }, 6));
+  });
+
+  it('is another for another tab', () => {
+    expect(followedSession(turnOn, 6)).not.toBe(followedSession(turnOn, 8));
+  });
+
+  it('is another under another turn-on', () => {
+    expect(followedSession({ ...turnOn, followId: 'again' }, 6)).not.toBe(followedSession(turnOn, 6));
+  });
+
+  it('is the session the window had on the tab the turn-on found it on', () => {
+    expect(followedSession(turnOn, 5)).toBe('pressed');
+  });
+
+  it('is named by the turn-on for every tab when it found the window on none', () => {
+    const onNone = { followId: 'turn-on', followFrom: null };
+    expect(followedSession(onNone, 5)).toBe(followedSession({ ...onNone }, 5));
+    expect(followedSession(onNone, 5)).not.toBe(followedSession(onNone, 6));
   });
 });

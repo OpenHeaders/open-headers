@@ -6,7 +6,8 @@
  * either tab. Following the tab in front is the window's own choice, kept
  * with the hold and taken only from the tab that shows the window; while it
  * is on the hold moves to a tab that stays in front, and the window outlives
- * its tab, holding none until one comes in front.
+ * its tab, holding none until one comes in front. A tab it comes back to
+ * under the same turn-on is the session it left.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -125,9 +126,13 @@ const kept = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   token: 'kept',
   follow: false,
   followId: null,
+  followFrom: null,
   incognito: false,
   ...over,
 });
+
+/** What a turn-on made on tab 5 keeps of it. */
+const fromFive = { tabId: 5, token: expect.any(String) };
 
 /** A tab the browser names as the one in front, in a browser window that is not the Inspect window. */
 const inFront = (tabId: number, over: Partial<TabInFront> = {}): TabInFront => {
@@ -354,7 +359,9 @@ describe('following the tab in front', () => {
     const token = heldToken();
 
     expect(await window.setFollow(1100, true)).toBe(true);
-    expect(browser.stored[KEY]).toEqual(kept({ token, follow: true, followId: expect.any(String) }));
+    expect(browser.stored[KEY]).toEqual(
+      kept({ token, follow: true, followId: expect.any(String), followFrom: { tabId: 5, token } }),
+    );
     // The tab is no session of the window now: it stands under the turn-on's ask. No new watch.
     expect(onSessions).toHaveBeenLastCalledWith(5, []);
     expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 5, turnOn: heldFollowId() });
@@ -460,7 +467,7 @@ describe('what the window asks of Debug mode', () => {
     await window.setFollow(1100, false);
 
     await window.open(6);
-    expect(browser.stored[KEY]).toMatchObject({ tabId: 6, follow: false, followId: null });
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 6, follow: false, followId: null, followFrom: null });
     expect(onFollowed).toHaveBeenLastCalledWith(null);
     expect(onSessions).toHaveBeenLastCalledWith(6, [heldToken()]);
   });
@@ -504,7 +511,9 @@ describe('moving with the tab in front', () => {
     await vi.advanceTimersByTimeAsync(1);
     const second = heldToken();
     expect(second).not.toBe(first);
-    expect(browser.stored[KEY]).toEqual(kept({ tabId: 6, token: second, follow: true, followId: turnOn }));
+    expect(browser.stored[KEY]).toEqual(
+      kept({ tabId: 6, token: second, follow: true, followId: turnOn, followFrom: { tabId: 5, token: first } }),
+    );
     expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 6, turnOn });
     expect(onSessions).not.toHaveBeenCalledWith(6, expect.anything());
     expect(onSessionStart).toHaveBeenLastCalledWith(6, second, expect.any(Number));
@@ -621,6 +630,127 @@ describe('moving with the tab in front', () => {
   });
 });
 
+describe('coming back to a tab while following', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A tab stays in front long enough for a following window to move to it. */
+  async function staysInFront(window: InspectorWindow, tabId: number): Promise<void> {
+    window.noteTabInFront(inFront(tabId));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(tabId);
+  }
+
+  it('is the session it left: the tab’s watch goes on under the name it had', async () => {
+    const window = await following();
+    await staysInFront(window, 6);
+    const left = heldToken();
+    await staysInFront(window, 8);
+    expect(heldToken()).not.toBe(left);
+
+    await staysInFront(window, 6);
+    expect(heldToken()).toBe(left);
+    expect(onSessionStart).toHaveBeenLastCalledWith(6, left, expect.any(Number));
+  });
+
+  it('is the session it had on the tab following was turned on at', async () => {
+    const window = start();
+    await window.open(5);
+    const pressed = heldToken();
+    await window.setFollow(1100, true);
+    await staysInFront(window, 6);
+
+    await staysInFront(window, 5);
+    expect(heldToken()).toBe(pressed);
+    expect(onSessionStart).toHaveBeenLastCalledWith(5, pressed, expect.any(Number));
+  });
+
+  it('is the same by a press as by the tab coming in front', async () => {
+    const window = start();
+    await window.open(5);
+    const pressed = heldToken();
+    await window.setFollow(1100, true);
+    await window.open(6);
+    const left = heldToken();
+    await staysInFront(window, 8);
+
+    await window.open(6);
+    expect(heldToken()).toBe(left);
+    await window.open(5);
+    expect(heldToken()).toBe(pressed);
+  });
+
+  it('ends with the turn-on: turned on again, every tab starts over but the one the window is on', async () => {
+    const window = await following();
+    await staysInFront(window, 6);
+    const six = heldToken();
+    await staysInFront(window, 8);
+    const eight = heldToken();
+
+    await window.setFollow(1100, false);
+    await window.setFollow(1100, true);
+    expect(heldToken()).toBe(eight);
+    expect(browser.stored[KEY]).toMatchObject({ followFrom: { tabId: 8, token: eight } });
+
+    await staysInFront(window, 6);
+    expect(heldToken()).not.toBe(six);
+    await staysInFront(window, 8);
+    expect(heldToken()).toBe(eight);
+  });
+
+  it('ends with following turned off: a press on a tab it was on holds it anew', async () => {
+    const window = await following();
+    await staysInFront(window, 6);
+    const six = heldToken();
+    await staysInFront(window, 8);
+    await window.setFollow(1100, false);
+
+    await window.open(6);
+    expect(heldToken()).not.toBe(six);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 6, followId: null, followFrom: null });
+  });
+
+  it('ends with the window: a new window’s turn-on names every tab anew', async () => {
+    const window = await following();
+    await staysInFront(window, 6);
+    const six = heldToken();
+    closeTab(1100);
+
+    await window.open(5);
+    await window.setFollow(1101, true);
+    await staysInFront(window, 6);
+    expect(heldToken()).not.toBe(six);
+  });
+
+  it('is the session it left for a background that slept meanwhile', async () => {
+    const window = await following();
+    await staysInFront(window, 6);
+    const six = heldToken();
+    await staysInFront(window, 8);
+    // The window's page moved its address to the tab it shows.
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}8`, incognito: false });
+
+    const woken = start();
+    await vi.advanceTimersByTimeAsync(0);
+    await staysInFront(woken, 6);
+    expect(heldToken()).toBe(six);
+  });
+
+  it('turned on while the window holds no tab, keeps no session of one', async () => {
+    const window = await following();
+    closeTab(5);
+    await window.setFollow(1100, false);
+
+    await window.setFollow(1100, true);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: null, follow: true, followFrom: null });
+  });
+});
+
 describe('the tab closing while the window follows', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -636,7 +766,9 @@ describe('the tab closing while the window follows', () => {
     closeTab(5);
     expect(onFollowed).toHaveBeenLastCalledWith(null);
     expect(browser.remove).not.toHaveBeenCalled();
-    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null, follow: true, followId: expect.any(String) }));
+    expect(browser.stored[KEY]).toEqual(
+      kept({ tabId: null, token: null, follow: true, followId: expect.any(String), followFrom: fromFive }),
+    );
   });
 
   it('takes the tab in front once one stays there', async () => {
@@ -646,7 +778,9 @@ describe('the tab closing while the window follows', () => {
     window.noteTabInFront(inFront(6));
     await vi.advanceTimersByTimeAsync(SETTLE_MS);
     const token = heldToken();
-    expect(browser.stored[KEY]).toEqual(kept({ tabId: 6, token, follow: true, followId: expect.any(String) }));
+    expect(browser.stored[KEY]).toEqual(
+      kept({ tabId: 6, token, follow: true, followId: expect.any(String), followFrom: fromFive }),
+    );
     expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 6, turnOn: heldFollowId() });
     expect(onSessionStart).toHaveBeenLastCalledWith(6, token, expect.any(Number));
   });
@@ -697,7 +831,9 @@ describe('the tab closing while the window follows', () => {
     closeTab(5);
 
     expect(await window.setFollow(1100, false)).toBe(true);
-    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null, followId: expect.any(String) }));
+    expect(browser.stored[KEY]).toEqual(
+      kept({ tabId: null, token: null, followId: expect.any(String), followFrom: fromFive }),
+    );
     expect(browser.remove).not.toHaveBeenCalled();
   });
 

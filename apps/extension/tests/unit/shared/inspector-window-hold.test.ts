@@ -13,6 +13,7 @@ const HOLD = {
   token: 'held',
   follow: false,
   followId: null,
+  followFrom: null,
   incognito: false,
 };
 
@@ -34,12 +35,18 @@ describe('the Inspect window’s hold record', () => {
     expect(isInspectorWindowHold({ ...HOLD, follow: false, followId: 'turn-on' })).toBe(true);
   });
 
+  it('is a hold that keeps the session it had when following was turned on', () => {
+    const followFrom = { tabId: 5, token: 'held' };
+    expect(isInspectorWindowHold({ ...HOLD, follow: true, followId: 'turn-on', followFrom })).toBe(true);
+    expect(isInspectorWindowHold({ ...HOLD, tabId: 6, token: 'other', followId: 'turn-on', followFrom })).toBe(true);
+  });
+
   it('is a hold on no tab: a window whose tab closed has no session of one', () => {
     expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null, follow: true, followId: 'turn-on' })).toBe(true);
     expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null })).toBe(true);
   });
 
-  it.each(['windowId', 'windowTabId', 'tabId', 'token', 'follow', 'followId', 'incognito'] as const)(
+  it.each(['windowId', 'windowTabId', 'tabId', 'token', 'follow', 'followId', 'followFrom', 'incognito'] as const)(
     'is no hold without its %s',
     (field) => {
       const { [field]: _left, ...rest } = HOLD;
@@ -57,6 +64,9 @@ describe('the Inspect window’s hold record', () => {
     ['a follow that is no yes or no', { ...HOLD, follow: 'yes' }],
     ['following under no turn-on', { ...HOLD, follow: true }],
     ['a turn-on that is no text', { ...HOLD, followId: 7 }],
+    ['a kept session of no tab', { ...HOLD, followFrom: { token: 'held' } }],
+    ['a kept session with no name', { ...HOLD, followFrom: { tabId: 5 } }],
+    ['a kept session that is no session', { ...HOLD, followFrom: 'held' }],
     ['a side of the private line that is no yes or no', { ...HOLD, incognito: 'no' }],
   ])('is no hold with %s', (_name, record) => {
     expect(isInspectorWindowHold(record)).toBe(false);

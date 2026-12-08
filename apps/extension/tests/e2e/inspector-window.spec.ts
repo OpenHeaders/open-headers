@@ -21,14 +21,17 @@
  *      comes in front; it stays on its tab while a page the browser will
  *      not let it enter is in front; when its tab closes it stays open on
  *      no tab, and takes the next web page that comes in front.
- *   6. With Debug mode on, the tab a following window holds is debugged
+ *   6. With following on, a tab the window comes back to shows the list
+ *      it left and the requests the tab made meanwhile. A new turn-on of
+ *      following starts every tab over but the one the window is on.
+ *   7. With Debug mode on, the tab a following window holds is debugged
  *      under one ask that moves with it: the tab it leaves is let go, and
  *      with following turned off the tab it is left on stays debugged
  *      under that ask.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
- * window it makes after the Inspect window.
+ * window it makes after the Inspect window, and legs 6 and 7 in that one.
  */
 
 import http from 'node:http';
@@ -60,6 +63,7 @@ interface Hold {
   token: string | null;
   follow: boolean;
   followId: string | null;
+  followFrom: { tabId: number; token: string } | null;
   incognito: boolean;
 }
 
@@ -260,6 +264,58 @@ test('with following on, the window moves with the tab in front and outlives its
   await nextPage.evaluate(() => window.ohRequest('next-a'));
   await expect(rowsOf('next-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('front-a')).toHaveCount(0);
+});
+
+/** A tab that is there comes in front again. */
+function bringBack(tabId: number): Promise<void> {
+  return workbenchPage.evaluate(async (id) => {
+    await chrome.tabs.update(id, { active: true });
+  }, tabId);
+}
+
+test('with following on, a tab the window comes back to shows the list it left and what the tab did meanwhile', async () => {
+  const held = await hold();
+  const home = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true });
+  const homePage = context.pages().find((page) => page.url() === `${origin}/next`);
+  if (!homePage) throw new Error('the tab the window is on has no page');
+  await expect(rowsOf('next-a')).toHaveCount(1);
+
+  // Another web page comes in front: the window leaves, and the tab it left goes on making requests.
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, home);
+  const arriving = context.waitForEvent('page');
+  const away = await bringInFront(windowId, `${origin}/away`);
+  const awayPage = await arriving;
+  await expectMovedInPlace(away);
+  await awayPage.waitForLoadState('load');
+  await awayPage.evaluate(() => window.ohRequest('away-a'));
+  await homePage.evaluate(() => window.ohRequest('next-meanwhile'));
+  await expect(rowsOf('away-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(0);
+  await expect(rowsOf('next-meanwhile')).toHaveCount(0);
+
+  // The tab it left comes in front again: the same session of it, its rows and the one made meanwhile.
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  expect(await hold()).toMatchObject({ tabId: home, token: held?.token });
+  await expect(rowsOf('next-meanwhile')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(1);
+  await expect(rowsOf('away-a')).toHaveCount(0);
+
+  // A new turn-on of following: the tab the window is on keeps its list, the other starts over.
+  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+  await expect(rowsOf('next-a')).toHaveCount(1);
+  await bringBack(away);
+  await expectMovedInPlace(away);
+  await awayPage.evaluate(() => window.ohRequest('away-b'));
+  await expect(rowsOf('away-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('away-a')).toHaveCount(0);
+
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  await expect(rowsOf('next-meanwhile')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(1);
 });
 
 /** The tabs Debug mode is attached to. */
