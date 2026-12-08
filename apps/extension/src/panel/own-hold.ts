@@ -9,9 +9,9 @@
  * hand, and a panel inside the browser's developer tools, are held by
  * nothing.
  *
- * Beside the hold the background says when the tab in front is one the
- * window cannot show. That record names no window — there is one Inspect
- * window — so it speaks to the page a hold names.
+ * Beside the hold the background says why the window stays where it is
+ * though another tab is in front. That record names no window — there is one
+ * Inspect window — so it speaks to the page a hold names.
  *
  * The page reads the records rather than being told: one that missed a
  * change — still loading, or loaded again — has them as they stand at its
@@ -21,9 +21,11 @@
 import { insideDevtools } from '@/host/inspected-tab-id';
 import {
   INSPECTOR_WINDOW_HOLD_KEY,
-  INSPECTOR_WINDOW_PASSED_OVER_KEY,
+  INSPECTOR_WINDOW_STAYS_KEY,
   type InspectorWindowHold,
+  type InspectorWindowStays,
   isInspectorWindowHold,
+  isInspectorWindowStays,
 } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 
@@ -56,7 +58,7 @@ export function watchOwnHold(onHold: (hold: InspectorWindowHold | null) => void)
   );
 }
 
-/** Hear whether the tab in front is one the Inspect window cannot show, at the page's start and at every change. */
-export function watchPassedOver(onPassedOver: (passedOver: boolean) => void): void {
-  watchRecord(INSPECTOR_WINDOW_PASSED_OVER_KEY, (record) => onPassedOver(record === true));
+/** Hear why the Inspect window stays where it is, at the page's start and at every change (`null` = it does not). */
+export function watchStays(onStays: (stays: InspectorWindowStays | null) => void): void {
+  watchRecord(INSPECTOR_WINDOW_STAYS_KEY, (record) => onStays(isInspectorWindowStays(record) ? record : null));
 }

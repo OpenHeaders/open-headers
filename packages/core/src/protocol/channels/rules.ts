@@ -68,6 +68,10 @@ export interface RuleRpc {
     req: { follow: boolean };
     res: { ok: boolean };
   };
+  setInspectorWindowUnsaved: {
+    req: { unsaved: boolean };
+    res: { ok: boolean };
+  };
   getLocalRules: {
     req: Record<string, never>;
     res: { rules: Rule[] };

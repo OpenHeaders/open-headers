@@ -36,9 +36,14 @@
  * Turned off, the tab the window is left on stays under that ask; a press
  * with following off holds its tab anew, as a session.
  *
- * While it follows it also says, in a record beside the hold, when the tab
- * in front is one it cannot show (`passesOver`): its page tells the person
- * why the window did not move.
+ * Its page can hold an edit not yet saved, and says so (`setUnsaved`,
+ * taken only from the tab that shows the window, kept with the hold). While
+ * it does the window stays on its tab: following does not move it, and a
+ * press on another tab only brings it forward — a move would drop the edit.
+ *
+ * In a record beside the hold it says why it stays where it is though
+ * another tab is in front (`whyStays`): a tab it cannot show, or an
+ * unsaved edit. Its page tells the person.
  *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
@@ -49,15 +54,17 @@ import type { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { INSPECTED_TAB_PARAM } from '@/host/inspected-tab-id';
 import {
   INSPECTOR_WINDOW_HOLD_KEY,
-  INSPECTOR_WINDOW_PASSED_OVER_KEY,
+  INSPECTOR_WINDOW_STAYS_KEY,
   type InspectorWindowHold,
+  type InspectorWindowStays,
   type InspectorWindowTabHold,
   isInspectorWindowHold,
+  isInspectorWindowStays,
 } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { FollowedTab } from './cdp-asks';
-import { followedSession, passesOver, tabToFollow } from './inspector-window-follow';
+import { followedSession, heldByEdit, tabToFollow, whyStays } from './inspector-window-follow';
 import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
@@ -87,6 +94,12 @@ export interface InspectorWindow {
    * asks is the one that shows the held window; says whether it was taken.
    */
   setFollow(askingTabId: number | undefined, follow: boolean): Promise<boolean>;
+  /**
+   * Say whether the window's page holds an edit not yet saved. Taken only
+   * when the tab that says so is the one that shows the held window; says
+   * whether it was taken.
+   */
+  setUnsaved(askingTabId: number | undefined, unsaved: boolean): Promise<boolean>;
   /** The tab in front as `tab-in-front` reports it now (`null` = none). */
   noteTabInFront(front: TabInFront | null): void;
 }
@@ -127,8 +140,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   let front: TabInFront | null = null;
   /** The move that waits for its tab to stay in front. */
   let settling: { readonly tabId: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
-  /** Whether the record beside the hold says the tab in front is one the window cannot show. */
-  let passedOver = false;
+  /** Why the record beside the hold says the window stays where it is (`null` = it says nothing). */
+  let stays: InspectorWindowStays | null = null;
   /** Whether the kept records were read back: nothing is said beside the hold before that. */
   let restored = false;
 
@@ -164,18 +177,19 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           };
   };
 
-  /** Say beside the hold, when it changed, whether the window stays for a tab in front it cannot show. */
-  const sayPassedOver = (): void => {
-    if (!restored) return;
-    const next = hold !== null && passesOver(front, hold, passedOver);
-    if (next === passedOver) return;
-    passedOver = next;
+  /** Keep in the record beside the hold, when it changed, why the window stays where it is. */
+  const keepStays = (next: InspectorWindowStays | null): void => {
+    if (next === stays) return;
+    stays = next;
     const area = api.storage?.session;
     if (!area) return;
-    const write = next
-      ? area.set({ [INSPECTOR_WINDOW_PASSED_OVER_KEY]: true })
-      : area.remove(INSPECTOR_WINDOW_PASSED_OVER_KEY);
+    const write = next ? area.set({ [INSPECTOR_WINDOW_STAYS_KEY]: next }) : area.remove(INSPECTOR_WINDOW_STAYS_KEY);
     void write.catch(() => {});
+  };
+
+  /** Say why the window stays where it is, as the hold and the tab in front stand now. */
+  const sayStays = (): void => {
+    if (restored) keepStays(hold ? whyStays(front, hold, stays) : null);
   };
 
   /** Replace the hold; what it asks of Debug mode for the tabs it leaves and takes follows. */
@@ -188,7 +202,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     if (taken) onSessions(taken.tabId, [taken.token]);
     onFollowed(followedBy(next));
     settle();
-    sayPassedOver();
+    sayStays();
   };
 
   const begin = (next: InspectorWindowTabHold): void => {
@@ -201,7 +215,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     if (!(await tabAt(tabId))) return;
     // The hold and the tab in front may have changed while the browser answered.
     if (hold?.follow && tabToFollow(front, hold) === tabId) {
-      begin({ ...hold, tabId, token: followedSession(hold, tabId) });
+      // An edit its page spoke of was on the tab it leaves.
+      begin({ ...hold, tabId, token: followedSession(hold, tabId), unsaved: false });
     }
   };
 
@@ -210,7 +225,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     try {
       const area = api.storage?.session;
       const stored: unknown = (await area?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
-      passedOver = (await area?.get(INSPECTOR_WINDOW_PASSED_OVER_KEY))?.[INSPECTOR_WINDOW_PASSED_OVER_KEY] === true;
+      const said: unknown = (await area?.get(INSPECTOR_WINDOW_STAYS_KEY))?.[INSPECTOR_WINDOW_STAYS_KEY];
+      stays = isInspectorWindowStays(said) ? said : null;
       if (!isInspectorWindowHold(stored)) return;
       const [windowTab, tab] = await Promise.all([
         tabAt(stored.windowTabId),
@@ -226,7 +242,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     } finally {
       // What was kept is known: from here the record beside the hold says what stands.
       restored = true;
-      sayPassedOver();
+      sayStays();
     }
   })();
 
@@ -271,13 +287,19 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         const { windowId } = hold;
         // The window's page reads the record and points itself at the tab.
         if (hold.tabId !== tabId) {
-          // Following, a press moves as the tab in front does. With following off it holds its tab anew:
-          // a new session, under no ask made before it.
-          begin(
-            hold.follow
-              ? { ...hold, tabId, token: followedSession(hold, tabId), incognito }
-              : { ...hold, tabId, token: crypto.randomUUID(), incognito, followId: null, followFrom: null },
-          );
+          if (heldByEdit(hold)) {
+            // An unsaved edit keeps the window on its tab: the press brings it forward, and it says why.
+            keepStays('unsaved-edit');
+          } else {
+            // Following, a press moves as the tab in front does. With following off it holds its tab anew:
+            // a new session, under no ask made before it. An edit its page spoke of was on the tab it leaves.
+            const onTab = { tabId, incognito, unsaved: false };
+            begin(
+              hold.follow
+                ? { ...hold, ...onTab, token: followedSession(hold, tabId) }
+                : { ...hold, ...onTab, token: crypto.randomUUID(), followId: null, followFrom: null },
+            );
+          }
         }
         await focus(windowId);
         return { ok: true };
@@ -295,6 +317,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           followId: null,
           followFrom: null,
           incognito,
+          unsaved: false,
         });
         return { ok: true };
       } catch {
@@ -316,10 +339,17 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       return true;
     },
 
+    async setUnsaved(askingTabId, unsaved) {
+      await ready;
+      if (!hold || askingTabId !== hold.windowTabId) return false;
+      if (hold.unsaved !== unsaved) setHold({ ...hold, unsaved });
+      return true;
+    },
+
     noteTabInFront(next) {
       front = next;
       settle();
-      sayPassedOver();
+      sayStays();
     },
   };
 }

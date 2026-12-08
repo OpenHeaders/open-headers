@@ -349,6 +349,7 @@ export const panel = {
   'panel.heldWindow.follow': 'Follow the tab in front',
   'panel.heldWindow.stillOn': 'Still on',
   'panel.heldWindow.frontNotInspectable': 'The tab in front can’t be inspected.',
+  'panel.heldWindow.unsavedEdit': 'An unsaved edit keeps the window on this tab.',
   'panel.heldWindow.debugOn': 'Debug mode is on: each tab in front is debugged.',
   'panel.heldWindow.noTab': 'No tab to inspect',
   'panel.heldWindow.waiting': 'Waiting for a tab',

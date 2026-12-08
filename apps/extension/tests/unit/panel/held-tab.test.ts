@@ -46,6 +46,7 @@ const hold = (tabId: number, windowTabId = OWN_TAB) => ({
   followId: null,
   followFrom: null,
   incognito: false,
+  unsaved: false,
 });
 
 /** The background writes its record: the session area tells every page. */

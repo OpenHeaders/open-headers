@@ -1,30 +1,38 @@
 /**
  * HeldWindowStrip — one line under the toolbar of the Inspect window: the
  * tab the window is on, the switch that makes it follow the tab in front,
- * and every sentence about following.
+ * and every sentence about where the window is.
  *
  * Drawn only where the host holds this page as such a window
  * (`heldInspectorWindow`): inside the browser's developer tools, and on every
  * other host, there is no strip. The tab's name is the page's own text and is
  * shown as text; a long one is cut, its host never.
  *
- * One sentence at a time. While the window stays on its tab because the tab
- * in front is one it cannot show, the strip says so. Otherwise, while it
- * follows with Debug mode on — and the user's Cancel does not keep its tab
- * out — it says each tab in front is debugged. A window that holds no tab
- * says that in the name's place.
+ * One sentence at a time. While the window stays on its tab though another
+ * is in front — a tab it cannot show, or an unsaved edit that a move would
+ * drop — the strip says which. Otherwise, while it follows with Debug mode
+ * on — and the user's Cancel does not keep its tab out — it says each tab in
+ * front is debugged. A window that holds no tab says that in the name's
+ * place.
  *
  * The switch shows the host's record of the choice, not the press: a press
  * asks, and the switch turns when the record does.
  */
 
 import { GlobalOutlined } from '@ant-design/icons';
+import type { HeldInspectorWindowStays } from '@openheaders/core/capabilities';
+import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useControlTabId, useTabPaused } from '@openheaders/ui/shared/debug-mode';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { Switch, theme } from 'antd';
 import type React from 'react';
 import { useHeldWindow } from '../data/held-window';
+
+const STAYS_KEYS: Record<HeldInspectorWindowStays, MessageKey> = {
+  'cannot-show': 'panel.heldWindow.frontNotInspectable',
+  'unsaved-edit': 'panel.heldWindow.unsavedEdit',
+};
 
 export const HeldWindowStrip: React.FC = () => {
   const t = useT();
@@ -35,8 +43,8 @@ export const HeldWindowStrip: React.FC = () => {
   if (!held) return null;
 
   const { view } = held;
-  const stays = view.tab !== null && view.frontPassedOver;
-  const debugged = view.tab !== null && view.follow && debugModeOn && !paused && !stays;
+  const stays = view.tab !== null ? view.stays : null;
+  const debugged = view.tab !== null && view.follow && debugModeOn && !paused && stays === null;
   const follow = t('panel.heldWindow.follow');
   return (
     <div className="dt-held-strip" data-testid="held-window-strip">
@@ -54,7 +62,7 @@ export const HeldWindowStrip: React.FC = () => {
       )}
       {stays && (
         <span className="dt-held-strip-note" data-testid="held-window-stays">
-          {t('panel.heldWindow.frontNotInspectable')}
+          {t(STAYS_KEYS[stays])}
         </span>
       )}
       {debugged && (

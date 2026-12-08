@@ -387,6 +387,7 @@ export const panel = {
   'panel.heldWindow.follow': 'Seguir la pestaña en primer plano',
   'panel.heldWindow.stillOn': 'Sigue en',
   'panel.heldWindow.frontNotInspectable': 'La pestaña en primer plano no se puede inspeccionar.',
+  'panel.heldWindow.unsavedEdit': 'Un cambio sin guardar mantiene la ventana en esta pestaña.',
   'panel.heldWindow.debugOn': 'El modo de depuración está activado: se depura cada pestaña en primer plano.',
   'panel.heldWindow.noTab': 'Ninguna pestaña que inspeccionar',
   'panel.heldWindow.waiting': 'Esperando una pestaña',

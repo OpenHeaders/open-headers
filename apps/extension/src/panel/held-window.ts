@@ -1,16 +1,18 @@
 /**
  * The Inspect window's page's view of the window it is shown in: the tab the
  * background holds it on, in that page's own words, whether it follows the
- * tab in front, and whether it stays where it is because the tab in front is
- * one it cannot show.
+ * tab in front, and why it stays where it is though another tab is in front.
  *
  * The view is read, never told: the hold's record (`own-hold`) says the tab
- * and the choice, the record beside it says the tab in front was passed
- * over, the browser says the tab's name and address. The name is the page's
- * own text — shown as text, cut to length; of its address only the host is
- * shown, whole. Turning following on or off is an ask to the background,
- * which takes it only from the window it holds; the view then says what the
- * record says.
+ * and the choice, the record beside it says why the window stays, the
+ * browser says the tab's name and address. The name is the page's own text —
+ * shown as text, cut to length; of its address only the host is shown,
+ * whole.
+ *
+ * The page asks the background for two things, and the background takes
+ * them only from the window it holds: to turn following on or off, and to
+ * keep the window on its tab while the page holds an unsaved edit. The view
+ * then says what the records say.
  *
  * A page no hold names — a panel address typed by hand, the panel inside the
  * browser's developer tools — has no view.
@@ -23,8 +25,8 @@ import {
   registerCapability,
 } from '@openheaders/core/capabilities';
 import { insideDevtools } from '@/host/inspected-tab-id';
-import { watchOwnHold, watchPassedOver } from '@/panel/own-hold';
-import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
+import { watchOwnHold, watchStays } from '@/panel/own-hold';
+import type { InspectorWindowHold, InspectorWindowStays } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 
 /** The longest name shown of a tab: a page can title itself at any length. */
@@ -57,18 +59,12 @@ export function createHeldWindowView(): HeldInspectorWindowApi {
   /** The hold the view speaks of: the record's, once the browser has said its tab's words. */
   let shown: InspectorWindowHold | null = null;
   let words: TabWords | null = null;
-  let passedOver = false;
+  let stays: InspectorWindowStays | null = null;
   let view: HeldInspectorWindowView | null = null;
 
   const publish = (): void => {
     const named = shown && shown.tabId !== null && words?.tabId === shown.tabId ? words : null;
-    view = shown
-      ? {
-          tab: named && { title: named.title, host: named.host },
-          follow: shown.follow,
-          frontPassedOver: shown.follow && passedOver,
-        }
-      : null;
+    view = shown ? { tab: named && { title: named.title, host: named.host }, follow: shown.follow, stays } : null;
     for (const listener of [...listeners]) listener();
   };
 
@@ -90,9 +86,9 @@ export function createHeldWindowView(): HeldInspectorWindowApi {
 
   watchOwnHold((next) => void show(next));
 
-  watchPassedOver((next) => {
-    if (next === passedOver) return;
-    passedOver = next;
+  watchStays((next) => {
+    if (next === stays) return;
+    stays = next;
     publish();
   });
 
@@ -112,6 +108,7 @@ export function createHeldWindowView(): HeldInspectorWindowApi {
       };
     },
     setFollow: (follow) => hostBridge.call('setInspectorWindowFollow', { follow }),
+    setUnsaved: (unsaved) => hostBridge.call('setInspectorWindowUnsaved', { unsaved }),
   };
 }
 

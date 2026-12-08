@@ -384,6 +384,7 @@ export const panel = {
   'panel.heldWindow.follow': 'Dem Tab im Vordergrund folgen',
   'panel.heldWindow.stillOn': 'Weiterhin auf',
   'panel.heldWindow.frontNotInspectable': 'Der Tab im Vordergrund kann nicht untersucht werden.',
+  'panel.heldWindow.unsavedEdit': 'Eine ungespeicherte Änderung hält das Fenster auf diesem Tab.',
   'panel.heldWindow.debugOn': 'Der Debug-Modus ist an: Jeder Tab im Vordergrund wird debuggt.',
   'panel.heldWindow.noTab': 'Kein Tab zum Untersuchen',
   'panel.heldWindow.waiting': 'Warten auf einen Tab',

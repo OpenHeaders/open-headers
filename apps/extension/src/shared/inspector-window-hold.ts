@@ -9,16 +9,28 @@
  * nothing outside the extension's own pages can write a hold.
  */
 
+import type { HeldInspectorWindowStays } from '@openheaders/core/capabilities';
+
 export const INSPECTOR_WINDOW_HOLD_KEY = 'oh.inspectorWindow';
 
 /**
- * Beside the hold, for as long as it is so: the tab in front is one the
- * following window cannot show, so the window stays where it is. Kept as
- * `true` and removed otherwise. It names no window — there is one Inspect
- * window, and the record goes with its hold. The background alone writes it;
- * the window's page reads it (`panel/own-hold`) to say why it did not move.
+ * Beside the hold, for as long as it is so: why the window stays where it is
+ * though another tab is in front. Removed when it does not. It names no
+ * window — there is one Inspect window, and the record goes with its hold.
+ * The background alone writes it; the window's page reads it
+ * (`panel/own-hold`) to say why it did not move.
  */
-export const INSPECTOR_WINDOW_PASSED_OVER_KEY = 'oh.inspectorWindow.passedOver';
+export const INSPECTOR_WINDOW_STAYS_KEY = 'oh.inspectorWindow.stays';
+
+/**
+ * Why the window stays: the tab in front is one a following window cannot
+ * show, or its page holds an unsaved edit that a move would drop.
+ */
+export type InspectorWindowStays = HeldInspectorWindowStays;
+
+export function isInspectorWindowStays(value: unknown): value is InspectorWindowStays {
+  return value === 'cannot-show' || value === 'unsaved-edit';
+}
 
 interface HeldWindow {
   /** The browser window the background opened. */
@@ -30,6 +42,12 @@ interface HeldWindow {
    * pressed on. Following never crosses it.
    */
   readonly incognito: boolean;
+  /**
+   * Whether its page holds an edit not yet saved — the page's own word,
+   * taken only from the tab that shows the window. While it is so the window
+   * stays on the tab it holds: a move would drop the edit.
+   */
+  readonly unsaved: boolean;
 }
 
 interface OnTab {
@@ -90,6 +108,7 @@ export function isInspectorWindowHold(value: unknown): value is InspectorWindowH
     (onTab || onNone) &&
     (following || notFollowing) &&
     turnedOnAt &&
-    typeof hold.incognito === 'boolean'
+    typeof hold.incognito === 'boolean' &&
+    typeof hold.unsaved === 'boolean'
   );
 }

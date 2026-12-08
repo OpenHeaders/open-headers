@@ -389,6 +389,7 @@ export const panel = {
   'panel.heldWindow.follow': 'Следовать за вкладкой на переднем плане',
   'panel.heldWindow.stillOn': 'По-прежнему на',
   'panel.heldWindow.frontNotInspectable': 'Вкладку на переднем плане нельзя изучить.',
+  'panel.heldWindow.unsavedEdit': 'Несохранённая правка удерживает окно на этой вкладке.',
   'panel.heldWindow.debugOn': 'Режим отладки включён: каждая вкладка на переднем плане отлаживается.',
   'panel.heldWindow.noTab': 'Нет вкладки для изучения',
   'panel.heldWindow.waiting': 'Ожидание вкладки',

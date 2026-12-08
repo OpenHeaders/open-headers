@@ -99,7 +99,7 @@ import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
 import type { SearchFooterStatus } from './data/footer-status';
-import { useHeldWindow, useHeldWindowTitle } from './data/held-window';
+import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
 import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
@@ -116,6 +116,7 @@ import {
   buildRuleValueTab,
   buildValueViewTab,
   type InspectorTab,
+  tabIsDirty,
   tabPillLabel,
 } from './data/inspector-tab';
 import {
@@ -706,6 +707,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // "Save changes" path routes through them.
   const storageSaveRefs = useRef<TabSaveRefMap>(new Map());
   const closeGuard = useTabCloseGuard(groups, storageSaveRefs);
+  // In the Inspect window an edit not yet saved keeps the window on its tab: a move would drop it.
+  useHeldWindowUnsaved(groups.allTabs.some(tabIsDirty));
   const [revealStorage, setRevealStorage] = useState<StorageRevealRequest | null>(null);
   const [revealConsole, setRevealConsole] = useState<ConsoleRevealRequest | null>(null);
   const handleConsoleRevealConsumed = useCallback(() => setRevealConsole(null), []);

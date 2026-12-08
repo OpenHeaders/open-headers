@@ -30,6 +30,11 @@
  *      under one ask that moves with it, and the window says so: the tab
  *      it leaves is let go, and with following turned off the tab it is
  *      left on stays debugged under that ask.
+ *   8. While its page says it holds an unsaved edit — a word taken only
+ *      from the window's own page, sent here as the page sends it — the
+ *      window stays on its tab and says why: a web page that comes in front
+ *      does not take it, nor does the ask for another tab. Once the edit is
+ *      saved it goes to the tab in front.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -67,6 +72,7 @@ interface Hold {
   followId: string | null;
   followFrom: { tabId: number; token: string } | null;
   incognito: boolean;
+  unsaved: boolean;
 }
 
 let server: http.Server;
@@ -384,4 +390,47 @@ test('with Debug mode on, a following window’s tab is debugged under one ask t
   await windowPage.waitForTimeout(500);
   expect(await debuggedTabs()).toEqual([after]);
   await expect(windowPage.getByTestId('held-window-debugged')).toHaveCount(0);
+});
+
+/** A page of the extension says whether it holds an unsaved edit; the background says whether it took the word. */
+function sayUnsaved(page: Page, unsaved: boolean): Promise<{ ok: boolean }> {
+  return page.evaluate((on) => chrome.runtime.sendMessage({ type: 'setInspectorWindowUnsaved', unsaved: on }), unsaved);
+}
+
+test('an unsaved edit keeps the window on its tab until it is saved', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: false, unsaved: false });
+  const stays = windowPage.getByTestId('held-window-stays');
+
+  // The word is the window's own: another extension page's is not taken.
+  expect(await sayUnsaved(workbenchPage, true)).toEqual({ ok: false });
+  expect(await sayUnsaved(windowPage, true)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: heldTab, unsaved: true });
+  await expect(stays).toHaveCount(0);
+
+  // With following on, a web page that comes in front does not take the window: it says why it stays.
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, heldTab);
+  const other = await bringInFront(windowId, `${origin}/other`);
+  await expect.poll(tabInFront).toBe(other);
+  await windowPage.waitForTimeout(1_000);
+  expect(await hold()).toMatchObject({ tabId: heldTab, token: held?.token, unsaved: true });
+  await expect(stays).toHaveText('An unsaved edit keeps the window on this tab.');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Still on');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /after');
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveCount(0);
+
+  // The ask for another tab is held back the same way.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: heldTab, token: held?.token });
+  expect(new URL(windowPage.url()).search).toBe(`?ohInspectTabId=${heldTab}`);
+  await expect(stays).toHaveText('An unsaved edit keeps the window on this tab.');
+
+  // Saved: the window goes to the tab in front, and says it no more.
+  expect(await sayUnsaved(windowPage, false)).toEqual({ ok: true });
+  await expectMovedInPlace(other);
+  expect(await hold()).toMatchObject({ tabId: other, unsaved: false });
+  await expect(stays).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /other');
 });

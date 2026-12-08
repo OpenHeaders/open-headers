@@ -69,6 +69,13 @@ export interface WhatsNewHistoryApi {
 }
 
 /**
+ * Why an Inspect window stays where it is though another tab is in front:
+ * the tab is one it cannot show, or its page holds an unsaved edit that a
+ * move would drop.
+ */
+export type HeldInspectorWindowStays = 'cannot-show' | 'unsaved-edit';
+
+/**
  * What a panel page shows of the Inspect window it is held in, read through
  * {@link Capabilities.heldInspectorWindow}.
  */
@@ -80,11 +87,8 @@ export interface HeldInspectorWindowView {
   readonly tab: { readonly title: string; readonly host: string } | null;
   /** Whether the window moves to the tab in front. */
   readonly follow: boolean;
-  /**
-   * Whether the window stays where it is because the tab in front is one it
-   * cannot show. Only ever so while it follows.
-   */
-  readonly frontPassedOver: boolean;
+  /** Why the window stays where it is though another tab is in front (`null` = it does not). */
+  readonly stays: HeldInspectorWindowStays | null;
 }
 
 /** The reader behind {@link Capabilities.heldInspectorWindow}. */
@@ -101,6 +105,12 @@ export interface HeldInspectorWindowApi {
    * not take the ask. The view changes when the host's own record does.
    */
   setFollow(follow: boolean): Promise<{ ok: boolean }>;
+  /**
+   * Tell the host whether the page holds an edit not yet saved: while it
+   * does the host keeps the window on its tab. `ok: false` — the host did
+   * not take the word.
+   */
+  setUnsaved(unsaved: boolean): Promise<{ ok: boolean }>;
 }
 
 /**

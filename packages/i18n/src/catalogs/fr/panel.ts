@@ -369,6 +369,7 @@ export const panel = {
   'panel.heldWindow.follow': "Suivre l'onglet au premier plan",
   'panel.heldWindow.stillOn': 'Toujours sur',
   'panel.heldWindow.frontNotInspectable': "L'onglet au premier plan ne peut pas être inspecté.",
+  'panel.heldWindow.unsavedEdit': 'Une modification non enregistrée garde la fenêtre sur cet onglet.',
   'panel.heldWindow.debugOn': 'Le mode débogage est activé : chaque onglet au premier plan est débogué.',
   'panel.heldWindow.noTab': 'Aucun onglet à inspecter',
   'panel.heldWindow.waiting': "En attente d'un onglet",

@@ -1,15 +1,18 @@
 /**
  * `inspector-window-follow` — the tab a following Inspect window moves to,
- * whether it stays for a tab in front it cannot show, and the session it has
- * of a tab.
+ * why a window stays where it is though another tab is in front, and the
+ * session it has of a tab.
  *
  * With following on the window shows the tab in front (`tab-in-front`). A
  * tab in front it cannot show is passed over, and the window stays as it
  * is: a page the browser will not let it enter, the window itself, and a
- * tab across the private line from the one it was last pressed on. For a
- * page it may not enter, and for one across the private line, the window
- * says that it stays (`passesOver`); the window itself in front, and no
- * tab named, change nothing of what it said.
+ * tab across the private line from the one it was last pressed on. Nor does
+ * it leave a tab while its page holds an unsaved edit: a move would drop it.
+ *
+ * A window that stays though another tab is in front says why
+ * (`whyStays`): a tab it cannot show, or an unsaved edit. The window itself
+ * in front, and no tab named, change nothing of what it said; what it said
+ * stands only while its cause does.
  *
  * A turn-on of following names one session a tab, so a tab the window comes
  * back to is the session it left and its list goes on. The tab the turn-on
@@ -19,28 +22,41 @@
  * Pure: no browser API. `inspector-window` asks it and makes the move.
  */
 
-import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
+import type { InspectorWindowHold, InspectorWindowStays } from '@/shared/inspector-window-hold';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { TabInFront } from './tab-in-front';
 
+/** Whether an unsaved edit keeps the window on the tab it holds. One that holds none has nothing to keep it on. */
+export function heldByEdit(hold: InspectorWindowHold): boolean {
+  return hold.unsaved && hold.tabId !== null;
+}
+
 /** The tab the window should move to now, or `null` to stay as it is. */
 export function tabToFollow(front: TabInFront | null, hold: InspectorWindowHold): number | null {
-  if (!hold.follow || front === null) return null;
+  if (!hold.follow || front === null || heldByEdit(hold)) return null;
   if (front.tabId === hold.tabId || front.windowId === hold.windowId) return null;
   if (front.incognito !== hold.incognito) return null;
   return isTrackableUrl(front.url) ? front.tabId : null;
 }
 
 /**
- * Whether a following window stays where it is because the tab in front is
- * one it cannot show. The window itself in front, and no tab named, say
- * nothing new: what `was` so stays so.
+ * Why the window stays where it is though another tab is in front (`null` =
+ * it does not, or none is). A following window stays for a tab it cannot
+ * show, and for an unsaved edit where it would have moved. With following
+ * off only a press that an unsaved edit held back makes it say so
+ * (`was`), until the edit is saved or its own tab is in front.
  */
-export function passesOver(front: TabInFront | null, hold: InspectorWindowHold, was: boolean): boolean {
-  if (!hold.follow) return false;
-  if (front === null || front.windowId === hold.windowId) return was;
-  if (front.tabId === hold.tabId) return false;
-  return front.incognito !== hold.incognito || !isTrackableUrl(front.url);
+export function whyStays(
+  front: TabInFront | null,
+  hold: InspectorWindowHold,
+  was: InspectorWindowStays | null,
+): InspectorWindowStays | null {
+  const still = was === 'unsaved-edit' ? (heldByEdit(hold) ? was : null) : hold.follow ? was : null;
+  if (front === null || front.windowId === hold.windowId) return still;
+  if (front.tabId === hold.tabId) return null;
+  if (!hold.follow) return still;
+  if (front.incognito !== hold.incognito || !isTrackableUrl(front.url)) return 'cannot-show';
+  return heldByEdit(hold) ? 'unsaved-edit' : null;
 }
 
 /** The session a following window has of a tab, under the turn-on it follows by. */

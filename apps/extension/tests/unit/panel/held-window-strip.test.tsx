@@ -28,12 +28,13 @@ const FOLLOW = 'Follow the tab in front';
 const STILL_ON = 'Still on';
 const STAYS = 'The tab in front can’t be inspected.';
 const DEBUGGED = 'Debug mode is on: each tab in front is debugged.';
+const UNSAVED = 'An unsaved edit keeps the window on this tab.';
 const NO_TAB = 'No tab to inspect';
 const HELD_TAB = 7;
 const ON_DASHBOARD: HeldInspectorWindowView = {
   tab: { title: 'Dashboard', host: 'app.openheaders.io' },
   follow: false,
-  frontPassedOver: false,
+  stays: null,
 };
 const FOLLOWING: HeldInspectorWindowView = { ...ON_DASHBOARD, follow: true };
 
@@ -105,6 +106,7 @@ function holdPage(initial: HeldInspectorWindowView | null) {
       };
     },
     setFollow,
+    setUnsaved: async () => ({ ok: true }),
   };
   registerCapability('heldInspectorWindow', () => api);
   return {
@@ -231,7 +233,7 @@ describe('HeldWindowStrip', () => {
 
 describe('a window that holds no tab', () => {
   it('says so in the name’s place, and keeps the switch', () => {
-    holdPage({ tab: null, follow: true, frontPassedOver: false });
+    holdPage({ tab: null, follow: true, stays: null });
     render(<HeldWindowStrip />);
 
     expect(screen.queryByTestId('held-window-tab')).toBeNull();
@@ -241,7 +243,7 @@ describe('a window that holds no tab', () => {
 
   it('says nothing of the tab in front, and nothing of Debug mode', async () => {
     set('inspection.cdpEnabled', true);
-    holdPage({ tab: null, follow: true, frontPassedOver: true });
+    holdPage({ tab: null, follow: true, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
     await statusRead();
 
@@ -251,7 +253,7 @@ describe('a window that holds no tab', () => {
   });
 
   it('names the tab it takes, and says no more that it has none', () => {
-    const host = holdPage({ tab: null, follow: true, frontPassedOver: false });
+    const host = holdPage({ tab: null, follow: true, stays: null });
     render(<HeldWindowStrip />);
 
     host.say(FOLLOWING);
@@ -262,7 +264,7 @@ describe('a window that holds no tab', () => {
 
 describe('a tab in front the window cannot show', () => {
   it('says the window is still on its tab, and why', () => {
-    holdPage({ ...FOLLOWING, frontPassedOver: true });
+    holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
 
     expect(screen.getByTestId('held-window-tab').textContent).toBe(`${STILL_ON}Dashboardapp.openheaders.io`);
@@ -270,12 +272,44 @@ describe('a tab in front the window cannot show', () => {
   });
 
   it('says neither once the window moves', () => {
-    const host = holdPage({ ...FOLLOWING, frontPassedOver: true });
+    const host = holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
 
     host.say({ ...FOLLOWING, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
     expect(screen.queryByText(STILL_ON)).toBeNull();
     expect(screen.queryByTestId('held-window-stays')).toBeNull();
+  });
+});
+
+describe('an unsaved edit that keeps the window on its tab', () => {
+  it('says the window is still on its tab, and why — whether it follows or not', () => {
+    const host = holdPage({ ...ON_DASHBOARD, stays: 'unsaved-edit' });
+    render(<HeldWindowStrip />);
+
+    expect(screen.getByTestId('held-window-tab').textContent).toBe(`${STILL_ON}Dashboardapp.openheaders.io`);
+    expect(screen.getByTestId('held-window-stays').textContent).toBe(UNSAVED);
+
+    host.say({ ...FOLLOWING, stays: 'unsaved-edit' });
+    expect(screen.getByTestId('held-window-stays').textContent).toBe(UNSAVED);
+  });
+
+  it('says neither once the edit is saved', () => {
+    const host = holdPage({ ...ON_DASHBOARD, stays: 'unsaved-edit' });
+    render(<HeldWindowStrip />);
+
+    host.say(ON_DASHBOARD);
+    expect(screen.queryByText(STILL_ON)).toBeNull();
+    expect(screen.queryByTestId('held-window-stays')).toBeNull();
+  });
+
+  it('takes the place of the sentence about Debug mode', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage({ ...FOLLOWING, stays: 'unsaved-edit' });
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.getByTestId('held-window-stays').textContent).toBe(UNSAVED);
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
   });
 });
 
@@ -341,7 +375,7 @@ describe('following with Debug mode on', () => {
 
   it('gives its place to the sentence about a tab in front the window cannot show', async () => {
     set('inspection.cdpEnabled', true);
-    const host = holdPage({ ...FOLLOWING, frontPassedOver: true });
+    const host = holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
     await statusRead();
 

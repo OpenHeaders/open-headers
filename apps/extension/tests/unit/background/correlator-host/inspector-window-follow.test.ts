@@ -1,13 +1,13 @@
 /**
  * `inspector-window-follow` — the tab a following Inspect window moves to:
- * the tab in front, unless the window cannot show it — and then whether it
- * says that it stays; and the session it has of that tab, one a tab for a
- * turn-on.
+ * the tab in front, unless the window cannot show it or an unsaved edit
+ * keeps it; why it stays where it is; and the session it has of that tab,
+ * one a tab for a turn-on.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { followedSession, passesOver, tabToFollow } from '@/background/correlator-host/inspector-window-follow';
+import { followedSession, tabToFollow, whyStays } from '@/background/correlator-host/inspector-window-follow';
 import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
 
@@ -20,6 +20,7 @@ const HOLD: InspectorWindowHold = {
   followId: 'turn-on',
   followFrom: null,
   incognito: false,
+  unsaved: false,
 };
 
 const front = (over: Partial<TabInFront> = {}): TabInFront => ({
@@ -73,6 +74,14 @@ describe('the tab a following window moves to', () => {
   it('moves among private tabs when it was pressed on one', () => {
     expect(tabToFollow(front({ incognito: true }), { ...HOLD, incognito: true })).toBe(6);
   });
+
+  it('is none while an unsaved edit keeps the window on its tab', () => {
+    expect(tabToFollow(front(), { ...HOLD, unsaved: true })).toBeNull();
+  });
+
+  it('is the tab in front for a window that holds none, whatever its page said of an edit', () => {
+    expect(tabToFollow(front(), { ...HOLD, tabId: null, token: null, unsaved: true })).toBe(6);
+  });
 });
 
 describe('the session a following window has of a tab', () => {
@@ -101,39 +110,71 @@ describe('the session a following window has of a tab', () => {
   });
 });
 
-describe('a tab in front the following window cannot show', () => {
+describe('why the window stays where it is though another tab is in front', () => {
+  const EDITING: InspectorWindowHold = { ...HOLD, unsaved: true };
+  const OWN = front({ tabId: 1100, windowId: 100, url: 'chrome-extension://test-id/panel.html' });
+
   it.each([
     ['a browser page', 'chrome://newtab/'],
     ['a page of an extension', 'chrome-extension://test-id/workbench.html'],
     ['a page’s source', 'view-source:https://app.openheaders.io/dashboard'],
     ['an address the browser withholds', ''],
-  ])('is passed over: %s', (_name, url) => {
-    expect(passesOver(front({ url }), HOLD, false)).toBe(true);
+  ])('is that it cannot show the tab: %s', (_name, url) => {
+    expect(whyStays(front({ url }), HOLD, null)).toBe('cannot-show');
   });
 
-  it('is passed over across the private line, from either side', () => {
-    expect(passesOver(front({ incognito: true }), HOLD, false)).toBe(true);
-    expect(passesOver(front(), { ...HOLD, incognito: true }, false)).toBe(true);
+  it('is that it cannot show a tab across the private line, from either side', () => {
+    expect(whyStays(front({ incognito: true }), HOLD, null)).toBe('cannot-show');
+    expect(whyStays(front(), { ...HOLD, incognito: true }, null)).toBe('cannot-show');
   });
 
-  it('is not the one the window will move to, nor the one it holds', () => {
-    expect(passesOver(front(), HOLD, true)).toBe(false);
-    expect(passesOver(front({ tabId: 5 }), HOLD, true)).toBe(false);
+  it('is an unsaved edit, for a tab it would have moved to', () => {
+    expect(whyStays(front(), EDITING, null)).toBe('unsaved-edit');
   });
 
-  it('is passed over by a window that holds no tab too', () => {
-    expect(passesOver(front({ url: 'chrome://newtab/' }), { ...HOLD, tabId: null, token: null }, false)).toBe(true);
+  it('is that it cannot show the tab, when an edit is unsaved too', () => {
+    expect(whyStays(front({ url: 'chrome://newtab/' }), EDITING, null)).toBe('cannot-show');
   });
 
-  it('is never passed over while following is off', () => {
-    expect(passesOver(front({ url: 'chrome://newtab/' }), { ...HOLD, follow: false }, true)).toBe(false);
+  it('is nothing for the tab it will move to, nor for the one it holds', () => {
+    expect(whyStays(front(), HOLD, 'cannot-show')).toBeNull();
+    expect(whyStays(front({ tabId: 5 }), HOLD, 'cannot-show')).toBeNull();
+    expect(whyStays(front({ tabId: 5 }), EDITING, 'unsaved-edit')).toBeNull();
+  });
+
+  it('is said by a window that holds no tab too, of a tab it cannot show', () => {
+    expect(whyStays(front({ url: 'chrome://newtab/' }), { ...HOLD, tabId: null, token: null }, null)).toBe(
+      'cannot-show',
+    );
+  });
+
+  it('is never an unsaved edit for a window that holds no tab', () => {
+    expect(whyStays(front(), { ...EDITING, tabId: null, token: null }, 'unsaved-edit')).toBeNull();
+  });
+
+  it('is never that it cannot show a tab while following is off', () => {
+    expect(whyStays(front({ url: 'chrome://newtab/' }), { ...HOLD, follow: false }, 'cannot-show')).toBeNull();
+    expect(whyStays(front({ url: 'chrome://newtab/' }), { ...HOLD, follow: false }, null)).toBeNull();
+  });
+
+  it('with following off stays an unsaved edit, as a press it held back said, until the edit is saved', () => {
+    const off: InspectorWindowHold = { ...EDITING, follow: false };
+    expect(whyStays(front(), off, 'unsaved-edit')).toBe('unsaved-edit');
+    expect(whyStays(front(), off, null)).toBeNull();
+    expect(whyStays(front(), { ...off, unsaved: false }, 'unsaved-edit')).toBeNull();
+    expect(whyStays(front({ tabId: 5 }), off, 'unsaved-edit')).toBeNull();
   });
 
   it('stays as it was while the window itself is in front, and while the browser names no tab', () => {
-    const own = front({ tabId: 1100, windowId: 100, url: 'chrome-extension://test-id/panel.html' });
-    expect(passesOver(own, HOLD, true)).toBe(true);
-    expect(passesOver(own, HOLD, false)).toBe(false);
-    expect(passesOver(null, HOLD, true)).toBe(true);
-    expect(passesOver(null, HOLD, false)).toBe(false);
+    expect(whyStays(OWN, HOLD, 'cannot-show')).toBe('cannot-show');
+    expect(whyStays(OWN, HOLD, null)).toBeNull();
+    expect(whyStays(null, HOLD, 'cannot-show')).toBe('cannot-show');
+    expect(whyStays(null, HOLD, null)).toBeNull();
+    expect(whyStays(OWN, EDITING, 'unsaved-edit')).toBe('unsaved-edit');
+  });
+
+  it('is said no more, the window itself in front, once its cause is gone', () => {
+    expect(whyStays(OWN, HOLD, 'unsaved-edit')).toBeNull();
+    expect(whyStays(OWN, { ...HOLD, follow: false }, 'cannot-show')).toBeNull();
   });
 });

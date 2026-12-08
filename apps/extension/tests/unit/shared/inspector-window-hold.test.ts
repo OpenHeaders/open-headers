@@ -6,8 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   INSPECTOR_WINDOW_HOLD_KEY,
-  INSPECTOR_WINDOW_PASSED_OVER_KEY,
+  INSPECTOR_WINDOW_STAYS_KEY,
   isInspectorWindowHold,
+  isInspectorWindowStays,
 } from '@/shared/inspector-window-hold';
 
 const HOLD = {
@@ -19,6 +20,7 @@ const HOLD = {
   followId: null,
   followFrom: null,
   incognito: false,
+  unsaved: false,
 };
 
 describe('the Inspect window’s hold record', () => {
@@ -26,8 +28,18 @@ describe('the Inspect window’s hold record', () => {
     expect(INSPECTOR_WINDOW_HOLD_KEY).toBe('oh.inspectorWindow');
   });
 
-  it('has a record beside it, under a key of its own, for a tab in front the window cannot show', () => {
-    expect(INSPECTOR_WINDOW_PASSED_OVER_KEY).toBe('oh.inspectorWindow.passedOver');
+  it('has a record beside it, under a key of its own, for why the window stays where it is', () => {
+    expect(INSPECTOR_WINDOW_STAYS_KEY).toBe('oh.inspectorWindow.stays');
+    expect(isInspectorWindowStays('cannot-show')).toBe(true);
+    expect(isInspectorWindowStays('unsaved-edit')).toBe(true);
+  });
+
+  it.each([undefined, null, true, 'moved', 5])('takes %j for no reason to stay', (value) => {
+    expect(isInspectorWindowStays(value)).toBe(false);
+  });
+
+  it('is a hold whose page holds an unsaved edit', () => {
+    expect(isInspectorWindowHold({ ...HOLD, unsaved: true })).toBe(true);
   });
 
   it('is a hold when whole, on either side of the private line', () => {
@@ -54,13 +66,20 @@ describe('the Inspect window’s hold record', () => {
     expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null })).toBe(true);
   });
 
-  it.each(['windowId', 'windowTabId', 'tabId', 'token', 'follow', 'followId', 'followFrom', 'incognito'] as const)(
-    'is no hold without its %s',
-    (field) => {
-      const { [field]: _left, ...rest } = HOLD;
-      expect(isInspectorWindowHold(rest)).toBe(false);
-    },
-  );
+  it.each([
+    'windowId',
+    'windowTabId',
+    'tabId',
+    'token',
+    'follow',
+    'followId',
+    'followFrom',
+    'incognito',
+    'unsaved',
+  ] as const)('is no hold without its %s', (field) => {
+    const { [field]: _left, ...rest } = HOLD;
+    expect(isInspectorWindowHold(rest)).toBe(false);
+  });
 
   it.each([
     ['a window that is no number', { ...HOLD, windowId: '100' }],
@@ -76,6 +95,7 @@ describe('the Inspect window’s hold record', () => {
     ['a kept session with no name', { ...HOLD, followFrom: { tabId: 5 } }],
     ['a kept session that is no session', { ...HOLD, followFrom: 'held' }],
     ['a side of the private line that is no yes or no', { ...HOLD, incognito: 'no' }],
+    ['an unsaved edit that is no yes or no', { ...HOLD, unsaved: 'yes' }],
   ])('is no hold with %s', (_name, record) => {
     expect(isInspectorWindowHold(record)).toBe(false);
   });

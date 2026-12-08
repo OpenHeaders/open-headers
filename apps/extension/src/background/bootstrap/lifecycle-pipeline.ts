@@ -125,6 +125,11 @@ interface LifecyclePipelineHandles {
    * taken only from the tab that shows the window.
    */
   setInspectorWindowFollow: (askingTabId: number | undefined, follow: boolean) => Promise<boolean>;
+  /**
+   * Say whether the Inspect window's page holds an edit not yet saved —
+   * taken only from the tab that shows the window.
+   */
+  setInspectorWindowUnsaved: (askingTabId: number | undefined, unsaved: boolean) => Promise<boolean>;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -627,5 +632,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     resumeCdpTab: (tabId) => cdpAttachController.resume(tabId),
     openInspectorWindow: (tabId) => inspectorWindow.open(tabId),
     setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
+    setInspectorWindowUnsaved: (askingTabId, unsaved) => inspectorWindow.setUnsaved(askingTabId, unsaved),
   };
 }

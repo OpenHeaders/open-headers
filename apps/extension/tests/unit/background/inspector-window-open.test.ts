@@ -12,7 +12,9 @@ import {
   openInspectorWindow,
   registerInspectorWindowFollow,
   registerInspectorWindowOpen,
+  registerInspectorWindowUnsaved,
   setInspectorWindowFollow,
+  setInspectorWindowUnsaved,
 } from '@/background/modules/tabs/inspector-window-open';
 
 const turnEnds = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -70,5 +72,21 @@ describe('setInspectorWindowFollow', () => {
 
   it('with no window — a start that failed — nothing is taken', async () => {
     expect(await setInspectorWindowFollow(1100, true)).toBe(false);
+  });
+});
+
+describe('setInspectorWindowUnsaved', () => {
+  it('hands the window who says it and what, and answers what it answers', async () => {
+    const unsaved = vi.fn(async (askingTabId: number | undefined) => askingTabId === 1100);
+    registerInspectorWindowUnsaved(unsaved);
+
+    expect(await setInspectorWindowUnsaved(1100, true)).toBe(true);
+    expect(unsaved).toHaveBeenLastCalledWith(1100, true);
+    expect(await setInspectorWindowUnsaved(undefined, false)).toBe(false);
+    expect(unsaved).toHaveBeenLastCalledWith(undefined, false);
+  });
+
+  it('with no window — a start that failed — nothing is taken', async () => {
+    expect(await setInspectorWindowUnsaved(1100, true)).toBe(false);
   });
 });

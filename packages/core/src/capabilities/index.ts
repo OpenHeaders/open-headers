@@ -3,6 +3,7 @@ export type {
   Capabilities,
   CapabilityName,
   HeldInspectorWindowApi,
+  HeldInspectorWindowStays,
   HeldInspectorWindowView,
   InstallTargetBrowser,
   NmAutoPairResult,

@@ -344,6 +344,7 @@ export const panel = {
   'panel.heldWindow.follow': '前面のタブに追従',
   'panel.heldWindow.stillOn': '引き続き表示中:',
   'panel.heldWindow.frontNotInspectable': '前面のタブは検査できません。',
+  'panel.heldWindow.unsavedEdit': '未保存の編集があるため、ウィンドウはこのタブにとどまります。',
   'panel.heldWindow.debugOn': 'デバッグモードがオンです。前面に来るタブはすべてデバッグされます。',
   'panel.heldWindow.noTab': '検査するタブがありません',
   'panel.heldWindow.waiting': 'タブを待機中',

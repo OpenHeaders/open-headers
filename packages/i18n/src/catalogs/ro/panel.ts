@@ -390,6 +390,7 @@ export const panel = {
   'panel.heldWindow.follow': 'Urmărire filă din față',
   'panel.heldWindow.stillOn': 'Încă pe',
   'panel.heldWindow.frontNotInspectable': 'Fila din față nu poate fi inspectată.',
+  'panel.heldWindow.unsavedEdit': 'O modificare nesalvată ține fereastra pe această filă.',
   'panel.heldWindow.debugOn': 'Modul Depanare este activ: fiecare filă din față este depanată.',
   'panel.heldWindow.noTab': 'Nicio filă de inspectat',
   'panel.heldWindow.waiting': 'Se așteaptă o filă',

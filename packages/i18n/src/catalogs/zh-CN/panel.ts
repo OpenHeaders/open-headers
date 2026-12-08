@@ -325,6 +325,7 @@ export const panel = {
   'panel.heldWindow.follow': '跟随前台标签页',
   'panel.heldWindow.stillOn': '仍停留在',
   'panel.heldWindow.frontNotInspectable': '前台标签页无法检查。',
+  'panel.heldWindow.unsavedEdit': '有未保存的编辑,窗口将停留在此标签页。',
   'panel.heldWindow.debugOn': '调试模式已开启:每个前台标签页都会被调试。',
   'panel.heldWindow.noTab': '没有可检查的标签页',
   'panel.heldWindow.waiting': '正在等待标签页',

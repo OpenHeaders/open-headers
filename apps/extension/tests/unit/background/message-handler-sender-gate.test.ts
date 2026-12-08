@@ -12,6 +12,7 @@ import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/backgro
 import {
   __resetInspectorWindowOpenForTests,
   registerInspectorWindowFollow,
+  registerInspectorWindowUnsaved,
 } from '@/background/modules/tabs/inspector-window-open';
 import type { MessageHandlerContext } from '@/types/browser';
 
@@ -113,6 +114,56 @@ describe('handleGeneralMessage sender gate', () => {
     expect(result).toBe(false);
     expect(respond).not.toHaveBeenCalled();
     expect(follow).not.toHaveBeenCalled();
+  });
+
+  it('takes the window’s word of an unsaved edit with the tab the message came from, never one it names', async () => {
+    const respond = vi.fn();
+    const unsaved = vi.fn(async () => true);
+    registerInspectorWindowUnsaved(unsaved);
+    resolveBackgroundReady();
+
+    handleGeneralMessage(
+      { type: 'setInspectorWindowUnsaved', unsaved: true, tabId: 1100, askingTabId: 1100 },
+      { url: 'chrome-extension://test-id/panel.html?ohInspectTabId=5', tab: { id: 42 } as chrome.tabs.Tab },
+      respond,
+      ctx,
+    );
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
+    expect(unsaved).toHaveBeenCalledTimes(1);
+    expect(unsaved).toHaveBeenCalledWith(42, true);
+  });
+
+  it('reads anything but a plain yes as no unsaved edit', async () => {
+    const respond = vi.fn();
+    const unsaved = vi.fn(async () => true);
+    registerInspectorWindowUnsaved(unsaved);
+    resolveBackgroundReady();
+
+    handleGeneralMessage(
+      { type: 'setInspectorWindowUnsaved', unsaved: 'true' },
+      { url: 'chrome-extension://test-id/panel.html', tab: { id: 42 } as chrome.tabs.Tab },
+      respond,
+      ctx,
+    );
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
+    expect(unsaved).toHaveBeenCalledWith(42, false);
+  });
+
+  it('drops the Inspect window’s word of an unsaved edit from a tab realm', () => {
+    const respond = vi.fn();
+    const unsaved = vi.fn(async () => true);
+    registerInspectorWindowUnsaved(unsaved);
+    resolveBackgroundReady();
+
+    const result = handleGeneralMessage(
+      { type: 'setInspectorWindowUnsaved', unsaved: true },
+      tabSender(),
+      respond,
+      ctx,
+    );
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(unsaved).not.toHaveBeenCalled();
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

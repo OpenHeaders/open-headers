@@ -332,6 +332,7 @@ export const panel = {
   'panel.heldWindow.follow': '맨 앞 탭 따라가기',
   'panel.heldWindow.stillOn': '계속 표시 중:',
   'panel.heldWindow.frontNotInspectable': '맨 앞 탭은 검사할 수 없습니다.',
+  'panel.heldWindow.unsavedEdit': '저장하지 않은 편집이 있어 창이 이 탭에 머뭅니다.',
   'panel.heldWindow.debugOn': '디버그 모드가 켜져 있습니다. 맨 앞에 오는 탭마다 디버깅됩니다.',
   'panel.heldWindow.noTab': '검사할 탭이 없습니다',
   'panel.heldWindow.waiting': '탭을 기다리는 중',
