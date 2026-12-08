@@ -7,14 +7,19 @@
  *
  *   G1  A request of the joined workspace carries the grant's chip in
  *       its Scripts tab, on the label's own line; its press opens the
- *       workspace's box and switches no tab.
+ *       workspace's box and switches no tab. Its collection's sidebar
+ *       row says "not trusted" for as long as the tab holds it (G3, G4).
  *   G2  A Send while the workspace is held goes without its script, and
  *       the response's strip says so: its tag counts the script not run
  *       and its box, opened under the pointer, offers the same trust.
- *   G3  The box's one press trusts the workspace: the chip turns back to
- *       the script mode's with no reload, and the next Send runs the
- *       script. Until that Send the response on the page keeps its tag,
- *       whose box says the workspace is trusted now.
+ *   G3  The box's one press trusts the workspace: the tab keeps it, the
+ *       chip turns back to the script mode's with no reload, and the next
+ *       Send runs the script. Until that Send the response on the page
+ *       keeps its tag, whose box says the workspace is trusted now.
+ *   G4  The trust is taken back from the collection row's `⋯` menu,
+ *       "Stop trusting on this device", with no question first: the tab
+ *       holds that collection again. The strip's own press then trusts
+ *       it.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -30,6 +35,7 @@ import {
   openRequest,
   showRequestsView,
   signInOnNewDevice,
+  storedInTab,
 } from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's server port.
@@ -40,8 +46,27 @@ const JOHN: InvitedPerson = { name: 'John Doe', email: 'john.doe@openheaders.io'
 let server: ServedServer;
 let rig: http.Server;
 let page: Page;
+let workspaceId: string;
 let requestUid: string;
 const reached: http.IncomingHttpHeaders[] = [];
+
+const ONE_NOT_RUN = 'Not trusted · 1 script not run';
+
+/** What this device keeps of the workspace's trust, read in the tab's own storage. */
+async function keptRecord(): Promise<unknown> {
+  const [record] = await storedInTab(page, [`oh.ws.${workspaceId}.arrivalTrust`]);
+  return record;
+}
+
+/** The sidebar row of the one collection the server's workspace has. */
+function collectionRow(): Locator {
+  return page.locator('[data-item-id^="req-col-"]').filter({ visible: true });
+}
+
+/** The word the collection's sidebar row carries while this device holds it back. */
+function rowWord(): Locator {
+  return collectionRow().getByText('not trusted', { exact: true });
+}
 
 function scriptsTab(): Locator {
   return page
@@ -116,6 +141,7 @@ test.beforeAll(async ({ browser }) => {
   requestUid = saved.request.uid;
   const listed = (await server.callTool('workspaces_list', {})) as { workspaces: Array<{ id: string }> };
   expect(listed.workspaces[0]).toBeTruthy();
+  workspaceId = listed.workspaces[0].id;
 
   // John is the server's admin too: a server with none draws the setup card, not the sign-in form.
   const [created] = await server.adminOverWire([
@@ -124,7 +150,7 @@ test.beforeAll(async ({ browser }) => {
       displayName: JOHN.name,
       email: JOHN.email,
       password: JOHN.password,
-      grants: [{ workspaceId: listed.workspaces[0].id, role: 'owner' }],
+      grants: [{ workspaceId, role: 'owner' }],
     },
   ]);
   const admitted = created.payload as { ok: boolean; error?: string; userId?: string };
@@ -150,6 +176,10 @@ test.afterAll(async () => {
 });
 
 test('G1 — a request of the joined workspace carries the grant’s chip on its Scripts tab; its press opens the workspace’s box and switches no tab', async () => {
+  expect(await keptRecord()).toEqual({ workspaceHeld: true, heldCollections: [] });
+  await expect(collectionRow()).toHaveCount(1);
+  await expect(rowWord()).toBeVisible();
+
   const chip = grantChip();
   await expect(chip).toHaveCount(1);
   await expect(chip).toHaveAttribute('aria-label', 'Not trusted on this device');
@@ -196,7 +226,7 @@ test('G2 — a Send while the workspace is held goes without its script, and its
   expect(headers['x-from-script']).toBeUndefined();
   await expect(grantChip()).toHaveCount(1);
 
-  await expect(stripTag()).toHaveText('Not trusted · 1 script not run');
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
   const box = await openStripBox();
   await expect(
     page.getByText(
@@ -210,19 +240,60 @@ test('G2 — a Send while the workspace is held goes without its script, and its
   await closeStripBox();
 });
 
-test('G3 — the box’s press trusts the workspace: the chip turns back with no reload, and the next Send runs the script', async () => {
+test('G3 — the box’s press trusts the workspace: the tab keeps it, the chip turns back with no reload, and the next Send runs the script', async () => {
   await grantChip().click();
   await grantBox().getByTestId('oh-arrival-trust-grant').click();
 
   await expect(page.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
   await expect(grantChip()).toHaveCount(0);
   await expect(grantBox()).toHaveCount(0);
+  await expect.poll(keptRecord).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(rowWord()).toHaveCount(0);
 
   // The response on the page is still the one that went without: its tag stays, with no press left in its box.
-  await expect(stripTag()).toHaveText('Not trusted · 1 script not run');
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
   const box = await openStripBox();
   await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
+  await closeStripBox();
+
+  const headers = await sendAndReadHeaders();
+  expect(headers['x-from-script']).toBe('ran');
+  await expect(stripTag()).toHaveCount(0);
+});
+
+test('G4 — the trust taken back from the collection row’s ⋯ menu holds that collection again with no question first, and the strip’s own press trusts it', async () => {
+  // The row shows its ⋯ under the pointer.
+  const row = collectionRow();
+  const collectionUid = ((await row.getAttribute('data-item-id')) ?? '').slice('req-col-'.length);
+  await row.hover();
+  await row.locator('.rules-sidebar-collection-actions .anticon-ellipsis').click();
+  await page
+    .locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item', {
+      hasText: 'Stop trusting on this device',
+    })
+    .click();
+
+  await expect(grantChip()).toHaveCount(1);
+  await expect.poll(keptRecord).toEqual({ workspaceHeld: false, heldCollections: [collectionUid] });
+  await expect(page.locator('.ant-modal').filter({ visible: true })).toHaveCount(0);
+  // A row's word hides while the pointer is on the row.
+  await page.mouse.move(0, 0);
+  await expect(rowWord()).toBeVisible();
+
+  const held = await sendAndReadHeaders();
+  expect(held['x-from-script']).toBeUndefined();
+  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await box.getByTestId('oh-arrival-trust-grant').click();
+  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
+  await expect(page.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
+  await expect.poll(keptRecord).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await expect(rowWord()).toHaveCount(0);
   await closeStripBox();
 
   const headers = await sendAndReadHeaders();
