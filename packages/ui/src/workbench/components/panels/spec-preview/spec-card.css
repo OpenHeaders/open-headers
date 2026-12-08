@@ -38,6 +38,16 @@
   overflow-wrap: anywhere;
 }
 
+/* A name of a list a part has — a tag — as a mark of its own. */
+.oh-spec-card-mark {
+  display: inline-block;
+  margin-inline-end: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ant-color-fill-tertiary);
+  font-size: 11px;
+}
+
 .oh-spec-card-fact-description {
   grid-column: 2;
   color: var(--ant-color-text-secondary);

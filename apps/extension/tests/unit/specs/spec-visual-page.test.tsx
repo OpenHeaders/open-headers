@@ -419,6 +419,29 @@ describe('how the page lays a part out', () => {
     ]);
   });
 
+  it('draws who the document names as a name that leads to its address, and its tags as marks that say their description', () => {
+    sayOutline(
+      NOTE_TOPICS.replace('    name: John Doe\n', '    name: John Doe\n    url: https://openheaders.io/team\n'),
+    );
+    renderFace();
+    const box = within(screen.getByTestId('spec-visual-head-facts'));
+    const web = box.getByTestId('spec-card-web');
+    expect(['href', 'target', 'rel'].map((said) => web.getAttribute(said))).toEqual([
+      'https://openheaders.io/team',
+      '_blank',
+      'noreferrer',
+    ]);
+    expect(web.textContent).toBe('John Doe');
+    const marks = box.getAllByTestId('spec-card-mark');
+    expect(marks.map((mark) => [mark.textContent, mark.getAttribute('title')])).toEqual([
+      ['notes', 'Notes and their changes'],
+      ['presence', 'Who is online'],
+    ]);
+    // A reusable tag's name leads to its part; one written in place is its name alone.
+    expect(within(marks[0]).getByTestId('spec-card-go').getAttribute('data-outline-key')).toBe('component:tags:notes');
+    expect(within(marks[1]).queryByTestId('spec-card-go')).toBeNull();
+  });
+
   it('draws no box for a document that says its name alone', () => {
     sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels: {}\n');
     renderFace();
@@ -1408,9 +1431,9 @@ describe('a plain value of the document’s head', () => {
       'urn:openheaders:notes',
       'application/json',
     ]);
-    // What the head says another way reads as text: a map's pairs, the description, a tag.
+    // What the head says another way reads as text: who it names, the description, a tag.
     const head = screen.getByTestId('spec-visual-head');
-    expect(head.textContent).toContain('name: John Doe');
+    expect(head.textContent).toContain('John Doejohn.doe@openheaders.io');
     expect(head.textContent).toContain('Live changes to notes.');
     // The head is no row: none is open, and the rows hold no value.
     expect(openRows()).toEqual([]);

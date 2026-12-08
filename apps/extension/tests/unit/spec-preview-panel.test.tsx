@@ -191,8 +191,6 @@ describe('SpecPreviewPanel', () => {
 
     act(() => publishSpecLiveCaret('spc00001', []));
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual([
-      'notesNotes and their changes',
-      'presenceWho is online',
       'production{region}.mqtt.openheaders.io:8883 · mqtts',
       'developmentlocalhost:1883 · mqtt',
       '↓onNoteEventnotes/{noteId}/events',
@@ -258,9 +256,10 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-title')).toBe('Note Topics');
     expect(screen.getByTestId('spec-card').textContent).toContain('2.0.0');
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
-      'Contactname: John Doe · email: john.doe@openheaders.io',
+      'ContactJohn Doejohn.doe@openheaders.io',
       'IDurn:openheaders:notes',
       'Content typeapplication/json',
+      'Tagsnotespresence',
     ]);
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();

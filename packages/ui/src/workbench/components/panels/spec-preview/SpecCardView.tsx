@@ -244,7 +244,9 @@ const TypeText: React.FC<{
   onReveal: Reveal;
   drawValue?: DrawValue;
   plain?: boolean;
-}> = ({ parts, onReveal, drawValue, plain = false }) => (
+  /** Each run is a name of a list, drawn as a mark of its own. */
+  marks?: boolean;
+}> = ({ parts, onReveal, drawValue, plain = false, marks = false }) => (
   <span style={plain ? PLAIN_STYLE : TYPE_STYLE}>
     {parts.map((part, index) => {
       const lead =
@@ -252,13 +254,32 @@ const TypeText: React.FC<{
           <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
             {part.text}
           </PartLink>
+        ) : part.href !== undefined ? (
+          // The address the document wrote beside the name: it opens apart from the app, as a description's link does.
+          <Typography.Link
+            href={part.href}
+            target="_blank"
+            rel="noreferrer"
+            style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+            data-testid="spec-card-web"
+          >
+            {part.text}
+          </Typography.Link>
         ) : undefined;
+      const run =
+        part.at !== undefined && drawValue !== undefined
+          ? drawValue(part.at, part.text, lead)
+          : (lead ?? <span>{part.text}</span>);
       return (
         // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
         <Fragment key={index}>
-          {part.at !== undefined && drawValue !== undefined
-            ? drawValue(part.at, part.text, lead)
-            : (lead ?? <span>{part.text}</span>)}
+          {marks ? (
+            <span className="oh-spec-card-mark" title={part.detail} data-testid="spec-card-mark">
+              {run}
+            </span>
+          ) : (
+            run
+          )}
         </Fragment>
       );
     })}
@@ -431,7 +452,15 @@ const FactRow: React.FC<FieldRowProps> = ({
       </span>
       <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
         {ticks ??
-          (field.type.length > 0 && <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} plain />)}
+          (field.type.length > 0 && (
+            <TypeText
+              parts={field.type}
+              onReveal={onReveal}
+              drawValue={drawValue}
+              plain
+              marks={field.marks === true}
+            />
+          ))}
         {field.facts.length > 0 && (
           <span style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
             <FactsRun field={field} drawValue={drawValue} drawList={drawList} />

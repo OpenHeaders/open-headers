@@ -111,14 +111,48 @@ describe('the head of an AsyncAPI document', () => {
       external: false,
     });
     expect(fieldsOf(head.sections[0])).toEqual([
-      plain('contact', {
-        facts: [
-          { keyword: 'name', text: 'John Doe' },
-          { keyword: 'email', text: 'john.doe@openheaders.io' },
-        ],
-      }),
+      plain('contact', { type: [{ text: 'John Doe' }], facts: [{ text: 'john.doe@openheaders.io' }] }),
       plain('id', { type: [{ text: 'urn:openheaders:notes', at: ['id'] }] }),
       plain('defaultContentType', { type: [{ text: 'application/json', at: ['defaultContentType'] }] }),
+      plain('tags', {
+        type: [
+          { text: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
+          { text: 'presence', detail: 'Who is online' },
+        ],
+        marks: true,
+      }),
+    ]);
+  });
+
+  it('reads who it names as a name that leads to the web address beside it, an email by itself, the rest by keyword', () => {
+    const text = [
+      'asyncapi: 3.0.0',
+      'info:',
+      '  title: T',
+      '  version: 1.0.0',
+      '  contact:',
+      '    name: John Doe',
+      '    url: https://openheaders.io/team',
+      '    email: john.doe@openheaders.io',
+      '  license:',
+      '    name: Apache 2.0',
+      '    url: javascript:alert(1)',
+      '    identifier: Apache-2.0',
+      '',
+    ].join('\n');
+    // An address that is no web address leads nowhere: it reads as text after its keyword.
+    expect(fieldsOf(cardOf(text).sections[0])).toEqual([
+      plain('contact', {
+        type: [{ text: 'John Doe', href: 'https://openheaders.io/team' }],
+        facts: [{ text: 'john.doe@openheaders.io' }],
+      }),
+      plain('license', {
+        type: [{ text: 'Apache 2.0' }],
+        facts: [
+          { keyword: 'url', text: 'javascript:alert(1)' },
+          { keyword: 'identifier', text: 'Apache-2.0' },
+        ],
+      }),
     ]);
   });
 
@@ -240,11 +274,19 @@ describe('the head of an AsyncAPI document', () => {
     expect(places(cardOf(json))).toEqual(['Json', undefined]);
   });
 
-  it('lists its tags, a reusable one leading to its part', () => {
-    expect(linksOf(grouped(head, 'tags'))).toEqual([
-      { label: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
-      { label: 'presence', detail: 'Who is online' },
-    ]);
+  it('lists its tags as one field of their names, a reusable one leading to its part, each saying its description', () => {
+    expect(fieldsOf(head.sections[0]).at(-1)).toEqual(
+      plain('tags', {
+        type: [
+          { text: 'notes', outlineKey: 'component:tags:notes', detail: 'Notes and their changes' },
+          { text: 'presence', detail: 'Who is online' },
+        ],
+        marks: true,
+      }),
+    );
+    expect(
+      head.sections.some((section) => section.heading?.kind === 'group' && section.heading.outlineKey === 'tags'),
+    ).toBe(false);
   });
 
   it('lists its servers with host and protocol, and its operations with direction and address', () => {

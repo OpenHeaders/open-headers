@@ -169,7 +169,8 @@
  *       the next; a part a box of its own, an open one marked by its
  *       body alone with its tools at the end of its own line; a
  *       schema's fields in columns, every type, mark and fold starting
- *       where the one above it does.
+ *       where the one above it does; the document's contact and license
+ *       a name that leads to its address, its tags marks.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -3856,6 +3857,14 @@ test('T28 — Visual lays a part out to be read down: what the document says of 
     await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveText('Contact');
     await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveAttribute('title', 'contact');
     await expect(facts.getByTestId('spec-card-fact-label').nth(1)).toHaveText('License');
+    // Who the document names reads as a name that leads to the address written beside it, then its email;
+    // its tags as marks that say their description on hover.
+    const fact = (keyword: string) => facts.locator(`[data-testid="spec-card-field"][data-field="${keyword}"]`);
+    await expect(fact('contact')).toHaveText('ContactOpenHeaderscontact@openheaders.com');
+    await expect(fact('contact').getByTestId('spec-card-web')).toHaveAttribute('href', 'https://openheaders.com');
+    await expect(fact('license').getByTestId('spec-card-web')).toHaveText('Apache 2.0');
+    await expect(fact('tags').getByTestId('spec-card-mark')).toHaveText(['notes']);
+    await expect(fact('tags').getByTestId('spec-card-mark')).toHaveAttribute('title', 'Notes and their changes');
     // Each label stands in one column and each value in the next.
     const labels = await leftsOf(facts.getByTestId('spec-card-fact-label'));
     const values = await leftsOf(facts.getByTestId('spec-card-fact-value'));

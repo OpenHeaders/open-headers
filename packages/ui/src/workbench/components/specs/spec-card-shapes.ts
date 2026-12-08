@@ -34,6 +34,10 @@ export interface SpecCardTypePart {
   outlineKey?: string;
   /** A reference to another file — named as written, not read. */
   external?: boolean;
+  /** The web address the run leads to, where the document wrote one beside it: an http or https one alone. */
+  href?: string;
+  /** What the document says of the run's name, said when the pointer rests on it: a tag's description. */
+  detail?: string;
   /**
    * Where the text writes this run, when the run is a plain value of
    * the part's own that a page can write anew: the names from the
@@ -75,6 +79,8 @@ export interface SpecCardField {
   facts: SpecCardFact[];
   required: boolean;
   deprecated: boolean;
+  /** The type's runs are names of a list, each a mark of its own: the tags a part has. */
+  marks?: true;
   /**
    * Where the text writes the field, when the part writes it itself and
    * a page can write under it what the field can say and does not yet:

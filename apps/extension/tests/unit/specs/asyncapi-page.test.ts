@@ -62,17 +62,18 @@ describe('the head of an AsyncAPI page', () => {
     const [facts] = head.sections;
     if (facts.kind !== 'fields') throw new Error('the head’s first section lists no fields');
     expect(facts.fields.map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
-      ['contact', []],
+      ['contact', [undefined]],
       ['id', [['id']]],
       ['defaultContentType', [['defaultContentType']]],
+      ['tags', [undefined, undefined]],
     ]);
   });
 
-  it('keeps the head’s own facts and tags, and leaves the servers and operations to the sections', () => {
+  it('keeps the head’s own facts, its tags among them, and leaves the servers and operations to the sections', () => {
     const headings = page().head.sections.map((section) =>
       section.heading === null ? null : section.heading.kind === 'group' ? section.heading.outlineKey : section.heading,
     );
-    expect(headings).toEqual([null, 'tags']);
+    expect(headings).toEqual([null]);
   });
 
   it('says a reference to another file only where the head names one', () => {

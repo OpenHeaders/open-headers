@@ -340,13 +340,53 @@ function securitySection(reader: Reader, read: AsyncApiFollowed): SpecCardSectio
   return linksIfAny({ kind: 'label', label: 'authorization' }, links);
 }
 
-function tagsSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
+/** The tags a part has, as one field of their names: a reusable tag's leads to it, and each says its description. */
+function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
   const links = namedLinks(reader, own(read.value, 'tags'), [...read.path, 'tags'], (tag) => {
     const label = text(own(tag, 'name'));
     const detail = text(own(tag, 'description'));
     return { ...(label !== undefined ? { label } : {}), ...(detail !== undefined ? { detail } : {}) };
   });
-  return linksIfAny(groupHeading('tags', 'tags'), links);
+  if (links.length === 0) return [];
+  const type = links.map(
+    ({ label, outlineKey, detail, external }): SpecCardTypePart => ({
+      text: label,
+      ...(outlineKey !== undefined ? { outlineKey } : {}),
+      ...(detail !== undefined ? { detail } : {}),
+      ...(external === true ? { external } : {}),
+    }),
+  );
+  return [plainField('tags', { type, marks: true })];
+}
+
+const WEB_ADDRESS = /^https?:\/\//i;
+
+/**
+ * Who a document names — its contact, its license — as one field: the
+ * name, which leads to the web address written beside it, then what
+ * else is said, an email by itself and anything more after its keyword.
+ * None for an entry that is not plain values alone: it reads as the
+ * rest of what the card has no reading of.
+ */
+function namedParty(info: AsyncApiFollowed, keyword: string): SpecCardField[] {
+  const party = own(info.value, keyword);
+  if (!isRecord(party) || Object.keys(party).length === 0 || !Object.values(party).every(isPlain)) return [];
+  const name = text(party.name);
+  const url = text(party.url);
+  const href = url !== undefined && WEB_ADDRESS.test(url) ? url : undefined;
+  const lead = name ?? href;
+  const facts: SpecCardField['facts'] = [];
+  for (const [said, value] of Object.entries(party)) {
+    const read = text(value) ?? '';
+    if (said === 'name' || (said === 'url' && href !== undefined)) continue;
+    facts.push(said === 'email' ? { text: read } : { keyword: said, text: read });
+  }
+  return [
+    plainField(keyword, {
+      type: lead !== undefined ? [{ text: lead, ...(href !== undefined ? { href } : {}) }] : [],
+      facts,
+    }),
+  ];
 }
 
 function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiComponentKind): SpecCardSection[] {
@@ -481,9 +521,8 @@ const serverCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader, read, ['host', 'pathname', 'protocol']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny(fields),
+      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
       ...securitySection(reader, read),
-      ...tagsSection(reader, read),
       ...(variables.length > 0 ? [fieldsSection({ kind: 'label', label: 'variables' }, variables)] : []),
       ...lines,
       ...(channels.length > 0
@@ -522,9 +561,8 @@ const channelCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader, read, ['address']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny(fields),
+      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
       ...channelServersSection(reader, read),
-      ...tagsSection(reader, read),
       ...(parameters.length > 0
         ? [fieldsSection(groupHeading(asyncApiComponentGroupKey('parameters'), 'parameters'), parameters)]
         : []),
@@ -656,9 +694,8 @@ const operationCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader, read, ['action']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny([...named, ...fields]),
+      ...fieldsIfAny([...named, ...fields, ...tagsField(reader, read)]),
       ...securitySection(reader, read),
-      ...tagsSection(reader, read),
       ...traitsSection(reader, read, 'operationTraits'),
       ...operationMessages(reader, read, channel),
       ...replySection(reader, read),
@@ -702,8 +739,7 @@ const messageCard: PartCard = (reader, base, part, read) => {
     ...lineFields(reader, read, ['contentType']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny(fields),
-      ...tagsSection(reader, read),
+      ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
       ...traitsSection(reader, read, 'messageTraits'),
       ...(said(headers) ? [schemaSection(reader, { kind: 'label', label: 'headerParameters' }, headers, written)] : []),
       ...(said(payload) ? [schemaSection(reader, { kind: 'label', label: 'payload' }, payload, written)] : []),
@@ -782,9 +818,14 @@ export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat):
   const subtitle = text(own(root.info, 'version'));
   const titleAt = title !== undefined ? writtenAt(reading, info, 'title') : undefined;
   const subtitleAt = subtitle !== undefined ? writtenAt(reading, info, 'version') : undefined;
+  const known = [...namedParty(info, 'contact'), ...namedParty(info, 'license')];
+  // An entry with no reading as a name reads as the rest of what the head says.
+  const read = new Set([...INFO_READ, ...known.map((field) => field.name)]);
   const fields = [
-    ...unread(reader, info, INFO_READ).fields,
+    ...unread(reader, info, read).fields,
+    ...known,
     ...unread(reader, { value: root, path: [] }, HEAD_READ).fields,
+    ...tagsField(reader, info),
   ];
   return {
     title: title ?? '',
@@ -794,7 +835,7 @@ export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat):
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(subtitleAt !== undefined ? { subtitleAt } : {}),
     ...describedAt(reading, info),
-    sections: [...fieldsIfAny(fields), ...tagsSection(reader, info)],
+    sections: fieldsIfAny(fields),
   };
 }
 
