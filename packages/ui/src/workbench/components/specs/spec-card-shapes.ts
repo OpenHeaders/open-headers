@@ -11,7 +11,7 @@
  * field too (`lineFields`), and one it draws as its title or as the
  * whole of its quiet line beside it (`titleAt`, `subtitleAt`); a
  * description says so too, however many lines the text writes it over
- * (`descriptionAt`). A list
+ * (`descriptionAt`) — a part's, and a field's own. A list
  * of names the part writes itself says where it is written the same
  * way (`listAt`), for a page that ticks them: on the section that
  * lists the names, or on the field that does; so does a list of plain
@@ -73,7 +73,14 @@ export interface SpecCardField {
   facts: SpecCardFact[];
   required: boolean;
   deprecated: boolean;
+  /** Markdown, as the document wrote it. */
   description?: string;
+  /**
+   * Where the text writes the description, when the part writes the
+   * field itself and a page can write it anew: the names from the
+   * text's root down to it.
+   */
+  descriptionAt?: readonly string[];
   /**
    * Where the text writes the list the type reads — the names it lists,
    * the values a schema allows — when the part writes it itself and a

@@ -58,9 +58,10 @@
  * (`spec-value-members`), a chip's press asks the tab for its member
  * taken out, and the field after the last for one written in.
  *
- * A description the text takes anew — an open row's part's, the
- * document's own — reads as the card draws it, with a press beside it
- * that makes it a field of many lines (`SpecVisualText`). What is typed
+ * A description the text takes anew — an open row's part's, that of a
+ * field of a schema the part writes itself, the document's own — reads
+ * as the card draws it, with a press beside it that makes it a field of
+ * many lines (`SpecVisualText`). What is typed
  * is asked of the tab as a value that takes lines, and the caret goes
  * to it as it goes to any value written anew.
  *

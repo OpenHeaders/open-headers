@@ -19,8 +19,11 @@
  * fact that reads a list — the values a schema allows — says where the
  * list is written, for a page that adds a value to it and takes one
  * out: whether the text takes one there is the reader's to say too
- * (`allowsAt`). A schema read through a reference is another part's to
- * change, and nothing under it says a place.
+ * (`allowsAt`). A property says where its description is written, for
+ * a page that writes it anew: whether the text writes a text there is
+ * the reader's to say (`describesAt`). A schema read through a
+ * reference is another part's to change, and nothing under it says a
+ * place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -48,6 +51,11 @@ export interface SchemaDialect {
    * in, one a page can add a value to and take one from by itself.
    */
   allowsAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether the text writes at a place a text a page can write anew by
+   * itself, however many lines it runs over: a schema's description.
+   */
+  describesAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -179,6 +187,7 @@ function schemaField(
   requiredAt?: Place,
 ): SpecCardField {
   const description = text(own(schema, 'description'));
+  const described = under(at, 'description');
   return {
     name,
     type: schemaType(dialect, schema, at),
@@ -186,6 +195,7 @@ function schemaField(
     required,
     deprecated: own(schema, 'deprecated') === true,
     ...(description !== undefined ? { description } : {}),
+    ...(described !== undefined && dialect.describesAt?.(described) === true ? { descriptionAt: described } : {}),
     ...(requiredAt !== undefined ? { requiredAt } : {}),
   };
 }

@@ -5,8 +5,9 @@
  * tab, the card of the caret's part from what the tab says of its text,
  * one line over a text that no longer parses, a name in the card that
  * leads to its part, a plain value drawn as text, a description drawn
- * as markdown with a picture as a link, and nothing derived while the
- * window does not show.
+ * as markdown with a picture as a link — the part's, and a field's own
+ * in its row's letters — and nothing derived while the window does not
+ * show.
  */
 
 import SpecPreviewPanel from '@openheaders/ui/workbench/components/panels/spec-preview/SpecPreviewPanel';
@@ -411,6 +412,51 @@ describe('SpecPreviewPanel', () => {
     // The window changes no text: the description has no press beside it and is none.
     expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
     expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
+  });
+
+  it('draws a field’s own description as markdown under its line, in its row’s letters and read only', () => {
+    const fieldOf = (name: string) => {
+      const field = screen.getAllByTestId('spec-card-field').find((node) => node.getAttribute('data-field') === name);
+      if (field === undefined) throw new Error(`the card draws no ${name}`);
+      return field;
+    };
+    const drawn = (name: string) => within(fieldOf(name)).getByTestId('spec-card-field-description');
+    const text = NOTE_SCHEMAS.replace(
+      '          minimum: 1\n',
+      '          minimum: 1\n          description: The **number**, see ![the logo](https://openheaders.io/logo.png)\n',
+    );
+    expect(text).not.toBe(NOTE_SCHEMAS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']);
+    renderPanel(SPEC_TAB);
+    expect(fieldOf('id').textContent).toBe('idintegerint64 · minimum: 1RequiredThe number, see the logo');
+    expect(drawn('id').querySelector('strong')?.textContent).toBe('number');
+    expect(drawn('id').querySelector('.oh-markdown')?.classList.contains('oh-markdown-inherit')).toBe(true);
+    // A picture it names is a link to it: the card asks no other place.
+    expect(drawn('id').querySelector('img')).toBeNull();
+    expect(drawn('id').querySelector('a')?.getAttribute('href')).toBe('https://openheaders.io/logo.png');
+    // A field that says none draws none, and the window changes no text: no press, no field.
+    expect(within(fieldOf('state')).queryByTestId('spec-card-field-description')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
+    // The part's own description keeps the markdown's letters.
+    const described = NOTE_TOPICS.replace('description: Public broker', 'description: Public **broker**');
+    act(() => sayAsyncOutline(described));
+    act(() => publishSpecLiveCaret('spc00001', ['servers', 'server:production']));
+    const own = screen.getByTestId('spec-card-description').querySelector('.oh-markdown');
+    expect(own?.querySelector('strong')?.textContent).toBe('broker');
+    expect(own?.classList.contains('oh-markdown-inherit')).toBe(false);
+  });
+
+  it('draws a response’s description in an OpenAPI text the same way', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    const described = screen.getAllByTestId('spec-card-field-description').map((node) => node.textContent);
+    expect(described).toEqual(['The notes']);
+    expect(screen.getByTestId('spec-card-field-description').querySelector('.oh-markdown-inherit p')?.textContent).toBe(
+      'The notes',
+    );
   });
 
   it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {

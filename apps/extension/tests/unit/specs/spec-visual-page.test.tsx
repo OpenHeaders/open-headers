@@ -21,8 +21,9 @@
  * markdown with a press beside it that makes it a field of many lines,
  * a schema's values — its own type and what it says beside it first in
  * its open row, a field's type and each fact that is one value a press —
- * a field its schema can require, a tick with the word beside it, and
- * the undo keys.
+ * a field its schema can require, a tick with the word beside it, a
+ * field's own description, read as markdown under its line with the
+ * same press, and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -3310,6 +3311,192 @@ describe('the values a schema allows, on the page', () => {
     sayCaret(...SCHEMAS, NOTE);
     expect(screen.queryByTestId('spec-visual-members')).toBeNull();
     expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: open, done');
+  });
+});
+
+describe('a field’s description on the page', () => {
+  const SCHEMAS = ['components', 'components:schemas'];
+  const NOTE = 'schema:Note';
+  const ID = ['components', 'schemas', 'Note', 'properties', 'id', 'description'];
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const ID_SAYS = '          description: The note’s **number**\n';
+  /** The fixture with a description on its `id` and one on its `state`. */
+  const DESCRIBED = NOTE_SCHEMAS.replace('          minimum: 1\n', `          minimum: 1\n${ID_SAYS}`).replace(
+    '          default: open\n',
+    '          default: open\n          description: Where it stands\n',
+  );
+  const LINES = 'The number.\n\n- unique';
+
+  // The field of many lines measures itself.
+  beforeAll(() => {
+    class ResizeObserverStub implements ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  });
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  function fieldOf(outlineKey: string, name: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === name);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
+    return field;
+  }
+  /** A field's description as it is drawn: its markdown, null where the field draws none. */
+  const drawn = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).queryByTestId('spec-card-field-description')?.querySelector('.oh-markdown') ??
+    null;
+  const pressOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).getByTestId('spec-visual-text-press');
+  const presses = () => screen.queryAllByTestId('spec-visual-text-press');
+  const input = () => screen.getByTestId('spec-visual-text-input') as HTMLTextAreaElement;
+  /** Types a text over a field's description and gives it by the keyboard. */
+  function give(outlineKey: string, name: string, typed: string): void {
+    fireEvent.click(pressOf(outlineKey, name));
+    fireEvent.change(input(), { target: { value: typed } });
+    fireEvent.keyDown(input(), { key: 'Enter', code: 'Enter', keyCode: 13, ...mod });
+  }
+
+  it('reads as markdown under its field’s line, in the row’s own letters, with a press of its own beside it', () => {
+    renderOpen(DESCRIBED, ...SCHEMAS, NOTE);
+    const said = drawn(NOTE, 'id');
+    expect(said?.textContent).toBe('The note’s number');
+    expect(said?.querySelector('strong')?.textContent).toBe('number');
+    expect(said?.classList.contains('oh-markdown-inherit')).toBe(true);
+    // The line reads as it did, its description after it.
+    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredThe note’s number');
+    // A press for each field that says one, named by the document's keyword; none for a field that says none.
+    expect(presses()).toHaveLength(2);
+    const press = pressOf(NOTE, 'id');
+    expect([press.tagName, press.getAttribute('aria-label'), press.title]).toEqual([
+      'BUTTON',
+      'description',
+      'description',
+    ]);
+    expect(drawn(NOTE, 'pinned')).toBeNull();
+    expect(within(fieldOf(NOTE, 'pinned')).queryByTestId('spec-visual-text-press')).toBeNull();
+    // The schema says none of its own: the row's presses are its fields'.
+    expect(within(rowOf(NOTE)).queryByTestId('spec-card-description')).toBeNull();
+  });
+
+  it('becomes at its press a field of many lines over the text it says, in its field’s place alone', () => {
+    const asked = renderOpen(DESCRIBED, ...SCHEMAS, NOTE);
+    fireEvent.click(pressOf(NOTE, 'id'));
+    expect(input().tagName).toBe('TEXTAREA');
+    expect(input().value).toBe('The note’s **number**');
+    expect(document.activeElement).toBe(input());
+    expect(fieldOf(NOTE, 'id').contains(input())).toBe(true);
+    // The field stands in place of its markdown and of its press; the other field's stand.
+    expect(drawn(NOTE, 'id')).toBeNull();
+    expect(presses()).toEqual([pressOf(NOTE, 'state')]);
+    expect(drawn(NOTE, 'state')?.textContent).toBe('Where it stands');
+    expect(asked.onValue).not.toHaveBeenCalled();
+  });
+
+  it('asks the tab for the lines given, by where the field writes its description, and the row stays open', () => {
+    const asked = renderOpen(DESCRIBED, ...SCHEMAS, NOTE);
+    give(NOTE, 'id', LINES);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ID, text: LINES, lines: true }]]);
+    expect(screen.queryByTestId('spec-visual-text-input')).toBeNull();
+    expect(openRows()).toEqual([NOTE]);
+    // Nothing typed is kept on the page, and the press has the focus back.
+    expect(drawn(NOTE, 'id')?.textContent).toBe('The note’s number');
+    expect(document.activeElement).toBe(pressOf(NOTE, 'id'));
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    expect(asked.onMember).not.toHaveBeenCalled();
+  });
+
+  it('reads the text the tab then says in the same open row, its lines as markdown, the focus still on its press', () => {
+    renderOpen(DESCRIBED, ...SCHEMAS, NOTE);
+    give(NOTE, 'id', LINES);
+    const written = DESCRIBED.replace(
+      ID_SAYS,
+      '          description: |-\n            The number.\n\n            - unique\n',
+    );
+    expect(written).not.toBe(DESCRIBED);
+    act(() => sayOutline(written));
+    expect(openRows()).toEqual([NOTE]);
+    expect(drawn(NOTE, 'id')?.querySelector('li')?.textContent).toBe('unique');
+    expect(document.activeElement).toBe(pressOf(NOTE, 'id'));
+  });
+
+  it('takes a step of the text’s history from its press', () => {
+    const asked = renderOpen(DESCRIBED, ...SCHEMAS, NOTE);
+    give(NOTE, 'id', LINES);
+    expect(fireEvent.keyDown(pressOf(NOTE, 'id'), { key: 'z', ...mod })).toBe(false);
+    expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+  });
+
+  it('draws a picture it names as a link, and is typed over as the document wrote it', () => {
+    const PICTURE = '![the logo](https://openheaders.io/logo.png)';
+    renderOpen(DESCRIBED.replace('The note’s **number**', `'${PICTURE}'`), ...SCHEMAS, NOTE);
+    expect(fieldOf(NOTE, 'id').querySelector('img')).toBeNull();
+    const link = drawn(NOTE, 'id')?.querySelector('a');
+    expect([link?.textContent, link?.getAttribute('href')]).toEqual(['the logo', 'https://openheaders.io/logo.png']);
+    fireEvent.click(pressOf(NOTE, 'id'));
+    expect(input().value).toBe(PICTURE);
+  });
+
+  it('is drawn the same way for a channel’s own message, and with no press in the row of an operation that lists it', () => {
+    const text = NOTE_SCHEMAS.replace(
+      '              maxLength: 120\n',
+      '              maxLength: 120\n              description: The *title*\n',
+    );
+    expect(text).not.toBe(NOTE_SCHEMAS);
+    const asked = renderOpen(text, 'channels', 'channel:notes');
+    give('channel:notes', 'title', 'A title');
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    expect(asked.onValue.mock.calls).toEqual([[{ path: [...title, 'description'], text: 'A title', lines: true }]]);
+    expect(openRows()).toEqual(['channel:notes']);
+    sayCaret('operations', 'asyncOperation:sendNote');
+    expect(drawn('asyncOperation:sendNote', 'title')?.querySelector('em')?.textContent).toBe('title');
+    expect(presses()).toEqual([]);
+  });
+
+  it('is no press where the page can write no text: flow style, no string, a schema that stands for another, JSON', () => {
+    const text = DESCRIBED.replace(
+      '        loose: { type: string, maxLength: 5 }\n',
+      '        loose: { type: string, maxLength: 5, description: Flowed }\n',
+    ).replace("          type: [string, 'null']\n", "          type: [string, 'null']\n          description: 5\n");
+    renderOpen(text, ...SCHEMAS, NOTE);
+    expect(drawn(NOTE, 'loose')?.textContent).toBe('Flowed');
+    expect(drawn(NOTE, 'many')?.textContent).toBe('5');
+    expect(presses()).toEqual([pressOf(NOTE, 'id'), pressOf(NOTE, 'state')]);
+    // The fields a part of a composition names are that schema's to change.
+    sayCaret(...SCHEMAS, 'schema:Both');
+    expect(drawn('schema:Both', 'id')?.querySelector('strong')?.textContent).toBe('number');
+    expect(presses()).toEqual([]);
+    cleanup();
+    sayOutline(DESCRIBED, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(drawn(NOTE, 'id')?.querySelector('strong')?.textContent).toBe('number');
+    expect(presses()).toEqual([]);
+  });
+
+  it('reads as markdown for an entry written inside another part too, with no press: a server’s variable', () => {
+    const text = NOTE_TOPICS.replace(
+      "        $ref: '#/components/serverVariables/region'\n",
+      '        description: Where the **broker** runs\n        default: eu\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    renderOpen(text, 'servers', 'server:production');
+    expect(drawn('server:production', 'region')?.querySelector('strong')?.textContent).toBe('broker');
+    // The row's one press is the server's own description's.
+    const row = within(rowOf('server:production'));
+    expect(row.queryAllByTestId('spec-visual-text-press')).toEqual([
+      within(row.getByTestId('spec-card-description')).getByTestId('spec-visual-text-press'),
+    ]);
   });
 });
 

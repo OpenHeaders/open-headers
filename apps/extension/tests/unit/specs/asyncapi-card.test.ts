@@ -4,8 +4,8 @@
  * what refers to it, and what the card has no reading of as the file
  * wrote it; where a schema the part writes itself writes its plain
  * values — a field's type, a fact that is one value, the schema's own —
- * and where it lists the fields it requires. A 2.x text keeps the card
- * the outline gives.
+ * where it lists the fields it requires, and where a field of it writes
+ * its description. A 2.x text keeps the card the outline gives.
  */
 
 import {
@@ -1361,6 +1361,191 @@ describe('where a schema lists the fields it requires', () => {
     expect(listedAt(labelled(cardOf(text, 'message:Held'), 'headerParameters'))).toEqual({
       a: ['components', 'messages', 'Held', 'headers', 'required'],
     });
+  });
+});
+
+describe('where a field of a schema writes its description', () => {
+  /** What each field of a section says as its description, and where the text writes it, by the field's name. */
+  const describedAt = (section: SpecCardSection) =>
+    Object.fromEntries(fieldsOf(section).map((field) => [field.name, [field.description, field.descriptionAt]]));
+
+  /** A text whose reusable schemas are written as given, two spaces in from their names. */
+  const holding = (...lines: string[]) =>
+    ['asyncapi: 3.0.0', 'info:', '  title: Texts', '  version: 1.0.0', 'components:', '  schemas:', ...lines, ''].join(
+      '\n',
+    );
+  const HELD = ['components', 'schemas', 'Held'];
+  const at = (name: string) => [...HELD, 'properties', name, 'description'];
+  /** The properties of one reusable schema, written as given. */
+  const held = (...lines: string[]) =>
+    describedAt(named(cardOf(holding('    Held:', '      properties:', ...lines), 'schema:Held'), 'properties'));
+
+  it('is said by a property its part writes, however the text writes it: on its key’s line, quoted, as a block', () => {
+    expect(
+      held(
+        '        a:',
+        '          type: string',
+        '          description: The **id**',
+        '        b:',
+        "          description: 'Quoted: text'",
+        '        c:',
+        '          description: |',
+        '            One',
+        '',
+        '            - two',
+        '        d:',
+        '          description: >-',
+        '            Folded',
+        '            text',
+      ),
+    ).toEqual({
+      a: ['The **id**', at('a')],
+      b: ['Quoted: text', at('b')],
+      c: ['One\n\n- two\n', at('c')],
+      d: ['Folded text', at('d')],
+    });
+  });
+
+  it('is none for a field that says none, one that is no string or space alone, and one written in flow style', () => {
+    expect(
+      held(
+        '        a:',
+        '          type: string',
+        '        b:',
+        '          description: 5',
+        '        c:',
+        "          description: '  '",
+        '        d: { type: string, description: Flowed }',
+      ),
+    ).toEqual({
+      a: [undefined, undefined],
+      b: ['5', undefined],
+      c: ['  ', undefined],
+      d: ['Flowed', undefined],
+    });
+  });
+
+  it('is the property’s own beside a reference, the one field’s an array’s items are, and one under a place in a composition', () => {
+    const text = holding(
+      '    Held:',
+      '      properties:',
+      '        other:',
+      "          $ref: '#/components/schemas/List'",
+      '          description: Named',
+      '    List:',
+      '      type: array',
+      '      items:',
+      '        type: string',
+      '        description: Each one',
+      '    Made:',
+      '      allOf:',
+      "        - $ref: '#/components/schemas/Held'",
+      '        - properties:',
+      '            extra:',
+      '              description: Its own',
+    );
+    expect(describedAt(named(cardOf(text, 'schema:Held'), 'properties'))).toEqual({ other: ['Named', at('other')] });
+    expect(describedAt(cardOf(text, 'schema:List').sections[0])).toEqual({
+      items: ['Each one', ['components', 'schemas', 'List', 'items', 'description']],
+    });
+    // The fields a part of a composition names are that schema's to change.
+    expect(describedAt(named(cardOf(text, 'schema:Made'), 'properties'))).toEqual({
+      other: ['Named', undefined],
+      extra: ['Its own', ['components', 'schemas', 'Made', 'allOf', '1', 'properties', 'extra', 'description']],
+    });
+  });
+
+  it('is none for a schema read through a reference', () => {
+    const through = holding(
+      '    Held:',
+      "      $ref: '#/components/schemas/Other'",
+      '    Other:',
+      '      properties:',
+      '        a:',
+      '          description: Another’s',
+    );
+    expect(describedAt(named(cardOf(through, 'schema:Held'), 'properties'))).toEqual({ a: ['Another’s', undefined] });
+    expect(describedAt(named(cardOf(through, 'schema:Other'), 'properties'))).toEqual({
+      a: ['Another’s', ['components', 'schemas', 'Other', 'properties', 'a', 'description']],
+    });
+  });
+
+  it('is said for a schema a message writes in place, and none in the card of a part that only names the message', () => {
+    const text = NOTE_SCHEMAS.replace(
+      '              maxLength: 120\n',
+      '              maxLength: 120\n              description: The title\n',
+    ).replace(
+      '            id:\n              type: integer\n',
+      '            id:\n              type: integer\n              description: The id\n',
+    );
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title', 'description'];
+    const id = ['components', 'messages', 'Wrapped', 'payload', 'schema', 'properties', 'id', 'description'];
+    expect(describedAt(named(cardOf(text, 'channel:notes'), 'created'))).toEqual({ title: ['The title', title] });
+    // Under the keyword a schema format wraps the schema by.
+    expect(describedAt(labelled(cardOf(text, 'message:Wrapped'), 'payload'))).toEqual({ id: ['The id', id] });
+    // The message is its channel's to change, and a reusable message's payload that message's.
+    expect(describedAt(named(cardOf(text, 'asyncOperation:sendNote'), 'created'))).toEqual({
+      title: ['The title', undefined],
+    });
+    expect(describedAt(named(cardOf(text, 'asyncOperation:receiveNote'), 'created'))).toEqual({
+      title: ['The title', undefined],
+    });
+    expect(describedAt(named(cardOf(text, 'channel:notes'), 'wrapped'))).toEqual({ id: ['The id', undefined] });
+  });
+
+  it('is said for the headers a message writes in place, and in a schema of any language: a text is a text', () => {
+    const message = (keyword: string, ...wrap: string[]) =>
+      [
+        'asyncapi: 3.0.0',
+        'info:',
+        '  title: Texts',
+        '  version: 1.0.0',
+        'components:',
+        '  messages:',
+        '    Held:',
+        `      ${keyword}:`,
+        ...wrap,
+        '          type: object',
+        '          properties:',
+        '            a:',
+        '              description: Said',
+        '',
+      ].join('\n');
+    const place = (label: 'payload' | 'headerParameters', text: string) =>
+      describedAt(labelled(cardOf(text, 'message:Held'), label)).a?.[1];
+    const under = (keyword: string, ...more: string[]) => [
+      'components',
+      'messages',
+      'Held',
+      keyword,
+      ...more,
+      'properties',
+      'a',
+      'description',
+    ];
+    const wrapped = (format: string) => [`        schemaFormat: ${format}`, '        schema:'];
+    expect(place('headerParameters', message('headers', ...wrapped('application/schema+json')))).toEqual(
+      under('headers', 'schema'),
+    );
+    expect(place('payload', message('payload', ...wrapped('application/vnd.oai.openapi;version=3.0.0')))).toEqual(
+      under('payload', 'schema'),
+    );
+  });
+
+  it('is none for an entry written inside another part: a server’s variable, a reply’s address', () => {
+    const text = NOTE_TOPICS.replace(
+      "        $ref: '#/components/serverVariables/region'\n",
+      '        description: Where the broker runs\n        default: eu\n',
+    ).replace(
+      '        location: $message.header#/replyTo\n',
+      '        location: $message.header#/replyTo\n        description: Where the answer goes\n',
+    );
+    const [region] = fieldsOf(labelled(cardOf(text, 'server:production'), 'variables'));
+    expect([region.description, region.descriptionAt]).toEqual(['Where the broker runs', undefined]);
+    const address = fieldsOf(labelled(cardOf(text, 'asyncOperation:sendCreateNote'), 'reply')).find(
+      (field) => field.name === 'address',
+    );
+    expect([address?.description, address?.descriptionAt]).toEqual(['Where the answer goes', undefined]);
   });
 });
 

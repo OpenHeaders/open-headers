@@ -29,8 +29,8 @@
  * makes it a field where the text takes an edit from the page, and as
  * text, the card's view's own way, where it takes none. A list of
  * names the card lists is drawn as the page says too (`drawList`), and
- * so are the part's description (`drawText`) and a mark a field of its
- * has or lacks (`drawMark`).
+ * so are the part's description and a field's own (`drawText`) and a
+ * mark a field of its has or lacks (`drawMark`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -122,7 +122,7 @@ interface SpecVisualRowProps {
   drawValue: DrawValue | undefined;
   /** How a list of names of the part is drawn; undefined where the text takes no edit from the page. */
   drawList: DrawList | undefined;
-  /** How the part's description is drawn; undefined where the text takes no edit from the page. */
+  /** How a description is drawn, the part's or a field's; undefined where the text takes no edit from the page. */
   drawText: DrawText | undefined;
   /** How a mark a field of the part has or lacks is drawn; undefined where the text takes no edit from the page. */
   drawMark: DrawMark | undefined;

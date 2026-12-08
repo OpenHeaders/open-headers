@@ -1,7 +1,8 @@
 /**
  * SpecVisualText — a description on a spec's page: a part's, in its
- * open row, or the document's own, in the head. It reads as the card
- * draws it, as markdown. A description holds links of its own, so it is
+ * open row, that of a field the part writes, under the field's line, or
+ * the document's own, in the head. It reads as the card draws it, as
+ * markdown. A description holds links of its own, so it is
  * no press itself: a press of its own stands beside it, named by the
  * keyword the document writes it under, and makes it a field of many
  * lines over the text it says — markdown, typed as the text it is.

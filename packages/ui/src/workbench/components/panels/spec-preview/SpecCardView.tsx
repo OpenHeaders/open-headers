@@ -3,8 +3,9 @@
  * it: a quiet line saying where the part is, its name with its marks,
  * the URL a call goes to, the description as markdown, then what the
  * document says of it under ruled headings — fields, and the parts it
- * names. A name that is a part of the same text is a link: it moves the
- * caret of the spec's tab there.
+ * names. A field's own description reads as markdown too, under its
+ * line and in its row's letters. A name that is a part of the same text
+ * is a link: it moves the caret of the spec's tab there.
  *
  * It words what the card leaves to the view: a fixed heading takes the
  * request editor's own word for that part of a request, a group's name
@@ -18,7 +19,8 @@
  * beside its type — as a spec's page does for an open row
  * and for its head, how a list is (`DrawList`) — of names, in place of
  * the names the card lists, or of plain values, in place of the fact
- * that reads them — how a description is (`DrawText`), and how
+ * that reads them — how a description is (`DrawText`), a part's and a
+ * field's own, and how
  * a mark a field has or lacks is (`DrawMark`); the window says none,
  * and a value reads as text, a part's name as the link it is, a list as
  * its names or its values, a description as its markdown, a mark as its
@@ -99,9 +101,9 @@ export type DrawValue = (at: readonly string[], text: string, lead?: React.React
 export type DrawList = (at: readonly string[]) => React.ReactNode;
 
 /**
- * How a host draws a description the text takes anew: the description
- * by where it is written, what it says, and its markdown as the card
- * draws it.
+ * How a host draws a description the text takes anew — a part's, or a
+ * field's own: the description by where it is written, what it says,
+ * and its markdown as the card draws it.
  */
 export type DrawText = (at: readonly string[], text: string, drawn: React.ReactNode) => React.ReactNode;
 
@@ -202,6 +204,18 @@ export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> =
   );
 };
 
+/**
+ * A description as its markdown; a picture it names is a link to it. A
+ * field's is set in the letters of its row.
+ */
+function markdownOf(description: string, ofField = false): React.ReactNode {
+  return (
+    <MarkdownView className={ofField ? 'oh-markdown-inherit' : undefined}>
+      {demoteImagesToLinks(description)}
+    </MarkdownView>
+  );
+}
+
 /** A field as its section draws it: with the host's ticks, where it says a list's place and the host ticks it. */
 interface DrawnField {
   field: SpecCardField;
@@ -223,11 +237,14 @@ const FieldRow: React.FC<{
   onReveal: Reveal;
   drawValue?: DrawValue;
   drawList?: DrawList;
+  drawText?: DrawText;
   drawMark?: DrawMark;
-}> = ({ field, ticks, onReveal, drawValue, drawList, drawMark }) => {
+}> = ({ field, ticks, onReveal, drawValue, drawList, drawText, drawMark }) => {
   const { token } = theme.useToken();
   const t = useT();
   const required = t('workbench.editors.spec.preview.required');
+  const { description, descriptionAt } = field;
+  const drawn = description !== undefined ? markdownOf(description, true) : null;
   return (
     <div
       style={{ padding: '5px 0', borderBottom: `1px solid ${token.colorSplit}` }}
@@ -263,11 +280,12 @@ const FieldRow: React.FC<{
           ? drawMark(field.requiredAt, field.name, field.required, required)
           : field.required && <span style={{ color: token.colorError, fontSize: 11 }}>{required}</span>}
       </div>
-      {field.description !== undefined && (
+      {description !== undefined && (
         <div
-          style={{ color: token.colorTextSecondary, marginTop: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+          style={{ color: token.colorTextSecondary, marginTop: 1, overflowWrap: 'anywhere' }}
+          data-testid="spec-card-field-description"
         >
-          {field.description}
+          {descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn}
         </div>
       )}
     </div>
@@ -310,8 +328,9 @@ const Section: React.FC<{
   onReveal: Reveal;
   drawValue?: DrawValue;
   drawList?: DrawList;
+  drawText?: DrawText;
   drawMark?: DrawMark;
-}> = ({ section, onReveal, drawValue, drawList, drawMark }) => {
+}> = ({ section, onReveal, drawValue, drawList, drawText, drawMark }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
@@ -387,6 +406,7 @@ const Section: React.FC<{
           onReveal={onReveal}
           drawValue={drawValue}
           drawList={drawList}
+          drawText={drawText}
           drawMark={drawMark}
         />
       ))}
@@ -427,7 +447,8 @@ const Section: React.FC<{
  * What a card says under its name: the description as markdown, its
  * sections, and the line for a reference to another file. A spec's page
  * draws an open row's body with it, and says there how a plain value, a
- * list of names, the description and a field's mark are drawn.
+ * list of names, a description — the part's, a field's — and a field's
+ * mark are drawn.
  */
 export const SpecCardSections: React.FC<{
   card: SpecCard;
@@ -440,7 +461,7 @@ export const SpecCardSections: React.FC<{
   const { token } = theme.useToken();
   const t = useT();
   const { description, descriptionAt } = card;
-  const drawn = description !== undefined ? <MarkdownView>{demoteImagesToLinks(description)}</MarkdownView> : null;
+  const drawn = description !== undefined ? markdownOf(description) : null;
   return (
     <>
       {description !== undefined && (
@@ -456,6 +477,7 @@ export const SpecCardSections: React.FC<{
           onReveal={onReveal}
           drawValue={drawValue}
           drawList={drawList}
+          drawText={drawText}
           drawMark={drawMark}
         />
       ))}

@@ -144,6 +144,14 @@
  *       the last value takes the list's key; a channel's own message is
  *       drawn the same way in the channel's row; Spec Preview reads the
  *       values as text.
+ *   T26 Visual reads a field's own description as markdown under its
+ *       line, in the row's letters, with the press a part's description
+ *       has: the lines typed are written as a block under the field's
+ *       key and a folded block stays folded for one line; the page's
+ *       undo and redo keys step it from the press; a picture is drawn
+ *       as a link; a channel's own message is drawn the same way in the
+ *       channel's row, with no press where a part only names it; Spec
+ *       Preview draws the markdown with no press.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -3346,4 +3354,207 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   await expect(preview.getByTestId('spec-visual-member')).toHaveCount(0);
   await expect(preview.getByTestId('spec-visual-member-add')).toHaveCount(0);
   await expect(visual.getByTestId('spec-visual-member')).toHaveCount(4);
+});
+
+// ── T26: a field's own description, read as markdown and typed on the Visual face ──
+
+test('T26 — Visual reads a field’s own description as markdown under its line: in the row’s letters, with a press beside it, and a press on the markdown opens nothing; the press makes it a field of many lines over the text it says, and Enter with the command key writes the lines as a block under the field’s key, the row open and the focus back on the press; the page’s undo and redo keys step it from the press; a folded block reads as one line and stays folded for one line; a picture is drawn as a link; a channel’s own message is drawn the same way in the channel’s row, with no press in the row of an operation on it; Spec Preview draws the markdown with no press', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Texts');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  /** "Show in code" of the open row: a press on an open row's own line would fold it. */
+  const showCode = async (outlineKey: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  /** The whole text, as the Code face's own Copy hands it to the platform. */
+  const textNow = async () => {
+    await page.getByTestId('spec-copy').filter({ visible: true }).click();
+    return copiedText();
+  };
+  /**
+   * Lines written under the line `down` lines below the caret. The editor starts each new line at the margin
+   * of the line above it, so a line is given with the spaces it adds to that margin alone.
+   */
+  const writeUnder = async (down: number, written: string) => {
+    for (let line = 0; line < down; line++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(written);
+    await page.keyboard.press('Escape');
+  };
+  const fieldOf = (outlineKey: string, name: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  const saidOf = (outlineKey: string, name: string) =>
+    fieldOf(outlineKey, name).getByTestId('spec-card-field-description');
+  const markdownOf = (outlineKey: string, name: string) => saidOf(outlineKey, name).locator('.oh-markdown');
+  const pressOf = (outlineKey: string, name: string) =>
+    fieldOf(outlineKey, name).getByRole('button', { name: 'description', exact: true });
+  const field = visual.getByTestId('spec-visual-text-input');
+  const EVENT = 'schema:NoteEvent';
+  const PRESENCE = 'channel:presence';
+  const SEND_PING = 'asyncOperation:sendPing';
+  const ORDER = 'The **order** of the change';
+
+  // No field of the schema says a description yet: its row draws none, and no press.
+  await showPage();
+  await open(EVENT);
+  const event = visualRow(EVENT);
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequired');
+  await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(0);
+
+  // Two descriptions typed into the text: one on its key's line, under the schema's last field — "Show in
+  // code" puts the caret on the schema's line, and that field's type is written twelve lines under it —
+  // then a folded block over two lines, under the first field's values, eight lines under it.
+  await showCode(EVENT);
+  await writeUnder(12, `\ndescription: ${ORDER}`);
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await showCode(EVENT);
+  await writeUnder(8, '\ndescription: >-\n  One of the\nthree kinds');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  const typedInto = await textNow();
+  expect(typedInto).toContain(
+    '          enum: [created, updated, deleted]\n          description: >-\n            One of the\n            three kinds\n        note:\n',
+  );
+  expect(typedInto).toContain(`          type: integer\n          description: ${ORDER}\n    Note:\n`);
+
+  // The row reads each under its field's line as markdown, a press of its own beside it; the folded lines
+  // read as the one line they say.
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequiredThe order of the change');
+  await expect(markdownOf(EVENT, 'sequence').locator('strong')).toHaveText('order');
+  await expect(markdownOf(EVENT, 'change')).toHaveText('One of the three kinds');
+  await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(2);
+  await expect(fieldOf(EVENT, 'note').getByTestId('spec-card-field-description')).toHaveCount(0);
+  // It stands in the letters of its row, not in the markdown's own: the size and the colour of the line it is
+  // on. Its line breaks are the markdown's to read, never kept as written.
+  const letters = await markdownOf(EVENT, 'sequence').evaluate((drawn) => {
+    const on = drawn.parentElement;
+    if (on === null) throw new Error('the markdown stands in nothing');
+    const [own, around] = [getComputedStyle(drawn), getComputedStyle(on)];
+    return {
+      size: own.fontSize,
+      sizeAround: around.fontSize,
+      color: own.color,
+      colorAround: around.color,
+      space: own.whiteSpace,
+    };
+  });
+  expect(letters.size).toBe('12px');
+  expect(letters.size).toBe(letters.sizeAround);
+  expect(letters.color).toBe(letters.colorAround);
+  expect(letters.space).toBe('normal');
+  // The markdown is no press: it may hold links of its own.
+  await markdownOf(EVENT, 'sequence').click();
+  await expect(field).toHaveCount(0);
+
+  // The press makes it a field over the text it says, the caret at its end: what is typed adds to it, and
+  // Enter makes a line.
+  await pressOf(EVENT, 'sequence').click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(ORDER);
+  await expect(fieldOf(EVENT, 'sequence').getByTestId('spec-visual-text-input')).toHaveCount(1);
+  await page.keyboard.type('.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- starts at 1');
+  await expect(field).toHaveValue(`${ORDER}.\n\n- starts at 1`);
+
+  // Enter with the command key writes the lines: the field's line reads them as markdown, the row stays
+  // open and the press has the focus.
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(markdownOf(EVENT, 'sequence').locator('li')).toHaveText(['starts at 1']);
+  await expect(markdownOf(EVENT, 'sequence').locator('strong')).toHaveText('order');
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(pressOf(EVENT, 'sequence')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key, from the press, takes the lines back; redo writes them again.
+  await page.keyboard.press(undo);
+  await expect(markdownOf(EVENT, 'sequence').locator('li')).toHaveCount(0);
+  await expect(markdownOf(EVENT, 'sequence')).toHaveText('The order of the change');
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(redo);
+  await expect(markdownOf(EVENT, 'sequence').locator('li')).toHaveText(['starts at 1']);
+
+  // The text holds them as a block under the field's key, each line in from it, and no other line changed.
+  await showCode(EVENT);
+  expect(await textNow()).toContain(
+    `        sequence:\n          type: integer\n          description: |-\n            ${ORDER}.\n\n            - starts at 1\n    Note:\n`,
+  );
+
+  // A folded block given one line stays folded, its lines the one line typed; a picture it names is a link.
+  await showPage();
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await pressOf(EVENT, 'change').click();
+  await expect(field).toHaveValue('One of the three kinds');
+  await page.keyboard.type(', see ![the kinds](https://openheaders.io/kinds.png)');
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(markdownOf(EVENT, 'change')).toHaveText('One of the three kinds, see the kinds');
+  await expect(markdownOf(EVENT, 'change').locator('a')).toHaveAttribute('href', 'https://openheaders.io/kinds.png');
+  await expect(saidOf(EVENT, 'change').locator('img')).toHaveCount(0);
+  await expect(pressOf(EVENT, 'change')).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showCode(EVENT);
+  expect(await textNow()).toContain(
+    '          enum: [created, updated, deleted]\n          description: >-\n            One of the three kinds, see ![the kinds](https://openheaders.io/kinds.png)\n        note:\n',
+  );
+
+  // A channel's own message: a description typed into the text nine lines under the channel's line reads as
+  // markdown with its press in the channel's row, and is written from there.
+  await showPage();
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  await writeUnder(9, '\ndescription: Always `ping`');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  await showPage();
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await expect(markdownOf(PRESENCE, 'op').locator('code')).toHaveText('ping');
+  await pressOf(PRESENCE, 'op').click();
+  await expect(field).toHaveValue('Always `ping`');
+  await page.keyboard.type(', never pong');
+  await page.keyboard.press(`${mod}+Enter`);
+  await expect(field).toHaveCount(0);
+  await expect(markdownOf(PRESENCE, 'op')).toHaveText('Always ping, never pong');
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await expect(pressOf(PRESENCE, 'op')).toBeFocused();
+  // The row of an operation on that channel reads the same markdown, and its one press is the operation's own.
+  await open(SEND_PING);
+  await expect(markdownOf(SEND_PING, 'op').locator('code')).toHaveText('ping');
+  await expect(fieldOf(SEND_PING, 'op').getByTestId('spec-visual-text-press')).toHaveCount(0);
+  await expect(visualRow(SEND_PING).getByTestId('spec-visual-text-press')).toHaveCount(1);
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  expect(await textNow()).toContain(
+    '              const: ping\n              description: Always `ping`, never pong\n\noperations:\n',
+  );
+
+  // Spec Preview reads the schema's fields with their markdown, in the same letters and with no press.
+  await showPage();
+  await open(EVENT);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('NoteEvent');
+  const previewed = preview
+    .locator('[data-testid="spec-card-field"][data-field="sequence"]')
+    .getByTestId('spec-card-field-description');
+  await expect(previewed.locator('li')).toHaveText(['starts at 1']);
+  await expect(previewed.locator('strong')).toHaveText('order');
+  expect(await previewed.locator('.oh-markdown').evaluate((drawn) => getComputedStyle(drawn).fontSize)).toBe('12px');
+  await expect(preview.getByTestId('spec-visual-text-press')).toHaveCount(0);
+  await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(2);
 });

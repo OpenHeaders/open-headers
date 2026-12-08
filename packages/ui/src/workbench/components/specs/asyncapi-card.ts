@@ -34,7 +34,8 @@
  * A schema the card's part writes itself — a reusable schema, the
  * payload and the headers a message writes in place, those of a
  * channel's own message — says where its plain values are written
- * (`schema-fields`): a field's type and what it says beside it, the
+ * (`schema-fields`): a field's type and what it says beside it, its
+ * description where the text writes it as a text, the
  * list that names the fields it requires and the list of the values it
  * allows, where the schema is of the format's own dialect and the text
  * takes a name or a value there. What a
@@ -151,6 +152,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
       writesAt: (at) => reading.plainKindAt(at) !== null,
       requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
       allowsAt: (at) => asyncApiSchemaAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,
+      describesAt: (at) => reading.takesTextAt(at),
     },
   };
 }
