@@ -366,14 +366,14 @@ export const panel = {
   'panel.status.theme.auto': 'Auto',
 
   // ── Inspect window strip (the tab the window is on, and following) ──
-  'panel.heldWindow.follow': "Suivre l'onglet au premier plan",
+  'panel.heldWindow.follow': "Suivre l'onglet actif",
   'panel.heldWindow.stillOn': 'Toujours sur',
-  'panel.heldWindow.frontNotInspectable': "L'onglet au premier plan ne peut pas être inspecté.",
+  'panel.heldWindow.frontNotInspectable': "L'onglet actif ne peut pas être inspecté.",
   'panel.heldWindow.unsavedEdit': 'Une modification non enregistrée garde la fenêtre sur cet onglet.',
-  'panel.heldWindow.debugOn': 'Le mode débogage est activé : chaque onglet au premier plan est débogué.',
+  'panel.heldWindow.debugOn': 'Le mode débogage est activé : chaque onglet suivi est débogué.',
   'panel.heldWindow.noTab': 'Aucun onglet à inspecter',
   'panel.heldWindow.waiting': "En attente d'un onglet",
-  'panel.heldWindow.waitingHint': "Amenez une page web au premier plan pour l'inspecter.",
+  'panel.heldWindow.waitingHint': "Passez à une page web pour l'inspecter.",
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

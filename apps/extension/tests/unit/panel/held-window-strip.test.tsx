@@ -1,8 +1,8 @@
 /**
  * HeldWindowStrip — in the Inspect window, the line under the toolbar that
- * names the tab the window is on, holds its Follow switch and says one
- * sentence about following at a time; nothing on a page the host does not
- * hold, and nothing on a host with no such window.
+ * holds the Follow switch first, names the tab the window is on and says
+ * one sentence about following at a time; nothing on a page the host does
+ * not hold, and nothing on a host with no such window.
  */
 
 import '@openheaders/ui/workbench/settings/schema/inspection';
@@ -24,10 +24,10 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const FOLLOW = 'Follow the tab in front';
+const FOLLOW = 'Follow the focused tab';
 const STILL_ON = 'Still on';
-const STAYS = 'The tab in front can’t be inspected.';
-const DEBUGGED = 'Debug mode is on: each tab in front is debugged.';
+const STAYS = 'The focused tab can’t be inspected.';
+const DEBUGGED = 'Debug mode is on: each tab it follows is debugged.';
 const UNSAVED = 'An unsaved edit keeps the window on this tab.';
 const NO_TAB = 'No tab to inspect';
 const HELD_TAB = 7;
@@ -231,6 +231,52 @@ describe('HeldWindowStrip', () => {
   });
 });
 
+describe('where the Follow switch stands, and its dot', () => {
+  const dotTone = (): string | undefined =>
+    screen.getByTestId('held-window-strip').querySelector<HTMLElement>('.dt-held-strip-dot')?.dataset.tone;
+
+  it('stands first on the line, then a divider, then the tab’s name', () => {
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+
+    const parts = [...screen.getByTestId('held-window-strip').children];
+    expect(parts.map((part) => part.className)).toEqual([
+      'dt-held-strip-follow',
+      'dt-held-strip-divider',
+      'dt-held-strip-tab',
+    ]);
+    expect(parts[0].textContent).toBe(FOLLOW);
+    expect(parts[0].querySelector('[role="switch"]')).not.toBeNull();
+  });
+
+  it('stands first before the words of a window that holds no tab too', () => {
+    holdPage({ tab: null, follow: true, stays: null });
+    render(<HeldWindowStrip />);
+
+    const parts = [...screen.getByTestId('held-window-strip').children];
+    expect(parts.map((part) => part.className)).toEqual([
+      'dt-held-strip-follow',
+      'dt-held-strip-divider',
+      'dt-held-strip-none',
+    ]);
+  });
+
+  it('its dot says off, following, and staying for a reason', () => {
+    const host = holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    expect(dotTone()).toBe('off');
+
+    host.say(FOLLOWING);
+    expect(dotTone()).toBe('on');
+
+    host.say({ ...FOLLOWING, stays: 'cannot-show' });
+    expect(dotTone()).toBe('stays');
+
+    host.say({ ...ON_DASHBOARD, stays: 'unsaved-edit' });
+    expect(dotTone()).toBe('stays');
+  });
+});
+
 describe('a window that holds no tab', () => {
   it('says so in the name’s place, and keeps the switch', () => {
     holdPage({ tab: null, follow: true, stays: null });
@@ -241,7 +287,7 @@ describe('a window that holds no tab', () => {
     expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('says nothing of the tab in front, and nothing of Debug mode', async () => {
+  it('says nothing of the focused tab, and nothing of Debug mode', async () => {
     set('inspection.cdpEnabled', true);
     holdPage({ tab: null, follow: true, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
@@ -262,7 +308,7 @@ describe('a window that holds no tab', () => {
   });
 });
 
-describe('a tab in front the window cannot show', () => {
+describe('a focused tab the window cannot show', () => {
   it('says the window is still on its tab, and why', () => {
     holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
@@ -314,7 +360,7 @@ describe('an unsaved edit that keeps the window on its tab', () => {
 });
 
 describe('following with Debug mode on', () => {
-  it('says each tab in front is debugged', async () => {
+  it('says each tab it follows is debugged', async () => {
     set('inspection.cdpEnabled', true);
     holdPage(FOLLOWING);
     render(<HeldWindowStrip />);
@@ -373,7 +419,7 @@ describe('following with Debug mode on', () => {
     expect(screen.getByTestId('held-window-debugged')).toBeTruthy();
   });
 
-  it('gives its place to the sentence about a tab in front the window cannot show', async () => {
+  it('gives its place to the sentence about a focused tab the window cannot show', async () => {
     set('inspection.cdpEnabled', true);
     const host = holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);

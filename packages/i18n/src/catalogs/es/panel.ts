@@ -384,14 +384,14 @@ export const panel = {
   'panel.status.theme.auto': 'Auto',
 
   // ── Inspect window strip (the tab the window is on, and following) ──
-  'panel.heldWindow.follow': 'Seguir la pestaña en primer plano',
+  'panel.heldWindow.follow': 'Seguir la pestaña con el foco',
   'panel.heldWindow.stillOn': 'Sigue en',
-  'panel.heldWindow.frontNotInspectable': 'La pestaña en primer plano no se puede inspeccionar.',
+  'panel.heldWindow.frontNotInspectable': 'La pestaña con el foco no se puede inspeccionar.',
   'panel.heldWindow.unsavedEdit': 'Un cambio sin guardar mantiene la ventana en esta pestaña.',
-  'panel.heldWindow.debugOn': 'El modo de depuración está activado: se depura cada pestaña en primer plano.',
+  'panel.heldWindow.debugOn': 'El modo de depuración está activado: se depura cada pestaña que sigue.',
   'panel.heldWindow.noTab': 'Ninguna pestaña que inspeccionar',
   'panel.heldWindow.waiting': 'Esperando una pestaña',
-  'panel.heldWindow.waitingHint': 'Trae una página web al primer plano para inspeccionarla.',
+  'panel.heldWindow.waitingHint': 'Cambia a una página web para inspeccionarla.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

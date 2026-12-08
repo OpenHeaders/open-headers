@@ -387,14 +387,14 @@ export const panel = {
   'panel.status.theme.auto': 'Auto',
 
   // ── Inspect window strip (the tab the window is on, and following) ──
-  'panel.heldWindow.follow': 'Urmărire filă din față',
+  'panel.heldWindow.follow': 'Urmărire filă focalizată',
   'panel.heldWindow.stillOn': 'Încă pe',
-  'panel.heldWindow.frontNotInspectable': 'Fila din față nu poate fi inspectată.',
+  'panel.heldWindow.frontNotInspectable': 'Fila focalizată nu poate fi inspectată.',
   'panel.heldWindow.unsavedEdit': 'O modificare nesalvată ține fereastra pe această filă.',
-  'panel.heldWindow.debugOn': 'Modul Depanare este activ: fiecare filă din față este depanată.',
+  'panel.heldWindow.debugOn': 'Modul Depanare este activ: fiecare filă urmărită este depanată.',
   'panel.heldWindow.noTab': 'Nicio filă de inspectat',
   'panel.heldWindow.waiting': 'Se așteaptă o filă',
-  'panel.heldWindow.waitingHint': 'Aduceți o pagină web în față pentru a o inspecta.',
+  'panel.heldWindow.waitingHint': 'Treceți la o pagină web pentru a o inspecta.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

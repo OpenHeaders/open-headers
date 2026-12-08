@@ -1,6 +1,6 @@
 /**
  * HeldWindowStrip — one line under the toolbar of the Inspect window: the
- * tab the window is on, the switch that makes it follow the tab in front,
+ * switch that makes it follow the focused tab, the tab the window is on,
  * and every sentence about where the window is.
  *
  * Drawn only where the host holds this page as such a window
@@ -8,15 +8,18 @@
  * other host, there is no strip. The tab's name is the page's own text and is
  * shown as text; a long one is cut, its host never.
  *
- * One sentence at a time. While the window stays on its tab though another
- * is in front — a tab it cannot show, or an unsaved edit that a move would
- * drop — the strip says which. Otherwise, while it follows with Debug mode
- * on — and the user's Cancel does not keep its tab out — it says each tab in
- * front is debugged. A window that holds no tab says that in the name's
- * place.
+ * The switch stands first, so it keeps its place while the name beside it
+ * changes; a dot before its label says how following stands — off,
+ * following, or staying for a reason. It shows the host's record of the
+ * choice, not the press: a press asks, and the switch turns when the record
+ * does.
  *
- * The switch shows the host's record of the choice, not the press: a press
- * asks, and the switch turns when the record does.
+ * One sentence at a time. While the window stays on its tab though another
+ * is focused — a tab it cannot show, or an unsaved edit that a move would
+ * drop — the strip says which. Otherwise, while it follows with Debug mode
+ * on — and the user's Cancel does not keep its tab out — it says each tab
+ * it follows is debugged. A window that holds no tab says that in the
+ * name's place.
  */
 
 import { GlobalOutlined } from '@ant-design/icons';
@@ -45,9 +48,22 @@ export const HeldWindowStrip: React.FC = () => {
   const { view } = held;
   const stays = view.tab !== null ? view.stays : null;
   const debugged = view.tab !== null && view.follow && debugModeOn && !paused && stays === null;
+  const tone = stays ? 'stays' : view.follow ? 'on' : 'off';
+  const dotColor = { stays: token.colorWarning, on: token.colorSuccess, off: token.colorTextQuaternary }[tone];
   const follow = t('panel.heldWindow.follow');
   return (
     <div className="dt-held-strip" data-testid="held-window-strip">
+      <span className="dt-held-strip-follow">
+        <span className="dt-held-strip-dot" data-tone={tone} style={{ background: dotColor }} aria-hidden="true" />
+        <span>{follow}</span>
+        <Switch
+          size="small"
+          checked={view.follow}
+          onChange={(on) => void held.setFollow(on).catch(() => {})}
+          aria-label={follow}
+        />
+      </span>
+      <span className="dt-held-strip-divider" aria-hidden="true" />
       {view.tab ? (
         <span className="dt-held-strip-tab" data-testid="held-window-tab">
           {stays && <span className="dt-held-strip-still">{t('panel.heldWindow.stillOn')}</span>}
@@ -70,15 +86,6 @@ export const HeldWindowStrip: React.FC = () => {
           {t('panel.heldWindow.debugOn')}
         </span>
       )}
-      <span className="dt-held-strip-follow">
-        <span>{follow}</span>
-        <Switch
-          size="small"
-          checked={view.follow}
-          onChange={(on) => void held.setFollow(on).catch(() => {})}
-          aria-label={follow}
-        />
-      </span>
     </div>
   );
 };

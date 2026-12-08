@@ -159,6 +159,8 @@ test('the ask opens one window, held on the tab asked for', async () => {
 
   // The window says which tab it is on, in the page's own words, and offers to follow.
   const strip = windowPage.getByTestId('held-window-strip');
+  await expect(strip.locator('> *').first()).toHaveClass('dt-held-strip-follow');
+  await expect(strip.locator('> *').first()).toContainText('Follow the focused tab');
   await expect(strip.getByTestId('held-window-tab')).toContainText('Site /first');
   await expect(strip.getByTestId('held-window-tab')).toContainText(new URL(origin).host);
   await expect(strip.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
@@ -272,7 +274,7 @@ test('with following on, the window moves with the tab in front and outlives its
   expect(await hold()).toMatchObject({ tabId: front.tabId });
   await expect(windowPage.getByTestId('held-window-tab')).toContainText('Still on');
   await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /front');
-  await expect(windowPage.getByTestId('held-window-stays')).toHaveText('The tab in front can’t be inspected.');
+  await expect(windowPage.getByTestId('held-window-stays')).toHaveText('The focused tab can’t be inspected.');
 
   // Its tab closes: the window stays open, the same document, on no tab.
   await workbenchPage.evaluate((tabId) => chrome.tabs.remove(tabId), front.tabId);
@@ -374,7 +376,7 @@ test('with Debug mode on, a following window’s tab is debugged under one ask t
   });
   await expect.poll(debuggedTabs).toEqual([heldTab]);
   await expect(windowPage.getByTestId('held-window-debugged')).toHaveText(
-    'Debug mode is on: each tab in front is debugged.',
+    'Debug mode is on: each tab it follows is debugged.',
   );
 
   // Another web page comes in front: the ask moves with the window.

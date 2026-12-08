@@ -128,7 +128,7 @@ describe('the Network list’s words while the window holds no tab', () => {
     render(<HeldWindowWaiting />);
 
     const waiting = screen.getByTestId('held-window-waiting');
-    expect(waiting.textContent).toBe('Waiting for a tabBring a web page in front to inspect it.');
+    expect(waiting.textContent).toBe('Waiting for a tabSwitch to a web page to inspect it.');
     expect(waiting.querySelector('button')).toBeNull();
   });
 });

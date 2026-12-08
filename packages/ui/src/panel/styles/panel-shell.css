@@ -114,12 +114,26 @@
   color: var(--dt-text-muted);
 }
 
+/* The switch stands first: it keeps its place while the name beside it changes. */
 .dt-held-strip-follow {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  gap: 7px;
+}
+
+.dt-held-strip-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dt-held-strip-divider {
+  flex: none;
+  width: 1px;
+  height: 13px;
+  background: var(--dt-border);
 }
 
 /* Panel status bar lifts above the popovers portalled into the root, so a

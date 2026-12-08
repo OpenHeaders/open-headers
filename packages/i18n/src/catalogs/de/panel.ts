@@ -381,14 +381,14 @@ export const panel = {
   'panel.status.theme.auto': 'Auto',
 
   // ── Inspect window strip (the tab the window is on, and following) ──
-  'panel.heldWindow.follow': 'Dem Tab im Vordergrund folgen',
+  'panel.heldWindow.follow': 'Dem fokussierten Tab folgen',
   'panel.heldWindow.stillOn': 'Weiterhin auf',
-  'panel.heldWindow.frontNotInspectable': 'Der Tab im Vordergrund kann nicht untersucht werden.',
+  'panel.heldWindow.frontNotInspectable': 'Der fokussierte Tab kann nicht untersucht werden.',
   'panel.heldWindow.unsavedEdit': 'Eine ungespeicherte Änderung hält das Fenster auf diesem Tab.',
-  'panel.heldWindow.debugOn': 'Der Debug-Modus ist an: Jeder Tab im Vordergrund wird debuggt.',
+  'panel.heldWindow.debugOn': 'Der Debug-Modus ist an: Jeder Tab, dem das Fenster folgt, wird debuggt.',
   'panel.heldWindow.noTab': 'Kein Tab zum Untersuchen',
   'panel.heldWindow.waiting': 'Warten auf einen Tab',
-  'panel.heldWindow.waitingHint': 'Eine Webseite in den Vordergrund holen, um sie zu untersuchen.',
+  'panel.heldWindow.waitingHint': 'Zu einer Webseite wechseln, um sie zu untersuchen.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
