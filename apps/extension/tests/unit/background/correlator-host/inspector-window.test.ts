@@ -3,7 +3,8 @@
  * by the background: opened only on a page the browser may enter, one
  * window whose hold a press elsewhere moves to another tab — its page is
  * not loaded again — a hold that is a session of its tab and ends with
- * either tab.
+ * either tab. Following the tab in front is the window's own choice, kept
+ * with the hold and taken only from the tab that shows the window.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -101,6 +102,7 @@ function start(): InspectorWindow {
 }
 
 const heldToken = (): string => (browser.stored[KEY] as { token: string }).token;
+const heldFollow = (): boolean | undefined => (browser.stored[KEY] as { follow?: boolean } | undefined)?.follow;
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
@@ -125,7 +127,7 @@ describe('opening the window', () => {
     const token = heldToken();
     expect(onSessions).toHaveBeenCalledWith(5, [token]);
     expect(onSessionStart).toHaveBeenCalledWith(5, token, expect.any(Number));
-    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token });
+    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token, follow: false });
   });
 
   it('refuses a page the browser may not enter, and opens nothing', async () => {
@@ -189,7 +191,13 @@ describe('one window', () => {
     expect(onSessions).toHaveBeenCalledWith(5, []);
     expect(onSessions).toHaveBeenLastCalledWith(6, [second]);
     expect(onSessionStart).toHaveBeenLastCalledWith(6, second, expect.any(Number));
-    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 6, token: second });
+    expect(browser.stored[KEY]).toEqual({
+      windowId: 100,
+      windowTabId: 1100,
+      tabId: 6,
+      token: second,
+      follow: false,
+    });
   });
 
   it('a press on another tab does not load the window’s page again: the record is what its page reads', async () => {
@@ -300,10 +308,103 @@ describe('the end of the hold', () => {
   });
 });
 
+describe('following the tab in front', () => {
+  it('is off in a new window', async () => {
+    await start().open(5);
+
+    expect(heldFollow()).toBe(false);
+  });
+
+  it('is turned on by the tab that shows the window, and kept with the hold', async () => {
+    const window = start();
+    await window.open(5);
+    const token = heldToken();
+    const sessions = onSessions.mock.calls.length;
+
+    expect(await window.setFollow(1100, true)).toBe(true);
+    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token, follow: true });
+    // The choice is no new session of the tab, and no new watch.
+    expect(onSessions).toHaveBeenCalledTimes(sessions);
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('is turned off again by the same tab', async () => {
+    const window = start();
+    await window.open(5);
+    await window.setFollow(1100, true);
+
+    expect(await window.setFollow(1100, false)).toBe(true);
+    expect(heldFollow()).toBe(false);
+  });
+
+  it.each([
+    ['the inspected tab', 5],
+    ['another tab', 6],
+    ['a sender with no tab', undefined],
+  ])('is not taken from %s', async (_name, asking) => {
+    const window = start();
+    await window.open(5);
+
+    expect(await window.setFollow(asking, true)).toBe(false);
+    expect(heldFollow()).toBe(false);
+  });
+
+  it('is not taken while no window is held', async () => {
+    const window = start();
+    expect(await window.setFollow(1100, true)).toBe(false);
+    expect(browser.stored[KEY]).toBeUndefined();
+
+    await window.open(5);
+    closeTab(1100);
+    expect(await window.setFollow(1100, true)).toBe(false);
+    expect(browser.stored[KEY]).toBeUndefined();
+  });
+
+  it('stays as chosen when a press moves the window to another tab', async () => {
+    const window = start();
+    await window.open(5);
+    await window.setFollow(1100, true);
+
+    await window.open(6);
+    expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1100, tabId: 6, follow: true });
+  });
+
+  it('ends with the window: a new window starts with it off', async () => {
+    const window = start();
+    await window.open(5);
+    await window.setFollow(1100, true);
+    closeTab(1100);
+
+    await window.open(5);
+    expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1101, follow: false });
+    // The tab that showed the window that is gone is no longer the one that may ask.
+    expect(await window.setFollow(1100, true)).toBe(false);
+    expect(heldFollow()).toBe(false);
+  });
+});
+
 describe('a background that wakes', () => {
+  it('finds the choice it kept, and takes the window’s ask even before it has read the hold back', async () => {
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: true };
+
+    const window = start();
+    expect(await window.setFollow(1100, false)).toBe(true);
+    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false });
+  });
+
+  it('keeps the choice it found through a press on another tab', async () => {
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: true };
+
+    const window = start();
+    await window.open(6);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 6, follow: true });
+  });
+
   it('finds the hold it kept: the tab is a session again, with no new watch', async () => {
     browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept' };
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
 
     const window = start();
     await settled();
@@ -315,7 +416,7 @@ describe('a background that wakes', () => {
   });
 
   it('drops a kept hold whose window is gone', async () => {
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept' };
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
 
     start();
     await settled();
@@ -325,7 +426,7 @@ describe('a background that wakes', () => {
 
   it('drops a kept hold whose window shows something else', async () => {
     browser.tabs.set(1100, { id: 1100, url: `${PANEL}6` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept' };
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
 
     start();
     await settled();
@@ -335,7 +436,7 @@ describe('a background that wakes', () => {
 
   it('drops a kept hold whose tab is gone', async () => {
     browser.tabs.set(1100, { id: 1100, url: `${PANEL}77` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 77, token: 'kept' };
+    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 77, token: 'kept', follow: false };
 
     start();
     await settled();

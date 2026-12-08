@@ -120,6 +120,11 @@ interface LifecyclePipelineHandles {
    * this tab". The window's hold on the tab is the background's.
    */
   openInspectorWindow: (tabId: number) => Promise<InspectorWindowOpenResult>;
+  /**
+   * Turn the Inspect window's following of the tab in front on or off —
+   * taken only from the tab that shows the window.
+   */
+  setInspectorWindowFollow: (askingTabId: number | undefined, follow: boolean) => Promise<boolean>;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -613,5 +618,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     unpinCdpTab: (tabId) => cdpAttachController.noteUnpinned(tabId),
     resumeCdpTab: (tabId) => cdpAttachController.resume(tabId),
     openInspectorWindow: (tabId) => inspectorWindow.open(tabId),
+    setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
   };
 }

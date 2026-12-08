@@ -18,8 +18,8 @@ import { isTrackableUrl } from '../modules/url-utils';
 import type { TabInFront, TabInFrontEvent } from './tab-in-front';
 
 export interface CdpActiveTab {
-  /** The tab in front as the browser names it now, and the event that asked. */
-  note(front: TabInFront | null, event: TabInFrontEvent): void;
+  /** The tab in front as the browser names it now — its id and address are all the scope reads — and the event that asked. */
+  note(front: Pick<TabInFront, 'tabId' | 'url'> | null, event: TabInFrontEvent): void;
 }
 
 export interface CdpActiveTabOptions {

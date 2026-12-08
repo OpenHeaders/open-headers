@@ -24,6 +24,10 @@ export interface TabInFront {
   readonly tabId: number;
   /** Its address — empty where the browser withholds it. */
   readonly url: string;
+  /** The browser window it is in. */
+  readonly windowId: number;
+  /** Whether that window is a private one. */
+  readonly incognito: boolean;
 }
 
 /** What made the question be asked. */
@@ -53,7 +57,12 @@ export function startTabInFront(options: TabInFrontOptions): TabInFrontSource {
   const ask = (event: TabInFrontEvent): void => {
     tabs.query({ active: true, lastFocusedWindow: true }, (list: chrome.tabs.Tab[]) => {
       const tab = list?.[0];
-      options.onEvent(typeof tab?.id === 'number' ? { tabId: tab.id, url: tab.url ?? '' } : null, event);
+      options.onEvent(
+        typeof tab?.id === 'number'
+          ? { tabId: tab.id, url: tab.url ?? '', windowId: tab.windowId, incognito: tab.incognito }
+          : null,
+        event,
+      );
     });
   };
 

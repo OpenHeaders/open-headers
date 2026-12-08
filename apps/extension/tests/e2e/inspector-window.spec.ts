@@ -13,6 +13,10 @@
  *      request the second tab makes is listed, one the first tab makes
  *      is not.
  *   3. The ask for the first tab again moves it back the same way.
+ *   4. Following the tab in front is off in a new window and is the
+ *      window's own choice: its page turns it on and off, another
+ *      extension page and a panel address typed by hand do not, and a
+ *      move to another tab keeps it as chosen.
  */
 
 import http from 'node:http';
@@ -42,6 +46,7 @@ interface Hold {
   windowTabId: number;
   tabId: number;
   token: string;
+  follow: boolean;
 }
 
 let server: http.Server;
@@ -124,7 +129,7 @@ test('the ask opens one window, held on the tab asked for', async () => {
   await expect(windowPage.locator('.dt-panel-root')).toBeVisible({ timeout: 15_000 });
   expect(new URL(windowPage.url()).search).toBe(`?ohInspectTabId=${first.id}`);
   windowDocument = await windowPage.evaluate(() => performance.timeOrigin);
-  expect(await hold()).toMatchObject({ tabId: first.id });
+  expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
 
   await first.page.evaluate(() => window.ohRequest('first-a'));
   await expect(rowsOf('first-a')).toHaveCount(1, { timeout: 10_000 });
@@ -157,4 +162,32 @@ test('the ask for the first tab again moves it back the same way', async () => {
   await first.page.evaluate(() => window.ohRequest('back-a'));
   await expect(rowsOf('back-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('stray-b')).toHaveCount(0);
+});
+
+/** A page of the extension asks for following; the background says whether it took the ask. */
+function askFollow(page: Page, follow: boolean): Promise<{ ok: boolean }> {
+  return page.evaluate((on) => chrome.runtime.sendMessage({ type: 'setInspectorWindowFollow', follow: on }), follow);
+}
+
+test('following is the window’s own choice, off until its own page turns it on', async () => {
+  expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
+
+  // Another extension page, and a panel address typed by hand, are not the window.
+  expect(await askFollow(workbenchPage, true)).toEqual({ ok: false });
+  const typed = await context.newPage();
+  await typed.goto(windowPage.url());
+  expect(await askFollow(typed, true)).toEqual({ ok: false });
+  await typed.close();
+  expect(await hold()).toMatchObject({ follow: false });
+
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: first.id, follow: true });
+
+  // A move to another tab keeps the choice.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
+  await expectMovedInPlace(second.id);
+  expect(await hold()).toMatchObject({ tabId: second.id, follow: true });
+
+  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: second.id, follow: false });
 });

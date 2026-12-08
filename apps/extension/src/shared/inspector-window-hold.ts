@@ -1,6 +1,7 @@
 /**
  * The Inspect window's hold, as it is kept for the browser session: which
- * window the background opened, on which tab.
+ * window the background opened, on which tab, and whether it follows the tab
+ * in front.
  *
  * The background alone writes it (`correlator-host/inspector-window`). The
  * window's own page reads it (`panel/held-tab`) to keep to the tab it names
@@ -19,6 +20,11 @@ export interface InspectorWindowHold {
   readonly tabId: number;
   /** Its identity as a session of that tab, new with every hold. */
   readonly token: string;
+  /**
+   * Whether the window follows the tab in front. The window's own choice:
+   * off in every new window, and gone with it.
+   */
+  readonly follow: boolean;
 }
 
 export function isInspectorWindowHold(value: unknown): value is InspectorWindowHold {
@@ -28,6 +34,7 @@ export function isInspectorWindowHold(value: unknown): value is InspectorWindowH
     Number.isInteger(hold.windowId) &&
     Number.isInteger(hold.windowTabId) &&
     Number.isInteger(hold.tabId) &&
-    typeof hold.token === 'string'
+    typeof hold.token === 'string' &&
+    typeof hold.follow === 'boolean'
   );
 }

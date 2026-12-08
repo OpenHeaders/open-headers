@@ -64,6 +64,10 @@ export interface RuleRpc {
     req: { tabId: number };
     res: { ok: boolean; reason?: 'unavailable' | 'not-inspectable' | 'failed' };
   };
+  setInspectorWindowFollow: {
+    req: { follow: boolean };
+    res: { ok: boolean };
+  };
   getLocalRules: {
     req: Record<string, never>;
     res: { rules: Rule[] };

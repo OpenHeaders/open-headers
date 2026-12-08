@@ -22,6 +22,11 @@
  * background finds it — and checks it against the tabs that are really
  * there.
  *
+ * Following the tab in front is the window's own choice, kept with the
+ * hold: off in every new window, taken only from the tab that shows the
+ * window, and gone with it. It is no setting — nothing synced and nothing
+ * remote turns it on.
+ *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
  */
@@ -55,6 +60,11 @@ export interface InspectorWindowOptions {
 export interface InspectorWindow {
   /** Open the window on a tab, or bring the one that is open to it. */
   open(tabId: number): Promise<InspectorWindowOpenResult>;
+  /**
+   * Turn following the tab in front on or off. Taken only when the tab that
+   * asks is the one that shows the held window; says whether it was taken.
+   */
+  setFollow(askingTabId: number | undefined, follow: boolean): Promise<boolean>;
 }
 
 /** The panel's address for a tab, as the window loads it. */
@@ -147,9 +157,9 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       if (!tab?.url || !isTrackableUrl(tab.url)) return { ok: false, reason: 'not-inspectable' };
 
       if (hold && (await tabAt(hold.windowTabId))) {
-        const { windowId, windowTabId } = hold;
+        const { windowId } = hold;
         // The window's page reads the record and points itself at the tab.
-        if (hold.tabId !== tabId) begin({ windowId, windowTabId, tabId, token: crypto.randomUUID() });
+        if (hold.tabId !== tabId) begin({ ...hold, tabId, token: crypto.randomUUID() });
         await focus(windowId);
         return { ok: true };
       }
@@ -157,11 +167,22 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         const created = await api.windows.create({ url: panelUrlFor(tabId), type: 'popup', ...WINDOW_SIZE });
         const windowTabId = created?.tabs?.[0]?.id;
         if (created?.id === undefined || windowTabId === undefined) return { ok: false, reason: 'failed' };
-        begin({ windowId: created.id, windowTabId, tabId, token: crypto.randomUUID() });
+        begin({ windowId: created.id, windowTabId, tabId, token: crypto.randomUUID(), follow: false });
         return { ok: true };
       } catch {
         return { ok: false, reason: 'failed' };
       }
+    },
+
+    async setFollow(askingTabId, follow) {
+      await ready;
+      if (!hold || askingTabId !== hold.windowTabId) return false;
+      if (hold.follow !== follow) {
+        // The same hold of the same tab: no session of it changes.
+        hold = { ...hold, follow };
+        keep(hold);
+      }
+      return true;
     },
   };
 }

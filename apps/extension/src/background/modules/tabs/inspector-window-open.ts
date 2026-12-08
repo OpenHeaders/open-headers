@@ -10,14 +10,20 @@
  * A press can reach the background while it is still starting — the popup
  * is what woke it. The ask waits for the start rather than being lost, so
  * the window opens once the pipeline that serves its panel is there.
+ *
+ * The window's own page asks for following (`setInspectorWindowFollow`) the
+ * same way. Who may ask is the pipeline's window's rule: this seam hands it
+ * the tab the ask came from.
  */
 
 import { backgroundReady } from '../../bootstrap/background-ready';
 import type { InspectorWindowOpenResult } from '../../correlator-host';
 
 type InspectorWindowOpen = (tabId: number) => Promise<InspectorWindowOpenResult>;
+type InspectorWindowFollow = (askingTabId: number | undefined, follow: boolean) => Promise<boolean>;
 
 let open: InspectorWindowOpen | null = null;
+let setFollow: InspectorWindowFollow | null = null;
 
 /** Register the pipeline's opener. A re-register replaces the prior one. */
 export function registerInspectorWindowOpen(next: InspectorWindowOpen): void {
@@ -30,7 +36,19 @@ export async function openInspectorWindow(tabId: number): Promise<InspectorWindo
   return open ? open(tabId) : { ok: false, reason: 'unavailable' };
 }
 
-/** Test-only — drop the registration so tests start from a clean seam. */
+/** Register the pipeline's follow switch. A re-register replaces the prior one. */
+export function registerInspectorWindowFollow(next: InspectorWindowFollow): void {
+  setFollow = next;
+}
+
+/** Turn the Inspect window's following on or off, for the tab that asks, once the background has started. */
+export async function setInspectorWindowFollow(askingTabId: number | undefined, follow: boolean): Promise<boolean> {
+  await backgroundReady;
+  return setFollow ? setFollow(askingTabId, follow) : false;
+}
+
+/** Test-only — drop the registrations so tests start from a clean seam. */
 export function __resetInspectorWindowOpenForTests(): void {
   open = null;
+  setFollow = null;
 }

@@ -1,12 +1,18 @@
 /**
  * Sender-context gate on the SW message router: a message from outside
  * the extension origin (a tab realm) may only use the tab-originated
- * allowlist; every other RPC type is dropped before dispatch.
+ * allowlist; every other RPC type is dropped before dispatch. An ask whose
+ * taker must know who asks is handed the tab the message came from.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resolveBackgroundReady } from '@/background/bootstrap/background-ready';
 import { handleGeneralMessage } from '@/background/modules/message-handler';
 import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
+import {
+  __resetInspectorWindowOpenForTests,
+  registerInspectorWindowFollow,
+} from '@/background/modules/tabs/inspector-window-open';
 import type { MessageHandlerContext } from '@/types/browser';
 
 const ctx = {
@@ -28,6 +34,7 @@ function extensionSender(path = 'popup.html'): chrome.runtime.MessageSender {
 describe('handleGeneralMessage sender gate', () => {
   afterEach(() => {
     __resetCdpTabControlsForTests();
+    __resetInspectorWindowOpenForTests();
   });
 
   it('drops a non-allowlisted RPC from a tab realm without dispatching', () => {
@@ -50,6 +57,62 @@ describe('handleGeneralMessage sender gate', () => {
     handleGeneralMessage({ type: 'resumeCdpTab', tabId: 7 }, extensionSender('panel.html'), respond, ctx);
     expect(respond).toHaveBeenCalledWith({ success: true });
     expect(resume).toHaveBeenCalledWith(7);
+  });
+
+  it('takes the Inspect window’s following with the tab the message came from, never a tab it names', async () => {
+    const respond = vi.fn();
+    const follow = vi.fn(async () => true);
+    registerInspectorWindowFollow(follow);
+    resolveBackgroundReady();
+
+    handleGeneralMessage(
+      { type: 'setInspectorWindowFollow', follow: true, tabId: 1100, askingTabId: 1100 },
+      { url: 'chrome-extension://test-id/panel.html?ohInspectTabId=5', tab: { id: 42 } as chrome.tabs.Tab },
+      respond,
+      ctx,
+    );
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(follow).toHaveBeenCalledWith(42, true);
+  });
+
+  it('hands on a sender with no tab as no tab, and answers what the window answers', async () => {
+    const respond = vi.fn();
+    const follow = vi.fn(async () => false);
+    registerInspectorWindowFollow(follow);
+    resolveBackgroundReady();
+
+    handleGeneralMessage({ type: 'setInspectorWindowFollow', follow: true }, extensionSender(), respond, ctx);
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: false }));
+    expect(follow).toHaveBeenCalledWith(undefined, true);
+  });
+
+  it('reads anything but a plain yes as following off', async () => {
+    const respond = vi.fn();
+    const follow = vi.fn(async () => true);
+    registerInspectorWindowFollow(follow);
+    resolveBackgroundReady();
+
+    handleGeneralMessage(
+      { type: 'setInspectorWindowFollow', follow: 'true' },
+      { url: 'chrome-extension://test-id/panel.html', tab: { id: 42 } as chrome.tabs.Tab },
+      respond,
+      ctx,
+    );
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
+    expect(follow).toHaveBeenCalledWith(42, false);
+  });
+
+  it('drops the Inspect window’s following from a tab realm', () => {
+    const respond = vi.fn();
+    const follow = vi.fn(async () => true);
+    registerInspectorWindowFollow(follow);
+    resolveBackgroundReady();
+
+    const result = handleGeneralMessage({ type: 'setInspectorWindowFollow', follow: true }, tabSender(), respond, ctx);
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(follow).not.toHaveBeenCalled();
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

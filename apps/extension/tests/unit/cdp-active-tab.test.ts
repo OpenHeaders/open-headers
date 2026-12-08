@@ -45,9 +45,12 @@ import { type CdpActiveTab, createCdpActiveTab } from '@/background/correlator-h
 import { startTabInFront, type TabInFront, type TabInFrontEvent } from '@/background/correlator-host/tab-in-front';
 
 const FRONT: TabInFrontEvent = { kind: 'front' };
-const HTTP_5: TabInFront = { tabId: 5, url: 'https://openheaders.io/' };
-const HTTP_6: TabInFront = { tabId: 6, url: 'https://app.openheaders.io/' };
-const NEW_TAB: TabInFront = { tabId: 99, url: 'chrome://newtab/' };
+/** What the scope reads of the tab in front. */
+type Front = Pick<TabInFront, 'tabId' | 'url'>;
+
+const HTTP_5: Front = { tabId: 5, url: 'https://openheaders.io/' };
+const HTTP_6: Front = { tabId: 6, url: 'https://app.openheaders.io/' };
+const NEW_TAB: Front = { tabId: 99, url: 'chrome://newtab/' };
 
 describe('createCdpActiveTab', () => {
   let onActiveTab: ReturnType<typeof vi.fn<(tabId: number | null) => void>>;

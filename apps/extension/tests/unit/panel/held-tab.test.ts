@@ -37,7 +37,13 @@ function installBrowser(options: { ownTab?: { id: number } | null; devtools?: bo
   });
 }
 
-const hold = (tabId: number, windowTabId = OWN_TAB) => ({ windowId: 100, windowTabId, tabId, token: 'held' });
+const hold = (tabId: number, windowTabId = OWN_TAB) => ({
+  windowId: 100,
+  windowTabId,
+  tabId,
+  token: 'held',
+  follow: false,
+});
 
 /** The background writes its record: the session area tells every page. */
 function write(record: unknown): void {
