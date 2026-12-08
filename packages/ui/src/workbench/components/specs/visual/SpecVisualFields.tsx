@@ -25,7 +25,8 @@ import SpecVisualFoldPress from './SpecVisualFoldPress';
 const MONO = "'SF Mono', 'Fira Code', monospace";
 // On a field's line the fold's two parts are the line's own: its press among the line's words, its fields under them.
 const ON_LINE_STYLE: React.CSSProperties = { display: 'contents' };
-const UNDER_LINE_STYLE: React.CSSProperties = { flexBasis: '100%', padding: '2px 0 2px 13px' };
+// Under the line whole, whether the line wraps its words or sets them in columns.
+const UNDER_LINE_STYLE: React.CSSProperties = { flexBasis: '100%', gridColumn: '1 / -1', padding: '2px 0 2px 13px' };
 
 interface SpecVisualFieldsProps {
   fields: readonly SpecPartField[];

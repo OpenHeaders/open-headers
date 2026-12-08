@@ -14,7 +14,7 @@
 
 import { asyncApiPage } from './asyncapi-page';
 import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
-import { fieldsSection } from './spec-card-shapes';
+import { factsSection } from './spec-card-shapes';
 import type { SpecPage } from './spec-page-shapes';
 
 export type { SpecPage, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
@@ -39,8 +39,8 @@ export function buildSpecRowCard(source: SpecCardSource, outlineKey: string): Sp
   if (card === null || card.lineFields === undefined) return card;
   const [first, ...rest] = card.sections;
   const sections =
-    first?.kind === 'fields' && first.heading === null
+    first?.kind === 'fields' && first.heading === null && first.keywords === true
       ? [{ ...first, fields: [...card.lineFields, ...first.fields] }, ...rest]
-      : [fieldsSection(null, card.lineFields), ...card.sections];
+      : [factsSection(null, card.lineFields), ...card.sections];
   return { ...card, sections };
 }

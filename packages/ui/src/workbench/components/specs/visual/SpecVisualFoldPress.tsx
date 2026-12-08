@@ -50,7 +50,8 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
         border: 0,
         background: 'none',
         font: 'inherit',
-        ...(quiet ? { fontSize: 11, whiteSpace: 'nowrap' } : {}),
+        // Where the line has columns the press stands in its last, down every line of the list.
+        ...(quiet ? { fontSize: 11, whiteSpace: 'nowrap', gridColumn: '-2 / -1' } : {}),
         color: quiet ? token.colorTextTertiary : 'inherit',
         textAlign: 'start',
         cursor: 'pointer',

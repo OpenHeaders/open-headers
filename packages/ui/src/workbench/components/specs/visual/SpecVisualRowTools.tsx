@@ -12,13 +12,16 @@
  * first and names them: their references are left as written, and not
  * every host has rules that would say they lead nowhere. Rename and
  * Delete are absent where the text takes no edit from the page.
+ *
+ * They stand at the end of the row's own line, in the colour of its
+ * quiet words: a link's under the pointer, Delete's the colour of a
+ * thing taken away.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, Popconfirm } from 'antd';
+import { Popconfirm } from 'antd';
 import type React from 'react';
-
-const TOOL_STYLE: React.CSSProperties = { fontSize: 11, padding: 0, height: 'auto' };
+import './spec-visual.css';
 
 interface SpecVisualRowToolsProps {
   name: string;
@@ -34,19 +37,26 @@ interface SpecVisualRowToolsProps {
 const SpecVisualRowTools: React.FC<SpecVisualRowToolsProps> = ({ name, users, onShowCode, onRename, onRemove }) => {
   const t = useT();
   const remove = (onClick?: () => void) => (
-    <Button type="link" size="small" danger onClick={onClick} style={TOOL_STYLE} data-testid="spec-visual-row-delete">
+    <button
+      type="button"
+      className="oh-spec-visual-tool oh-spec-visual-tool-danger"
+      onClick={onClick}
+      data-testid="spec-visual-row-delete"
+    >
       {t('workbench.editors.spec.visual.delete')}
-    </Button>
+    </button>
   );
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 12, whiteSpace: 'nowrap' }}>
-      <Button type="link" size="small" onClick={onShowCode} style={TOOL_STYLE} data-testid="spec-visual-row-code">
+    <span
+      style={{ display: 'inline-flex', alignItems: 'baseline', gap: 12, marginInlineStart: 6, whiteSpace: 'nowrap' }}
+    >
+      <button type="button" className="oh-spec-visual-tool" onClick={onShowCode} data-testid="spec-visual-row-code">
         {t('workbench.editors.spec.visual.showInCode')}
-      </Button>
+      </button>
       {onRename !== null && (
-        <Button type="link" size="small" onClick={onRename} style={TOOL_STYLE} data-testid="spec-visual-row-rename">
+        <button type="button" className="oh-spec-visual-tool" onClick={onRename} data-testid="spec-visual-row-rename">
           {t('workbench.editors.spec.visual.rename')}
-        </Button>
+        </button>
       )}
       {onRemove !== null &&
         (users.length === 0 ? (

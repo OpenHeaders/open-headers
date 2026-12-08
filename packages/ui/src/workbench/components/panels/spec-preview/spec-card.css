@@ -1,0 +1,100 @@
+/* What a part itself says: its label in one column, its value in the
+ * next. The section is the grid and each fact spans it via subgrid, so
+ * every value starts at one place whatever its label is. */
+.oh-spec-card-facts {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: 16px;
+}
+
+.oh-spec-card-fact {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.oh-spec-card-fact-label {
+  grid-column: 1;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.oh-spec-card-fact-value {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.oh-spec-card-fact-description {
+  grid-column: 2;
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The fields of a schema, and what else a section lists by name: one
+ * column a kind of thing said — the name, its type, what the document
+ * says beside it, its mark, what a host stands at the line's end — so
+ * each stands at one place down the list. */
+.oh-spec-card-props {
+  display: grid;
+  grid-template-columns: fit-content(40%) fit-content(30%) minmax(0, 1fr) max-content max-content;
+  column-gap: 10px;
+}
+
+.oh-spec-card-prop {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--ant-color-split);
+}
+
+.oh-spec-card-prop-name {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.oh-spec-card-prop-type {
+  grid-column: 2;
+  color: var(--ant-color-text-secondary);
+}
+
+.oh-spec-card-prop-facts {
+  grid-column: 3;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.oh-spec-card-prop-mark {
+  grid-column: 4;
+}
+
+.oh-spec-card-prop-description {
+  grid-column: 1 / -1;
+  margin-top: 1px;
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A name that leads to its part where it stands as a heading or at a
+ * line's end: the colour of the words around it, a link's under the
+ * pointer. */
+a.ant-typography.oh-spec-card-quiet-link {
+  color: inherit;
+}
+
+a.ant-typography.oh-spec-card-quiet-link:hover {
+  color: var(--ant-color-link-hover);
+}

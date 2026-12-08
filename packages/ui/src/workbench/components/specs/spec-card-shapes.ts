@@ -167,6 +167,12 @@ export type SpecCardSection =
       /** The schema the fields are of, when it has a name. */
       of: SpecCardTypePart[];
       fields: SpecCardField[];
+      /**
+       * The fields are what the part itself says, each named by the
+       * document's own keyword and not by a name its author chose: a
+       * view draws them as a label and its value.
+       */
+      keywords?: true;
     })
   | (SpecCardSectionBase & {
       kind: 'links';
@@ -247,6 +253,15 @@ export function fieldsSection(
   more: { chips?: string[]; of?: SpecCardTypePart[] } = {},
 ): SpecCardSection {
   return { kind: 'fields', heading, chips: more.chips ?? [], of: more.of ?? [], fields };
+}
+
+/** What a part itself says, each value a field under the document's keyword for it. */
+export function factsSection(
+  heading: SpecCardHeading | null,
+  fields: SpecCardField[],
+  more: { of?: SpecCardTypePart[] } = {},
+): SpecCardSection {
+  return { kind: 'fields', heading, chips: [], of: more.of ?? [], fields, keywords: true };
 }
 
 export function linksSection(

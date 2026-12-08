@@ -68,6 +68,7 @@ import {
   schemaType,
 } from './schema-fields';
 import {
+  factsSection,
   factText,
   fieldsSection,
   linesSection,
@@ -299,7 +300,7 @@ function unread(
 }
 
 function fieldsIfAny(fields: SpecCardField[]): SpecCardSection[] {
-  return fields.length > 0 ? [fieldsSection(null, fields)] : [];
+  return fields.length > 0 ? [factsSection(null, fields)] : [];
 }
 
 /** Entries that are each a part written in place or a reference to one, as links. */
@@ -570,7 +571,7 @@ function operationMessages(reader: Reader, read: AsyncApiFollowed, channel: Asyn
     }),
     ...(elsewhere.length > 0
       ? [
-          fieldsSection(
+          factsSection(
             heading,
             elsewhere.map((ref) => plainField('$ref', { type: [{ text: ref, external: true }] })),
           ),
@@ -624,7 +625,7 @@ function replySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[]
   const said = read.ref !== undefined && reply.ref === undefined ? { ...reply, ref: read.ref } : reply;
   return [
     {
-      ...fieldsSection({ kind: 'label', label: 'reply' }, replyFields(reader, said)),
+      ...factsSection({ kind: 'label', label: 'reply' }, replyFields(reader, said)),
       ...standsFor(reader.reading, reply),
     },
   ];
@@ -724,8 +725,11 @@ const schemaCard: PartCard = (reader, base, part, read) => {
   const { fields, keyword } = schemaFieldsRead(dialect, read.value, at);
   const said = schemaOwnFields(dialect, read.value, at);
   // Properties stand under their keyword, apart from what the schema says of itself; an array's items are one such value.
-  const heading: SpecCardHeading | null =
-    fields.length > 0 && keyword === 'properties' ? { kind: 'text', text: keyword } : null;
+  const of = { of: named ? type : [] };
+  const listed =
+    fields.length > 0 && keyword !== 'properties'
+      ? factsSection(null, fields, of)
+      : fieldsSection(fields.length > 0 ? { kind: 'text', text: keyword } : null, fields, of);
   return {
     ...base,
     ...(!named && type.length > 0 ? { chip: type.map((run) => run.text).join('') } : {}),
@@ -733,10 +737,7 @@ const schemaCard: PartCard = (reader, base, part, read) => {
     ...(facts.length > 0 ? { subtitle: facts.map(factText).join(' · ') } : {}),
     ...(said.length > 0 ? { lineFields: said } : {}),
     ...describedAt(reading, read),
-    sections: [
-      ...(fields.length > 0 || named ? [fieldsSection(heading, fields, { of: named ? type : [] })] : []),
-      usedBySection(reader, part),
-    ],
+    sections: [...(fields.length > 0 || named ? [listed] : []), usedBySection(reader, part)],
   };
 };
 

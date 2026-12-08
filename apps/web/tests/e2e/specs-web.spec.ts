@@ -163,6 +163,13 @@
  *       foot and follow its type; a channel's own message is drawn the
  *       same way, with no fold where a part only names it; Spec Preview
  *       draws no fold.
+ *   T28 Visual lays a part out to be read down: what the document says
+ *       of itself in a box beside its name and description, under them
+ *       in a narrow window, each label in one column and each value in
+ *       the next; a part a box of its own, an open one marked by its
+ *       body alone with its tools at the end of its own line; a
+ *       schema's fields in columns, every type, mark and fold starting
+ *       where the one above it does.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -173,7 +180,7 @@
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
  */
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
 import {
   editorText,
@@ -3799,4 +3806,101 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   );
   await expect(preview.getByTestId('spec-visual-field-more')).toHaveCount(0);
   await expect(event.getByTestId('spec-visual-field-more')).toHaveCount(2);
+});
+
+// ── T28: the page's layout ──────────────────────────────────────────
+
+test('T28 — Visual lays a part out to be read down: what the document says of itself stands in a box beside its name and description, and under them in a narrow window, each label in one column and each value in the next; a part is a box of its own, and an open one is marked by its body alone, with its tools at the end of its own line; a schema’s fields stand in columns, so every type, every mark and every fold starts where the one above it does', async () => {
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Layout');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const boxOf = (place: Locator) =>
+    place.evaluate((el) => {
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom) };
+    });
+  const leftsOf = (places: Locator) =>
+    places.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  /** How a row is drawn as a box: its four edges, its corners and what is behind it. */
+  const drawnAs = (outlineKey: string) =>
+    visualRow(outlineKey).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.borderTop,
+        style.borderRight,
+        style.borderBottom,
+        style.borderLeft,
+        style.borderRadius,
+        style.backgroundColor,
+      ];
+    });
+  const EVENT = 'schema:NoteEvent';
+  const PRESENCE = 'channel:presence';
+
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(1);
+  const head = visual.getByTestId('spec-visual-head');
+  const facts = head.getByTestId('spec-visual-head-facts');
+  const description = head.getByTestId('spec-card-description');
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to widen');
+  await page.setViewportSize({ width: 1900, height: size.height });
+  try {
+    // The document's facts stand in their box, beside its name and its description.
+    const [box, text] = [await boxOf(facts), await boxOf(description)];
+    expect(box.left).toBeGreaterThanOrEqual(text.right);
+    expect(box.top).toBeLessThan(text.bottom);
+    await expect(facts.getByTestId('spec-card-field')).toHaveCount(await head.getByTestId('spec-card-field').count());
+    // Each label stands in one column and each value in the next.
+    const labels = await leftsOf(facts.getByTestId('spec-card-fact-label'));
+    const values = await leftsOf(facts.getByTestId('spec-card-fact-value'));
+    expect(labels.length).toBeGreaterThan(1);
+    expect(new Set(labels).size).toBe(1);
+    expect(new Set(values).size).toBe(1);
+    expect(values[0]).toBeGreaterThan(labels[0]);
+
+    // A part is a box of its own, with room under it; an open one is drawn as a folded one is, its body
+    // alone saying it is open.
+    await visualRow(EVENT).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(EVENT)).toHaveAttribute('data-open', 'true');
+    await expect(visualRow(EVENT).getByTestId('spec-visual-row-body')).toHaveCount(1);
+    const folded = await drawnAs(PRESENCE);
+    expect(await drawnAs(EVENT)).toEqual(folded);
+    expect(folded[4]).toBe('6px');
+    expect(folded[5]).toBe('rgba(0, 0, 0, 0)');
+    expect(new Set(folded.slice(0, 4)).size).toBe(1);
+    expect(folded[0]).toMatch(/^1px solid /);
+
+    // Its tools stand at the end of its own line, after its name.
+    const name = await boxOf(visualRow(EVENT).getByTestId('spec-visual-row-name'));
+    for (const tool of ['spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete']) {
+      const at = await boxOf(visualRow(EVENT).getByTestId(tool));
+      expect(at.left, tool).toBeGreaterThan(name.right);
+      expect(at.top, tool).toBeLessThan(name.bottom);
+      expect(at.bottom, tool).toBeGreaterThan(name.top);
+    }
+
+    // A schema's fields stand in columns: every type, every mark and every fold starts where the one above does.
+    const body = visualRow(EVENT).getByTestId('spec-visual-row-body');
+    for (const column of [
+      'spec-card-field-name',
+      'spec-card-field-type',
+      'spec-visual-mark',
+      'spec-visual-field-more-press',
+    ]) {
+      const lefts = await leftsOf(body.getByTestId(column));
+      expect(lefts.length, column).toBeGreaterThan(1);
+      expect(new Set(lefts).size, column).toBe(1);
+    }
+
+    // In a narrow window the box stands under the description, as wide as its own words need.
+    await visual.evaluate((container) => container.scrollTo(0, 0));
+    await page.setViewportSize({ width: 1100, height: size.height });
+    const [under, over] = [await boxOf(facts), await boxOf(description)];
+    expect(under.top).toBeGreaterThanOrEqual(over.bottom);
+    expect(under.left).toBe(over.left);
+  } finally {
+    await page.setViewportSize(size);
+  }
 });

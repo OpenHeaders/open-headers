@@ -2,6 +2,10 @@
  * SpecVisualPage — a spec tab's Visual face: the text read as one page.
  * The document's head, then each section the text holds with its parts
  * as rows; Components lists a group for each kind of reusable part.
+ * The head reads in two: the document's name and its description, and
+ * beside them, in a box of their own, what else the document says of
+ * itself; the box stands under them where the tab is too narrow for
+ * both.
  *
  * The page has one focus, the caret of the spec's tab. The row of the
  * caret's part is the open one and is brought into view, so a sidebar
@@ -93,7 +97,8 @@ import {
   type DrawMore,
   type DrawText,
   type DrawValue,
-  SpecCardSections,
+  SpecCardParts,
+  SpecCardText,
 } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
@@ -460,24 +465,44 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               {t('workbench.editors.spec.visual.behind')}
             </div>
           )}
-          <div ref={headRef} data-testid="spec-visual-head">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
-              <span
-                style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}
-                data-testid="spec-visual-title"
-              >
-                {page.head.title === '' ? fallbackTitle : headValue(page.head.titleAt, page.head.title)}
-              </span>
-              {page.head.subtitle !== undefined && (
+          <div
+            ref={headRef}
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 28px' }}
+            data-testid="spec-visual-head"
+          >
+            <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
                 <span
-                  style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12, minWidth: 0 }}
-                  data-testid="spec-visual-version"
+                  style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}
+                  data-testid="spec-visual-title"
                 >
-                  {headValue(page.head.subtitleAt, page.head.subtitle)}
+                  {page.head.title === '' ? fallbackTitle : headValue(page.head.titleAt, page.head.title)}
                 </span>
-              )}
+                {page.head.subtitle !== undefined && (
+                  <span
+                    style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12, minWidth: 0 }}
+                    data-testid="spec-visual-version"
+                  >
+                    {headValue(page.head.subtitleAt, page.head.subtitle)}
+                  </span>
+                )}
+              </div>
+              <SpecCardText card={page.head} drawText={drawText} />
             </div>
-            <SpecCardSections card={page.head} onReveal={onReveal} drawValue={drawValue} drawText={drawText} />
+            {(page.head.sections.length > 0 || page.head.external) && (
+              <div
+                style={{
+                  flex: '0 1 400px',
+                  minWidth: 0,
+                  border: `1px solid ${token.colorSplit}`,
+                  borderRadius: 8,
+                  padding: '8px 14px 10px',
+                }}
+                data-testid="spec-visual-head-facts"
+              >
+                <SpecCardParts card={page.head} onReveal={onReveal} drawValue={drawValue} drawText={drawText} flush />
+              </div>
+            )}
           </div>
           {page.sections.map((section) => (
             <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
@@ -486,9 +511,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                   display: 'flex',
                   alignItems: 'baseline',
                   gap: 8,
-                  margin: '24px 0 6px',
-                  paddingBottom: 5,
-                  borderBottom: `1px solid ${token.colorSplit}`,
+                  margin: '24px 0 8px',
                   scrollMarginTop: 8,
                 }}
                 data-part-key={section.outlineKey}
@@ -507,9 +530,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                       display: 'flex',
                       alignItems: 'baseline',
                       gap: 8,
-                      margin: '14px 0 2px',
-                      paddingBottom: 4,
-                      borderBottom: `1px solid ${token.colorSplit}`,
+                      margin: '14px 0 6px',
                       scrollMarginTop: 8,
                     }}
                     data-part-key={group.outlineKey}

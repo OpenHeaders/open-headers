@@ -380,6 +380,84 @@ describe('SpecVisualPage', () => {
   });
 });
 
+describe('how the page lays a part out', () => {
+  function renderOpen(...chain: string[]) {
+    sayOutline();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  it('stands what the document says of itself in a box of its own, beside its name and its description', () => {
+    sayOutline();
+    renderFace();
+    const head = screen.getByTestId('spec-visual-head');
+    const box = within(head).getByTestId('spec-visual-head-facts');
+    expect(head.children).toHaveLength(2);
+    expect(head.lastElementChild).toBe(box);
+    expect(box.contains(screen.getByTestId('spec-visual-title'))).toBe(false);
+    expect(box.contains(within(head).getByTestId('spec-card-description'))).toBe(false);
+    const facts = within(head).getAllByTestId('spec-card-field');
+    expect(facts.map((fact) => fact.getAttribute('data-field'))).toEqual(
+      expect.arrayContaining(['id', 'defaultContentType', 'contact']),
+    );
+    expect(facts.every((fact) => box.contains(fact))).toBe(true);
+    // The first thing in the box starts at its top.
+    expect((box.firstElementChild as HTMLElement).style.marginTop).toBe('0px');
+  });
+
+  it('draws no box for a document that says its name alone', () => {
+    sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels: {}\n');
+    renderFace();
+    expect(screen.getByTestId('spec-visual-title').textContent).toBe('Bare');
+    expect(screen.queryByTestId('spec-visual-head-facts')).toBeNull();
+  });
+
+  it('reads what a part itself says as a label and its value, and a field listed by its name in columns', () => {
+    renderOpen('components', 'components:schemas', 'schema:Note');
+    const body = within(rowOf('schema:Note')).getByTestId('spec-visual-row-body');
+    const field = (name: string): HTMLElement => {
+      const found = within(body)
+        .getAllByTestId('spec-card-field')
+        .find((el) => el.getAttribute('data-field') === name);
+      if (found === undefined) throw new Error(`the row draws no ${name}`);
+      return found;
+    };
+    const cells = (name: string) => Array.from(field(name).children).map((cell) => cell.className);
+    // The schema's own type: the document's keyword, then its value, among what the schema itself says.
+    expect(field('type').className).toBe('oh-spec-card-fact');
+    expect(field('type').parentElement?.className).toBe('oh-spec-card-facts');
+    expect(cells('type')).toEqual(['oh-spec-card-fact-label', 'oh-spec-card-fact-value']);
+    expect(field('type').firstElementChild?.textContent).toBe('type');
+    // A property: its name, then its type, each in its own column down the list of properties.
+    expect(field('id').className).toBe('oh-spec-card-prop');
+    expect(field('id').parentElement?.className).toBe('oh-spec-card-props');
+    expect(cells('id').slice(0, 2)).toEqual(['oh-spec-card-prop-name', 'oh-spec-card-prop-type']);
+    expect(field('id').firstElementChild?.textContent).toBe('id');
+  });
+
+  it('marks an open row by its body alone, and draws a heading and a line’s end names in the colour of their words', () => {
+    renderOpen('channels', 'channel:noteEvents');
+    const open = rowOf('channel:noteEvents');
+    const folded = rowOf('channel:noteCommands');
+    expect(within(open).queryByTestId('spec-visual-row-body')).not.toBeNull();
+    expect(within(folded).queryByTestId('spec-visual-row-body')).toBeNull();
+    expect(open.getAttribute('style')).toBe(folded.getAttribute('style'));
+    // A name at the line's end, and a heading that leads to its part, are links in their words' colour.
+    const quiet = (link: Element | null | undefined) => link?.classList.contains('oh-spec-card-quiet-link');
+    const relation = within(open).getAllByTestId('spec-visual-row-relation')[0];
+    expect(quiet(within(relation).getByTestId('spec-card-go'))).toBe(true);
+    const heading = within(open)
+      .getAllByTestId('spec-card-heading')
+      .find((el) => el.textContent === 'Operations');
+    expect(quiet(heading?.querySelector('a'))).toBe(true);
+    // A name among the card's own lines stays a link in a link's colour.
+    const listed = within(open).getAllByTestId('spec-card-link')[0];
+    expect(quiet(listed.querySelector('a'))).toBe(false);
+  });
+});
+
 describe('an Add on the page', () => {
   const adds = () => screen.getAllByTestId('spec-visual-add');
 
@@ -628,10 +706,12 @@ describe('what an open row does with its part', () => {
     ]);
     expect(tools('server:development')).toEqual({ code: null, rename: null, remove: null });
     expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
-    // They stand under the row's line, not on it: the line holds what it holds folded.
+    // They stand on the row's own line, at its end: after its press and what the line says.
     const rowLine = within(rowOf('server:production')).getByTestId('spec-visual-row-press').parentElement;
-    expect(rowLine?.contains(tools('server:production').code)).toBe(false);
-    expect(rowLine?.querySelectorAll('button')).toHaveLength(1);
+    expect(rowLine?.lastElementChild).toBe(line);
+    expect(
+      Array.from(rowLine?.querySelectorAll('button') ?? []).map((press) => press.getAttribute('data-testid')),
+    ).toEqual(['spec-visual-row-press', 'spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete']);
   });
 
   it('asks the tab to show the part in the text', () => {
@@ -3557,8 +3637,10 @@ describe('what a field can also say, at the end of its line', () => {
     ]);
     expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('false');
     expect(pressesOf(NOTE, 'id')).toHaveLength(0);
-    // It is the last of the field's line, after the mark's word.
-    expect(fieldOf(NOTE, 'id').firstElementChild?.lastElementChild).toBe(foldOf(NOTE, 'id'));
+    // It follows the mark's word on the field's line.
+    const said = Array.from(fieldOf(NOTE, 'id').children);
+    const mark = within(fieldOf(NOTE, 'id')).getByTestId('spec-visual-mark');
+    expect(said.indexOf(foldOf(NOTE, 'id') as Element)).toBe(said.findIndex((cell) => cell.contains(mark)) + 1);
     // The row's own fold stands apart, at the row's foot, for what the schema itself can say.
     expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-fields')).toHaveLength(1);
     expect(within(rowOf(NOTE)).getByTestId('spec-visual-fields-press').textContent).toBe('More fields2');

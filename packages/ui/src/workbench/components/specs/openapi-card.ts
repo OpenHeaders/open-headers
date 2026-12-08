@@ -10,6 +10,7 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { type OutlineStep, partLink } from './outline-card';
 import { type SchemaDialect, schemaFacts, schemaFields, schemaType } from './schema-fields';
 import {
+  factsSection,
   factText,
   fieldsSection,
   linksSection,
@@ -392,7 +393,7 @@ function securitySchemeCard(root: Json, base: SpecCardBody, name: string): SpecC
     ...base,
     ...(chip !== undefined ? { chip } : {}),
     ...described(scheme),
-    sections: [...(fields.length > 0 ? [fieldsSection(null, fields)] : []), ...flows],
+    sections: [...(fields.length > 0 ? [factsSection(null, fields)] : []), ...flows],
   };
 }
 

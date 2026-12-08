@@ -1,7 +1,9 @@
 /**
- * SpecVisualRow — one part of a spec's page. Folded it is one line: an
- * operation's direction, the part's name, where it is reached, its
- * summary, then the parts it names and its mark. Open, its body is the
+ * SpecVisualRow — one part of a spec's page, a box of its own. Folded
+ * it is one line: an operation's direction, the part's name, where it
+ * is reached, its summary, then the parts it names and its mark. An
+ * open row has no mark of being open: its body under its line says so.
+ * Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
  * window draws it; what the line says as the direction, the mark and
  * the box, the body lists first among the part's fields, each under its
@@ -18,11 +20,11 @@
  * The row of a part an Add has just written is marked once, and its
  * name is a field to type the part's own name in (`SpecVisualName`);
  * so is the name of an open row whose Rename was pressed.
- * Under an open row's line, at its end, stands what is done with its
- * part: "Show in code", Rename and Delete (`SpecVisualRowTools`) — on a
- * line of their own, so the row's line is the same folded and open and
- * the name keeps its room; what else refers to the part is read when
- * the row opens, as its card is. At the card's foot stands what
+ * At the end of an open row's line stands what is done with its part:
+ * "Show in code", Rename and Delete (`SpecVisualRowTools`), in the
+ * colour of the line's quiet words; the name keeps its room, and the
+ * box gives up what they take. What else refers to the part is read
+ * when the row opens, as its card is. At the card's foot stands what
  * the part can say and does not yet, behind one closed fold
  * (`SpecVisualFields`), read when the row opens too. A plain value the
  * card draws is drawn as the page says (`drawValue`): a press that
@@ -90,8 +92,6 @@ const FACTS_STYLE: React.CSSProperties = {
   gap: 8,
   minWidth: 0,
 };
-// Under the line, at its end: the line is the same folded and open, so the name keeps the room it has.
-const TOOLS_STYLE: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', padding: '0 8px 4px 27px' };
 const CUT_SHORT: React.CSSProperties = {
   minWidth: 0,
   overflow: 'hidden',
@@ -213,9 +213,9 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
     <div
       className={fresh ? 'oh-spec-visual-fresh' : undefined}
       style={{
-        borderBottom: `1px solid ${token.colorSplit}`,
-        borderInlineStart: `2px solid ${open ? token.colorPrimary : 'transparent'}`,
-        background: open ? token.colorFillQuaternary : undefined,
+        border: `1px solid ${token.colorSplit}`,
+        borderRadius: 6,
+        marginBottom: 6,
         scrollMarginTop: 8,
       }}
       data-testid="spec-visual-row"
@@ -223,7 +223,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
       data-open={open}
       data-fresh={fresh}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 8px' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 10px' }}>
         {naming !== null ? (
           // The name's field is no part of the row's press: the press is the lead alone while it stands.
           <>
@@ -263,7 +263,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           >
             {relation.action !== undefined && <ActionMark action={relation.action} />}
             {relation.outlineKey !== undefined ? (
-              <PartLink outlineKey={relation.outlineKey} onReveal={onReveal}>
+              <PartLink outlineKey={relation.outlineKey} onReveal={onReveal} quiet>
                 {relation.label}
               </PartLink>
             ) : (
@@ -276,9 +276,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             {row.chip}
           </Tag>
         )}
-      </div>
-      {open && (
-        <div style={TOOLS_STYLE}>
+        {open && (
           <SpecVisualRowTools
             name={row.name}
             users={users}
@@ -286,8 +284,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             onRename={onRename === null ? null : () => onRename(row.outlineKey)}
             onRemove={onRemove === null ? null : () => onRemove(row.outlineKey)}
           />
-        </div>
-      )}
+        )}
+      </div>
       {card !== null && (
         <div style={{ padding: '0 12px 12px 27px' }} data-testid="spec-visual-row-body">
           <SpecCardSections

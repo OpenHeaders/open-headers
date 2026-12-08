@@ -278,9 +278,35 @@ describe('the card of an open row', () => {
     const card = cardOf('channel:noteEvents');
     const row = rowCardOf('channel:noteEvents');
     expect(names(card.sections[0])).toBeNull();
-    expect(row.sections[0]).toEqual({ kind: 'fields', heading: null, chips: [], of: [], fields: card.lineFields });
+    expect(row.sections[0]).toEqual({
+      kind: 'fields',
+      heading: null,
+      chips: [],
+      of: [],
+      fields: card.lineFields,
+      keywords: true,
+    });
     expect(names(row.sections[0])).toEqual(['address']);
     expect(row.sections.slice(1)).toEqual(card.sections);
+  });
+
+  it('says of what a part itself says that its fields are the document’s keywords, and never of fields listed by name', () => {
+    const keywords = (section: SpecCardSection | undefined) => section?.kind === 'fields' && section.keywords === true;
+    // A channel's address, an operation's own values, a reply's under its heading, an array's items.
+    expect(keywords(rowCardOf('channel:noteEvents').sections[0])).toBe(true);
+    expect(keywords(rowCardOf('asyncOperation:onNoteEvent').sections[0])).toBe(true);
+    expect(keywords(rowCardOf('schema:Names', NOTE_SCHEMAS).sections[0])).toBe(true);
+    const reply = cardOf('asyncOperation:sendCreateNote').sections.find(
+      (section) => section.heading?.kind === 'label' && section.heading.label === 'reply',
+    );
+    expect(keywords(reply)).toBe(true);
+    // A schema's properties are names its author chose; so are a server's variables.
+    expect(rowCardOf('schema:Note').sections.map(keywords).slice(0, 2)).toEqual([true, false]);
+    const variables = cardOf('server:production').sections.find(
+      (section) => section.heading?.kind === 'label' && section.heading.label === 'variables',
+    );
+    expect(variables?.kind).toBe('fields');
+    expect(keywords(variables)).toBe(false);
   });
 
   it('never joins them to fields that stand under a heading, or that are a schema’s', () => {

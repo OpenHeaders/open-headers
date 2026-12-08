@@ -65,6 +65,33 @@
   cursor: pointer;
 }
 
+/* What an open row does with its part, at the end of its line: the
+ * colour of the line's quiet words, a link's under the pointer, and for
+ * a part taken away the colour of that. */
+.oh-spec-visual-tool {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+}
+
+.oh-spec-visual-tool:hover {
+  color: var(--ant-color-link);
+}
+
+.oh-spec-visual-tool-danger:hover {
+  color: var(--ant-color-error);
+}
+
+.oh-spec-visual-tool:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oh-spec-visual-fresh {
     animation: none;
