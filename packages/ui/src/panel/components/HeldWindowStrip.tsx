@@ -22,8 +22,9 @@
  * is focused — a tab it cannot show, or an unsaved edit that a move would
  * drop — the strip says which. Otherwise, while it follows with Debug mode
  * on — and the user's Cancel does not keep its tab out — it says each tab
- * it follows is debugged. A window that holds no tab says that in the
- * name's place.
+ * it follows is debugged. The sentence is plain information, behind a
+ * divider of its own. A window that holds no tab says that in the name's
+ * place.
  */
 
 import type { HeldInspectorWindowStays } from '@openheaders/core/capabilities';
@@ -92,14 +93,20 @@ export const HeldWindowStrip: React.FC = () => {
         </span>
       )}
       {stays && (
-        <span className="dt-held-strip-note" data-testid="held-window-stays">
-          {t(STAYS_KEYS[stays])}
-        </span>
+        <>
+          <span className="dt-held-strip-divider" aria-hidden="true" />
+          <span className="dt-held-strip-note" data-testid="held-window-stays">
+            {t(STAYS_KEYS[stays])}
+          </span>
+        </>
       )}
       {debugged && (
-        <span className="dt-held-strip-note" data-testid="held-window-debugged" style={{ color: token.colorWarning }}>
-          {t('panel.heldWindow.debugOn')}
-        </span>
+        <>
+          <span className="dt-held-strip-divider" aria-hidden="true" />
+          <span className="dt-held-strip-note" data-testid="held-window-debugged">
+            {t('panel.heldWindow.debugOn')}
+          </span>
+        </>
       )}
     </div>
   );

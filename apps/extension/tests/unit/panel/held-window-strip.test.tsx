@@ -627,3 +627,39 @@ describe('the card the Follow label opens', () => {
     expect(card.textContent).not.toContain('active in its window');
   });
 });
+
+describe('the sentence on the line', () => {
+  const parts = (): string[] => [...screen.getByTestId('held-window-strip').children].map((part) => part.className);
+  const BEHIND_A_DIVIDER = [
+    'dt-held-strip-follow',
+    'dt-held-strip-divider',
+    'dt-held-strip-tab',
+    'dt-held-strip-divider',
+    'dt-held-strip-note',
+  ];
+
+  it('stands behind a divider of its own when it says why the window stays', () => {
+    holdPage({ ...FOLLOWING, stays: 'cannot-show' });
+    render(<HeldWindowStrip />);
+
+    expect(parts()).toEqual(BEHIND_A_DIVIDER);
+  });
+
+  it('stands behind a divider of its own when it says each tab is debugged, in the line’s plain colour', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(parts()).toEqual(BEHIND_A_DIVIDER);
+    expect(screen.getByTestId('held-window-debugged').getAttribute('style')).toBeNull();
+    expect(screen.queryByTestId('held-window-stays')).toBeNull();
+  });
+
+  it('leaves no divider behind when there is nothing to say', () => {
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+
+    expect(parts()).toEqual(['dt-held-strip-follow', 'dt-held-strip-divider', 'dt-held-strip-tab']);
+  });
+});
