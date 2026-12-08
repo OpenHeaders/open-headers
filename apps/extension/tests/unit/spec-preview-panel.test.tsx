@@ -246,7 +246,7 @@ describe('SpecPreviewPanel', () => {
     publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
     renderPanel(SPEC_TAB);
     const [field] = screen.getAllByTestId('spec-card-field');
-    expect(field.textContent).toBe('protocolVersion5.0');
+    expect(field.textContent).toBe('Protocol version5.0');
     expect(field.querySelector('button, input')).toBeNull();
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
@@ -258,9 +258,9 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-title')).toBe('Note Topics');
     expect(screen.getByTestId('spec-card').textContent).toContain('2.0.0');
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
-      'contactname: John Doe · email: john.doe@openheaders.io',
-      'idurn:openheaders:notes',
-      'defaultContentTypeapplication/json',
+      'Contactname: John Doe · email: john.doe@openheaders.io',
+      'IDurn:openheaders:notes',
+      'Content typeapplication/json',
     ]);
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
@@ -326,7 +326,7 @@ describe('SpecPreviewPanel', () => {
     const channel = screen
       .getAllByTestId('spec-card-field')
       .find((node) => node.getAttribute('data-field') === 'channel');
-    expect(channel?.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect(channel?.textContent).toBe('ChannelnoteEventsnotes/{noteId}/events');
     expect(channel?.querySelector('[data-testid="spec-card-go"]')?.getAttribute('data-outline-key')).toBe(
       'channel:noteEvents',
     );
@@ -367,13 +367,13 @@ describe('SpecPreviewPanel', () => {
     publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
     renderPanel(SPEC_TAB);
     expect(fields()).toEqual([
-      'channelnoteRepliesnotes/replies',
-      'address$message.header#/replyTo',
-      'messagesnoteCreated',
+      'ChannelnoteRepliesnotes/replies',
+      'Address$message.header#/replyTo',
+      'MessagesnoteCreated',
     ]);
     const LISTED = "      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n";
     act(() => sayAsyncOutline(NOTE_TOPICS.replace(LISTED, '')));
-    expect(fields()).toEqual(['channelnoteRepliesnotes/replies', 'address$message.header#/replyTo']);
+    expect(fields()).toEqual(['ChannelnoteRepliesnotes/replies', 'Address$message.header#/replyTo']);
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
     expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
   });

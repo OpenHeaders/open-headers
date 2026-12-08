@@ -79,6 +79,53 @@ const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
   madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
 };
 
+/**
+ * The words for the document's keywords a part's own facts are written
+ * under. A keyword with no word here — an extension, a binding's own —
+ * reads as the document wrote it.
+ */
+const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  ['termsOfService', 'workbench.editors.spec.preview.fact.termsOfService'],
+  ['contact', 'workbench.editors.spec.preview.fact.contact'],
+  ['license', 'workbench.editors.spec.preview.fact.license'],
+  ['externalDocs', 'workbench.editors.spec.preview.fact.externalDocs'],
+  ['id', 'workbench.editors.spec.preview.fact.id'],
+  ['defaultContentType', 'workbench.editors.spec.preview.fact.defaultContentType'],
+  ['contentType', 'workbench.editors.spec.preview.fact.contentType'],
+  ['tags', 'workbench.editors.spec.preview.fact.tags'],
+  ['title', 'workbench.editors.spec.preview.fact.title'],
+  ['summary', 'workbench.editors.spec.preview.fact.summary'],
+  ['host', 'workbench.editors.spec.preview.fact.host'],
+  ['pathname', 'workbench.editors.spec.preview.fact.pathname'],
+  ['protocol', 'workbench.editors.spec.preview.fact.protocol'],
+  ['protocolVersion', 'workbench.editors.spec.preview.fact.protocolVersion'],
+  ['address', 'workbench.editors.spec.preview.fact.address'],
+  ['action', 'workbench.editors.spec.preview.fact.action'],
+  ['channel', 'workbench.editors.spec.preview.fact.channel'],
+  ['messages', 'workbench.editors.spec.preview.fact.messages'],
+  ['name', 'workbench.editors.spec.preview.fact.name'],
+  ['location', 'workbench.editors.spec.preview.fact.location'],
+  ['type', 'workbench.editors.spec.preview.fact.type'],
+  ['scheme', 'workbench.editors.spec.preview.fact.scheme'],
+  ['bearerFormat', 'workbench.editors.spec.preview.fact.bearerFormat'],
+  ['openIdConnectUrl', 'workbench.editors.spec.preview.fact.openIdConnectUrl'],
+  ['url', 'workbench.editors.spec.preview.fact.url'],
+  ['correlationId', 'workbench.editors.spec.preview.fact.correlationId'],
+  ['scopes', 'workbench.editors.spec.preview.fact.scopes'],
+  ['format', 'workbench.editors.spec.preview.fact.format'],
+  ['const', 'workbench.editors.spec.preview.fact.const'],
+  ['default', 'workbench.editors.spec.preview.fact.default'],
+  ['enum', 'workbench.editors.spec.preview.fact.enum'],
+  ['minimum', 'workbench.editors.spec.preview.fact.minimum'],
+  ['maximum', 'workbench.editors.spec.preview.fact.maximum'],
+  ['minLength', 'workbench.editors.spec.preview.fact.minLength'],
+  ['maxLength', 'workbench.editors.spec.preview.fact.maxLength'],
+  ['pattern', 'workbench.editors.spec.preview.fact.pattern'],
+  ['examples', 'workbench.editors.spec.preview.fact.examples'],
+  ['deprecated', 'workbench.editors.spec.preview.fact.deprecated'],
+  ['items', 'workbench.editors.spec.preview.fact.items'],
+]);
+
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
@@ -351,7 +398,11 @@ const FieldRow: React.FC<FieldRowProps> = ({
   );
 };
 
-/** What a part itself says under one of the document's keywords: the keyword, then its value. */
+/**
+ * What a part itself says under one of the document's keywords: a label,
+ * then its value. The label is the word for the keyword where there is
+ * one, and the keyword as the document wrote it otherwise.
+ */
 const FactRow: React.FC<FieldRowProps> = ({
   field,
   ticks,
@@ -363,16 +414,20 @@ const FactRow: React.FC<FieldRowProps> = ({
   drawMore,
 }) => {
   const { token } = theme.useToken();
+  const t = useT();
   const mark = useFieldMark({ field, drawMark });
   const description = fieldDescription({ field, drawText });
+  const word = FACT_KEYS.get(field.name);
   return (
     <div className="oh-spec-card-fact" data-testid="spec-card-field" data-field={field.name}>
       <span
-        className="oh-spec-card-fact-label"
+        className={word !== undefined ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
         style={field.deprecated ? STRUCK : undefined}
+        // A worded label says on hover the keyword the document writes.
+        title={word !== undefined ? field.name : undefined}
         data-testid="spec-card-fact-label"
       >
-        {field.name}
+        {word !== undefined ? t(word) : field.name}
       </span>
       <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
         {ticks ??

@@ -18,10 +18,14 @@
 
 .oh-spec-card-fact-label {
   grid-column: 1;
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 11px;
   color: var(--ant-color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+/* A keyword with no word of its own reads as the document wrote it. */
+.oh-spec-card-fact-keyword {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 11px;
 }
 
 .oh-spec-card-fact-value {

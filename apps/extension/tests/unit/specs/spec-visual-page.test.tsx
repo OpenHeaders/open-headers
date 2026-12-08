@@ -407,6 +407,18 @@ describe('how the page lays a part out', () => {
     expect((box.firstElementChild as HTMLElement).style.marginTop).toBe('0px');
   });
 
+  it('words a keyword it knows and reads any other as the document wrote it', () => {
+    sayOutline(
+      'asyncapi: 3.0.0\nid: urn:openheaders:bare\nx-owner: notes-team\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels: {}\n',
+    );
+    renderFace();
+    const labels = within(screen.getByTestId('spec-visual-head-facts')).getAllByTestId('spec-card-fact-label');
+    expect(labels.map((label) => [label.textContent, label.getAttribute('title'), label.className])).toEqual([
+      ['ID', 'id', 'oh-spec-card-fact-label'],
+      ['x-owner', null, 'oh-spec-card-fact-label oh-spec-card-fact-keyword'],
+    ]);
+  });
+
   it('draws no box for a document that says its name alone', () => {
     sayOutline('asyncapi: 3.0.0\ninfo:\n  title: Bare\n  version: 1.0.0\nchannels: {}\n');
     renderFace();
@@ -429,7 +441,9 @@ describe('how the page lays a part out', () => {
     expect(field('type').className).toBe('oh-spec-card-fact');
     expect(field('type').parentElement?.className).toBe('oh-spec-card-facts');
     expect(cells('type')).toEqual(['oh-spec-card-fact-label', 'oh-spec-card-fact-value']);
-    expect(field('type').firstElementChild?.textContent).toBe('type');
+    // The label is the word for the keyword, and says on hover the keyword the document writes.
+    expect(field('type').firstElementChild?.textContent).toBe('Type');
+    expect(field('type').firstElementChild?.getAttribute('title')).toBe('type');
     // A property: its name, then its type, each in its own column down the list of properties.
     expect(field('id').className).toBe('oh-spec-card-prop');
     expect(field('id').parentElement?.className).toBe('oh-spec-card-props');
@@ -1207,14 +1221,14 @@ describe('a plain value of an open row', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('servers', SERVER);
-    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('protocolVersion5.0');
+    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('Protocol version5.0');
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, true);
     render(<Face {...asks()} />);
     sayCaret('servers', SERVER);
-    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('protocolVersion5.0');
+    expect(within(rowOf(SERVER)).getByTestId('spec-visual-row-body').textContent).toContain('Protocol version5.0');
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
@@ -1236,7 +1250,7 @@ describe('what a row’s line draws as its mark and its box', () => {
 
   it('leads the open row’s fields, each value under its own keyword and as the text writes it', () => {
     renderOpen(NOTE_TOPICS, 'servers', SERVER);
-    expect(fieldsOf(SERVER).slice(0, 4)).toEqual([`host${HOST}`, 'pathname/v2', 'protocolmqtts', 'protocolVersion5.0']);
+    expect(fieldsOf(SERVER).slice(0, 4)).toEqual([`Host${HOST}`, 'Path/v2', 'Protocolmqtts', 'Protocol version5.0']);
     // The line reads them as it did: the host with its pathname in the box, the protocol in capitals.
     expect(line(SERVER, 'place')).toBe(`${HOST}/v2`);
     expect(line(SERVER, 'chip')).toBe('MQTTS');
@@ -1282,7 +1296,7 @@ describe('what a row’s line draws as its mark and its box', () => {
     const written = NOTE_TOPICS.replace('pathname: /v2', 'pathname: /v3').replace('protocol: mqtts', 'protocol: wss');
     act(() => sayOutline(written));
     expect(openRows()).toEqual([SERVER]);
-    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`host${HOST}`, 'pathname/v3', 'protocolwss']);
+    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`Host${HOST}`, 'Path/v3', 'Protocolwss']);
     expect(line(SERVER, 'place')).toBe(`${HOST}/v3`);
     expect(line(SERVER, 'chip')).toBe('WSS');
   });
@@ -1290,16 +1304,16 @@ describe('what a row’s line draws as its mark and its box', () => {
   it('lists one value for a server that says no pathname, and the pathname once the text says it', () => {
     renderOpen(NOTE_TOPICS, 'components', 'components:servers', 'component:servers:local');
     const LOCAL = 'component:servers:local';
-    expect(fieldsOf(LOCAL)).toEqual(['hostlocalhost:1883', 'protocolmqtt']);
+    expect(fieldsOf(LOCAL)).toEqual(['Hostlocalhost:1883', 'Protocolmqtt']);
     act(() => sayOutline(NOTE_TOPICS.replace('      protocol: mqtt\n', '      protocol: mqtt\n      pathname: /v1\n')));
-    expect(fieldsOf(LOCAL)).toEqual(['hostlocalhost:1883', 'pathname/v1', 'protocolmqtt']);
+    expect(fieldsOf(LOCAL)).toEqual(['Hostlocalhost:1883', 'Path/v1', 'Protocolmqtt']);
     expect(valuePress(LOCAL, 'pathname').textContent).toBe('/v1');
     expect(line(LOCAL, 'place')).toBe('localhost:1883/v1');
   });
 
   it('lists a channel’s address, and for an operation, whose box is its channel’s, its direction alone', () => {
     const asked = renderOpen(NOTE_TOPICS, 'channels', 'channel:noteEvents');
-    expect(fieldsOf('channel:noteEvents')[0]).toBe('addressnotes/{noteId}/events');
+    expect(fieldsOf('channel:noteEvents')[0]).toBe('Addressnotes/{noteId}/events');
     fireEvent.click(valuePress('channel:noteEvents', 'address'));
     fireEvent.change(field(), { target: { value: 'notes/{noteId}/changes' } });
     fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
@@ -1310,9 +1324,9 @@ describe('what a row’s line draws as its mark and its box', () => {
     expect(line('asyncOperation:onNoteEvent', 'place')).toBe('notes/{noteId}/events');
     // Its direction stands whole, both members read; the address is no field of its own.
     expect(fieldsOf('asyncOperation:onNoteEvent').slice(0, 3)).toEqual([
-      'actionsendreceive',
-      'channelnoteEventsnotes/{noteId}/events',
-      'summaryA note changed',
+      'Actionsendreceive',
+      'ChannelnoteEventsnotes/{noteId}/events',
+      'SummaryA note changed',
     ]);
     expect(within(rowOf('asyncOperation:onNoteEvent')).getAllByTestId('spec-visual-value')).toHaveLength(1);
   });
@@ -1320,12 +1334,12 @@ describe('what a row’s line draws as its mark and its box', () => {
   it('lists the content type a message writes itself, and none where it takes the document’s', () => {
     const MESSAGE = 'message:NoteEvent';
     renderOpen(NOTE_TOPICS, 'components', 'components:messages', MESSAGE);
-    expect(fieldsOf(MESSAGE).slice(0, 2)).toEqual(['contentTypeapplication/cloudevents+json', 'titleNote event']);
+    expect(fieldsOf(MESSAGE).slice(0, 2)).toEqual(['Content typeapplication/cloudevents+json', 'TitleNote event']);
     expect(valuePress(MESSAGE, 'contentType').textContent).toBe('application/cloudevents+json');
     const taken = NOTE_TOPICS.replace('      contentType: application/cloudevents+json\n', '');
     expect(taken).not.toBe(NOTE_TOPICS);
     act(() => sayOutline(taken));
-    expect(fieldsOf(MESSAGE)[0]).toBe('titleNote event');
+    expect(fieldsOf(MESSAGE)[0]).toBe('TitleNote event');
     expect(fieldsOf(MESSAGE).some((said) => said?.startsWith('contentType'))).toBe(false);
   });
 
@@ -1333,20 +1347,20 @@ describe('what a row’s line draws as its mark and its box', () => {
     const SCHEME = 'component:securitySchemes:userPassword';
     renderOpen(NOTE_TOPICS, 'components', 'components:securitySchemes', SCHEME);
     expect(line(SCHEME, 'chip')).toBe('userPassword');
-    expect(fieldsOf(SCHEME)).toEqual(['typeuserPassword']);
+    expect(fieldsOf(SCHEME)).toEqual(['TypeuserPassword']);
     expect(valuePress(SCHEME, 'type').tagName).toBe('BUTTON');
   });
 
   it('lists them as text in a row that stands for another part, and on a text that takes no edit from the page', () => {
     renderOpen(NOTE_TOPICS, 'servers', 'server:development');
-    expect(fieldsOf('server:development')).toEqual(['hostlocalhost:1883', 'protocolmqtt']);
+    expect(fieldsOf('server:development')).toEqual(['Hostlocalhost:1883', 'Protocolmqtt']);
     expect(rowValues()).toEqual([]);
     cleanup();
     __resetSpecLiveOutlinesForTests();
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('servers', SERVER);
-    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`host${HOST}`, 'pathname/v2', 'protocolmqtts']);
+    expect(fieldsOf(SERVER).slice(0, 3)).toEqual([`Host${HOST}`, 'Path/v2', 'Protocolmqtts']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
@@ -1474,7 +1488,7 @@ describe('a plain value of the document’s head', () => {
     render(<Face {...asks()} />);
     expect(screen.getByTestId('spec-visual-title').textContent).toBe('Note Topics');
     expect(screen.getByTestId('spec-visual-version').textContent).toBe('2.0.0');
-    expect(screen.getByTestId('spec-visual-head').textContent).toContain('idurn:openheaders:notes');
+    expect(screen.getByTestId('spec-visual-head').textContent).toContain('IDurn:openheaders:notes');
     expect(headValues()).toEqual([]);
     cleanup();
     __resetSpecLiveOutlinesForTests();
@@ -1776,10 +1790,10 @@ describe('a value of a kind', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('operations', OPERATION);
-    expect(fieldsOf(OPERATION)[0]).toBe('actionreceive');
+    expect(fieldsOf(OPERATION)[0]).toBe('Actionreceive');
     expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
     sayCaret(...SCHEME_CHAIN);
-    expect(fieldsOf(SCHEME)).toEqual(['typeX509']);
+    expect(fieldsOf(SCHEME)).toEqual(['TypeX509']);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 });
@@ -2067,7 +2081,7 @@ describe('a value that names another part', () => {
   it('reads as the part’s name, the link that leads to it, with a press of its own beside it: an operation’s channel', () => {
     const asked = renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
     const field = channelField(RECEIVE);
-    expect(field.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect(field.textContent).toBe('ChannelnoteEventsnotes/{noteId}/events');
     expect([lead(field)?.textContent, lead(field)?.getAttribute('data-outline-key')]).toEqual([
       'noteEvents',
       'channel:noteEvents',
@@ -2122,7 +2136,7 @@ describe('a value that names another part', () => {
     renderOpen(NOTE_TOPICS, 'operations', RECEIVE);
     act(() => sayOutline(on('noteReplies')));
     const field = channelField(RECEIVE);
-    expect(field.textContent).toBe('channelnoteRepliesnotes/replies');
+    expect(field.textContent).toBe('ChannelnoteRepliesnotes/replies');
     expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:noteReplies');
     expect(names(field)?.getAttribute('aria-label')).toBe('noteReplies');
     expect(within(rowOf(RECEIVE)).getByTestId('spec-visual-row-place').textContent).toBe('notes/replies');
@@ -2162,7 +2176,7 @@ describe('a value that names another part', () => {
   it('lists the channels for a reference that names none the text holds: the name is text, and a pick mends it', () => {
     const asked = renderOpen(on('gone'), 'operations', RECEIVE);
     const field = channelField(RECEIVE);
-    expect(field.textContent).toBe('channelgone');
+    expect(field.textContent).toBe('Channelgone');
     expect(lead(field)).toBeNull();
     fireEvent.click(names(field) as HTMLElement);
     expect(listed().map((option) => option.getAttribute('data-value'))).toEqual([
@@ -2179,7 +2193,7 @@ describe('a value that names another part', () => {
   it('stands alone, the link with no press, where the text holds no other channel to name', () => {
     renderOpen(ONE, 'operations', 'asyncOperation:send');
     const field = channelField('asyncOperation:send');
-    expect(field.textContent).toBe('channelnotesnotes');
+    expect(field.textContent).toBe('Channelnotesnotes');
     expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:notes');
     expect(names(field)).toBeNull();
     expect(field.querySelector('button')).toBeNull();
@@ -2188,8 +2202,8 @@ describe('a value that names another part', () => {
   it('draws a reply’s channel the same way, and asks by where the reply writes its reference', () => {
     const asked = renderOpen(NOTE_TOPICS, 'operations', SEND);
     expect(channelFields(SEND).map((field) => field.textContent)).toEqual([
-      'channelnoteCommandsnotes/commands',
-      'channelnoteRepliesnotes/replies',
+      'ChannelnoteCommandsnotes/commands',
+      'ChannelnoteRepliesnotes/replies',
     ]);
     const reply = () => channelField(SEND, 1);
     expect(lead(reply())?.getAttribute('data-outline-key')).toBe('channel:noteReplies');
@@ -2207,7 +2221,7 @@ describe('a value that names another part', () => {
     render(<Face {...asks()} />);
     sayCaret('operations', RECEIVE);
     const field = channelField(RECEIVE);
-    expect(field.textContent).toBe('channelnoteEventsnotes/{noteId}/events');
+    expect(field.textContent).toBe('ChannelnoteEventsnotes/{noteId}/events');
     expect(lead(field)?.getAttribute('data-outline-key')).toBe('channel:noteEvents');
     expect(names(field)).toBeNull();
   });
@@ -2563,7 +2577,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', true]]);
     const field = listIn(SEND, 'Reply')?.closest('[data-testid="spec-card-field"]');
     if (!(field instanceof HTMLElement)) throw new Error('the list stands in no field');
-    expect([field.getAttribute('data-field'), field.textContent]).toEqual(['messages', 'messagesnoteCreated']);
+    expect([field.getAttribute('data-field'), field.textContent]).toEqual(['messages', 'MessagesnoteCreated']);
     // The name stands once, the link beside its tick.
     expect(
       within(field)
@@ -2590,7 +2604,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     renderOpen(NOTE_TOPICS, 'operations', SEND);
     act(() => sayOutline(NOTE_TOPICS.replace(REPLY_LISTED, '')));
     expect(drawn(SEND, 'Reply')).toEqual([[CREATED, 'noteCreated', false]]);
-    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'messagesnoteCreated']);
+    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'MessagesnoteCreated']);
     act(() =>
       sayOutline(
         NOTE_TOPICS.replace(
@@ -2611,7 +2625,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     act(() => sayOutline(lost.replace(REPLY_LISTED, '')));
     // No name stands to tick: the place alone draws nothing.
     expect(listIn(SEND, 'Reply')).toBeNull();
-    expect(fieldsIn(SEND, 'Reply')).toEqual([['address', 'address$message.header#/replyTo']]);
+    expect(fieldsIn(SEND, 'Reply')).toEqual([['address', 'Address$message.header#/replyTo']]);
   });
 
   it('draws no traits for a message in a text with no trait of a message, and a tick for each once it holds one', () => {
@@ -2648,7 +2662,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     sayOutline(NOTE_TOPICS, false, 'json');
     render(<Face {...asks()} />);
     sayCaret('operations', SEND);
-    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'messagesnoteCreated']);
+    expect(fieldsIn(SEND, 'Reply')).toContainEqual(['messages', 'MessagesnoteCreated']);
     sayCaret('operations', RECEIVE);
     expect(
       within(sectionOf(RECEIVE, 'Operation Traits'))
@@ -2922,7 +2936,7 @@ describe('a schema’s values on the page', () => {
 
   it('lists what a schema says of itself first in its open row, each under its keyword, with no quiet line over them', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, COUNT);
-    expect(fieldsOf(COUNT)).toEqual(['typeinteger', 'minimum0', 'maximum10']);
+    expect(fieldsOf(COUNT)).toEqual(['Typeinteger', 'Minimum0', 'Maximum10']);
     expect(rowValues().map((value) => value.textContent)).toEqual(['integer', '0', '10']);
     // The card's quiet line says the same two facts: the row's body draws them once.
     expect(within(rowOf(COUNT)).getByTestId('spec-visual-row-body').textContent).not.toContain('minimum: 0');
@@ -2937,7 +2951,7 @@ describe('a schema’s values on the page', () => {
       fieldsOf(NOTE)
         .slice(0, 2)
         .map((text) => text?.slice(0, 4)),
-    ).toEqual(['type', 'idin']);
+    ).toEqual(['Type', 'idin']);
     expect(presses(NOTE, 'type')).toEqual(['object']);
   });
 
@@ -3038,7 +3052,7 @@ describe('a schema’s values on the page', () => {
 
   it('is no press in a schema that stands for another, nor on a text that takes no edit from the page', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, 'schema:Alias');
-    expect(fieldsOf('schema:Alias')).toEqual(['typeinteger', 'minimum0', 'maximum10']);
+    expect(fieldsOf('schema:Alias')).toEqual(['Typeinteger', 'Minimum0', 'Maximum10']);
     expect(rowValues()).toEqual([]);
     cleanup();
     sayOutline(NOTE_SCHEMAS, false, 'json');
@@ -3356,7 +3370,7 @@ describe('the values a schema allows, on the page', () => {
     );
     expect(count).not.toBe(NOTE_SCHEMAS);
     const asked = renderOpen(count, ...SCHEMAS, COUNT);
-    expect(fieldsOf(COUNT)).toEqual(['typeinteger', 'enum15', 'minimum0', 'maximum10']);
+    expect(fieldsOf(COUNT)).toEqual(['Typeinteger', 'Allowed values15', 'Minimum0', 'Maximum10']);
     expect(chips(COUNT, 'enum')).toEqual(['1', '5']);
     fireEvent.click(takeOf(COUNT, 'enum', '1'));
     expect(asked.onMember.mock.calls).toEqual([

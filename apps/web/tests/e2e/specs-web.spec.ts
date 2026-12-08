@@ -1172,7 +1172,7 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const preview = page.getByTestId('spec-preview').filter({ visible: true });
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
   await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('production');
-  await expect(preview.getByTestId('spec-card-field')).toHaveText(['protocolVersion2.0']);
+  await expect(preview.getByTestId('spec-card-field')).toHaveText(['Protocol version2.0']);
   await expect(preview.getByTestId('spec-visual-value')).toHaveCount(0);
 
   // The text's own face holds each value on its own line, quoted where YAML would read it as something else.
@@ -1218,7 +1218,7 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   // Open, the row lists them first among its fields, each under its keyword and as the text writes it.
   await server.getByTestId('spec-visual-row-press').click();
   await expect(server).toHaveAttribute('data-open', 'true');
-  await expect(server.getByTestId('spec-card-field')).toHaveText(['hostws.openheaders.com', 'protocolwss']);
+  await expect(server.getByTestId('spec-card-field')).toHaveText(['Hostws.openheaders.com', 'Protocolwss']);
   await expect(server.getByTestId('spec-visual-value')).toHaveText(['ws.openheaders.com', 'wss']);
   await expect(placeOf(SERVER)).toHaveText('ws.openheaders.com');
   await expect(mark).toHaveText('WSS');
@@ -1257,7 +1257,7 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   // A pathname More fields writes stands between them, a value like the others, and joins the box.
   await server.getByTestId('spec-visual-fields-press').click();
   await server.locator('[data-testid="spec-visual-field-add"][data-field="pathname"]').click();
-  await expect(server.getByTestId('spec-card-field')).toHaveText([`host${HOST}`, 'pathname/v1', 'protocolws']);
+  await expect(server.getByTestId('spec-card-field')).toHaveText([`Host${HOST}`, 'Path/v1', 'Protocolws']);
   await expect(placeOf(SERVER)).toHaveText(`${HOST}/v1`);
   await valuePress(SERVER, 'pathname').click();
   await expect(input).toHaveValue('/v1');
@@ -1277,7 +1277,7 @@ test('T13 — Visual lists in an open row the values its line draws as its mark 
   const channel = visualRow(CHANNEL);
   await channel.getByTestId('spec-visual-row-press').click();
   await expect(channel).toHaveAttribute('data-open', 'true');
-  await expect(fieldOf(CHANNEL, 'address')).toHaveText('address/notes/events');
+  await expect(fieldOf(CHANNEL, 'address')).toHaveText('Address/notes/events');
   await valuePress(CHANNEL, 'address').click();
   await expect(input).toHaveValue('/notes/events');
   await page.keyboard.type('/notes/changes');
@@ -1626,8 +1626,8 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   await server.getByTestId('spec-visual-row-press').click();
   await expect(server).toHaveAttribute('data-open', 'true');
   await expect(server.getByTestId('spec-card-field')).toHaveText([
-    'hostws.openheaders.com',
-    'protocolwss',
+    'Hostws.openheaders.com',
+    'Protocolwss',
     'x-retries3',
     'x-internaltruefalse',
   ]);
@@ -1813,7 +1813,7 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await operation.getByTestId('spec-visual-row-press').click();
   await expect(operation).toHaveAttribute('data-open', 'true');
-  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(channelOf(OPERATION)).toHaveText('ChannelnoteEvents/notes/events');
   await expect(leadOf(OPERATION)).toHaveAttribute('data-outline-key', 'channel:noteEvents');
   await expect(namesOf(OPERATION)).toHaveAttribute('aria-label', 'noteEvents');
   await expect(operation.getByTestId('spec-visual-value')).toHaveText(['Follow the notes carrying a tag']);
@@ -1832,7 +1832,7 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   // beside it and the row's line follow, the row stays open, and the press holds the focus.
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(channelOf(OPERATION)).toHaveText('Channelpresence/notes/presence');
   await expect(leadOf(OPERATION)).toHaveAttribute('data-outline-key', 'channel:presence');
   await expect(place).toHaveText('/notes/presence');
   await expect(pick).toHaveCount(0);
@@ -1842,11 +1842,11 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
 
   // The page's undo key, from the press, puts the operation back on its channel; redo moves it again.
   await page.keyboard.press(undo);
-  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(channelOf(OPERATION)).toHaveText('ChannelnoteEvents/notes/events');
   await expect(place).toHaveText('/notes/events');
   await expect(operation).toHaveAttribute('data-open', 'true');
   await page.keyboard.press(redo);
-  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(channelOf(OPERATION)).toHaveText('Channelpresence/notes/presence');
   await expect(place).toHaveText('/notes/presence');
 
   // Escape, the channel the text names already, and the list left for another control write nothing.
@@ -1858,19 +1858,19 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await namesOf(OPERATION).click();
   await page.keyboard.press('Enter');
   await expect(pick).toHaveCount(0);
-  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(channelOf(OPERATION)).toHaveText('Channelpresence/notes/presence');
   await namesOf(OPERATION).click();
   await expect(pick).toHaveCount(1);
   await visual.getByTestId('spec-visual-head').getByText('Live changes to notes, over WebSocket').click();
   await expect(pick).toHaveCount(0);
-  await expect(channelOf(OPERATION)).toHaveText('channelpresence/notes/presence');
+  await expect(channelOf(OPERATION)).toHaveText('Channelpresence/notes/presence');
   await expect(namesOf(OPERATION)).not.toBeFocused();
 
   // By a press: the first channel again, from the list.
   await namesOf(OPERATION).click();
   await listedPart('#/channels/noteEvents').click();
   await expect(pick).toHaveCount(0);
-  await expect(channelOf(OPERATION)).toHaveText('channelnoteEvents/notes/events');
+  await expect(channelOf(OPERATION)).toHaveText('ChannelnoteEvents/notes/events');
   await expect(place).toHaveText('/notes/events');
   await expect(namesOf(OPERATION)).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
@@ -1885,7 +1885,7 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await namesOf(OPERATION).click();
   await expect(listed).toHaveText(['noteEvents/notes/events', 'presence/notes/presence', 'newChannel/new-channel']);
   await listedPart('#/channels/newChannel').click();
-  await expect(channelOf(OPERATION)).toHaveText('channelnewChannel/new-channel');
+  await expect(channelOf(OPERATION)).toHaveText('ChannelnewChannel/new-channel');
   await expect(place).toHaveText('/new-channel');
   await expect(cleanStrip()).toHaveText('No problems found');
 
@@ -1903,13 +1903,13 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await expect(channelOf(REPLY)).toHaveCount(0);
   await reply.getByTestId('spec-visual-fields-press').click();
   await reply.locator('[data-testid="spec-visual-field-add"][data-field="channel"]').click();
-  await expect(channelOf(REPLY)).toHaveText('channelnewChannel/new-channel');
+  await expect(channelOf(REPLY)).toHaveText('ChannelnewChannel/new-channel');
   await expect(reply.locator('[data-testid="spec-visual-field-add"][data-field="channel"]')).toHaveCount(0);
   await namesOf(REPLY).click();
   await expect(pick).toHaveText('newChannel');
   await expect(listed).toHaveText(['noteEvents/notes/events', 'presence/notes/presence', 'newChannel/new-channel']);
   await listedPart('#/channels/noteEvents').click();
-  await expect(channelOf(REPLY)).toHaveText('channelnoteEvents/notes/events');
+  await expect(channelOf(REPLY)).toHaveText('ChannelnoteEvents/notes/events');
   await expect(namesOf(REPLY)).toBeFocused();
   await expect(reply).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
@@ -1926,7 +1926,7 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
   await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('sendSubscribe');
   await expect(preview.locator('[data-testid="spec-card-field"][data-field="channel"]')).toHaveText(
-    'channelnewChannel/new-channel',
+    'ChannelnewChannel/new-channel',
   );
   await expect(preview.getByTestId('spec-visual-value-names')).toHaveCount(0);
   await expect(visual.getByTestId('spec-visual-value-names')).toHaveCount(1);
@@ -2285,7 +2285,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
   await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('newReply');
   await expect(preview.locator('[data-testid="spec-card-field"][data-field="messages"]')).toHaveText(
-    'messagessubscribe',
+    'Messagessubscribe',
   );
   await expect(preview.getByTestId('spec-visual-list')).toHaveCount(0);
 
@@ -2837,7 +2837,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   const event = visualRow(EVENT);
   await expect(event).toHaveAttribute('data-open', 'true');
   await expect(event.getByTestId('spec-card-field')).toHaveText([
-    'typeobject',
+    'Typeobject',
     'changeenum: createdupdateddeletedRequiredMore fields3',
     'noteNoteRequired',
     'sequenceintegerminimum: 1RequiredMore fields8',
@@ -3019,7 +3019,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   await open(EVENT);
   const event = visualRow(EVENT);
   await expect(event.getByTestId('spec-card-field')).toHaveText([
-    'typeobject',
+    'Typeobject',
     'changeenum: createdupdateddeletedRequiredMore fields3',
     'noteNoteRequired',
     'sequenceintegerRequiredMore fields9',
@@ -3642,7 +3642,7 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   await open(EVENT);
   const event = visualRow(EVENT);
   await expect(event.getByTestId('spec-card-field')).toHaveText([
-    'typeobject',
+    'Typeobject',
     'changeenum: createdupdateddeletedRequiredMore fields3',
     'noteNoteRequired',
     'sequenceintegerRequiredMore fields9',
@@ -3766,13 +3766,13 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   await expect(ownFold).toHaveText('More fields2');
   await fieldOf(CREATED, 'type').getByTestId('spec-visual-value').click();
   await listedMember('integer').click();
-  await expect(fieldOf(CREATED, 'type')).toHaveText('typeinteger');
+  await expect(fieldOf(CREATED, 'type')).toHaveText('Typeinteger');
   await expect(ownFold).toHaveText('More fields9');
   await ownFold.click();
   await expect(created).toContainText('What this part can also say, and does not yet.');
   await expect(created.getByTestId('spec-visual-field-add')).toHaveText(OF_NUMBER);
   await created.locator('[data-testid="spec-visual-field-add"][data-field="default"]').click();
-  await expect(created.getByTestId('spec-card-field')).toHaveText(['typeinteger', 'default0']);
+  await expect(created.getByTestId('spec-card-field')).toHaveText(['Typeinteger', 'Default0']);
   await expect(ownFold).toHaveText('More fields8');
   await expect(created).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
@@ -3852,6 +3852,10 @@ test('T28 — Visual lays a part out to be read down: what the document says of 
     expect(box.left).toBeGreaterThanOrEqual(text.right);
     expect(box.top).toBeLessThan(text.bottom);
     await expect(facts.getByTestId('spec-card-field')).toHaveCount(await head.getByTestId('spec-card-field').count());
+    // Each label is the word for its keyword, and says the keyword on hover.
+    await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveText('Contact');
+    await expect(facts.getByTestId('spec-card-fact-label').first()).toHaveAttribute('title', 'contact');
+    await expect(facts.getByTestId('spec-card-fact-label').nth(1)).toHaveText('License');
     // Each label stands in one column and each value in the next.
     const labels = await leftsOf(facts.getByTestId('spec-card-fact-label'));
     const values = await leftsOf(facts.getByTestId('spec-card-fact-value'));
