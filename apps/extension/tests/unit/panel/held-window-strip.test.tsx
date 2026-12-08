@@ -1,5 +1,5 @@
 /**
- * HeldWindowStrip — in the Inspect window, the line under the toolbar that
+ * HeldWindowStrip — in the Inspect window, the line above the toolbar that
  * holds the Follow switch first, names the tab the window is on and says
  * one sentence about following at a time; nothing on a page the host does
  * not hold, and nothing on a host with no such window. The switch's label

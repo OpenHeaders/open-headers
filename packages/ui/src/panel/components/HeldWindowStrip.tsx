@@ -1,7 +1,9 @@
 /**
- * HeldWindowStrip — one line under the toolbar of the Inspect window: the
- * switch that makes it follow the focused tab, the tab the window is on,
- * and every sentence about where the window is.
+ * HeldWindowStrip — one line at the top of the Inspect window, above its
+ * toolbar and right under the window's title: the switch that makes it
+ * follow the focused tab, the tab the window is on, and every sentence
+ * about where the window is. It speaks of the window, so it stands with the
+ * window's title; the toolbar under it stands on the list it filters.
  *
  * Drawn only where the host holds this page as such a window
  * (`heldInspectorWindow`): inside the browser's developer tools, and on every

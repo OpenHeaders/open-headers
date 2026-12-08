@@ -1358,6 +1358,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   return (
     <FilterSyntaxDocsProvider value={openFilterSyntaxDocs}>
       <div className="dt-panel-root" ref={shellRef}>
+        <HeldWindowStrip />
+
         <PanelToolbar
           recording={ui.recording}
           onToggleRecording={() => ui.setRecording(!ui.recording)}
@@ -1384,8 +1386,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           onSwitchEnvironment={handlePanelSwitchEnv}
           onOpenTour={handleOpenTour}
         />
-
-        <HeldWindowStrip />
 
         <ShellLayout<PanelToolWindowId>
           tl={tl}

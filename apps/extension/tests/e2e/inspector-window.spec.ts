@@ -6,7 +6,7 @@
  * it serves itself:
  *
  *   1. The ask opens one window on the first tab: the background holds
- *      that tab, the window names it in the line under its toolbar and in
+ *      that tab, the window names it in the line above its toolbar and in
  *      its title, and lists a request the tab makes.
  *   2. The ask for the second tab moves that window there without loading
  *      its page again: no second window, the same document, its address
@@ -180,6 +180,11 @@ test('the ask opens one window, held on the tab asked for', async () => {
 
   // The window says which tab it is on, in the page's own words, and offers to follow.
   const strip = windowPage.getByTestId('held-window-strip');
+  // The line stands at the top of the window, above the toolbar.
+  const lineBottom = await strip.evaluate((line) => line.getBoundingClientRect().bottom);
+  const toolbarTop = await windowPage.locator('.dt-toolbar').evaluate((bar) => bar.getBoundingClientRect().top);
+  expect(await strip.evaluate((line) => line.getBoundingClientRect().top)).toBe(0);
+  expect(lineBottom).toBeLessThanOrEqual(toolbarTop);
   await expect(strip.locator('> *').first()).toHaveClass('dt-held-strip-follow');
   await expect(strip.locator('> *').first()).toContainText('Follow the focused tab');
   await expect(strip.getByTestId('held-window-tab')).toContainText('Site /first');

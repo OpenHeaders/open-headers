@@ -64,7 +64,7 @@
 }
 
 /* ── Held-window strip ──────────────────────────────────── */
-/* One line under the toolbar, only in the Inspect window: its Follow
+/* One line above the toolbar, only in the Inspect window: its Follow
  * switch, the tab the window is on, and one sentence — each behind a
  * divider with room on both sides. A long name is cut; the host and the
  * switch keep their room. */
