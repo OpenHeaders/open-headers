@@ -40,6 +40,7 @@ import { handleIncomingDelegatedMockFrame } from '@/background/delegated-mock-re
 import { mockHandlers } from '@/background/modules/message-handler/handlers/mocks';
 import type { HandlerArgs } from '@/background/modules/message-handler/types';
 import { installBackingStorage } from '../helpers/chrome-storage-backing';
+import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../helpers/identity-snapshot';
 
 const WORKSPACE = 'ws-mocks';
 const MOCK = 'mock0001';
@@ -117,12 +118,14 @@ beforeEach(async () => {
   h.wsRequest.mockReset();
   h.connected.clear();
   installBackingStorage();
+  installTestIdentitySnapshot();
   await resetBackendMockPlaces();
   __initSyncServiceForTests(WORKSPACE);
 });
 
 afterEach(() => {
   disposeSyncService();
+  clearTestIdentitySnapshot();
 });
 
 describe('the worker’s mock handlers', () => {

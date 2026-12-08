@@ -62,7 +62,7 @@ export interface MembersHost {
   readonly ownWorkspaceId: string;
   /** One acts message of the team's server arrives on its wire. */
   hears(message: SyncActsMessage): Promise<void>;
-  /** A save from one of the host's own pages, through the engine's dispatcher; a refusal rejects. */
+  /** A save from one of the host's own pages, through the engine's dispatcher; a refusal is the engine's answer. */
   saves(scope: string, body: MutationBody): Promise<unknown>;
   /** The person makes a workspace on this host — in the Org named, or the host's own. */
   makesAWorkspace(name: string, orgId?: string): Promise<string>;

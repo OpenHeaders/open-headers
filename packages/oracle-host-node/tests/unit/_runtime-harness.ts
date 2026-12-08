@@ -35,6 +35,7 @@ import {
   type WorkspaceTreeRuntimeOptions,
 } from '../../src/workspace-tree/runtime';
 import { createHostStorageFake, type HostStorageFake } from './_host-storage-fake';
+import { signInTheOperator } from './_operators-token';
 
 const run = promisify(execFile);
 
@@ -97,6 +98,7 @@ export async function openRuntimeHarness(
   setHostLogger(logger);
   const storage = createHostStorageFake();
   setHostStorage(storage);
+  await signInTheOperator();
   resetWorkspaceStore();
   setOracleHostHooks({ getActiveWorkspaceId, peekActiveWorkspaceId });
   __initGlobalSyncServiceForTests();

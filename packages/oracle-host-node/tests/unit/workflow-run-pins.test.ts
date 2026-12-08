@@ -64,6 +64,7 @@ import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 // ── The goldens ─────────────────────────────────────────────────────
 
@@ -93,7 +94,7 @@ const goldens: Goldens = JSON.parse(
 );
 
 const wsId = goldens.workspaceId;
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 // ── Loopback server ─────────────────────────────────────────────────
 
@@ -239,9 +240,10 @@ function expectGolden(actual: unknown, golden: unknown): void {
   expect(JSON.stringify(actual)).toBe(JSON.stringify(golden));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });

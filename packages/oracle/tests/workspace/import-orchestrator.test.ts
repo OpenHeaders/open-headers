@@ -18,6 +18,7 @@ import type { Mock } from '@openheaders/core/types';
 import type { ImportPlan, WorkspaceExport } from '@openheaders/core/workspace-export';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestCollectionsPlanMakes } from '../../src/workspace/import-orchestrator/plan-helpers';
+import { signInTheHostsOwnPerson } from '../_signed-in';
 
 const { blobs } = vi.hoisted(() => ({ blobs: new Map<string, unknown>() }));
 
@@ -154,6 +155,8 @@ beforeEach(async () => {
     scheduleRuleEngineUpdate: vi.fn(),
     recordLog: vi.fn(),
   });
+  const { installIdentitySnapshot } = await import('@openheaders/core/identity');
+  signInTheHostsOwnPerson(installIdentitySnapshot);
   orchestrator = await import('../../src/workspace/import-orchestrator/index');
 });
 
@@ -540,6 +543,23 @@ describe('importWorkspace — local-mutation emission (resident sync service)', 
     const stored = blobs.get('oh.ws.ws-active.rules') as Array<{ enabled: boolean }>;
     expect(stored).toHaveLength(1);
     expect(stored[0].enabled).toBe(false);
+  });
+
+  it("lands nothing where the door refuses the person: an import is a person's write", async () => {
+    const { events } = await initService();
+    const { clearIdentitySnapshot } = await import('@openheaders/core/identity');
+    clearIdentitySnapshot();
+
+    await orchestrator.importWorkspace({
+      incoming: makeExport(),
+      strategies: {},
+      target: { mode: 'current' },
+      sourceHash: 'sha256:refused',
+    });
+
+    const service = await import('@openheaders/oracle/sync/service');
+    expect(service.getOracleForCurrentWorkspace()?.materializeAll()).toEqual([]);
+    expect(events).toEqual([]);
   });
 
   it('update collisions converge set members without duplicates', async () => {

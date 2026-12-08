@@ -73,6 +73,9 @@ beforeEach(async () => {
   vi.resetModules();
   const { setOracleHostHooks } = await import('@openheaders/oracle/sync');
   setOracleHostHooks({ getActiveWorkspaceId: () => 'ws-files' });
+  // Seated through the registry this case re-imported: a put is a person's write, and the door refuses nobody's.
+  const { installTestIdentitySnapshot } = await import('../helpers/identity-snapshot');
+  installTestIdentitySnapshot();
   syncService = await import('@openheaders/oracle/sync/service');
   filesStore = await import('@openheaders/oracle/entity/files-store');
   syncService.__initSyncServiceForTests('ws-files');

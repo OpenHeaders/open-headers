@@ -282,6 +282,8 @@ beforeEach(async () => {
   __resetSyncStatusAggregateForTests();
   clearIdentitySnapshot();
   await ensureSyntheticIdentity({ hostKind: 'browser', now: NOW });
+  // Signed in: a case seeds its requests as the host's own person, and the door refuses nobody's write.
+  await refreshIdentitySnapshotFromHostStorage();
   far.calls.length = 0;
   far.headerNames.length = 0;
   far.wire = placeWire;

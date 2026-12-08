@@ -22,10 +22,11 @@ import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createMockDoor, desktopMockPolicy, type MockDoor } from '../../src/mock';
 import { createHostStorageFake } from './_host-storage-fake';
 import { makeAnswer, makeListRoute, makeMock, makeRoute, send } from './_mock-fixtures';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mocks';
 const MOCK = 'mock0001';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const BODY = '{"host":"{{host}}","stage":"{{env.stage}}","id":"{{call.path.id}}","kept":"{{nothing}}"}';
 
@@ -78,9 +79,10 @@ async function task(port: number): Promise<Record<string, string>> {
   return JSON.parse((await send(port, 'GET /tasks/7')).body);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   changed = 0;
   ticks = [];

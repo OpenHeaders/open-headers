@@ -14,6 +14,7 @@ vi.mock('@utils/logger', () => ({
 import * as liveVarStore from '@openheaders/oracle/live/live-variable-store';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
+import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../helpers/identity-snapshot';
 
 async function publishedVariable(): Promise<string> {
   const created = await liveVarStore.createLiveVariable({
@@ -29,6 +30,7 @@ async function publishedVariable(): Promise<string> {
 const stored = (uid: string) => liveVarStore.getLiveVariables().find((variable) => variable.uid === uid);
 
 beforeEach(async () => {
+  installTestIdentitySnapshot();
   liveVarStore.__resetForTests();
   setOracleHostHooks({ getActiveWorkspaceId: () => 'ws-1' });
   __initSyncServiceForTests('ws-1');
@@ -40,6 +42,7 @@ afterEach(() => {
   disposeSyncService();
   vi.restoreAllMocks();
   setOracleHostHooks({});
+  clearTestIdentitySnapshot();
 });
 
 describe('setLiveVariableOverride', () => {

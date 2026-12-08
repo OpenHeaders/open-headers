@@ -31,10 +31,11 @@ import type { McpToolCallContext, McpToolDefinition } from '../../src/mcp/regist
 import { createImportToolDefinitions } from '../../src/mcp/tools/import-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { anAgentOfAnEditor, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-author';
-const JOHN: McpToolCallContext = { tokenId: 'token-john', userId: 'user-john-doe' };
-const JANE: McpToolCallContext = { tokenId: 'token-jane', userId: 'user-jane-doe' };
+let JOHN: McpToolCallContext;
+let JANE: McpToolCallContext;
 
 const tools = new Map<string, McpToolDefinition>(
   [...createWriteToolDefinitions(), ...createImportToolDefinitions()].map((t) => [t.name, t]),
@@ -78,9 +79,11 @@ async function saveRequest(caller: McpToolCallContext): Promise<string> {
   return result.request.uid;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  JOHN = await anAgentOfTheOperator();
+  JANE = await anAgentOfAnEditor('Jane Doe', wsId);
   __initSyncServiceForTests(wsId);
 });
 
@@ -172,7 +175,12 @@ describe("a tool's write names its caller", () => {
 
     expect(apply).toHaveBeenCalled();
     for (const [, source] of apply.mock.calls) {
-      expect(source).toEqual({ person: { userId: JANE.userId, snapshot: null } });
+      expect(source).toEqual({
+        person: {
+          userId: JANE.userId,
+          snapshot: expect.objectContaining({ user: expect.objectContaining({ id: JANE.userId }) }),
+        },
+      });
     }
   });
 });

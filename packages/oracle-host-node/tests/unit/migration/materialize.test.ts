@@ -36,6 +36,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { materializePostmanPull } from '../../../src/migration/materialize';
 import { createHostStorageFake, type HostStorageFake } from '../_host-storage-fake';
+import { signInTheOperator } from '../_operators-token';
 
 const wsId = 'ws-postman-landing';
 
@@ -170,10 +171,11 @@ async function readRecordedReports(): Promise<ImportReport[]> {
   return ((await storage.get(wsKeys(wsId).importReports)) ?? []) as ImportReport[];
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   storage = createHostStorageFake();
   setHostStorage(storage);
+  await signInTheOperator();
   __initSyncServiceForTests(wsId);
 });
 

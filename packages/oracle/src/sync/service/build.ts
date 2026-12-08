@@ -11,6 +11,7 @@ import { createAwarenessStore } from '../awareness/awareness';
 import { wireBroadcastToSink } from '../bridge';
 import { InMemoryBroadcast } from '../broadcast';
 import { createTreeOrderCache } from '../caches/tree-order-cache';
+import { judgePersonWrite } from '../door';
 import {
   buildLocalWriteValidator,
   buildProjectorPipeline,
@@ -70,6 +71,7 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
     broadcast,
     schemas: buildSchemaRegistry(WORKSPACE_REGISTRY),
     validateLocalWrite: buildLocalWriteValidator(WORKSPACE_REGISTRY),
+    judgePersonWrite,
     // Fold every committed batch's max HLC into the sequencer so the
     // next mint strictly exceeds the batch's ticked envelopes.
     onBatchApplied: (hlc) => context.observe(hlc),

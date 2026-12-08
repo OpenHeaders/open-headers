@@ -6,40 +6,32 @@
  * Who sent it decides how two kinds of rule are asked (the Permissions
  * plan, section 2). A peer a hub serves is asked every rule as written.
  * The host's own person is not asked for a channel that writes the
- * host's own state, and their batch is judged by what each of its writes
- * asks, on the workspace each write names.
+ * host's own state, and their batch is not asked here: the door asks it
+ * where it is applied, by what each of its writes asks (`../sync/door`).
  */
 
-import {
-  type BatchVerdict,
-  emitAuditEntry,
-  type IdentitySnapshot,
-  judgeBatchByItsWrites,
-} from '@openheaders/core/identity';
-import { priorHeldHere } from '../sync/prior-of-write';
-import { judgeSyncGateRule, SYNC_GATE_RULES, writesOfApply } from './sync-gate-rules';
+import { emitAuditEntry, type IdentitySnapshot } from '@openheaders/core/identity';
+import { permissionDeniedWords } from '../sync/door';
+import { judgeSyncGateRule, SYNC_GATE_RULES } from './sync-gate-rules';
 
 /**
  * Surfaced when the host-neutral resolver denies a privileged RPC. The
  * outer message-handler / ipcMain caller catches this and surfaces a
  * uniform error to the renderer (rather than the dispatcher fabricating
- * a per-type permission-denied response shape). A batch refused for one
- * act names that act; every other refusal names its rule's capability.
+ * a per-type permission-denied response shape). A refusal names its
+ * rule's capability, in the sentence the door refuses a batch with.
  */
 export class PermissionDeniedError extends Error {
   readonly capability: string;
   readonly reason: string;
   readonly workspaceId?: string;
-  readonly act?: string;
 
-  constructor(capability: string, reason: string, workspaceId?: string, act?: string) {
-    const where = workspaceId ? ` on ${workspaceId}` : '';
-    super(`permission denied: ${act ?? capability}${where} (${reason})`);
+  constructor(capability: string, reason: string, workspaceId?: string) {
+    super(permissionDeniedWords(capability, reason, workspaceId));
     this.name = 'PermissionDeniedError';
     this.capability = capability;
     this.reason = reason;
     if (workspaceId !== undefined) this.workspaceId = workspaceId;
-    if (act !== undefined) this.act = act;
   }
 }
 
@@ -61,8 +53,7 @@ export function gateSyncDispatch(message: Record<string, unknown>, subject: Sync
   if (typeof type !== 'string') return;
   const rule = SYNC_GATE_RULES.get(type);
   if (!rule) return;
-  const ownPerson = subject.peer ? undefined : rule.ownPerson;
-  if (ownPerson === 'not-asked') return;
+  if (!subject.peer && rule.ownPerson !== undefined) return;
 
   const workspaceId = rule.resolveWorkspaceId(message);
   if (workspaceId === undefined) {
@@ -73,20 +64,15 @@ export function gateSyncDispatch(message: Record<string, unknown>, subject: Sync
     return;
   }
 
-  const { decision, refused }: BatchVerdict =
-    ownPerson === 'by-its-writes'
-      ? judgeBatchByItsWrites(subject.snapshot, writesOfApply(message), priorHeldHere())
-      : { decision: judgeSyncGateRule(rule, subject.snapshot, workspaceId) };
-  const act = refused?.act ?? rule.act;
-  const judgedOn = refused?.workspaceId ?? workspaceId;
+  const decision = judgeSyncGateRule(rule, subject.snapshot, workspaceId);
   emitAuditEntry({
     actorUserId: subject.actorUserId,
     capability: rule.capability,
-    ...(act ? { act } : {}),
-    ...(judgedOn ? { workspaceId: judgedOn } : {}),
+    ...(rule.act ? { act: rule.act } : {}),
+    ...(workspaceId ? { workspaceId } : {}),
     decision,
   });
   if (!decision.allow) {
-    throw new PermissionDeniedError(rule.capability, decision.reason ?? 'denied', judgedOn ?? undefined, refused?.act);
+    throw new PermissionDeniedError(rule.capability, decision.reason ?? 'denied', workspaceId ?? undefined);
   }
 }

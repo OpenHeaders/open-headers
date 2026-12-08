@@ -2,10 +2,12 @@
  * Phase U2 slice 1 — renderer→SW dispatch gate coverage.
  *
  * Pins:
- *   - `oh.sync.apply` is gated through the host-neutral resolver: synthetic
- *     boot → LocalAdmin → ALLOW → dispatcher reaches its existing handler.
- *   - No installed snapshot → `PermissionDeniedError` thrown synchronously
- *     so the outer message-handler can surface a uniform error frame.
+ *   - `oh.sync.apply` is judged through the host-neutral resolver, at the
+ *     door inside the engine: synthetic boot → LocalAdmin → ALLOW.
+ *   - No installed snapshot → a batch is refused at the door, as a failed
+ *     apply with the reason in words; a read is refused by a thrown
+ *     `PermissionDeniedError`, so the outer message-handler can surface a
+ *     uniform error frame.
  *   - Non-gated message types (e.g. `oh.sync.listActivityMutes`) pass
  *     through the gate without consulting the resolver.
  *   - The audit-emit hook fires once per gate evaluation (allow or deny).
@@ -28,6 +30,7 @@ import type { MutationBatch } from '@openheaders/core/sync';
 import { dispatchSyncRpc, PermissionDeniedError } from '@openheaders/oracle/rpc';
 import { getActiveExtensionWorkspaceCache } from '@openheaders/oracle/sync/caches/extension-workspace-cache';
 import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
+import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const WS = '0193a8ff-c000-7000-8000-000000000001';
@@ -87,17 +90,31 @@ describe('sync-rpc permission gate', () => {
   beforeEach(() => {
     clearIdentitySnapshot();
     setHostStorage(createHostStorageFake());
+    __initSyncServiceForTests(WS);
     audits = [];
     setAuditSink((entry) => audits.push(entry));
   });
 
   afterEach(() => {
     resetAuditSink();
+    disposeSyncService();
     clearIdentitySnapshot();
   });
 
-  it('denies oh.sync.apply when no identity snapshot is installed', () => {
-    expect(() => dispatchSyncRpc({ type: 'oh.sync.apply', batch: makeApplyBatch(WS) })).toThrow(PermissionDeniedError);
+  it('refuses oh.sync.apply at the door when no identity snapshot is installed', async () => {
+    const batch = makeApplyBatch(WS);
+    const result = dispatchSyncRpc({ type: 'oh.sync.apply', batch });
+    if (result?.kind !== 'async') throw new Error('expected an async result');
+
+    expect(await result.promise).toEqual({
+      ok: false,
+      outcomes: [],
+      failure: {
+        mutationId: batch.mutations[0]?.mutationId,
+        status: 'permission-denied',
+        detail: `permission denied: workspace.write on ${WS} (no-current-user)`,
+      },
+    });
     expect(audits).toHaveLength(1);
     expect(audits[0]?.decision.allow).toBe(false);
     expect(audits[0]?.decision.reason).toBe('no-current-user');

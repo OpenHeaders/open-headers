@@ -1,7 +1,7 @@
 /**
- * What a host holds before a write lands: a set member read from the
- * engine of the scope the write names, each set read once a batch, and
- * the workspace list read where the list really keeps its slots.
+ * What an engine holds before a write lands: a set member read from the
+ * engine's own sets, each set read once a batch, and the workspace list
+ * read where the list really keeps its slots.
  */
 
 import {
@@ -15,14 +15,14 @@ import {
   setPerson,
 } from '@openheaders/core/sync';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { InMemoryBroadcast } from '../../src/sync/broadcast';
-import { getActiveExtensionWorkspaceCache } from '../../src/sync/caches/extension-workspace-cache';
-import { buildLocalWriteValidator, buildSchemaRegistry, WORKSPACE_REGISTRY } from '../../src/sync/entity-registry';
-import { __initGlobalSyncServiceForTests, disposeGlobal } from '../../src/sync/global-service';
-import { InMemoryMutationLog } from '../../src/sync/mutation-log';
-import { EntityOracle } from '../../src/sync/oracle';
-import { InMemoryPendingIntents } from '../../src/sync/pending-intents';
-import { priorHeldBy, priorHeldHere } from '../../src/sync/prior-of-write';
+import { InMemoryBroadcast } from '../../../src/sync/broadcast';
+import { getActiveExtensionWorkspaceCache } from '../../../src/sync/caches/extension-workspace-cache';
+import { priorHeldBy, type SetsHeld } from '../../../src/sync/door';
+import { buildLocalWriteValidator, buildSchemaRegistry, WORKSPACE_REGISTRY } from '../../../src/sync/entity-registry';
+import { __initGlobalSyncServiceForTests, disposeGlobal, getGlobalOracle } from '../../../src/sync/global-service';
+import { InMemoryMutationLog } from '../../../src/sync/mutation-log';
+import { EntityOracle } from '../../../src/sync/oracle';
+import { InMemoryPendingIntents } from '../../../src/sync/pending-intents';
 
 const WORKSPACE = 'ws-1';
 const JOHN = '0190a000-0000-7000-8000-00000000000a';
@@ -64,49 +64,38 @@ async function engineHoldingJohn() {
   return { engine, peopleRows };
 }
 
-describe('what a host holds before a write lands', () => {
+describe('what an engine holds before a write lands', () => {
   it('reads a set member the engine holds, and none it does not', async () => {
     const { engine, peopleRows } = await engineHoldingJohn();
-    const prior = priorHeldBy(() => engine);
+    const prior = priorHeldBy(engine);
 
     expect(prior.setMember({ ...peopleRows, itemId: JOHN })).toEqual({ id: JOHN, name: 'John Doe', kind: 'user' });
     expect(prior.setMember({ ...peopleRows, itemId: JANE })).toBeUndefined();
     expect(prior.setMember({ ...peopleRows, path: 'guests', itemId: JOHN })).toBeUndefined();
   });
 
-  it('asks for the engine of the scope the write names, and holds nothing where there is none', async () => {
-    const { engine, peopleRows } = await engineHoldingJohn();
-    const scopes: string[] = [];
-    const prior = priorHeldBy((scope) => {
-      scopes.push(scope);
-      return scope === WORKSPACE ? engine : null;
-    });
-
-    expect(prior.setMember({ ...peopleRows, itemId: JOHN })).toBeDefined();
-    expect(prior.setMember({ ...peopleRows, workspaceId: 'ws-not-loaded', itemId: JOHN })).toBeUndefined();
-    expect(scopes).toEqual([WORKSPACE, 'ws-not-loaded']);
-  });
-
   it('reads each set once a batch, and again for the next batch', async () => {
     const { engine, peopleRows } = await engineHoldingJohn();
     let reads = 0;
-    const engineOf = () => {
-      reads++;
-      return engine;
+    const counted: SetsHeld = {
+      liveOrderedSetItems: (type, id, path) => {
+        reads++;
+        return engine.liveOrderedSetItems(type, id, path);
+      },
     };
 
-    const prior = priorHeldBy(engineOf);
+    const prior = priorHeldBy(counted);
     prior.setMember({ ...peopleRows, itemId: JOHN });
     prior.setMember({ ...peopleRows, itemId: JANE });
     expect(reads).toBe(1);
 
     await engine.apply(setPerson(ctx(), { person: { id: JANE, name: 'Jane Doe', kind: 'user' } }).batch, 'inbound');
     expect(prior.setMember({ ...peopleRows, itemId: JANE })).toBeUndefined();
-    expect(priorHeldBy(engineOf).setMember({ ...peopleRows, itemId: JANE })).toBeDefined();
+    expect(priorHeldBy(counted).setMember({ ...peopleRows, itemId: JANE })).toBeDefined();
   });
 });
 
-describe("this host's own engines", () => {
+describe("the workspace list's own engine", () => {
   beforeEach(() => {
     __initGlobalSyncServiceForTests();
   });
@@ -115,7 +104,7 @@ describe("this host's own engines", () => {
     disposeGlobal();
   });
 
-  it("reads a workspace's slot from the list's own engine, with what the slot says", async () => {
+  it("reads a workspace's slot with what the slot says, and none of a workspace not made", async () => {
     await getActiveExtensionWorkspaceCache()?.seedFromPersistedState({
       workspaces: [
         {
@@ -132,6 +121,8 @@ describe("this host's own engines", () => {
       ],
       activeWorkspaceId: 'ws-team',
     });
+    const list = getGlobalOracle();
+    if (!list) throw new Error('no engine for the workspace list');
     const slots = {
       workspaceId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
       type: EXTENSION_WORKSPACE_ENTITY_TYPE,
@@ -139,22 +130,10 @@ describe("this host's own engines", () => {
       path: EXTENSION_WORKSPACES_SET_PATH,
     };
 
-    expect(priorHeldHere().setMember({ ...slots, itemId: 'ws-team' })).toMatchObject({
+    expect(priorHeldBy(list).setMember({ ...slots, itemId: 'ws-team' })).toMatchObject({
       id: 'ws-team',
       visibility: 'internal',
     });
-    expect(priorHeldHere().setMember({ ...slots, itemId: 'ws-not-made' })).toBeUndefined();
-  });
-
-  it('holds nothing of a workspace whose engine is not loaded', () => {
-    expect(
-      priorHeldHere().setMember({
-        workspaceId: 'ws-not-loaded',
-        type: PEOPLE_ENTITY_TYPE,
-        id: 'people',
-        path: PEOPLE_ROWS_PATH,
-        itemId: JOHN,
-      }),
-    ).toBeUndefined();
+    expect(priorHeldBy(list).setMember({ ...slots, itemId: 'ws-not-made' })).toBeUndefined();
   });
 });

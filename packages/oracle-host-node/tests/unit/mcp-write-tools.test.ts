@@ -27,9 +27,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registry';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-write';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const tools = new Map<string, McpToolDefinition>(createWriteToolDefinitions().map((t) => [t.name, t]));
 
@@ -81,9 +82,10 @@ async function createHeaderRule(overrides: Record<string, unknown> = {}): Promis
   return result.rule;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
 });
 

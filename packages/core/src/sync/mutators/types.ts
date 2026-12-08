@@ -49,7 +49,9 @@ export type MutatorStatus =
   | 'concurrent-create-with-tombstone'
   | 'invalid-path'
   | 'schema-rejected'
-  | 'unknown-mutator-version';
+  | 'unknown-mutator-version'
+  /** Whoever made the batch may not: said by the engine's door, never by a mutator. */
+  | 'permission-denied';
 
 export interface MutatorOutcome {
   status: MutatorStatus;

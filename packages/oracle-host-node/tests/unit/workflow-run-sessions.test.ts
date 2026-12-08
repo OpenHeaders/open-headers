@@ -38,10 +38,11 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-devices';
 const WORKFLOW_UID = 'wfdevice';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const VERSION = MQTT_PROTOCOL_VERSIONS.v311;
 const DEVICE_ACK_MS = 30;
 const DEVICE_STORE_MS = 150;
@@ -254,9 +255,10 @@ async function seedWorkflow(
 
 const run = (workflow: LiveWorkflow) => runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });

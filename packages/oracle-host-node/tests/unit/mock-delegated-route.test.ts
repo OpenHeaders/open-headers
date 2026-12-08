@@ -31,11 +31,12 @@ import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createMockDoor, desktopMockPolicy, type MockDoor } from '../../src/mock';
 import { createHostStorageFake } from './_host-storage-fake';
 import { makeAnswer, makeListRoute, makeMock, makeRoute, send } from './_mock-fixtures';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mocks';
 const MOCK = 'mock0001';
 const PLACE = 'backend-desktop-app';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const BODY = '{"host":"{{host}}","id":"{{call.path.id}}","kept":"{{nothing}}"}';
 
@@ -112,6 +113,7 @@ async function task(port: number): Promise<Record<string, string>> {
 beforeEach(async () => {
   setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   clearIdentitySnapshot();
   const identity = await ensureSyntheticIdentity({ hostKind: 'desktop', now: '2026-11-30T00:00:00.000Z' });
   await refreshIdentitySnapshotFromHostStorage();

@@ -44,7 +44,6 @@ import {
   compareHlc,
   deriveSideEffectsForEnvelope,
   type EntitySchemaRegistry,
-  type FieldOrigin,
   type HLC,
   InMemoryDocumentStore,
   type LiveOrderedItem,
@@ -54,9 +53,11 @@ import {
   type MutatorStatus,
 } from '@openheaders/core/sync';
 import type { MutationBroadcast } from './broadcast';
+import type { PersonWriteJudge } from './door/judge';
+import { priorHeldBy } from './door/prior';
 import type { MutationLog } from './mutation-log';
 import type { PendingIntents } from './pending-intents';
-import { fieldOriginOf, type WriteSource } from './write-source';
+import { fieldOriginOf, personBehind, type WriteSource } from './write-source';
 
 /** Acquires `(workspaceId, type, entityId)` locks. */
 export type LockAcquirer = <T>(workspaceId: string, type: string, entityId: string, fn: () => Promise<T>) => Promise<T>;
@@ -103,6 +104,15 @@ export interface OracleConfig {
    */
   validateLocalWrite?: (type: string, data: unknown) => string | null;
   /**
+   * The door (`./door`). When present, a batch a person made is judged
+   * by what its writes ask before any of them is stored; a refusal
+   * answers a failed apply with status `permission-denied` and touches
+   * nothing. A batch the host made on its own and one a back end sent
+   * are never asked. Optional, as the schema gate is: an engine built
+   * bare judges nobody.
+   */
+  judgePersonWrite?: PersonWriteJudge;
+  /**
    * Fired with the batch's highest HLC after every successful commit
    * and after a batch the log already held in full — a replay is still
    * an observation. Wired to the owning sequencer's `observe()` at construction so the
@@ -141,14 +151,15 @@ export class EntityOracle {
    * durable log already holds come back with outcome `duplicate` and
    * touch nothing; a batch with no novel envelope commits nothing and
    * still answers `ok`. Every caller says where the batch comes from
-   * ({@link WriteSource}); there is no default.
+   * ({@link WriteSource}); there is no default. A batch a person made is
+   * asked at the door first ({@link OracleConfig.judgePersonWrite}).
    */
   async apply(batch: MutationBatch, source: WriteSource): Promise<OracleApplyResult> {
     if (batch.mutations.length === 0) {
       return { ok: true, outcomes: [] };
     }
     const targets = collectEntityTargets(batch.mutations);
-    return this.lockChain(targets, async () => this.applyUnderLock(batch, fieldOriginOf(source)));
+    return this.lockChain(targets, async () => this.applyUnderLock(batch, source));
   }
 
   /** Direct snapshot read for surfaces that need the materialized view. */
@@ -267,7 +278,7 @@ export class EntityOracle {
 
   // ── internals ────────────────────────────────────────────────────
 
-  private async applyUnderLock(batch: MutationBatch, applyOrigin: FieldOrigin): Promise<OracleApplyResult> {
+  private async applyUnderLock(batch: MutationBatch, source: WriteSource): Promise<OracleApplyResult> {
     // Novelty against the durable log, before any store write: the
     // in-memory sets start empty on every boot, the log does not.
     const known = await this.cfg.log.knownMutationIds(batch.mutations.map((env) => env.mutationId));
@@ -277,6 +288,13 @@ export class EntityOracle {
       return { ok: true, outcomes: batch.mutations.map((envelope) => ({ envelope, outcome: DUPLICATE })) };
     }
 
+    const person = personBehind(source);
+    if (person !== null && this.cfg.judgePersonWrite) {
+      const refusal = this.cfg.judgePersonWrite(novel, person, priorHeldBy(this.store));
+      if (refusal !== null) return { ok: false, outcomes: [], failure: refusal };
+    }
+
+    const applyOrigin = fieldOriginOf(source);
     const snapshot = this.store.snapshot();
     const outcomes: Array<{ envelope: MutationEnvelope; outcome: MutatorOutcome }> = [];
 

@@ -5,11 +5,12 @@
  *
  * A write outside the table asks nothing of whoever is there, and a
  * write to a record the server writes by itself asks nothing here: it is
- * no person's to send, and is refused where a person's batch is applied.
+ * no person's to send, and whoever applies a person's batch reads that
+ * off the mapping's answer before asking this.
  */
 
 import { type CapabilityDecision, hasAct, hasCapability, type IdentitySnapshot } from '../resolver';
-import { type ActAsked, actsOfBatch, type PriorOfWrite, type WriteToJudge } from './of-write';
+import type { ActAsked, BatchJudgement } from './of-write';
 
 export interface BatchVerdict {
   readonly decision: CapabilityDecision;
@@ -21,12 +22,10 @@ const ALLOWED: BatchVerdict = { decision: { allow: true } };
 
 export function judgeBatchByItsWrites(
   snapshot: IdentitySnapshot | null,
-  writes: readonly WriteToJudge[],
-  prior: PriorOfWrite,
+  { asked, operatorAlone }: Pick<BatchJudgement, 'asked' | 'operatorAlone'>,
 ): BatchVerdict {
   if (!snapshot) return { decision: { allow: false, reason: 'no-current-user' } };
 
-  const { asked, operatorAlone } = actsOfBatch(writes, prior);
   if (operatorAlone) {
     const decision = hasCapability(snapshot, 'daemon.operator');
     if (!decision.allow) return { decision };

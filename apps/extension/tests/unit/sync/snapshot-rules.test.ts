@@ -18,6 +18,7 @@ import {
   snapshotRulePostStates,
 } from '@openheaders/oracle/sync/service';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
+import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../../helpers/identity-snapshot';
 
 const wsId = 'ws-snap';
 const ctx = (ms: number, surface = 's'): MutatorContext => ({
@@ -43,11 +44,13 @@ const makeRule = (uid: string, name = 'r'): Rule =>
   }) as unknown as Rule;
 
 beforeEach(() => {
+  installTestIdentitySnapshot();
   __initSyncServiceForTests(wsId);
 });
 
 afterEach(() => {
   disposeSyncService();
+  clearTestIdentitySnapshot();
 });
 
 describe('snapshotRulePostStates', () => {

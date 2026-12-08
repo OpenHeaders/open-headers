@@ -7,7 +7,8 @@
  *     `{ notReady: true }` synchronously — no PermissionDeniedError, no
  *     audit entry (a request that raced the boot is not a privilege
  *     decision).
- *   - `oh.sync.apply` (a write) is NOT covered by the readiness gate.
+ *   - `oh.sync.apply` (a write) is NOT covered by the readiness gate: it
+ *     is routed, and the door answers it.
  *   - Ready (or unwired) hosts keep today's behavior: a snapshot read
  *     with no identity snapshot installed still denies.
  *   - `oh.awareness.snapshot` answers the contract's nullable
@@ -24,6 +25,7 @@ import {
 import { type HostStorage, setHostStorage } from '@openheaders/core/storage';
 import { dispatchSyncRpc, PermissionDeniedError } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
+import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const WS = '0193a8ff-c000-7000-8000-000000000001';
@@ -90,10 +92,11 @@ describe('sync-rpc not-ready gate', () => {
     expect(audits).toHaveLength(0);
   });
 
-  it('does NOT gate the write channel on readiness — oh.sync.apply still hits the capability gate', () => {
+  it('does NOT gate the write channel on readiness — oh.sync.apply still reaches the door', async () => {
     setOracleHostHooks({ isSnapshotPlaneReady: () => false });
-    expect(() =>
-      dispatchSyncRpc({
+    __initSyncServiceForTests(WS);
+    try {
+      const result = dispatchSyncRpc({
         type: 'oh.sync.apply',
         batch: {
           batchId: '01900000-cccc-7000-8000-000000000001',
@@ -114,9 +117,17 @@ describe('sync-rpc not-ready gate', () => {
             },
           ],
         },
-      }),
-    ).toThrow(PermissionDeniedError);
-    expect(audits).toHaveLength(1);
+      });
+      if (result?.kind !== 'async') throw new Error('expected an async result');
+
+      expect(await result.promise).toMatchObject({
+        ok: false,
+        failure: { detail: `permission denied: workspace.write on ${WS} (no-current-user)` },
+      });
+      expect(audits).toHaveLength(1);
+    } finally {
+      disposeSyncService();
+    }
   });
 
   it('a ready host keeps the identity deny for snapshot reads (no silent notReady leak)', () => {

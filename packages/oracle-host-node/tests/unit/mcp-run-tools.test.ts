@@ -47,9 +47,10 @@ import { resolveSuitePlan } from '../../src/mcp/tools/run-plan';
 import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-run';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 // ── Loopback server: /ok 200, /boom 500 ─────────────────────────────
 
@@ -174,9 +175,10 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
   return folder;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });

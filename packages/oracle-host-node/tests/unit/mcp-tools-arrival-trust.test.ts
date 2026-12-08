@@ -25,9 +25,10 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { createImportToolDefinitions } from '../../src/mcp/tools/import-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake, type HostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-arrival';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const trustKey = wsKeys(wsId).arrivalTrust;
 const CURL = "curl 'https://api.openheaders.io/v1/things'";
 
@@ -84,10 +85,11 @@ async function seedOwnCollection(): Promise<Collection> {
   return collection;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   storage = createHostStorageFake();
   setHostStorage(storage);
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
 });
 

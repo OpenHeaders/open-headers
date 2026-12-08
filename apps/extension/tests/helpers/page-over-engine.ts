@@ -21,6 +21,7 @@ import {
   clearIdentitySnapshot,
   ensureSyntheticIdentity,
   installIdentitySnapshot,
+  type PriorOfWrite,
   type WorkspaceAct,
 } from '@openheaders/core/identity';
 import {
@@ -33,9 +34,14 @@ import {
 import type { SyntheticIdentityRecord } from '@openheaders/core/types';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
 import { setOracleHostHooks } from '@openheaders/oracle/sync';
-import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
-import { priorHeldHere } from '@openheaders/oracle/sync/prior-of-write';
+import { priorHeldBy } from '@openheaders/oracle/sync/door/prior';
+import {
+  __initGlobalSyncServiceForTests,
+  disposeGlobal,
+  getGlobalOracle,
+} from '@openheaders/oracle/sync/global-service';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
+import { getOracleForWorkspace } from '@openheaders/oracle/sync/service/accessors';
 import {
   createExtensionWorkspaceSyncMirror,
   type ExtensionWorkspaceSyncMirror,
@@ -116,6 +122,16 @@ function isApply(payload: unknown): payload is { batch: MutationBatch } {
   return typeof payload === 'object' && payload !== null && 'batch' in payload;
 }
 
+const NOTHING_HELD: PriorOfWrite = { setMember: () => undefined };
+
+/** What the engine a batch is applied by holds — the workspace's own, or the list's. */
+function heldByItsEngine(batch: MutationBatch): PriorOfWrite {
+  const scope = batch.mutations[0]?.workspaceId;
+  if (scope === undefined) return NOTHING_HELD;
+  const engine = scope === EXTENSION_WORKSPACE_GLOBAL_SCOPE ? getGlobalOracle() : getOracleForWorkspace(scope);
+  return engine ? priorHeldBy(engine) : NOTHING_HELD;
+}
+
 function wasApplied(response: unknown): boolean {
   return typeof response === 'object' && response !== null && 'ok' in response && response.ok === true;
 }
@@ -140,11 +156,12 @@ export async function connectPageToEngine(bridge: PageBridge, workspaceId: strin
   bridge.route = async (type, payload) => {
     const batch = type === 'oh.sync.apply' && isApply(payload) ? payload.batch : null;
     // Read before the engine takes the batch: a member the batch adds is not held yet, one it rewrites is.
-    const asks = batch === null ? null : actsOfBatch(batch.mutations, priorHeldHere());
+    const asks = batch === null ? null : actsOfBatch(batch.mutations, heldByItsEngine(batch));
     const note = (applied: boolean, response: unknown): void => {
       if (batch !== null && asks !== null) sent.push({ batch, asks, applied, response });
     };
-    // A refusal may be thrown at the dispatch itself or by the promise it hands back.
+    // A batch the door refuses is the engine's answer; another channel's refusal is thrown, at the dispatch or by
+    // the promise it hands back.
     try {
       const result = dispatchSyncRpc({ type, ...(typeof payload === 'object' && payload !== null ? payload : {}) });
       if (result === null) throw new Error(`${type} is not a channel the engine answers`);

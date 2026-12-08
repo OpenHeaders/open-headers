@@ -22,7 +22,6 @@ import {
   type MutationBody,
   RULE_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { PermissionDeniedError } from '@openheaders/oracle/rpc';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type MembersHost, withAMembersHost } from './members-host';
@@ -50,17 +49,16 @@ const savesARule = (host: MembersHost, workspaceId: string) => host.saves(worksp
 const deletes = (host: MembersHost, workspaceId: string) =>
   host.saves(EXTENSION_WORKSPACE_GLOBAL_SCOPE, theDeleteOf(workspaceId));
 
-async function refusalOf(save: Promise<unknown>): Promise<PermissionDeniedError> {
-  try {
-    await save;
-  } catch (err) {
-    if (err instanceof PermissionDeniedError) return err;
-    throw err;
-  }
-  throw new Error('the host refused nothing');
-}
-
 const TAKEN = { ok: true };
+const REFUSED = { ok: false, failure: { status: 'permission-denied' } };
+const refusedFor = (act: string, workspaceId: string) => ({
+  ok: false,
+  outcomes: [],
+  failure: {
+    status: 'permission-denied',
+    detail: `permission denied: ${act} on ${workspaceId} (insufficient-workspace-role)`,
+  },
+});
 
 describe("a member's own host, told by the team's server", () => {
   let told: ToldByATeamsServer;
@@ -87,10 +85,8 @@ describe("a member's own host, told by the team's server", () => {
     await withAMembersHost(told, async (host) => {
       await host.hears(asReadOnly);
 
-      const refusal = await refusalOf(savesARule(host, host.teamsWorkspaceId));
-
-      expect(refusal.message).toBe(
-        `permission denied: rule:update on ${host.teamsWorkspaceId} (insufficient-workspace-role)`,
+      expect(await savesARule(host, host.teamsWorkspaceId)).toMatchObject(
+        refusedFor('rule:update', host.teamsWorkspaceId),
       );
       expect(await savesARule(host, host.ownWorkspaceId)).toMatchObject(TAKEN);
     });
@@ -102,10 +98,8 @@ describe("a member's own host, told by the team's server", () => {
       await host.hears(promoted);
 
       expect(await savesARule(host, host.teamsWorkspaceId)).toMatchObject(TAKEN);
-      const refusal = await refusalOf(deletes(host, host.teamsWorkspaceId));
-
-      expect(refusal.message).toBe(
-        `permission denied: workspace:delete on ${host.teamsWorkspaceId} (insufficient-workspace-role)`,
+      expect(await deletes(host, host.teamsWorkspaceId)).toMatchObject(
+        refusedFor('workspace:delete', host.teamsWorkspaceId),
       );
       expect(listWorkspaces().map((ws) => ws.id)).toContain(host.teamsWorkspaceId);
     });
@@ -122,7 +116,7 @@ describe("a member's own host, told by the team's server", () => {
       expect(await host.ownedWorkspaceIds()).toEqual([host.ownWorkspaceId, scratch]);
       expect(await savesARule(host, scratch)).toMatchObject(TAKEN);
       expect(await savesARule(host, proposal)).toMatchObject(TAKEN);
-      await refusalOf(savesARule(host, host.teamsWorkspaceId));
+      expect(await savesARule(host, host.teamsWorkspaceId)).toMatchObject(REFUSED);
     });
   });
 });

@@ -1,7 +1,7 @@
 /**
  * A member's own host, through the real registry: the three readers of
- * the host's own record on a client — the dispatcher's gate, the inbound
- * bridge's receive and the outbound gate — each judged by what the
+ * the host's own record on a client — the door, the inbound bridge's
+ * receive and the outbound gate — each judged by what the
  * workspace's server said, with the operator's mark still on the host.
  */
 
@@ -34,7 +34,7 @@ import {
 } from '@openheaders/core/sync';
 import type { Org } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gateSyncDispatch, PermissionDeniedError, type SyncGateSubject } from '../../src/rpc/sync-gate';
+import { judgePersonWrite, type WriteRefusal } from '../../src/sync/door';
 import { __resetMutationStreamBridgeForTests, applyInboundMutationBatch } from '../../src/sync/mutation-stream-bridge';
 import { __resetOutboundGateForTests, evaluateOutboundEnvelope } from '../../src/sync/outbound-gate';
 import { createHostStorageFake } from './client/_host-storage-fake';
@@ -94,11 +94,6 @@ async function theServerSays(acts: readonly WorkspaceAct[]): Promise<void> {
   await refreshIdentitySnapshotFromHostStorage();
 }
 
-function theHostsOwnPerson(): SyncGateSubject {
-  const snapshot = getIdentitySnapshot();
-  return { snapshot, actorUserId: snapshot?.user.id ?? 'unknown', peer: false };
-}
-
 let nextMutation = 0;
 function write(scope: string, body: MutationBody): MutationEnvelope {
   return {
@@ -125,20 +120,9 @@ const theWorkspacesDelete = () =>
     itemId: WORKSPACE,
   });
 
-const aSaveOf = (...mutations: MutationEnvelope[]) => ({
-  type: 'oh.sync.apply',
-  batch: { batchId: 'batch-1', mutations },
-});
-
-function refusalOf(run: () => void): PermissionDeniedError {
-  try {
-    run();
-  } catch (err) {
-    if (err instanceof PermissionDeniedError) return err;
-    throw err;
-  }
-  throw new Error('the gate refused nothing');
-}
+/** The door's answer to a save of the host's own person; no engine is loaded here, so nothing is held before it. */
+const savedAtTheDoor = (...writes: MutationEnvelope[]): WriteRefusal | null =>
+  judgePersonWrite(writes, 'person', { setMember: () => undefined });
 
 /** The gate runs ahead of the apply; no engine is loaded here, so what the apply then does is not this suite's. */
 async function receiveFromTheServer(): Promise<void> {
@@ -153,10 +137,10 @@ describe('a read-only member on their own host', () => {
     expect(snapshot !== null && isOperator(snapshot)).toBe(true);
   });
 
-  it('has a save refused at the gate, with the act named', () => {
-    const refusal = refusalOf(() => gateSyncDispatch(aSaveOf(aRuleWrite()), theHostsOwnPerson()));
+  it('has a save refused at the door, with the act named', () => {
+    const refusal = savedAtTheDoor(aRuleWrite());
 
-    expect(refusal.message).toBe(`permission denied: rule:update on ${WORKSPACE} (insufficient-workspace-role)`);
+    expect(refusal?.detail).toBe(`permission denied: rule:update on ${WORKSPACE} (insufficient-workspace-role)`);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({
       capability: 'workspace.write',
@@ -167,7 +151,7 @@ describe('a read-only member on their own host', () => {
   });
 
   it('keeps a write outside the table, their own layout', () => {
-    expect(() => gateSyncDispatch(aSaveOf(aLayoutWrite()), theHostsOwnPerson())).not.toThrow();
+    expect(savedAtTheDoor(aLayoutWrite())).toBeNull();
   });
 
   it("takes the batch the workspace's server sends", async () => {
@@ -194,23 +178,23 @@ describe('a read-only member on their own host', () => {
 describe('an editor on their own host', () => {
   beforeEach(() => theServerSays(EDITS));
 
-  it('has a save pass the gate and leave the host', () => {
-    expect(() => gateSyncDispatch(aSaveOf(aRuleWrite()), theHostsOwnPerson())).not.toThrow();
+  it('has a save pass the door and leave the host', () => {
+    expect(savedAtTheDoor(aRuleWrite())).toBeNull();
     expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual({ allow: true });
   });
 
-  it("has the Delete of the team's workspace refused at the gate", () => {
-    const refusal = refusalOf(() => gateSyncDispatch(aSaveOf(theWorkspacesDelete()), theHostsOwnPerson()));
+  it("has the Delete of the team's workspace refused at the door", () => {
+    const refusal = savedAtTheDoor(theWorkspacesDelete());
 
-    expect(refusal.message).toBe(`permission denied: workspace:delete on ${WORKSPACE} (insufficient-workspace-role)`);
+    expect(refusal?.detail).toBe(`permission denied: workspace:delete on ${WORKSPACE} (insufficient-workspace-role)`);
     expect(audits.at(-1)).toMatchObject({ act: 'workspace:delete', workspaceId: WORKSPACE });
   });
 });
 
 describe('a host whose server never told', () => {
   it('passes all three as before any server told acts', async () => {
-    expect(() => gateSyncDispatch(aSaveOf(aRuleWrite()), theHostsOwnPerson())).not.toThrow();
-    expect(() => gateSyncDispatch(aSaveOf(theWorkspacesDelete()), theHostsOwnPerson())).not.toThrow();
+    expect(savedAtTheDoor(aRuleWrite())).toBeNull();
+    expect(savedAtTheDoor(theWorkspacesDelete())).toBeNull();
     expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual({ allow: true });
 
     audits.length = 0;

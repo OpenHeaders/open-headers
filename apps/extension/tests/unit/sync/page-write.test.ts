@@ -5,9 +5,8 @@
  *
  * A record the server writes by itself (the people record) is refused
  * on both, whoever the person is — the suite's identity is the
- * machine's own person, who may write everything else. The service's
- * apply, which the server's writer and a joining host's seed use, still
- * lands a row.
+ * machine's own person, who may write everything else. The server's own
+ * writer says the host made its write, and that still lands a row.
  *
  * A batch the page says a door brought in has the request collections
  * it makes held on this device before it lands; the word is heard from
@@ -159,7 +158,7 @@ describe("a page's batch sent whole", () => {
     expect(response).toEqual({
       ok: false,
       outcomes: [],
-      failure: { mutationId: batch.mutations[0]?.mutationId, status: 'schema-rejected', detail: REFUSAL },
+      failure: { mutationId: batch.mutations[0]?.mutationId, status: 'permission-denied', detail: REFUSAL },
     });
     expect(rows()).toEqual([]);
   });
@@ -188,7 +187,7 @@ describe("a page's batch sent whole", () => {
 
 describe("an activity row's revert", () => {
   it('is refused when the write it builds names such a record, and the row the server wrote stands', async () => {
-    const written = await applySyncRequest({ type: 'oh.sync.apply', batch: aRow() }, 'person');
+    const written = await applySyncRequest({ type: 'oh.sync.apply', batch: aRow() }, 'host');
     expect(written.ok).toBe(true);
     expect(rows()).toEqual([[john]]);
 

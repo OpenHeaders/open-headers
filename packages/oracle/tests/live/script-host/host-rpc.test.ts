@@ -22,7 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   tokenBundle: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
-  apply: vi.fn(async (_request: { batch: MutationBatch }): Promise<unknown> => ({ ok: true })),
+  apply: vi.fn(async (_request: { batch: MutationBatch }, _source: unknown): Promise<unknown> => ({ ok: true })),
 }));
 
 vi.mock('@openheaders/oracle/sync', () => ({
@@ -30,7 +30,7 @@ vi.mock('@openheaders/oracle/sync', () => ({
   rememberPriorForMutation: () => {},
 }));
 vi.mock('@openheaders/oracle/sync/service', () => ({
-  applySyncRequest: (request: { batch: MutationBatch }) => h.apply(request),
+  applySyncRequest: (request: { batch: MutationBatch }, source: unknown) => h.apply(request, source),
   getOracleForWorkspace: () => null,
   nextSwMutatorContext: (): MutatorContext => ({
     workspaceId: 'ws-1',
@@ -207,6 +207,12 @@ describe('createScriptHostRequestHandler', () => {
     expect(reply).toEqual({ ...envelope, ok: true, value: null });
     expect(h.apply).toHaveBeenCalledOnce();
     expect(taken).toEqual([{ uid: 'var00001', name: 'region', value: 'us', type: 'default' }]);
+  });
+
+  it("variables.set is applied as the host's own write: no person pressed it, so the door asks nobody", async () => {
+    const handle = createScriptHostRequestHandler(seam);
+    await handle({ ...envelope, op: 'variables.set', name: 'region', value: 'us' });
+    expect(h.apply).toHaveBeenLastCalledWith(expect.anything(), 'host');
   });
 
   it('variables.set of a new name mints its row, and the scope takes that same row', async () => {

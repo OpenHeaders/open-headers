@@ -16,9 +16,10 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { createImportToolDefinitions } from '../../src/mcp/tools/import-tools';
 import { createReadToolDefinitions } from '../../src/mcp/tools/read-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-import';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const tools = new Map<string, McpToolDefinition>(
   [...createReadToolDefinitions(), ...createImportToolDefinitions()].map((t) => [t.name, t]),
@@ -38,9 +39,10 @@ function har(entries: unknown[]): string {
   return JSON.stringify({ log: { version: '1.2', entries } });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
 });
 

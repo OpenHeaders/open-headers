@@ -105,7 +105,7 @@ describe("a workspace's duplicate", () => {
   it('is written with the work and without the people record, and the source keeps its own', async () => {
     const r = makeRule(generateUid());
     await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, ctx()) }, 'person');
-    await applySyncRequest({ type: 'oh.sync.apply', batch: setPerson(ctx(), { person: john }).batch }, 'person');
+    await applySyncRequest({ type: 'oh.sync.apply', batch: setPerson(ctx(), { person: john }).batch }, 'host');
 
     const copy = await duplicateWorkspace(wsId);
     if (copy === null) throw new Error('expected the duplicate');

@@ -30,9 +30,10 @@ import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registr
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-session-authoring';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const MINTED_UID = /^[a-z0-9]{8}$/;
 
 const tools = new Map<string, McpToolDefinition>(
@@ -108,9 +109,10 @@ async function rebootSteps(): Promise<Record<string, unknown>[]> {
 
 const stored = (): LiveWorkflow[] => snapshotLiveWorkflowPostStates(wsId).map((ps) => ps.workflow);
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
 });
 

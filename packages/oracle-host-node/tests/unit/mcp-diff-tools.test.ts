@@ -23,10 +23,11 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { createDiffToolDefinitions } from '../../src/mcp/tools/diff-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsA = 'ws-diff-a';
 const wsB = 'ws-diff-b';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const tools = new Map<string, McpToolDefinition>(
   [...createWriteToolDefinitions(), ...createDiffToolDefinitions()].map((t) => [t.name, t]),
@@ -62,9 +63,10 @@ interface FamilyDiff {
   changed: Array<{ id: string; name: string }>;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsA);
   getOrCreateWorkspaceService(wsB);
 });

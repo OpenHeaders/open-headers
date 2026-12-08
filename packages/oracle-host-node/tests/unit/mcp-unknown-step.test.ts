@@ -71,9 +71,10 @@ import { createExecuteToolDefinitions } from '../../src/mcp/tools/execute-tools'
 import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-unknown-step';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const LISTEN = { uid: 'stplistn', id: 'probe', action: 'watch', session: 'mqttreq1' };
 const EXPECT = { uid: 'stpexpct', id: 'status', action: 'verify', on: 'probe', after: 'reboot', captures: [] };
@@ -136,9 +137,10 @@ async function receiveWorkflow(): Promise<LiveWorkflow> {
 const stored = (): LiveWorkflow | undefined =>
   snapshotLiveWorkflowPostStates(wsId).find((ps) => ps.workflow.uid === 'wfdevice')?.workflow;
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });

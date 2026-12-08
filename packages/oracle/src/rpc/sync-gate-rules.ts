@@ -11,7 +11,7 @@
  * its writes' own.
  *
  * A rule is asked of a peer a hub serves and of the host's own person
- * alike, unless it says how its own person is judged.
+ * alike, unless it says why its own person is not asked.
  */
 
 import {
@@ -23,7 +23,6 @@ import {
   type WorkspaceAct,
 } from '@openheaders/core/identity';
 import type { SyncApplyRequest } from '@openheaders/core/protocol';
-import type { MutationEnvelope } from '@openheaders/core/sync';
 import { peekActiveWorkspaceId } from '../sync';
 
 export interface SyncGateRule {
@@ -32,12 +31,12 @@ export interface SyncGateRule {
   /** The act the resolver is asked; absent where the capability itself is asked. */
   readonly act?: WorkspaceAct;
   /**
-   * How the host's own person is judged, where that differs from a peer.
+   * Why the host's own person is not asked the rule, where they are not.
    * `not-asked`: the channel writes state that is the host's own and
-   * never syncs, so its person is not asked. `by-its-writes`: a batch
-   * sent whole is judged by what each of its writes asks.
+   * never syncs. `at-the-door`: a batch sent whole is judged where it is
+   * applied, by what each of its writes asks.
    */
-  readonly ownPerson?: 'not-asked' | 'by-its-writes';
+  readonly ownPerson?: 'not-asked' | 'at-the-door';
   /**
    * Resolve the workspaceId to gate against. Return `null` for
    * workspace-id-less capabilities (`workspace.list`, `daemon.admin`).
@@ -54,13 +53,11 @@ const WORKSPACE_ID_FROM_MESSAGE: SyncGateRule['resolveWorkspaceId'] = (msg) => {
   return peekActiveWorkspaceId() ?? undefined;
 };
 
-/** The writes an `oh.sync.apply` frame carries, as sent. */
-export function writesOfApply(message: Record<string, unknown>): readonly MutationEnvelope[] {
-  const request = message as unknown as SyncApplyRequest;
-  return request.batch?.mutations ?? [];
-}
-
-const APPLY_WORKSPACE_ID: SyncGateRule['resolveWorkspaceId'] = (msg) => writesOfApply(msg)[0]?.workspaceId;
+/** A batch sent whole is applied to the workspace its first write names. */
+const APPLY_WORKSPACE_ID: SyncGateRule['resolveWorkspaceId'] = (msg) => {
+  const request = msg as unknown as SyncApplyRequest;
+  return request.batch?.mutations[0]?.workspaceId;
+};
 
 const NO_WORKSPACE: SyncGateRule['resolveWorkspaceId'] = () => null;
 
@@ -119,7 +116,7 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
   // Canonical write entry point.
   [
     'oh.sync.apply',
-    { capability: 'workspace.write', ownPerson: 'by-its-writes', resolveWorkspaceId: APPLY_WORKSPACE_ID },
+    { capability: 'workspace.write', ownPerson: 'at-the-door', resolveWorkspaceId: APPLY_WORKSPACE_ID },
   ],
 
   ...SNAPSHOT_READ_CHANNELS.map((type) => [type, aRead('workspace:read')] as const),

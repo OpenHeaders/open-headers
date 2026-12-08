@@ -68,7 +68,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 const wsId = 'ws-devices';
 const WORKFLOW_UID = 'wfdevice';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const VERSION = MQTT_PROTOCOL_VERSIONS.v311;
 const NOW = '2026-12-01T00:00:00.000Z';
 const SERVER = 'backend-server';
@@ -112,6 +112,7 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const serverTransport = createNodeRequestTransport();
 const STAMP = { kind: 'backend' as const, name: 'Acme' };
@@ -378,6 +379,7 @@ beforeEach(async () => {
   __resetSyncStatusAggregateForTests();
   clearIdentitySnapshot();
   await ensureSyntheticIdentity({ hostKind: 'desktop', now: NOW });
+  CTX = await anAgentOfTheOperator();
   placed.calls.length = 0;
   placed.opens.length = 0;
   placed.requestWire = serverRequestWire;

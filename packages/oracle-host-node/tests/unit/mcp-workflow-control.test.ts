@@ -24,10 +24,11 @@ import { createReadToolDefinitions } from '../../src/mcp/tools/read-tools';
 import { createWorkflowControlToolDefinitions } from '../../src/mcp/tools/workflow-control-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { anAgentOfAnEditor, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-workflow-control';
-const JOHN: McpToolCallContext = { tokenId: 'token-john', userId: 'user-john-doe' };
-const JANE: McpToolCallContext = { tokenId: 'token-jane', userId: 'user-jane-doe' };
+let JOHN: McpToolCallContext;
+let JANE: McpToolCallContext;
 
 const tools = new Map<string, McpToolDefinition>(
   [...createReadToolDefinitions(), ...createWriteToolDefinitions(), ...createWorkflowControlToolDefinitions()].map(
@@ -78,9 +79,11 @@ async function listedRow(uid: string): Promise<Record<string, unknown>> {
   return row;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  JOHN = await anAgentOfTheOperator();
+  JANE = await anAgentOfAnEditor('Jane Doe', wsId);
   __initSyncServiceForTests(wsId);
 });
 

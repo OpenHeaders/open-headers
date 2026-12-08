@@ -37,6 +37,11 @@ export function madeFor(person: NamedPerson): PersonWriteSource {
   return { person };
 }
 
+/** The person behind a batch; `null` where the host made it on its own or a back end sent it. */
+export function personBehind(source: WriteSource): PersonWriteSource | null {
+  return source === 'inbound' || source === 'host' ? null : source;
+}
+
 /** The provenance the store stamps on every field a batch writes. */
 export function fieldOriginOf(source: WriteSource): FieldOrigin {
   return source === 'inbound' ? 'inbound' : 'local';
