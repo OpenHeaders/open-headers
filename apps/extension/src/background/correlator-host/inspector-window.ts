@@ -96,12 +96,13 @@ function panelUrlFor(tabId: number): string {
 }
 
 /**
- * Whether a window's tab still shows the panel: for the tab it is held on,
- * or, holding none, for whichever tab its page was left on.
+ * Whether a window's tab still shows the panel, whichever tab its address
+ * names. The page moves that address a moment after each move of the hold,
+ * and keeps to the hold's tab by reading the record — so an address that
+ * names a tab the hold has left, or has not reached yet, ends nothing.
  */
-function showsPanelFor(url: string | undefined, tabId: number | null): boolean {
-  if (url === undefined) return false;
-  return tabId === null ? url.split(/[?#]/)[0] === panelUrl() : url.split('#')[0] === panelUrlFor(tabId);
+function showsPanel(url: string | undefined): boolean {
+  return url !== undefined && url.split(/[?#]/)[0] === panelUrl();
 }
 
 /** The hold as a session of its tab: none while an ask of following speaks for the tab. */
@@ -189,7 +190,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         tabAt(stored.windowTabId),
         stored.tabId === null ? null : tabAt(stored.tabId),
       ]);
-      if (!showsPanelFor(windowTab?.url, stored.tabId)) keep(null);
+      if (!showsPanel(windowTab?.url)) keep(null);
       else if (stored.tabId === null || tab) setHold(stored);
       // A following window outlives a tab that closed while the background slept too.
       else if (stored.follow) setHold({ ...stored, tabId: null, token: null });
@@ -217,7 +218,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
 
   api.tabs.onUpdated?.addListener((tabId, changeInfo) => {
     if (!hold || tabId !== hold.windowTabId || changeInfo.url === undefined) return;
-    if (!showsPanelFor(changeInfo.url, hold.tabId)) setHold(null);
+    if (!showsPanel(changeInfo.url)) setHold(null);
   });
 
   const focus = async (windowId: number): Promise<void> => {

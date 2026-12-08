@@ -258,6 +258,19 @@ describe('one window', () => {
     expect(browser.stored[KEY]).toMatchObject({ tabId: 6 });
   });
 
+  it('the window’s page naming a tab the hold has already left keeps the hold', async () => {
+    const window = start();
+    await window.open(5);
+    await window.open(6);
+    await window.open(8);
+    const calls = onSessions.mock.calls.length;
+
+    // The page's address for the first move lands after the second move.
+    for (const fn of [...browser.updated]) fn(1100, { url: `${PANEL}6` });
+    expect(onSessions).toHaveBeenCalledTimes(calls);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 8 });
+  });
+
   it('a press back on the first tab holds it anew: a new session, a new watch', async () => {
     const window = start();
     await window.open(5);
@@ -946,13 +959,23 @@ describe('a background that wakes', () => {
   });
 
   it('drops a kept hold whose window shows something else', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}6`, incognito: false });
+    browser.tabs.set(1100, { id: 1100, url: 'chrome-extension://test-id/workbench.html', incognito: false });
     browser.stored[KEY] = kept();
 
     start();
     await settled();
     expect(onSessions).not.toHaveBeenCalled();
     expect(browser.stored[KEY]).toBeUndefined();
+  });
+
+  it('keeps a kept hold whose window’s page had not yet moved its address to the tab', async () => {
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}6`, incognito: false });
+    browser.stored[KEY] = kept();
+
+    start();
+    await settled();
+    expect(onSessions).toHaveBeenCalledWith(5, ['kept']);
+    expect(browser.stored[KEY]).toEqual(kept());
   });
 
   it('drops a kept hold whose tab is gone', async () => {
