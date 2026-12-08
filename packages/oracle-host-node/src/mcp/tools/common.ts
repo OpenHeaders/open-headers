@@ -211,7 +211,7 @@ function capturePriorsForActivity(batch: MutationBatch): void {
 export async function applyMcpMutation(payload: McpMutationPayload): Promise<void> {
   if (payload.batch.mutations.length === 0) return;
   capturePriorsForActivity(payload.batch);
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch: payload.batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch: payload.batch }, 'person');
   if (!response.ok) {
     const detail = response.failure?.detail ?? response.failure?.status ?? 'apply failed';
     throw new McpToolInputError(`mutation rejected: ${detail}`);

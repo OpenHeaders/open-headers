@@ -74,6 +74,7 @@ import {
 } from '@openheaders/oracle/sync/service/accessors';
 import { driftRecorder } from '@openheaders/oracle/sync/storage-drift';
 import { mergedChildSlots } from '@openheaders/oracle/sync/tree-child-slots';
+import type { WriteSource } from '@openheaders/oracle/sync/write-source';
 import { getWorkspace } from '../workspace/extension-workspace-store';
 import { childPlacement, rootsPlacement } from './tree-placement';
 
@@ -239,6 +240,7 @@ export async function ensureDefaultTemplateCollection(purpose?: 'initialization'
   await applyTemplateCollectionMutationOrThrow(
     (ctx) => ({ batch: seedTemplateCollection(collection, ctx, placement) }),
     'ensureDefaultTemplateCollection',
+    purpose === 'initialization' ? 'host' : 'person',
   );
   return collection;
 }
@@ -260,6 +262,7 @@ export async function createTemplateCollection(name: string): Promise<Collection
   await applyTemplateCollectionMutationOrThrow(
     (ctx) => ({ batch: seedTemplateCollection(collection, ctx, placement) }),
     'createTemplateCollection',
+    'person',
   );
   return collection;
 }
@@ -272,6 +275,7 @@ export async function renameTemplateCollection(uid: string, name: string): Promi
   await applyTemplateCollectionMutationOrThrow(
     (ctx) => buildRenameTemplateCollectionBatch({ collectionUid: uid, name }, ctx),
     'renameTemplateCollection',
+    'person',
   );
   return true;
 }
@@ -302,6 +306,7 @@ export async function deleteTemplateCollection(uid: string): Promise<boolean> {
   await applyTemplateCollectionMutationOrThrow(
     (ctx) => buildDeleteTemplateCollectionBatch(uid, ctx),
     'deleteTemplateCollection',
+    'person',
   );
   return true;
 }
@@ -459,7 +464,7 @@ export async function updateTemplate(
   if (payload.batch.mutations.length === 0) {
     return { ok: true, template: existing };
   }
-  const result = await oracle.apply(payload.batch);
+  const result = await oracle.apply(payload.batch, 'person');
   if (!result.ok) {
     return {
       ok: false,
@@ -503,7 +508,7 @@ async function applyTemplateMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `TemplateStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -516,6 +521,7 @@ async function applyTemplateCollectionMutationOrThrow(
     batch: import('@openheaders/core/sync').MutationBatch;
   },
   op: string,
+  source: WriteSource,
 ): Promise<void> {
   const oracle = getOracleForCurrentWorkspace();
   const ctx = nextSwMutatorContext({ surfaceId: 'sw' });
@@ -524,7 +530,7 @@ async function applyTemplateCollectionMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, source);
   if (!result.ok) {
     throw new Error(
       `TemplateStore.${op}: oracle rejected template-collection batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -545,7 +551,7 @@ async function applyTemplateFolderMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `TemplateStore.${op}: oracle rejected template-folder batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

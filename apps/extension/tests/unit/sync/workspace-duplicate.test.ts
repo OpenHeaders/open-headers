@@ -104,8 +104,8 @@ afterEach(() => {
 describe("a workspace's duplicate", () => {
   it('is written with the work and without the people record, and the source keeps its own', async () => {
     const r = makeRule(generateUid());
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, ctx()) });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: setPerson(ctx(), { person: john }).batch });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, ctx()) }, 'person');
+    await applySyncRequest({ type: 'oh.sync.apply', batch: setPerson(ctx(), { person: john }).batch }, 'person');
 
     const copy = await duplicateWorkspace(wsId);
     if (copy === null) throw new Error('expected the duplicate');
@@ -118,7 +118,7 @@ describe("a workspace's duplicate", () => {
 
   it('names no author of the source: no write into the copy is by the person a source row names', async () => {
     const r = makeRule(generateUid());
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, { ...ctx(), userId: john.id }) });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r, { ...ctx(), userId: john.id }) }, 'person');
     const source = await buildSnapshotForWorkspace(wsId);
     expect(source?.rules.map((row) => row.authors)).toStrictEqual([{ by: john.id }]);
 

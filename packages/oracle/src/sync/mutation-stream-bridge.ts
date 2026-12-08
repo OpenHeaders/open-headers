@@ -457,7 +457,7 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   // commits, so a replayed frame enqueues nothing.
   for (const env of batch.mutations) INBOUND_IN_FLIGHT.add(env.mutationId);
   try {
-    const response = await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+    const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
     if (!response.ok) return;
     for (const env of batch.mutations) rememberApplied(env);
     if (actor && createdWorkspaceIds.length > 0) {

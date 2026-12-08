@@ -208,7 +208,7 @@ async function seedRequests(): Promise<void> {
   ]) {
     const ctx = nextSwMutatorContextForWorkspace(WORKSPACE);
     if (!ctx) throw new Error('no sync service for the workspace');
-    await applySyncRequest({ type: 'oh.sync.apply', batch: buildAddBatch(request, ctx, null).batch });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: buildAddBatch(request, ctx, null).batch }, 'person');
   }
 }
 

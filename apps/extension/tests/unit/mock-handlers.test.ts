@@ -89,9 +89,12 @@ function context() {
 }
 
 async function seed(): Promise<void> {
-  await applySyncRequest({ type: 'oh.sync.apply', batch: buildAddMockBatch(mock, context()).batch });
+  await applySyncRequest({ type: 'oh.sync.apply', batch: buildAddMockBatch(mock, context()).batch }, 'person');
   const variable = { uid: 'var00001', name: 'host', value: 'openheaders.io', type: 'default' as const };
-  await applySyncRequest({ type: 'oh.sync.apply', batch: buildSetWorkspaceVarBatch({ variable }, context()).batch });
+  await applySyncRequest(
+    { type: 'oh.sync.apply', batch: buildSetWorkspaceVarBatch({ variable }, context()).batch },
+    'person',
+  );
 }
 
 async function ask(type: string, extra: Record<string, unknown> = {}): Promise<unknown> {

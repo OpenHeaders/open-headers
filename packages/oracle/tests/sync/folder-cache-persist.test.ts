@@ -136,7 +136,7 @@ describe('the request-folder slot carries the projected folders whole', () => {
         { folderUid: folder.uid, updates: [{ kind: 'http', key: 'tlsMaxVersion', value: '1.2' }] },
         ctx(),
       ).batch,
-      'local',
+      'person',
     );
     expect(result.failure?.detail).toBeUndefined();
     await settle();
@@ -160,14 +160,14 @@ describe('the request-folder slot carries the projected folders whole', () => {
         { folderUid: folder.uid, updates: [{ kind: 'http', key: 'tlsMaxVersion', value: '1.2' }] },
         ctx(),
       ).batch,
-      'local',
+      'person',
     );
     await oracle.apply(
       buildSetRequestFolderSettingsBatch(
         { folderUid: folder.uid, updates: [{ kind: 'http', key: 'tlsMaxVersion', value: undefined }] },
         ctx(),
       ).batch,
-      'local',
+      'person',
     );
     await settle();
     expect(slot()[0]?.settings).toBeUndefined();

@@ -8,6 +8,7 @@ import type { SyncApplyRequest, SyncApplyResponse } from '@openheaders/core/prot
 import { isGlobalScopeEntityType } from '@openheaders/core/sync';
 import { handleSyncApply } from '../bridge';
 import { getGlobalOracle, whenGlobalHydrated } from '../global-service';
+import type { WriteSource } from '../write-source';
 import { getOrCreateWorkspaceService, releaseWorkspaceService } from './lifecycle';
 import { currentActive, services } from './state';
 
@@ -28,8 +29,11 @@ import { currentActive, services } from './state';
  *     delete of the active workspace bundles both types in one batch.
  *   - Every other entity type routes to the per-workspace oracle named
  *     by `batch.workspaceId`.
+ *
+ * `source` says where the batch comes from, as the oracle's own apply
+ * asks of every caller.
  */
-export function applySyncRequest(request: SyncApplyRequest): Promise<SyncApplyResponse> {
+export function applySyncRequest(request: SyncApplyRequest, source: WriteSource): Promise<SyncApplyResponse> {
   if (request.batch.mutations.length === 0) {
     if (currentActive === null) {
       throw new Error('SyncService.applySyncRequest called before init');
@@ -38,7 +42,7 @@ export function applySyncRequest(request: SyncApplyRequest): Promise<SyncApplyRe
     if (!svc) {
       throw new Error('SyncService.applySyncRequest: Active workspace has no resident service');
     }
-    return svc.hydrated.then(() => handleSyncApply(svc.oracle, request));
+    return svc.hydrated.then(() => handleSyncApply(svc.oracle, request, source));
   }
 
   const isGlobal = isGlobalScopeEntityType(request.batch.mutations[0].body.type);
@@ -56,7 +60,7 @@ export function applySyncRequest(request: SyncApplyRequest): Promise<SyncApplyRe
     if (!globalOracle) {
       throw new Error('SyncService.applySyncRequest: global service not initialized');
     }
-    return whenGlobalHydrated().then(() => handleSyncApply(globalOracle, request));
+    return whenGlobalHydrated().then(() => handleSyncApply(globalOracle, request, source));
   }
 
   // Per-workspace path: dispatch on the first mutation's workspaceId.
@@ -72,5 +76,7 @@ export function applySyncRequest(request: SyncApplyRequest): Promise<SyncApplyRe
     }
   }
   const svc = getOrCreateWorkspaceService(wsId);
-  return svc.hydrated.then(() => handleSyncApply(svc.oracle, request)).finally(() => releaseWorkspaceService(wsId));
+  return svc.hydrated
+    .then(() => handleSyncApply(svc.oracle, request, source))
+    .finally(() => releaseWorkspaceService(wsId));
 }

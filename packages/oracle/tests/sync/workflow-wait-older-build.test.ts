@@ -93,7 +93,7 @@ describe('a workflow that waits between calls, on a build that does not know the
         },
         ctx(),
       ).batch,
-      'local',
+      'person',
     );
 
     expect(saved.failure).toBeUndefined();
@@ -113,14 +113,14 @@ describe('a workflow’s wait between calls, at this build’s gate', () => {
 
     const longest = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { waitBetweenCallsMs: MAX_WAIT_BETWEEN_CALLS_MS }, ctx()).batch,
-      'local',
+      'person',
     );
     expect(longest.failure).toBeUndefined();
     expect(held(oracle)?.waitBetweenCallsMs).toBe(60_000);
 
     const none = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { waitBetweenCallsMs: 0 }, ctx()).batch,
-      'local',
+      'person',
     );
     expect(none.failure).toBeUndefined();
     expect(held(oracle)?.waitBetweenCallsMs).toBe(0);
@@ -132,7 +132,7 @@ describe('a workflow’s wait between calls, at this build’s gate', () => {
 
     const result = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { waitBetweenCallsMs: MAX_WAIT_BETWEEN_CALLS_MS + 1 }, ctx()).batch,
-      'local',
+      'person',
     );
 
     expect(result.failure?.status).toBe('schema-rejected');

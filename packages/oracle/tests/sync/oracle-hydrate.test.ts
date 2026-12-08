@@ -83,10 +83,10 @@ const enabledOf = (h: Harness, uid: string): boolean | undefined =>
 /** A log written by one process lifetime: two rules, one toggled twice. */
 async function writeHistory(): Promise<InMemoryMutationLog> {
   const writer = makeHarness();
-  await writer.oracle.apply(createRule(500, 'r1'));
-  await writer.oracle.apply(createRule(600, 'r2'));
-  await writer.oracle.apply(toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true }).batch);
-  await writer.oracle.apply(toggleEnabled(ctx(2_000), { ruleUid: 'r1', enabled: false }).batch);
+  await writer.oracle.apply(createRule(500, 'r1'), 'person');
+  await writer.oracle.apply(createRule(600, 'r2'), 'person');
+  await writer.oracle.apply(toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true }).batch, 'person');
+  await writer.oracle.apply(toggleEnabled(ctx(2_000), { ruleUid: 'r1', enabled: false }).batch, 'person');
   return writer.log;
 }
 
@@ -142,7 +142,7 @@ describe('EntityOracle.hydrate', () => {
       batchId: newBatchId(),
       mutations: [{ ...first, hlc: { ...first.hlc, physicalMs: 3_000 } }],
     };
-    const result = await h.oracle.apply(replay);
+    const result = await h.oracle.apply(replay, 'person');
 
     expect(result.outcomes.map((o) => o.outcome.status)).toEqual(['duplicate']);
     expect(enabledOf(h, 'r1')).toBe(false);
@@ -166,9 +166,9 @@ describe('EntityOracle.hydrate', () => {
 
   it('restores who wrote a field: a replayed write that names a person leaves its author on the field', async () => {
     const writer = makeHarness();
-    await writer.oracle.apply(createRule(500, 'r1'));
+    await writer.oracle.apply(createRule(500, 'r1'), 'person');
     const byJohn = { ...ctx(1_000), userId: 'user-john-doe' };
-    await writer.oracle.apply(toggleEnabled(byJohn, { ruleUid: 'r1', enabled: true }).batch);
+    await writer.oracle.apply(toggleEnabled(byJohn, { ruleUid: 'r1', enabled: true }).batch, 'person');
     const h = makeHarness(writer.log);
 
     await h.oracle.hydrate(writer.log.readSince(null));
@@ -190,7 +190,7 @@ describe('EntityOracle.hydrate', () => {
     const log = await writeHistory();
     const h = makeHarness(log);
     await h.oracle.hydrate(log.readSince(null));
-    await h.oracle.apply(toggleEnabled(ctx(2_500), { ruleUid: 'r2', enabled: true }).batch);
+    await h.oracle.apply(toggleEnabled(ctx(2_500), { ruleUid: 'r2', enabled: true }).batch, 'person');
     expect(h.locks).toEqual([`${RULE_ENTITY_TYPE}:r2`]);
   });
 
@@ -209,7 +209,7 @@ describe('EntityOracle.hydrate', () => {
     await h.oracle.hydrate(log.readSince(null));
 
     const next = toggleEnabled(ctx(2_500), { ruleUid: 'r2', enabled: true });
-    const result = await h.oracle.apply(next.batch);
+    const result = await h.oracle.apply(next.batch, 'person');
 
     expect(result.ok).toBe(true);
     expect(enabledOf(h, 'r2')).toBe(true);

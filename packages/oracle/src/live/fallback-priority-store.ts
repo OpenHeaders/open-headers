@@ -99,7 +99,7 @@ async function applyEnlist(
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return false;
   try {
-    const result = await oracle.apply(batch);
+    const result = await oracle.apply(batch, 'host');
     if (!result.ok) {
       logger.info(
         'FallbackPriorityStore',

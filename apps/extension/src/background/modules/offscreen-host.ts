@@ -379,7 +379,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<Vari
     type: existing?.type ?? 'default',
   };
   const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'host');
   if (!result.ok) {
     throw new ScriptHostRefusal(
       `oh.variables.set: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

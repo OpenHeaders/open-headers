@@ -131,7 +131,7 @@ describe("the people writer in a workspace's service", () => {
     await boot(HOME);
     expect(rowsOf(HOME)).toEqual([]);
 
-    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(HOME, john.id, 'r1'), applyOrigin: 'inbound' });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(HOME, john.id, 'r1') }, 'inbound');
 
     await vi.waitFor(() => expect(rowsOf(HOME)).toEqual([john]));
   });
@@ -141,7 +141,7 @@ describe("the people writer in a workspace's service", () => {
     await log.appendAll(ruleBy(JOINED, john.id, 'r1').mutations);
     await boot(JOINED, { log });
 
-    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(JOINED, john.id, 'r2'), applyOrigin: 'inbound' });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(JOINED, john.id, 'r2') }, 'inbound');
     await afterDebounce();
 
     expect(resolvePerson).not.toHaveBeenCalled();
@@ -152,11 +152,13 @@ describe("the people writer in a workspace's service", () => {
     await boot(JOINED);
     const sent: Person = { ...john, name: 'A name the server gave' };
 
-    await applySyncRequest({
-      type: 'oh.sync.apply',
-      batch: setPerson(ctx(JOINED), { person: sent }).batch,
-      applyOrigin: 'inbound',
-    });
+    await applySyncRequest(
+      {
+        type: 'oh.sync.apply',
+        batch: setPerson(ctx(JOINED), { person: sent }).batch,
+      },
+      'inbound',
+    );
     await afterDebounce();
 
     expect(rowsOf(JOINED)).toEqual([sent]);
@@ -165,7 +167,7 @@ describe("the people writer in a workspace's service", () => {
   it('writes none on a host that answers no names', async () => {
     await boot(HOME, { answersNames: false });
 
-    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(HOME, john.id, 'r1'), applyOrigin: 'inbound' });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: ruleBy(HOME, john.id, 'r1') }, 'inbound');
     await afterDebounce();
 
     expect(rowsOf(HOME)).toEqual([]);

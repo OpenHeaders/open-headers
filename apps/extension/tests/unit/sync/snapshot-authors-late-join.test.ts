@@ -78,7 +78,7 @@ const ctx = (nodeId: string, userId?: string): MutatorContext => ({
   ...(userId !== undefined ? { userId } : {}),
 });
 
-const write = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch });
+const write = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
 
 async function snapshot(): Promise<WorkspaceSnapshot> {
   const built = await buildSnapshotForWorkspace(wsId);

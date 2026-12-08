@@ -169,7 +169,7 @@ function capturePriorsForActivity(batch: MutationBatch): void {
 async function applyMigrationMutation(batch: MutationBatch): Promise<void> {
   if (batch.mutations.length === 0) return;
   capturePriorsForActivity(batch);
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
   if (!response.ok) {
     const detail = response.failure?.detail ?? response.failure?.status ?? 'apply failed';
     throw new Error(`mutation rejected: ${detail}`);

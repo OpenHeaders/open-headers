@@ -87,7 +87,7 @@ export function createPeopleWriter(
       const person = await resolvePerson(id);
       asked.add(id);
       if (person === null || samePerson(rows.get(id), person)) continue;
-      const result = await oracle.apply(setPerson(contextFactory(), { person }).batch);
+      const result = await oracle.apply(setPerson(contextFactory(), { person }).batch, 'host');
       if (!result.ok) {
         logger.info(
           TAG,

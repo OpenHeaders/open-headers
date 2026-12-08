@@ -203,7 +203,7 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<Vari
     const inverse = spec === null ? null : { mutatorVersion: env.mutatorVersion, spec };
     rememberPriorForMutation(env.mutationId, env.workspaceId, prior, inverse);
   }
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'host');
   if (!response.ok) {
     throw new ScriptHostRefusal(
       `oh.variables.set: apply rejected (${response.failure?.status} — ${response.failure?.detail ?? 'no detail'})`,

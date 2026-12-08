@@ -37,10 +37,10 @@ import { applyWorkspaceSnapshot } from '@openheaders/oracle/sync/snapshot-applie
 import { setSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import {
   bootstrap as bootstrapWorkspaces,
-  createWorkspace,
   getActiveWorkspaceId,
   getWorkspace,
   peekActiveWorkspaceId,
+  seedWorkspace,
   setActiveWorkspaceById,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { hydrateActiveWorkspaceStores } from '@openheaders/oracle/workspace/workspace-coordinator';
@@ -118,7 +118,7 @@ export async function bootPublicViewer(workspaceId: string): Promise<PublicViewe
 
     // 4. Mint the local copy and replay the snapshot into it — the
     //    workspace-duplicate pipeline, retargeted at a fresh local id.
-    const created = await createWorkspace({
+    const created = await seedWorkspace({
       name: publication.workspace.name,
       ...(publication.workspace.description !== undefined ? { description: publication.workspace.description } : {}),
       ...(publication.workspace.color !== undefined ? { color: publication.workspace.color } : {}),

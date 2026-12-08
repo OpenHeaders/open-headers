@@ -1,7 +1,8 @@
 /**
  * A page's own write, applied — where both channels that apply a batch
  * whose kinds the caller names end: a batch sent whole, and an activity
- * row's revert.
+ * row's revert. Both are applied as a person's write: where a batch
+ * comes from is this host's to say, never the frame's.
  *
  * A batch that names a record the server writes by itself is refused
  * here, whoever the person is (the Permissions plan, section 5). The
@@ -35,8 +36,8 @@ export function applyPageWrite(request: SyncApplyRequest): Promise<SyncApplyResp
       failure: { mutationId: refused.mutationId, status: 'schema-rejected', detail },
     });
   }
-  if (request.arrival !== true) return applySyncRequest(request);
-  return holdCollectionsMade(request.batch).then(() => applySyncRequest(request));
+  if (request.arrival !== true) return applySyncRequest(request, 'person');
+  return holdCollectionsMade(request.batch).then(() => applySyncRequest(request, 'person'));
 }
 
 /** A batch is applied to its first envelope's workspace (`applySyncRequest`); its mark is written there too. */

@@ -174,7 +174,7 @@ export async function updateLiveVariable(
   if (payload.batch.mutations.length === 0) {
     return { ok: true, variable: existing };
   }
-  const result = await oracle.apply(payload.batch);
+  const result = await oracle.apply(payload.batch, 'person');
   if (!result.ok) {
     return {
       ok: false,
@@ -216,7 +216,7 @@ export async function publishLiveVariablesProducedByRun(
   for (const uid of liveVariablesToPublishOnRun(bound, stepCaptures)) {
     const payload = buildUpdateLiveVariableBatch(uid, { published: true }, ctx);
     if (payload.batch.mutations.length === 0) continue;
-    await oracle.apply(payload.batch);
+    await oracle.apply(payload.batch, 'host');
   }
 }
 
@@ -240,7 +240,7 @@ export async function setLiveVariableOverride(
   if (!existing) return { ok: false, reason: 'not-found' };
   if (override === null && existing.manualOverride === undefined) return { ok: true, variable: existing };
 
-  const result = await oracle.apply(buildLiveVariableOverrideBatch(uid, override, ctx).batch);
+  const result = await oracle.apply(buildLiveVariableOverrideBatch(uid, override, ctx).batch, 'person');
   if (!result.ok) {
     return {
       ok: false,
@@ -264,7 +264,7 @@ async function applyLiveVariableMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `LiveVariableStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

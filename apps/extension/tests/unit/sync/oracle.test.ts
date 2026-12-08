@@ -61,7 +61,7 @@ describe('EntityOracle.apply', () => {
   it('commits a single-mutation batch: store, log, intents, broadcast', async () => {
     const h = makeHarness();
     const intent = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
-    const result = await h.oracle.apply(intent.batch);
+    const result = await h.oracle.apply(intent.batch, 'person');
 
     expect(result.ok).toBe(true);
     expect(result.outcomes).toHaveLength(1);
@@ -79,13 +79,13 @@ describe('EntityOracle.apply', () => {
 
   it('respects HLC LWW across two batches on the same field', async () => {
     const h = makeHarness();
-    await h.oracle.apply(createR1(500));
+    await h.oracle.apply(createR1(500), 'person');
     const earlier = toggleEnabled(ctx(1_000, 'node-a'), { ruleUid: 'r1', enabled: false });
     const later = toggleEnabled(ctx(2_000, 'node-b'), { ruleUid: 'r1', enabled: true });
 
     // Apply later first, then earlier — earlier loses by HLC.
-    await h.oracle.apply(later.batch);
-    await h.oracle.apply(earlier.batch);
+    await h.oracle.apply(later.batch, 'person');
+    await h.oracle.apply(earlier.batch, 'person');
 
     const snap = h.oracle.materializeAll();
     expect(snap).toHaveLength(1);
@@ -94,7 +94,7 @@ describe('EntityOracle.apply', () => {
 
   it('multi-mutation batch (addHeaderMod + toggleEnabled) commits as one unit', async () => {
     const h = makeHarness();
-    await h.oracle.apply(createR1(500));
+    await h.oracle.apply(createR1(500), 'person');
     const sharedBatch = newBatchId();
     const headerIntent = addHeaderMod(
       { ...ctx(1_000), batchId: sharedBatch },
@@ -111,7 +111,7 @@ describe('EntityOracle.apply', () => {
     // share a single batchId end-to-end.
     headerIntent.batch.mutations.push(...toggleIntent.batch.mutations);
 
-    const result = await h.oracle.apply(headerIntent.batch);
+    const result = await h.oracle.apply(headerIntent.batch, 'person');
     expect(result.ok).toBe(true);
     const batchEvents = h.events.filter((e) => e.batchId === sharedBatch);
     expect(batchEvents).toHaveLength(2);
@@ -147,16 +147,16 @@ describe('EntityOracle.apply', () => {
     const h = makeHarness(queueingLock);
     const a = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
     const b = toggleEnabled(ctx(2_000), { ruleUid: 'r1', enabled: false });
-    await Promise.all([h.oracle.apply(a.batch), h.oracle.apply(b.batch)]);
+    await Promise.all([h.oracle.apply(a.batch, 'person'), h.oracle.apply(b.batch, 'person')]);
     expect(observedConcurrent).toBeLessThanOrEqual(1);
   });
 
   it('a replayed mutationId is silent: duplicate outcome, no second broadcast, log row or intent', async () => {
     const h = makeHarness();
     const intent = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
-    await h.oracle.apply(intent.batch);
+    await h.oracle.apply(intent.batch, 'person');
     const replay = { batchId: newBatchId(), mutations: [...intent.batch.mutations] };
-    const result = await h.oracle.apply(replay);
+    const result = await h.oracle.apply(replay, 'person');
     expect(result.ok).toBe(true);
     expect(result.outcomes[0].outcome.status).toBe('duplicate');
     // Novelty is decided against the durable log at the commit point;

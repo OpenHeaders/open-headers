@@ -21,13 +21,13 @@
 import { getIdentitySnapshot } from '@openheaders/core/identity';
 import { logger } from '@openheaders/core/utils';
 import {
-  createWorkspace,
   DEFAULT_WORKSPACE_COLOR,
   DEFAULT_WORKSPACE_NAME,
   getWorkspace,
   listWorkspaces,
   onWorkspaceStoreChange,
   peekActiveWorkspaceId,
+  seedWorkspace,
   setActiveWorkspaceById,
 } from './extension-workspace-store';
 
@@ -37,7 +37,7 @@ const SCOPE = 'HomeOrgFloor';
 export function installHomeOrgFloor(): () => void {
   let restoring = false;
   const restore = async (): Promise<void> => {
-    const created = await createWorkspace({ name: DEFAULT_WORKSPACE_NAME, color: DEFAULT_WORKSPACE_COLOR });
+    const created = await seedWorkspace({ name: DEFAULT_WORKSPACE_NAME, color: DEFAULT_WORKSPACE_COLOR });
     const active = peekActiveWorkspaceId();
     if (active === null || !getWorkspace(active)) {
       await setActiveWorkspaceById(created.id);

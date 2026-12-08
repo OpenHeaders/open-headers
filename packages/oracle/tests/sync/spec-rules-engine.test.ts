@@ -105,7 +105,7 @@ describe('the rules file at the engine', () => {
     expect(projectSpecRulesSingleton(oracle)).toBeNull();
 
     const { batch } = setSpecRulesText(ctx(), HOUSE);
-    const written = await oracle.apply(batch);
+    const written = await oracle.apply(batch, 'person');
 
     expect(written.failure).toBeUndefined();
     expect(projectSpecRulesSingleton(oracle)).toEqual({ specRules: HOUSE });
@@ -115,15 +115,15 @@ describe('the rules file at the engine', () => {
   it('a later save stands whole, and a removal is told as a workspace with no rules file', async () => {
     const { oracle } = makeEngine();
     const project = buildProjectorPipeline(oracle, WORKSPACE_REGISTRY);
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
-    await oracle.apply(setSpecRulesText(ctx(), STRICTER).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
+    await oracle.apply(setSpecRulesText(ctx(), STRICTER).batch, 'person');
     expect(projectSpecRulesSingleton(oracle)).toEqual({ specRules: STRICTER });
 
     const { batch } = removeSpecRules(ctx());
-    await oracle.apply(batch);
+    await oracle.apply(batch, 'person');
     expect(project(batch.mutations[0])).toEqual({ specRulesPostState: { specRules: null } });
 
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
     expect(projectSpecRulesSingleton(oracle)).toEqual({ specRules: HOUSE });
   });
 
@@ -139,7 +139,7 @@ describe('the rules file at the engine', () => {
   it('is in a snapshot once it holds a text, and a host seeded from that snapshot holds the same text', async () => {
     const { oracle } = makeEngine();
     expect(singletonSnapshot(oracle, SPEC_RULES_REGISTRATION)).toEqual([]);
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
 
     const entries = singletonSnapshot(oracle, SPEC_RULES_REGISTRATION);
     expect(entries).toEqual([{ specRules: HOUSE }]);
@@ -167,12 +167,12 @@ describe("the rules file's cache", () => {
     const cache = createSpecRulesCache(WORKSPACE, oracle, broadcast, ctx);
     expect(cache.getSpecRules()).toBeNull();
 
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
     await settled();
     expect(cache.getSpecRules()).toEqual(HOUSE);
     expect(storage.store.get(key)).toEqual(HOUSE);
 
-    await oracle.apply(setSpecRulesText(ctx(), STRICTER).batch);
+    await oracle.apply(setSpecRulesText(ctx(), STRICTER).batch, 'person');
     await settled();
     expect(cache.getSpecRules()).toEqual(STRICTER);
     expect(storage.store.get(key)).toEqual(STRICTER);
@@ -185,15 +185,15 @@ describe("the rules file's cache", () => {
     cache.onChange(() => {
       changes += 1;
     });
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
     await settled();
 
-    await oracle.apply(removeSpecRules(ctx()).batch);
+    await oracle.apply(removeSpecRules(ctx()).batch, 'person');
     await settled();
     expect(cache.getSpecRules()).toBeNull();
     expect(storage.store.has(key)).toBe(false);
 
-    await oracle.apply(setSpecRulesText(ctx(), { text: '' }).batch);
+    await oracle.apply(setSpecRulesText(ctx(), { text: '' }).batch, 'person');
     await settled();
     expect(cache.getSpecRules()).toEqual({ text: '' });
     expect(storage.store.get(key)).toEqual({ text: '' });
@@ -203,7 +203,7 @@ describe("the rules file's cache", () => {
   it('re-projects from the log at boot, whatever the storage key holds', async () => {
     storage.store.set(key, { text: 'an older text' });
     const { oracle, broadcast } = makeEngine();
-    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch);
+    await oracle.apply(setSpecRulesText(ctx(), HOUSE).batch, 'person');
     const cache = createSpecRulesCache(WORKSPACE, oracle, broadcast, ctx);
 
     await cache.hydrateFromStorage();

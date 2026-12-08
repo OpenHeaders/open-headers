@@ -277,7 +277,7 @@ describe('a workspace a wire brings to a device that keeps trust', () => {
 
   it("marks nothing at the person's own create, nor at its echo", async () => {
     const own = aRow(ARRIVING);
-    const made = await applySyncRequest({ type: 'oh.sync.apply', batch: own, applyOrigin: 'local' });
+    const made = await applySyncRequest({ type: 'oh.sync.apply', batch: own }, 'person');
     expect(made.ok).toBe(true);
     expect(getWorkspace(ARRIVING)).not.toBeNull();
 

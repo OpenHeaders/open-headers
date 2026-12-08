@@ -192,7 +192,7 @@ export async function applyWorkspaceSnapshot(
     if (items.length === 0) return;
     for (const item of items) {
       for (const batch of batchesOf(item)) {
-        await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+        await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
       }
     }
     byType[label] = items.length;

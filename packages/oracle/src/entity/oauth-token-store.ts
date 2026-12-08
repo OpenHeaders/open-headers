@@ -44,6 +44,7 @@ import {
   getOracleForCurrentWorkspace,
   nextSwMutatorContext,
 } from '@openheaders/oracle/sync/service/accessors';
+import type { WriteSource } from '@openheaders/oracle/sync/write-source';
 
 // ── Storage shape ─────────────────────────────────────────────────
 
@@ -179,6 +180,10 @@ export async function putTokenBundle(
   await applyOAuthMutationOrThrow(
     (ctx) => buildSetOAuthTokenBatch({ credentialRef, bundle, ...(config !== undefined ? { config } : {}) }, ctx),
     'putTokenBundle',
+    // An authorize and a refresh share this write and both say a person:
+    // a refresh's is the host's own, told apart when the door reads it
+    // (the Permissions plan, slice 8).
+    'person',
   );
   logger.debug('OAuthStore', `Stored token for ${credentialRef} (expiresAt=${bundle.expiresAt ?? 'none'})`);
   notifyChange(wsId);
@@ -206,7 +211,11 @@ export async function deleteTokenBundle(credentialRef: string, workspaceId?: str
   }
 
   if (!(credentialRef in mirror.tokens)) return false;
-  await applyOAuthMutationOrThrow((ctx) => buildDeleteOAuthTokenBatch({ credentialRef }, ctx), 'deleteTokenBundle');
+  await applyOAuthMutationOrThrow(
+    (ctx) => buildDeleteOAuthTokenBatch({ credentialRef }, ctx),
+    'deleteTokenBundle',
+    'person',
+  );
   logger.info('OAuthStore', `Deleted token for ${credentialRef}`);
   notifyChange(wsId);
   return true;
@@ -267,6 +276,7 @@ export async function recordRefreshError(
   await applyOAuthMutationOrThrow(
     (ctx) => buildRecordOAuthRefreshErrorBatch({ credentialRef, errorState: latest }, ctx),
     'recordRefreshError',
+    'host',
   );
   notifyChange(workspaceId);
   return latest;
@@ -277,6 +287,7 @@ export async function recordRefreshError(
 async function applyOAuthMutationOrThrow(
   factory: (ctx: MutatorContext) => { batch: MutationBatch },
   op: string,
+  source: WriteSource,
 ): Promise<void> {
   const oracle = getOracleForCurrentWorkspace();
   const ctx = nextSwMutatorContext({ surfaceId: 'sw' });
@@ -285,7 +296,7 @@ async function applyOAuthMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, source);
   if (!result.ok) {
     throw new Error(
       `OAuthStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

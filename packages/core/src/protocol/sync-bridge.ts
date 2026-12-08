@@ -46,20 +46,12 @@ import type {
  * Surface → oracle: apply this batch all-or-nothing under the per-entity
  * lock. The request carries envelopes only — the oracle derives the
  * side-effect intents from the envelopes it commits, so no caller
- * ships intents the commit point would have to trust.
+ * ships intents the commit point would have to trust. Where the batch
+ * comes from is not part of it: the host that applies it says so.
  */
 export interface SyncApplyRequest {
   type: 'oh.sync.apply';
   batch: MutationBatch;
-  /**
-   * Per-write provenance tag stamped on every {@link EntityState.fieldValues}
-   * entry the batch writes. Defaults to `'local'` so user-gesture
-   * dispatch paths can omit it; the inbound mutation bridge and
-   * hydration / snapshot replay paths pass `'inbound'` so a peer-driven
-   * write doesn't masquerade as a fresh local edit (F2.h supersede-
-   * local-edit signal).
-   */
-  applyOrigin?: FieldOrigin;
   /**
    * The page's word that a door brought this batch in (an import, a
    * collection generated from a spec) and the person did not type it:
@@ -737,8 +729,8 @@ export interface SyncBroadcastEvent {
   outcome: MutatorOutcome;
   batchId?: string;
   /**
-   * Provenance of the apply that committed this envelope — mirrors
-   * {@link SyncApplyRequest.applyOrigin}. `'inbound'` marks peer-sourced
+   * Provenance of the apply that committed this envelope, as the store
+   * stamped it on the fields written. `'inbound'` marks peer-sourced
    * content (mutation-stream bridge, snapshot bootstrap re-seed); host
    * forwarders route by it (clients never send inbound content back up
    * the wire, the hub relays it to its other peers).

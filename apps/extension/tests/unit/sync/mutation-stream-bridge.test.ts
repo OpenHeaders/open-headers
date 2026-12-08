@@ -547,11 +547,13 @@ describe('applyInboundMutationBatch', () => {
         path: ACTIVE_WORKSPACE_PATH,
         value: wsId,
       });
-      const response = await applySyncRequest({
-        type: 'oh.sync.apply',
-        batch: { batchId: 'b-global-bundle', mutations: [remove, flip] },
-        applyOrigin: 'local',
-      });
+      const response = await applySyncRequest(
+        {
+          type: 'oh.sync.apply',
+          batch: { batchId: 'b-global-bundle', mutations: [remove, flip] },
+        },
+        'person',
+      );
       expect(response.ok).toBe(true);
       const pointer = getGlobalOracle()?.materializeOne(ACTIVE_WORKSPACE_ENTITY_TYPE, ACTIVE_WORKSPACE_ID);
       expect(pointer?.data).toMatchObject({ [ACTIVE_WORKSPACE_PATH]: wsId });

@@ -136,7 +136,7 @@ describe('a mock at the engine', () => {
     const archived: ListMockRoute = { ...LIST, path: '/notes/archived' };
     const replaced = await oracle.apply(
       buildSetMockRouteBatch({ mockUid: mock.uid, route: archived, orderKey: slot.orderKey }, ctx()).batch,
-      'local',
+      'person',
     );
 
     expect(replaced.failure).toBeUndefined();
@@ -147,7 +147,7 @@ describe('a mock at the engine', () => {
     const { oracle } = makeEngine();
     await oracle.apply(seedMock(mock, ctx()), 'inbound');
 
-    const renamed = await oracle.apply(buildUpdateMockBatch(mock.uid, { name: 'Notes API' }, ctx()).batch, 'local');
+    const renamed = await oracle.apply(buildUpdateMockBatch(mock.uid, { name: 'Notes API' }, ctx()).batch, 'person');
 
     expect(renamed.failure).toBeUndefined();
     expect(held(oracle)).toEqual({ ...mock, name: 'Notes API' });
@@ -157,7 +157,7 @@ describe('a mock at the engine', () => {
     const { oracle } = makeEngine();
     await oracle.apply(seedMock(mock, ctx()), 'inbound');
 
-    const result = await oracle.apply(buildUpdateMockBatch(mock.uid, { port: 80 }, ctx()).batch, 'local');
+    const result = await oracle.apply(buildUpdateMockBatch(mock.uid, { port: 80 }, ctx()).batch, 'person');
 
     expect(result.failure?.status).toBe('schema-rejected');
     expect(result.failure?.detail).toMatch(/port/);
@@ -168,7 +168,7 @@ describe('a mock at the engine', () => {
     const { oracle } = makeEngine();
     await oracle.apply(seedMock(mock, ctx()), 'inbound');
 
-    const result = await oracle.apply(buildUpdateMockBatch(mock.uid, { key: 'notes api' }, ctx()).batch, 'local');
+    const result = await oracle.apply(buildUpdateMockBatch(mock.uid, { key: 'notes api' }, ctx()).batch, 'person');
 
     expect(result.failure?.status).toBe('schema-rejected');
     expect(held(oracle)?.key).toBe('notes');
@@ -178,7 +178,7 @@ describe('a mock at the engine', () => {
     const { oracle } = makeEngine();
     await oracle.apply(seedMock(mock, ctx()), 'inbound');
 
-    const deleted = await oracle.apply(buildDeleteMockBatch(mock.uid, ctx()).batch, 'local');
+    const deleted = await oracle.apply(buildDeleteMockBatch(mock.uid, ctx()).batch, 'person');
 
     expect(deleted.ok).toBe(true);
     expect(held(oracle)).toBeNull();

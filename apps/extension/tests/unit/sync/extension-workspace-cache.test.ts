@@ -108,7 +108,7 @@ describe('ExtensionWorkspaceCache', () => {
       slot: slot({ id: 'ws-new', name: 'New' }),
       orderKey: 'p',
     });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     expect(calls).toBeGreaterThan(0);
     expect(cache.getSnapshot().workspaces.map((w) => w.id)).toEqual(['ws-a', 'ws-new']);
     cache.dispose();
@@ -121,7 +121,7 @@ describe('ExtensionWorkspaceCache', () => {
       activeWorkspaceId: 'ws-a',
     });
     const intent = removeExtensionWorkspace(ctxFactory(), { id: 'ws-a' });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     expect(cache.getSnapshot().workspaces.map((w) => w.id)).toEqual(['ws-b']);
     cache.dispose();
   });
@@ -138,7 +138,7 @@ describe('ExtensionWorkspaceCache', () => {
     });
     const intent = setActiveWorkspace(ctxFactory(), { id: 'ws-b' });
     expect(intent.batch.mutations[0].body.type).toBe(ACTIVE_WORKSPACE_ENTITY_TYPE);
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     expect(calls).toBe(1);
     expect(cache.getSnapshot()).toMatchObject({ activeWorkspaceId: 'ws-b' });
     expect(cache.getSnapshot().workspaces.map((w) => w.id)).toEqual(['ws-a', 'ws-b']);
@@ -178,7 +178,7 @@ describe('ExtensionWorkspaceCache', () => {
     cache.dispose();
 
     const intent = setExtensionWorkspace(ctxFactory(), { slot: slot({ id: 'ws-new' }), orderKey: 'p' });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     expect(calls).toBe(0);
   });
 });

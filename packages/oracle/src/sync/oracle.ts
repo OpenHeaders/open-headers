@@ -56,6 +56,7 @@ import {
 import type { MutationBroadcast } from './broadcast';
 import type { MutationLog } from './mutation-log';
 import type { PendingIntents } from './pending-intents';
+import { fieldOriginOf, type WriteSource } from './write-source';
 
 /** Acquires `(workspaceId, type, entityId)` locks. */
 export type LockAcquirer = <T>(workspaceId: string, type: string, entityId: string, fn: () => Promise<T>) => Promise<T>;
@@ -139,14 +140,15 @@ export class EntityOracle {
    * locks in deterministic order to avoid deadlock. Envelopes the
    * durable log already holds come back with outcome `duplicate` and
    * touch nothing; a batch with no novel envelope commits nothing and
-   * still answers `ok`.
+   * still answers `ok`. Every caller says where the batch comes from
+   * ({@link WriteSource}); there is no default.
    */
-  async apply(batch: MutationBatch, applyOrigin: FieldOrigin = 'local'): Promise<OracleApplyResult> {
+  async apply(batch: MutationBatch, source: WriteSource): Promise<OracleApplyResult> {
     if (batch.mutations.length === 0) {
       return { ok: true, outcomes: [] };
     }
     const targets = collectEntityTargets(batch.mutations);
-    return this.lockChain(targets, async () => this.applyUnderLock(batch, applyOrigin));
+    return this.lockChain(targets, async () => this.applyUnderLock(batch, fieldOriginOf(source)));
   }
 
   /** Direct snapshot read for surfaces that need the materialized view. */

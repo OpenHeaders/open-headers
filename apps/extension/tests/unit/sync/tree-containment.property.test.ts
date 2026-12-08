@@ -155,7 +155,7 @@ class Peer {
   }
 
   async local(batch: Parameters<EntityOracle['apply']>[0]): Promise<void> {
-    const result = await this.oracle.apply(batch, 'local');
+    const result = await this.oracle.apply(batch, 'person');
     expect(result.ok).toBe(true);
   }
 

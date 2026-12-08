@@ -91,9 +91,15 @@ export async function buildSnapshot(workspaceId: string, service: WorkspaceServi
   );
 }
 
+/**
+ * Bring what the bound folder holds into the workspace. The host makes
+ * these writes on its own, following the files: the person's part is the
+ * git call that changed them, which is asked its own act where it is
+ * dispatched.
+ */
 export async function applyAll(service: WorkspaceServiceState, batches: EmissionBatch[]): Promise<void> {
   for (const { label, batch } of batches) {
-    const result = await service.oracle.apply(batch);
+    const result = await service.oracle.apply(batch, 'host');
     if (!result.ok) {
       logger.warn(SCOPE, `tree batch ${label} rejected (${result.failure?.status ?? 'unknown'})`);
     }

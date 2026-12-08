@@ -327,7 +327,7 @@ describe('the __global__ scope boots from its log', () => {
     seedStorageMany({ 'oh.workspaces': [workspace('ws-a', 0)], 'oh.runtimeActive.active': 'ws-a' });
     await boot(rig);
     const batch = setExtensionWorkspace(bootCtx(9), { slot: slotOf(workspace('ws-c', 1)), orderKey: 'z' }).batch;
-    await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+    await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
     expect(listWorkspaces().map((ws) => ws.id)).toEqual(['ws-a', 'ws-c']);
     const rows = await rowCount(rig.log);
 
@@ -339,7 +339,7 @@ describe('the __global__ scope boots from its log', () => {
       broadcastSyncEvent: (event) => broadcasts.push(event.envelope.mutationId),
     });
 
-    const response = await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+    const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
 
     expect(response.outcomes.map((o) => o.outcome.status)).toEqual(['duplicate']);
     expect(await rowCount(rig.log)).toBe(rows);

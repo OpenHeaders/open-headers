@@ -76,12 +76,12 @@ const setRuleField = (ms: number, uid: string, path: string, value: unknown): Mu
  */
 async function liveSession(): Promise<EntityOracle> {
   const oracle = makeOracle();
-  await oracle.apply(createRule(1_000, 'r-login', 'Login header'));
+  await oracle.apply(createRule(1_000, 'r-login', 'Login header'), 'person');
   log.setActiveBranch('main');
-  await oracle.apply(setRuleField(2_000, 'r-login', 'name', 'Login header v2'));
+  await oracle.apply(setRuleField(2_000, 'r-login', 'name', 'Login header v2'), 'person');
   log.setActiveBranch('feature');
-  await oracle.apply(setRuleField(3_000, 'r-login', 'enabled', true));
-  await oracle.apply(createRule(4_000, 'r-second', 'Second rule'));
+  await oracle.apply(setRuleField(3_000, 'r-login', 'enabled', true), 'person');
+  await oracle.apply(createRule(4_000, 'r-second', 'Second rule'), 'person');
   return oracle;
 }
 
@@ -135,7 +135,7 @@ describe('boot replay of a git-bound workspace', () => {
     log.setActiveBranch('feature');
     const booted = makeOracle();
     await booted.hydrate(log.readAll());
-    await booted.apply(setRuleField(5_000, 'r-second', 'enabled', true));
+    await booted.apply(setRuleField(5_000, 'r-second', 'enabled', true), 'person');
 
     const stamps = db
       .prepare(`SELECT branch, count(*) AS n FROM mutation_log WHERE scope = ? GROUP BY branch ORDER BY branch`)

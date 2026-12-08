@@ -24,7 +24,7 @@ export async function applyRuleMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RuleStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -45,7 +45,7 @@ export async function applyFolderMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RuleStore.${op}: oracle rejected folder batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -66,7 +66,7 @@ export async function applyCollectionMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RuleStore.${op}: oracle rejected collection batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

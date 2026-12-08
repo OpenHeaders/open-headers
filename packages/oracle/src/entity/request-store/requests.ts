@@ -246,7 +246,7 @@ export async function updateRequest(
     // No-op patch — return the canonical pre-image.
     return { ok: true, request: existing };
   }
-  const result = await oracle.apply(payload.batch);
+  const result = await oracle.apply(payload.batch, 'person');
   if (!result.ok) {
     return {
       ok: false,

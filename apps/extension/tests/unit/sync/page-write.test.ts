@@ -183,7 +183,7 @@ describe("a page's batch sent whole", () => {
 
 describe("an activity row's revert", () => {
   it('is refused when the write it builds names such a record, and the row the server wrote stands', async () => {
-    const written = await applySyncRequest({ type: 'oh.sync.apply', batch: aRow() });
+    const written = await applySyncRequest({ type: 'oh.sync.apply', batch: aRow() }, 'person');
     expect(written.ok).toBe(true);
     expect(rows()).toEqual([[john]]);
 

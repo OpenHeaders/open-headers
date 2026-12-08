@@ -82,8 +82,8 @@ describe('snapshot build → apply round-trip', () => {
   it('rehydrates a workspace from a snapshot blob', async () => {
     const r1 = makeRule(generateUid(), 'rule-one');
     const r2 = makeRule(generateUid(), 'rule-two');
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r1, ctx('source')) });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r2, ctx('source')) });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r1, ctx('source')) }, 'person');
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r2, ctx('source')) }, 'person');
 
     const snap = await buildSnapshotForWorkspace(wsId);
     if (snap === null) throw new Error('expected snapshot for authorized workspace');
@@ -114,7 +114,7 @@ describe('snapshot build → apply round-trip', () => {
       pinnedEnvironmentIds: [],
       defaultEnvironmentId: null,
     } as unknown as Collection;
-    const apply = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch });
+    const apply = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
     await apply(seedCollection(collection, ctx('source'), { parent: WORKSPACE_ROOTS_REF, orderKey: 'a' }));
     await apply(
       createFolder(ctx('source'), {
@@ -196,7 +196,7 @@ describe('snapshot build → apply round-trip', () => {
         durationMs: 42,
       },
     });
-    const apply = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch });
+    const apply = (batch: MutationBatch) => applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
     await apply(seedRequestCollection(collection, ctx('source'), { parent: WORKSPACE_ROOTS_REF, orderKey: 'a' }));
     await apply(
       seedRequest(request, ctx('source'), {
@@ -248,7 +248,7 @@ describe('snapshot build → apply round-trip', () => {
         },
       ],
     });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedMock(mock, ctx('source')) });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedMock(mock, ctx('source')) }, 'person');
 
     const snap = await buildSnapshotForWorkspace(wsId);
     if (snap === null) throw new Error('expected snapshot for authorized workspace');
@@ -266,7 +266,7 @@ describe('snapshot build → apply round-trip', () => {
 
   it('carries the rules file as written, and a workspace that removed its own seeds none', async () => {
     const text = '# house rules\r\nrules:\n  house-owner: warn # by John Doe';
-    await applySyncRequest({ type: 'oh.sync.apply', batch: setSpecRulesText(ctx('source'), { text }).batch });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: setSpecRulesText(ctx('source'), { text }).batch }, 'person');
 
     const snap = await buildSnapshotForWorkspace(wsId);
     if (snap === null) throw new Error('expected snapshot for authorized workspace');
@@ -280,7 +280,7 @@ describe('snapshot build → apply round-trip', () => {
     if (reSnap === null) throw new Error('expected snapshot for authorized workspace');
     expect(reSnap.specRules.map((entry) => entry.specRules)).toEqual([{ text }]);
 
-    await applySyncRequest({ type: 'oh.sync.apply', batch: removeSpecRules(ctx('source')).batch });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: removeSpecRules(ctx('source')).batch }, 'person');
     const removed = await buildSnapshotForWorkspace(wsId);
     if (removed === null) throw new Error('expected snapshot for authorized workspace');
     expect(removed.specRules.map((entry) => entry.specRules)).toEqual([null]);
@@ -296,7 +296,7 @@ describe('snapshot build → apply round-trip', () => {
 
   it('bootstrapped rules drive the DNR recompile: the applier commits seeds the oracle derives intents from', async () => {
     const r1 = makeRule(generateUid(), 'rule-one');
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r1, ctx('source')) });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(r1, ctx('source')) }, 'person');
     const snap = await buildSnapshotForWorkspace(wsId);
     if (snap === null) throw new Error('expected snapshot for authorized workspace');
 

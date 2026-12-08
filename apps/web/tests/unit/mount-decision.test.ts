@@ -27,7 +27,7 @@ const store = vi.hoisted(() => {
     state,
     DEFAULT_WORKSPACE_NAME: 'Workspace',
     DEFAULT_WORKSPACE_COLOR: 'neutral',
-    createWorkspace: vi.fn(async (input: { name: string }) => {
+    seedWorkspace: vi.fn(async (input: { name: string }) => {
       const ws = { id: `ws-${state.workspaces.length + 1}`, name: input.name };
       state.workspaces.push(ws);
       return ws;
@@ -52,7 +52,7 @@ import {
 beforeEach(() => {
   store.state.workspaces = [];
   store.state.active = null;
-  store.createWorkspace.mockClear();
+  store.seedWorkspace.mockClear();
   store.setActiveWorkspaceById.mockClear();
   tokenModule.hasDaemonToken.mockReturnValue(false);
 });
@@ -60,7 +60,7 @@ beforeEach(() => {
 describe('seedLocalWorkspaceIfNeverJoined', () => {
   it('seeds the default workspace and sets it active on a never-joined empty store', async () => {
     await seedLocalWorkspaceIfNeverJoined();
-    expect(store.createWorkspace).toHaveBeenCalledWith({ name: 'Workspace', color: 'neutral' });
+    expect(store.seedWorkspace).toHaveBeenCalledWith({ name: 'Workspace', color: 'neutral' });
     expect(store.state.workspaces).toHaveLength(1);
     expect(store.state.active).toBe(store.state.workspaces[0].id);
   });
@@ -68,7 +68,7 @@ describe('seedLocalWorkspaceIfNeverJoined', () => {
   it('never seeds on a joined tab — a stored session means the server owns the workspaces', async () => {
     tokenModule.hasDaemonToken.mockReturnValue(true);
     await seedLocalWorkspaceIfNeverJoined();
-    expect(store.createWorkspace).not.toHaveBeenCalled();
+    expect(store.seedWorkspace).not.toHaveBeenCalled();
     expect(store.state.workspaces).toHaveLength(0);
   });
 
@@ -76,7 +76,7 @@ describe('seedLocalWorkspaceIfNeverJoined', () => {
     store.state.workspaces = [{ id: 'ws-existing', name: 'Home' }];
     store.state.active = 'ws-existing';
     await seedLocalWorkspaceIfNeverJoined();
-    expect(store.createWorkspace).not.toHaveBeenCalled();
+    expect(store.seedWorkspace).not.toHaveBeenCalled();
   });
 });
 

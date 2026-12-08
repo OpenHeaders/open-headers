@@ -111,7 +111,7 @@ describe('a row no write names a person on', () => {
       path: 'schedulePausedAt',
       value: PAUSED_AT,
     });
-    await oracle.apply(pause.batch, 'local');
+    await oracle.apply(pause.batch, 'person');
 
     const onChange = buildProjectorPipeline(oracle, WORKSPACE_REGISTRY)(pause.batch.mutations[0]);
     expect(onChange?.liveWorkflowPostState).toStrictEqual({ workflow: { ...workflow, schedulePausedAt: PAUSED_AT } });
@@ -148,7 +148,7 @@ describe("a flat kind's row", () => {
     const oracle = makeEngine();
     await oracle.apply(seedLiveWorkflow(workflow, ctx(JOHN)), 'inbound');
     const rename = setLiveWorkflowField(ctx(), { workflowUid: workflow.uid, path: 'name', value: 'Orders, nightly' });
-    await oracle.apply(rename.batch, 'local');
+    await oracle.apply(rename.batch, 'person');
 
     const [row] = flatSnapshot(oracle, LIVE_WORKFLOW_REGISTRATION);
     expect(row.authors).toStrictEqual({ by: JOHN, except: { name: null } });

@@ -160,7 +160,7 @@ async function saveExampleUnder(request: Request): Promise<void> {
     ctx,
     { parent: { type: REQUEST_ENTITY_TYPE, uid: request.uid } },
   );
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
   if (!response.ok) throw new Error('example seed failed');
 }
 
@@ -545,7 +545,7 @@ describe('materializePostmanPull', () => {
     };
     const seed = async (uid: string, name: string, value: string, orderKey: string) => {
       const intent = buildSetWorkspaceVarBatch({ variable: { uid, name, value, type: 'default' }, orderKey }, ctx());
-      const response = await applySyncRequest({ type: 'oh.sync.apply', batch: intent.batch });
+      const response = await applySyncRequest({ type: 'oh.sync.apply', batch: intent.batch }, 'person');
       if (!response.ok) throw new Error('workspace var seed failed');
     };
     const hostUid = generateUid();

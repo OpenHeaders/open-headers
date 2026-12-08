@@ -601,7 +601,7 @@ describe('the hub’s catch-up walk tolerates a tailed flush on the same SQLite 
             { kind: 'setField', type: RULE_ENTITY_TYPE, id: RULE_UID, path: 'name', value: 'local-mid-walk' },
           ]);
           local.mutationId = batch.mutations[0].mutationId;
-          local.apply = applySyncRequest({ type: 'oh.sync.apply', batch }) as Promise<{ ok: boolean }>;
+          local.apply = applySyncRequest({ type: 'oh.sync.apply', batch }, 'person') as Promise<{ ok: boolean }>;
         }
         return true;
       },

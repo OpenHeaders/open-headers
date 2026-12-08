@@ -22,7 +22,7 @@ export async function applyRequestMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RequestStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -43,7 +43,7 @@ export async function applyRequestCollectionMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RequestStore.${op}: oracle rejected request-collection batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -64,7 +64,7 @@ export async function applyRequestFolderMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `RequestStore.${op}: oracle rejected request-folder batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

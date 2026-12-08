@@ -76,7 +76,10 @@ async function seedOwnCollection(): Promise<Collection> {
     surfaceId: 'workbench',
     deviceId: 'person-device',
   };
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch: seedRequestCollection(collection, ctx) });
+  const response = await applySyncRequest(
+    { type: 'oh.sync.apply', batch: seedRequestCollection(collection, ctx) },
+    'person',
+  );
   if (!response.ok) throw new Error('collection seed failed');
   return collection;
 }
