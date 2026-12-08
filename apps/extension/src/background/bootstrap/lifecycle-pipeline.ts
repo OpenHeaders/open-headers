@@ -23,6 +23,7 @@ import {
   ChromeCdpRequestControlPort,
   ChromeCdpTabControlPort,
   createBodyFetchRouter,
+  createCdpActiveTab,
   createCdpControlReplay,
   createConsoleEval,
   createSessionCdpAnswers,
@@ -33,7 +34,6 @@ import {
   ROOT_SESSION_ID,
   startBrowserTargetFanout,
   startBrowserTargetNetwork,
-  startCdpActiveTab,
   startCdpFetchInterceptor,
   startCdpTabDocument,
   startDevtoolsPortPresence,
@@ -41,6 +41,7 @@ import {
   startInspectorWindow,
   startLifecycleHost,
   startOwnBundleTerminalFloor,
+  startTabInFront,
 } from '../correlator-host';
 import { mainFrameUrlOf } from '../correlator-host/main-frame-registry';
 import { messageCaptureSource } from '../correlator-host/message-capture-source';
@@ -345,10 +346,11 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   startDevtoolsPortPresence({ onSessions: tabSessions.source() });
   const inspectorWindowSessions = tabSessions.source();
   // Active-tab input for the `active` / `both` scope modes — the current
-  // attachable tab, following focus. Always running so a mode switch
-  // reconciles against a current value; the controller ignores it in
+  // attachable tab, derived from the tab in front. Always running so a mode
+  // switch reconciles against a current value; the controller ignores it in
   // `devtools` mode.
-  startCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
+  const cdpActiveTab = createCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
+  startTabInFront({ onEvent: (front, event) => cdpActiveTab.note(front, event) });
   // A tab the browser refused, or let go of, is tried again when it loads a
   // new page the debugger may enter.
   startCdpTabDocument({ onDocument: (tabId) => cdpAttachController.noteDocument(tabId) });

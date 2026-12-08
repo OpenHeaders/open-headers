@@ -18,7 +18,7 @@ export { createBodyFetchRouter, startBrowserTargetNetwork } from './browser-targ
 export type { BrowserTargetDescriptor, BrowserTargetJsContextEvent } from './browser-target-source';
 export { browserTargetSessionKey, ChromeBrowserTargetSource } from './browser-target-source';
 export type { CdpActiveTab, CdpActiveTabOptions } from './cdp-active-tab';
-export { startCdpActiveTab } from './cdp-active-tab';
+export { createCdpActiveTab } from './cdp-active-tab';
 export { createSessionCdpAnswers } from './cdp-answers-storage';
 export type { CdpAnswers, CdpAsk, CdpAskInputs } from './cdp-asks';
 export type {
@@ -59,6 +59,8 @@ export type { LifecycleHost } from './lifecycle-host';
 export { startLifecycleHost } from './lifecycle-host';
 export type { OwnBundleTerminalFloor, OwnBundleTerminalFloorOptions } from './own-bundle-terminal-floor';
 export { startOwnBundleTerminalFloor } from './own-bundle-terminal-floor';
+export type { TabInFront, TabInFrontEvent, TabInFrontOptions, TabInFrontSource } from './tab-in-front';
+export { startTabInFront } from './tab-in-front';
 export type { TabLifecycleBridgeOptions } from './tab-lifecycle-bridge';
 export { installTabLifecycleBridge } from './tab-lifecycle-bridge';
 export { originOfTab } from './tab-origin';

@@ -1,34 +1,25 @@
 /**
- * `cdp-active-tab` — translates browser focus into "the current attachable
- * tab", the active-tab input of {@link CdpAttachController} (used by the
- * `active` / `both` scope modes).
+ * `cdp-active-tab` — "the current attachable tab", the active-tab input of
+ * {@link CdpAttachController} (used by the `active` / `both` scope modes),
+ * derived from the tab in front (`tab-in-front`).
  *
- * Singleton, not per-window: there is one current tab — the active tab of
- * the last-focused window. It follows `tabs.onActivated` (switch tabs),
- * `windows.onFocusChanged` (switch windows), and `tabs.onUpdated` (the
- * current tab navigates).
- *
- * The "no-thrash" rule (§ active mode): only an *attachable* current tab is
- * ever pushed. Focusing a non-attachable page (new-tab, `chrome://`,
- * extension page) is ignored, so the prior attachment is left in place
+ * The "no-thrash" rule (§ active mode): only an *attachable* tab in front
+ * is ever taken. A non-attachable page in front (new-tab, `chrome://`,
+ * extension page) is passed over, so the prior attachment is left in place
  * rather than detached and re-attached when focus passes through one on the
  * way to a real page. The held tab is only cleared (`null`) when it is
- * closed with no attachable tab taking its place, or when the current tab
- * itself navigates to a non-attachable URL.
+ * closed with no attachable tab in front, or when it itself goes to a
+ * non-attachable address.
  *
- * The chrome plumbing lives here so the controller stays effect-only over
- * its injected inputs. Inert when `tabs` is unavailable (non-Chromium / no
- * permission): construction is a no-op and the callback never fires — the
- * whole T2 plane is Chromium-only anyway.
+ * Pure: no browser API. `tab-in-front` asks the browser and feeds it.
  */
 
-import { tabs, windows } from '@utils/browser-api.js';
-import { logger } from '@utils/logger';
 import { isTrackableUrl } from '../modules/url-utils';
+import type { TabInFront, TabInFrontEvent } from './tab-in-front';
 
 export interface CdpActiveTab {
-  /** Detach the listeners. Tests / SW shutdown only. */
-  dispose(): void;
+  /** The tab in front as the browser names it now, and the event that asked. */
+  note(front: TabInFront | null, event: TabInFrontEvent): void;
 }
 
 export interface CdpActiveTabOptions {
@@ -36,66 +27,19 @@ export interface CdpActiveTabOptions {
   onActiveTab(tabId: number | null): void;
 }
 
-export function startCdpActiveTab(options: CdpActiveTabOptions): CdpActiveTab {
-  if (!tabs?.query) {
-    logger.info('CdpActiveTab', 'tabs API unavailable — active-tab scope disabled');
-    return { dispose: () => {} };
-  }
-
-  let lastPushed: number | null = null;
-  const push = (next: number | null): void => {
-    if (next === lastPushed) return;
-    lastPushed = next;
+export function createCdpActiveTab(options: CdpActiveTabOptions): CdpActiveTab {
+  let held: number | null = null;
+  const hold = (next: number | null): void => {
+    if (next === held) return;
+    held = next;
     options.onActiveTab(next);
   };
 
-  // Query the one current tab (active tab of the last-focused window).
-  // Attachable → push it; unattachable → keep the prior (no-thrash), or
-  // clear when `clearWhenUnattachable` (the held tab just closed).
-  const resolveCurrent = (clearWhenUnattachable: boolean): void => {
-    tabs.query({ active: true, lastFocusedWindow: true }, (list: chrome.tabs.Tab[]) => {
-      const tab = list?.[0];
-      const id = tab && typeof tab.id === 'number' ? tab.id : null;
-      if (id !== null && tab?.url && isTrackableUrl(tab.url)) {
-        push(id);
-      } else if (clearWhenUnattachable) {
-        push(null);
-      }
-    });
-  };
-
-  const onActivated = (): void => resolveCurrent(false);
-  const onFocusChanged = (windowId: number): void => {
-    if (windows && windowId === windows.WINDOW_ID_NONE) return;
-    resolveCurrent(false);
-  };
-  const onUpdated = (tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo, tab: chrome.tabs.Tab): void => {
-    if (!changeInfo.url || !tab.active) return;
-    if (isTrackableUrl(changeInfo.url)) push(tabId);
-    else if (tabId === lastPushed) push(null);
-  };
-  const onRemoved = (tabId: number): void => {
-    if (tabId === lastPushed) resolveCurrent(true);
-  };
-
-  tabs.onActivated?.addListener(onActivated);
-  tabs.onUpdated?.addListener(onUpdated);
-  tabs.onRemoved?.addListener(onRemoved);
-  windows?.onFocusChanged?.addListener(onFocusChanged);
-
-  // Seed with whatever is current right now (SW wake / install).
-  resolveCurrent(false);
-
   return {
-    dispose: () => {
-      try {
-        tabs.onActivated?.removeListener(onActivated);
-        tabs.onUpdated?.removeListener(onUpdated);
-        tabs.onRemoved?.removeListener(onRemoved);
-        windows?.onFocusChanged?.removeListener(onFocusChanged);
-      } catch {
-        /* already gone — SW shutdown */
-      }
+    note(front, event) {
+      if (front !== null && isTrackableUrl(front.url)) hold(front.tabId);
+      else if (event.kind === 'closed' && event.tabId === held) hold(null);
+      else if (event.kind === 'address' && event.tabId === held && !isTrackableUrl(event.url)) hold(null);
     },
   };
 }
