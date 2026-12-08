@@ -83,6 +83,7 @@ export {
   ERROR_REPORT_MAX_FRAMES,
   ERROR_REPORT_MAX_PER_DAY,
   ERROR_REPORT_MAX_PER_ENVELOPE,
+  ERROR_REPORT_RETIRED_SURFACES,
   ERROR_REPORT_SCHEMA_VERSION,
   type ErrorReport,
   ErrorReportBundleSchema,
@@ -107,6 +108,7 @@ export {
   ErrorReportSurfaceSchema,
   type ErrorReportTemplate,
   ErrorReportTemplateSchema,
+  ErrorReportWireSurfaceSchema,
 } from './error-vocabulary';
 export { type HostReadingsOptions, readHostReadingsFromStorage } from './host-readings';
 export {
