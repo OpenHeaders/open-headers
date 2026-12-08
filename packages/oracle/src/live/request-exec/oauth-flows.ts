@@ -6,7 +6,9 @@
  * its grant from `@openheaders/core/oauth`, exchanges it through
  * {@link exchangeForTokens} over the host's {@link RequestTransport},
  * and persists the bundle under the config's `credentialRef` in the
- * per-workspace token store. A config on an assertion client
+ * per-workspace token store. The three grants that need no user agent
+ * are also re-run by the host to renew a token, so their caller says
+ * who asked (`source`). A config on an assertion client
  * authentication (`private-key-jwt` / `client-secret-jwt`) mints its
  * client assertion here, per POST, before the body builds.
  *
@@ -43,6 +45,7 @@ import {
 } from '@openheaders/core/oauth';
 import type { OAuth2Auth } from '@openheaders/core/types';
 import { putTokenBundle } from '../../entity/oauth-token-store';
+import type { LocalWriteSource } from '../../sync/write-source';
 import { exchangeForTokens, OAuth2FlowError } from './oauth-exchange';
 import type { RequestTransport } from './transport';
 
@@ -129,7 +132,7 @@ export async function performAuthorizationCodeFlow(
     extras: nonBodyExtraParams(config.extraTokenParams),
     dpopKey: await dpopKeyForExchange(config, 'authorization_code'),
   });
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, 'person', config, workspaceId);
   return { bundle, redirectUri };
 }
 
@@ -137,6 +140,7 @@ export async function performClientCredentialsFlow(
   config: OAuth2Auth,
   workspaceId: string | undefined,
   transport: RequestTransport,
+  source: LocalWriteSource,
 ): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'client-credentials') {
     throw new OAuth2FlowError(
@@ -152,7 +156,7 @@ export async function performClientCredentialsFlow(
     extras: nonBodyExtraParams(config.extraTokenParams),
     dpopKey: await dpopKeyForExchange(config, 'client_credentials'),
   });
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -160,6 +164,7 @@ export async function performPasswordCredentialsFlow(
   config: OAuth2Auth,
   workspaceId: string | undefined,
   transport: RequestTransport,
+  source: LocalWriteSource,
 ): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'password-credentials') {
     throw new OAuth2FlowError(
@@ -175,7 +180,7 @@ export async function performPasswordCredentialsFlow(
     extras: nonBodyExtraParams(config.extraTokenParams),
     dpopKey: await dpopKeyForExchange(config, 'password'),
   });
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -188,6 +193,7 @@ export async function performJwtBearerFlow(
   config: OAuth2Auth,
   workspaceId: string | undefined,
   transport: RequestTransport,
+  source: LocalWriteSource,
 ): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'jwt-bearer') {
     throw new OAuth2FlowError('precondition', `jwt bearer flow requires flow=jwt-bearer, got ${config.flow}`);
@@ -207,7 +213,7 @@ export async function performJwtBearerFlow(
     extras: nonBodyExtraParams(config.extraTokenParams),
     dpopKey: await dpopKeyForExchange(config, 'jwt_bearer'),
   });
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 

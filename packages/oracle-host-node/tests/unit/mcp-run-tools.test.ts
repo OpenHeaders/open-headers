@@ -155,6 +155,7 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
       },
       mintMcpContext(wsId, CTX),
     ),
+    CTX,
   );
   const requestUid = generateUid();
   const request: Request = {
@@ -169,7 +170,7 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
     auth: { type: 'inherit' },
     body: { type: 'none' },
   };
-  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId, CTX), null));
+  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId, CTX), null), CTX);
   return folder;
 }
 
@@ -323,20 +324,23 @@ describe('runs_execute collection', () => {
     await saveRequest({ name: 'Seed', url: `http://127.0.0.1:${port}/ok` });
     await seedFolderWithRequest('Full', 'Inside', `http://127.0.0.1:${port}/ok`);
     const emptyUid = generateUid();
-    await applyMcpMutation({
-      batch: seedRequestCollection(
-        {
-          schemaVersion: 5,
-          uid: emptyUid,
-          path: `requests/${toFolderName('Empty', emptyUid)}`,
-          name: 'Empty',
-          variables: [],
-          pinnedEnvironmentIds: [],
-          defaultEnvironmentId: null,
-        },
-        mintMcpContext(wsId, CTX),
-      ),
-    });
+    await applyMcpMutation(
+      {
+        batch: seedRequestCollection(
+          {
+            schemaVersion: 5,
+            uid: emptyUid,
+            path: `requests/${toFolderName('Empty', emptyUid)}`,
+            name: 'Empty',
+            variables: [],
+            pinnedEnvironmentIds: [],
+            defaultEnvironmentId: null,
+          },
+          mintMcpContext(wsId, CTX),
+        ),
+      },
+      CTX,
+    );
 
     await expect(runTarget({ kind: 'collection', ref: 'Empty' })).rejects.toThrow(/contains no requests/);
   });
@@ -344,20 +348,23 @@ describe('runs_execute collection', () => {
   it('rejects an ambiguous collection name naming the candidate uids', async () => {
     await saveRequest({ name: 'Seed', url: `http://127.0.0.1:${port}/ok` });
     const twinUid = generateUid();
-    await applyMcpMutation({
-      batch: seedRequestCollection(
-        {
-          schemaVersion: 5,
-          uid: twinUid,
-          path: `requests/${toFolderName('My Requests', twinUid)}`,
-          name: 'My Requests',
-          variables: [],
-          pinnedEnvironmentIds: [],
-          defaultEnvironmentId: null,
-        },
-        mintMcpContext(wsId, CTX),
-      ),
-    });
+    await applyMcpMutation(
+      {
+        batch: seedRequestCollection(
+          {
+            schemaVersion: 5,
+            uid: twinUid,
+            path: `requests/${toFolderName('My Requests', twinUid)}`,
+            name: 'My Requests',
+            variables: [],
+            pinnedEnvironmentIds: [],
+            defaultEnvironmentId: null,
+          },
+          mintMcpContext(wsId, CTX),
+        ),
+      },
+      CTX,
+    );
 
     await expect(runTarget({ kind: 'collection', ref: 'My Requests' })).rejects.toThrow(/ambiguous — use a uid/);
     await expect(runTarget({ kind: 'collection', ref: 'ghost' })).rejects.toThrow(McpToolInputError);
@@ -617,7 +624,7 @@ async function receiveSessionWorkflow(extraSteps: LiveWorkflow['steps'] = []): P
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
 }
 
 describe('runs_execute workflow — session steps', () => {

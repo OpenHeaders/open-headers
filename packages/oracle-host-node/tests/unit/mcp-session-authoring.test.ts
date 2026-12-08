@@ -74,7 +74,7 @@ async function saveProbe(overrides: Partial<MqttRequest> = {}): Promise<void> {
     userProperties: [],
     ...overrides,
   };
-  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null));
+  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null), CTX);
 }
 
 const LISTEN = { id: 'probe', action: 'listen', sessionRequestUid: 'mqttprob', timeoutMs: 5_000, captures: [] };
@@ -316,7 +316,7 @@ describe('a step of an action the model does not know', () => {
       enabled: true,
       published: true,
     });
-    await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
+    await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
 
     await call('workflows_save', { uid: 'wfdevice', workflow: { name: 'Probe dev-1' } });
     await expect(call('workflows_save', { uid: 'wfdevice', workflow: { steps: [LISTEN] } })).rejects.toThrow(

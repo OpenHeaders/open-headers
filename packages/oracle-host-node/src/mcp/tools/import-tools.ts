@@ -193,6 +193,7 @@ export function createImportToolDefinitions(options: ImportToolOptions = {}): Mc
           );
           await applyMcpMutation(
             buildAddRequestBatch(request, mintMcpContext(workspaceId, caller), placeRequest(workspaceId, request.path)),
+            caller,
           );
           created.push({ uid: request.uid, name: request.name, method: request.method, url: request.url });
         }

@@ -44,7 +44,7 @@ import {
   getOracleForCurrentWorkspace,
   nextSwMutatorContext,
 } from '@openheaders/oracle/sync/service/accessors';
-import type { WriteSource } from '@openheaders/oracle/sync/write-source';
+import type { LocalWriteSource } from '@openheaders/oracle/sync/write-source';
 
 // ── Storage shape ─────────────────────────────────────────────────
 
@@ -151,11 +151,14 @@ export async function listAllWorkspaceCredentials(): Promise<WorkspaceCredential
  * Persist a token bundle. When `config` is provided, the sidecar map is
  * updated so the scheduler can refresh this credential later without
  * looking up the originating request. Successful put clears any stashed
- * refresh-error state for this credential.
+ * refresh-error state for this credential. `source` is who got the
+ * token: a person who pressed for it, or the host renewing one on its
+ * own at a send or on its schedule.
  */
 export async function putTokenBundle(
   credentialRef: string,
   bundle: OAuth2TokenBundle,
+  source: LocalWriteSource,
   config?: OAuth2Auth,
   workspaceId?: string,
 ): Promise<void> {
@@ -180,10 +183,7 @@ export async function putTokenBundle(
   await applyOAuthMutationOrThrow(
     (ctx) => buildSetOAuthTokenBatch({ credentialRef, bundle, ...(config !== undefined ? { config } : {}) }, ctx),
     'putTokenBundle',
-    // An authorize and a refresh share this write and both say a person:
-    // a refresh's is the host's own, told apart when the door reads it
-    // (the Permissions plan, slice 8).
-    'person',
+    source,
   );
   logger.debug('OAuthStore', `Stored token for ${credentialRef} (expiresAt=${bundle.expiresAt ?? 'none'})`);
   notifyChange(wsId);
@@ -287,7 +287,7 @@ export async function recordRefreshError(
 async function applyOAuthMutationOrThrow(
   factory: (ctx: MutatorContext) => { batch: MutationBatch },
   op: string,
-  source: WriteSource,
+  source: LocalWriteSource,
 ): Promise<void> {
   const oracle = getOracleForCurrentWorkspace();
   const ctx = nextSwMutatorContext({ surfaceId: 'sw' });

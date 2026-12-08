@@ -12,6 +12,8 @@
  * bearer grant re-acquire by re-running their flow — no user agent is
  * involved, so the executor may do it silently on send
  * ({@link refreshCredential}, the flow-agnostic entry the hook calls).
+ * A renewal through that entry is the host's own write; a refresh a
+ * person pressed for says so itself ({@link performRefresh}'s `source`).
  *
  * Everything here is platform-agnostic: the POST body / client-auth
  * header / response parsing come from `@openheaders/core/oauth`, the
@@ -38,6 +40,7 @@ import {
 import type { OAuth2Auth } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import { getTokenBundle, putTokenBundle } from '../../entity/oauth-token-store';
+import type { LocalWriteSource } from '../../sync/write-source';
 import { exchangeForTokens, OAuth2FlowError } from './oauth-exchange';
 import {
   dpopKeyForExchange,
@@ -68,6 +71,7 @@ export async function performRefresh(
   config: OAuth2Auth,
   workspaceId: string | undefined,
   transport: RequestTransport,
+  source: LocalWriteSource,
 ): Promise<OAuth2TokenBundle> {
   const current = await getTokenBundle(config.credentialRef, workspaceId);
   if (!current?.refreshToken) {
@@ -97,7 +101,7 @@ export async function performRefresh(
   if (!bundle.refreshToken && current.refreshToken) {
     bundle.refreshToken = current.refreshToken;
   }
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -113,16 +117,16 @@ export async function refreshCredential(
   transport: RequestTransport,
 ): Promise<OAuth2TokenBundle> {
   const current = await getTokenBundle(config.credentialRef, workspaceId);
-  if (current?.refreshToken) return performRefresh(config, workspaceId, transport);
+  if (current?.refreshToken) return performRefresh(config, workspaceId, transport, 'host');
   switch (config.flow) {
     case 'client-credentials':
-      return performClientCredentialsFlow(config, workspaceId, transport);
+      return performClientCredentialsFlow(config, workspaceId, transport, 'host');
     case 'password-credentials':
-      return performPasswordCredentialsFlow(config, workspaceId, transport);
+      return performPasswordCredentialsFlow(config, workspaceId, transport, 'host');
     case 'jwt-bearer':
-      return performJwtBearerFlow(config, workspaceId, transport);
+      return performJwtBearerFlow(config, workspaceId, transport, 'host');
     default:
-      return performRefresh(config, workspaceId, transport);
+      return performRefresh(config, workspaceId, transport, 'host');
   }
 }
 

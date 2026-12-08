@@ -7,15 +7,35 @@
  *   - `host`: the host made it on its own, with no person's press behind
  *     it — a refreshed value, a row the host keeps for itself.
  *   - `person`: a person made it, through a page or through anything
- *     else that acts for them.
+ *     else that acts for them. Said bare it is the host's own person;
+ *     where this host applies a write for somebody else — a peer a hub
+ *     serves, the person an agent's token acts as — the caller names
+ *     them ({@link madeFor}).
  *
  * It is an argument of the apply and never part of a batch: what crosses
  * a channel cannot say who made it.
  */
 
+import type { IdentitySnapshot } from '@openheaders/core/identity';
 import type { FieldOrigin } from '@openheaders/core/sync';
 
-export type WriteSource = 'inbound' | 'host' | 'person';
+/** A person this host applies a write for who is not its own. */
+export interface NamedPerson {
+  readonly userId: string;
+  /** What they may do, as resolved for this write; `null` for someone this host does not know. */
+  readonly snapshot: IdentitySnapshot | null;
+}
+
+export type PersonWriteSource = 'person' | { readonly person: NamedPerson };
+
+/** A write made on this host: by the host itself, or by a person. */
+export type LocalWriteSource = 'host' | PersonWriteSource;
+
+export type WriteSource = 'inbound' | LocalWriteSource;
+
+export function madeFor(person: NamedPerson): PersonWriteSource {
+  return { person };
+}
 
 /** The provenance the store stamps on every field a batch writes. */
 export function fieldOriginOf(source: WriteSource): FieldOrigin {

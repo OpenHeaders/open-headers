@@ -105,7 +105,7 @@ afterEach(() => {
 
 describe('performRefresh', () => {
   it('POSTs the refresh grant to the token endpoint and persists the fresh bundle', async () => {
-    const bundle = await performRefresh(makeAuth(), 'ws-1', transport);
+    const bundle = await performRefresh(makeAuth(), 'ws-1', transport, 'person');
     expect(bundle.accessToken).toBe('at-fresh');
 
     expect(sendMock).toHaveBeenCalledOnce();
@@ -120,20 +120,22 @@ describe('performRefresh', () => {
 
     expect(store.getTokenBundle).toHaveBeenCalledWith('cred-1', 'ws-1');
     expect(store.putTokenBundle).toHaveBeenCalledOnce();
-    const [ref, put, config, wsId] = store.putTokenBundle.mock.calls[0] as unknown as [
+    const [ref, put, source, config, wsId] = store.putTokenBundle.mock.calls[0] as unknown as [
       string,
       OAuth2TokenBundle,
+      unknown,
       unknown,
       string,
     ];
     expect(ref).toBe('cred-1');
     expect(put.accessToken).toBe('at-fresh');
+    expect(source).toBe('person');
     expect(config).toMatchObject({ credentialRef: 'cred-1' });
     expect(wsId).toBe('ws-1');
   });
 
   it('leaves the request plane unset so the transport resolves the environment plane', async () => {
-    await performRefresh(makeAuth(), 'ws-1', transport);
+    await performRefresh(makeAuth(), 'ws-1', transport, 'person');
     const sent = sentRequest();
     expect(sent.proxyMode).toBeUndefined();
     expect(sent.proxyUrl).toBeUndefined();
@@ -142,18 +144,23 @@ describe('performRefresh', () => {
   });
 
   it('carries the prior refresh token forward when the provider omits one', async () => {
-    const bundle = await performRefresh(makeAuth(), undefined, transport);
+    const bundle = await performRefresh(makeAuth(), undefined, transport, 'person');
     expect(bundle.refreshToken).toBe('rt-1');
   });
 
   it('keeps a provider-rotated refresh token', async () => {
     sendMock.mockResolvedValue(jsonResponse({ access_token: 'at-fresh', refresh_token: 'rt-2' }));
-    const bundle = await performRefresh(makeAuth(), undefined, transport);
+    const bundle = await performRefresh(makeAuth(), undefined, transport, 'person');
     expect(bundle.refreshToken).toBe('rt-2');
   });
 
   it('prefers the config refreshEndpoint over the token endpoint', async () => {
-    await performRefresh(makeAuth({ refreshEndpoint: 'https://auth.openheaders.io/refresh' }), undefined, transport);
+    await performRefresh(
+      makeAuth({ refreshEndpoint: 'https://auth.openheaders.io/refresh' }),
+      undefined,
+      transport,
+      'person',
+    );
     expect(sentRequest().url).toBe('https://auth.openheaders.io/refresh');
   });
 
@@ -168,6 +175,7 @@ describe('performRefresh', () => {
       }),
       undefined,
       transport,
+      'person',
     );
     const sent = sentRequest();
     expect(new URL(sent.url).searchParams.get('audience')).toBe('https://api.openheaders.io');
@@ -184,6 +192,7 @@ describe('performRefresh', () => {
       makeAuth({ clientAuthentication: 'basic-header', clientSecret: 's3cret' }),
       undefined,
       transport,
+      'person',
     );
     expect(sentHeader('Authorization')).toMatch(/^Basic /);
     expect(sentField('client_id')).toBeNull();
@@ -192,24 +201,28 @@ describe('performRefresh', () => {
 
   it('throws OAuth2RefreshError when no refresh token is stored', async () => {
     store.getTokenBundle.mockResolvedValue(makeBundle({ refreshToken: undefined }));
-    await expect(performRefresh(makeAuth(), undefined, transport)).rejects.toBeInstanceOf(OAuth2RefreshError);
+    await expect(performRefresh(makeAuth(), undefined, transport, 'person')).rejects.toBeInstanceOf(OAuth2RefreshError);
     expect(sendMock).not.toHaveBeenCalled();
   });
 
   it('throws OAuth2RefreshError on a non-2xx token response, naming the status', async () => {
     sendMock.mockResolvedValue(jsonResponse({ error: 'invalid_grant' }, 400));
-    await expect(performRefresh(makeAuth(), undefined, transport)).rejects.toThrow(/Token endpoint returned 400/);
+    await expect(performRefresh(makeAuth(), undefined, transport, 'person')).rejects.toThrow(
+      /Token endpoint returned 400/,
+    );
     expect(store.putTokenBundle).not.toHaveBeenCalled();
   });
 
   it('throws OAuth2RefreshError on a non-JSON body', async () => {
     sendMock.mockResolvedValue(tokenResponse('<html>gateway</html>'));
-    await expect(performRefresh(makeAuth(), undefined, transport)).rejects.toThrow(/non-JSON body/);
+    await expect(performRefresh(makeAuth(), undefined, transport, 'person')).rejects.toThrow(/non-JSON body/);
   });
 
   it('throws OAuth2RefreshError when the response parses but carries no access_token', async () => {
     sendMock.mockResolvedValue(jsonResponse({ token_type: 'Bearer' }));
-    await expect(performRefresh(makeAuth(), undefined, transport)).rejects.toThrow(/Failed to parse token response/);
+    await expect(performRefresh(makeAuth(), undefined, transport, 'person')).rejects.toThrow(
+      /Failed to parse token response/,
+    );
   });
 });
 
@@ -269,6 +282,31 @@ describe('refreshCredential — the flow-agnostic renewal', () => {
     expect(bodyFields(sendMock.mock.calls[1][0]).grant_type).toBe('password');
   });
 
+  it("stores what it renews as the host's own write, by the refresh grant and by a re-run alike", async () => {
+    sendMock.mockResolvedValue(tokenResponse(JSON.stringify({ access_token: 'at-fresh', token_type: 'Bearer' })));
+
+    store.getTokenBundle.mockResolvedValue(makeBundle());
+    await refreshCredential(makeAuth(), 'ws-1', transport);
+    expect(store.putTokenBundle).toHaveBeenLastCalledWith(
+      'cred-1',
+      expect.anything(),
+      'host',
+      expect.anything(),
+      'ws-1',
+    );
+
+    store.getTokenBundle.mockResolvedValue(makeBundle({ refreshToken: undefined }));
+    await refreshCredential(makeAuth({ flow: 'client-credentials', clientSecret: 's' }), 'ws-1', transport);
+    expect(store.putTokenBundle).toHaveBeenLastCalledWith(
+      'cred-1',
+      expect.anything(),
+      'host',
+      expect.anything(),
+      'ws-1',
+    );
+    expect(store.putTokenBundle).toHaveBeenCalledTimes(2);
+  });
+
   it('a code grant without a refresh token stays the refresh error — the user is needed again', async () => {
     store.getTokenBundle.mockResolvedValue(makeBundle({ refreshToken: undefined }));
     await expect(refreshCredential(makeAuth(), 'ws-1', transport)).rejects.toBeInstanceOf(OAuth2RefreshError);
@@ -294,6 +332,7 @@ describe('performRefresh — client assertion', () => {
       makeAuth({ clientAuthentication: 'client-secret-jwt', clientSecret: 'shh', assertionAlgorithm: 'HS384' }),
       'ws-1',
       transport,
+      'person',
     );
     const fields = bodyFields(sendMock.mock.calls[0][0]);
     expect(fields.grant_type).toBe('refresh_token');
@@ -320,7 +359,7 @@ describe('performRefresh — DPoP', () => {
     const key = await generateDpopKey('ES256');
     store.getTokenBundle.mockResolvedValue(makeBundle({ tokenType: 'DPoP', dpop: key }));
     sendMock.mockResolvedValue(jsonResponse({ access_token: 'at-fresh', token_type: 'DPoP', expires_in: 3600 }));
-    const bundle = await performRefresh(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport);
+    const bundle = await performRefresh(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport, 'person');
     const proof = sentHeader('DPoP');
     expect(proof).not.toBeNull();
     expect(segment(proof ?? '', 0).jwk).toEqual(key.publicJwk);
@@ -332,7 +371,7 @@ describe('performRefresh — DPoP', () => {
   it('a bearer bundle under a config that turned the binding on binds from the refresh with a fresh key', async () => {
     store.getTokenBundle.mockResolvedValue(makeBundle());
     sendMock.mockResolvedValue(jsonResponse({ access_token: 'at-fresh', token_type: 'DPoP', expires_in: 3600 }));
-    const bundle = await performRefresh(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport);
+    const bundle = await performRefresh(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport, 'person');
     expect(sentHeader('DPoP')).not.toBeNull();
     expect(bundle.dpop).toMatchObject({ algorithm: 'ES256' });
   });
@@ -340,7 +379,7 @@ describe('performRefresh — DPoP', () => {
   it('a bearer config sends no proof even when a stale key rides the bundle', async () => {
     const key = await generateDpopKey('ES256');
     store.getTokenBundle.mockResolvedValue(makeBundle({ dpop: key }));
-    const bundle = await performRefresh(makeAuth(), 'ws-1', transport);
+    const bundle = await performRefresh(makeAuth(), 'ws-1', transport, 'person');
     expect(sentHeader('DPoP')).toBeNull();
     expect(bundle.dpop).toBeUndefined();
   });

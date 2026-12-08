@@ -136,7 +136,7 @@ export async function executeForLiveChain(
     ...run,
     transport: browserRequestTransport,
     refreshOAuth: (auth) =>
-      performOAuthRefresh(auth, options.workspaceId).catch((err) => {
+      performOAuthRefresh(auth, 'host', options.workspaceId).catch((err) => {
         if (err instanceof OAuth2FlowError) {
           logger.info('RequestExecutor', `OAuth refresh failed for ${auth.credentialRef}: ${err.message}`);
           return null;

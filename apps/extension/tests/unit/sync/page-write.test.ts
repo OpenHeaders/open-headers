@@ -12,6 +12,10 @@
  * A batch the page says a door brought in has the request collections
  * it makes held on this device before it lands; the word is heard from
  * the host's own window alone.
+ *
+ * Both channels reach the engine as a person's write: the host's own
+ * person's from one of its pages, the peer's where a hub routes the
+ * frame.
  */
 
 import {
@@ -31,6 +35,7 @@ import {
   PEOPLE_ROWS_PATH,
   REQUEST_COLLECTION_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
+  RULE_MUTATOR_VERSION,
   setPerson,
 } from '@openheaders/core/sync';
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
@@ -46,7 +51,7 @@ import {
   getOracleForCurrentWorkspace,
   snapshotPeoplePostStates,
 } from '@openheaders/oracle/sync/service';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extensionStorage } from '@/host/extension-storage';
 import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../../helpers/identity-snapshot';
 
@@ -290,5 +295,74 @@ describe('a batch the page says a door brought in', () => {
     expect(response.ok).toBe(true);
     expect(made(collection.uid)).toBeTruthy();
     expect(await trustRecord()).toBeUndefined();
+  });
+});
+
+describe('the person a write is applied as', () => {
+  const theEnginesApply = () => {
+    const engine = getOracleForCurrentWorkspace();
+    if (!engine) throw new Error('no engine for the workspace');
+    return vi.spyOn(engine, 'apply');
+  };
+
+  const asAPeer = async <T>(message: Record<string, unknown>, userId: string): Promise<T> => {
+    const routed = dispatchSyncRpc(message, { userId });
+    if (routed?.kind !== 'async') throw new Error('expected an async result');
+    return (await routed.promise) as T;
+  };
+
+  const aRevertOf = (rule: Rule): Record<string, unknown> => {
+    const inverse: InverseEnvelopeContext = {
+      mutatorVersion: RULE_MUTATOR_VERSION,
+      spec: { kind: 'setField', path: 'name', priorExists: true, priorValue: 'before' },
+    };
+    return {
+      type: 'oh.sync.revertActivity',
+      workspaceId: wsId,
+      entityType: RULE_ENTITY_TYPE,
+      entityId: rule.uid,
+      inverse,
+    };
+  };
+
+  beforeEach(() => {
+    setHostStorage(createHostStorageFake());
+  });
+
+  afterEach(() => {
+    setHostStorage(extensionStorage);
+  });
+
+  it("is the host's own for a batch and for a revert from one of its pages", async () => {
+    const rule = makeRule(generateUid());
+    const apply = theEnginesApply();
+
+    await send<SyncApplyResponse>({ type: 'oh.sync.apply', batch: seedRule(rule, ctx()) });
+    expect(apply).toHaveBeenLastCalledWith(expect.anything(), 'person');
+
+    expect(await send<{ ok: boolean }>(aRevertOf(rule))).toMatchObject({ ok: true });
+    expect(apply).toHaveBeenLastCalledWith(expect.anything(), 'person');
+    expect(apply).toHaveBeenCalledTimes(2);
+  });
+
+  it('is the peer, with what that peer may do, for a batch and for a revert a hub routes', async () => {
+    const operator = await ensureSyntheticIdentity({ hostKind: 'daemon', now: '2026-12-08T00:00:00.000Z' });
+    await ensureWorkspaceRoleAssignments([wsId]);
+    await refreshIdentitySnapshotFromHostStorage();
+    const thePeer = {
+      person: {
+        userId: operator.user.id,
+        snapshot: expect.objectContaining({ user: expect.objectContaining({ id: operator.user.id }) }),
+      },
+    };
+    const rule = makeRule(generateUid());
+    const apply = theEnginesApply();
+
+    await asAPeer<SyncApplyResponse>({ type: 'oh.sync.apply', batch: seedRule(rule, ctx()) }, operator.user.id);
+    expect(apply).toHaveBeenLastCalledWith(expect.anything(), thePeer);
+
+    expect(await asAPeer<{ ok: boolean }>(aRevertOf(rule), operator.user.id)).toMatchObject({ ok: true });
+    expect(apply).toHaveBeenLastCalledWith(expect.anything(), thePeer);
+    expect(apply).toHaveBeenCalledTimes(2);
   });
 });

@@ -113,6 +113,7 @@ import {
 } from '../sync/service';
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
+import { madeFor, type PersonWriteSource } from '../sync/write-source';
 import { applyPageWrite, withoutArrivalWord } from './page-write';
 import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
 import { SYNC_GATE_RULES } from './sync-gate-rules';
@@ -344,7 +345,7 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
   }
 
   gateSyncDispatch(message, { snapshot, actorUserId: peer.userId, peer: true });
-  const routed = routeSyncRpc(withoutArrivalWord(message));
+  const routed = routeSyncRpc(withoutArrivalWord(message), madeFor({ userId: peer.userId, snapshot }));
   if (routed === null) {
     // Unreachable by construction — ownership was checked before this
     // promise was minted; keep the throw so a future routing/ownership
@@ -417,14 +418,15 @@ export function dispatchSyncRpc(message: Record<string, unknown>, peer?: SyncRpc
   }
 
   gateSyncDispatch(message, ownGateSubject());
-  return routeSyncRpc(message);
+  return routeSyncRpc(message, 'person');
 }
 
 /**
  * Route an already-gated frame to its handler. Every branch here must
- * be reflected in {@link ownsSyncRpcChannel}.
+ * be reflected in {@link ownsSyncRpcChannel}. `by` is the person the
+ * frame's own writes are applied as: the host's own, or the peer.
  */
-function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
+function routeSyncRpc(message: Record<string, unknown>, by: PersonWriteSource): SyncRpcResult | null {
   const type = message.type;
   if (typeof type !== 'string') return null;
 
@@ -448,7 +450,7 @@ function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
 
   if (type === 'oh.sync.apply') {
     const request = restampApplyOrgIds(message as unknown as SyncApplyRequest);
-    const promise = applyPageWrite(request).catch((err: Error): SyncApplyResponse => {
+    const promise = applyPageWrite(request, by).catch((err: Error): SyncApplyResponse => {
       logger.info('SyncRpc', `oh.sync.apply rejected: ${err.message}`);
       // Transport-level error surfaces through the same SyncApplyResponse
       // shape — callers don't need a parallel error branch.
@@ -547,7 +549,7 @@ function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
   }
 
   if (type === 'oh.sync.revertActivity') {
-    const result = dispatchRevertActivity(message);
+    const result = dispatchRevertActivity(message, by);
     return { kind: 'async', promise: result };
   }
 
@@ -613,6 +615,7 @@ function routeSyncRpc(message: Record<string, unknown>): SyncRpcResult | null {
  */
 async function dispatchRevertActivity(
   message: Record<string, unknown>,
+  by: PersonWriteSource,
 ): Promise<{ ok: true; mutationId: string } | { ok: false; reason: string }> {
   const ws = typeof message.workspaceId === 'string' ? message.workspaceId : null;
   const entityType = typeof message.entityType === 'string' ? message.entityType : null;
@@ -632,7 +635,7 @@ async function dispatchRevertActivity(
   if (!generated.ok) return { ok: false, reason: generated.reason };
 
   try {
-    const response = await applyPageWrite({ type: 'oh.sync.apply', batch: generated.batch });
+    const response = await applyPageWrite({ type: 'oh.sync.apply', batch: generated.batch }, by);
     if (!response.ok) {
       const detail = response.failure?.detail ?? response.failure?.status ?? 'apply-failed';
       logger.info('SyncRpc', `oh.sync.revertActivity apply rejected: ${detail}`);

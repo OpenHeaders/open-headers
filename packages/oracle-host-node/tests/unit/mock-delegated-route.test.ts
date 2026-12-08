@@ -66,7 +66,7 @@ function notesMock(overrides: Partial<Mock> = {}): Mock {
 }
 
 async function seedMock(mock: Mock = notesMock()): Promise<void> {
-  await applyMcpMutation(buildAddMockBatch(mock, mintMcpContext(wsId, CTX)));
+  await applyMcpMutation(buildAddMockBatch(mock, mintMcpContext(wsId, CTX)), CTX);
 }
 
 let door: MockDoor;
@@ -209,7 +209,7 @@ describe('the mock route toward a named place', () => {
     expect(await rpc('refreshMockValues', { environmentId: null })).toEqual({ success: true });
     expect((await task(port)).host).toBe('staging.openheaders.io');
 
-    await applyMcpMutation(buildUpdateMockBatch(MOCK, { name: 'Notes v2' }, mintMcpContext(wsId, CTX)));
+    await applyMcpMutation(buildUpdateMockBatch(MOCK, { name: 'Notes v2' }, mintMcpContext(wsId, CTX)), CTX);
     expect(await rpc('compareMock', { environmentId: null })).toEqual({
       success: true,
       mock: 'different',

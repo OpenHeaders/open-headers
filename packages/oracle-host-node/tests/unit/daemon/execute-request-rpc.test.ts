@@ -591,7 +591,8 @@ describe('handleExecuteRequestRpc — OAuth refresh-on-expired', () => {
     );
     expect(h.getTokenBundle).toHaveBeenCalledWith('cred-e2e', 'ws-other');
     const putArgs = h.putTokenBundle.mock.calls[0] as unknown[];
-    expect(putArgs[3]).toBe('ws-other');
+    expect(putArgs[2]).toBe('host');
+    expect(putArgs[4]).toBe('ws-other');
   });
 });
 

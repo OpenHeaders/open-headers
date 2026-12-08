@@ -218,7 +218,7 @@ async function applyRulePatch(
     liveSetEntriesFor(oracle, RULE_ENTITY_TYPE),
     (uid, path) => (path === 'action' ? findRule(workspaceId, uid).action : undefined),
   );
-  await applyMcpMutation(payload);
+  await applyMcpMutation(payload, caller);
   return merged;
 }
 
@@ -281,13 +281,16 @@ export async function resolveRuleParentPath(
     pinnedEnvironmentIds: [],
     defaultEnvironmentId: null,
   };
-  await applyMcpMutation({
-    batch: seedCollection(
-      collection,
-      mintMcpContext(workspaceId, caller),
-      rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH),
-    ),
-  });
+  await applyMcpMutation(
+    {
+      batch: seedCollection(
+        collection,
+        mintMcpContext(workspaceId, caller),
+        rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH),
+      ),
+    },
+    caller,
+  );
   return collection.path;
 }
 
@@ -332,13 +335,16 @@ export async function resolveRequestParentPath(
     defaultEnvironmentId: null,
   };
   if (keepsArrivalTrust) await holdCollections(workspaceId, [uid]);
-  await applyMcpMutation({
-    batch: seedRequestCollection(
-      collection,
-      mintMcpContext(workspaceId, caller),
-      rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH),
-    ),
-  });
+  await applyMcpMutation(
+    {
+      batch: seedRequestCollection(
+        collection,
+        mintMcpContext(workspaceId, caller),
+        rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH),
+      ),
+    },
+    caller,
+  );
   return collection.path;
 }
 
@@ -627,7 +633,7 @@ async function mintExposedLiveVariables(
       },
       'live variable',
     );
-    await applyMcpMutation(buildAddLiveVariableBatch(liveVariable, mintMcpContext(workspaceId, caller)));
+    await applyMcpMutation(buildAddLiveVariableBatch(liveVariable, mintMcpContext(workspaceId, caller)), caller);
     liveVariables.push({ name: liveVariable.name, reference: `{{live.${liveVariable.name}}}` });
   }
   return liveVariables;
@@ -797,6 +803,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         );
         await applyMcpMutation(
           buildAddRuleBatch(created, mintMcpContext(workspaceId, caller), placeRule(workspaceId, created.path)),
+          caller,
         );
         return { workspaceId, rule: created, appliedBy: 'connected browser extension' };
       },
@@ -852,6 +859,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         const ctx = mintMcpContext(workspaceId, caller);
         await applyMcpMutation(
           parent ? buildDeleteRuleBatch(rule.uid, parent, ctx) : buildDeleteRuleEntityBatch(rule.uid, ctx),
+          caller,
         );
         return { workspaceId, uid: rule.uid, deleted: true };
       },
@@ -890,7 +898,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           { schemaVersion: 5, uid: generateUid(), name, variables },
           'environment',
         );
-        await applyMcpMutation(buildAddEnvironmentBatch({ environment }, mintMcpContext(workspaceId, caller)));
+        await applyMcpMutation(buildAddEnvironmentBatch({ environment }, mintMcpContext(workspaceId, caller)), caller);
         return {
           workspaceId,
           environment: { uid: environment.uid, name: environment.name, variableCount: variables.length },
@@ -979,7 +987,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         }
 
         const ctx = mintMcpContext(workspaceId, caller);
-        await applyMcpMutation({ batch: mintBatch(ctx, bodies) });
+        await applyMcpMutation({ batch: mintBatch(ctx, bodies) }, caller);
         return { workspaceId, environment: { uid: environment.uid }, changes: bodies.length };
       },
     },
@@ -1038,6 +1046,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
             ruleCollection
               ? buildSetCollectionVarBatch({ collectionUid: collectionId, variable }, ctx)
               : buildSetRequestCollectionVarBatch({ requestCollectionUid: collectionId, variable }, ctx),
+            caller,
           );
           return {
             workspaceId,
@@ -1056,7 +1065,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           value: entry.value,
           type: entry.type ?? existing?.type ?? 'default',
         };
-        await applyMcpMutation(buildSetWorkspaceVarBatch({ variable }, mintMcpContext(workspaceId, caller)));
+        await applyMcpMutation(buildSetWorkspaceVarBatch({ variable }, mintMcpContext(workspaceId, caller)), caller);
         return {
           workspaceId,
           scope: 'workspace',
@@ -1108,7 +1117,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
             liveSetEntriesFor(oracle, REQUEST_ENTITY_TYPE),
             (uid, path) => findRequest(workspaceId, uid)[path as keyof Request],
           );
-          await applyMcpMutation(payload);
+          await applyMcpMutation(payload, caller);
           return {
             workspaceId,
             request: { uid: merged.uid, name: merged.name, method: merged.method, url: merged.url, path: merged.path },
@@ -1144,6 +1153,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         );
         await applyMcpMutation(
           buildAddRequestBatch(created, mintMcpContext(workspaceId, caller), placeRequest(workspaceId, created.path)),
+          caller,
         );
         return {
           workspaceId,
@@ -1232,6 +1242,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
               augmented as Partial<Omit<LiveWorkflow, 'uid' | 'path'>>,
               mintMcpContext(workspaceId, caller),
             ),
+            caller,
           );
           const liveVariables = await mintExposedLiveVariables(workspaceId, merged.uid, exposes, caller);
           return { workspaceId, workflow: projectWorkflowResult(merged), liveVariables };
@@ -1256,7 +1267,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         assertWorkflowStructure(workspaceId, created, true, sessionAuthoring);
         const exposes = readExposeInputs(args.exposes, created, workspaceId, sessionAuthoring);
 
-        await applyMcpMutation(buildAddLiveWorkflowBatch(created, mintMcpContext(workspaceId, caller)));
+        await applyMcpMutation(buildAddLiveWorkflowBatch(created, mintMcpContext(workspaceId, caller)), caller);
         const liveVariables = await mintExposedLiveVariables(workspaceId, created.uid, exposes, caller);
         return { workspaceId, workflow: projectWorkflowResult(created), liveVariables };
       },

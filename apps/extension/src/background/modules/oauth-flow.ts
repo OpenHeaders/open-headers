@@ -20,6 +20,10 @@
  * `client-secret-jwt`) mints its client assertion per token POST
  * before the body builds — the oracle flows' twin.
  *
+ * Every flow but the authorization code's is also run by the host to
+ * renew a token ({@link refreshCredential}), so its caller says who
+ * asked (`source`): a person who pressed, or the host on its own.
+ *
  * The Device Authorization Grant has no twin here: the oracle's
  * `oauth-device.ts` runs it over the browser transport (its poll is a
  * timer + fetches, both SW-resident), so `handlers/oauth.ts` calls the
@@ -58,6 +62,7 @@ import { appendQueryParams } from '@openheaders/core/utils';
 import { getTokenBundle, putTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
 import { dpopNonceFor, rememberDpopNonce } from '@openheaders/oracle/live/request-exec/dpop-nonces';
 import { bindDpopKey } from '@openheaders/oracle/live/request-exec/oauth-exchange';
+import type { LocalWriteSource } from '@openheaders/oracle/sync/write-source';
 import { identity } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { withHostAccess } from '@/shared/fetch/with-host-access';
@@ -190,7 +195,7 @@ export async function launchAuthorizationCodeFlow(
     nonBodyExtraParams(config.extraTokenParams),
     await dpopKeyForExchange(config, 'authorization_code'),
   );
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, 'person', config, workspaceId);
   return { bundle, redirectUri };
 }
 
@@ -198,6 +203,7 @@ export async function launchAuthorizationCodeFlow(
 
 export async function performClientCredentialsFlow(
   config: OAuth2Auth,
+  source: LocalWriteSource,
   workspaceId?: string,
 ): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'client-credentials') {
@@ -215,7 +221,7 @@ export async function performClientCredentialsFlow(
     nonBodyExtraParams(config.extraTokenParams),
     await dpopKeyForExchange(config, 'client_credentials'),
   );
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -223,6 +229,7 @@ export async function performClientCredentialsFlow(
 
 export async function performPasswordCredentialsFlow(
   config: OAuth2Auth,
+  source: LocalWriteSource,
   workspaceId?: string,
 ): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'password-credentials') {
@@ -240,7 +247,7 @@ export async function performPasswordCredentialsFlow(
     nonBodyExtraParams(config.extraTokenParams),
     await dpopKeyForExchange(config, 'password'),
   );
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -251,7 +258,11 @@ export async function performPasswordCredentialsFlow(
  * the assertion mints fresh per exchange from the config's signing
  * key, so re-running the flow is the refresh.
  */
-export async function performJwtBearerFlow(config: OAuth2Auth, workspaceId?: string): Promise<OAuth2TokenBundle> {
+export async function performJwtBearerFlow(
+  config: OAuth2Auth,
+  source: LocalWriteSource,
+  workspaceId?: string,
+): Promise<OAuth2TokenBundle> {
   if (config.flow !== 'jwt-bearer') {
     throw new OAuth2FlowError('precondition', `performJwtBearerFlow requires flow=jwt-bearer, got ${config.flow}`);
   }
@@ -271,7 +282,7 @@ export async function performJwtBearerFlow(config: OAuth2Auth, workspaceId?: str
     nonBodyExtraParams(config.extraTokenParams),
     await dpopKeyForExchange(config, 'jwt_bearer'),
   );
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -305,7 +316,11 @@ async function mintClientAssertionOrFail(config: OAuth2Auth, step: string): Prom
 
 // ── Refresh Token ─────────────────────────────────────────────────
 
-export async function performRefresh(config: OAuth2Auth, workspaceId?: string): Promise<OAuth2TokenBundle> {
+export async function performRefresh(
+  config: OAuth2Auth,
+  source: LocalWriteSource,
+  workspaceId?: string,
+): Promise<OAuth2TokenBundle> {
   const current = await getTokenBundle(config.credentialRef, workspaceId);
   if (!current?.refreshToken) {
     throw new OAuth2FlowError('refresh', 'No refresh_token available for this credential');
@@ -334,7 +349,7 @@ export async function performRefresh(config: OAuth2Auth, workspaceId?: string): 
   if (!bundle.refreshToken && current.refreshToken) {
     bundle.refreshToken = current.refreshToken;
   }
-  await putTokenBundle(config.credentialRef, bundle, config, workspaceId);
+  await putTokenBundle(config.credentialRef, bundle, source, config, workspaceId);
   return bundle;
 }
 
@@ -351,16 +366,16 @@ export async function performRefresh(config: OAuth2Auth, workspaceId?: string): 
  */
 export async function refreshCredential(config: OAuth2Auth, workspaceId?: string): Promise<OAuth2TokenBundle> {
   const current = await getTokenBundle(config.credentialRef, workspaceId);
-  if (current?.refreshToken) return performRefresh(config, workspaceId);
+  if (current?.refreshToken) return performRefresh(config, 'host', workspaceId);
   switch (config.flow) {
     case 'client-credentials':
-      return performClientCredentialsFlow(config, workspaceId);
+      return performClientCredentialsFlow(config, 'host', workspaceId);
     case 'password-credentials':
-      return performPasswordCredentialsFlow(config, workspaceId);
+      return performPasswordCredentialsFlow(config, 'host', workspaceId);
     case 'jwt-bearer':
-      return performJwtBearerFlow(config, workspaceId);
+      return performJwtBearerFlow(config, 'host', workspaceId);
     default:
-      return performRefresh(config, workspaceId);
+      return performRefresh(config, 'host', workspaceId);
   }
 }
 

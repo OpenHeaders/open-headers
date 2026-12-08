@@ -281,6 +281,7 @@ describe('requests_send', () => {
         issuedAt: Date.now() - 3_600_000,
         scope: '',
       },
+      'person',
       oauthConfig,
       wsId,
     );
@@ -333,7 +334,10 @@ describe('requests_send', () => {
       headers: [{ uid: 'hdrgql01', key: 'X-Kind', value: 'graphql' }],
       auth: { type: 'none' },
     };
-    await applyMcpMutation(buildGraphqlAddBatch(graphql, mintMcpContext(wsId, CTX), placeRequest(wsId, graphql.path)));
+    await applyMcpMutation(
+      buildGraphqlAddBatch(graphql, mintMcpContext(wsId, CTX), placeRequest(wsId, graphql.path)),
+      CTX,
+    );
 
     const listed = (await call('requests_list', {})) as { requests: Array<Record<string, unknown>> };
     expect(listed.requests.find((r) => r.uid === uid)).toMatchObject({
@@ -557,6 +561,7 @@ describe('requests_authorize', () => {
     await putTokenBundle(
       'cred-authorize',
       { accessToken: 'at-1', refreshToken: 'rt-1', tokenType: 'Bearer', expiresAt: 10, issuedAt: 1, scope: 'read' },
+      'person',
       config,
       wsId,
     );

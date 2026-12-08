@@ -317,7 +317,7 @@ async function seedDeviceWorkflow(): Promise<LiveWorkflow> {
     savedMessages: [],
     userProperties: [],
   };
-  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null));
+  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null), CTX);
   const save = tools.get('requests_save');
   if (!save) throw new Error('missing tool requests_save');
   const saved = (await save.handler(
@@ -356,7 +356,7 @@ async function seedDeviceWorkflow(): Promise<LiveWorkflow> {
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
   return workflow;
 }
 

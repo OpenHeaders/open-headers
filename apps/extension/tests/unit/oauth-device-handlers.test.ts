@@ -81,7 +81,7 @@ describe('oauthDeviceStart', () => {
     runner.startDeviceFlow.mockResolvedValueOnce(PENDING);
     const respond = invoke('oauthDeviceStart', { config: CONFIG, workspaceId: 'ws-1' });
     await expect(settled(respond)).resolves.toEqual({ success: true, state: PENDING });
-    expect(runner.startDeviceFlow).toHaveBeenCalledWith(CONFIG, 'ws-1', browserRequestTransport);
+    expect(runner.startDeviceFlow).toHaveBeenCalledWith(CONFIG, 'ws-1', browserRequestTransport, 'person');
   });
 
   it('a runner failure answers success:false with its message', async () => {

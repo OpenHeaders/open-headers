@@ -20,6 +20,7 @@ import {
 import { OAuth2FlowError } from '../../../src/live/request-exec/oauth-exchange';
 import { __resetRateLimiterForTests, inspectRateLimiter } from '../../../src/live/request-exec/rate-limiter';
 import type { RequestTransport, TransportRequest, TransportResponse } from '../../../src/live/request-exec/transport';
+import { madeFor } from '../../../src/sync/write-source';
 
 const store = vi.hoisted(() => ({
   putTokenBundle: vi.fn(async () => {}),
@@ -105,7 +106,7 @@ afterEach(() => {
 describe('startDeviceFlow', () => {
   it('POSTs the device authorization request and answers the pending state without the device code', async () => {
     sendMock.mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT));
-    const state = await startDeviceFlow(makeAuth(), 'ws-1', transport);
+    const state = await startDeviceFlow(makeAuth(), 'ws-1', transport, 'person');
     expect(state).toMatchObject({
       state: 'pending',
       approval: {
@@ -132,6 +133,7 @@ describe('startDeviceFlow', () => {
       makeAuth({ clientSecret: 'secret-1', clientAuthentication: 'basic-header' }),
       undefined,
       transport,
+      'person',
     );
     const request = sendMock.mock.calls[0]![0];
     expect(bodyFields(request)).toEqual({ scope: 'read' });
@@ -139,11 +141,11 @@ describe('startDeviceFlow', () => {
   });
 
   it('refuses another flow and a missing device endpoint before any wire activity', async () => {
-    await expect(startDeviceFlow(makeAuth({ flow: 'client-credentials' }), undefined, transport)).rejects.toMatchObject(
-      { step: 'precondition' },
-    );
     await expect(
-      startDeviceFlow(makeAuth({ deviceAuthorizationEndpoint: '  ' }), undefined, transport),
+      startDeviceFlow(makeAuth({ flow: 'client-credentials' }), undefined, transport, 'person'),
+    ).rejects.toMatchObject({ step: 'precondition' });
+    await expect(
+      startDeviceFlow(makeAuth({ deviceAuthorizationEndpoint: '  ' }), undefined, transport, 'person'),
     ).rejects.toMatchObject({ step: 'precondition', message: expect.stringContaining('deviceAuthorizationEndpoint') });
     expect(sendMock).not.toHaveBeenCalled();
     expect(changes).toEqual([]);
@@ -151,12 +153,12 @@ describe('startDeviceFlow', () => {
 
   it('a refused or malformed device authorization is the step error and parks nothing', async () => {
     sendMock.mockResolvedValueOnce(response({ error: 'invalid_client' }, 401, DEVICE_ENDPOINT));
-    await expect(startDeviceFlow(makeAuth(), undefined, transport)).rejects.toMatchObject({
+    await expect(startDeviceFlow(makeAuth(), undefined, transport, 'person')).rejects.toMatchObject({
       step: 'device_authorization',
       message: expect.stringContaining('401'),
     });
     sendMock.mockResolvedValueOnce(response({ user_code: 'X' }, 200, DEVICE_ENDPOINT));
-    const err = await startDeviceFlow(makeAuth(), undefined, transport).catch((e: Error) => e);
+    const err = await startDeviceFlow(makeAuth(), undefined, transport, 'person').catch((e: Error) => e);
     expect(err).toBeInstanceOf(OAuth2FlowError);
     expect((err as Error).message).toMatch(/device_code/);
     expect(getDeviceFlowState('cred-1', undefined)).toBeNull();
@@ -172,7 +174,8 @@ describe('the poll', () => {
       .mockResolvedValueOnce(response({ error: 'slow_down' }, 400))
       .mockResolvedValueOnce(response(GRANT));
     const auth = makeAuth({ clientSecret: 'secret-1' });
-    await startDeviceFlow(auth, 'ws-1', transport);
+    const startedByJaneDoe = madeFor({ userId: 'user-jane-doe', snapshot: null });
+    await startDeviceFlow(auth, 'ws-1', transport, startedByJaneDoe);
     expect(sendMock).toHaveBeenCalledTimes(1);
 
     await tick(4999);
@@ -201,6 +204,7 @@ describe('the poll', () => {
     expect(store.putTokenBundle).toHaveBeenCalledWith(
       'cred-1',
       expect.objectContaining({ accessToken: 'at-device', refreshToken: 'rt-device' }),
+      startedByJaneDoe,
       auth,
       'ws-1',
     );
@@ -217,7 +221,7 @@ describe('the poll', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response({ error: 'access_denied', error_description: 'declined' }, 400));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(getDeviceFlowState('cred-1', undefined)).toEqual({
       state: 'denied',
@@ -232,7 +236,7 @@ describe('the poll', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response({ error: 'expired_token' }, 400));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(getDeviceFlowState('cred-1', undefined)).toMatchObject({ state: 'expired' });
 
@@ -241,7 +245,7 @@ describe('the poll', () => {
     sendMock
       .mockResolvedValueOnce(response({ ...DEVICE_RESPONSE, expires_in: 7 }, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response({ error: 'authorization_pending' }, 400));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     // The next wait (5 s) would land at 10 s, past the 7 s expiry.
     expect(getDeviceFlowState('cred-1', undefined)).toMatchObject({
@@ -255,7 +259,7 @@ describe('the poll', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockRejectedValueOnce(new Error('ECONNRESET'));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(getDeviceFlowState('cred-1', undefined)).toEqual({ state: 'failed', message: 'ECONNRESET' });
   });
@@ -264,7 +268,7 @@ describe('the poll', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response({ error: 'invalid_grant', error_description: 'bad device code' }, 400));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(getDeviceFlowState('cred-1', undefined)).toEqual({
       state: 'failed',
@@ -277,7 +281,7 @@ describe('the poll', () => {
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response(GRANT));
     store.putTokenBundle.mockRejectedValueOnce(new Error('disk full'));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(getDeviceFlowState('cred-1', undefined)).toEqual({
       state: 'failed',
@@ -301,6 +305,7 @@ describe('the poll', () => {
       }),
       undefined,
       transport,
+      'person',
     );
     await tick(5000);
     const poll = sendMock.mock.calls[1]![0];
@@ -318,7 +323,7 @@ describe('the poll', () => {
 describe('cancel / supersede / status', () => {
   it('cancel stops the poll, clears the slot and fans out null', async () => {
     sendMock.mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT));
-    await startDeviceFlow(makeAuth(), 'ws-1', transport);
+    await startDeviceFlow(makeAuth(), 'ws-1', transport, 'person');
     expect(cancelDeviceFlow('cred-1', 'ws-1')).toBe(true);
     expect(getDeviceFlowState('cred-1', 'ws-1')).toBeNull();
     expect(changes.at(-1)).toEqual({ workspaceId: 'ws-1', credentialRef: 'cred-1', state: null });
@@ -334,8 +339,8 @@ describe('cancel / supersede / status', () => {
         response({ ...DEVICE_RESPONSE, user_code: 'OHDC-9999', interval: 2 }, 200, DEVICE_ENDPOINT),
       )
       .mockResolvedValueOnce(response(GRANT));
-    await startDeviceFlow(makeAuth(), undefined, transport);
-    const second = await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
+    const second = await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     expect(second).toMatchObject({ state: 'pending', approval: { userCode: 'OHDC-9999' } });
     await tick(2000);
     expect(sendMock).toHaveBeenCalledTimes(3);
@@ -349,7 +354,7 @@ describe('cancel / supersede / status', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockImplementationOnce(() => new Promise<TransportResponse>((resolve) => (release = resolve)));
-    await startDeviceFlow(makeAuth(), undefined, transport);
+    await startDeviceFlow(makeAuth(), undefined, transport, 'person');
     await tick(5000);
     expect(sendMock).toHaveBeenCalledTimes(2);
     cancelDeviceFlow('cred-1', undefined);
@@ -363,8 +368,8 @@ describe('cancel / supersede / status', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT));
-    await startDeviceFlow(makeAuth(), 'ws-1', transport);
-    await startDeviceFlow(makeAuth({ credentialRef: 'cred-2' }), 'ws-1', transport);
+    await startDeviceFlow(makeAuth(), 'ws-1', transport, 'person');
+    await startDeviceFlow(makeAuth({ credentialRef: 'cred-2' }), 'ws-1', transport, 'person');
     expect(getDeviceFlowState('cred-1', 'ws-1')).toMatchObject({ state: 'pending' });
     expect(getDeviceFlowState('cred-2', 'ws-1')).toMatchObject({ state: 'pending' });
     expect(getDeviceFlowState('cred-1', 'ws-2')).toBeNull();
@@ -385,7 +390,7 @@ describe('DPoP-bound device grant', () => {
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response({ error: 'authorization_pending' }, 400))
       .mockResolvedValueOnce(response({ ...GRANT, token_type: 'DPoP' }));
-    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport);
+    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport, 'person');
     expect(header(sendMock.mock.calls[0]![0], 'DPoP')).toBeUndefined();
     // The tick fires the poll timer; the proof then mints on real
     // WebCrypto work behind the fake clock, so the send is awaited.
@@ -405,6 +410,7 @@ describe('DPoP-bound device grant', () => {
         tokenType: 'DPoP',
         dpop: expect.objectContaining({ publicJwk: segment(first, 0).jwk }),
       }),
+      'person',
       expect.anything(),
       'ws-1',
     );
@@ -419,7 +425,7 @@ describe('DPoP-bound device grant', () => {
       })
       .mockResolvedValueOnce(response({ error: 'authorization_pending' }, 400))
       .mockResolvedValueOnce(response({ ...GRANT, token_type: 'DPoP' }));
-    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport);
+    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport, 'person');
     await tick(5000);
     await vi.waitFor(() => expect(sendMock).toHaveBeenCalledTimes(3));
     expect(segment(header(sendMock.mock.calls[1]![0], 'DPoP') ?? '', 1)).not.toHaveProperty('nonce');
@@ -441,12 +447,13 @@ describe('DPoP-bound device grant', () => {
     sendMock
       .mockResolvedValueOnce(response(DEVICE_RESPONSE, 200, DEVICE_ENDPOINT))
       .mockResolvedValueOnce(response(GRANT));
-    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport);
+    await startDeviceFlow(makeAuth({ tokenBinding: 'dpop' }), 'ws-1', transport, 'person');
     await tick(5000);
     await vi.waitFor(() => expect(getDeviceFlowState('cred-1', 'ws-1')).toMatchObject({ state: 'granted' }));
     expect(store.putTokenBundle).toHaveBeenCalledWith(
       'cred-1',
       expect.not.objectContaining({ dpop: expect.anything() }),
+      'person',
       expect.anything(),
       'ws-1',
     );
@@ -454,7 +461,7 @@ describe('DPoP-bound device grant', () => {
 
   it('Send In: query under DPoP is refused before the device authorization POST', async () => {
     await expect(
-      startDeviceFlow(makeAuth({ tokenBinding: 'dpop', sendAs: 'query' }), 'ws-1', transport),
+      startDeviceFlow(makeAuth({ tokenBinding: 'dpop', sendAs: 'query' }), 'ws-1', transport, 'person'),
     ).rejects.toBeInstanceOf(OAuth2FlowError);
     expect(sendMock).not.toHaveBeenCalled();
   });

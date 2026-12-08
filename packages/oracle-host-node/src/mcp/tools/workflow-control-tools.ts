@@ -75,6 +75,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
             path: 'schedulePausedAt',
             value: pausedAt,
           }),
+          caller,
         );
         return { workspaceId, workflow: workflowRef(workflow), paused: true, pausedAt, changed: true };
       },
@@ -103,6 +104,7 @@ export function createWorkflowControlToolDefinitions(): McpToolDefinition[] {
               workflowUid: workflow.uid,
               path: 'schedulePausedAt',
             }),
+            caller,
           );
         }
         return { workspaceId, workflow: workflowRef(workflow), paused: false, changed };

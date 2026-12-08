@@ -62,6 +62,7 @@ import { type McpToolDefinition, McpToolInputError } from '../registry';
 import {
   findRequest,
   findWorkflow,
+  personActedFor,
   requireStringArg,
   requireWorkspace,
   resolveEnvironmentArg,
@@ -302,7 +303,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);
         const request = findRequest(workspaceId, requireStringArg(args, 'uid'));
         const auth = requireOAuth2Auth(workspaceId, request);
@@ -315,18 +316,19 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         try {
           switch (auth.flow) {
             case 'device-code': {
-              const state = await startDeviceFlow(auth, workspaceId, deps.transport);
+              const state = await startDeviceFlow(auth, workspaceId, deps.transport, await personActedFor(ctx));
               return { ...base, outcome: 'pending', state };
             }
             case 'client-credentials':
             case 'password-credentials':
             case 'jwt-bearer': {
+              const by = await personActedFor(ctx);
               const bundle =
                 auth.flow === 'client-credentials'
-                  ? await performClientCredentialsFlow(auth, workspaceId, deps.transport)
+                  ? await performClientCredentialsFlow(auth, workspaceId, deps.transport, by)
                   : auth.flow === 'password-credentials'
-                    ? await performPasswordCredentialsFlow(auth, workspaceId, deps.transport)
-                    : await performJwtBearerFlow(auth, workspaceId, deps.transport);
+                    ? await performPasswordCredentialsFlow(auth, workspaceId, deps.transport, by)
+                    : await performJwtBearerFlow(auth, workspaceId, deps.transport, by);
               return { ...base, outcome: 'granted', token: tokenFacts(bundle) };
             }
             default:

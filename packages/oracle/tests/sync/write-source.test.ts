@@ -12,12 +12,15 @@ import { type BroadcastEvent, InMemoryBroadcast } from '../../src/sync/broadcast
 import { InMemoryMutationLog } from '../../src/sync/mutation-log';
 import { EntityOracle } from '../../src/sync/oracle';
 import { InMemoryPendingIntents } from '../../src/sync/pending-intents';
-import { fieldOriginOf, type WriteSource } from '../../src/sync/write-source';
+import { fieldOriginOf, madeFor, type WriteSource } from '../../src/sync/write-source';
 
-const STAMPED: ReadonlyArray<[WriteSource, FieldOrigin]> = [
-  ['inbound', 'inbound'],
-  ['host', 'local'],
-  ['person', 'local'],
+const FOR_JANE_DOE = madeFor({ userId: 'user-jane-doe', snapshot: null });
+
+const STAMPED: ReadonlyArray<[string, WriteSource, FieldOrigin]> = [
+  ['inbound', 'inbound', 'inbound'],
+  ["the host's own", 'host', 'local'],
+  ["the host's own person's", 'person', 'local'],
+  ["a named person's", FOR_JANE_DOE, 'local'],
 ];
 
 const ctx: MutatorContext = {
@@ -53,11 +56,15 @@ function makeOracle(): { oracle: EntityOracle; events: BroadcastEvent[] } {
 }
 
 describe('the source of a write', () => {
-  it.each(STAMPED)('a batch said to be %s stamps its fields %s', (source, origin) => {
+  it.each(STAMPED)('a batch that is %s stamps the fields it writes', (_said, source, origin) => {
     expect(fieldOriginOf(source)).toBe(origin);
   });
 
-  it.each(STAMPED)('a batch applied as %s is broadcast as %s', async (source, origin) => {
+  it('a named person is kept as named, with what they may do', () => {
+    expect(FOR_JANE_DOE).toEqual({ person: { userId: 'user-jane-doe', snapshot: null } });
+  });
+
+  it.each(STAMPED)('a batch that is %s is broadcast with the origin of its fields', async (_said, source, origin) => {
     const { oracle, events } = makeOracle();
 
     const result = await oracle.apply(seedEnvironment(environment, ctx), source);

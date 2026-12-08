@@ -16,8 +16,11 @@
  * `applySyncRequest` path — HLC-stamped, capability-gated, persisted,
  * broadcast to every open renderer and WS peer. Same discipline as
  * `dispatchRevertActivity`, the existing non-renderer batch minter.
+ * A tool's write is applied as the write of the person its token acts
+ * as ({@link personActedFor}), never as the host's own person's.
  */
 
+import { resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { computeInverseSpec, type MutationBatch, type MutatorContext } from '@openheaders/core/sync';
 import type { LiveWorkflow, Request } from '@openheaders/core/types';
 import { getActiveEnvironmentId } from '@openheaders/oracle/entity/environment-store';
@@ -32,6 +35,7 @@ import {
   snapshotLiveWorkflowPostStates,
   snapshotRequestPostStates,
 } from '@openheaders/oracle/sync/service';
+import { madeFor, type PersonWriteSource } from '@openheaders/oracle/sync/write-source';
 import { listWorkspaces } from '@openheaders/oracle/workspace/extension-workspace-store';
 import * as v from 'valibot';
 import { MCP_SURFACE_ID, type McpToolCallContext, McpToolInputError } from '../registry';
@@ -175,6 +179,15 @@ export function mintMcpContext(workspaceId: string, caller: McpToolCallContext):
   return { ...ctx, userId: caller.userId };
 }
 
+/**
+ * The person a tool call writes for: the user its token acts as, with
+ * what they may do resolved for this call — as the policy gate resolves
+ * it, never cached.
+ */
+export async function personActedFor(caller: McpToolCallContext): Promise<PersonWriteSource> {
+  return madeFor({ userId: caller.userId, snapshot: await resolveDaemonPeerIdentitySnapshot(caller.userId) });
+}
+
 export interface McpMutationPayload {
   batch: MutationBatch;
 }
@@ -208,10 +221,11 @@ function capturePriorsForActivity(batch: MutationBatch): void {
  * (schema-rejected input, tombstoned target), so failures surface as
  * {@link McpToolInputError} with the oracle's failure detail.
  */
-export async function applyMcpMutation(payload: McpMutationPayload): Promise<void> {
+export async function applyMcpMutation(payload: McpMutationPayload, caller: McpToolCallContext): Promise<void> {
   if (payload.batch.mutations.length === 0) return;
+  const by = await personActedFor(caller);
   capturePriorsForActivity(payload.batch);
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch: payload.batch }, 'person');
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch: payload.batch }, by);
   if (!response.ok) {
     const detail = response.failure?.detail ?? response.failure?.status ?? 'apply failed';
     throw new McpToolInputError(`mutation rejected: ${detail}`);

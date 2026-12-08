@@ -46,6 +46,7 @@ import {
 import type { OAuth2Auth } from '@openheaders/core/types';
 import { appendQueryParams, logger } from '@openheaders/core/utils';
 import { putTokenBundle } from '../../entity/oauth-token-store';
+import type { PersonWriteSource } from '../../sync/write-source';
 import { bindDpopKey, OAuth2FlowError, sendWithDpopNonceRetry } from './oauth-exchange';
 import { dpopKeyForExchange, mintClientAssertionOrFail } from './oauth-flows';
 import { withRefreshRateLimit } from './rate-limiter';
@@ -65,6 +66,8 @@ interface DeviceFlowSlot {
   credentialRef: string;
   config: OAuth2Auth;
   transport: RequestTransport;
+  /** The person who started the flow: the grant the poll brings back is stored as theirs. */
+  startedBy: PersonWriteSource;
   authorization: OAuth2DeviceAuthorization;
   /** The DPoP key the polled token binds to (RFC 9449 §5) — minted at
    *  the start, proved on every poll, attached to the granted bundle. */
@@ -114,6 +117,7 @@ export async function startDeviceFlow(
   config: OAuth2Auth,
   workspaceId: string | undefined,
   transport: RequestTransport,
+  startedBy: PersonWriteSource,
 ): Promise<OAuth2DeviceState> {
   if (config.flow !== 'device-code') {
     throw new OAuth2FlowError('precondition', `device code flow requires flow=device-code, got ${config.flow}`);
@@ -171,6 +175,7 @@ export async function startDeviceFlow(
     credentialRef: config.credentialRef,
     config,
     transport,
+    startedBy,
     authorization,
     dpopKey,
     state: { state: 'pending', approval: approvalOf(authorization), startedAt: Date.now() },
@@ -260,7 +265,7 @@ async function poll(key: string, slot: DeviceFlowSlot): Promise<void> {
     case 'granted':
       if (dpopKey !== undefined) bindDpopKey(step.bundle, dpopKey, 'device_code');
       try {
-        await putTokenBundle(config.credentialRef, step.bundle, config, slot.workspaceId);
+        await putTokenBundle(config.credentialRef, step.bundle, slot.startedBy, config, slot.workspaceId);
       } catch (err) {
         settle(key, slot, { state: 'failed', message: `Could not store the token: ${(err as Error).message}` });
         return;

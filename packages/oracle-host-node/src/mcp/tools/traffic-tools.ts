@@ -826,6 +826,7 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
         );
         await applyMcpMutation(
           buildAddRuleBatch(created, mintMcpContext(workspaceId, caller), placeRule(workspaceId, created.path)),
+          caller,
         );
         return {
           workspaceId,

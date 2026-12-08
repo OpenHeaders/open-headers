@@ -4,7 +4,8 @@
  * of the batch carries it, and the store keeps it as the author of each
  * field the write wins. Handlers run against the real sync service
  * (in-memory persistence); the author is read off the materialized
- * entity.
+ * entity. The engine is told the same: the write is that caller's,
+ * never the host's own person's.
  */
 
 import { setHostLogger } from '@openheaders/core/logger';
@@ -25,7 +26,7 @@ import {
   snapshotCollectionPostStates,
   snapshotLiveVariablePostStates,
 } from '@openheaders/oracle/sync/service';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpToolCallContext, McpToolDefinition } from '../../src/mcp/registry';
 import { createImportToolDefinitions } from '../../src/mcp/tools/import-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
@@ -160,5 +161,18 @@ describe("a tool's write names its caller", () => {
     )) as { created: Array<{ uid: string }> };
 
     expect(authorsOf(REQUEST_ENTITY_TYPE, result.created[0].uid).url).toBe(JANE.userId);
+  });
+
+  it("at the engine, where it is applied as that caller's write and not the host's own person's", async () => {
+    const engine = getOracleForCurrentWorkspace();
+    if (!engine) throw new Error('no engine for the workspace');
+    const apply = vi.spyOn(engine, 'apply');
+
+    await createRule(JANE);
+
+    expect(apply).toHaveBeenCalled();
+    for (const [, source] of apply.mock.calls) {
+      expect(source).toEqual({ person: { userId: JANE.userId, snapshot: null } });
+    }
   });
 });

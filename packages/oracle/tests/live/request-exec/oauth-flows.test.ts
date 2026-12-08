@@ -117,7 +117,7 @@ describe('performClientCredentialsFlow', () => {
   it('POSTs the client_credentials grant with the client pair in the body and persists the bundle', async () => {
     sendMock.mockResolvedValueOnce(tokenResponse(FRESH));
     const auth = makeAuth({ flow: 'client-credentials' });
-    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport);
+    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport, 'person');
     expect(bundle.accessToken).toBe('at-fresh');
     const request = sendMock.mock.calls[0]![0];
     expect(request.method).toBe('POST');
@@ -127,7 +127,7 @@ describe('performClientCredentialsFlow', () => {
       client_id: 'client-1',
       client_secret: 'secret-1',
     });
-    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, auth, 'ws-1');
+    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, 'person', auth, 'ws-1');
   });
 
   it('basic-header client authentication moves the pair onto Authorization', async () => {
@@ -136,6 +136,7 @@ describe('performClientCredentialsFlow', () => {
       makeAuth({ flow: 'client-credentials', clientAuthentication: 'basic-header' }),
       undefined,
       transport,
+      'person',
     );
     const request = sendMock.mock.calls[0]![0];
     expect(bodyFields(request)).not.toHaveProperty('client_secret');
@@ -145,7 +146,7 @@ describe('performClientCredentialsFlow', () => {
   });
 
   it('refuses a config of another flow before any wire activity', async () => {
-    await expect(performClientCredentialsFlow(makeAuth(), undefined, transport)).rejects.toBeInstanceOf(
+    await expect(performClientCredentialsFlow(makeAuth(), undefined, transport, 'person')).rejects.toBeInstanceOf(
       OAuth2FlowError,
     );
     expect(sendMock).not.toHaveBeenCalled();
@@ -154,7 +155,7 @@ describe('performClientCredentialsFlow', () => {
   it('a refused exchange surfaces as a client_credentials step failure', async () => {
     sendMock.mockResolvedValueOnce(tokenResponse('{"error":"invalid_client"}', 400));
     await expect(
-      performClientCredentialsFlow(makeAuth({ flow: 'client-credentials' }), undefined, transport),
+      performClientCredentialsFlow(makeAuth({ flow: 'client-credentials' }), undefined, transport, 'person'),
     ).rejects.toMatchObject({
       step: 'client_credentials',
       message: expect.stringContaining('400'),
@@ -167,14 +168,14 @@ describe('performPasswordCredentialsFlow', () => {
   it('POSTs the password grant with the resource-owner credentials and persists the bundle', async () => {
     sendMock.mockResolvedValueOnce(tokenResponse(FRESH));
     const auth = makeAuth({ flow: 'password-credentials', username: 'alice@openheaders.io', password: 'p4ssw0rd' });
-    const bundle = await performPasswordCredentialsFlow(auth, 'ws-1', transport);
+    const bundle = await performPasswordCredentialsFlow(auth, 'ws-1', transport, 'person');
     expect(bodyFields(sendMock.mock.calls[0]![0])).toMatchObject({
       grant_type: 'password',
       username: 'alice@openheaders.io',
       password: 'p4ssw0rd',
       client_id: 'client-1',
     });
-    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, auth, 'ws-1');
+    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, 'person', auth, 'ws-1');
   });
 });
 
@@ -211,7 +212,7 @@ describe('performAuthorizationCodeFlow', () => {
     // exchange carried — recomputed independently.
     const expectedChallenge = createHash('sha256').update(exchange.code_verifier!).digest('base64url');
     expect(authUrl.searchParams.get('code_challenge')).toBe(expectedChallenge);
-    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', result.bundle, auth, 'ws-1');
+    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', result.bundle, 'person', auth, 'ws-1');
   });
 
   it('the plain authorization-code grant sends no PKCE pair on either leg', async () => {
@@ -290,6 +291,7 @@ describe('client assertion on the token POST (private_key_jwt / client_secret_jw
       }),
       'ws-1',
       transport,
+      'person',
     );
     const fields = bodyFields(sendMock.mock.calls[0][0]);
     expect(fields.grant_type).toBe('client_credentials');
@@ -313,6 +315,7 @@ describe('client assertion on the token POST (private_key_jwt / client_secret_jw
       makeAuth({ flow: 'client-credentials', clientAuthentication: 'client-secret-jwt' }),
       'ws-1',
       transport,
+      'person',
     );
     const fields = bodyFields(sendMock.mock.calls[0][0]);
     expect(segment(fields.client_assertion, 0)).toEqual({ typ: 'JWT', alg: 'HS256' });
@@ -325,6 +328,7 @@ describe('client assertion on the token POST (private_key_jwt / client_secret_jw
         makeAuth({ flow: 'client-credentials', clientAuthentication: 'private-key-jwt', assertionPrivateKey: '' }),
         'ws-1',
         transport,
+        'person',
       ),
     ).rejects.toMatchObject({ step: 'client_credentials', message: /client assertion: .*private key is required/ });
     expect(sendMock).not.toHaveBeenCalled();
@@ -345,7 +349,7 @@ describe('performJwtBearerFlow', () => {
 
   it('POSTs grant_type=jwt-bearer with a signed assertion carrying iss / aud / scope and persists the bundle', async () => {
     sendMock.mockResolvedValue(tokenResponse(JSON.stringify({ access_token: 'at-jwt', token_type: 'Bearer' })));
-    const bundle = await performJwtBearerFlow(grant(), 'ws-1', transport);
+    const bundle = await performJwtBearerFlow(grant(), 'ws-1', transport, 'person');
     expect(bundle.accessToken).toBe('at-jwt');
     const request = sendMock.mock.calls[0][0];
     expect(request.url).toBe('https://auth.openheaders.io/token');
@@ -362,13 +366,16 @@ describe('performJwtBearerFlow', () => {
     expect(store.putTokenBundle).toHaveBeenCalledWith(
       'cred-1',
       bundle,
+      'person',
       expect.objectContaining({ flow: 'jwt-bearer' }),
       'ws-1',
     );
   });
 
   it('a blank issuer is the precondition failure, before any wire activity', async () => {
-    await expect(performJwtBearerFlow(grant({ assertionIssuer: undefined }), 'ws-1', transport)).rejects.toMatchObject({
+    await expect(
+      performJwtBearerFlow(grant({ assertionIssuer: undefined }), 'ws-1', transport, 'person'),
+    ).rejects.toMatchObject({
       step: 'precondition',
       message: /assertion issuer/,
     });
@@ -376,12 +383,14 @@ describe('performJwtBearerFlow', () => {
   });
 
   it('refuses a config of another flow', async () => {
-    await expect(performJwtBearerFlow(makeAuth(), 'ws-1', transport)).rejects.toThrow(/flow=jwt-bearer/);
+    await expect(performJwtBearerFlow(makeAuth(), 'ws-1', transport, 'person')).rejects.toThrow(/flow=jwt-bearer/);
   });
 
   it('a refused exchange surfaces as a jwt_bearer step failure', async () => {
     sendMock.mockResolvedValue(tokenResponse(JSON.stringify({ error: 'invalid_grant' }), 400));
-    await expect(performJwtBearerFlow(grant(), 'ws-1', transport)).rejects.toMatchObject({ step: 'jwt_bearer' });
+    await expect(performJwtBearerFlow(grant(), 'ws-1', transport, 'person')).rejects.toMatchObject({
+      step: 'jwt_bearer',
+    });
   });
 });
 
@@ -414,7 +423,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
   it('the POST carries a proof under a fresh ES256 key — typ dpop+jwt, htm POST, htu the endpoint, no ath — and the DPoP token comes back bound to it', async () => {
     sendMock.mockResolvedValueOnce(tokenResponse(DPOP_FRESH));
     const auth = makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' });
-    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport);
+    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport, 'person');
     const proof = dpopHeader(sendMock.mock.calls[0]![0]);
     expect(segment(proof, 0)).toMatchObject({ typ: 'dpop+jwt', alg: 'ES256', jwk: { kty: 'EC', crv: 'P-256' } });
     expect(segment(proof, 1)).toMatchObject({ htm: 'POST', htu: 'https://auth.openheaders.io/token' });
@@ -424,7 +433,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
     expect(bundle.tokenType).toBe('DPoP');
     expect(bundle.dpop).toMatchObject({ algorithm: 'ES256', publicJwk: segment(proof, 0).jwk });
     expect(bundle.dpop?.jkt).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, auth, 'ws-1');
+    expect(store.putTokenBundle).toHaveBeenCalledWith('cred-1', bundle, 'person', auth, 'ws-1');
   });
 
   it('the config picks the family — a PS256 proof under an RSA key', async () => {
@@ -433,6 +442,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop', dpopAlgorithm: 'PS256' }),
       'ws-1',
       transport,
+      'person',
     );
     const header = segment(dpopHeader(sendMock.mock.calls[0]![0]), 0);
     expect(header).toMatchObject({ alg: 'PS256', jwk: { kty: 'RSA' } });
@@ -444,6 +454,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' }),
       'ws-1',
       transport,
+      'person',
     );
     expect(bundle.tokenType).toBe('Bearer');
     expect(bundle.dpop).toBeUndefined();
@@ -457,7 +468,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       })
       .mockResolvedValueOnce(tokenResponse(DPOP_FRESH));
     const auth = makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' });
-    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport);
+    const bundle = await performClientCredentialsFlow(auth, 'ws-1', transport, 'person');
     expect(sendMock).toHaveBeenCalledTimes(2);
     expect(segment(dpopHeader(sendMock.mock.calls[0]![0]), 1)).not.toHaveProperty('nonce');
     expect(segment(dpopHeader(sendMock.mock.calls[1]![0]), 1)).toMatchObject({ nonce: 'n-1' });
@@ -469,7 +480,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
     expect(inspectRateLimiter('https://auth.openheaders.io')?.recentStartsInMinute).toBe(1);
     // The next POST to that origin carries the nonce up front.
     sendMock.mockResolvedValueOnce(tokenResponse(DPOP_FRESH));
-    await performClientCredentialsFlow(auth, 'ws-1', transport);
+    await performClientCredentialsFlow(auth, 'ws-1', transport, 'person');
     expect(segment(dpopHeader(sendMock.mock.calls[2]![0]), 1)).toMatchObject({ nonce: 'n-1' });
   });
 
@@ -480,7 +491,12 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
     });
     sendMock.mockResolvedValueOnce(challenge()).mockResolvedValueOnce(challenge());
     await expect(
-      performClientCredentialsFlow(makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' }), 'ws-1', transport),
+      performClientCredentialsFlow(
+        makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' }),
+        'ws-1',
+        transport,
+        'person',
+      ),
     ).rejects.toMatchObject({ step: 'client_credentials', message: expect.stringContaining('400') });
     expect(sendMock).toHaveBeenCalledTimes(2);
   });
@@ -492,6 +508,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop' }),
       'ws-1',
       transport,
+      'person',
     );
     expect(segment(dpopHeader(sendMock.mock.calls[0]![0]), 1)).toMatchObject({ nonce: 'n-cached' });
   });
@@ -502,6 +519,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
         makeAuth({ flow: 'client-credentials', tokenBinding: 'dpop', sendAs: 'query' }),
         'ws-1',
         transport,
+        'person',
       ),
     ).rejects.toMatchObject({ step: 'client_credentials', message: expect.stringContaining('Authorization header') });
     expect(sendMock).not.toHaveBeenCalled();
@@ -519,6 +537,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       }),
       'ws-1',
       transport,
+      'person',
     );
     expect(verifiesUnderHeaderJwk(dpopHeader(sendMock.mock.calls[0]![0]))).toBe(true);
     sendMock.mockResolvedValueOnce(tokenResponse(FRESH));
@@ -526,6 +545,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       makeAuth({ flow: 'password-credentials', username: 'alice', password: 'pw' }),
       'ws-1',
       transport,
+      'person',
     );
     expect(sendMock.mock.calls[1]![0].headers.some((h) => h.key === 'DPoP')).toBe(false);
   });
