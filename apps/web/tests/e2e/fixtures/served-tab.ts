@@ -48,8 +48,17 @@ const HELD_WHOLE = { workspaceHeld: true, heldCollections: [] };
  */
 export async function trustWorkspacesJoined(page: Page, workspaceIds: readonly string[]): Promise<void> {
   const keys = workspaceIds.map((id) => `oh.ws.${id}.arrivalTrust`);
-  const stored = (): Promise<unknown[]> =>
-    page.evaluate(async (wanted) => {
+  await expect.poll(() => storedInTab(page, keys), { timeout: 15_000 }).toEqual(keys.map(() => HELD_WHOLE));
+
+  for (const workspaceId of workspaceIds) {
+    expect(await invokeTab(page, { type: 'oh.arrivalTrust.trustWorkspace', workspaceId })).toEqual({ success: true });
+  }
+}
+
+/** What the tab's own storage keeps under each key, in order; `null` where it keeps nothing. */
+export async function storedInTab(page: Page, keys: readonly string[]): Promise<unknown[]> {
+  return page.evaluate(
+    async (wanted) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const open = indexedDB.open('oh.host-storage');
         open.onsuccess = () => resolve(open.result);
@@ -70,12 +79,9 @@ export async function trustWorkspacesJoined(page: Page, workspaceIds: readonly s
       } finally {
         db.close();
       }
-    }, keys);
-  await expect.poll(stored, { timeout: 15_000 }).toEqual(keys.map(() => HELD_WHOLE));
-
-  for (const workspaceId of workspaceIds) {
-    expect(await invokeTab(page, { type: 'oh.arrivalTrust.trustWorkspace', workspaceId })).toEqual({ success: true });
-  }
+    },
+    [...keys],
+  );
 }
 
 /** One call through the tab's own RPC dispatch, by its `window.oh.invoke` handle; what the channel answered. */
