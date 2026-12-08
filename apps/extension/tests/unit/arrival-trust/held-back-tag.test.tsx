@@ -2,10 +2,12 @@
 /**
  * HeldBackTag — the strip's tag for what a send went without and the
  * box it opens. The tag and its rows are the snapshot's alone, so they
- * stay on a response sent before its leaf was trusted; the foot is read
- * live for the request the response answers for: the press while the
- * leaf is held, a line once it is trusted, nothing until the record is
- * read and nothing on a surface that knows no request.
+ * stay on a response sent before its leaf was trusted; what is read
+ * live, for the request the response answers for, is the leaf's
+ * standing: the press while it is held; once it is trusted a checked
+ * line, with the tag and the title of an ended send turned to the past
+ * in the neutral tone; nothing until the record is read and nothing on
+ * a surface that knows no request.
  */
 
 import '../../helpers/resize-observer';
@@ -47,6 +49,8 @@ const SENTENCE =
   "This request ran without its scripts and without this device's secrets: it was not trusted on this device.";
 const TRUST_THEN_TRY = 'Trust it, then try again.';
 const TRUSTED_NOW = 'Trusted now: try again.';
+const TITLE = 'Not trusted on this device';
+const TITLE_SENT_BEFORE = 'Sent before it was trusted';
 
 let storage: MemoryHostStorage;
 let trustCalls: Mock<(type: string, payload: unknown) => void>;
@@ -93,6 +97,10 @@ async function openBox(): Promise<HTMLElement> {
   return screen.findByTestId('oh-left-out-box');
 }
 
+/** The trusted line carries the success check ahead of its sentence. */
+const trustedLineIsChecked = (): boolean =>
+  screen.getByTestId('oh-left-out-trusted').querySelector('.anticon-check-circle') !== null;
+
 const rowsOf = (testId: string): string[] =>
   screen.getAllByTestId(testId).map((row) => Array.from(row.children, (cell) => cell.textContent).join(' | '));
 
@@ -104,9 +112,11 @@ function entryRowOf(testId: string): Array<string | null> {
 
 const BOTH_ENTRIES = { clientCertificate: 'dev-cert', proxyCredential: 'corp-proxy' };
 
-beforeEach(() => {
+beforeEach(async () => {
   storage = createMemoryHostStorage();
   setHostStorage(storage);
+  // A send that went without something was sent held: the record says so unless a case writes another.
+  await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
   keeps = true;
   installBridge();
   registerCapability('scriptRuntime', () => ['safe', 'developer']);
@@ -229,25 +239,44 @@ describe('HeldBackTag', () => {
     expect(storage.reads).not.toContain(wsKeys(OTHER).arrivalTrust.key);
   });
 
-  it('keeps the tag and its rows once the host keeps the trust, and says so in place of the press', async () => {
+  it('once the host keeps the trust says so with a check in place of the press, and the tag and the title turn to the past in the neutral tone, the rows kept', async () => {
     await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
     renderInEditor({ heldBack: TWO_SCRIPTS }, 'col00001');
     await openBox();
+    expect(screen.getByText(TITLE)).toBeTruthy();
     fireEvent.click(await screen.findByTestId('oh-arrival-trust-grant'));
     expect((await screen.findByTestId('oh-left-out-trusted')).textContent).toBe(TRUSTED_NOW);
+    expect(trustedLineIsChecked()).toBe(true);
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
     expect(screen.queryByText(TRUST_THEN_TRY)).toBeNull();
-    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    expect(tag().textContent).toBe('Sent before trust · 2 scripts not run');
+    expect(tag().className).not.toContain('ant-tag-warning');
+    expect(screen.getByText(TITLE_SENT_BEFORE)).toBeTruthy();
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(screen.getByText(SENTENCE)).toBeTruthy();
     expect(rowsOf('oh-left-out-script')).toHaveLength(2);
   });
 
-  it('says the leaf is trusted now for a response read after its trust, with no press', async () => {
+  it('says the leaf is trusted now for a response read after its trust, with no press, its tag and title in the past', async () => {
     await storage.set(wsKeys(WS).arrivalTrust, TRUSTED);
     renderInEditor({ heldBack: TWO_SCRIPTS }, 'col00001');
+    await waitFor(() => expect(tag().textContent).toBe('Sent before trust · 2 scripts not run'));
+    expect(tag().className).not.toContain('ant-tag-warning');
     await openBox();
     expect((await screen.findByTestId('oh-left-out-trusted')).textContent).toBe(TRUSTED_NOW);
+    expect(trustedLineIsChecked()).toBe(true);
+    expect(screen.getByText(TITLE_SENT_BEFORE)).toBeTruthy();
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
     expect(trustCalls).not.toHaveBeenCalled();
+  });
+
+  it('says "Sent before trust" alone, once trusted, where the send carried no script', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, TRUSTED);
+    renderInEditor({ heldBack: { scripts: [], ...BOTH_ENTRIES } }, 'col00001');
+    await waitFor(() => expect(tag().textContent).toBe('Sent before trust'));
+    cleanup();
+    renderInEditor({ heldBack: { scripts: TWO_SCRIPTS.scripts.slice(0, 1) } }, 'col00001');
+    await waitFor(() => expect(tag().textContent).toBe('Sent before trust · 1 script not run'));
   });
 
   it("offers the workspace's trust while the workspace is held, for a scratch draft too", async () => {
@@ -277,8 +306,12 @@ describe('HeldBackTag', () => {
     expect(rowsOf('oh-left-out-script')).toHaveLength(2);
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
     expect(screen.queryByTestId('oh-left-out-trusted')).toBeNull();
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    expect(tag().className).toContain('ant-tag-warning');
+    expect(screen.getByText(TITLE)).toBeTruthy();
     await act(async () => storage.releaseReads());
     expect(await screen.findByTestId('oh-arrival-trust-grant')).toBeTruthy();
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
   });
 
   it('draws the rows alone, and reads no record, on a surface that knows no request', async () => {
@@ -367,14 +400,19 @@ describe('HeldBackTag under a session that is still open', () => {
     expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this collection');
   });
 
-  it('once trusted says to start it again: the open session read its trust where it connected', async () => {
+  it('once trusted says to start it again with a check, its tag and title unchanged: the open session read its trust where it connected', async () => {
     await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
     renderOpen({ heldBack: TWO_SCRIPTS }, 'col00001');
     await openBox();
     fireEvent.click(await screen.findByTestId('oh-arrival-trust-grant'));
     expect((await screen.findByTestId('oh-left-out-trusted')).textContent).toBe(TRUSTED_NOW_START);
+    expect(trustedLineIsChecked()).toBe(true);
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
+    // It runs as it started: its tag and its title keep the present.
     expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    expect(tag().className).toContain('ant-tag-warning');
+    expect(screen.getByText(TITLE)).toBeTruthy();
+    expect(screen.queryByText(TITLE_SENT_BEFORE)).toBeNull();
     expect(rowsOf('oh-left-out-script')).toHaveLength(2);
   });
 

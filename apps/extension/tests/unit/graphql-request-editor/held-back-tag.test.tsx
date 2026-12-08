@@ -5,7 +5,8 @@
  * Pins:
  *   - the strip's tag counts the scripts the answer says did not run,
  *     and its box offers the collection this device holds;
- *   - once another collection is the one held the box offers nothing.
+ *   - once another collection is the one held the box offers nothing
+ *     and the tag says the past.
  */
 
 import '../../helpers/monaco-page';
@@ -149,13 +150,13 @@ describe("a GraphQL request's response, sent while its collection was held", () 
     expect(screen.queryByTestId('oh-left-out-trusted')).toBeNull();
   });
 
-  it('offers nothing once another collection is the one held, and keeps its tag', async () => {
+  it('offers nothing once another collection is the one held, and its tag says the past', async () => {
     await holdCollection('col00001');
     await boxAfterAQuery();
     await screen.findByTestId('oh-arrival-trust-grant');
     await act(async () => holdCollection('col00002'));
     await waitFor(() => expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull());
     expect(screen.getByTestId('oh-left-out-trusted').textContent).toBe('Trusted now: try again.');
-    expect(screen.getByTestId('oh-response-held-back').textContent).toBe('Not trusted · 1 script not run');
+    expect(screen.getByTestId('oh-response-held-back').textContent).toBe('Sent before trust · 1 script not run');
   });
 });

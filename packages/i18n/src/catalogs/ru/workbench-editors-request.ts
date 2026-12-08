@@ -1470,6 +1470,15 @@ export const workbenchEditorsRequest = {
       other: 'Не доверено · {count} скрипта не выполнено',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Не доверено',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Отправлено до того, как стало доверенным',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Отправлено до доверия · {count} скрипт не выполнен',
+      few: 'Отправлено до доверия · {count} скрипта не выполнено',
+      many: 'Отправлено до доверия · {count} скриптов не выполнено',
+      other: 'Отправлено до доверия · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Отправлено до доверия',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     'Этот запрос выполнен без своих скриптов и без секретов этого устройства: на этом устройстве ему не доверяли.',
   'workbench.editors.request.arrivalTrust.notRun': 'Не выполнен',

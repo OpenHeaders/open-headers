@@ -1228,6 +1228,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
     plural(locale, Number(count), { other: '未受信任 · {count} 个脚本未运行' }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': '未受信任',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '在受信任之前发送',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信任前发送 · {count} 个脚本未运行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '信任前发送',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     '此请求运行时未使用其脚本和这台设备上的机密：它在这台设备上尚未受信任。',
   'workbench.editors.request.arrivalTrust.notRun': '未运行',

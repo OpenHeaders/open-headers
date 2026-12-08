@@ -1367,6 +1367,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
     plural(locale, Number(count), { other: '신뢰되지 않음 · 스크립트 {count}개 실행 안 됨' }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': '신뢰되지 않음',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '신뢰되기 전에 전송됨',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰 전에 전송됨 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '신뢰 전에 전송됨',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     '이 요청은 스크립트와 이 기기의 시크릿 없이 실행되었습니다. 이 기기에서 신뢰되지 않았기 때문입니다.',
   'workbench.editors.request.arrivalTrust.notRun': '실행 안 됨',

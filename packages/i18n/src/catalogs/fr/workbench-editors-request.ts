@@ -1523,6 +1523,14 @@ export const workbenchEditorsRequest = {
       other: 'Non approuvé · {count} scripts non exécutés',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Non approuvé',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Envoyée avant son approbation',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Envoyée avant approbation · {count} script non exécuté',
+      many: 'Envoyée avant approbation · {count} scripts non exécutés',
+      other: 'Envoyée avant approbation · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Envoyée avant approbation',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     "Cette requête s'est exécutée sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil.",
   'workbench.editors.request.arrivalTrust.notRun': 'Non exécuté',

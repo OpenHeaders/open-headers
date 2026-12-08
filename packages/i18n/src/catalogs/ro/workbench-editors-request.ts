@@ -1461,6 +1461,14 @@ export const workbenchEditorsRequest = {
       other: 'Nu este de încredere · {count} de scripturi nerulate',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Nu este de încredere',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Trimisă înainte de a fi de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Trimisă înainte de încredere · {count} script nerulat',
+      few: 'Trimisă înainte de încredere · {count} scripturi nerulate',
+      other: 'Trimisă înainte de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Trimisă înainte de încredere',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     'Această cerere a rulat fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv.',
   'workbench.editors.request.arrivalTrust.notRun': 'Nerulat',

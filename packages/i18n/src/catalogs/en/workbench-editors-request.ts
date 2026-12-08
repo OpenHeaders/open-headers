@@ -1373,6 +1373,13 @@ export const workbenchEditorsRequest = {
       other: 'Not trusted · {count} scripts not run',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Not trusted',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Sent before it was trusted',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Sent before trust · {count} script not run',
+      other: 'Sent before trust · {count} scripts not run',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Sent before trust',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     "This request ran without its scripts and without this device's secrets: it was not trusted on this device.",
   'workbench.editors.request.arrivalTrust.notRun': 'Not run',

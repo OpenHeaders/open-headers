@@ -2,31 +2,42 @@
  * LeftOutFacts — the body of the strip's "Not trusted" box: what the
  * send went without, a row each (a script not run, a reference, the
  * OAuth 2.0 token, a vault entry a setting named), and under it what
- * the person can do now. The rows are the send's own (`left-out.ts`); the foot is read
- * live, for the request the response answers for: while its leaf is
- * still held, the one press that trusts it; once trusted, a line that
- * says so, since the response on the page is still the one that went
- * without. A surface that knows no request (no `ResponseLeafProvider`)
- * draws the rows alone. Under a session that is still open (`stillOpen`)
- * the foot says to start it again: a session reads its trust once, where
- * it connects.
+ * the person can do now. The rows are the send's own (`left-out.ts`); the foot is the
+ * leaf's standing now (`LeafStanding`), for the request the response
+ * answers for: while its leaf is still held, the one press that trusts
+ * it; once trusted, a checked line that says so, since the response on
+ * the page is still the one that went without. A surface that knows no
+ * request passes no standing and draws the rows alone. Under a session
+ * that is still open (`stillOpen`) the foot says to start it again: a
+ * session reads its trust once, where it connects.
  */
 
+import { CheckCircleFilled } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { type ResponseLeaf, useResponseLeaf } from '../../hooks/ResponseLeafContext';
+import type { ResponseLeaf } from '../../hooks/ResponseLeafContext';
 import { scriptLevelLabel } from '../request-editor/response/ScriptChainTag';
 import { useScriptExecutionMode } from '../request-editor/use-script-execution-mode';
 import { SCRIPT_SLOT_BY_KIND } from '../script-editor/script-slots';
 import ArrivalTrustPress from './ArrivalTrustPress';
 import DeveloperModeLine from './DeveloperModeLine';
 import type { LeftOut } from './left-out';
-import { useHeldTarget } from './useHeldTarget';
+import type { TrustTarget } from './trust-target';
 
 const { Text } = Typography;
 
 const ROW: React.CSSProperties = { display: 'contents' };
+
+/**
+ * The request a response answers for and what holds it on this device
+ * now (`useHeldTarget`): a target while it is held, `null` once it is
+ * trusted, `undefined` until the record is read.
+ */
+export interface LeafStanding {
+  leaf: ResponseLeaf;
+  target: TrustTarget | null | undefined;
+}
 
 /** A vault entry a setting named and the send did not read: the setting's name, then the entry's. */
 const EntryRow: React.FC<{ testId: string; notRead: string; setting: string; entry: string }> = ({
@@ -48,21 +59,25 @@ const EntryRow: React.FC<{ testId: string; notRead: string; setting: string; ent
   </div>
 );
 
-const LeftOutFoot: React.FC<{ leaf: ResponseLeaf; stillOpen: boolean }> = ({ leaf, stillOpen }) => {
+const LeftOutFoot: React.FC<{ standing: LeafStanding; stillOpen: boolean }> = ({ standing, stillOpen }) => {
+  const { token } = theme.useToken();
   const t = useT();
-  const target = useHeldTarget(leaf.collectionUid);
+  const { leaf, target } = standing;
   const control = useScriptExecutionMode(leaf.workspaceId);
 
   if (target === undefined) return null;
   if (target === null) {
     return (
-      <Text type="secondary" data-testid="oh-left-out-trusted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-        {t(
-          stillOpen
-            ? 'workbench.editors.request.arrivalTrust.trustedNowStart'
-            : 'workbench.editors.request.arrivalTrust.trustedNow',
-        )}
-      </Text>
+      <div data-testid="oh-left-out-trusted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <CheckCircleFilled aria-hidden style={{ color: token.colorSuccess, fontSize: 14 }} />
+        <Text style={{ fontSize: 12, lineHeight: 1.4 }}>
+          {t(
+            stillOpen
+              ? 'workbench.editors.request.arrivalTrust.trustedNowStart'
+              : 'workbench.editors.request.arrivalTrust.trustedNow',
+          )}
+        </Text>
+      </div>
     );
   }
   return (
@@ -80,10 +95,13 @@ const LeftOutFoot: React.FC<{ leaf: ResponseLeaf; stillOpen: boolean }> = ({ lea
   );
 };
 
-const LeftOutFacts: React.FC<{ leftOut: LeftOut; stillOpen?: boolean }> = ({ leftOut, stillOpen = false }) => {
+const LeftOutFacts: React.FC<{ leftOut: LeftOut; stillOpen?: boolean; standing?: LeafStanding }> = ({
+  leftOut,
+  stillOpen = false,
+  standing,
+}) => {
   const { token } = theme.useToken();
   const t = useT();
-  const leaf = useResponseLeaf();
   const notRun = t('workbench.editors.request.arrivalTrust.notRun');
   const notRead = t('workbench.editors.request.arrivalTrust.notRead');
 
@@ -144,7 +162,7 @@ const LeftOutFacts: React.FC<{ leftOut: LeftOut; stillOpen?: boolean }> = ({ lef
           />
         )}
       </div>
-      {leaf !== null && <LeftOutFoot leaf={leaf} stillOpen={stillOpen} />}
+      {standing !== undefined && <LeftOutFoot standing={standing} stillOpen={stillOpen} />}
     </div>
   );
 };

@@ -15,8 +15,8 @@
  *   D3  The box's one press trusts the collection: the main process
  *       keeps it, the window's chip turns back to the script mode's, and
  *       the next Send runs the script. Until that Send the response on
- *       the page keeps its tag, whose box says the collection is trusted
- *       now.
+ *       the page keeps its tag, which says the past in the neutral tone,
+ *       and its box says with a check that the collection is trusted now.
  *   D4  The trust is taken back from the collection row's `⋯` menu,
  *       "Stop trusting on this device", with no question first: the
  *       main process holds the collection again. The strip's own press
@@ -78,6 +78,8 @@ let httpsEcho: Rig | undefined;
 let authProxy: ProxyRig | undefined;
 
 const ONE_NOT_RUN = 'Not trusted · 1 script not run';
+const ONE_SENT_BEFORE = 'Sent before trust · 1 script not run';
+const TITLE_SENT_BEFORE = 'Sent before it was trusted';
 const PROXY_ENTRY = 'proxy-auth';
 const PROXY_PAIR = 'jdoe:rig-pass';
 
@@ -191,6 +193,11 @@ function modeChip(): Locator {
 
 function stripTag(): Locator {
   return workbench.getByTestId('oh-response-held-back').filter({ visible: true });
+}
+
+/** The title of the strip tag's open box. */
+function stripBoxTitle(): Locator {
+  return workbench.locator('.oh-info-popover-title').filter({ visible: true });
 }
 
 /** The word the held collection's sidebar row carries while this device holds it back. */
@@ -380,7 +387,9 @@ test('D2 — a Send while the collection is held goes without its script, and it
   await expect(grantChip()).toHaveCount(1);
 
   await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  await expect(stripTag()).toHaveClass(/ant-tag-warning/);
   const box = await openStripBox();
+  await expect(stripBoxTitle()).toHaveText('Not trusted on this device');
   await expect(
     workbench.getByText(
       "This request ran without its scripts and without this device's secrets: it was not trusted on this device.",
@@ -412,10 +421,14 @@ test('D3 — the box’s press trusts the collection: the main process keeps it,
   expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
   await expect(rowWord()).toHaveCount(0);
 
-  // The response on the page is still the one that went without: its tag stays, with no press left in its box.
-  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  // The response on the page is still the one that went without: its tag stays and says the past in the
+  // neutral tone, and its box says so with a check, no press left in it.
+  await expect(stripTag()).toHaveText(ONE_SENT_BEFORE);
+  await expect(stripTag()).not.toHaveClass(/ant-tag-warning/);
   const box = await openStripBox();
+  await expect(stripBoxTitle()).toHaveText(TITLE_SENT_BEFORE);
   await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-left-out-trusted').locator('.anticon-check-circle')).toHaveCount(1);
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
   await closeStripBox();
 
@@ -443,7 +456,7 @@ test('D4 — the trust taken back from the row’s ⋯ menu holds the collection
   await expect(grantChip()).toHaveCount(0);
   expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
   await expect(rowWord()).toHaveCount(0);
-  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  await expect(stripTag()).toHaveText(ONE_SENT_BEFORE);
   await closeStripBox();
 
   const headers = await sendAndReadHeaders();

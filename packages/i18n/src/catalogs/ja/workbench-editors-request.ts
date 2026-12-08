@@ -1389,6 +1389,10 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
     plural(locale, Number(count), { other: '信頼されていません · スクリプト {count} 件が未実行' }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': '信頼されていません',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '信頼される前に送信されました',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼前に送信 · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '信頼前に送信',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行されました。このデバイスでは信頼されていなかったためです。',
   'workbench.editors.request.arrivalTrust.notRun': '未実行',

@@ -1513,6 +1513,13 @@ export const workbenchEditorsRequest = {
       other: 'Nicht vertraut · {count} Scripts nicht ausgeführt',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Nicht vertraut',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Vor dem Vertrauen gesendet',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Vor dem Vertrauen gesendet · {count} Script nicht ausgeführt',
+      other: 'Vor dem Vertrauen gesendet · {count} Scripts nicht ausgeführt',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Vor dem Vertrauen gesendet',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     'Diese Anfrage lief ohne ihre Scripts und ohne die Geheimnisse dieses Geräts: Ihr wurde auf diesem Gerät nicht vertraut.',
   'workbench.editors.request.arrivalTrust.notRun': 'Nicht ausgeführt',

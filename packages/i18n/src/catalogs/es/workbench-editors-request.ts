@@ -1501,6 +1501,14 @@ export const workbenchEditorsRequest = {
       other: 'No es de confianza · {count} scripts sin ejecutar',
     }),
   'workbench.editors.request.arrivalTrust.leftOutTagBare': 'No es de confianza',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Enviada antes de ser de confianza',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Enviada antes de confiar · {count} script sin ejecutar',
+      many: 'Enviada antes de confiar · {count} scripts sin ejecutar',
+      other: 'Enviada antes de confiar · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Enviada antes de confiar',
   'workbench.editors.request.arrivalTrust.leftOutSentence':
     'Esta solicitud se ejecutó sin sus scripts y sin los secretos de este dispositivo: no era de confianza en este dispositivo.',
   'workbench.editors.request.arrivalTrust.notRun': 'Sin ejecutar',

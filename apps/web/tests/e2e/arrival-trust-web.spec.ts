@@ -51,6 +51,7 @@ let requestUid: string;
 const reached: http.IncomingHttpHeaders[] = [];
 
 const ONE_NOT_RUN = 'Not trusted · 1 script not run';
+const ONE_SENT_BEFORE = 'Sent before trust · 1 script not run';
 
 /** What this device keeps of the workspace's trust, read in the tab's own storage. */
 async function keptRecord(): Promise<unknown> {
@@ -250,10 +251,16 @@ test('G3 — the box’s press trusts the workspace: the tab keeps it, the chip 
   await expect.poll(keptRecord).toEqual({ workspaceHeld: false, heldCollections: [] });
   await expect(rowWord()).toHaveCount(0);
 
-  // The response on the page is still the one that went without: its tag stays, with no press left in its box.
-  await expect(stripTag()).toHaveText(ONE_NOT_RUN);
+  // The response on the page is still the one that went without: its tag stays and says the past in the
+  // neutral tone, and its box says so with a check, no press left in it.
+  await expect(stripTag()).toHaveText(ONE_SENT_BEFORE);
+  await expect(stripTag()).not.toHaveClass(/ant-tag-warning/);
   const box = await openStripBox();
+  await expect(page.locator('.oh-info-popover-title').filter({ visible: true })).toHaveText(
+    'Sent before it was trusted',
+  );
   await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-left-out-trusted').locator('.anticon-check-circle')).toHaveCount(1);
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
   await closeStripBox();
 

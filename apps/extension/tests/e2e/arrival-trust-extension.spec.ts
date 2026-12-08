@@ -235,10 +235,16 @@ test('X3 — the box’s press trusts the collection: the worker keeps it, the t
   await expect(page.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true })).toHaveCount(1);
   expect(await keptRecords()).toEqual([{ workspaceHeld: false, heldCollections: [] }]);
 
-  // The response on the page is still the one that went without: its tag stays, with no press left in its box.
-  await expect(stripTag()).toHaveText('Not trusted · 1 script not run');
+  // The response on the page is still the one that went without: its tag stays and says the past in the
+  // neutral tone, and its box says so with a check, no press left in it.
+  await expect(stripTag()).toHaveText('Sent before trust · 1 script not run');
+  await expect(stripTag()).not.toHaveClass(/ant-tag-warning/);
   const box = await openStripBox();
+  await expect(page.locator('.oh-info-popover-title').filter({ visible: true })).toHaveText(
+    'Sent before it was trusted',
+  );
   await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
+  await expect(box.getByTestId('oh-left-out-trusted').locator('.anticon-check-circle')).toHaveCount(1);
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveCount(0);
   await closeStripBox();
 
