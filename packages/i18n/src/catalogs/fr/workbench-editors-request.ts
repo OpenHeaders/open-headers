@@ -1545,6 +1545,14 @@ export const workbenchEditorsRequest = {
     "Cette requête s'exécute sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil à son démarrage.",
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Faites-lui confiance, puis relancez-la.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': 'Approuvé maintenant : relancez-la.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Démarrée avant son approbation',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Démarrée avant approbation · {count} script non exécuté',
+      many: 'Démarrée avant approbation · {count} scripts non exécutés',
+      other: 'Démarrée avant approbation · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Démarrée avant approbation',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

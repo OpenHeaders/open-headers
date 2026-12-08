@@ -5,10 +5,10 @@
  * response sent before its leaf was trusted. The tag counts the scripts
  * of the send's chain that did not run; the box lists each with every
  * secret not read, and offers the trust where the response's request is
- * known (`LeftOutFacts`). Once that request's leaf is trusted, an ended
- * send's tag and title say the past in the neutral tone, since the
- * response on the page is still the one that went without; a session
- * still open keeps saying "Not trusted", for it runs as it started. A
+ * known (`LeftOutFacts`). Once that request's leaf is trusted, the tag
+ * and the title say the past in the neutral tone, since the response on
+ * the page is still the one that went without: "sent before" for an
+ * ended send, "started before" for a session still open. A
  * send that went without nothing renders nothing. Shared by the HTTP
  * strip, a failed send's header and the WS / MQTT / gRPC strips, beside
  * the as-written tag; a session's or a streaming call's strip mounts it
@@ -34,6 +34,28 @@ export function heldBackHasBadge(
   return leftOutOf(heldBack, sentAsWritten) !== null;
 }
 
+/**
+ * The tag's and the title's words by the leaf's standing now: held, or
+ * trusted since, for an ended send and for a session still open.
+ */
+const WORDS = {
+  held: {
+    title: 'workbench.editors.request.arrivalTrust.title',
+    tag: 'workbench.editors.request.arrivalTrust.leftOutTag',
+    tagBare: 'workbench.editors.request.arrivalTrust.leftOutTagBare',
+  },
+  sentBefore: {
+    title: 'workbench.editors.request.arrivalTrust.titleSentBefore',
+    tag: 'workbench.editors.request.arrivalTrust.leftOutTagSentBefore',
+    tagBare: 'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare',
+  },
+  startedBefore: {
+    title: 'workbench.editors.request.arrivalTrust.titleStartedBefore',
+    tag: 'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore',
+    tagBare: 'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare',
+  },
+} as const;
+
 const HeldBackView: React.FC<{
   leftOut: LeftOut;
   stillOpen: boolean;
@@ -41,16 +63,13 @@ const HeldBackView: React.FC<{
   standing?: LeafStanding;
 }> = ({ leftOut, stillOpen, standing }) => {
   const t = useT();
-  const sentBefore = !stillOpen && standing?.target === null;
+  const trustedSince = standing?.target === null;
+  const words = WORDS[trustedSince ? (stillOpen ? 'startedBefore' : 'sentBefore') : 'held'];
   const count = leftOut.scripts.length;
   return (
     <InfoPopover
       content={{
-        title: t(
-          sentBefore
-            ? 'workbench.editors.request.arrivalTrust.titleSentBefore'
-            : 'workbench.editors.request.arrivalTrust.title',
-        ),
+        title: t(words.title),
         kicker: t('workbench.editors.request.response.meta.kicker'),
         summary: t(
           stillOpen
@@ -63,17 +82,11 @@ const HeldBackView: React.FC<{
       trigger="hover"
     >
       <Tag
-        color={sentBefore ? undefined : 'warning'}
+        color={trustedSince ? undefined : 'warning'}
         data-testid="oh-response-held-back"
         style={{ marginInlineEnd: 0, cursor: 'help' }}
       >
-        {sentBefore
-          ? count > 0
-            ? t('workbench.editors.request.arrivalTrust.leftOutTagSentBefore', { count })
-            : t('workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare')
-          : count > 0
-            ? t('workbench.editors.request.arrivalTrust.leftOutTag', { count })
-            : t('workbench.editors.request.arrivalTrust.leftOutTagBare')}
+        {count > 0 ? t(words.tag, { count }) : t(words.tagBare)}
       </Tag>
     </InfoPopover>
   );

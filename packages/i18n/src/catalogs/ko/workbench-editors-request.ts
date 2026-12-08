@@ -1385,6 +1385,10 @@ export const workbenchEditorsRequest = {
     '이 요청은 스크립트와 이 기기의 시크릿 없이 실행 중입니다. 시작할 때 이 기기에서 신뢰되지 않았기 때문입니다.',
   'workbench.editors.request.arrivalTrust.trustThenStart': '신뢰한 다음 다시 시작하세요.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': '이제 신뢰됩니다. 다시 시작하세요.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': '신뢰되기 전에 시작됨',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰 전에 시작됨 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': '신뢰 전에 시작됨',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

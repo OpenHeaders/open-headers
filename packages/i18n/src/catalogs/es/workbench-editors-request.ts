@@ -1523,6 +1523,14 @@ export const workbenchEditorsRequest = {
     'Esta solicitud se está ejecutando sin sus scripts y sin los secretos de este dispositivo: no era de confianza en este dispositivo cuando se inició.',
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Confía y vuelve a iniciarla.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': 'Ya es de confianza: vuelve a iniciarla.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Iniciada antes de ser de confianza',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Iniciada antes de confiar · {count} script sin ejecutar',
+      many: 'Iniciada antes de confiar · {count} scripts sin ejecutar',
+      other: 'Iniciada antes de confiar · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Iniciada antes de confiar',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

@@ -5,9 +5,10 @@
  * stay on a response sent before its leaf was trusted; what is read
  * live, for the request the response answers for, is the leaf's
  * standing: the press while it is held; once it is trusted a checked
- * line, with the tag and the title of an ended send turned to the past
- * in the neutral tone; nothing until the record is read and nothing on
- * a surface that knows no request.
+ * line, with the tag and the title turned to the past in the neutral
+ * tone ("sent before" for an ended send, "started before" for a session
+ * still open); nothing until the record is read and nothing on a
+ * surface that knows no request.
  */
 
 import '../../helpers/resize-observer';
@@ -375,6 +376,7 @@ describe('HeldBackTag under a session that is still open', () => {
     "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.";
   const TRUST_THEN_START = 'Trust it, then start it again.';
   const TRUSTED_NOW_START = 'Trusted now: start it again.';
+  const TITLE_STARTED_BEFORE = 'Started before it was trusted';
 
   function renderOpen(sent: Sent, collectionUid: string | undefined): void {
     render(
@@ -400,20 +402,52 @@ describe('HeldBackTag under a session that is still open', () => {
     expect(screen.getByTestId('oh-arrival-trust-grant').textContent).toBe('Trust this collection');
   });
 
-  it('once trusted says to start it again with a check, its tag and title unchanged: the open session read its trust where it connected', async () => {
+  it('once trusted says to start it again with a check, and its tag and title say it started before the trust, in the neutral tone', async () => {
     await storage.set(wsKeys(WS).arrivalTrust, HELD_COLLECTION);
     renderOpen({ heldBack: TWO_SCRIPTS }, 'col00001');
+    expect(tag().className).toContain('ant-tag-warning');
     await openBox();
+    expect(screen.getByText(TITLE)).toBeTruthy();
     fireEvent.click(await screen.findByTestId('oh-arrival-trust-grant'));
     expect((await screen.findByTestId('oh-left-out-trusted')).textContent).toBe(TRUSTED_NOW_START);
     expect(trustedLineIsChecked()).toBe(true);
     expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
-    // It runs as it started: its tag and its title keep the present.
+    // It still runs as it started: the tag says when, not that it was sent.
+    expect(tag().textContent).toBe('Started before trust · 2 scripts not run');
+    expect(tag().className).not.toContain('ant-tag-warning');
+    expect(screen.getByText(TITLE_STARTED_BEFORE)).toBeTruthy();
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(screen.queryByText(TITLE_SENT_BEFORE)).toBeNull();
+    expect(screen.getByText(SENTENCE_OPEN)).toBeTruthy();
+    expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+  });
+
+  it('says "Started before trust" alone, once trusted, where the open session carried no script', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, TRUSTED);
+    renderOpen({ heldBack: { scripts: [], ...BOTH_ENTRIES } }, 'col00001');
+    await waitFor(() => expect(tag().textContent).toBe('Started before trust'));
+    expect(tag().className).not.toContain('ant-tag-warning');
+    cleanup();
+    renderOpen({ heldBack: { scripts: TWO_SCRIPTS.scripts.slice(0, 1) } }, 'col00001');
+    await waitFor(() => expect(tag().textContent).toBe('Started before trust · 1 script not run'));
+  });
+
+  it('keeps "Not trusted" in the warning tone on an open session until the record is read, and where no request is known', async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, TRUSTED);
+    storage.holdReads();
+    renderOpen({ heldBack: TWO_SCRIPTS }, 'col00001');
     expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
     expect(tag().className).toContain('ant-tag-warning');
-    expect(screen.getByText(TITLE)).toBeTruthy();
-    expect(screen.queryByText(TITLE_SENT_BEFORE)).toBeNull();
-    expect(rowsOf('oh-left-out-script')).toHaveLength(2);
+    await act(async () => storage.releaseReads());
+    await waitFor(() => expect(tag().textContent).toBe('Started before trust · 2 scripts not run'));
+    cleanup();
+    render(
+      <EditingScopeWorkspaceProvider workspaceId={WS}>
+        <HeldBackTag heldBack={TWO_SCRIPTS} sentAsWritten={undefined} stillOpen />
+      </EditingScopeWorkspaceProvider>,
+    );
+    expect(tag().textContent).toBe('Not trusted · 2 scripts not run');
+    expect(tag().className).toContain('ant-tag-warning');
   });
 
   it('lists the entries a connected session dialed without, off the frame that opened it', async () => {

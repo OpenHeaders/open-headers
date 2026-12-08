@@ -1394,6 +1394,13 @@ export const workbenchEditorsRequest = {
     "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.",
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Trust it, then start it again.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': 'Trusted now: start it again.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Started before it was trusted',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Started before trust · {count} script not run',
+      other: 'Started before trust · {count} scripts not run',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Started before trust',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

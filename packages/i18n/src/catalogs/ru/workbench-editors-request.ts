@@ -1493,6 +1493,15 @@ export const workbenchEditorsRequest = {
     'Этот запрос выполняется без своих скриптов и без секретов этого устройства: при запуске ему на этом устройстве не доверяли.',
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Начните доверять, затем запустите заново.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': 'Теперь доверено: запустите заново.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Запущено до того, как стало доверенным',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Запущено до доверия · {count} скрипт не выполнен',
+      few: 'Запущено до доверия · {count} скрипта не выполнено',
+      many: 'Запущено до доверия · {count} скриптов не выполнено',
+      other: 'Запущено до доверия · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Запущено до доверия',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

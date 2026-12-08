@@ -24,6 +24,10 @@
  *       its dial goes without its hooks, which its strip says while it
  *       is still connected and once it has ended; the box's press
  *       trusts the collection and the next dial runs them.
+ *   S5  A trust given while the held session is still connected turns
+ *       its strip's tag to "Started before trust" at once, in the
+ *       neutral tone; ended it says "Sent before trust", and the next
+ *       dial runs the hooks.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -446,5 +450,46 @@ test('S4 — a session request of a held collection carries the grant’s chip: 
     .first()
     .waitFor({ state: 'visible', timeout: 15_000 });
   await expect(scriptRows().first()).toContainText('Before connect');
+  await disconnectAndAwaitClose();
+});
+
+// ── S5: a trust given while the held session is still connected ─────
+
+test('S5 — a trust given while a held session is still connected turns its strip’s tag to "Started before trust" at once; ended it says "Sent before trust", and the next dial runs the hooks', async () => {
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' }),
+  ).toEqual({ success: true });
+  await expect(grantChip()).toHaveCount(1);
+
+  await connectAndAwaitOpen();
+  await expect(heldTag()).toHaveText('Not trusted · 2 scripts not run');
+  await expect(heldTag()).toHaveClass(/ant-tag-warning/);
+  await heldTag().dispatchEvent('mouseover');
+  const leftOut = leftOutBox();
+  await leftOut.getByTestId('oh-arrival-trust-grant').click();
+  await expect(leftOut.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: start it again.');
+
+  // Still connected and still without its hooks: the tag and the title say when it started, in the neutral
+  // tone, and the sentence stays the present's.
+  await expect(liveBadge()).toContainText('Connected');
+  await expect(heldTag()).toHaveText('Started before trust · 2 scripts not run');
+  await expect(heldTag()).not.toHaveClass(/ant-tag-warning/);
+  await expect(workbench.locator('.oh-info-popover-title').filter({ visible: true })).toHaveText(
+    'Started before it was trusted',
+  );
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(scriptRows()).toHaveCount(0);
+  await heldTag().dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  await disconnectAndAwaitClose();
+  await expect(heldTag()).toHaveText('Sent before trust · 2 scripts not run');
+
+  await connectAndAwaitOpen();
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe?from=collection&tag=from-request"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(heldTag()).toHaveCount(0);
   await disconnectAndAwaitClose();
 });

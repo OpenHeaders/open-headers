@@ -1407,6 +1407,10 @@ export const workbenchEditorsRequest = {
     'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行中です。開始時にこのデバイスで信頼されていなかったためです。',
   'workbench.editors.request.arrivalTrust.trustThenStart': '信頼してから、もう一度開始してください。',
   'workbench.editors.request.arrivalTrust.trustedNowStart': '信頼されました。もう一度開始してください。',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': '信頼される前に開始されました',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼前に開始 · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': '信頼前に開始',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

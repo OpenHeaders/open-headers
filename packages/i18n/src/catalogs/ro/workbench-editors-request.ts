@@ -1483,6 +1483,14 @@ export const workbenchEditorsRequest = {
     'Această cerere rulează fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv când a pornit.',
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Acordați încredere, apoi porniți-o din nou.',
   'workbench.editors.request.arrivalTrust.trustedNowStart': 'Acum este de încredere: porniți-o din nou.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Pornită înainte de a fi de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Pornită înainte de încredere · {count} script nerulat',
+      few: 'Pornită înainte de încredere · {count} scripturi nerulate',
+      other: 'Pornită înainte de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Pornită înainte de încredere',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>
