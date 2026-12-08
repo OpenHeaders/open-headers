@@ -7,9 +7,9 @@
  */
 
 import type { Plugin } from 'vite';
-import { isOnRoomThreadAlone, isRoomWorkerText } from './room-walls';
+import { isFrameEntry, isOnRoomThreadAlone, isRoomWorkerText } from './room-walls';
 
-/** `frameEntry` is the build's entry whose own script carries the worker's text, as the bundler names it. */
+/** `frameEntry` is the build's entry whose own script carries the worker's text. */
 export function scriptRoomWallPlugin(frameEntry: string): Plugin {
   return {
     name: 'script-room-wall',
@@ -20,7 +20,7 @@ export function scriptRoomWallPlugin(frameEntry: string): Plugin {
         if (inside !== undefined) {
           this.error(`A script's engine may be loaded by a room's worker alone; ${chunk.fileName} holds ${inside}.`);
         }
-        if (chunk.facadeModuleId !== frameEntry && chunk.moduleIds.some(isRoomWorkerText)) {
+        if (!isFrameEntry(chunk.facadeModuleId, frameEntry) && chunk.moduleIds.some(isRoomWorkerText)) {
           this.error(`The script rooms' worker may ride in its frame's own script alone; ${chunk.fileName} holds it.`);
         }
       }

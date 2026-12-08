@@ -23,10 +23,18 @@ export const ROOM_WORKER_TEXT = 'virtual:room-worker-text';
 /** What a build bundles into that text. */
 export const ROOM_WORKER_ENTRY = '@openheaders/script-room/browser/room-worker-entry';
 
+// A build's own path has backslashes on Windows, where the bundler names a module with slashes.
+const slashed = (path: string): string => path.replaceAll('\\', '/');
+
 /** Whether a module is on a room's thread alone. */
 export function isOnRoomThreadAlone(moduleId: string): boolean {
-  const id = moduleId.replaceAll('\\', '/');
+  const id = slashed(moduleId);
   return THREAD_FOLDERS.some((folder) => id.includes(folder));
+}
+
+/** Whether a chunk's entry is the rooms' frame: a host's build names the frame by a path of its own machine. */
+export function isFrameEntry(facadeModuleId: string | null, frameEntry: string): boolean {
+  return facadeModuleId !== null && slashed(facadeModuleId) === slashed(frameEntry);
 }
 
 /** Whether a module is the rooms' worker text, as the bundler names the module it was handed. */

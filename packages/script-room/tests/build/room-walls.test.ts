@@ -7,7 +7,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { isOnRoomThreadAlone, isRoomWorkerText, ROOM_WORKER_ENTRY, ROOM_WORKER_TEXT } from '../../build/room-walls';
+import {
+  isFrameEntry,
+  isOnRoomThreadAlone,
+  isRoomWorkerText,
+  ROOM_WORKER_ENTRY,
+  ROOM_WORKER_TEXT,
+} from '../../build/room-walls';
 import packageFile from '../../package.json';
 
 const REPO = '/Users/johndoe/open-headers';
@@ -67,6 +73,27 @@ describe("isRoomWorkerText — the module the worker's text is handed in as", ()
     '\0vite/preload-helper.js',
   ])('is not %s', (moduleId) => {
     expect(isRoomWorkerText(moduleId)).toBe(false);
+  });
+});
+
+describe("isFrameEntry — the one chunk that may carry the worker's text", () => {
+  const FRAME = `${REPO}/apps/desktop/src/renderer/sandbox.html`;
+
+  it('is the entry the build named as its frame', () => {
+    expect(isFrameEntry(FRAME, FRAME)).toBe(true);
+  });
+
+  it('is that entry on Windows, where the build names it with backslashes and the bundler with slashes', () => {
+    expect(
+      isFrameEntry(
+        'D:/a/open-headers/apps/desktop/src/renderer/sandbox.html',
+        'D:\\a\\open-headers\\apps\\desktop\\src\\renderer\\sandbox.html',
+      ),
+    ).toBe(true);
+  });
+
+  it.each([`${REPO}/apps/desktop/src/renderer/index.html`, null])('is not %s', (facadeModuleId) => {
+    expect(isFrameEntry(facadeModuleId, FRAME)).toBe(false);
   });
 });
 
