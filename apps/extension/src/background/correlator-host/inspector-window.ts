@@ -14,11 +14,13 @@
  * also starts a fresh watch of its tab (`onSessionStart`), as DevTools
  * opening does.
  *
- * One window: a press on another tab points the window there by loading it
- * again. The hold ends when either tab closes or the window leaves the
- * panel's address; when the inspected tab closes the window closes with
- * it. It is kept for the browser session, so a woken background finds it —
- * and checks it against the tabs that are really there.
+ * One window: a press on another tab moves the hold there, and the window's
+ * page — which reads the hold's record (`panel/held-tab`) — points itself at
+ * that tab without loading again. The hold ends when either tab closes or
+ * the window leaves the panel's address; when the inspected tab closes the
+ * window closes with it. It is kept for the browser session, so a woken
+ * background finds it — and checks it against the tabs that are really
+ * there.
  *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
@@ -27,23 +29,16 @@
 import { hasCapability } from '@openheaders/core/capabilities';
 import type { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { INSPECTED_TAB_PARAM } from '@/host/inspected-tab-id';
+import {
+  INSPECTOR_WINDOW_HOLD_KEY,
+  type InspectorWindowHold,
+  isInspectorWindowHold,
+} from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 
-const STORAGE_KEY = 'oh.inspectorWindow';
 const PANEL_PAGE = 'panel.html';
 const WINDOW_SIZE = { width: 1100, height: 700 } as const;
-
-interface InspectorWindowHold {
-  /** The browser window the background opened. */
-  readonly windowId: number;
-  /** The tab inside that window that shows the panel. */
-  readonly windowTabId: number;
-  /** The tab it inspects. */
-  readonly tabId: number;
-  /** Its identity as a session of that tab, new with every hold. */
-  readonly token: string;
-}
 
 export type InspectorWindowOpenResult =
   | { readonly ok: true }
@@ -60,17 +55,6 @@ export interface InspectorWindowOptions {
 export interface InspectorWindow {
   /** Open the window on a tab, or bring the one that is open to it. */
   open(tabId: number): Promise<InspectorWindowOpenResult>;
-}
-
-function isHold(value: unknown): value is InspectorWindowHold {
-  if (typeof value !== 'object' || value === null) return false;
-  const hold = value as Partial<InspectorWindowHold>;
-  return (
-    Number.isInteger(hold.windowId) &&
-    Number.isInteger(hold.windowTabId) &&
-    Number.isInteger(hold.tabId) &&
-    typeof hold.token === 'string'
-  );
 }
 
 /** The panel's address for a tab, as the window loads it. */
@@ -99,7 +83,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   const keep = (next: InspectorWindowHold | null): void => {
     const area = api.storage?.session;
     if (!area) return;
-    const write = next ? area.set({ [STORAGE_KEY]: next }) : area.remove(STORAGE_KEY);
+    const write = next ? area.set({ [INSPECTOR_WINDOW_HOLD_KEY]: next }) : area.remove(INSPECTOR_WINDOW_HOLD_KEY);
     void write.catch(() => {});
   };
 
@@ -120,8 +104,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   /** A woken background: the kept hold stands only if both its tabs do. */
   const ready = (async () => {
     try {
-      const stored: unknown = (await api.storage?.session?.get(STORAGE_KEY))?.[STORAGE_KEY];
-      if (!isHold(stored)) return;
+      const stored: unknown = (await api.storage?.session?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
+      if (!isInspectorWindowHold(stored)) return;
       const [windowTab, tab] = await Promise.all([tabAt(stored.windowTabId), tabAt(stored.tabId)]);
       if (showsPanelFor(windowTab?.url, stored.tabId) && tab) setHold(stored);
       else keep(null);
@@ -164,16 +148,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
 
       if (hold && (await tabAt(hold.windowTabId))) {
         const { windowId, windowTabId } = hold;
-        if (hold.tabId !== tabId) {
-          begin({ windowId, windowTabId, tabId, token: crypto.randomUUID() });
-          try {
-            await api.tabs.update(windowTabId, { url: panelUrlFor(tabId) });
-          } catch {
-            // The window went away under the press: nothing is held.
-            setHold(null);
-            return { ok: false, reason: 'failed' };
-          }
-        }
+        // The window's page reads the record and points itself at the tab.
+        if (hold.tabId !== tabId) begin({ windowId, windowTabId, tabId, token: crypto.randomUUID() });
         await focus(windowId);
         return { ok: true };
       }

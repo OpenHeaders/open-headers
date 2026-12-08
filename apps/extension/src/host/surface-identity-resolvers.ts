@@ -186,7 +186,8 @@ export function resolveSidePanelIdentity(initialContext?: string): SurfaceIdenti
  *  title (the page the user opened DevTools on), not the panel's own
  *  document.title. Peer-addressable indirectly via the inspected tab;
  *  switching to that tab brings the user adjacent to the DevTools
- *  window where this panel lives. */
+ *  window where this panel lives. A panel pointed at another tab names
+ *  that tab from then on. */
 export function resolveDevPanelIdentity(initialContext?: string): SurfaceIdentityHandle {
   return buildIdentity({
     appId: 'extension',
@@ -202,5 +203,6 @@ export function resolveDevPanelIdentity(initialContext?: string): SurfaceIdentit
         return null;
       }
     },
+    observeNavigation: observeInspectedTabId,
   });
 }

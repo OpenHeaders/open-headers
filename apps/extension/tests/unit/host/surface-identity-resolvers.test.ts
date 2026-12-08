@@ -1,7 +1,8 @@
 /**
  * The DevTools panel's identity names the tab it inspects by that tab's
  * title. A panel page in a window of its own can be pointed at another
- * tab: the name follows it, and the tab it left is heard no more.
+ * tab: the name follows it, and the tab it left is heard no more. The
+ * place other surfaces jump to follows it too.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,8 @@ function retitle(tabId: number, title: string): void {
 function setPanelSearch(search: string): void {
   window.history.replaceState(null, '', `/panel.html${search}`);
 }
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('resolveDevPanelIdentity', () => {
   beforeEach(() => {
@@ -91,5 +94,70 @@ describe('resolveDevPanelIdentity', () => {
     moveInspectedTabId(34);
     expect(updatedListeners.size).toBe(0);
     expect(identity.current().labelContext).toBe('Orders — openheaders.io');
+  });
+
+  it('names the inspected tab as the place to jump to, and says nothing of that first take', async () => {
+    const identity = resolveDevPanelIdentity();
+    const heard = vi.fn();
+    identity.onNavigationChange(heard);
+    await settled();
+
+    expect(identity.current().navigation).toEqual({ kind: 'devtools-inspected-tab', inspectedTabId: 12 });
+    expect(heard).not.toHaveBeenCalled();
+    identity.dispose();
+  });
+
+  it('takes the place to jump to again on the tab the panel is pointed at, and says so', async () => {
+    const identity = resolveDevPanelIdentity();
+    await settled();
+    const heard = vi.fn(() => identity.current().navigation);
+    const left = vi.fn();
+    identity.onNavigationChange(heard);
+    identity.onNavigationChange(left)();
+
+    moveInspectedTabId(34);
+    await settled();
+    expect(identity.current().navigation).toEqual({ kind: 'devtools-inspected-tab', inspectedTabId: 34 });
+    // The listener already reads the new place when it hears.
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveReturnedWith({ kind: 'devtools-inspected-tab', inspectedTabId: 34 });
+    expect(left).not.toHaveBeenCalled();
+    identity.dispose();
+  });
+
+  it('says nothing of a move still on its way when it is disposed', async () => {
+    const identity = resolveDevPanelIdentity();
+    await settled();
+    const heard = vi.fn();
+    identity.onNavigationChange(heard);
+
+    moveInspectedTabId(34);
+    identity.dispose();
+    await settled();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('ends on the last tab of two moves in a row', async () => {
+    const identity = resolveDevPanelIdentity();
+    await settled();
+
+    moveInspectedTabId(34);
+    moveInspectedTabId(12);
+    await settled();
+    expect(identity.current().navigation).toEqual({ kind: 'devtools-inspected-tab', inspectedTabId: 12 });
+    identity.dispose();
+  });
+
+  it('keeps the place to jump to once disposed, a move included', async () => {
+    const identity = resolveDevPanelIdentity();
+    await settled();
+    const heard = vi.fn();
+    identity.onNavigationChange(heard);
+    identity.dispose();
+
+    moveInspectedTabId(34);
+    await settled();
+    expect(identity.current().navigation).toEqual({ kind: 'devtools-inspected-tab', inspectedTabId: 12 });
+    expect(heard).not.toHaveBeenCalled();
   });
 });

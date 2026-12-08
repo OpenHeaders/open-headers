@@ -23,6 +23,7 @@ import { createRoot } from 'react-dom/client';
 import { insideDevtools, inspectedTabId, observeInspectedTabId } from '@/host/inspected-tab-id';
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
 import { startContextSentinel } from '@/panel/context-sentinel';
+import { startHeldTab } from '@/panel/held-tab';
 import '@openheaders/ui/shared/dock-layout/dock-layout.css';
 import '@openheaders/ui/panel/styles/panel.css';
 
@@ -35,6 +36,10 @@ eagerInitRendererMirrors();
 // context, swap in a static "reopen DevTools" notice instead of leaving a
 // dead frame — see `context-sentinel.ts`.
 startContextSentinel();
+
+// In the Inspect window the page keeps to the tab its hold names, moved
+// there by a press on another tab — see `held-tab.ts`.
+startHeldTab();
 
 /** The panel on the tab this page inspects — in a window of its own, a tab that can change. */
 function Panel() {

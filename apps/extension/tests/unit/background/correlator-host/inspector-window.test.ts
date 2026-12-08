@@ -1,8 +1,9 @@
 /**
  * `inspector-window` — the panel in a window of its own, held on one tab
  * by the background: opened only on a page the browser may enter, one
- * window that a press elsewhere points to another tab, a hold that is a
- * session of its tab and ends with either tab.
+ * window whose hold a press elsewhere moves to another tab — its page is
+ * not loaded again — a hold that is a session of its tab and ends with
+ * either tab.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -175,20 +176,54 @@ describe('one window', () => {
     expect(onSessionStart).toHaveBeenCalledTimes(1);
   });
 
-  it('a press on another tab points it there: the first tab is let go, the other held anew', async () => {
+  it('a press on another tab moves the hold there: the first tab is let go, the other held anew', async () => {
     const window = start();
     await window.open(5);
     const first = heldToken();
 
     expect(await window.open(6)).toEqual({ ok: true });
     expect(browser.create).toHaveBeenCalledTimes(1);
-    expect(browser.update).toHaveBeenCalledWith(1100, { url: `${PANEL}6` });
+    expect(browser.focus).toHaveBeenCalledWith(100, { focused: true });
     const second = heldToken();
     expect(second).not.toBe(first);
     expect(onSessions).toHaveBeenCalledWith(5, []);
     expect(onSessions).toHaveBeenLastCalledWith(6, [second]);
     expect(onSessionStart).toHaveBeenLastCalledWith(6, second, expect.any(Number));
-    expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1100, tabId: 6 });
+    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 6, token: second });
+  });
+
+  it('a press on another tab does not load the window’s page again: the record is what its page reads', async () => {
+    const window = start();
+    await window.open(5);
+
+    await window.open(6);
+    expect(browser.update).not.toHaveBeenCalled();
+    expect(browser.tabs.get(1100)?.url).toBe(`${PANEL}5`);
+  });
+
+  it('the window’s page moving its address to the tab now held keeps the hold', async () => {
+    const window = start();
+    await window.open(5);
+    await window.open(6);
+    const calls = onSessions.mock.calls.length;
+
+    for (const fn of [...browser.updated]) fn(1100, { url: `${PANEL}6` });
+    expect(onSessions).toHaveBeenCalledTimes(calls);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 6 });
+  });
+
+  it('a press back on the first tab holds it anew: a new session, a new watch', async () => {
+    const window = start();
+    await window.open(5);
+    const first = heldToken();
+    await window.open(6);
+
+    expect(await window.open(5)).toEqual({ ok: true });
+    const third = heldToken();
+    expect(third).not.toBe(first);
+    expect(onSessions).toHaveBeenLastCalledWith(5, [third]);
+    expect(onSessionStart).toHaveBeenCalledTimes(3);
+    expect(browser.create).toHaveBeenCalledTimes(1);
   });
 
   it('a press after the window was closed opens a new one', async () => {

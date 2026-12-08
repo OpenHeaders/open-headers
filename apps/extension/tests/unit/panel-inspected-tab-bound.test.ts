@@ -109,4 +109,9 @@ describe("the extension's panel page", () => {
     expect(apps).toHaveLength(1);
     expect(apps[0].attributes).toContain('inspectedTabId={tabId}');
   });
+
+  it('keeps to the tab its hold names, from its start', () => {
+    expect(source).toContain("import { startHeldTab } from '@/panel/held-tab';");
+    expect(source).toMatch(/^startHeldTab\(\);$/m);
+  });
 });

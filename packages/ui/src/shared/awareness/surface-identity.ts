@@ -15,8 +15,9 @@
  * and the inspected-tab context for DevTools — lives in each host's own
  * surface-identity resolvers, which call {@link buildIdentity} with the
  * platform-specific `appId`, `resolveNavigation`, and `observeContext`
- * inputs. The resolver runs at mount; surfaces never refresh
- * `instanceId` or `navigation` after the first call.
+ * inputs. The resolver runs at mount; `instanceId` never changes after,
+ * and `navigation` is resolved again only where the host says its target
+ * can change (`observeNavigation`).
  */
 
 import type {
@@ -64,6 +65,10 @@ export interface SurfaceIdentityHandle {
    *  inspected-tab refreshes). The awareness coordinator subscribes
    *  to this so a context change re-publishes the current claim. */
   onContextChange(listener: ContextChangeListener): () => void;
+  /** Observe the navigation handle being resolved again — a surface
+   *  whose target can change. The awareness coordinator subscribes to
+   *  this so the new handle reaches the other surfaces. */
+  onNavigationChange(listener: () => void): () => void;
   /** Tear down internal observers (MutationObserver, polling). */
   dispose(): void;
 }
@@ -83,6 +88,10 @@ export interface ResolveOptions {
    *  change — there is no heartbeat (the awareness lifeline is
    *  connection-bound; see `awareness-lifeline.ts`). */
   resolveNavigation?: () => Promise<NavigationHandle | null>;
+  /** Wire a source that says the navigation target changed — a panel
+   *  page pointed at another tab. The handle is resolved again on each
+   *  call. Returns a teardown function. */
+  observeNavigation?: (retake: () => void) => () => void;
   /** Wire a live-context source. Returns a teardown function. The
    *  callback is invoked whenever the context changes, including the
    *  initial value if it differs from the seed. */
@@ -116,18 +125,33 @@ export function buildIdentity(opts: ResolveOptions): SurfaceIdentityHandle {
     }
   }
 
-  if (opts.resolveNavigation) {
+  const navigationListeners = new Set<() => void>();
+
+  /** Resolve the navigation handle. The first take, at mount, is not
+   *  announced; a take after it is. */
+  function takeNavigation(announce: boolean): void {
     void opts
-      .resolveNavigation()
+      .resolveNavigation?.()
       .then((nav) => {
-        if (nav) identity = { ...identity, navigation: nav };
+        if (!nav) return;
+        identity = { ...identity, navigation: nav };
+        if (!announce) return;
+        for (const l of navigationListeners) {
+          try {
+            l();
+          } catch {
+            /* listener errors must not break the source */
+          }
+        }
       })
       .catch(() => {
-        /* navigation stays undefined — fine */
+        /* navigation stays as it was — fine */
       });
   }
+  takeNavigation(false);
 
   const teardownContext = opts.observeContext?.((context) => applyContext(context));
+  const teardownNavigation = opts.observeNavigation?.(() => takeNavigation(true));
 
   return {
     current() {
@@ -143,9 +167,17 @@ export function buildIdentity(opts: ResolveOptions): SurfaceIdentityHandle {
         contextListeners.delete(listener);
       };
     },
+    onNavigationChange(listener) {
+      navigationListeners.add(listener);
+      return () => {
+        navigationListeners.delete(listener);
+      };
+    },
     dispose() {
       teardownContext?.();
+      teardownNavigation?.();
       contextListeners.clear();
+      navigationListeners.clear();
     },
   };
 }

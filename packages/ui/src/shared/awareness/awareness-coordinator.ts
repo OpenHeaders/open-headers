@@ -135,11 +135,14 @@ export function createAwarenessCoordinator(opts: CreateAwarenessCoordinatorOptio
       });
   }
 
-  // Re-publish on context changes too — the context rides on every state.
-  identity.onContextChange(() => {
+  // Re-publish when the identity itself changes — its context and its
+  // navigation handle ride on every state.
+  const republishIdentity = (): void => {
     lastPublishedKey = null;
     publish();
-  });
+  };
+  identity.onContextChange(republishIdentity);
+  identity.onNavigationChange(republishIdentity);
 
   return {
     register(initialClaim) {
