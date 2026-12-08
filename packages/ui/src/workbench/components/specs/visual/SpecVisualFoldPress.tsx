@@ -3,6 +3,9 @@
  * closed, and its head once open: what it holds, how many, and a quiet
  * word of where they are from. The press opens and closes the fold;
  * what stands under it is its owner's.
+ *
+ * A fold that stands on a line of its owner's — a field's — is quiet:
+ * as wide as its words, in the line's small letters.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -15,6 +18,8 @@ interface SpecVisualFoldPressProps {
   title: string;
   count: number;
   note?: string;
+  /** On a line of its owner's: as wide as its words, in the line's small letters. */
+  quiet?: boolean;
   padding: string;
   testId: string;
 }
@@ -25,6 +30,7 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
   title,
   count,
   note,
+  quiet = false,
   padding,
   testId,
 }) => {
@@ -36,22 +42,23 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
       aria-expanded={open}
       onClick={onToggle}
       style={{
-        display: 'flex',
+        display: quiet ? 'inline-flex' : 'flex',
         alignItems: 'baseline',
-        gap: 8,
-        width: '100%',
+        gap: quiet ? 4 : 8,
+        width: quiet ? undefined : '100%',
         padding,
         border: 0,
         background: 'none',
         font: 'inherit',
-        color: 'inherit',
+        ...(quiet ? { fontSize: 11, whiteSpace: 'nowrap' } : {}),
+        color: quiet ? token.colorTextTertiary : 'inherit',
         textAlign: 'start',
         cursor: 'pointer',
       }}
       data-testid={testId}
     >
       <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
-      <b>{title}</b>
+      {quiet ? <span>{title}</span> : <b>{title}</b>}
       <span style={{ color: token.colorTextTertiary }}>{count}</span>
       {note !== undefined && <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{note}</span>}
     </button>

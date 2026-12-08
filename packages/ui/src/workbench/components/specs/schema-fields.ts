@@ -21,9 +21,12 @@
  * out: whether the text takes one there is the reader's to say too
  * (`allowsAt`). A property says where its description is written, for
  * a page that writes it anew: whether the text writes a text there is
- * the reader's to say (`describesAt`). A schema read through a
- * reference is another part's to change, and nothing under it says a
- * place.
+ * the reader's to say (`describesAt`). A property says where it is
+ * written itself, for a page that writes under it what it does not say
+ * yet: whether the text takes a keyword there is the reader's to say
+ * (`takesAt`), and one written as a reference says none. A schema read
+ * through a reference is another part's to change, and nothing under it
+ * says a place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -56,6 +59,12 @@ export interface SchemaDialect {
    * itself, however many lines it runs over: a schema's description.
    */
   describesAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether the text writes at a place a schema a page can write a
+   * keyword under by itself: one of the format's own dialect, written
+   * so that the text takes a line more.
+   */
+  takesAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -188,12 +197,15 @@ function schemaField(
 ): SpecCardField {
   const description = text(own(schema, 'description'));
   const described = under(at, 'description');
+  // What a reference says is another schema's: nothing is written beside it.
+  const takes = at !== undefined && refOf(schema) === undefined && dialect.takesAt?.(at) === true;
   return {
     name,
     type: schemaType(dialect, schema, at),
     facts: schemaFacts(dialect, schema, at),
     required,
     deprecated: own(schema, 'deprecated') === true,
+    ...(takes ? { at } : {}),
     ...(description !== undefined ? { description } : {}),
     ...(described !== undefined && dialect.describesAt?.(described) === true ? { descriptionAt: described } : {}),
     ...(requiredAt !== undefined ? { requiredAt } : {}),

@@ -23,7 +23,8 @@
  * its open row, a field's type and each fact that is one value a press —
  * a field its schema can require, a tick with the word beside it, a
  * field's own description, read as markdown under its line with the
- * same press, and the undo keys.
+ * same press, what a field can also say, behind a fold at the end of
+ * its line, and the undo keys.
  */
 
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -3012,7 +3013,8 @@ describe('a field its schema can require, on the page', () => {
     expect(names.map((name) => tickOf(NOTE, name).checked)).toEqual([true, ...names.slice(1).map(() => false)]);
     expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-mark')).toHaveLength(names.length);
     // The word stands after what the field says, on a field that lacks the mark too; the tick goes by it.
-    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1Required');
+    // What the field can also say stands after the word; a field that names a schema has none.
+    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredMore fields7');
     expect(fieldOf(NOTE, 'owner').textContent).toBe('ownerCountRequired');
     expect(within(fieldOf(NOTE, 'owner')).getByRole('checkbox', { name: 'Required' })).toBe(tickOf(NOTE, 'owner'));
     // What the schema says of itself is no property: its type draws none.
@@ -3137,7 +3139,7 @@ describe('the values a schema allows, on the page', () => {
   it('draws each value as a chip with a press of its own, and a press after the last', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     expect(chips(NOTE, 'state')).toEqual(['open', 'done']);
-    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: opendoneRequired');
+    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: open · enum: opendoneRequiredMore fields8');
     expect(takeOf(NOTE, 'state', 'open')).not.toBe(takeOf(NOTE, 'state', 'done'));
     expect(within(fieldOf(NOTE, 'state')).getByRole('button', { name: 'Add' })).toBe(addOf(NOTE, 'state'));
     // A field that lists none draws none.
@@ -3263,7 +3265,8 @@ describe('the values a schema allows, on the page', () => {
     const gone = NOTE_SCHEMAS.replace('          enum: [open, done]\n', '');
     expect(gone).not.toBe(NOTE_SCHEMAS);
     act(() => sayOutline(gone));
-    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: openRequired');
+    // The list gone, the field's fold offers it again.
+    expect(fieldOf(NOTE, 'state').textContent).toBe('statestringdefault: openRequiredMore fields9');
   });
 
   it('draws a schema’s own values the same way, among what it says of itself', () => {
@@ -3374,7 +3377,7 @@ describe('a field’s description on the page', () => {
     expect(said?.querySelector('strong')?.textContent).toBe('number');
     expect(said?.classList.contains('oh-markdown-inherit')).toBe(true);
     // The line reads as it did, its description after it.
-    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredThe note’s number');
+    expect(fieldOf(NOTE, 'id').textContent).toBe('idintegerint64 · minimum: 1RequiredMore fields6The note’s number');
     // A press for each field that says one, named by the document's keyword; none for a field that says none.
     expect(presses()).toHaveLength(2);
     const press = pressOf(NOTE, 'id');
@@ -3497,6 +3500,192 @@ describe('a field’s description on the page', () => {
     expect(row.queryAllByTestId('spec-visual-text-press')).toEqual([
       within(row.getByTestId('spec-card-description')).getByTestId('spec-visual-text-press'),
     ]);
+  });
+});
+
+describe('what a field can also say, at the end of its line', () => {
+  const SCHEMAS = ['components', 'components:schemas'];
+  const NOTE = 'schema:Note';
+  const PROPERTIES = ['components', 'schemas', 'Note', 'properties'];
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+
+  function renderOpen(text: string, ...chain: string[]) {
+    sayOutline(text);
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret(...chain);
+    return asked;
+  }
+
+  function fieldOf(outlineKey: string, name: string): HTMLElement {
+    const field = within(rowOf(outlineKey))
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === name);
+    if (field === undefined) throw new Error(`the row ${outlineKey} draws no ${name}`);
+    return field;
+  }
+  const foldOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).queryByTestId('spec-visual-field-more');
+  const foldPress = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).getByTestId('spec-visual-field-more-press');
+  const pressesOf = (outlineKey: string, name: string) =>
+    within(fieldOf(outlineKey, name)).queryAllByTestId('spec-visual-field-add');
+  const folds = () => screen.queryAllByTestId('spec-visual-field-more');
+  /** The press of one keyword in a field's open fold. */
+  function keywordPress(outlineKey: string, name: string, keyword: string): HTMLElement {
+    const found = pressesOf(outlineKey, name).find((el) => el.getAttribute('data-field') === keyword);
+    if (found === undefined) throw new Error(`${name} offers no ${keyword}`);
+    return found;
+  }
+
+  it('stands closed at the end of the line of every field the part writes in lines, and says how many it holds', () => {
+    const read = vi.spyOn(specPartFields, 'specFieldsAt');
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    // What a field lacks is asked by where the field is written, for the open row's fields alone.
+    expect(new Set(read.mock.calls.map(([, at]) => at.join('/')))).toEqual(
+      new Set(['id', 'state', 'pinned', 'tags', 'either', 'many'].map((name) => [...PROPERTIES, name].join('/'))),
+    );
+    // A field that names a schema, and one written in flow style, take no line more.
+    expect(folds()).toHaveLength(6);
+    expect(foldOf(NOTE, 'owner')).toBeNull();
+    expect(foldOf(NOTE, 'loose')).toBeNull();
+    const press = foldPress(NOTE, 'id');
+    expect([press.tagName, press.textContent, press.getAttribute('aria-expanded')]).toEqual([
+      'BUTTON',
+      'More fields7',
+      'false',
+    ]);
+    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('false');
+    expect(pressesOf(NOTE, 'id')).toHaveLength(0);
+    // It is the last of the field's line, after the mark's word.
+    expect(fieldOf(NOTE, 'id').firstElementChild?.lastElementChild).toBe(foldOf(NOTE, 'id'));
+    // The row's own fold stands apart, at the row's foot, for what the schema itself can say.
+    expect(within(rowOf(NOTE)).getAllByTestId('spec-visual-fields')).toHaveLength(1);
+    expect(within(rowOf(NOTE)).getByTestId('spec-visual-fields-press').textContent).toBe('More fields2');
+  });
+
+  it('lists, open, a press a keyword under the line, in the order the schema’s card reads them, and no sentence', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(foldPress(NOTE, 'id'));
+    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('true');
+    expect(foldPress(NOTE, 'id').getAttribute('aria-expanded')).toBe('true');
+    expect(pressesOf(NOTE, 'id').map((el) => el.textContent)).toEqual([
+      'description',
+      'const',
+      'default',
+      'enum',
+      'maximum',
+      'examples',
+      'deprecated',
+    ]);
+    expect(fieldOf(NOTE, 'id').textContent).not.toContain('What this part can also say');
+    // A field's fold is its own: no other opens with it, the row's among them.
+    expect(within(rowOf(NOTE)).queryAllByTestId('spec-visual-field-add')).toEqual(pressesOf(NOTE, 'id'));
+    expect(foldOf(NOTE, 'state')?.getAttribute('data-open')).toBe('false');
+    expect(within(rowOf(NOTE)).getByTestId('spec-visual-fields').getAttribute('data-open')).toBe('false');
+    fireEvent.click(foldPress(NOTE, 'id'));
+    expect(pressesOf(NOTE, 'id')).toHaveLength(0);
+  });
+
+  it('asks the tab for the keyword by where the field is written, changes nothing itself, and the page takes the focus', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(foldPress(NOTE, 'id'));
+    const maximum = keywordPress(NOTE, 'id', 'maximum');
+    maximum.focus();
+    fireEvent.click(maximum);
+    expect(asked.onField.mock.calls).toEqual([[{ path: [...PROPERTIES, 'id'], keyword: 'maximum' }]]);
+    expect(asked.onValue).not.toHaveBeenCalled();
+    expect(asked.onInsert).not.toHaveBeenCalled();
+    expect(asked.onReveal).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    // Nothing pressed is kept on the page: the fold lists what the text lacks.
+    expect(pressesOf(NOTE, 'id')).toHaveLength(7);
+    expect(openRows()).toEqual([NOTE]);
+  });
+
+  it('lists one keyword fewer once the text says it, the fold still open, and stands no longer on a field that says them all', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(foldPress(NOTE, 'id'));
+    const said = NOTE_SCHEMAS.replace('          minimum: 1\n', '          minimum: 1\n          maximum: 100\n');
+    expect(said).not.toBe(NOTE_SCHEMAS);
+    act(() => sayOutline(said));
+    expect(openRows()).toEqual([NOTE]);
+    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('true');
+    expect(foldPress(NOTE, 'id').textContent).toBe('More fields6');
+    expect(pressesOf(NOTE, 'id').map((el) => el.textContent)).toEqual([
+      'description',
+      'const',
+      'default',
+      'enum',
+      'examples',
+      'deprecated',
+    ]);
+    // The row reads what was written, on the field's line.
+    expect(fieldOf(NOTE, 'id').textContent).toContain('minimum: 1 · maximum: 100');
+    const full = NOTE_SCHEMAS.replace(
+      '          type: boolean\n          default: false\n',
+      [
+        '          type: boolean',
+        '          default: false',
+        '          description: Kept on top',
+        '          const: false',
+        '          enum: [false]',
+        '          examples: [false]',
+        '          deprecated: false',
+        '',
+      ].join('\n'),
+    );
+    expect(full).not.toBe(NOTE_SCHEMAS);
+    act(() => sayOutline(full));
+    expect(foldOf(NOTE, 'pinned')).toBeNull();
+    expect(folds()).toHaveLength(5);
+  });
+
+  it('is closed again when its row is opened anew', () => {
+    renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(foldPress(NOTE, 'id'));
+    sayCaret(...SCHEMAS, 'schema:Count');
+    expect(openRows()).toEqual(['schema:Count']);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(openRows()).toEqual([NOTE]);
+    expect(foldOf(NOTE, 'id')?.getAttribute('data-open')).toBe('false');
+  });
+
+  it('stands for the one field an array’s items are, and for a field of a channel’s own message, not in the row of an operation that lists it', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, 'schema:Names');
+    expect(foldPress('schema:Names', 'items').textContent).toBe('More fields10');
+    sayCaret('channels', 'channel:notes');
+    fireEvent.click(foldPress('channel:notes', 'title'));
+    fireEvent.click(keywordPress('channel:notes', 'title', 'format'));
+    const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
+    expect(asked.onField.mock.calls).toEqual([[{ path: title, keyword: 'format' }]]);
+    expect(openRows()).toEqual(['channel:notes']);
+    // The message is its channel's to change.
+    sayCaret('operations', 'asyncOperation:sendNote');
+    expect(fieldOf('asyncOperation:sendNote', 'title').textContent).toBe('titlestringmaxLength: 120');
+    expect(folds()).toEqual([]);
+  });
+
+  it('stands on no text that takes no edit from the page: one written in JSON, one that no longer parses', () => {
+    sayOutline(NOTE_SCHEMAS, false, 'json');
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(openRows()).toEqual([NOTE]);
+    expect(folds()).toEqual([]);
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    sayOutline(NOTE_SCHEMAS, true);
+    render(<Face {...asks()} />);
+    sayCaret(...SCHEMAS, NOTE);
+    expect(folds()).toEqual([]);
+  });
+
+  it('hands the undo keys to the page from its press, as any press of the page does', () => {
+    const asked = renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
+    fireEvent.click(foldPress(NOTE, 'id'));
+    expect(fireEvent.keyDown(foldPress(NOTE, 'id'), { key: 'z', ...mod })).toBe(false);
+    expect(fireEvent.keyDown(keywordPress(NOTE, 'id', 'enum'), { key: 'z', shiftKey: true, ...mod })).toBe(false);
+    expect(asked.onHistory.mock.calls).toEqual([['undo'], ['redo']]);
   });
 });
 

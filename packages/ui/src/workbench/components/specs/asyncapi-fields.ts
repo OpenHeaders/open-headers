@@ -22,21 +22,37 @@
  * `asyncapi-relations`'. A field that lists other parts — the servers a
  * channel is on, the messages and traits an operation lists, a reply's
  * messages — is not listed: which parts it names is a pick, and a text
- * written for it would pick for the person. A
- * schema lists what any schema says, its own keywords being its type's;
- * an example is of its message's payload; a binding's fields are its
- * protocol's.
+ * written for it would pick for the person. An example is of its
+ * message's payload; a binding's fields are its protocol's.
+ *
+ * A schema says what its type takes (`asyncapi-schema-keywords`), and
+ * is asked wherever one in the format's own dialect is written
+ * (`asyncapi-schemas`): a reusable schema, and any schema written
+ * inside one or inside a message — a property, an array's items. One
+ * written under a schema format of another language says its own
+ * keywords, and what stands beside a schema format is no schema's.
+ *
+ * A field is listed only where the text takes one: under a mapping in
+ * block style (`yaml-mapping`). What is written in flow style, and a
+ * text in JSON, would have to be written anew.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { YAMLMap } from 'yaml';
-import { isMap } from 'yaml';
+import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
-import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
+import type { AsyncApiReading } from './asyncapi-reading';
+import {
+  type AsyncApiSchemaKeyword,
+  type AsyncApiSchemaSaid,
+  asyncApiSchemaKeywords,
+} from './asyncapi-schema-keywords';
+import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
 import { lastChannelRef, newBindingKey, newChannelAddress, newServerProtocol, scalarString } from './asyncapi-snippets';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
 import type { SpecPartField, SpecSnippet } from './spec-insertion';
 import { findPair, mapAt, yamlScalar } from './yaml-insert';
+import { yamlMappingAt } from './yaml-mapping';
 
 /** Where a field is written: the document, and the name its part goes by. */
 interface Place {
@@ -185,7 +201,8 @@ const FIELDS: Readonly<Record<AsyncApiComponentKind, readonly Field[]>> = {
     under('reply', '$message.header#/replyTo', (at) => ['address:', `  location: ${at}`]),
   ],
   messages: messageFields('Message', [PAYLOAD]),
-  schemas: [description('Schema'), plain('deprecated', 'true')],
+  // A schema's are its type's, wherever it is written: `fieldsAt` asks them of the dialect.
+  schemas: [],
   securitySchemes: [plain('type', 'userPassword', SCHEME_TYPES), description('Security scheme')],
   serverVariables: [ENUM, DEFAULT, description('Server variable'), EXAMPLES],
   replies: [under('address', '$message.header#/replyTo', (at) => [`location: ${at}`]), CHANNEL],
@@ -230,18 +247,38 @@ function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined): readon
   return [...FIELDS[kind], ...SCHEME_FIELDS[type]];
 }
 
+/** What the value written at a place says that its fields go by, and how a schema format is read of its text. */
+interface Written extends AsyncApiSchemaSaid {
+  formatAt: AsyncApiSchemaFormatAt;
+}
+
+const schemaField = ({ keyword, snippet }: AsyncApiSchemaKeyword): Field => ({ keyword, text: () => snippet });
+
 /**
- * What a part can say and does not, as the reader reads it. A part
- * written as a reference says what another part says and takes no field
- * of its own.
+ * What the value written at a place can say: a schema in the format's
+ * own dialect what its type takes, wherever it is written; a part of
+ * any other kind what its kind does.
  */
-export function asyncApiLackedFields(reading: AsyncApiReading, part: AsyncApiPart): SpecPartField[] {
-  const kind = kindAt(part.path);
-  const written = valueAt(reading.root, part.path);
-  if (kind === null || !isRecord(written) || refOf(written) !== undefined) return [];
-  return fieldsOf(kind, text(own(written, 'type')))
-    .filter((field) => !Object.hasOwn(written, field.keyword))
-    .map((field) => ({ path: part.path, keyword: field.keyword }));
+function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
+  if (asyncApiSchemaAt(said.formatAt, path)) return asyncApiSchemaKeywords(said).map(schemaField);
+  const kind = kindAt(path);
+  return kind === null ? [] : fieldsOf(kind, said.type);
+}
+
+/**
+ * What the part or the schema written at a place can say and does not,
+ * as the reader reads it. One written as a reference says what another
+ * says and takes no field of its own; nor does one the text takes no
+ * field under.
+ */
+export function asyncApiLackedFields(reading: AsyncApiReading, at: readonly string[]): SpecPartField[] {
+  const written = valueAt(reading.root, at);
+  if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
+  const says = (keyword: string) => Object.hasOwn(written, keyword);
+  const said: Written = { type: text(own(written, 'type')), says, formatAt: asyncApiSchemaFormatRead(reading) };
+  return fieldsAt(at, said)
+    .filter((field) => !says(field.keyword))
+    .map((field) => ({ path: at, keyword: field.keyword }));
 }
 
 /**
@@ -258,13 +295,35 @@ export function asyncApiFieldValues(reading: AsyncApiReading, at: readonly strin
   return field?.oneOf ?? null;
 }
 
+/** The schema format a place of a text wraps its schema under, as the text's syntax reads it. */
+function formatWritten(root: YAMLMap): AsyncApiSchemaFormatAt {
+  return (at) => {
+    const holder = mapAt(root, [...at]);
+    const format = holder === null ? null : findPair(holder, 'schemaFormat')?.value;
+    const wraps = holder !== null && findPair(holder, 'schema') !== null;
+    return wraps && isScalar(format) && typeof format.value === 'string' ? format.value : undefined;
+  };
+}
+
+/** The text a schema written at a place first says a keyword with; null where it takes none. */
+function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string): SpecSnippet | null {
+  const schema = yamlMappingAt(root, path);
+  if (schema === null || findPair(schema, '$ref') !== null || findPair(schema, keyword) !== null) return null;
+  const said: AsyncApiSchemaSaid = {
+    type: scalarString(schema, 'type') ?? undefined,
+    says: (known) => findPair(schema, known) !== null,
+  };
+  return asyncApiSchemaKeywords(said).find((known) => known.keyword === keyword)?.snippet ?? null;
+}
+
 /**
  * The text a field is first written with, into the document whose root
- * mapping is `root`; null for a place that holds no part, a part
- * written as a reference, a keyword its kind does not say, and one the
- * part says already.
+ * mapping is `root`; null for a place that holds neither a part nor a
+ * schema, one written as a reference, a keyword it does not say, and
+ * one it says already.
  */
 export function asyncApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
+  if (asyncApiSchemaAt(formatWritten(root), path)) return schemaSnippet(root, path, keyword);
   const kind = kindAt(path);
   const name = path[path.length - 1];
   const section = kind === null ? null : mapAt(root, path.slice(0, -1));

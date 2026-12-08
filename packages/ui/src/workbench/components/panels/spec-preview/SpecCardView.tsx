@@ -20,11 +20,14 @@
  * and for its head, how a list is (`DrawList`) — of names, in place of
  * the names the card lists, or of plain values, in place of the fact
  * that reads them — how a description is (`DrawText`), a part's and a
- * field's own, and how
- * a mark a field has or lacks is (`DrawMark`); the window says none,
+ * field's own, how
+ * a mark a field has or lacks is (`DrawMark`), and what stands at the
+ * end of a field's line for what the field does not say yet
+ * (`DrawMore`); the window says none,
  * and a value reads as text, a part's name as the link it is, a list as
  * its names or its values, a description as its markdown, a mark as its
- * word on the field that has it.
+ * word on the field that has it, and nothing stands for what a field
+ * lacks.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it.
@@ -114,6 +117,13 @@ export type DrawText = (at: readonly string[], text: string, drawn: React.ReactN
  * mark, and the mark's word as the card words it.
  */
 export type DrawMark = (at: readonly string[], name: string, marked: boolean, word: string) => React.ReactNode;
+
+/**
+ * How a host draws what a field can say and does not yet, at the end of
+ * the field's line: the field by where it is written. Nothing where the
+ * field lacks nothing the text takes there.
+ */
+export type DrawMore = (at: readonly string[]) => React.ReactNode;
 
 /** A name that leads to its part — the app's link, reached by the keyboard too. */
 export const PartLink: React.FC<{ outlineKey: string; onReveal: Reveal; children: React.ReactNode }> = ({
@@ -239,7 +249,8 @@ const FieldRow: React.FC<{
   drawList?: DrawList;
   drawText?: DrawText;
   drawMark?: DrawMark;
-}> = ({ field, ticks, onReveal, drawValue, drawList, drawText, drawMark }) => {
+  drawMore?: DrawMore;
+}> = ({ field, ticks, onReveal, drawValue, drawList, drawText, drawMark, drawMore }) => {
   const { token } = theme.useToken();
   const t = useT();
   const required = t('workbench.editors.spec.preview.required');
@@ -279,6 +290,7 @@ const FieldRow: React.FC<{
         {field.requiredAt !== undefined && drawMark !== undefined
           ? drawMark(field.requiredAt, field.name, field.required, required)
           : field.required && <span style={{ color: token.colorError, fontSize: 11 }}>{required}</span>}
+        {field.at !== undefined && drawMore?.(field.at)}
       </div>
       {description !== undefined && (
         <div
@@ -330,7 +342,8 @@ const Section: React.FC<{
   drawList?: DrawList;
   drawText?: DrawText;
   drawMark?: DrawMark;
-}> = ({ section, onReveal, drawValue, drawList, drawText, drawMark }) => {
+  drawMore?: DrawMore;
+}> = ({ section, onReveal, drawValue, drawList, drawText, drawMark, drawMore }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
@@ -408,6 +421,7 @@ const Section: React.FC<{
           drawList={drawList}
           drawText={drawText}
           drawMark={drawMark}
+          drawMore={drawMore}
         />
       ))}
       {section.kind === 'links' &&
@@ -447,8 +461,8 @@ const Section: React.FC<{
  * What a card says under its name: the description as markdown, its
  * sections, and the line for a reference to another file. A spec's page
  * draws an open row's body with it, and says there how a plain value, a
- * list of names, a description — the part's, a field's — and a field's
- * mark are drawn.
+ * list of names, a description — the part's, a field's — a field's
+ * mark and what a field does not say yet are drawn.
  */
 export const SpecCardSections: React.FC<{
   card: SpecCard;
@@ -457,7 +471,8 @@ export const SpecCardSections: React.FC<{
   drawList?: DrawList;
   drawText?: DrawText;
   drawMark?: DrawMark;
-}> = ({ card, onReveal, drawValue, drawList, drawText, drawMark }) => {
+  drawMore?: DrawMore;
+}> = ({ card, onReveal, drawValue, drawList, drawText, drawMark, drawMore }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { description, descriptionAt } = card;
@@ -479,6 +494,7 @@ export const SpecCardSections: React.FC<{
           drawList={drawList}
           drawText={drawText}
           drawMark={drawMark}
+          drawMore={drawMore}
         />
       ))}
       {card.external && (

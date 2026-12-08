@@ -37,6 +37,7 @@ import {
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import { yamlListAt } from './yaml-list';
+import { yamlMappingAt } from './yaml-mapping';
 import { type YamlPlainItems, yamlPlainItemsAt, yamlPlainListAt } from './yaml-plain-list';
 import { yamlTextAt } from './yaml-text';
 import { type YamlValueKind, yamlValueAt } from './yaml-value';
@@ -118,6 +119,12 @@ export interface AsyncApiReading {
    * numbers, or true and false; null where it writes none such.
    */
   plainItemsAt(path: readonly string[]): YamlPlainItems | null;
+  /**
+   * Whether the text writes at a place a mapping a page can write a
+   * field under by itself, as its last lines (`yaml-mapping`): one in
+   * block style that holds an entry at least.
+   */
+  takesFieldsAt(path: readonly string[]): boolean;
 }
 
 /** How deep a document is walked for its references. */
@@ -323,6 +330,10 @@ class Reading implements AsyncApiReading {
 
   plainItemsAt(path: readonly string[]): YamlPlainItems | null {
     return yamlPlainItemsAt(this.doc.contents, this.content, path);
+  }
+
+  takesFieldsAt(path: readonly string[]): boolean {
+    return yamlMappingAt(this.doc.contents, path) !== null;
   }
 }
 

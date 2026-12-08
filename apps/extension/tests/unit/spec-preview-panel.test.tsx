@@ -435,9 +435,11 @@ describe('SpecPreviewPanel', () => {
     // A picture it names is a link to it: the card asks no other place.
     expect(drawn('id').querySelector('img')).toBeNull();
     expect(drawn('id').querySelector('a')?.getAttribute('href')).toBe('https://openheaders.io/logo.png');
-    // A field that says none draws none, and the window changes no text: no press, no field.
+    // A field that says none draws none, and the window changes no text: no press, no field,
+    // and nothing for what a field does not say yet.
     expect(within(fieldOf('state')).queryByTestId('spec-card-field-description')).toBeNull();
     expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-field-more')).toBeNull();
     expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
     // The part's own description keeps the markdown's letters.
     const described = NOTE_TOPICS.replace('description: Public broker', 'description: Public **broker**');

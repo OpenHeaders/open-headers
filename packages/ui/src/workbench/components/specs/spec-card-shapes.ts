@@ -18,7 +18,9 @@
  * values — the values a schema allows — on the fact or the field that
  * reads it, for a page that adds one and takes one. A field its schema can
  * require says where that schema lists the names it requires
- * (`requiredAt`), for a page that marks it. The card
+ * (`requiredAt`), for a page that marks it; a field its part writes
+ * itself says where (`at`), for a page that writes under it what it
+ * does not say yet. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  */
@@ -73,6 +75,12 @@ export interface SpecCardField {
   facts: SpecCardFact[];
   required: boolean;
   deprecated: boolean;
+  /**
+   * Where the text writes the field, when the part writes it itself and
+   * a page can write under it what the field can say and does not yet:
+   * the names from the text's root down to it.
+   */
+  at?: readonly string[];
   /** Markdown, as the document wrote it. */
   description?: string;
   /**

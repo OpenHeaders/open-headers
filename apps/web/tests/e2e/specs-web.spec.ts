@@ -152,6 +152,17 @@
  *       as a link; a channel's own message is drawn the same way in the
  *       channel's row, with no press where a part only names it; Spec
  *       Preview draws the markdown with no press.
+ *   T27 Visual lists what a schema can also say by the type it says: a
+ *       field of a schema its part writes ends its line with a closed
+ *       fold that says how many keywords it holds, and none where the
+ *       field names a schema; a keyword's press writes it as the
+ *       field's last lines with a value of the field's type, the fold
+ *       open for the next and the page holding the focus; the page's
+ *       undo and redo keys step it; a field that says no type takes one
+ *       first; a reusable schema's own stand in the fold at its row's
+ *       foot and follow its type; a channel's own message is drawn the
+ *       same way, with no fold where a part only names it; Spec Preview
+ *       draws no fold.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -2820,9 +2831,9 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await expect(event).toHaveAttribute('data-open', 'true');
   await expect(event.getByTestId('spec-card-field')).toHaveText([
     'typeobject',
-    'changeenum: createdupdateddeletedRequired',
+    'changeenum: createdupdateddeletedRequiredMore fields3',
     'noteNoteRequired',
-    'sequenceintegerminimum: 1Required',
+    'sequenceintegerminimum: 1RequiredMore fields8',
   ]);
   await expect(event.getByTestId('spec-card-heading').first()).toHaveText('properties');
   await expect(pressesOf(EVENT, 'type')).toHaveText(['object']);
@@ -2879,7 +2890,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await expect(input).not.toHaveClass(/ant-input-status-error/);
   await page.keyboard.press('Enter');
   await expect(input).toHaveCount(0);
-  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequencenumberminimum: 5Required');
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequencenumberminimum: 5RequiredMore fields8');
   await expect(sequenceMinimum).toBeFocused();
   await page.keyboard.press(undo);
   await expect(sequenceMinimum).toHaveText('1');
@@ -2940,7 +2951,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   await page.keyboard.insertText('pong');
   await page.keyboard.press('Enter');
   // The channel writes the schema: its field ends with the tick of what the schema requires, and its word.
-  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pongRequired');
+  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pongRequiredMore fields3');
   await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
   // The operation on that channel reads the message and changes none of it.
   await open('asyncOperation:sendPing');
@@ -3002,9 +3013,9 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   const event = visualRow(EVENT);
   await expect(event.getByTestId('spec-card-field')).toHaveText([
     'typeobject',
-    'changeenum: createdupdateddeletedRequired',
+    'changeenum: createdupdateddeletedRequiredMore fields3',
     'noteNoteRequired',
-    'sequenceintegerRequired',
+    'sequenceintegerRequiredMore fields9',
   ]);
   await expect(event.getByTestId('spec-visual-mark')).toHaveCount(3);
   for (const name of ['change', 'note', 'sequence']) await expect(tickOf(EVENT, name)).toBeChecked();
@@ -3193,7 +3204,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   await showPage();
   await open(EVENT);
   const event = visualRow(EVENT);
-  await expect(fieldOf(EVENT, 'change')).toHaveText('changeenum: createdupdateddeletedRequired');
+  await expect(fieldOf(EVENT, 'change')).toHaveText('changeenum: createdupdateddeletedRequiredMore fields3');
   await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'updated', 'deleted']);
   await expect(addOf(EVENT, 'change')).toHaveAccessibleName('Add');
 
@@ -3295,7 +3306,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   await expect(chipsOf(EVENT, 'sequence')).toHaveText(['1', '7']);
   await takeOf(EVENT, 'sequence', '1').click();
   await takeOf(EVENT, 'sequence', '7').click();
-  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequired');
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequiredMore fields9');
   await expect(event).toHaveAttribute('data-open', 'true');
   await expect(visual).toBeFocused();
   await expect(cleanStrip()).toHaveText('No problems found');
@@ -3314,7 +3325,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   await takeOf(SUBSCRIBE, 'format', 'full').click();
   await expect(chipsOf(SUBSCRIBE, 'format')).toHaveText(['compact']);
   await takeOf(SUBSCRIBE, 'format', 'compact').click();
-  await expect(fieldOf(SUBSCRIBE, 'format')).toHaveText('formatdefault: fullRequired');
+  await expect(fieldOf(SUBSCRIBE, 'format')).toHaveText('formatdefault: fullRequiredMore fields3');
   await expect(visualRow(SUBSCRIBE)).toHaveAttribute('data-open', 'true');
   await expect(cleanStrip()).toHaveText('No problems found');
   await showCode(SUBSCRIBE);
@@ -3409,7 +3420,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   await showPage();
   await open(EVENT);
   const event = visualRow(EVENT);
-  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequired');
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequiredMore fields9');
   await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(0);
 
   // Two descriptions typed into the text: one on its key's line, under the schema's last field — "Show in
@@ -3433,7 +3444,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   // read as the one line they say.
   await showPage();
   await expect(event).toHaveAttribute('data-open', 'true');
-  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequiredThe order of the change');
+  await expect(fieldOf(EVENT, 'sequence')).toHaveText('sequenceintegerRequiredMore fields8The order of the change');
   await expect(markdownOf(EVENT, 'sequence').locator('strong')).toHaveText('order');
   await expect(markdownOf(EVENT, 'change')).toHaveText('One of the three kinds');
   await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(2);
@@ -3557,4 +3568,235 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   expect(await previewed.locator('.oh-markdown').evaluate((drawn) => getComputedStyle(drawn).fontSize)).toBe('12px');
   await expect(preview.getByTestId('spec-visual-text-press')).toHaveCount(0);
   await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(2);
+});
+
+// ── T27: what a schema, and a field of one, can also say by the type it says ──
+
+test('T27 — Visual lists what a schema can also say by the type it says: a field of a schema its part writes ends its line with a closed fold that says how many keywords it holds, and none where the field names a schema; open, a press a keyword stands under the line, and a press writes the keyword as the field’s last lines with a value of the field’s type, the fold open for the next and the page holding the focus; the page’s undo and redo keys take a keyword back and write it again; a field that says no type takes one first, then what that type takes; a reusable schema’s own stand in the fold at its row’s foot and follow the type it says; a channel’s own message is drawn the same way in the channel’s row, with no fold in the row of an operation on it; Spec Preview draws no fold', async () => {
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const undo = `${mod}+Z`;
+  const redo = `${mod}+Shift+Z`;
+  await createSpec(/AsyncAPI 3\.0$/, 'Note Keywords');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const open = async (outlineKey: string) => {
+    await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+  };
+  const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  /** "Show in code" of the open row: a press on an open row's own line would fold it. */
+  const showCode = async (outlineKey: string) => {
+    await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await visualRow(outlineKey).getByTestId('spec-visual-row-code').click();
+    await expect(visual).toHaveCount(0);
+  };
+  /** The whole text, as the Code face's own Copy hands it to the platform. */
+  const textNow = async () => {
+    await page.getByTestId('spec-copy').filter({ visible: true }).click();
+    return copiedText();
+  };
+  const headAdd = (outlineKey: string) =>
+    visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid]) [data-testid="spec-visual-add"]`);
+  const fieldOf = (outlineKey: string, name: string) =>
+    visualRow(outlineKey).locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  /** The fold at the end of a field's line, and the keywords it lists once open. */
+  const foldOf = (outlineKey: string, name: string) =>
+    fieldOf(outlineKey, name).getByTestId('spec-visual-field-more-press');
+  const keywordsOf = (outlineKey: string, name: string) =>
+    fieldOf(outlineKey, name).getByTestId('spec-visual-field-add');
+  const keywordOf = (outlineKey: string, name: string, keyword: string) =>
+    fieldOf(outlineKey, name).locator(`[data-testid="spec-visual-field-add"][data-field="${keyword}"]`);
+  /** What a field draws as a press of a value, in the order it reads them: its type first, then its facts. */
+  const valuesOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-value');
+  const chipsOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-member');
+  const listedMember = (member: string) =>
+    page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${member}"]`);
+  const EVENT = 'schema:NoteEvent';
+  const CREATED = 'schema:NewSchema';
+  const PRESENCE = 'channel:presence';
+  const SEND_PING = 'asyncOperation:sendPing';
+  /** What an integer and a number take, in the order a row reads them. */
+  const OF_NUMBER = [
+    'description',
+    'format',
+    'const',
+    'default',
+    'enum',
+    'minimum',
+    'maximum',
+    'examples',
+    'deprecated',
+  ];
+
+  // Every field the schema writes itself ends its line with a closed fold that says how many keywords it
+  // holds; the field that names a schema has none. The row's own fold stands apart, at its foot.
+  await showPage();
+  await open(EVENT);
+  const event = visualRow(EVENT);
+  await expect(event.getByTestId('spec-card-field')).toHaveText([
+    'typeobject',
+    'changeenum: createdupdateddeletedRequiredMore fields3',
+    'noteNoteRequired',
+    'sequenceintegerRequiredMore fields9',
+  ]);
+  await expect(event.getByTestId('spec-visual-field-more')).toHaveCount(2);
+  await expect(fieldOf(EVENT, 'note').getByTestId('spec-visual-field-more')).toHaveCount(0);
+  await expect(foldOf(EVENT, 'sequence')).toHaveAttribute('aria-expanded', 'false');
+  await expect(event.getByTestId('spec-visual-field-add')).toHaveCount(0);
+  await expect(event.getByTestId('spec-visual-fields-press')).toHaveText('More fields2');
+  // The fold's press is a word of the field's line: in small letters, as wide as its words, beside the name.
+  const drawn = await foldOf(EVENT, 'sequence').evaluate((press) => {
+    const field = press.closest('[data-testid="spec-card-field"]');
+    const name = field?.querySelector('b');
+    if (field === null || name === null || name === undefined) throw new Error('the fold stands in no field');
+    const [box, around, named] = [
+      press.getBoundingClientRect(),
+      field.getBoundingClientRect(),
+      name.getBoundingClientRect(),
+    ];
+    return {
+      size: getComputedStyle(press).fontSize,
+      width: box.width,
+      fieldWidth: around.width,
+      besideName: box.top < named.bottom && box.bottom > named.top,
+    };
+  });
+  expect(drawn.size).toBe('11px');
+  expect(drawn.width).toBeLessThan(drawn.fieldWidth / 2);
+  expect(drawn.besideName).toBe(true);
+
+  // Open, it lists a press a keyword under the line — what an integer takes, in the order the row reads
+  // them — and no sentence. No other field's fold opens with it.
+  await foldOf(EVENT, 'sequence').click();
+  await expect(foldOf(EVENT, 'sequence')).toHaveAttribute('aria-expanded', 'true');
+  await expect(keywordsOf(EVENT, 'sequence')).toHaveText(OF_NUMBER);
+  await expect(event).not.toContainText('What this part can also say');
+  await expect(keywordsOf(EVENT, 'change')).toHaveCount(0);
+  const under = await keywordOf(EVENT, 'sequence', 'description').evaluate((keyword) => {
+    const press = keyword
+      .closest('[data-testid="spec-card-field"]')
+      ?.querySelector('[data-testid="spec-visual-field-more-press"]');
+    if (press === null || press === undefined) throw new Error('the keyword stands under no fold');
+    return keyword.getBoundingClientRect().top >= press.getBoundingClientRect().bottom - 1;
+  });
+  expect(under).toBe(true);
+
+  // A press writes the keyword as the field's last line, with a value of the field's type. The row stays
+  // the open one and reads it on the field's line, the fold stays open with one keyword fewer, and the page
+  // holds the focus the press had.
+  await keywordOf(EVENT, 'sequence', 'minimum').click();
+  await expect(fieldOf(EVENT, 'sequence')).toContainText('sequenceintegerminimum: 0Required');
+  await expect(valuesOf(EVENT, 'sequence')).toHaveText(['integer', '0']);
+  await expect(foldOf(EVENT, 'sequence')).toHaveText('More fields8');
+  await expect(foldOf(EVENT, 'sequence')).toHaveAttribute('aria-expanded', 'true');
+  await expect(keywordOf(EVENT, 'sequence', 'minimum')).toHaveCount(0);
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The values it allows are first written with one of its type, and read as the chips any such list is.
+  await keywordOf(EVENT, 'sequence', 'enum').click();
+  await expect(chipsOf(EVENT, 'sequence')).toHaveText(['0']);
+  await expect(foldOf(EVENT, 'sequence')).toHaveText('More fields7');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The page's undo key takes the last keyword back, then the one before; redo writes the first again. The
+  // fold stays open through each.
+  await page.keyboard.press(undo);
+  await expect(chipsOf(EVENT, 'sequence')).toHaveCount(0);
+  await expect(foldOf(EVENT, 'sequence')).toHaveText('More fields8');
+  await expect(event).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(valuesOf(EVENT, 'sequence')).toHaveText(['integer']);
+  await expect(foldOf(EVENT, 'sequence')).toHaveText('More fields9');
+  await page.keyboard.press(redo);
+  await expect(valuesOf(EVENT, 'sequence')).toHaveText(['integer', '0']);
+  await expect(foldOf(EVENT, 'sequence')).toHaveText('More fields8');
+  await expect(foldOf(EVENT, 'sequence')).toHaveAttribute('aria-expanded', 'true');
+  await expect(event).toHaveAttribute('data-open', 'true');
+
+  // A field that says no type takes one first — a string, where nothing it says implies another — and then
+  // what a string takes.
+  await foldOf(EVENT, 'change').click();
+  await expect(keywordsOf(EVENT, 'change')).toHaveText(['type', 'description', 'deprecated']);
+  await keywordOf(EVENT, 'change', 'type').click();
+  await expect(valuesOf(EVENT, 'change')).toHaveText(['string']);
+  await expect(foldOf(EVENT, 'change')).toHaveText('More fields9');
+  await expect(keywordsOf(EVENT, 'change')).toHaveText([
+    'description',
+    'format',
+    'const',
+    'default',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'examples',
+    'deprecated',
+  ]);
+  await keywordOf(EVENT, 'change', 'maxLength').click();
+  await expect(valuesOf(EVENT, 'change')).toHaveText(['string', '255']);
+  await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'updated', 'deleted']);
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // The text holds each keyword as its field's last lines, and no other line changed.
+  await showCode(EVENT);
+  const written = await textNow();
+  expect(written).toContain(
+    '        change:\n          enum: [created, updated, deleted]\n          type: string\n          maxLength: 255\n        note:\n',
+  );
+  expect(written).toContain('        sequence:\n          type: integer\n          minimum: 0\n    Note:\n');
+
+  // A reusable schema's own keywords stand in the fold at its row's foot, and follow the type it says: a
+  // new schema is an object, which takes none of a type; an integer takes what a field of that type does.
+  await showPage();
+  await headAdd('components:schemas').click();
+  const created = visualRow(CREATED);
+  await expect(created).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press('Escape');
+  await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
+  const ownFold = created.getByTestId('spec-visual-fields-press');
+  await expect(ownFold).toHaveText('More fields2');
+  await fieldOf(CREATED, 'type').getByTestId('spec-visual-value').click();
+  await listedMember('integer').click();
+  await expect(fieldOf(CREATED, 'type')).toHaveText('typeinteger');
+  await expect(ownFold).toHaveText('More fields9');
+  await ownFold.click();
+  await expect(created).toContainText('What this part can also say, and does not yet.');
+  await expect(created.getByTestId('spec-visual-field-add')).toHaveText(OF_NUMBER);
+  await created.locator('[data-testid="spec-visual-field-add"][data-field="default"]').click();
+  await expect(created.getByTestId('spec-card-field')).toHaveText(['typeinteger', 'default0']);
+  await expect(ownFold).toHaveText('More fields8');
+  await expect(created).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+
+  // A channel's own message: its field has the fold in the channel's row, and the keyword is written there.
+  await open(PRESENCE);
+  await expect(fieldOf(PRESENCE, 'op')).toHaveText('opconst: pingRequiredMore fields3');
+  await foldOf(PRESENCE, 'op').click();
+  await keywordOf(PRESENCE, 'op', 'type').click();
+  await expect(valuesOf(PRESENCE, 'op')).toHaveText(['string', 'ping']);
+  await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await expect(cleanStrip()).toHaveText('No problems found');
+  // The row of an operation on that channel reads the field and has no fold: the message is its channel's.
+  await open(SEND_PING);
+  await expect(fieldOf(SEND_PING, 'op')).toHaveText('opstringconst: ping');
+  await expect(visualRow(SEND_PING).getByTestId('spec-visual-field-more')).toHaveCount(0);
+  await open(PRESENCE);
+  await showCode(PRESENCE);
+  const whole = await textNow();
+  expect(whole).toContain('            op:\n              const: ping\n              type: string\n\noperations:\n');
+  expect(whole).toContain('    NewSchema:\n      type: integer\n      default: 0\n');
+
+  // Spec Preview reads the schema's fields with what was written, and draws no fold.
+  await showPage();
+  await open(EVENT);
+  const preview = page.getByTestId('spec-preview').filter({ visible: true });
+  await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
+  await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('NoteEvent');
+  await expect(preview.locator('[data-testid="spec-card-field"][data-field="sequence"]')).toHaveText(
+    'sequenceintegerminimum: 0Required',
+  );
+  await expect(preview.getByTestId('spec-visual-field-more')).toHaveCount(0);
+  await expect(event.getByTestId('spec-visual-field-more')).toHaveCount(2);
 });

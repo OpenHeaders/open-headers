@@ -18,8 +18,12 @@
  * too, and the name given is asked of the tab, which writes it with
  * every reference to the part. An open row's Delete asks the tab the
  * same way, and so do a field its part does not say yet, from the fold
- * at the row's foot, and a plain value given another text. The page
- * itself changes no text.
+ * at the row's foot, and a plain value given another text. A field of
+ * a schema the part writes itself has that fold too, at the end of its
+ * own line, for what a schema of its type can say and it does not: the
+ * page asks by where the field is written what it lacks
+ * (`spec-part-fields`) and draws no fold where it lacks nothing. The
+ * page itself changes no text.
  *
  * A plain value is a press where it is read, unless what it is read on
  * is itself a press: an open row's line is one, so its values stand in
@@ -86,6 +90,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type DrawList,
   type DrawMark,
+  type DrawMore,
   type DrawText,
   type DrawValue,
   SpecCardSections,
@@ -95,10 +100,11 @@ import type { SpecHistoryStep } from '../spec-editor-commands';
 import type { SpecPartListed, SpecPartMember, SpecPartValue } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
-import type { SpecPartField } from '../spec-part-fields';
+import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
+import SpecVisualFields from './SpecVisualFields';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
@@ -306,6 +312,16 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     },
     [onField, keepFocus],
   );
+  const drawMore = useMemo<DrawMore | undefined>(
+    () =>
+      takesParts
+        ? (at) => {
+            const fields = specFieldsAt(source, at);
+            return fields.length === 0 ? null : <SpecVisualFields fields={fields} onField={handleField} onLine />;
+          }
+        : undefined,
+    [takesParts, source, handleField],
+  );
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       const key = event.key.toLowerCase();
@@ -397,6 +413,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawList={drawList}
         drawText={drawText}
         drawMark={drawMark}
+        drawMore={drawMore}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

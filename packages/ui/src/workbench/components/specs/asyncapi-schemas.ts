@@ -1,7 +1,8 @@
 /**
  * AsyncAPI's schemas — the places of an AsyncAPI 3 document that hold a
  * schema, and what a schema's type is one of. What a schema's fields
- * read as is `schema-fields`'; the sets the format closes for its other
+ * read as is `schema-fields`'; what a schema can say by its type is
+ * `asyncapi-schema-keywords`'; the sets the format closes for its other
  * parts are `asyncapi-fields`'.
  *
  * A schema is written as a reusable one, as the payload or the headers
@@ -106,17 +107,33 @@ function leadsToSchema(names: readonly string[]): boolean {
   return true;
 }
 
+/**
+ * The schema format the value written at a place wraps its schema
+ * under, where it wraps one — asked of whatever holds the text: a
+ * reader, or the text's own syntax.
+ */
+export type AsyncApiSchemaFormatAt = (at: readonly string[]) => string | undefined;
+
 /** Whether a schema in the format's own dialect is written at a place. */
-function ownSchemaAt(reading: AsyncApiReading, schema: readonly string[]): boolean {
+export function asyncApiSchemaAt(formatAt: AsyncApiSchemaFormatAt, schema: readonly string[]): boolean {
   const lead = heldAt(schema);
   if (lead === null) return false;
-  const { format } = asyncApiSchemaHeld(valueAt(reading.root, schema.slice(0, lead)));
+  const format = formatAt(schema.slice(0, lead));
   let inside = schema.slice(lead);
   if (format !== undefined) {
     if (inside[0] !== WRAPPED || !OWN_FORMATS.some((own) => format.startsWith(own))) return false;
     inside = inside.slice(1);
   }
   return leadsToSchema(inside);
+}
+
+/** The schema format a place of a document a reader holds wraps its schema under. */
+export function asyncApiSchemaFormatRead(reading: AsyncApiReading): AsyncApiSchemaFormatAt {
+  return (at) => asyncApiSchemaHeld(valueAt(reading.root, at)).format;
+}
+
+function ownSchemaAt(reading: AsyncApiReading, schema: readonly string[]): boolean {
+  return asyncApiSchemaAt(asyncApiSchemaFormatRead(reading), schema);
 }
 
 /**

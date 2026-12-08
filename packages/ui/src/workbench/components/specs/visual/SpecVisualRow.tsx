@@ -29,8 +29,10 @@
  * makes it a field where the text takes an edit from the page, and as
  * text, the card's view's own way, where it takes none. A list of
  * names the card lists is drawn as the page says too (`drawList`), and
- * so are the part's description and a field's own (`drawText`) and a
- * mark a field of its has or lacks (`drawMark`).
+ * so are the part's description and a field's own (`drawText`), a
+ * mark a field of its has or lacks (`drawMark`), and what a field of
+ * its can say and does not yet, at the end of the field's line
+ * (`drawMore`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -42,6 +44,7 @@ import {
   ActionMark,
   type DrawList,
   type DrawMark,
+  type DrawMore,
   type DrawText,
   type DrawValue,
   PartLink,
@@ -126,6 +129,8 @@ interface SpecVisualRowProps {
   drawText: DrawText | undefined;
   /** How a mark a field of the part has or lacks is drawn; undefined where the text takes no edit from the page. */
   drawMark: DrawMark | undefined;
+  /** What stands for what a field of the part can also say; undefined where the text takes no edit from the page. */
+  drawMore: DrawMore | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -145,6 +150,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawList,
   drawText,
   drawMark,
+  drawMore,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -291,6 +297,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawList={drawList}
             drawText={drawText}
             drawMark={drawMark}
+            drawMore={drawMore}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

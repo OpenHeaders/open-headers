@@ -38,7 +38,8 @@
  * description where the text writes it as a text, the
  * list that names the fields it requires and the list of the values it
  * allows, where the schema is of the format's own dialect and the text
- * takes a name or a value there. What a
+ * takes a name or a value there; a field of the dialect says where it
+ * is written itself, where the text takes a keyword more under it. What a
  * reusable schema says of itself, its type and what it says beside it,
  * the card draws as its mark and its quiet line, and says as fields
  * too. A message an operation lists is its channel's to change.
@@ -51,6 +52,8 @@ import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncap
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import {
   asyncApiSchemaAllowsAt,
+  asyncApiSchemaAt,
+  asyncApiSchemaFormatRead,
   asyncApiSchemaHeld,
   asyncApiSchemaPlace,
   asyncApiSchemaRequiresAt,
@@ -153,6 +156,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
       requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
       allowsAt: (at) => asyncApiSchemaAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,
       describesAt: (at) => reading.takesTextAt(at),
+      takesAt: (at) => asyncApiSchemaAt(asyncApiSchemaFormatRead(reading), at) && reading.takesFieldsAt(at),
     },
   };
 }
