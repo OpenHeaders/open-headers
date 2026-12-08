@@ -21,6 +21,10 @@
  *      comes in front; it stays on its tab while a page the browser will
  *      not let it enter is in front; when its tab closes it stays open on
  *      no tab, and takes the next web page that comes in front.
+ *   6. With Debug mode on, the tab a following window holds is debugged
+ *      under one ask that moves with it: the tab it leaves is let go, and
+ *      with following turned off the tab it is left on stays debugged
+ *      under that ask.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -55,6 +59,7 @@ interface Hold {
   tabId: number | null;
   token: string | null;
   follow: boolean;
+  followId: string | null;
   incognito: boolean;
 }
 
@@ -109,7 +114,7 @@ test.beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  context = await launchExtensionContext('', extensionPath);
+  context = await launchExtensionContext('', extensionPath, ['--silent-debugger-extension-api']);
   const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   const extensionId = sw.url().split('/')[2]!;
   workbenchPage = await context.newPage();
@@ -255,4 +260,39 @@ test('with following on, the window moves with the tab in front and outlives its
   await nextPage.evaluate(() => window.ohRequest('next-a'));
   await expect(rowsOf('next-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('front-a')).toHaveCount(0);
+});
+
+/** The tabs Debug mode is attached to. */
+async function debuggedTabs(): Promise<number[]> {
+  const res = await workbench.rpc<{ snapshot?: { cdp?: { context?: { tabs?: Array<{ tabId: number }> } } } }>(
+    'getStatusSnapshot',
+  );
+  return (res?.snapshot?.cdp?.context?.tabs ?? []).map((tab) => tab.tabId);
+}
+
+test('with Debug mode on, a following window’s tab is debugged under one ask that moves with it', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true, followId: expect.any(String) });
+
+  await workbenchPage.evaluate(async () => {
+    const kept = await chrome.storage.local.get('oh.settings.user');
+    await chrome.storage.local.set({
+      'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': true },
+    });
+  });
+  await expect.poll(debuggedTabs).toEqual([heldTab]);
+
+  // Another web page comes in front: the ask moves with the window.
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, heldTab);
+  const after = await bringInFront(windowId, `${origin}/after`);
+  await expectMovedInPlace(after);
+  await expect.poll(debuggedTabs).toEqual([after]);
+  expect(await hold()).toMatchObject({ tabId: after, followId: held?.followId });
+
+  // Following turned off: the tab the window is left on stays debugged, under the same ask.
+  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: after, follow: false, followId: held?.followId });
+  await windowPage.waitForTimeout(500);
+  expect(await debuggedTabs()).toEqual([after]);
 });

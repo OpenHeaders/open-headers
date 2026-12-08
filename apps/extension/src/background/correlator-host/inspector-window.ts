@@ -28,7 +28,11 @@
  * remote turns it on. While it is on, the hold moves to a tab that stays in
  * front (`inspector-window-follow` names it) as a press moves it, without
  * bringing the window forward; and the window outlives its tab — it holds
- * none until one comes in front.
+ * none until one comes in front. For Debug mode its tab is then no session
+ * of its own but stands under one ask, that turn-on of following
+ * (`onFollowed`), so a Cancel answers for every tab the window moves to.
+ * Turned off, the tab the window is left on stays under that ask; a press
+ * with following off holds its tab anew, as a session.
  *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
@@ -45,6 +49,7 @@ import {
 } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
+import type { FollowedTab } from './cdp-asks';
 import { tabToFollow } from './inspector-window-follow';
 import type { TabInFront } from './tab-in-front';
 
@@ -59,8 +64,10 @@ export type InspectorWindowOpenResult =
 
 export interface InspectorWindowOptions {
   readonly bus: Pick<TabLifecycleBus, 'subscribe'>;
-  /** The window's sessions of a tab changed (`[]` = it holds the tab no more). */
+  /** The window's sessions of a tab changed (`[]` = it is a session of the tab no more). */
   onSessions(tabId: number, sessions: readonly string[]): void;
+  /** The tab the window holds under an ask of following changed (`null` = none). */
+  onFollowed(followed: FollowedTab | null): void;
   /** A new hold began on the tab: its watch starts over. */
   onSessionStart(tabId: number, token: string, openedAtWallMs: number): void;
 }
@@ -95,8 +102,18 @@ function showsPanelFor(url: string | undefined, tabId: number | null): boolean {
   return tabId === null ? url.split(/[?#]/)[0] === panelUrl() : url.split('#')[0] === panelUrlFor(tabId);
 }
 
+/** The hold as a session of its tab: none while an ask of following speaks for the tab. */
+function sessionOf(hold: InspectorWindowHold | null): { readonly tabId: number; readonly token: string } | null {
+  return hold && hold.tabId !== null && hold.followId === null ? hold : null;
+}
+
+/** The tab the hold asks for under an ask of following. */
+function followedBy(hold: InspectorWindowHold | null): FollowedTab | null {
+  return hold && hold.tabId !== null && hold.followId !== null ? { tabId: hold.tabId, turnOn: hold.followId } : null;
+}
+
 export function startInspectorWindow(options: InspectorWindowOptions): InspectorWindow {
-  const { bus, onSessions, onSessionStart } = options;
+  const { bus, onSessions, onFollowed, onSessionStart } = options;
   const api = getBrowserAPI();
   let hold: InspectorWindowHold | null = null;
   let front: TabInFront | null = null;
@@ -135,13 +152,15 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           };
   };
 
-  /** Replace the hold; the sessions of the tabs it leaves and takes follow. */
+  /** Replace the hold; what it asks of Debug mode for the tabs it leaves and takes follows. */
   const setHold = (next: InspectorWindowHold | null): void => {
-    const previous = hold;
+    const left = sessionOf(hold);
+    const taken = sessionOf(next);
     hold = next;
     keep(next);
-    if (previous && previous.tabId !== null && previous.tabId !== next?.tabId) onSessions(previous.tabId, []);
-    if (next && next.tabId !== null) onSessions(next.tabId, [next.token]);
+    if (left && left.tabId !== taken?.tabId) onSessions(left.tabId, []);
+    if (taken) onSessions(taken.tabId, [taken.token]);
+    onFollowed(followedBy(next));
     settle();
   };
 
@@ -216,7 +235,11 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       if (hold && (await tabAt(hold.windowTabId))) {
         const { windowId } = hold;
         // The window's page reads the record and points itself at the tab.
-        if (hold.tabId !== tabId) begin({ ...hold, tabId, token: crypto.randomUUID(), incognito });
+        if (hold.tabId !== tabId) {
+          const pressed = { tabId, token: crypto.randomUUID(), incognito };
+          // With following off, a press holds its tab anew: under no ask made before it.
+          begin(hold.follow ? { ...hold, ...pressed } : { ...hold, ...pressed, followId: null });
+        }
         await focus(windowId);
         return { ok: true };
       }
@@ -224,7 +247,15 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         const created = await api.windows.create({ url: panelUrlFor(tabId), type: 'popup', ...WINDOW_SIZE });
         const windowTabId = created?.tabs?.[0]?.id;
         if (created?.id === undefined || windowTabId === undefined) return { ok: false, reason: 'failed' };
-        begin({ windowId: created.id, windowTabId, tabId, token: crypto.randomUUID(), follow: false, incognito });
+        begin({
+          windowId: created.id,
+          windowTabId,
+          tabId,
+          token: crypto.randomUUID(),
+          follow: false,
+          followId: null,
+          incognito,
+        });
         return { ok: true };
       } catch {
         return { ok: false, reason: 'failed' };
@@ -235,10 +266,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       await ready;
       if (!hold || askingTabId !== hold.windowTabId) return false;
       if (hold.follow !== follow) {
-        // The same hold of the same tab: no session of it changes.
-        hold = { ...hold, follow };
-        keep(hold);
-        settle();
+        // Each turn-on is a new ask; turned off, the tab it is left on stays under the one it had.
+        setHold(follow ? { ...hold, follow: true, followId: crypto.randomUUID() } : { ...hold, follow: false });
       }
       return true;
     },

@@ -16,7 +16,7 @@ import {
 } from '@/background/correlator-host/cdp-asks';
 
 function inputs(over: Partial<CdpAskInputs> = {}): CdpAskInputs {
-  return { scopeMode: 'devtools', sessions: new Map(), pinned: new Set(), activeTab: null, ...over };
+  return { scopeMode: 'devtools', sessions: new Map(), pinned: new Set(), activeTab: null, followed: null, ...over };
 }
 
 describe('asksFor', () => {
@@ -193,6 +193,61 @@ describe('pausedTabs', () => {
   });
 });
 
+describe('a following Inspect window’s ask', () => {
+  const held = (tabId: number, turnOn = 'on-1') => ({ tabId, turnOn });
+
+  it.each<[CdpScopeMode, boolean]>([
+    ['devtools', true],
+    ['both', true],
+    ['active', false],
+  ])('scope %s: the tab the window holds is asked for — %s', (scopeMode, asked) => {
+    const given = inputs({ scopeMode, followed: held(5) });
+    const answers = createMemoryCdpAnswers();
+    expect(asksFor(5, given, answers)).toEqual(asked ? [{ kind: 'follow', turnOn: 'on-1' }] : []);
+    expect(isAsked(5, given, answers)).toBe(asked);
+    expect(isAsked(6, given, answers)).toBe(false);
+  });
+
+  it('paused, it asks for no tab the window moves to, under that turn-on alone', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseFollow('on-1');
+    expect(isAsked(5, inputs({ followed: held(5) }), answers)).toBe(false);
+    expect(isAsked(6, inputs({ followed: held(6) }), answers)).toBe(false);
+    expect(isAsked(5, inputs({ followed: held(5, 'on-2') }), answers)).toBe(true);
+  });
+
+  it('is listed with the tab’s other asks', () => {
+    const given = inputs({ sessions: new Map([[5, ['first']]]), followed: held(5) });
+    expect(asksFor(5, given, createMemoryCdpAnswers())).toEqual([
+      { kind: 'devtools', sessions: ['first'] },
+      { kind: 'follow', turnOn: 'on-1' },
+    ]);
+  });
+
+  it('paused, the tab the window holds is paused, and no other', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseFollow('on-1');
+    const given = inputs({ followed: held(5) });
+    expect(isPaused(5, given, answers)).toBe(true);
+    expect(isPaused(6, given, answers)).toBe(false);
+    expect(pausedTabs(given, answers)).toEqual([5]);
+    expect(pausedTabs(inputs(), answers)).toEqual([]);
+  });
+
+  it('a scope that does not ask by DevTools pauses no tab for it', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseFollow('on-1');
+    expect(isPaused(5, inputs({ scopeMode: 'active', followed: held(5) }), answers)).toBe(false);
+  });
+
+  it('paused, a tab another ask still stands for is not paused', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseFollow('on-1');
+    const given = inputs({ sessions: new Map([[5, ['first']]]), followed: held(5) });
+    expect(isPaused(5, given, answers)).toBe(false);
+  });
+});
+
 describe('createMemoryCdpAnswers', () => {
   it('refusals add up per tab, without repeats', () => {
     const answers = createMemoryCdpAnswers();
@@ -218,6 +273,18 @@ describe('createMemoryCdpAnswers', () => {
     answers.clear();
     expect(answers.refusedSessions(6)).toEqual([]);
     expect(answers.pausedScope()).toBeUndefined();
+  });
+
+  it('resumeFollow lifts the pause of following, and clear drops it', () => {
+    const answers = createMemoryCdpAnswers();
+    answers.pauseFollow('on-1');
+    expect(answers.pausedFollow()).toBe('on-1');
+    answers.resumeFollow();
+    expect(answers.pausedFollow()).toBeUndefined();
+
+    answers.pauseFollow('on-2');
+    answers.clear();
+    expect(answers.pausedFollow()).toBeUndefined();
   });
 
   it('resumeScope lifts the pause', () => {

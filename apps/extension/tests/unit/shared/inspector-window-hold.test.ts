@@ -6,25 +6,40 @@
 import { describe, expect, it } from 'vitest';
 import { INSPECTOR_WINDOW_HOLD_KEY, isInspectorWindowHold } from '@/shared/inspector-window-hold';
 
-const HOLD = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'held', follow: false, incognito: false };
+const HOLD = {
+  windowId: 100,
+  windowTabId: 1100,
+  tabId: 5,
+  token: 'held',
+  follow: false,
+  followId: null,
+  incognito: false,
+};
 
 describe('the Inspect window’s hold record', () => {
   it('is kept under one key of the session area', () => {
     expect(INSPECTOR_WINDOW_HOLD_KEY).toBe('oh.inspectorWindow');
   });
 
-  it('is a hold when whole, following or not, on either side of the private line', () => {
+  it('is a hold when whole, on either side of the private line', () => {
     expect(isInspectorWindowHold(HOLD)).toBe(true);
-    expect(isInspectorWindowHold({ ...HOLD, follow: true })).toBe(true);
     expect(isInspectorWindowHold({ ...HOLD, incognito: true })).toBe(true);
   });
 
+  it('is a hold while following, under the turn-on it follows by', () => {
+    expect(isInspectorWindowHold({ ...HOLD, follow: true, followId: 'turn-on' })).toBe(true);
+  });
+
+  it('is a hold with following turned off and the ask it stood under still kept', () => {
+    expect(isInspectorWindowHold({ ...HOLD, follow: false, followId: 'turn-on' })).toBe(true);
+  });
+
   it('is a hold on no tab: a window whose tab closed has no session of one', () => {
-    expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null, follow: true })).toBe(true);
+    expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null, follow: true, followId: 'turn-on' })).toBe(true);
     expect(isInspectorWindowHold({ ...HOLD, tabId: null, token: null })).toBe(true);
   });
 
-  it.each(['windowId', 'windowTabId', 'tabId', 'token', 'follow', 'incognito'] as const)(
+  it.each(['windowId', 'windowTabId', 'tabId', 'token', 'follow', 'followId', 'incognito'] as const)(
     'is no hold without its %s',
     (field) => {
       const { [field]: _left, ...rest } = HOLD;
@@ -40,6 +55,8 @@ describe('the Inspect window’s hold record', () => {
     ['a tab and no session of it', { ...HOLD, token: null }],
     ['a session of no tab', { ...HOLD, tabId: null }],
     ['a follow that is no yes or no', { ...HOLD, follow: 'yes' }],
+    ['following under no turn-on', { ...HOLD, follow: true }],
+    ['a turn-on that is no text', { ...HOLD, followId: 7 }],
     ['a side of the private line that is no yes or no', { ...HOLD, incognito: 'no' }],
   ])('is no hold with %s', (_name, record) => {
     expect(isInspectorWindowHold(record)).toBe(false);

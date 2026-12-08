@@ -763,6 +763,174 @@ describe('CdpAttachController', () => {
     });
   });
 
+  describe('a following Inspect window (one ask for every tab it moves to)', () => {
+    const held = (tabId: number, turnOn = 'on-1') => ({ tabId, turnOn });
+
+    it('the tab it holds is attached; a move lets that tab go and attaches the next', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([5]);
+
+      h.controller.noteFollowedTab(held(6));
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([6]);
+      expect(h.detach).toHaveBeenCalledWith(5);
+    });
+
+    it('holding none, the tab it left is let go', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      h.controller.noteFollowedTab(null);
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([]);
+    });
+
+    it('a Cancel pauses it for every tab the window moves to', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      h.fireDetach(5, 'canceled_by_user');
+      h.controller.noteFollowedTab(held(6));
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      expect(h.attach).toHaveBeenCalledTimes(1);
+      expect(h.answers.pausedFollow()).toBe('on-1');
+    });
+
+    it('paused, the tab the window is on says so, and the next one as the window arrives', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      const states: Array<readonly number[]> = [];
+      h.controller.onChange((s) => states.push(s.pausedTabs));
+
+      h.fireDetach(5, 'canceled_by_user');
+      h.controller.noteFollowedTab(held(6));
+
+      expect(states).toEqual([[5], [6]]);
+    });
+
+    it('paused: following turned on again is a new ask', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.noteFollowedTab(held(5, 'on-2'));
+      await flush();
+      expect(h.attach.mock.calls.filter((c) => c[0] === 5)).toHaveLength(2);
+      expect(h.controller.getState().pausedTabs).toEqual([]);
+    });
+
+    it('resume on the tab it holds lifts the pause for every tab', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.resume(5);
+      await flush();
+      expect(h.answers.pausedFollow()).toBeUndefined();
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [] });
+
+      h.controller.noteFollowedTab(held(6));
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([6]);
+    });
+
+    it('resume on another tab leaves it paused', async () => {
+      h.controller.setEnabled(true);
+      h.open(9);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+      h.fireDetach(9, 'canceled_by_user');
+
+      h.controller.resume(9);
+      await flush();
+      expect(h.answers.pausedFollow()).toBe('on-1');
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [9], pausedTabs: [5] });
+    });
+
+    it('a Cancel with DevTools open on its tab answers both asks', async () => {
+      h.controller.setEnabled(true);
+      h.open(5, 'first');
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      h.fireDetach(5, 'canceled_by_user');
+      expect(h.answers.refusedSessions(5)).toEqual(['first']);
+      expect(h.answers.pausedFollow()).toBe('on-1');
+    });
+
+    it('active scope: the tab it holds is nobody’s ask', async () => {
+      h.controller.setScopeMode('active');
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      expect(h.attach).not.toHaveBeenCalled();
+    });
+
+    it('a scope chosen later that asks by DevTools reaches the tab it holds', async () => {
+      h.controller.setScopeMode('active');
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+
+      h.controller.setScopeMode('devtools');
+      await flush();
+      expect(h.controller.getState().attachedTabs).toEqual([5]);
+    });
+
+    it('Debug mode off and on starts over', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      h.controller.setEnabled(false);
+      expect(h.answers.pausedFollow()).toBeUndefined();
+      h.controller.setEnabled(true);
+      await flush();
+
+      expect(h.attach.mock.calls.filter((c) => c[0] === 5)).toHaveLength(2);
+    });
+
+    it('a woken background keeps the pause: the tab the window holds is not attached by a fresh controller', async () => {
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.fireDetach(5, 'canceled_by_user');
+
+      const woken = makeHarness(h.answers);
+      woken.controller.setEnabled(true);
+      woken.controller.noteFollowedTab(held(6));
+      await flush();
+
+      expect(woken.attach).not.toHaveBeenCalled();
+      expect(woken.controller.getState().pausedTabs).toEqual([6]);
+    });
+
+    it('a tab the browser refused is tried again when the window comes back to it', async () => {
+      h.attach.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'));
+      h.controller.setEnabled(true);
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      h.controller.noteFollowedTab(held(6));
+      await flush();
+
+      h.controller.noteFollowedTab(held(5));
+      await flush();
+      expect(h.attach.mock.calls.filter((c) => c[0] === 5)).toHaveLength(2);
+    });
+  });
+
   describe('outcomes (what the browser left a tab’s page with)', () => {
     it.each([
       ['DevTools opens on another tab', (c: CdpAttachController) => c.noteDevtoolsSessions(9, ['session-9'])],

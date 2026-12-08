@@ -17,16 +17,18 @@
  *   - **asks** — who wants the tab debugged ({@link asksFor}): DevTools
  *     open on it (`noteDevtoolsSessions`, fed by `devtools-port-presence`
  *     with each DevTools session's token), an explicit pin (`notePinned` /
- *     `noteUnpinned`), or the active-tab scope reaching it
- *     (`noteActiveTab`, fed by `cdp-active-tab` with the last *attachable*
- *     active tab). `setScopeMode`, fed by `inspection.cdpScope`, chooses
- *     which of them are live; default `devtools`.
+ *     `noteUnpinned`), the active-tab scope reaching it (`noteActiveTab`,
+ *     fed by `cdp-active-tab` with the last *attachable* active tab), or a
+ *     following Inspect window holding it (`noteFollowedTab`, fed by
+ *     `inspector-window`). `setScopeMode`, fed by `inspection.cdpScope`,
+ *     chooses which of them are live; default `devtools`.
  *   - **answers** — the user's Cancel on the browser's debugging bar
  *     ({@link CdpAnswers}). It answers the asks standing for the tab at
  *     that moment: those DevTools sessions are refused, a pin is taken
- *     back, the active-tab scope is paused. Only an ask with a new
- *     identity attaches again — DevTools reopened, the tab pinned again,
- *     the scope chosen again — or the answer taken back (`resume`). Until
+ *     back, the active-tab scope is paused, the following window's ask is
+ *     paused. Only an ask with a new identity attaches again — DevTools
+ *     reopened, the tab pinned again, the scope chosen again, following
+ *     turned on again — or the answer taken back (`resume`). Until
  *     then the tab is paused, and the state says so. The host keeps the
  *     answers for the browser session, and nothing attaches before they
  *     are readable.
@@ -75,6 +77,7 @@ import {
   type CdpAnswers,
   type CdpAskInputs,
   createMemoryCdpAnswers,
+  type FollowedTab,
   isAsked,
   pausedTabs,
   scopeHasActive,
@@ -184,6 +187,8 @@ export class CdpAttachController implements CdpAttachObservable {
   private readonly pinned = new Set<number>();
   /** The current attachable active tab, or null (ask input). */
   private activeTab: number | null = null;
+  /** The tab a following Inspect window holds, or null (ask input). */
+  private followed: FollowedTab | null = null;
   /** Which asks the selected scope turns on (input flag). */
   private scopeMode: CdpScopeMode = 'devtools';
   /** Master switch (input flag); driven by `inspection.cdpEnabled`. */
@@ -238,6 +243,22 @@ export class CdpAttachController implements CdpAttachObservable {
     this.activeTab = tabId;
     if (tabId !== null && scopeHasActive(this.scopeMode)) this.settled.delete(tabId);
     this.reconcile();
+    this.fanPaused();
+  }
+
+  /**
+   * The tab a following Inspect window holds changed (`null` — it holds
+   * none, or stands under no ask of following). The ask is one for every
+   * tab the window moves to; reaching a tab is that tab's ask, so its
+   * remembered outcome no longer holds.
+   */
+  noteFollowedTab(followed: FollowedTab | null): void {
+    const before = this.followed;
+    if (before?.tabId === followed?.tabId && before?.turnOn === followed?.turnOn) return;
+    this.followed = followed;
+    if (followed !== null) this.settled.delete(followed.tabId);
+    if (before !== null) this.scheduleTab(before.tabId);
+    if (followed !== null) this.scheduleTab(followed.tabId);
     this.fanPaused();
   }
 
@@ -306,15 +327,16 @@ export class CdpAttachController implements CdpAttachObservable {
 
   /**
    * The user took their Cancel back for the tab: what was answered for it
-   * is dropped — its refused DevTools sessions, and the active-tab scope's
-   * pause where that is what keeps it out — so the asks its inputs make
-   * stand again. A new ask like any other: the tab's remembered outcome no
-   * longer holds.
+   * is dropped — its refused DevTools sessions, and the pause of the
+   * active-tab scope or of the following window's ask where that is what
+   * keeps it out — so the asks its inputs make stand again. A new ask like
+   * any other: the tab's remembered outcome no longer holds.
    */
   resume(tabId: number): void {
     void this.answers.ready.then(() => {
       this.answers.forgetTab(tabId);
       if (this.activeTab === tabId) this.answers.resumeScope();
+      if (this.followed?.tabId === tabId) this.answers.resumeFollow();
       this.settled.delete(tabId);
       this.scheduleTab(tabId);
       this.fanPaused();
@@ -362,6 +384,7 @@ export class CdpAttachController implements CdpAttachObservable {
     this.pending.clear();
     this.changeListeners.clear();
     this.activeTab = null;
+    this.followed = null;
     this.scopeMode = 'devtools';
     this.enabled = false;
     this.lastFault = null;
@@ -416,13 +439,20 @@ export class CdpAttachController implements CdpAttachObservable {
   private reconcile(): void {
     const affected = new Set<number>([...this.sessions.keys(), ...this.pinned, ...this.attached]);
     if (this.activeTab !== null) affected.add(this.activeTab);
+    if (this.followed !== null) affected.add(this.followed.tabId);
     for (const tabId of affected) {
       this.scheduleTab(tabId);
     }
   }
 
   private askInputs(): CdpAskInputs {
-    return { scopeMode: this.scopeMode, sessions: this.sessions, pinned: this.pinned, activeTab: this.activeTab };
+    return {
+      scopeMode: this.scopeMode,
+      sessions: this.sessions,
+      pinned: this.pinned,
+      activeTab: this.activeTab,
+      followed: this.followed,
+    };
   }
 
   private isDesired(tabId: number): boolean {
@@ -530,7 +560,8 @@ export class CdpAttachController implements CdpAttachObservable {
     for (const ask of asksFor(tabId, this.askInputs(), this.answers)) {
       if (ask.kind === 'devtools') this.answers.refuseSessions(tabId, ask.sessions);
       else if (ask.kind === 'pin') this.pinned.delete(tabId);
-      else this.answers.pauseScope(ask.scopeMode);
+      else if (ask.kind === 'active') this.answers.pauseScope(ask.scopeMode);
+      else this.answers.pauseFollow(ask.turnOn);
     }
   }
 }

@@ -125,6 +125,39 @@ describe('createSessionCdpAnswers', () => {
     expect(answers.pausedScope()).toBeUndefined();
   });
 
+  it('a pause of following is written as it is made, read by a woken background, and dropped when lifted', async () => {
+    const answers = createSessionCdpAnswers();
+    await answers.ready;
+    answers.pauseFollow('on-1');
+    expect(held[KEY]).toEqual({ refused: {}, pausedFollow: 'on-1' });
+
+    const woken = createSessionCdpAnswers();
+    await woken.ready;
+    expect(woken.pausedFollow()).toBe('on-1');
+
+    woken.resumeFollow();
+    expect(woken.pausedFollow()).toBeUndefined();
+    expect(held[KEY]).toEqual({ refused: {} });
+  });
+
+  it('a clear drops the pause of following with the rest', async () => {
+    held[KEY] = { refused: { 5: ['first'] }, pausedFollow: 'on-1' };
+    const answers = createSessionCdpAnswers();
+    await answers.ready;
+
+    answers.clear();
+    expect(answers.pausedFollow()).toBeUndefined();
+    expect(held[KEY]).toEqual({ refused: {} });
+  });
+
+  it('a pause of following kept in a shape it does not know is left out', async () => {
+    held[KEY] = { refused: {}, pausedFollow: 7 };
+    const answers = createSessionCdpAnswers();
+    await answers.ready;
+
+    expect(answers.pausedFollow()).toBeUndefined();
+  });
+
   it('a read that fails leaves the answers in memory for this run', async () => {
     session.get = vi.fn(async () => {
       throw new Error('no storage');

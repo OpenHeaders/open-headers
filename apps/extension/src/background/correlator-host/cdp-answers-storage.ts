@@ -23,6 +23,7 @@ const STORAGE_KEY = 'oh.cdpAnswers';
 interface StoredAnswers {
   readonly refused: Record<string, string[]>;
   readonly paused?: CdpScopeMode;
+  readonly pausedFollow?: string;
 }
 
 function sessionArea(): chrome.storage.StorageArea | null {
@@ -36,6 +37,7 @@ function isStringList(value: unknown): value is string[] {
 export function createSessionCdpAnswers(): CdpAnswers {
   const refused = new Map<number, string[]>();
   let paused: CdpScopeMode | undefined;
+  let pausedFollow: string | undefined;
   let hydrated = false;
   let clearedEarly = false;
   let changedEarly = false;
@@ -57,6 +59,7 @@ export function createSessionCdpAnswers(): CdpAnswers {
           }
         }
         if (v.is(cdpScopeModeSchema, stored.paused)) paused = stored.paused;
+        if (typeof stored.pausedFollow === 'string') pausedFollow = stored.pausedFollow;
       }
     } catch {
       // Storage unavailable — the answers live in memory for this run.
@@ -77,9 +80,11 @@ export function createSessionCdpAnswers(): CdpAnswers {
     const stored: StoredAnswers = {
       refused: Object.fromEntries(refused),
       ...(paused !== undefined ? { paused } : {}),
+      ...(pausedFollow !== undefined ? { pausedFollow } : {}),
     };
     const next = JSON.stringify(stored);
-    if (next === kept || (kept === '' && refused.size === 0 && paused === undefined)) return;
+    const nothing = refused.size === 0 && paused === undefined && pausedFollow === undefined;
+    if (next === kept || (kept === '' && nothing)) return;
     kept = next;
     void area.set({ [STORAGE_KEY]: stored }).catch(() => {});
   }
@@ -88,6 +93,7 @@ export function createSessionCdpAnswers(): CdpAnswers {
     ready,
     refusedSessions: (tabId) => refused.get(tabId) ?? [],
     pausedScope: () => paused,
+    pausedFollow: () => pausedFollow,
     refuseSessions(tabId, sessions) {
       refused.set(tabId, [...new Set([...(refused.get(tabId) ?? []), ...sessions])]);
       persist();
@@ -101,6 +107,15 @@ export function createSessionCdpAnswers(): CdpAnswers {
       paused = undefined;
       persist();
     },
+    pauseFollow(turnOn) {
+      pausedFollow = turnOn;
+      persist();
+    },
+    resumeFollow() {
+      if (pausedFollow === undefined) return;
+      pausedFollow = undefined;
+      persist();
+    },
     forgetTab(tabId) {
       if (!hydrated) forgottenEarly.add(tabId);
       if (refused.delete(tabId) || !hydrated) persist();
@@ -109,6 +124,7 @@ export function createSessionCdpAnswers(): CdpAnswers {
       if (!hydrated) clearedEarly = true;
       refused.clear();
       paused = undefined;
+      pausedFollow = undefined;
       persist();
     },
   };

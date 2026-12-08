@@ -528,6 +528,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   const inspectorWindow = startInspectorWindow({
     bus: tabLifecycleBus,
     onSessions: inspectorWindowSessions,
+    onFollowed: (followed) => cdpAttachController.noteFollowedTab(followed),
     onSessionStart: (tabId, token, openedAtWallMs) => devtoolsSessions.noteSession(tabId, token, openedAtWallMs),
   });
   // The one tab in front feeds both its readers: the focused-tab scope's

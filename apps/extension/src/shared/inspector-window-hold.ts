@@ -17,19 +17,13 @@ interface HeldWindow {
   /** The tab inside that window that shows the panel. */
   readonly windowTabId: number;
   /**
-   * Whether the window follows the tab in front. The window's own choice:
-   * off in every new window, and gone with it.
-   */
-  readonly follow: boolean;
-  /**
    * The side of the private line it stands on: that of the tab it was last
    * pressed on. Following never crosses it.
    */
   readonly incognito: boolean;
 }
 
-/** The window held on a tab. */
-export interface InspectorWindowTabHold extends HeldWindow {
+interface OnTab {
   /** The tab it inspects. */
   readonly tabId: number;
   /** Its identity as a session of that tab, new with every hold. */
@@ -37,23 +31,39 @@ export interface InspectorWindowTabHold extends HeldWindow {
 }
 
 /** A following window whose tab closed: it holds none until one comes in front. */
-export interface InspectorWindowEmptyHold extends HeldWindow {
+interface OnNone {
   readonly tabId: null;
   readonly token: null;
 }
 
-export type InspectorWindowHold = InspectorWindowTabHold | InspectorWindowEmptyHold;
+/**
+ * Whether the window follows the tab in front (`follow`) — the window's own
+ * choice: off in every new window, and gone with it — and the turn-on of
+ * following its tab is asked for Debug mode under (`followId`): one ask for
+ * every tab the window moves to. Turned off, the tab the window is left on
+ * stays under that ask until a press holds a tab anew.
+ */
+type Following =
+  | { readonly follow: true; readonly followId: string }
+  | { readonly follow: false; readonly followId: string | null };
+
+/** The window held on a tab. */
+export type InspectorWindowTabHold = HeldWindow & OnTab & Following;
+
+export type InspectorWindowHold = HeldWindow & (OnTab | OnNone) & Following;
 
 export function isInspectorWindowHold(value: unknown): value is InspectorWindowHold {
   if (typeof value !== 'object' || value === null) return false;
   const hold = value as Partial<InspectorWindowHold>;
   const onTab = Number.isInteger(hold.tabId) && typeof hold.token === 'string';
   const onNone = hold.tabId === null && hold.token === null;
+  const following = hold.follow === true && typeof hold.followId === 'string';
+  const notFollowing = hold.follow === false && (hold.followId === null || typeof hold.followId === 'string');
   return (
     Number.isInteger(hold.windowId) &&
     Number.isInteger(hold.windowTabId) &&
     (onTab || onNone) &&
-    typeof hold.follow === 'boolean' &&
+    (following || notFollowing) &&
     typeof hold.incognito === 'boolean'
   );
 }

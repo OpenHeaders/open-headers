@@ -43,6 +43,7 @@ const hold = (tabId: number, windowTabId = OWN_TAB) => ({
   tabId,
   token: 'held',
   follow: false,
+  followId: null,
   incognito: false,
 });
 
@@ -139,11 +140,11 @@ describe('the Inspect window’s page', () => {
     const moved = vi.fn();
     const stop = observeInspectedTabId(moved);
 
-    write({ ...hold(5), tabId: null, token: null, follow: true });
+    write({ ...hold(5), tabId: null, token: null, follow: true, followId: 'turn-on' });
     expect(inspectedTabId()).toBe(5);
     expect(moved).not.toHaveBeenCalled();
 
-    write({ ...hold(6), follow: true });
+    write({ ...hold(6), follow: true, followId: 'turn-on' });
     expect(inspectedTabId()).toBe(6);
     stop();
   });

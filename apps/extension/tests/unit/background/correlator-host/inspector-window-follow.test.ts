@@ -15,6 +15,7 @@ const HOLD: InspectorWindowHold = {
   tabId: 5,
   token: 'held',
   follow: true,
+  followId: 'turn-on',
   incognito: false,
 };
 
