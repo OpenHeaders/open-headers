@@ -1389,6 +1389,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.proxyCredentials': 'Proxy credentials',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Trust it, then try again.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Trusted now: try again.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Send again',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
     "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.",
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Trust it, then start it again.',

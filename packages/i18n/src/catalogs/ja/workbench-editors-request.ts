@@ -1402,6 +1402,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.proxyCredentials': 'プロキシ資格情報',
   'workbench.editors.request.arrivalTrust.trustThenTry': '信頼してから、もう一度お試しください。',
   'workbench.editors.request.arrivalTrust.trustedNow': '信頼されました。もう一度お試しください。',
+  'workbench.editors.request.arrivalTrust.sendAgain': '再送信',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
     'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行中です。開始時にこのデバイスで信頼されていなかったためです。',
   'workbench.editors.request.arrivalTrust.trustThenStart': '信頼してから、もう一度開始してください。',

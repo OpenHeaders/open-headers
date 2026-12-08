@@ -1540,6 +1540,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.proxyCredentials': 'Identifiants du proxy',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Faites-lui confiance, puis réessayez.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Approuvé maintenant : réessayez.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Renvoyer',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
     "Cette requête s'exécute sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil à son démarrage.",
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Faites-lui confiance, puis relancez-la.',

@@ -4,8 +4,10 @@
  * strip, a failed send's header row, a workflow step's response, and
  * the WebSocket, MQTT and gRPC panes. Each draws the tag off its own
  * snapshot and none for a send that went without nothing; a workflow
- * step's response says and offers nothing. A session and a streaming
- * call say it while still open too, off the frame that opened them.
+ * step's response says and offers nothing. A failed send's panel is
+ * handed the same facts and offers the trust where its request is
+ * known. A session and a streaming call say it while still open too,
+ * off the frame that opened them.
  */
 
 import '../../helpers/monaco-page';
@@ -34,7 +36,8 @@ import ResponsePanel from '@openheaders/ui/workbench/components/request-editor/r
 import type { LiveWsSession } from '@openheaders/ui/workbench/components/websocket-request-editor/useLiveWsSession';
 import WsSessionPane from '@openheaders/ui/workbench/components/websocket-request-editor/WsSessionPane';
 import { EditingScopeWorkspaceProvider } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ResponseLeafProvider } from '@openheaders/ui/workbench/hooks/ResponseLeafContext';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,6 +170,26 @@ describe('where a response says what its send went without', () => {
     cleanup();
     show(failedPanel(FAILED));
     expect(noTag()).toBe(true);
+  });
+
+  it("hands a failed send's panel what the send went without: it offers the trust where the request is known", async () => {
+    await storage.set(wsKeys(WS).arrivalTrust, { workspaceHeld: false, heldCollections: ['col00001'] });
+    const inEditor = (response: ExecutedRequestSnapshot): React.ReactElement => (
+      <ResponseLeafProvider workspaceId={WS} collectionUid="col00001">
+        {failedPanel(response)}
+      </ResponseLeafProvider>
+    );
+    show(inEditor({ ...FAILED, heldBack: HELD_BACK }));
+    expect((await screen.findByTestId('oh-arrival-trust-grant')).textContent).toBe('Trust this collection');
+    expect(screen.getByTestId('oh-response-error-held')).toBeTruthy();
+    cleanup();
+    show(inEditor({ ...FAILED, sentAsWritten: [HELD_REFERENCE] }));
+    expect(await screen.findByTestId('oh-arrival-trust-grant')).toBeTruthy();
+    cleanup();
+    show(inEditor(FAILED));
+    await act(async () => {});
+    expect(screen.queryByTestId('oh-arrival-trust-grant')).toBeNull();
+    expect(screen.queryByTestId('oh-response-error-held')).toBeNull();
   });
 
   it("leaves a failed send's header row while the next send is on its way", () => {

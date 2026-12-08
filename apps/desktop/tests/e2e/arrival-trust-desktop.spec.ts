@@ -22,11 +22,13 @@
  *       main process holds the collection again. The strip's own press
  *       then trusts it.
  *   D5  A held Send that fails draws no strip: its header row carries
- *       the tag.
+ *       the tag, and its panel says the hold's sentence and offers the
+ *       trust.
  *   D6  A held Send that names a proxy credential goes to its proxy
- *       without it: the proxy's 407 comes back in the transport's own
- *       words, and the tag's box names the vault entry not read.
- *       Trusted, the same Send authenticates.
+ *       without it: the proxy's 407 comes back as the transport's own
+ *       fact with the hold's sentence under it, and the tag's box names
+ *       the vault entry not read. The panel's own press trusts the
+ *       collection, and its "Send again" authenticates.
  *   D7  The workspace's trust is taken back on its Workspace Manager
  *       row: the row says "Not trusted" and its button goes, the main
  *       process holds the workspace, and the collection's sidebar row
@@ -39,7 +41,9 @@
  *
  * `OH_E2E_HOLD=1` shows the window instead and keeps it open after D1,
  * the box open and the collection still held, for a look;
- * `OH_E2E_HOLD=strip` keeps it open after D2, the strip's box open.
+ * `OH_E2E_HOLD=strip` keeps it open after D2, the strip's box open;
+ * `OH_E2E_HOLD=entries` keeps it open after D6 on a held Send that
+ * names a proxy credential and a client certificate, its box open.
  */
 
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -49,13 +53,22 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type ElectronApplication, expect, type Locator, type Page, test } from '@playwright/test';
 import { launchDesktopApp } from './fixtures/launch-app';
-import { mintLocalhostCert, type ProxyRig, type Rig, startConnectProxy, startHttpsEcho } from './request-settings-rigs';
+import {
+  mintClientCert,
+  mintLocalhostCert,
+  type ProxyRig,
+  type Rig,
+  startConnectProxy,
+  startHttpsEcho,
+} from './request-settings-rigs';
 
 const APP_ROOT = path.resolve(__dirname, '../..');
 // Port etiquette: off every prior suite's ports.
 const DAEMON_PORT = 24037;
 const HOLD = process.env.OH_E2E_HOLD === '1';
 const HOLD_AT_STRIP = process.env.OH_E2E_HOLD === 'strip';
+const HOLD_AT_ENTRIES = process.env.OH_E2E_HOLD === 'entries';
+const SHOWN = HOLD || HOLD_AT_STRIP || HOLD_AT_ENTRIES;
 
 const ORIGIN = `http://127.0.0.1:${DAEMON_PORT}`;
 const MCP_URL = `${ORIGIN}/mcp`;
@@ -82,6 +95,13 @@ const ONE_SENT_BEFORE = 'Sent before trust · 1 script not run';
 const TITLE_SENT_BEFORE = 'Sent before it was trusted';
 const PROXY_ENTRY = 'proxy-auth';
 const PROXY_PAIR = 'jdoe:rig-pass';
+const CERTIFICATE_ENTRY = 'gateway-mtls';
+const HOLD_SENTENCE =
+  "This request ran without its scripts and without this device's secrets: it was not trusted on this device.";
+
+type VaultEntry =
+  | { uid: string; kind: 'string'; name: string; value: string }
+  | { uid: string; kind: 'client-certificate'; name: string; cert: string; key: string };
 
 interface OhWindow {
   oh: {
@@ -129,6 +149,57 @@ async function seedRequest(request: Record<string, unknown>): Promise<string> {
   const uid = payload.request?.uid ?? '';
   expect(uid).toBeTruthy();
   return uid;
+}
+
+/**
+ * Vault entries arrive through the real `importWorkspace` channel (a
+ * plaintext-vault export, the request-settings spec's seed). It makes
+ * no request collection, so it holds nothing more.
+ */
+async function importVaultEntries(exportId: string, secrets: VaultEntry[]): Promise<void> {
+  const seeded = await invoke<{ success: boolean; error?: string }>({
+    type: 'importWorkspace',
+    incoming: {
+      schemaVersion: 5,
+      kind: 'workspace-export',
+      exportFormatVersion: 1,
+      exportId,
+      exportedAt: '2026-12-07T00:00:00.000Z',
+      source: { app: 'desktop', appVersion: '0.0.0', platform: 'electron', workspaceLabel: 'Arrival Trust Rig' },
+      scope: 'workspace',
+      workspace: { uid: '01905000-0000-7000-8000-00000000a706', name: 'Arrival Trust Rig' },
+      entities: {
+        collections: [],
+        folders: [],
+        rules: [],
+        requests: [],
+        templates: [],
+        environments: [],
+        workspaceVars: { schemaVersion: 5, variables: [] },
+        liveWorkflows: [],
+        liveVariables: [],
+        specs: [],
+        vault: { schemaVersion: 5, secrets },
+      },
+      meta: {
+        redactions: { vault: 'plaintext', liveCache: 'omitted', oauthTokens: 'omitted', totpCooldowns: 'omitted' },
+        counts: {
+          rules: 0,
+          requests: 0,
+          environments: 0,
+          liveWorkflows: 0,
+          liveVariables: 0,
+          templates: 0,
+          secrets: secrets.length,
+          specs: 0,
+        },
+      },
+    },
+    strategies: {},
+    target: { mode: 'current' },
+    sourceHash: `sha256:arrival-trust-vault-${exportId}`,
+  });
+  expect(seeded.success, seeded.error).toBe(true);
 }
 
 /** Activate the API Requests tool window and expand the REQUESTS section. */
@@ -193,6 +264,16 @@ function modeChip(): Locator {
 
 function stripTag(): Locator {
   return workbench.getByTestId('oh-response-held-back').filter({ visible: true });
+}
+
+/** What a failed held send's panel says under its fact. */
+function panelHoldLine(): Locator {
+  return workbench.getByTestId('oh-response-error-held').filter({ visible: true });
+}
+
+/** The trust's press on a failed held send's panel; read with no box open, where it is the one press drawn. */
+function panelPress(): Locator {
+  return workbench.getByTestId('oh-arrival-trust-grant').filter({ visible: true });
 }
 
 /** The title of the strip tag's open box. */
@@ -267,7 +348,7 @@ test.beforeAll(async () => {
       secrets: {},
     }),
   );
-  electronApp = await launchDesktopApp(APP_ROOT, userData, {}, HOLD || HOLD_AT_STRIP ? [] : ['--hidden']);
+  electronApp = await launchDesktopApp(APP_ROOT, userData, {}, SHOWN ? [] : ['--hidden']);
   workbench = await electronApp.firstWindow();
 
   // Engine-ready gate: the pre-engine rpc queue answers once the spine
@@ -390,11 +471,7 @@ test('D2 — a Send while the collection is held goes without its script, and it
   await expect(stripTag()).toHaveClass(/ant-tag-warning/);
   const box = await openStripBox();
   await expect(stripBoxTitle()).toHaveText('Not trusted on this device');
-  await expect(
-    workbench.getByText(
-      "This request ran without its scripts and without this device's secrets: it was not trusted on this device.",
-    ),
-  ).toBeVisible();
+  await expect(workbench.getByText(HOLD_SENTENCE)).toBeVisible();
   await expect(box.getByTestId('oh-left-out-script')).toHaveCount(1);
   await expect(box.getByTestId('oh-left-out-script')).toContainText('Not run');
   await expect(box.getByTestId('oh-left-out-script')).toContainText('Before request · Request');
@@ -489,6 +566,9 @@ test('D5 — a held Send that fails draws no strip: its header row carries the t
   await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
   await expect(stripTag()).toHaveText(ONE_NOT_RUN, { timeout: 15_000 });
   await expect(workbench.getByTestId('oh-response-status').filter({ visible: true })).toHaveCount(0);
+  // The panel says the hold's sentence under the fact, and offers the same trust as the tag's box.
+  await expect(panelHoldLine()).toHaveText(HOLD_SENTENCE);
+  await expect(panelPress()).toHaveText('Trust this collection');
   const box = await openStripBox();
   await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
   await closeStripBox();
@@ -501,57 +581,9 @@ test('D6 — a held Send that names a proxy credential goes to its proxy without
   httpsEcho = echo;
   authProxy = proxy;
 
-  // The entry arrives through the real `importWorkspace` channel (a
-  // plaintext-vault export, the request-settings spec's seed). It makes
-  // no request collection, so it holds nothing more.
   const held = { workspaceHeld: false, heldCollections: [heldCollectionUid] };
   expect(await keptRecord()).toEqual(held);
-  const seeded = await invoke<{ success: boolean; error?: string }>({
-    type: 'importWorkspace',
-    incoming: {
-      schemaVersion: 5,
-      kind: 'workspace-export',
-      exportFormatVersion: 1,
-      exportId: 'e2e0at06',
-      exportedAt: '2026-12-07T00:00:00.000Z',
-      source: { app: 'desktop', appVersion: '0.0.0', platform: 'electron', workspaceLabel: 'Arrival Trust Rig' },
-      scope: 'workspace',
-      workspace: { uid: '01905000-0000-7000-8000-00000000a706', name: 'Arrival Trust Rig' },
-      entities: {
-        collections: [],
-        folders: [],
-        rules: [],
-        requests: [],
-        templates: [],
-        environments: [],
-        workspaceVars: { schemaVersion: 5, variables: [] },
-        liveWorkflows: [],
-        liveVariables: [],
-        specs: [],
-        vault: {
-          schemaVersion: 5,
-          secrets: [{ uid: 'vlt0at06', kind: 'string', name: PROXY_ENTRY, value: PROXY_PAIR }],
-        },
-      },
-      meta: {
-        redactions: { vault: 'plaintext', liveCache: 'omitted', oauthTokens: 'omitted', totpCooldowns: 'omitted' },
-        counts: {
-          rules: 0,
-          requests: 0,
-          environments: 0,
-          liveWorkflows: 0,
-          liveVariables: 0,
-          templates: 0,
-          secrets: 1,
-          specs: 0,
-        },
-      },
-    },
-    strategies: {},
-    target: { mode: 'current' },
-    sourceHash: 'sha256:arrival-trust-vault',
-  });
-  expect(seeded.success, seeded.error).toBe(true);
+  await importVaultEntries('e2e0at06', [{ uid: 'vlt0at06', kind: 'string', name: PROXY_ENTRY, value: PROXY_PAIR }]);
   expect(await keptRecord()).toEqual(held);
 
   const proxiedUid = await seedRequest({
@@ -570,12 +602,15 @@ test('D6 — a held Send that names a proxy credential goes to its proxy without
   await openRequest(proxiedUid);
   await expect(grantChip()).toHaveCount(1);
 
-  // Held: the proxy is asked with no credential, and its 407 comes back in the transport's own words.
+  // Held: the proxy is asked with no credential, and its 407 comes back as the transport's own fact, the
+  // hold's sentence under it where the transport's advice would stand.
   await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
   await expect(workbench.getByTestId('oh-response-error').filter({ visible: true })).toContainText(
     'requires authentication (407)',
     { timeout: 15_000 },
   );
+  await expect(panelHoldLine()).toHaveText(HOLD_SENTENCE);
+  await expect(workbench.getByTestId('oh-response-error-advice').filter({ visible: true })).toHaveCount(0);
   expect(proxy.tunnels).toEqual([]);
   await expect(stripTag()).toHaveText('Not trusted');
   const box = await openStripBox();
@@ -587,16 +622,68 @@ test('D6 — a held Send that names a proxy credential goes to its proxy without
   await expect(box.getByTestId('oh-left-out-certificate')).toHaveCount(0);
   await expect(box.getByTestId('oh-left-out-script')).toHaveCount(0);
 
-  // Trusted by the box's own press, the same Send carries the credential through the proxy.
-  await box.getByTestId('oh-arrival-trust-grant').click();
-  await expect(box.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: try again.');
   await closeStripBox();
-  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+
+  // Trusted by the panel's own press, its "Send again" carries the credential through the proxy.
+  await panelPress().click();
+  const trusted = workbench.getByTestId('oh-response-error-trusted').filter({ visible: true });
+  await expect(trusted).toHaveText('Trusted now: try again.');
+  await expect(trusted.locator('.anticon-check-circle')).toHaveCount(1);
+  await expect(panelPress()).toHaveCount(0);
+  await expect(stripTag()).toHaveText('Sent before trust');
+  expect(await keptRecord()).toEqual({ workspaceHeld: false, heldCollections: [] });
+  await workbench.getByTestId('oh-response-error-send-again').filter({ visible: true }).click();
   await expect(workbench.getByTestId('oh-response-status').filter({ visible: true })).toContainText('200', {
     timeout: 15_000,
   });
   expect(proxy.tunnels).toEqual([`localhost:${echo.port}`]);
   await expect(stripTag()).toHaveCount(0);
+});
+
+test('hold the window open on a held send that names a proxy credential and a client certificate, its strip’s box open', async () => {
+  test.skip(
+    !HOLD_AT_ENTRIES,
+    'set OH_E2E_HOLD=entries to show the window and keep it open on a held send’s two entries not read',
+  );
+  test.setTimeout(0);
+  if (httpsEcho === undefined || authProxy === undefined) throw new Error('D6 left no echo or no proxy');
+  const client = await mintClientCert(scratchDir);
+  await importVaultEntries('e2e0at07', [
+    {
+      uid: 'vlt0at07',
+      kind: 'client-certificate',
+      name: CERTIFICATE_ENTRY,
+      cert: client.cert.toString(),
+      key: client.key.toString(),
+    },
+  ]);
+  const bothUid = await seedRequest({
+    name: 'arrival trust: two entries',
+    method: 'GET',
+    url: `https://localhost:${httpsEcho.port}/`,
+    headers: [],
+    params: [],
+    auth: { type: 'none' },
+    body: { type: 'none' },
+    sslVerification: false,
+    proxyMode: 'url',
+    proxyUrl: `http://127.0.0.1:${authProxy.port}`,
+    proxyCredentialRef: PROXY_ENTRY,
+    clientCertificateRef: CERTIFICATE_ENTRY,
+  });
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: heldCollectionUid }),
+  ).toEqual({ success: true });
+  await openRequest(bothUid);
+  await expect(grantChip()).toHaveCount(1);
+
+  await workbench.getByRole('button', { name: /Send$/ }).filter({ visible: true }).click();
+  await expect(stripTag()).toHaveText('Not trusted', { timeout: 15_000 });
+  const box = await openStripBox();
+  await expect(box.getByTestId('oh-left-out-proxy-credential')).toHaveCount(1);
+  await expect(box.getByTestId('oh-left-out-certificate')).toHaveCount(1);
+  console.log('[arrival-trust-desktop] holding the window open at the two entries — stop the runner to close it');
+  await new Promise(() => {});
 });
 
 test('D7 — the workspace’s trust taken back on its Workspace Manager row: the row says "Not trusted" and its button goes, the main process holds the workspace, and the collection’s sidebar row says so', async () => {

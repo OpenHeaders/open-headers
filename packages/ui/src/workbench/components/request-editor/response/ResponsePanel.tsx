@@ -320,6 +320,8 @@ const ResponsePanel: React.FC<ResponsePanelProps> = ({
               error={response.error ?? ''}
               advice={response.errorAdvice}
               hint={response.errorHint}
+              heldBack={response.heldBack}
+              sentAsWritten={response.sentAsWritten}
               layout={layout}
               onResend={onResend}
             />

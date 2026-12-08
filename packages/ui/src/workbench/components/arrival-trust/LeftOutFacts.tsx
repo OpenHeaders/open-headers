@@ -12,7 +12,6 @@
  * session reads its trust once, where it connects.
  */
 
-import { CheckCircleFilled } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -24,6 +23,7 @@ import ArrivalTrustPress from './ArrivalTrustPress';
 import DeveloperModeLine from './DeveloperModeLine';
 import type { LeftOut } from './left-out';
 import type { TrustTarget } from './trust-target';
+import TrustedNowLine from './TrustedNowLine';
 
 const { Text } = Typography;
 
@@ -60,26 +60,12 @@ const EntryRow: React.FC<{ testId: string; notRead: string; setting: string; ent
 );
 
 const LeftOutFoot: React.FC<{ standing: LeafStanding; stillOpen: boolean }> = ({ standing, stillOpen }) => {
-  const { token } = theme.useToken();
   const t = useT();
   const { leaf, target } = standing;
   const control = useScriptExecutionMode(leaf.workspaceId);
 
   if (target === undefined) return null;
-  if (target === null) {
-    return (
-      <div data-testid="oh-left-out-trusted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <CheckCircleFilled aria-hidden style={{ color: token.colorSuccess, fontSize: 14 }} />
-        <Text style={{ fontSize: 12, lineHeight: 1.4 }}>
-          {t(
-            stillOpen
-              ? 'workbench.editors.request.arrivalTrust.trustedNowStart'
-              : 'workbench.editors.request.arrivalTrust.trustedNow',
-          )}
-        </Text>
-      </div>
-    );
-  }
+  if (target === null) return <TrustedNowLine testId="oh-left-out-trusted" stillOpen={stillOpen} />;
   return (
     <>
       {control.available && control.mode === 'developer' && <DeveloperModeLine />}

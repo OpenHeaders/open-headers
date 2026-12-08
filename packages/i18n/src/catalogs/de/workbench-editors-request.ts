@@ -1529,6 +1529,7 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.arrivalTrust.proxyCredentials': 'Proxy-Anmeldedaten',
   'workbench.editors.request.arrivalTrust.trustThenTry': 'Erst vertrauen, dann erneut versuchen.',
   'workbench.editors.request.arrivalTrust.trustedNow': 'Jetzt vertraut: Versuch es erneut.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Erneut senden',
   'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
     'Diese Anfrage läuft ohne ihre Scripts und ohne die Geheimnisse dieses Geräts: Ihr wurde beim Start auf diesem Gerät nicht vertraut.',
   'workbench.editors.request.arrivalTrust.trustThenStart': 'Erst vertrauen, dann neu starten.',
