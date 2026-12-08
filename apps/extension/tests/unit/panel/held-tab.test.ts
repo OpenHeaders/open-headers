@@ -43,6 +43,7 @@ const hold = (tabId: number, windowTabId = OWN_TAB) => ({
   tabId,
   token: 'held',
   follow: false,
+  incognito: false,
 });
 
 /** The background writes its record: the session area tells every page. */
@@ -128,6 +129,23 @@ describe('the Inspect window’s page', () => {
 
     write(undefined);
     expect(inspectedTabId()).toBe(5);
+  });
+
+  it('stays where it is while the hold names no tab, and moves again when it names one', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    startHeldTab();
+    await settled();
+    const moved = vi.fn();
+    const stop = observeInspectedTabId(moved);
+
+    write({ ...hold(5), tabId: null, token: null, follow: true });
+    expect(inspectedTabId()).toBe(5);
+    expect(moved).not.toHaveBeenCalled();
+
+    write({ ...hold(6), follow: true });
+    expect(inspectedTabId()).toBe(6);
+    stop();
   });
 });
 

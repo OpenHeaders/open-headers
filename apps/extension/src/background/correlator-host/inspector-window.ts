@@ -25,7 +25,10 @@
  * Following the tab in front is the window's own choice, kept with the
  * hold: off in every new window, taken only from the tab that shows the
  * window, and gone with it. It is no setting — nothing synced and nothing
- * remote turns it on.
+ * remote turns it on. While it is on, the hold moves to a tab that stays in
+ * front (`inspector-window-follow` names it) as a press moves it, without
+ * bringing the window forward; and the window outlives its tab — it holds
+ * none until one comes in front.
  *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
@@ -37,13 +40,18 @@ import { INSPECTED_TAB_PARAM } from '@/host/inspected-tab-id';
 import {
   INSPECTOR_WINDOW_HOLD_KEY,
   type InspectorWindowHold,
+  type InspectorWindowTabHold,
   isInspectorWindowHold,
 } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
+import { tabToFollow } from './inspector-window-follow';
+import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
 const WINDOW_SIZE = { width: 1100, height: 700 } as const;
+/** How long a tab stays in front before a following window moves to it. */
+const FOLLOW_SETTLE_MS = 300;
 
 export type InspectorWindowOpenResult =
   | { readonly ok: true }
@@ -65,22 +73,35 @@ export interface InspectorWindow {
    * asks is the one that shows the held window; says whether it was taken.
    */
   setFollow(askingTabId: number | undefined, follow: boolean): Promise<boolean>;
+  /** The tab in front as `tab-in-front` reports it now (`null` = none). */
+  noteTabInFront(front: TabInFront | null): void;
+}
+
+function panelUrl(): string {
+  return getBrowserAPI().runtime.getURL(PANEL_PAGE);
 }
 
 /** The panel's address for a tab, as the window loads it. */
 function panelUrlFor(tabId: number): string {
-  return `${getBrowserAPI().runtime.getURL(PANEL_PAGE)}?${INSPECTED_TAB_PARAM}=${tabId}`;
+  return `${panelUrl()}?${INSPECTED_TAB_PARAM}=${tabId}`;
 }
 
-/** Whether a window's tab still shows the panel for the tab it is held on. */
-function showsPanelFor(url: string | undefined, tabId: number): boolean {
-  return url !== undefined && url.split('#')[0] === panelUrlFor(tabId);
+/**
+ * Whether a window's tab still shows the panel: for the tab it is held on,
+ * or, holding none, for whichever tab its page was left on.
+ */
+function showsPanelFor(url: string | undefined, tabId: number | null): boolean {
+  if (url === undefined) return false;
+  return tabId === null ? url.split(/[?#]/)[0] === panelUrl() : url.split('#')[0] === panelUrlFor(tabId);
 }
 
 export function startInspectorWindow(options: InspectorWindowOptions): InspectorWindow {
   const { bus, onSessions, onSessionStart } = options;
   const api = getBrowserAPI();
   let hold: InspectorWindowHold | null = null;
+  let front: TabInFront | null = null;
+  /** The move that waits for its tab to stay in front. */
+  let settling: { readonly tabId: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 
   const tabAt = async (tabId: number): Promise<chrome.tabs.Tab | null> => {
     try {
@@ -97,27 +118,58 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     void write.catch(() => {});
   };
 
+  /** The wait before a following window's move: started, kept or dropped as the rule says now. */
+  const settle = (): void => {
+    const tabId = hold ? tabToFollow(front, hold) : null;
+    if (settling?.tabId === tabId) return;
+    if (settling) clearTimeout(settling.timer);
+    settling =
+      tabId === null
+        ? null
+        : {
+            tabId,
+            timer: setTimeout(() => {
+              settling = null;
+              void move(tabId);
+            }, FOLLOW_SETTLE_MS),
+          };
+  };
+
   /** Replace the hold; the sessions of the tabs it leaves and takes follow. */
   const setHold = (next: InspectorWindowHold | null): void => {
     const previous = hold;
     hold = next;
     keep(next);
-    if (previous && previous.tabId !== next?.tabId) onSessions(previous.tabId, []);
-    if (next) onSessions(next.tabId, [next.token]);
+    if (previous && previous.tabId !== null && previous.tabId !== next?.tabId) onSessions(previous.tabId, []);
+    if (next && next.tabId !== null) onSessions(next.tabId, [next.token]);
+    settle();
   };
 
-  const begin = (next: InspectorWindowHold): void => {
+  const begin = (next: InspectorWindowTabHold): void => {
     setHold(next);
     onSessionStart(next.tabId, next.token, Date.now());
   };
 
-  /** A woken background: the kept hold stands only if both its tabs do. */
+  /** The tab stayed in front: the hold moves to it, as a press moves it. */
+  const move = async (tabId: number): Promise<void> => {
+    if (!(await tabAt(tabId))) return;
+    // The hold and the tab in front may have changed while the browser answered.
+    if (hold && tabToFollow(front, hold) === tabId) begin({ ...hold, tabId, token: crypto.randomUUID() });
+  };
+
+  /** A woken background: the kept hold stands only if its window does, and its tab. */
   const ready = (async () => {
     try {
       const stored: unknown = (await api.storage?.session?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
       if (!isInspectorWindowHold(stored)) return;
-      const [windowTab, tab] = await Promise.all([tabAt(stored.windowTabId), tabAt(stored.tabId)]);
-      if (showsPanelFor(windowTab?.url, stored.tabId) && tab) setHold(stored);
+      const [windowTab, tab] = await Promise.all([
+        tabAt(stored.windowTabId),
+        stored.tabId === null ? null : tabAt(stored.tabId),
+      ]);
+      if (!showsPanelFor(windowTab?.url, stored.tabId)) keep(null);
+      else if (stored.tabId === null || tab) setHold(stored);
+      // A following window outlives a tab that closed while the background slept too.
+      else if (stored.follow) setHold({ ...stored, tabId: null, token: null });
       else keep(null);
     } catch {
       // Storage unavailable — a hold lives for this run of the background.
@@ -131,6 +183,10 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       return;
     }
     if (event.tabId !== hold.tabId) return;
+    if (hold.follow) {
+      setHold({ ...hold, tabId: null, token: null });
+      return;
+    }
     const { windowTabId } = hold;
     setHold(null);
     void api.tabs.remove(windowTabId).catch(() => {});
@@ -155,11 +211,12 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       await ready;
       const tab = await tabAt(tabId);
       if (!tab?.url || !isTrackableUrl(tab.url)) return { ok: false, reason: 'not-inspectable' };
+      const { incognito } = tab;
 
       if (hold && (await tabAt(hold.windowTabId))) {
         const { windowId } = hold;
         // The window's page reads the record and points itself at the tab.
-        if (hold.tabId !== tabId) begin({ ...hold, tabId, token: crypto.randomUUID() });
+        if (hold.tabId !== tabId) begin({ ...hold, tabId, token: crypto.randomUUID(), incognito });
         await focus(windowId);
         return { ok: true };
       }
@@ -167,7 +224,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         const created = await api.windows.create({ url: panelUrlFor(tabId), type: 'popup', ...WINDOW_SIZE });
         const windowTabId = created?.tabs?.[0]?.id;
         if (created?.id === undefined || windowTabId === undefined) return { ok: false, reason: 'failed' };
-        begin({ windowId: created.id, windowTabId, tabId, token: crypto.randomUUID(), follow: false });
+        begin({ windowId: created.id, windowTabId, tabId, token: crypto.randomUUID(), follow: false, incognito });
         return { ok: true };
       } catch {
         return { ok: false, reason: 'failed' };
@@ -181,8 +238,14 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         // The same hold of the same tab: no session of it changes.
         hold = { ...hold, follow };
         keep(hold);
+        settle();
       }
       return true;
+    },
+
+    noteTabInFront(next) {
+      front = next;
+      settle();
     },
   };
 }

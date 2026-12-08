@@ -4,7 +4,9 @@
  * window whose hold a press elsewhere moves to another tab — its page is
  * not loaded again — a hold that is a session of its tab and ends with
  * either tab. Following the tab in front is the window's own choice, kept
- * with the hold and taken only from the tab that shows the window.
+ * with the hold and taken only from the tab that shows the window; while it
+ * is on the hold moves to a tab that stays in front, and the window outlives
+ * its tab, holding none until one comes in front.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -12,16 +14,19 @@ import { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type InspectorWindow, startInspectorWindow } from '@/background/correlator-host/inspector-window';
+import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 
 const KEY = 'oh.inspectorWindow';
 const PANEL = 'chrome-extension://test-id/panel.html?ohInspectTabId=';
 const PAGE = 'https://app.openheaders.io/dashboard';
+/** How long a tab stays in front before a following window moves to it. */
+const SETTLE_MS = 300;
 
 type UpdatedListener = (tabId: number, changeInfo: { url?: string }) => void;
 
 interface Browser {
   /** The tabs that are really there, by id. */
-  tabs: Map<number, { id: number; url: string }>;
+  tabs: Map<number, { id: number; url: string; incognito: boolean }>;
   stored: Record<string, unknown>;
   nextWindow: number;
   updated: Set<UpdatedListener>;
@@ -39,9 +44,11 @@ let onSessionStart: ReturnType<typeof vi.fn<(tabId: number, token: string, opene
 function installBrowser(): void {
   browser = {
     tabs: new Map([
-      [5, { id: 5, url: PAGE }],
-      [6, { id: 6, url: 'https://docs.openheaders.io/' }],
-      [9, { id: 9, url: 'chrome://extensions/' }],
+      [5, { id: 5, url: PAGE, incognito: false }],
+      [6, { id: 6, url: 'https://docs.openheaders.io/', incognito: false }],
+      [7, { id: 7, url: 'https://private.openheaders.io/', incognito: true }],
+      [8, { id: 8, url: 'https://api.openheaders.io/', incognito: false }],
+      [9, { id: 9, url: 'chrome://extensions/', incognito: false }],
     ]),
     stored: {},
     nextWindow: 100,
@@ -49,7 +56,7 @@ function installBrowser(): void {
     create: vi.fn(async ({ url }: { url: string }) => {
       const windowId = browser.nextWindow++;
       const tabId = windowId + 1000;
-      browser.tabs.set(tabId, { id: tabId, url });
+      browser.tabs.set(tabId, { id: tabId, url, incognito: false });
       return { id: windowId, tabs: [{ id: tabId }] };
     }),
     update: vi.fn(async (tabId: number, { url }: { url: string }) => {
@@ -103,7 +110,33 @@ function start(): InspectorWindow {
 
 const heldToken = (): string => (browser.stored[KEY] as { token: string }).token;
 const heldFollow = (): boolean | undefined => (browser.stored[KEY] as { follow?: boolean } | undefined)?.follow;
+const heldTab = (): number | null | undefined => (browser.stored[KEY] as { tabId: number | null } | undefined)?.tabId;
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A hold as the background kept it: the window on tab 5. */
+const kept = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  windowId: 100,
+  windowTabId: 1100,
+  tabId: 5,
+  token: 'kept',
+  follow: false,
+  incognito: false,
+  ...over,
+});
+
+/** A tab the browser names as the one in front, in a browser window that is not the Inspect window. */
+const inFront = (tabId: number, over: Partial<TabInFront> = {}): TabInFront => {
+  const tab = browser.tabs.get(tabId);
+  return { tabId, url: tab?.url ?? '', windowId: 1, incognito: tab?.incognito ?? false, ...over };
+};
+
+/** The Inspect window open on tab 5, with following on. */
+async function following(): Promise<InspectorWindow> {
+  const window = start();
+  await window.open(5);
+  await window.setFollow(1100, true);
+  return window;
+}
 
 beforeEach(() => {
   bus = new TabLifecycleBus();
@@ -127,7 +160,7 @@ describe('opening the window', () => {
     const token = heldToken();
     expect(onSessions).toHaveBeenCalledWith(5, [token]);
     expect(onSessionStart).toHaveBeenCalledWith(5, token, expect.any(Number));
-    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token, follow: false });
+    expect(browser.stored[KEY]).toEqual(kept({ token }));
   });
 
   it('refuses a page the browser may not enter, and opens nothing', async () => {
@@ -191,13 +224,7 @@ describe('one window', () => {
     expect(onSessions).toHaveBeenCalledWith(5, []);
     expect(onSessions).toHaveBeenLastCalledWith(6, [second]);
     expect(onSessionStart).toHaveBeenLastCalledWith(6, second, expect.any(Number));
-    expect(browser.stored[KEY]).toEqual({
-      windowId: 100,
-      windowTabId: 1100,
-      tabId: 6,
-      token: second,
-      follow: false,
-    });
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: 6, token: second }));
   });
 
   it('a press on another tab does not load the window’s page again: the record is what its page reads', async () => {
@@ -322,7 +349,7 @@ describe('following the tab in front', () => {
     const sessions = onSessions.mock.calls.length;
 
     expect(await window.setFollow(1100, true)).toBe(true);
-    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token, follow: true });
+    expect(browser.stored[KEY]).toEqual(kept({ token, follow: true }));
     // The choice is no new session of the tab, and no new watch.
     expect(onSessions).toHaveBeenCalledTimes(sessions);
     expect(onSessionStart).toHaveBeenCalledTimes(1);
@@ -383,19 +410,302 @@ describe('following the tab in front', () => {
   });
 });
 
+describe('moving with the tab in front', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('moves the hold to a tab that stays in front: the tab it leaves is let go, the other held anew', async () => {
+    const window = await following();
+    const first = heldToken();
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 1);
+    expect(heldTab()).toBe(5);
+
+    await vi.advanceTimersByTimeAsync(1);
+    const second = heldToken();
+    expect(second).not.toBe(first);
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: 6, token: second, follow: true }));
+    expect(onSessions).toHaveBeenCalledWith(5, []);
+    expect(onSessions).toHaveBeenLastCalledWith(6, [second]);
+    expect(onSessionStart).toHaveBeenLastCalledWith(6, second, expect.any(Number));
+  });
+
+  it('moves as it stands: no second window, its page not loaded again, the window not brought forward', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(6);
+    expect(browser.create).toHaveBeenCalledTimes(1);
+    expect(browser.update).not.toHaveBeenCalled();
+    expect(browser.focus).not.toHaveBeenCalled();
+  });
+
+  it('does not move while following is off', async () => {
+    const window = start();
+    await window.open(5);
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(5);
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('turned on, takes the tab that is already in front', async () => {
+    const window = start();
+    await window.open(5);
+    window.noteTabInFront(inFront(6));
+
+    await window.setFollow(1100, true);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(6);
+  });
+
+  it('turned off while a move waits, stays on its tab', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 100);
+
+    await window.setFollow(1100, false);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(5);
+  });
+
+  it('takes only the tab that stays in front when tabs are switched fast', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 100);
+    window.noteTabInFront(inFront(8));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 100);
+    expect(heldTab()).toBe(5);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(heldTab()).toBe(8);
+    expect(onSessionStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not start the wait over when the tab in front is named again', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 100);
+    window.noteTabInFront(inFront(6, { url: 'https://docs.openheaders.io/next' }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(heldTab()).toBe(6);
+  });
+
+  it.each([
+    ['a page the browser will not let it enter', (): TabInFront | null => inFront(9)],
+    ['the window itself', (): TabInFront | null => inFront(1100, { windowId: 100 })],
+    ['a tab across the private line', (): TabInFront | null => inFront(7)],
+    ['no tab at all', (): TabInFront | null => null],
+  ])('stays on its tab when %s comes in front', async (_name, front) => {
+    const window = await following();
+
+    window.noteTabInFront(front());
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(5);
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a move that waits when a page it cannot show comes in front', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS - 100);
+    window.noteTabInFront(inFront(9));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(5);
+  });
+
+  it('does not take a tab that closed while the move waited', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(6));
+    browser.tabs.delete(6);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(5);
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press on a private tab takes its side of the line: the window then follows private tabs only', async () => {
+    const window = await following();
+
+    await window.open(7);
+    expect(browser.stored[KEY]).toMatchObject({ tabId: 7, follow: true, incognito: true });
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBe(7);
+  });
+});
+
+describe('the tab closing while the window follows', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('lets the tab go and keeps the window open, holding none', async () => {
+    await following();
+
+    closeTab(5);
+    expect(onSessions).toHaveBeenLastCalledWith(5, []);
+    expect(browser.remove).not.toHaveBeenCalled();
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null, follow: true }));
+  });
+
+  it('takes the tab in front once one stays there', async () => {
+    const window = await following();
+    closeTab(5);
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    const token = heldToken();
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: 6, token, follow: true }));
+    expect(onSessions).toHaveBeenLastCalledWith(6, [token]);
+    expect(onSessionStart).toHaveBeenLastCalledWith(6, token, expect.any(Number));
+  });
+
+  it('waits on while a page it cannot show is in front', async () => {
+    const window = await following();
+    closeTab(5);
+
+    window.noteTabInFront(inFront(9));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBeNull();
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not go back to the tab that closed, though the browser named it last', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(5));
+
+    closeTab(5);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(heldTab()).toBeNull();
+    expect(onSessionStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('holding none, a press on a tab points it there', async () => {
+    const window = await following();
+    closeTab(5);
+
+    expect(await window.open(6)).toEqual({ ok: true });
+    expect(heldTab()).toBe(6);
+    expect(browser.create).toHaveBeenCalledTimes(1);
+    expect(browser.focus).toHaveBeenCalledWith(100, { focused: true });
+  });
+
+  it('holding none, it stands while its page shows the panel and ends when the page leaves it', async () => {
+    await following();
+    closeTab(5);
+
+    for (const fn of [...browser.updated]) fn(1100, { url: `${PANEL}5#docs` });
+    expect(heldTab()).toBeNull();
+
+    for (const fn of [...browser.updated]) fn(1100, { url: 'chrome-extension://test-id/workbench.html' });
+    expect(browser.stored[KEY]).toBeUndefined();
+  });
+
+  it('holding none, it stays open when following is turned off', async () => {
+    const window = await following();
+    closeTab(5);
+
+    expect(await window.setFollow(1100, false)).toBe(true);
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null }));
+    expect(browser.remove).not.toHaveBeenCalled();
+  });
+
+  it('holding none, the window closing ends the hold', async () => {
+    await following();
+    closeTab(5);
+    const calls = onSessions.mock.calls.length;
+
+    closeTab(1100);
+    expect(browser.stored[KEY]).toBeUndefined();
+    expect(onSessions).toHaveBeenCalledTimes(calls);
+  });
+
+  it('closes with its tab again once following is turned off', async () => {
+    const window = await following();
+    await window.setFollow(1100, false);
+
+    closeTab(5);
+    expect(browser.remove).toHaveBeenCalledWith(1100);
+    expect(browser.stored[KEY]).toBeUndefined();
+  });
+});
+
+describe('a following window when the background wakes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('still holds none, and takes the tab in front once one stays there', async () => {
+    browser.tabs.delete(5);
+    browser.stored[KEY] = kept({ tabId: null, token: null, follow: true });
+
+    const window = start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onSessions).not.toHaveBeenCalled();
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null, follow: true }));
+
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(6);
+  });
+
+  it('holds none when its tab closed while the background slept', async () => {
+    browser.tabs.delete(5);
+    browser.stored[KEY] = kept({ follow: true });
+
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onSessions).not.toHaveBeenCalled();
+    expect(browser.remove).not.toHaveBeenCalled();
+    expect(browser.stored[KEY]).toEqual(kept({ tabId: null, token: null, follow: true }));
+  });
+
+  it('takes the tab in front the browser named before the kept hold was read back', async () => {
+    browser.stored[KEY] = kept({ follow: true });
+
+    const window = start();
+    window.noteTabInFront(inFront(6));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(6);
+  });
+});
+
 describe('a background that wakes', () => {
   it('finds the choice it kept, and takes the window’s ask even before it has read the hold back', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: true };
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+    browser.stored[KEY] = kept({ follow: true });
 
     const window = start();
     expect(await window.setFollow(1100, false)).toBe(true);
-    expect(browser.stored[KEY]).toEqual({ windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false });
+    expect(browser.stored[KEY]).toEqual(kept());
   });
 
   it('keeps the choice it found through a press on another tab', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: true };
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+    browser.stored[KEY] = kept({ follow: true });
 
     const window = start();
     await window.open(6);
@@ -403,8 +713,8 @@ describe('a background that wakes', () => {
   });
 
   it('finds the hold it kept: the tab is a session again, with no new watch', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+    browser.stored[KEY] = kept();
 
     const window = start();
     await settled();
@@ -416,7 +726,7 @@ describe('a background that wakes', () => {
   });
 
   it('drops a kept hold whose window is gone', async () => {
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
+    browser.stored[KEY] = kept();
 
     start();
     await settled();
@@ -425,8 +735,8 @@ describe('a background that wakes', () => {
   });
 
   it('drops a kept hold whose window shows something else', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}6` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 5, token: 'kept', follow: false };
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}6`, incognito: false });
+    browser.stored[KEY] = kept();
 
     start();
     await settled();
@@ -435,8 +745,8 @@ describe('a background that wakes', () => {
   });
 
   it('drops a kept hold whose tab is gone', async () => {
-    browser.tabs.set(1100, { id: 1100, url: `${PANEL}77` });
-    browser.stored[KEY] = { windowId: 100, windowTabId: 1100, tabId: 77, token: 'kept', follow: false };
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}77`, incognito: false });
+    browser.stored[KEY] = kept({ tabId: 77 });
 
     start();
     await settled();

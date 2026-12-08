@@ -7,6 +7,8 @@
  * record names without loading again. Only the page whose own tab is the
  * record's window moves: a panel address typed by hand, and a panel inside
  * the browser's developer tools, are held by nothing and moved by nothing.
+ * A hold that names no tab — a following window whose tab closed — moves
+ * nothing either: the page stays where it was.
  *
  * The page reads the record rather than being told: one that missed a
  * change — still loading, or loaded again — lands on the held tab at its
@@ -27,7 +29,8 @@ export function startHeldTab(): void {
     const ownTabId = (await api.tabs.getCurrent())?.id;
     if (ownTabId === undefined) return;
     const take = (record: unknown): void => {
-      if (isInspectorWindowHold(record) && record.windowTabId === ownTabId) moveInspectedTabId(record.tabId);
+      if (!isInspectorWindowHold(record) || record.windowTabId !== ownTabId) return;
+      if (record.tabId !== null) moveInspectedTabId(record.tabId);
     };
     // Heard before the first read, so no change falls between the two.
     api.storage.onChanged.addListener((changes, areaName) => {

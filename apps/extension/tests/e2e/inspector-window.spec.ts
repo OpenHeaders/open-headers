@@ -17,6 +17,14 @@
  *      window's own choice: its page turns it on and off, another
  *      extension page and a panel address typed by hand do not, and a
  *      move to another tab keeps it as chosen.
+ *   5. With following on the window moves, in place, to a web page that
+ *      comes in front; it stays on its tab while a page the browser will
+ *      not let it enter is in front; when its tab closes it stays open on
+ *      no tab, and takes the next web page that comes in front.
+ *
+ * Run headless, the browser names the active tab of the window made last
+ * as the one in front, so leg 5 brings its pages in front in a browser
+ * window it makes after the Inspect window.
  */
 
 import http from 'node:http';
@@ -44,9 +52,10 @@ declare global {
 interface Hold {
   windowId: number;
   windowTabId: number;
-  tabId: number;
-  token: string;
+  tabId: number | null;
+  token: string | null;
   follow: boolean;
+  incognito: boolean;
 }
 
 let server: http.Server;
@@ -190,4 +199,60 @@ test('following is the window’s own choice, off until its own page turns it on
 
   expect(await askFollow(windowPage, false)).toEqual({ ok: true });
   expect(await hold()).toMatchObject({ tabId: second.id, follow: false });
+});
+
+/** The tab the browser names as the one in front. */
+function tabInFront(): Promise<number | undefined> {
+  return workbenchPage.evaluate(
+    async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id,
+  );
+}
+
+/** A new tab comes in front in a browser window; says its id. */
+function bringInFront(windowId: number, url: string): Promise<number> {
+  return workbenchPage.evaluate(
+    async ([inWindow, address]) =>
+      (await chrome.tabs.create({ windowId: inWindow, url: address, active: true })).id ?? -1,
+    [windowId, url] as const,
+  );
+}
+
+test('with following on, the window moves with the tab in front and outlives its tab', async () => {
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+
+  // A web page in a browser window made now is the tab in front.
+  let arriving = context.waitForEvent('page');
+  const front = await workbenchPage.evaluate(async (url) => {
+    const created = await chrome.windows.create({ url });
+    return { windowId: created?.id ?? -1, tabId: created?.tabs?.[0]?.id ?? -1 };
+  }, `${origin}/front`);
+  const frontPage = await arriving;
+  await expectMovedInPlace(front.tabId);
+  expect(await hold()).toMatchObject({ tabId: front.tabId, follow: true });
+  await frontPage.waitForLoadState('load');
+  await frontPage.evaluate(() => window.ohRequest('front-a'));
+  await expect(rowsOf('front-a')).toHaveCount(1, { timeout: 10_000 });
+
+  // A page the browser will not let it enter comes in front: the window stays on the tab it has.
+  const browserPage = await bringInFront(front.windowId, 'chrome://version/');
+  await expect.poll(tabInFront).toBe(browserPage);
+  await windowPage.waitForTimeout(1_000);
+  expect(await hold()).toMatchObject({ tabId: front.tabId });
+
+  // Its tab closes: the window stays open, the same document, on no tab.
+  await workbenchPage.evaluate((tabId) => chrome.tabs.remove(tabId), front.tabId);
+  await expect.poll(hold).toMatchObject({ tabId: null, token: null, follow: true });
+  expect(windowPage.isClosed()).toBe(false);
+  expect(await windowPage.evaluate(() => performance.timeOrigin)).toBe(windowDocument);
+
+  // A web page comes in front again: the window takes it.
+  arriving = context.waitForEvent('page');
+  const next = await bringInFront(front.windowId, `${origin}/next`);
+  const nextPage = await arriving;
+  await expectMovedInPlace(next);
+  expect(await hold()).toMatchObject({ tabId: next, follow: true });
+  await nextPage.waitForLoadState('load');
+  await nextPage.evaluate(() => window.ohRequest('next-a'));
+  await expect(rowsOf('next-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('front-a')).toHaveCount(0);
 });

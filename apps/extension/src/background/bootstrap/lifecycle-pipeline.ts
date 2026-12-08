@@ -355,7 +355,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // switch reconciles against a current value; the controller ignores it in
   // `devtools` mode.
   const cdpActiveTab = createCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
-  startTabInFront({ onEvent: (front, event) => cdpActiveTab.note(front, event) });
   // A tab the browser refused, or let go of, is tried again when it loads a
   // new page the debugger may enter.
   startCdpTabDocument({ onDocument: (tabId) => cdpAttachController.noteDocument(tabId) });
@@ -530,6 +529,14 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     bus: tabLifecycleBus,
     onSessions: inspectorWindowSessions,
     onSessionStart: (tabId, token, openedAtWallMs) => devtoolsSessions.noteSession(tabId, token, openedAtWallMs),
+  });
+  // The one tab in front feeds both its readers: the focused-tab scope's
+  // rule, and the Inspect window's following.
+  startTabInFront({
+    onEvent: (front, event) => {
+      cdpActiveTab.note(front, event);
+      inspectorWindow.noteTabInFront(front);
+    },
   });
 
   const ruleFireHub = new RuleFireHub({ bus: tabLifecycleBus });
