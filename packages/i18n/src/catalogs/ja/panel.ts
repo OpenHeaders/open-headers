@@ -342,6 +342,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': '前面のタブに追従',
+  'panel.heldWindow.stillOn': '引き続き表示中:',
+  'panel.heldWindow.frontNotInspectable': '前面のタブは検査できません。',
+  'panel.heldWindow.debugOn': 'デバッグモードがオンです。前面に来るタブはすべてデバッグされます。',
+  'panel.heldWindow.noTab': '検査するタブがありません',
+  'panel.heldWindow.waiting': 'タブを待機中',
+  'panel.heldWindow.waitingHint': 'ウェブページを前面に表示すると検査できます。',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

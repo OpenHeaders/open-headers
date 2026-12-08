@@ -68,6 +68,7 @@ import { FILTER_BOX_DOC_ID } from './components/docs/registry';
 import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
 import { HeldWindowStrip } from './components/HeldWindowStrip';
+import { HeldWindowWaiting } from './components/HeldWindowWaiting';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
 import { OwnBodyCaptureProvider } from './components/OwnBodyCaptureProvider';
@@ -98,6 +99,7 @@ import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
 import type { SearchFooterStatus } from './data/footer-status';
+import { useHeldWindow, useHeldWindowTitle } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
 import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
@@ -362,6 +364,11 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
 
 function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelViewState> }) {
   const t = useT();
+  // The Inspect window: its title names the tab it is on, and its Network
+  // list waits for a tab while it holds none.
+  const heldWindow = useHeldWindow();
+  useHeldWindowTitle(heldWindow?.view ?? null);
+  const waitingForTab = heldWindow !== null && heldWindow.view.tab === null;
   // Three port-bound clients (lifecycle / page / fire) plus
   // `usePanelUiState`, which owns the panel-local toggles
   // (preserveLog / recording) and the `clear()` action that fans out
@@ -1175,6 +1182,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               filterHiddenHint={networkFilterHint}
               onFilterHintClear={clearNetworkFilter}
               onFilterHintDismiss={dismissNetworkFilterHint}
+              emptyHero={waitingForTab ? <HeldWindowWaiting /> : undefined}
             />
           );
         case 'console':
@@ -1283,6 +1291,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       handleCopyAllAsHar,
       searchSession,
       rulesByUid,
+      waitingForTab,
       t,
     ],
   );

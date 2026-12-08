@@ -367,6 +367,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': "Suivre l'onglet au premier plan",
+  'panel.heldWindow.stillOn': 'Toujours sur',
+  'panel.heldWindow.frontNotInspectable': "L'onglet au premier plan ne peut pas être inspecté.",
+  'panel.heldWindow.debugOn': 'Le mode débogage est activé : chaque onglet au premier plan est débogué.',
+  'panel.heldWindow.noTab': 'Aucun onglet à inspecter',
+  'panel.heldWindow.waiting': "En attente d'un onglet",
+  'panel.heldWindow.waitingHint': "Amenez une page web au premier plan pour l'inspecter.",
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

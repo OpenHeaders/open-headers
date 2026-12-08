@@ -1,12 +1,13 @@
 /**
  * `inspector-window-follow` — the tab a following Inspect window moves to:
- * the tab in front, unless the window cannot show it; and the session it has
- * of that tab, one a tab for a turn-on.
+ * the tab in front, unless the window cannot show it — and then whether it
+ * says that it stays; and the session it has of that tab, one a tab for a
+ * turn-on.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { followedSession, tabToFollow } from '@/background/correlator-host/inspector-window-follow';
+import { followedSession, passesOver, tabToFollow } from '@/background/correlator-host/inspector-window-follow';
 import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
 
@@ -97,5 +98,42 @@ describe('the session a following window has of a tab', () => {
     const onNone = { followId: 'turn-on', followFrom: null };
     expect(followedSession(onNone, 5)).toBe(followedSession({ ...onNone }, 5));
     expect(followedSession(onNone, 5)).not.toBe(followedSession(onNone, 6));
+  });
+});
+
+describe('a tab in front the following window cannot show', () => {
+  it.each([
+    ['a browser page', 'chrome://newtab/'],
+    ['a page of an extension', 'chrome-extension://test-id/workbench.html'],
+    ['a page’s source', 'view-source:https://app.openheaders.io/dashboard'],
+    ['an address the browser withholds', ''],
+  ])('is passed over: %s', (_name, url) => {
+    expect(passesOver(front({ url }), HOLD, false)).toBe(true);
+  });
+
+  it('is passed over across the private line, from either side', () => {
+    expect(passesOver(front({ incognito: true }), HOLD, false)).toBe(true);
+    expect(passesOver(front(), { ...HOLD, incognito: true }, false)).toBe(true);
+  });
+
+  it('is not the one the window will move to, nor the one it holds', () => {
+    expect(passesOver(front(), HOLD, true)).toBe(false);
+    expect(passesOver(front({ tabId: 5 }), HOLD, true)).toBe(false);
+  });
+
+  it('is passed over by a window that holds no tab too', () => {
+    expect(passesOver(front({ url: 'chrome://newtab/' }), { ...HOLD, tabId: null, token: null }, false)).toBe(true);
+  });
+
+  it('is never passed over while following is off', () => {
+    expect(passesOver(front({ url: 'chrome://newtab/' }), { ...HOLD, follow: false }, true)).toBe(false);
+  });
+
+  it('stays as it was while the window itself is in front, and while the browser names no tab', () => {
+    const own = front({ tabId: 1100, windowId: 100, url: 'chrome-extension://test-id/panel.html' });
+    expect(passesOver(own, HOLD, true)).toBe(true);
+    expect(passesOver(own, HOLD, false)).toBe(false);
+    expect(passesOver(null, HOLD, true)).toBe(true);
+    expect(passesOver(null, HOLD, false)).toBe(false);
   });
 });

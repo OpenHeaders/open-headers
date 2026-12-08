@@ -1,24 +1,95 @@
 /**
  * HeldWindowStrip — in the Inspect window, the line under the toolbar that
- * names the tab the window is on and holds its Follow switch; nothing on a
- * page the host does not hold, and nothing on a host with no such window.
+ * names the tab the window is on, holds its Follow switch and says one
+ * sentence about following at a time; nothing on a page the host does not
+ * hold, and nothing on a host with no such window.
  */
 
+import '@openheaders/ui/workbench/settings/schema/inspection';
 import {
   type HeldInspectorWindowApi,
   type HeldInspectorWindowView,
   registerCapability,
   unregisterCapability,
 } from '@openheaders/core/capabilities';
+import { type HostNavigation, setHostNavigation } from '@openheaders/core/navigation';
 import { HeldWindowStrip } from '@openheaders/ui/panel/components/HeldWindowStrip';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
+import {
+  __resetStoreForTests,
+  configureSettingsStorage,
+  initSettingsStore,
+  set,
+} from '@openheaders/ui/workbench/settings/store';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FOLLOW = 'Follow the tab in front';
+const STILL_ON = 'Still on';
+const STAYS = 'The tab in front can’t be inspected.';
+const DEBUGGED = 'Debug mode is on: each tab in front is debugged.';
+const NO_TAB = 'No tab to inspect';
+const HELD_TAB = 7;
 const ON_DASHBOARD: HeldInspectorWindowView = {
   tab: { title: 'Dashboard', host: 'app.openheaders.io' },
   follow: false,
+  frontPassedOver: false,
 };
+const FOLLOWING: HeldInspectorWindowView = { ...ON_DASHBOARD, follow: true };
+
+const { mockCall, mockSubscribe } = vi.hoisted(() => ({
+  mockCall: vi.fn(),
+  mockSubscribe: vi.fn(),
+}));
+
+vi.mock('@openheaders/core/bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/core/bridge')>();
+  return {
+    ...actual,
+    hostBridge: { call: mockCall, subscribe: mockSubscribe, broadcast: vi.fn(), presence: vi.fn() },
+  };
+});
+
+class NoopDictStorage implements DictStorage {
+  async load(_scope: SettingScope): Promise<Record<string, unknown>> {
+    return {};
+  }
+  async save(): Promise<void> {}
+  subscribe(): () => void {
+    return () => {};
+  }
+}
+
+/** The tabs the user's Cancel on the browser's bar keeps out, as the background reports them. */
+function installPaused(tabIds: number[]): void {
+  const pausedTabs = tabIds.map((tabId) => ({
+    tabId,
+    windowId: 1,
+    index: 0,
+    title: '',
+    url: 'https://app.openheaders.io',
+    pinned: false,
+  }));
+  mockCall.mockResolvedValue({ snapshot: { cdp: { context: { tabs: [], pausedTabs } } } });
+}
+
+/** The page is on this tab. */
+function installNavigation(tabId: number): void {
+  const nav: HostNavigation = {
+    switchViewMode: () => Promise.resolve({ opened: false }),
+    currentWindowId: () => Promise.resolve(undefined),
+    activeTabUrl: () => Promise.resolve(undefined),
+    openUrl: () => {},
+    openShortcutSettings: () => {},
+    getActiveTab: () => Promise.resolve({ id: tabId }),
+    observeActiveTabContext: () => () => {},
+    inspectedTabId: () => tabId,
+    reloadInspectedTab: () => {},
+    getInspectedHar: () => Promise.resolve(null),
+    openResource: () => {},
+  };
+  setHostNavigation(nav);
+}
 
 /** A host that holds the page as an Inspect window, with the view it says now. */
 function holdPage(initial: HeldInspectorWindowView | null) {
@@ -48,9 +119,30 @@ function holdPage(initial: HeldInspectorWindowView | null) {
   };
 }
 
+/** The background's report of Debug mode has reached the page. */
+async function statusRead(): Promise<void> {
+  await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+  await act(async () => {});
+}
+
+beforeEach(async () => {
+  __resetStoreForTests();
+  configureSettingsStorage(new NoopDictStorage());
+  await initSettingsStore();
+  mockCall.mockReset();
+  mockSubscribe.mockReset();
+  mockSubscribe.mockReturnValue(() => {});
+  installPaused([]);
+  installNavigation(HELD_TAB);
+  // Debug mode reads on only where the browser can debug a tab.
+  registerCapability('cdpInspection', () => true);
+});
+
 afterEach(() => {
   cleanup();
   unregisterCapability('heldInspectorWindow');
+  unregisterCapability('cdpInspection');
+  __resetStoreForTests();
 });
 
 describe('HeldWindowStrip', () => {
@@ -65,7 +157,7 @@ describe('HeldWindowStrip', () => {
   });
 
   it('shows the switch on while the window follows', () => {
-    holdPage({ ...ON_DASHBOARD, follow: true });
+    holdPage(FOLLOWING);
     render(<HeldWindowStrip />);
 
     expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('true');
@@ -79,7 +171,7 @@ describe('HeldWindowStrip', () => {
     expect(host.setFollow).toHaveBeenCalledWith(true);
     expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('false');
 
-    host.say({ ...ON_DASHBOARD, follow: true });
+    host.say(FOLLOWING);
     expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('true');
 
     fireEvent.click(screen.getByRole('switch', { name: FOLLOW }));
@@ -97,15 +189,15 @@ describe('HeldWindowStrip', () => {
   });
 
   it('names the tab the window moves to', () => {
-    const host = holdPage({ ...ON_DASHBOARD, follow: true });
+    const host = holdPage(FOLLOWING);
     render(<HeldWindowStrip />);
 
-    host.say({ tab: { title: 'Docs', host: 'docs.openheaders.io' }, follow: true });
+    host.say({ ...FOLLOWING, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
     expect(screen.getByTestId('held-window-tab').textContent).toBe('Docsdocs.openheaders.io');
   });
 
   it('shows the page’s name as text, whatever it holds', () => {
-    holdPage({ tab: { title: '<img src=x onerror=alert(1)>', host: 'app.openheaders.io' }, follow: false });
+    holdPage({ ...ON_DASHBOARD, tab: { title: '<img src=x onerror=alert(1)>', host: 'app.openheaders.io' } });
     render(<HeldWindowStrip />);
 
     const tab = screen.getByTestId('held-window-tab');
@@ -114,18 +206,10 @@ describe('HeldWindowStrip', () => {
   });
 
   it('shows the host alone for a page with no name', () => {
-    holdPage({ tab: { title: '', host: 'app.openheaders.io' }, follow: false });
+    holdPage({ ...ON_DASHBOARD, tab: { title: '', host: 'app.openheaders.io' } });
     render(<HeldWindowStrip />);
 
     expect(screen.getByTestId('held-window-tab').textContent).toBe('app.openheaders.io');
-  });
-
-  it('keeps the switch, and names no tab, while the window holds none', () => {
-    holdPage({ tab: null, follow: true });
-    render(<HeldWindowStrip />);
-
-    expect(screen.queryByTestId('held-window-tab')).toBeNull();
-    expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('draws nothing on a page the host does not hold, and appears when it is held', () => {
@@ -142,5 +226,130 @@ describe('HeldWindowStrip', () => {
 
     expect(screen.queryByTestId('held-window-strip')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
+describe('a window that holds no tab', () => {
+  it('says so in the name’s place, and keeps the switch', () => {
+    holdPage({ tab: null, follow: true, frontPassedOver: false });
+    render(<HeldWindowStrip />);
+
+    expect(screen.queryByTestId('held-window-tab')).toBeNull();
+    expect(screen.getByTestId('held-window-no-tab').textContent).toBe(NO_TAB);
+    expect(screen.getByRole('switch', { name: FOLLOW }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('says nothing of the tab in front, and nothing of Debug mode', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage({ tab: null, follow: true, frontPassedOver: true });
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.queryByText(STILL_ON)).toBeNull();
+    expect(screen.queryByText(STAYS)).toBeNull();
+    expect(screen.queryByText(DEBUGGED)).toBeNull();
+  });
+
+  it('names the tab it takes, and says no more that it has none', () => {
+    const host = holdPage({ tab: null, follow: true, frontPassedOver: false });
+    render(<HeldWindowStrip />);
+
+    host.say(FOLLOWING);
+    expect(screen.queryByTestId('held-window-no-tab')).toBeNull();
+    expect(screen.getByTestId('held-window-tab').textContent).toBe('Dashboardapp.openheaders.io');
+  });
+});
+
+describe('a tab in front the window cannot show', () => {
+  it('says the window is still on its tab, and why', () => {
+    holdPage({ ...FOLLOWING, frontPassedOver: true });
+    render(<HeldWindowStrip />);
+
+    expect(screen.getByTestId('held-window-tab').textContent).toBe(`${STILL_ON}Dashboardapp.openheaders.io`);
+    expect(screen.getByTestId('held-window-stays').textContent).toBe(STAYS);
+  });
+
+  it('says neither once the window moves', () => {
+    const host = holdPage({ ...FOLLOWING, frontPassedOver: true });
+    render(<HeldWindowStrip />);
+
+    host.say({ ...FOLLOWING, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
+    expect(screen.queryByText(STILL_ON)).toBeNull();
+    expect(screen.queryByTestId('held-window-stays')).toBeNull();
+  });
+});
+
+describe('following with Debug mode on', () => {
+  it('says each tab in front is debugged', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.getByTestId('held-window-debugged').textContent).toBe(DEBUGGED);
+  });
+
+  it('says it no more once Debug mode is off, and again when it is on', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    act(() => set('inspection.cdpEnabled', false));
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
+
+    act(() => set('inspection.cdpEnabled', true));
+    expect(screen.getByTestId('held-window-debugged')).toBeTruthy();
+  });
+
+  it('says nothing of it while Debug mode is off', async () => {
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
+  });
+
+  it('says nothing of it while the window does not follow', async () => {
+    set('inspection.cdpEnabled', true);
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
+  });
+
+  it('says nothing of it while a Cancel keeps the window’s tab out', async () => {
+    set('inspection.cdpEnabled', true);
+    installPaused([HELD_TAB]);
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
+  });
+
+  it('still says it while a Cancel keeps another tab out', async () => {
+    set('inspection.cdpEnabled', true);
+    installPaused([HELD_TAB + 1]);
+    holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.getByTestId('held-window-debugged')).toBeTruthy();
+  });
+
+  it('gives its place to the sentence about a tab in front the window cannot show', async () => {
+    set('inspection.cdpEnabled', true);
+    const host = holdPage({ ...FOLLOWING, frontPassedOver: true });
+    render(<HeldWindowStrip />);
+    await statusRead();
+
+    expect(screen.getByTestId('held-window-stays')).toBeTruthy();
+    expect(screen.queryByTestId('held-window-debugged')).toBeNull();
+
+    host.say(FOLLOWING);
+    expect(screen.queryByTestId('held-window-stays')).toBeNull();
+    expect(screen.getByTestId('held-window-debugged')).toBeTruthy();
   });
 });

@@ -72,16 +72,34 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   padding: 3px 10px;
   background: var(--dt-bg);
   border-bottom: 1px solid var(--dt-border);
 }
 
+/* The tab's name gives way first: a sentence beside it is cut only after it. */
 .dt-held-strip-tab {
+  flex: 0 100 auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-width: 0;
+  overflow: hidden;
+}
+
+.dt-held-strip-still,
+.dt-held-strip-none {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+}
+
+.dt-held-strip-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dt-text-muted);
 }
 
 .dt-held-strip-title {

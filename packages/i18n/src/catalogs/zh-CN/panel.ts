@@ -323,6 +323,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': '跟随前台标签页',
+  'panel.heldWindow.stillOn': '仍停留在',
+  'panel.heldWindow.frontNotInspectable': '前台标签页无法检查。',
+  'panel.heldWindow.debugOn': '调试模式已开启:每个前台标签页都会被调试。',
+  'panel.heldWindow.noTab': '没有可检查的标签页',
+  'panel.heldWindow.waiting': '正在等待标签页',
+  'panel.heldWindow.waitingHint': '将网页切换到前台即可检查。',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

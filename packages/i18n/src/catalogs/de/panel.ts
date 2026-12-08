@@ -382,6 +382,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': 'Dem Tab im Vordergrund folgen',
+  'panel.heldWindow.stillOn': 'Weiterhin auf',
+  'panel.heldWindow.frontNotInspectable': 'Der Tab im Vordergrund kann nicht untersucht werden.',
+  'panel.heldWindow.debugOn': 'Der Debug-Modus ist an: Jeder Tab im Vordergrund wird debuggt.',
+  'panel.heldWindow.noTab': 'Kein Tab zum Untersuchen',
+  'panel.heldWindow.waiting': 'Warten auf einen Tab',
+  'panel.heldWindow.waitingHint': 'Eine Webseite in den Vordergrund holen, um sie zu untersuchen.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

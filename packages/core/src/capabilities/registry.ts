@@ -80,6 +80,11 @@ export interface HeldInspectorWindowView {
   readonly tab: { readonly title: string; readonly host: string } | null;
   /** Whether the window moves to the tab in front. */
   readonly follow: boolean;
+  /**
+   * Whether the window stays where it is because the tab in front is one it
+   * cannot show. Only ever so while it follows.
+   */
+  readonly frontPassedOver: boolean;
 }
 
 /** The reader behind {@link Capabilities.heldInspectorWindow}. */

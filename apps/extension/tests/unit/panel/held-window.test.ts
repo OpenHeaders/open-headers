@@ -1,8 +1,8 @@
 /**
  * The Inspect window's page's view of its window: the tab its hold names, in
- * the page's own words, and whether the window follows the tab in front —
- * read from the background's record and from the browser, for the held page
- * only.
+ * the page's own words, whether the window follows the tab in front, and
+ * whether it stays for a tab in front it cannot show — read from the
+ * background's records and from the browser, for the held page only.
  */
 
 import { getCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -21,6 +21,7 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
 });
 
 const KEY = 'oh.inspectorWindow';
+const OVER_KEY = 'oh.inspectorWindow.passedOver';
 const OWN_TAB = 1100;
 
 interface BrowserTab {
@@ -94,6 +95,14 @@ function write(record: unknown): void {
   for (const fn of [...changed]) fn({ [KEY]: { newValue: record, oldValue } }, 'session');
 }
 
+/** The background says, beside the hold, whether the tab in front is one the window cannot show. */
+function sayPassedOver(passedOver: boolean): void {
+  const oldValue = stored[OVER_KEY];
+  if (passedOver) stored[OVER_KEY] = true;
+  else delete stored[OVER_KEY];
+  for (const fn of [...changed]) fn({ [OVER_KEY]: { newValue: stored[OVER_KEY], oldValue } }, 'session');
+}
+
 /** The browser says a tab changed. */
 function tabChanged(tabId: number, changeInfo: { title?: string; url?: string; status?: string }): void {
   const tab = { ...(tabs.get(tabId) ?? { id: tabId }), ...changeInfo };
@@ -127,7 +136,11 @@ describe('the view of the window the page is held in', () => {
     const view = createHeldWindowView();
     await settled();
 
-    expect(view.get()).toEqual({ tab: { title: 'Dashboard', host: 'app.openheaders.io' }, follow: false });
+    expect(view.get()).toEqual({
+      tab: { title: 'Dashboard', host: 'app.openheaders.io' },
+      follow: false,
+      frontPassedOver: false,
+    });
   });
 
   it('says following is on when the record does, and off again', async () => {
@@ -232,7 +245,7 @@ describe('the view of the window the page is held in', () => {
 
     write(hold(null, { follow: true, followId: 'turn-on' }));
     await settled();
-    expect(view.get()).toEqual({ tab: null, follow: true });
+    expect(view.get()).toEqual({ tab: null, follow: true, frontPassedOver: false });
   });
 
   it('says no tab for one the browser no longer has', async () => {
@@ -241,7 +254,7 @@ describe('the view of the window the page is held in', () => {
     const view = createHeldWindowView();
     await settled();
 
-    expect(view.get()).toEqual({ tab: null, follow: false });
+    expect(view.get()).toEqual({ tab: null, follow: false, frontPassedOver: false });
   });
 
   it('cuts a long name to length, and keeps the host whole', async () => {
@@ -264,6 +277,92 @@ describe('the view of the window the page is held in', () => {
     await settled();
 
     expect(view.get()?.tab).toEqual({ title: '', host: '' });
+  });
+});
+
+describe('a tab in front the window cannot show', () => {
+  const FOLLOWING = { follow: true, followId: 'turn-on' };
+  const DASHBOARD = { title: 'Dashboard', host: 'app.openheaders.io' };
+
+  it('is said while the window follows, from the record the page starts with', async () => {
+    stored[KEY] = hold(5, FOLLOWING);
+    stored[OVER_KEY] = true;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, frontPassedOver: true });
+  });
+
+  it('is said when the background says so, and no more when it takes it back', async () => {
+    stored[KEY] = hold(5, FOLLOWING);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    sayPassedOver(true);
+    expect(view.get()?.frontPassedOver).toBe(true);
+
+    sayPassedOver(false);
+    expect(view.get()?.frontPassedOver).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('is never said of a window that does not follow', async () => {
+    stored[KEY] = hold(5);
+    stored[OVER_KEY] = true;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.frontPassedOver).toBe(false);
+  });
+
+  it('says nothing new for a record that says the same again', async () => {
+    stored[KEY] = hold(5, FOLLOWING);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    sayPassedOver(true);
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    sayPassedOver(true);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('keeps the tab it names while the window moves on to one whose words the browser has not said yet', async () => {
+    stored[KEY] = hold(5, FOLLOWING);
+    stored[OVER_KEY] = true;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    let answer: (tab: BrowserTab) => void = () => {};
+    readTab.mockImplementationOnce(
+      () =>
+        new Promise<BrowserTab>((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    write(hold(8, FOLLOWING));
+    sayPassedOver(false);
+    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, frontPassedOver: false });
+
+    answer({ id: 8, title: 'API', url: 'https://api.openheaders.io:8443/v1' });
+    await settled();
+    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+  });
+
+  it('is no view for a page no hold names', async () => {
+    stored[OVER_KEY] = true;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toBeNull();
   });
 });
 

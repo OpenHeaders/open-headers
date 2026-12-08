@@ -11,6 +11,15 @@
 
 export const INSPECTOR_WINDOW_HOLD_KEY = 'oh.inspectorWindow';
 
+/**
+ * Beside the hold, for as long as it is so: the tab in front is one the
+ * following window cannot show, so the window stays where it is. Kept as
+ * `true` and removed otherwise. It names no window — there is one Inspect
+ * window, and the record goes with its hold. The background alone writes it;
+ * the window's page reads it (`panel/own-hold`) to say why it did not move.
+ */
+export const INSPECTOR_WINDOW_PASSED_OVER_KEY = 'oh.inspectorWindow.passedOver';
+
 interface HeldWindow {
   /** The browser window the background opened. */
   readonly windowId: number;

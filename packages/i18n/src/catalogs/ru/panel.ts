@@ -387,6 +387,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': 'Следовать за вкладкой на переднем плане',
+  'panel.heldWindow.stillOn': 'По-прежнему на',
+  'panel.heldWindow.frontNotInspectable': 'Вкладку на переднем плане нельзя изучить.',
+  'panel.heldWindow.debugOn': 'Режим отладки включён: каждая вкладка на переднем плане отлаживается.',
+  'panel.heldWindow.noTab': 'Нет вкладки для изучения',
+  'panel.heldWindow.waiting': 'Ожидание вкладки',
+  'panel.heldWindow.waitingHint': 'Выведите веб-страницу на передний план, чтобы изучить её.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

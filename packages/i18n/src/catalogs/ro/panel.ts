@@ -388,6 +388,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': 'Urmărire filă din față',
+  'panel.heldWindow.stillOn': 'Încă pe',
+  'panel.heldWindow.frontNotInspectable': 'Fila din față nu poate fi inspectată.',
+  'panel.heldWindow.debugOn': 'Modul Depanare este activ: fiecare filă din față este depanată.',
+  'panel.heldWindow.noTab': 'Nicio filă de inspectat',
+  'panel.heldWindow.waiting': 'Se așteaptă o filă',
+  'panel.heldWindow.waitingHint': 'Aduceți o pagină web în față pentru a o inspecta.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

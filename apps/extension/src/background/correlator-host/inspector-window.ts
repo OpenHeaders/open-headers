@@ -36,6 +36,10 @@
  * Turned off, the tab the window is left on stays under that ask; a press
  * with following off holds its tab anew, as a session.
  *
+ * While it follows it also says, in a record beside the hold, when the tab
+ * in front is one it cannot show (`passesOver`): its page tells the person
+ * why the window did not move.
+ *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
  */
@@ -45,6 +49,7 @@ import type { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { INSPECTED_TAB_PARAM } from '@/host/inspected-tab-id';
 import {
   INSPECTOR_WINDOW_HOLD_KEY,
+  INSPECTOR_WINDOW_PASSED_OVER_KEY,
   type InspectorWindowHold,
   type InspectorWindowTabHold,
   isInspectorWindowHold,
@@ -52,7 +57,7 @@ import {
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { FollowedTab } from './cdp-asks';
-import { followedSession, tabToFollow } from './inspector-window-follow';
+import { followedSession, passesOver, tabToFollow } from './inspector-window-follow';
 import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
@@ -122,6 +127,10 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   let front: TabInFront | null = null;
   /** The move that waits for its tab to stay in front. */
   let settling: { readonly tabId: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
+  /** Whether the record beside the hold says the tab in front is one the window cannot show. */
+  let passedOver = false;
+  /** Whether the kept records were read back: nothing is said beside the hold before that. */
+  let restored = false;
 
   const tabAt = async (tabId: number): Promise<chrome.tabs.Tab | null> => {
     try {
@@ -155,6 +164,20 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           };
   };
 
+  /** Say beside the hold, when it changed, whether the window stays for a tab in front it cannot show. */
+  const sayPassedOver = (): void => {
+    if (!restored) return;
+    const next = hold !== null && passesOver(front, hold, passedOver);
+    if (next === passedOver) return;
+    passedOver = next;
+    const area = api.storage?.session;
+    if (!area) return;
+    const write = next
+      ? area.set({ [INSPECTOR_WINDOW_PASSED_OVER_KEY]: true })
+      : area.remove(INSPECTOR_WINDOW_PASSED_OVER_KEY);
+    void write.catch(() => {});
+  };
+
   /** Replace the hold; what it asks of Debug mode for the tabs it leaves and takes follows. */
   const setHold = (next: InspectorWindowHold | null): void => {
     const left = sessionOf(hold);
@@ -165,6 +188,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     if (taken) onSessions(taken.tabId, [taken.token]);
     onFollowed(followedBy(next));
     settle();
+    sayPassedOver();
   };
 
   const begin = (next: InspectorWindowTabHold): void => {
@@ -184,7 +208,9 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   /** A woken background: the kept hold stands only if its window does, and its tab. */
   const ready = (async () => {
     try {
-      const stored: unknown = (await api.storage?.session?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
+      const area = api.storage?.session;
+      const stored: unknown = (await area?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
+      passedOver = (await area?.get(INSPECTOR_WINDOW_PASSED_OVER_KEY))?.[INSPECTOR_WINDOW_PASSED_OVER_KEY] === true;
       if (!isInspectorWindowHold(stored)) return;
       const [windowTab, tab] = await Promise.all([
         tabAt(stored.windowTabId),
@@ -197,6 +223,10 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       else keep(null);
     } catch {
       // Storage unavailable — a hold lives for this run of the background.
+    } finally {
+      // What was kept is known: from here the record beside the hold says what stands.
+      restored = true;
+      sayPassedOver();
     }
   })();
 
@@ -289,6 +319,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     noteTabInFront(next) {
       front = next;
       settle();
+      sayPassedOver();
     },
   };
 }

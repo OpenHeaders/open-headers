@@ -1,47 +1,65 @@
 /**
  * HeldWindowStrip — one line under the toolbar of the Inspect window: the
- * tab the window is on, and the switch that makes it follow the tab in front.
+ * tab the window is on, the switch that makes it follow the tab in front,
+ * and every sentence about following.
  *
  * Drawn only where the host holds this page as such a window
  * (`heldInspectorWindow`): inside the browser's developer tools, and on every
  * other host, there is no strip. The tab's name is the page's own text and is
  * shown as text; a long one is cut, its host never.
  *
+ * One sentence at a time. While the window stays on its tab because the tab
+ * in front is one it cannot show, the strip says so. Otherwise, while it
+ * follows with Debug mode on — and the user's Cancel does not keep its tab
+ * out — it says each tab in front is debugged. A window that holds no tab
+ * says that in the name's place.
+ *
  * The switch shows the host's record of the choice, not the press: a press
  * asks, and the switch turns when the record does.
  */
 
 import { GlobalOutlined } from '@ant-design/icons';
-import { getCapability, type HeldInspectorWindowView } from '@openheaders/core/capabilities';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Switch } from 'antd';
+import { useControlTabId, useTabPaused } from '@openheaders/ui/shared/debug-mode';
+import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
+import { Switch, theme } from 'antd';
 import type React from 'react';
-import { useMemo, useSyncExternalStore } from 'react';
-
-const NO_CHANGES = (): void => {};
+import { useHeldWindow } from '../data/held-window';
 
 export const HeldWindowStrip: React.FC = () => {
   const t = useT();
-  const store = useMemo(() => {
-    const held = getCapability('heldInspectorWindow')?.() ?? null;
-    return {
-      held,
-      subscribe: (onChange: () => void): (() => void) => held?.subscribe(onChange) ?? NO_CHANGES,
-      get: (): HeldInspectorWindowView | null => held?.get() ?? null,
-    };
-  }, []);
-  const view = useSyncExternalStore(store.subscribe, store.get);
-  const { held } = store;
-  if (!held || !view) return null;
+  const { token } = theme.useToken();
+  const held = useHeldWindow();
+  const debugModeOn = useSettingValue('inspection.cdpEnabled');
+  const paused = useTabPaused(useControlTabId('inspected'));
+  if (!held) return null;
 
+  const { view } = held;
+  const stays = view.tab !== null && view.frontPassedOver;
+  const debugged = view.tab !== null && view.follow && debugModeOn && !paused && !stays;
   const follow = t('panel.heldWindow.follow');
   return (
     <div className="dt-held-strip" data-testid="held-window-strip">
-      {view.tab && (
+      {view.tab ? (
         <span className="dt-held-strip-tab" data-testid="held-window-tab">
+          {stays && <span className="dt-held-strip-still">{t('panel.heldWindow.stillOn')}</span>}
           <GlobalOutlined aria-hidden="true" />
           {view.tab.title && <span className="dt-held-strip-title">{view.tab.title}</span>}
           {view.tab.host && <span className="dt-held-strip-host">{view.tab.host}</span>}
+        </span>
+      ) : (
+        <span className="dt-held-strip-none" data-testid="held-window-no-tab">
+          {t('panel.heldWindow.noTab')}
+        </span>
+      )}
+      {stays && (
+        <span className="dt-held-strip-note" data-testid="held-window-stays">
+          {t('panel.heldWindow.frontNotInspectable')}
+        </span>
+      )}
+      {debugged && (
+        <span className="dt-held-strip-note" data-testid="held-window-debugged" style={{ color: token.colorWarning }}>
+          {t('panel.heldWindow.debugOn')}
         </span>
       )}
       <span className="dt-held-strip-follow">

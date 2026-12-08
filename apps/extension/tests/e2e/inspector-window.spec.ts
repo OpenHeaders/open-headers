@@ -6,8 +6,8 @@
  * it serves itself:
  *
  *   1. The ask opens one window on the first tab: the background holds
- *      that tab, the window names it in the line under its toolbar, and
- *      lists a request the tab makes.
+ *      that tab, the window names it in the line under its toolbar and in
+ *      its title, and lists a request the tab makes.
  *   2. The ask for the second tab moves that window there without loading
  *      its page again: no second window, the same document, its address
  *      and the hold on the second tab, no row of the first tab left; a
@@ -19,16 +19,17 @@
  *      extension page and a panel address typed by hand — which shows no
  *      such switch — do not, and a move to another tab keeps it as chosen.
  *   5. With following on the window moves, in place, to a web page that
- *      comes in front; it stays on its tab while a page the browser will
- *      not let it enter is in front; when its tab closes it stays open on
- *      no tab, and takes the next web page that comes in front.
+ *      comes in front; it stays on its tab, and says so, while a page the
+ *      browser will not let it enter is in front; when its tab closes it
+ *      stays open on no tab, says so and waits, and takes the next web page
+ *      that comes in front.
  *   6. With following on, a tab the window comes back to shows the list
  *      it left and the requests the tab made meanwhile. A new turn-on of
  *      following starts every tab over but the one the window is on.
  *   7. With Debug mode on, the tab a following window holds is debugged
- *      under one ask that moves with it: the tab it leaves is let go, and
- *      with following turned off the tab it is left on stays debugged
- *      under that ask.
+ *      under one ask that moves with it, and the window says so: the tab
+ *      it leaves is let go, and with following turned off the tab it is
+ *      left on stays debugged under that ask.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -155,6 +156,7 @@ test('the ask opens one window, held on the tab asked for', async () => {
   await expect(strip.getByTestId('held-window-tab')).toContainText('Site /first');
   await expect(strip.getByTestId('held-window-tab')).toContainText(new URL(origin).host);
   await expect(strip.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(windowPage).toHaveTitle('Site /first — Open Headers');
 
   await first.page.evaluate(() => window.ohRequest('first-a'));
   await expect(rowsOf('first-a')).toHaveCount(1, { timeout: 10_000 });
@@ -262,12 +264,20 @@ test('with following on, the window moves with the tab in front and outlives its
   await expect.poll(tabInFront).toBe(browserPage);
   await windowPage.waitForTimeout(1_000);
   expect(await hold()).toMatchObject({ tabId: front.tabId });
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Still on');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /front');
+  await expect(windowPage.getByTestId('held-window-stays')).toHaveText('The tab in front can’t be inspected.');
 
   // Its tab closes: the window stays open, the same document, on no tab.
   await workbenchPage.evaluate((tabId) => chrome.tabs.remove(tabId), front.tabId);
   await expect.poll(hold).toMatchObject({ tabId: null, token: null, follow: true });
   expect(windowPage.isClosed()).toBe(false);
   expect(await windowPage.evaluate(() => performance.timeOrigin)).toBe(windowDocument);
+  await expect(windowPage.getByTestId('held-window-no-tab')).toHaveText('No tab to inspect');
+  await expect(windowPage.getByTestId('held-window-stays')).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-waiting')).toContainText('Waiting for a tab');
+  await expect(windowPage.getByRole('button', { name: 'Reload page' })).toHaveCount(0);
+  await expect(windowPage).toHaveTitle('No tab to inspect — Open Headers');
 
   // A web page comes in front again: the window takes it.
   arriving = context.waitForEvent('page');
@@ -276,6 +286,10 @@ test('with following on, the window moves with the tab in front and outlives its
   await expectMovedInPlace(next);
   expect(await hold()).toMatchObject({ tabId: next, follow: true });
   await nextPage.waitForLoadState('load');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /next');
+  await expect(windowPage.getByTestId('held-window-no-tab')).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-waiting')).toHaveCount(0);
+  await expect(windowPage).toHaveTitle('Site /next — Open Headers');
   await nextPage.evaluate(() => window.ohRequest('next-a'));
   await expect(rowsOf('next-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('front-a')).toHaveCount(0);
@@ -353,6 +367,9 @@ test('with Debug mode on, a following window’s tab is debugged under one ask t
     });
   });
   await expect.poll(debuggedTabs).toEqual([heldTab]);
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveText(
+    'Debug mode is on: each tab in front is debugged.',
+  );
 
   // Another web page comes in front: the ask moves with the window.
   const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, heldTab);
@@ -366,4 +383,5 @@ test('with Debug mode on, a following window’s tab is debugged under one ask t
   expect(await hold()).toMatchObject({ tabId: after, follow: false, followId: held?.followId });
   await windowPage.waitForTimeout(500);
   expect(await debuggedTabs()).toEqual([after]);
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveCount(0);
 });

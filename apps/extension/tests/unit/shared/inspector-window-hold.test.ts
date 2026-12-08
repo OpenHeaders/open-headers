@@ -4,7 +4,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { INSPECTOR_WINDOW_HOLD_KEY, isInspectorWindowHold } from '@/shared/inspector-window-hold';
+import {
+  INSPECTOR_WINDOW_HOLD_KEY,
+  INSPECTOR_WINDOW_PASSED_OVER_KEY,
+  isInspectorWindowHold,
+} from '@/shared/inspector-window-hold';
 
 const HOLD = {
   windowId: 100,
@@ -20,6 +24,10 @@ const HOLD = {
 describe('the Inspect window’s hold record', () => {
   it('is kept under one key of the session area', () => {
     expect(INSPECTOR_WINDOW_HOLD_KEY).toBe('oh.inspectorWindow');
+  });
+
+  it('has a record beside it, under a key of its own, for a tab in front the window cannot show', () => {
+    expect(INSPECTOR_WINDOW_PASSED_OVER_KEY).toBe('oh.inspectorWindow.passedOver');
   });
 
   it('is a hold when whole, on either side of the private line', () => {

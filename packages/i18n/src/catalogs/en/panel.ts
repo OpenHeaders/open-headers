@@ -347,6 +347,12 @@ export const panel = {
 
   // ── Inspect window strip (the tab the window is on, and following) ──
   'panel.heldWindow.follow': 'Follow the tab in front',
+  'panel.heldWindow.stillOn': 'Still on',
+  'panel.heldWindow.frontNotInspectable': 'The tab in front can’t be inspected.',
+  'panel.heldWindow.debugOn': 'Debug mode is on: each tab in front is debugged.',
+  'panel.heldWindow.noTab': 'No tab to inspect',
+  'panel.heldWindow.waiting': 'Waiting for a tab',
+  'panel.heldWindow.waitingHint': 'Bring a web page in front to inspect it.',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

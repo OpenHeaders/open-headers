@@ -7,7 +7,8 @@
  * with the hold and taken only from the tab that shows the window; while it
  * is on the hold moves to a tab that stays in front, and the window outlives
  * its tab, holding none until one comes in front. A tab it comes back to
- * under the same turn-on is the session it left.
+ * under the same turn-on is the session it left. While it follows it says,
+ * beside the hold, when the tab in front is one it cannot show.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -19,6 +20,7 @@ import { type InspectorWindow, startInspectorWindow } from '@/background/correla
 import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 
 const KEY = 'oh.inspectorWindow';
+const OVER_KEY = 'oh.inspectorWindow.passedOver';
 const PANEL = 'chrome-extension://test-id/panel.html?ohInspectTabId=';
 const PAGE = 'https://app.openheaders.io/dashboard';
 /** How long a tab stays in front before a following window moves to it. */
@@ -996,5 +998,174 @@ describe('a background that wakes', () => {
     expect(onSessions).not.toHaveBeenCalled();
     expect(await window.open(5)).toEqual({ ok: true });
     expect(browser.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('saying the tab in front is one the window cannot show', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('says so beside the hold while a page the browser will not let it enter is in front, and stays', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(9));
+    await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
+    expect(browser.stored[OVER_KEY]).toBe(true);
+    expect(heldTab()).toBe(5);
+  });
+
+  it('says so for a tab across the private line', async () => {
+    const window = await following();
+
+    window.noteTabInFront(inFront(7));
+    expect(browser.stored[OVER_KEY]).toBe(true);
+  });
+
+  it('says it no more once a tab it can show comes in front, before the move and after it', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+
+    window.noteTabInFront(inFront(6));
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(heldTab()).toBe(6);
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('says it no more when the tab it holds comes in front again', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+
+    window.noteTabInFront(inFront(5));
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('goes on saying so while the window itself is in front', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    expect(browser.stored[OVER_KEY]).toBe(true);
+  });
+
+  it('says nothing when the window itself comes in front after a tab it can show', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(5));
+
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('never says so while following is off', async () => {
+    const window = start();
+    await window.open(5);
+
+    window.noteTabInFront(inFront(9));
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('says so at a turn-on for the tab already in front, and no more at the turn-off', async () => {
+    const window = start();
+    await window.open(5);
+    window.noteTabInFront(inFront(9));
+
+    await window.setFollow(1100, true);
+    expect(browser.stored[OVER_KEY]).toBe(true);
+
+    await window.setFollow(1100, false);
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('goes on saying so for a window whose tab closed', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+
+    closeTab(5);
+    expect(heldTab()).toBeNull();
+    expect(browser.stored[OVER_KEY]).toBe(true);
+  });
+
+  it('says it no more once the window is gone', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+
+    closeTab(1100);
+    expect(browser.stored[KEY]).toBeUndefined();
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('writes its record only when what it says changes', async () => {
+    const window = await following();
+    window.noteTabInFront(inFront(9));
+    browser.stored[OVER_KEY] = 'as it was written';
+
+    window.noteTabInFront(inFront(9));
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    expect(browser.stored[OVER_KEY]).toBe('as it was written');
+  });
+
+  it('leaves the hold’s own record as it was', async () => {
+    const window = await following();
+    const before = browser.stored[KEY];
+
+    window.noteTabInFront(inFront(9));
+    expect(browser.stored[KEY]).toBe(before);
+  });
+});
+
+describe('what a woken background says of the tab in front', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps what it had said while the window itself is in front', async () => {
+    browser.stored[KEY] = kept({ follow: true, followId: 'turn-on' });
+    browser.stored[OVER_KEY] = true;
+
+    const window = start();
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browser.stored[OVER_KEY]).toBe(true);
+  });
+
+  it('says it no more when the tab in front is one the window can show', async () => {
+    browser.stored[KEY] = kept({ follow: true, followId: 'turn-on' });
+    browser.stored[OVER_KEY] = true;
+
+    const window = start();
+    window.noteTabInFront(inFront(5));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
+  });
+
+  it('says so for a tab in front the browser named before the kept hold was read back', async () => {
+    browser.stored[KEY] = kept({ follow: true, followId: 'turn-on' });
+
+    const window = start();
+    window.noteTabInFront(inFront(9));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browser.stored[OVER_KEY]).toBe(true);
+  });
+
+  it('says it no more when no hold is left', async () => {
+    browser.tabs.delete(1100);
+    browser.stored[KEY] = kept({ follow: true, followId: 'turn-on' });
+    browser.stored[OVER_KEY] = true;
+
+    start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browser.stored[KEY]).toBeUndefined();
+    expect(browser.stored[OVER_KEY]).toBeUndefined();
   });
 });
