@@ -395,6 +395,17 @@ export const panel = {
   'panel.heldWindow.noTab': 'Nicio filă de inspectat',
   'panel.heldWindow.waiting': 'Se așteaptă o filă',
   'panel.heldWindow.waitingHint': 'Treceți la o pagină web pentru a o inspecta.',
+  'panel.heldWindow.card.about': 'Fereastra arată fila activă a ferestrei de browser în care ați dat clic ultima dată.',
+  'panel.heldWindow.card.off': 'Oprit: fereastra rămâne pe „{tab}”.',
+  'panel.heldWindow.card.on': 'Pornit: fereastra este pe fila focalizată, „{tab}”.',
+  'panel.heldWindow.card.cannotShow': 'Încă pe „{tab}”: fila focalizată nu poate fi inspectată.',
+  'panel.heldWindow.card.unsavedEdit': 'Încă pe „{tab}”: o modificare nesalvată ține fereastra acolo.',
+  'panel.heldWindow.card.noTab':
+    'Nicio filă de inspectat. Fereastra preia următoarea pagină web care devine fila focalizată.',
+  'panel.heldWindow.card.window': 'Fereastra {number}',
+  'panel.heldWindow.card.lastClicked': 'ultimul clic aici',
+  'panel.heldWindow.card.legendActive': 'activă în fereastra ei',
+  'panel.heldWindow.card.legendOn': 'această fereastră este pe ea',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

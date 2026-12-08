@@ -337,6 +337,16 @@ export const panel = {
   'panel.heldWindow.noTab': '검사할 탭이 없습니다',
   'panel.heldWindow.waiting': '탭을 기다리는 중',
   'panel.heldWindow.waitingHint': '웹 페이지로 전환하면 검사할 수 있습니다.',
+  'panel.heldWindow.card.about': '이 창은 마지막으로 클릭한 브라우저 창의 활성 탭을 표시합니다.',
+  'panel.heldWindow.card.off': '꺼짐: 창이 “{tab}”에 머뭅니다.',
+  'panel.heldWindow.card.on': '켜짐: 창이 포커스된 탭 “{tab}”에 있습니다.',
+  'panel.heldWindow.card.cannotShow': '계속 “{tab}” 표시 중: 포커스된 탭은 검사할 수 없습니다.',
+  'panel.heldWindow.card.unsavedEdit': '계속 “{tab}” 표시 중: 저장하지 않은 편집이 있어 창이 그대로 머뭅니다.',
+  'panel.heldWindow.card.noTab': '검사할 탭이 없습니다. 다음에 포커스된 탭이 되는 웹 페이지를 창이 표시합니다.',
+  'panel.heldWindow.card.window': '창 {number}',
+  'panel.heldWindow.card.lastClicked': '마지막으로 클릭함',
+  'panel.heldWindow.card.legendActive': '해당 창에서 활성',
+  'panel.heldWindow.card.legendOn': '이 창이 표시 중',
 
   // ── Tool-window registry labels ─────────────────────────────────────
   'panel.toolWindows.network': 'Network',

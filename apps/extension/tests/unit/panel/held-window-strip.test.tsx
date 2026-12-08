@@ -2,11 +2,14 @@
  * HeldWindowStrip — in the Inspect window, the line under the toolbar that
  * holds the Follow switch first, names the tab the window is on and says
  * one sentence about following at a time; nothing on a page the host does
- * not hold, and nothing on a host with no such window.
+ * not hold, and nothing on a host with no such window. The switch's label
+ * opens a card that says how following stands and draws the browser.
  */
 
+import '../../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/inspection';
 import {
+  type BrowserWindowView,
   type HeldInspectorWindowApi,
   type HeldInspectorWindowView,
   registerCapability,
@@ -31,12 +34,15 @@ const DEBUGGED = 'Debug mode is on: each tab it follows is debugged.';
 const UNSAVED = 'An unsaved edit keeps the window on this tab.';
 const NO_TAB = 'No tab to inspect';
 const HELD_TAB = 7;
+const onTab = (title: string, host: string) => ({ id: HELD_TAB, title, host, iconUrl: null });
 const ON_DASHBOARD: HeldInspectorWindowView = {
-  tab: { title: 'Dashboard', host: 'app.openheaders.io' },
+  tab: onTab('Dashboard', 'app.openheaders.io'),
   follow: false,
   stays: null,
+  focusedWindowId: null,
 };
 const FOLLOWING: HeldInspectorWindowView = { ...ON_DASHBOARD, follow: true };
+const ON_NONE: HeldInspectorWindowView = { tab: null, follow: true, stays: null, focusedWindowId: null };
 
 const { mockCall, mockSubscribe } = vi.hoisted(() => ({
   mockCall: vi.fn(),
@@ -143,6 +149,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   unregisterCapability('heldInspectorWindow');
+  unregisterCapability('browserWindows');
   unregisterCapability('cdpInspection');
   __resetStoreForTests();
 });
@@ -194,12 +201,12 @@ describe('HeldWindowStrip', () => {
     const host = holdPage(FOLLOWING);
     render(<HeldWindowStrip />);
 
-    host.say({ ...FOLLOWING, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
+    host.say({ ...FOLLOWING, tab: onTab('Docs', 'docs.openheaders.io') });
     expect(screen.getByTestId('held-window-tab').textContent).toBe('Docsdocs.openheaders.io');
   });
 
   it('shows the page’s name as text, whatever it holds', () => {
-    holdPage({ ...ON_DASHBOARD, tab: { title: '<img src=x onerror=alert(1)>', host: 'app.openheaders.io' } });
+    holdPage({ ...ON_DASHBOARD, tab: onTab('<img src=x onerror=alert(1)>', 'app.openheaders.io') });
     render(<HeldWindowStrip />);
 
     const tab = screen.getByTestId('held-window-tab');
@@ -208,7 +215,7 @@ describe('HeldWindowStrip', () => {
   });
 
   it('shows the host alone for a page with no name', () => {
-    holdPage({ ...ON_DASHBOARD, tab: { title: '', host: 'app.openheaders.io' } });
+    holdPage({ ...ON_DASHBOARD, tab: onTab('', 'app.openheaders.io') });
     render(<HeldWindowStrip />);
 
     expect(screen.getByTestId('held-window-tab').textContent).toBe('app.openheaders.io');
@@ -250,7 +257,7 @@ describe('where the Follow switch stands, and its dot', () => {
   });
 
   it('stands first before the words of a window that holds no tab too', () => {
-    holdPage({ tab: null, follow: true, stays: null });
+    holdPage(ON_NONE);
     render(<HeldWindowStrip />);
 
     const parts = [...screen.getByTestId('held-window-strip').children];
@@ -279,7 +286,7 @@ describe('where the Follow switch stands, and its dot', () => {
 
 describe('a window that holds no tab', () => {
   it('says so in the name’s place, and keeps the switch', () => {
-    holdPage({ tab: null, follow: true, stays: null });
+    holdPage(ON_NONE);
     render(<HeldWindowStrip />);
 
     expect(screen.queryByTestId('held-window-tab')).toBeNull();
@@ -289,7 +296,7 @@ describe('a window that holds no tab', () => {
 
   it('says nothing of the focused tab, and nothing of Debug mode', async () => {
     set('inspection.cdpEnabled', true);
-    holdPage({ tab: null, follow: true, stays: 'cannot-show' });
+    holdPage({ ...ON_NONE, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
     await statusRead();
 
@@ -299,7 +306,7 @@ describe('a window that holds no tab', () => {
   });
 
   it('names the tab it takes, and says no more that it has none', () => {
-    const host = holdPage({ tab: null, follow: true, stays: null });
+    const host = holdPage(ON_NONE);
     render(<HeldWindowStrip />);
 
     host.say(FOLLOWING);
@@ -321,7 +328,7 @@ describe('a focused tab the window cannot show', () => {
     const host = holdPage({ ...FOLLOWING, stays: 'cannot-show' });
     render(<HeldWindowStrip />);
 
-    host.say({ ...FOLLOWING, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
+    host.say({ ...FOLLOWING, tab: onTab('Docs', 'docs.openheaders.io') });
     expect(screen.queryByText(STILL_ON)).toBeNull();
     expect(screen.queryByTestId('held-window-stays')).toBeNull();
   });
@@ -431,5 +438,192 @@ describe('following with Debug mode on', () => {
     host.say(FOLLOWING);
     expect(screen.queryByTestId('held-window-stays')).toBeNull();
     expect(screen.getByTestId('held-window-debugged')).toBeTruthy();
+  });
+});
+
+describe('the tab’s icon on the line', () => {
+  it('is its site’s icon where the host reads one', () => {
+    const icon = 'chrome-extension://test-id/_favicon/?pageUrl=https%3A%2F%2Fapp.openheaders.io%2F&size=32';
+    holdPage({ ...ON_DASHBOARD, tab: { id: HELD_TAB, title: 'Dashboard', host: 'app.openheaders.io', iconUrl: icon } });
+    render(<HeldWindowStrip />);
+
+    expect(screen.getByTestId('held-window-tab').querySelector('img')?.getAttribute('src')).toBe(icon);
+  });
+
+  it('is a globe for a tab with none, and for an icon that does not load', () => {
+    const host = holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const tab = screen.getByTestId('held-window-tab');
+    expect(tab.querySelector('img')).toBeNull();
+    expect(tab.querySelector('.anticon-global')).not.toBeNull();
+
+    host.say({ ...ON_DASHBOARD, tab: { id: HELD_TAB, title: 'Dashboard', host: 'app.openheaders.io', iconUrl: 'x:' } });
+    const img = tab.querySelector('img');
+    expect(img).not.toBeNull();
+    if (img) fireEvent.error(img);
+    expect(tab.querySelector('img')).toBeNull();
+    expect(tab.querySelector('.anticon-global')).not.toBeNull();
+  });
+});
+
+describe('the card the Follow label opens', () => {
+  const tabOf = (tabId: number, title: string, active = false) => ({ tabId, title, iconUrl: null, active });
+  const TWO_WINDOWS: BrowserWindowView[] = [
+    { windowId: 1, tabs: [tabOf(5, 'Workspace'), tabOf(HELD_TAB, 'Dashboard', true)] },
+    { windowId: 2, tabs: [tabOf(9, 'Docs', true)] },
+  ];
+
+  /** A host that reads the browser, with the windows it says now. */
+  function readBrowser(initial: readonly BrowserWindowView[]) {
+    let windows = initial;
+    const listeners = new Set<() => void>();
+    registerCapability('browserWindows', () => ({
+      get: () => windows,
+      subscribe(onChange) {
+        listeners.add(onChange);
+        return () => {
+          listeners.delete(onChange);
+        };
+      },
+    }));
+    return {
+      listening: (): number => listeners.size,
+      say(next: readonly BrowserWindowView[]): void {
+        windows = next;
+        act(() => {
+          for (const listener of [...listeners]) listener();
+        });
+      },
+    };
+  }
+
+  async function openCard(): Promise<HTMLElement> {
+    fireEvent.click(screen.getByTestId('held-window-follow-label'));
+    return screen.findByTestId('held-window-card');
+  }
+
+  const now = (): string | null => screen.getByTestId('held-window-card-now').textContent;
+  const ringed = (card: HTMLElement): string[] =>
+    [...card.querySelectorAll('[data-testid="mini-browser-tab"][data-ring="inspected"]')].map(
+      (tab) => tab.textContent ?? '',
+    );
+
+  it('is closed until the label is pressed, and reads no browser before that', async () => {
+    const browser = readBrowser(TWO_WINDOWS);
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    expect(screen.queryByTestId('held-window-card')).toBeNull();
+    expect(browser.listening()).toBe(0);
+
+    await openCard();
+    expect(browser.listening()).toBe(1);
+  });
+
+  it('says what following does, and that it is off, naming the tab', async () => {
+    readBrowser(TWO_WINDOWS);
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+
+    expect(card.textContent).toContain('The window shows the active tab of the browser window you last clicked into.');
+    expect(now()).toBe('Off: the window stays on “Dashboard”.');
+    expect(screen.getByTestId('held-window-card-now').dataset.tone).toBe('off');
+  });
+
+  it('says how following stands as the host’s record changes', async () => {
+    readBrowser(TWO_WINDOWS);
+    const host = holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    await openCard();
+    expect(now()).toBe('On: the window is on the focused tab, “Dashboard”.');
+
+    host.say({ ...FOLLOWING, stays: 'cannot-show' });
+    expect(now()).toBe('Still on “Dashboard”: the focused tab can’t be inspected.');
+    expect(screen.getByTestId('held-window-card-now').dataset.tone).toBe('stays');
+
+    host.say({ ...ON_DASHBOARD, stays: 'unsaved-edit' });
+    expect(now()).toBe('Still on “Dashboard”: an unsaved edit keeps the window there.');
+
+    host.say(ON_NONE);
+    expect(now()).toBe('No tab to inspect. The window takes the next web page that becomes the focused tab.');
+
+    host.say({ ...ON_NONE, follow: false });
+    expect(now()).toBe(NO_TAB);
+  });
+
+  it('names a page with no name by its host', async () => {
+    readBrowser(TWO_WINDOWS);
+    holdPage({ ...ON_DASHBOARD, tab: onTab('', 'app.openheaders.io') });
+    render(<HeldWindowStrip />);
+    await openCard();
+
+    expect(now()).toBe('Off: the window stays on “app.openheaders.io”.');
+  });
+
+  it('draws each browser window with its tabs, and rings the tab the window is on', async () => {
+    readBrowser(TWO_WINDOWS);
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+
+    const windows = [...card.querySelectorAll('[data-testid="mini-browser-window"]')];
+    expect(windows.map((window) => window.querySelector('.oh-mini-browser-head')?.textContent)).toEqual([
+      'Window 12 tabs',
+      'Window 21 tab',
+    ]);
+    expect(ringed(card)).toEqual(['Dashboard']);
+    expect(card.textContent).toContain('active in its window');
+    expect(card.textContent).toContain('this window is on it');
+  });
+
+  it('marks the browser window last clicked into, and none while none is known', async () => {
+    readBrowser(TWO_WINDOWS);
+    const host = holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+    const marked = (): (string | undefined)[] =>
+      [...card.querySelectorAll<HTMLElement>('[data-testid="mini-browser-window"]')].map(
+        (window) => window.dataset.front,
+      );
+    expect(marked()).toEqual([undefined, undefined]);
+    expect(card.querySelectorAll('.oh-mini-browser-front')).toHaveLength(0);
+
+    host.say({ ...ON_DASHBOARD, focusedWindowId: 2 });
+    expect(marked()).toEqual([undefined, 'true']);
+    expect([...card.querySelectorAll('.oh-mini-browser-front')].map((mark) => mark.textContent)).toEqual([
+      'last clicked into',
+    ]);
+  });
+
+  it('draws the browser as it changes, and moves the ring with the window', async () => {
+    const browser = readBrowser(TWO_WINDOWS);
+    const host = holdPage(FOLLOWING);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+
+    browser.say([TWO_WINDOWS[0], { windowId: 2, tabs: [tabOf(9, 'Docs'), tabOf(11, 'Changelog', true)] }]);
+    expect(card.textContent).toContain('Changelog');
+
+    host.say({ ...FOLLOWING, tab: { id: 11, title: 'Changelog', host: 'docs.openheaders.io', iconUrl: null } });
+    expect(ringed(card)).toEqual(['Changelog']);
+  });
+
+  it('shows a tab’s name as text, whatever it holds', async () => {
+    readBrowser([{ windowId: 1, tabs: [tabOf(HELD_TAB, '<img src=x onerror=alert(1)>', true)] }]);
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+
+    expect(card.querySelector('img')).toBeNull();
+    expect(ringed(card)).toEqual(['<img src=x onerror=alert(1)>']);
+  });
+
+  it('keeps its sentences and draws no browser on a host that reads none, or before the first read', async () => {
+    holdPage(ON_DASHBOARD);
+    render(<HeldWindowStrip />);
+    const card = await openCard();
+    expect(now()).toBe('Off: the window stays on “Dashboard”.');
+    expect(card.querySelector('[data-testid="mini-browser"]')).toBeNull();
+    expect(card.textContent).not.toContain('active in its window');
   });
 });

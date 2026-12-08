@@ -374,6 +374,18 @@ export const panel = {
   'panel.heldWindow.noTab': 'Aucun onglet à inspecter',
   'panel.heldWindow.waiting': "En attente d'un onglet",
   'panel.heldWindow.waitingHint': "Passez à une page web pour l'inspecter.",
+  'panel.heldWindow.card.about':
+    "La fenêtre affiche l'onglet actif de la fenêtre du navigateur dans laquelle vous avez cliqué en dernier.",
+  'panel.heldWindow.card.off': 'Désactivé : la fenêtre reste sur « {tab} ».',
+  'panel.heldWindow.card.on': "Activé : la fenêtre est sur l'onglet actif, « {tab} ».",
+  'panel.heldWindow.card.cannotShow': "Toujours sur « {tab} » : l'onglet actif ne peut pas être inspecté.",
+  'panel.heldWindow.card.unsavedEdit': 'Toujours sur « {tab} » : une modification non enregistrée y garde la fenêtre.',
+  'panel.heldWindow.card.noTab':
+    "Aucun onglet à inspecter. La fenêtre prendra la prochaine page web qui deviendra l'onglet actif.",
+  'panel.heldWindow.card.window': 'Fenêtre {number}',
+  'panel.heldWindow.card.lastClicked': 'dernier clic ici',
+  'panel.heldWindow.card.legendActive': 'actif dans sa fenêtre',
+  'panel.heldWindow.card.legendOn': 'cette fenêtre est dessus',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

@@ -17,10 +17,12 @@ import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const OWN_TITLE = 'Open Headers — Inspector';
+const onTab = (title: string, host: string) => ({ id: 7, title, host, iconUrl: null });
 const ON_DASHBOARD: HeldInspectorWindowView = {
-  tab: { title: 'Dashboard', host: 'app.openheaders.io' },
+  tab: onTab('Dashboard', 'app.openheaders.io'),
   follow: false,
   stays: null,
+  focusedWindowId: null,
 };
 
 /** A host that holds the page as an Inspect window, with the view it says now. */
@@ -79,26 +81,26 @@ describe('the Inspect window’s title', () => {
     const host = holdPage(ON_DASHBOARD);
     render(<Page />);
 
-    host.say({ ...ON_DASHBOARD, tab: { title: 'Docs', host: 'docs.openheaders.io' } });
+    host.say({ ...ON_DASHBOARD, tab: onTab('Docs', 'docs.openheaders.io') });
     expect(document.title).toBe('Docs — Open Headers');
   });
 
   it('names a page with no name by its host', () => {
-    holdPage({ ...ON_DASHBOARD, tab: { title: '', host: 'app.openheaders.io' } });
+    holdPage({ ...ON_DASHBOARD, tab: onTab('', 'app.openheaders.io') });
     render(<Page />);
 
     expect(document.title).toBe('app.openheaders.io — Open Headers');
   });
 
   it('says the window has no tab while it holds none', () => {
-    holdPage({ tab: null, follow: true, stays: null });
+    holdPage({ tab: null, follow: true, stays: null, focusedWindowId: null });
     render(<Page />);
 
     expect(document.title).toBe('No tab to inspect — Open Headers');
   });
 
   it('is the page’s own for a tab the browser says nothing of', () => {
-    holdPage({ ...ON_DASHBOARD, tab: { title: '', host: '' } });
+    holdPage({ ...ON_DASHBOARD, tab: onTab('', '') });
     render(<Page />);
 
     expect(document.title).toBe(OWN_TITLE);

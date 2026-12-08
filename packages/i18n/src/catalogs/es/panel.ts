@@ -392,6 +392,18 @@ export const panel = {
   'panel.heldWindow.noTab': 'Ninguna pestaña que inspeccionar',
   'panel.heldWindow.waiting': 'Esperando una pestaña',
   'panel.heldWindow.waitingHint': 'Cambia a una página web para inspeccionarla.',
+  'panel.heldWindow.card.about':
+    'La ventana muestra la pestaña activa de la ventana del navegador en la que hiciste clic por última vez.',
+  'panel.heldWindow.card.off': 'Desactivado: la ventana se queda en «{tab}».',
+  'panel.heldWindow.card.on': 'Activado: la ventana está en la pestaña con el foco, «{tab}».',
+  'panel.heldWindow.card.cannotShow': 'Sigue en «{tab}»: la pestaña con el foco no se puede inspeccionar.',
+  'panel.heldWindow.card.unsavedEdit': 'Sigue en «{tab}»: un cambio sin guardar mantiene la ventana ahí.',
+  'panel.heldWindow.card.noTab':
+    'Ninguna pestaña que inspeccionar. La ventana tomará la próxima página web que pase a ser la pestaña con el foco.',
+  'panel.heldWindow.card.window': 'Ventana {number}',
+  'panel.heldWindow.card.lastClicked': 'último clic aquí',
+  'panel.heldWindow.card.legendActive': 'activa en su ventana',
+  'panel.heldWindow.card.legendOn': 'esta ventana está en ella',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

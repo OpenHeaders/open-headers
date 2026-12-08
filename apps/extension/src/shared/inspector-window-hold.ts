@@ -32,6 +32,20 @@ export function isInspectorWindowStays(value: unknown): value is InspectorWindow
   return value === 'cannot-show' || value === 'unsaved-edit';
 }
 
+/**
+ * Beside the hold, for as long as it stands: the browser window the person
+ * was last in — the one whose active tab counts as focused. Never the
+ * Inspect window itself: with it in front, the window in front before it
+ * stands. The background alone writes it; the window's page reads it
+ * (`panel/own-hold`) to mark that window in its drawing of the browser.
+ */
+export const INSPECTOR_WINDOW_FOCUSED_KEY = 'oh.inspectorWindow.focused';
+
+/** The record under {@link INSPECTOR_WINDOW_FOCUSED_KEY}: a browser window's id. */
+export function isInspectorWindowFocused(value: unknown): value is number {
+  return Number.isInteger(value);
+}
+
 interface HeldWindow {
   /** The browser window the background opened. */
   readonly windowId: number;

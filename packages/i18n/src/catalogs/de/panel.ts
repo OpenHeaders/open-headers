@@ -389,6 +389,18 @@ export const panel = {
   'panel.heldWindow.noTab': 'Kein Tab zum Untersuchen',
   'panel.heldWindow.waiting': 'Warten auf einen Tab',
   'panel.heldWindow.waitingHint': 'Zu einer Webseite wechseln, um sie zu untersuchen.',
+  'panel.heldWindow.card.about':
+    'Das Fenster zeigt den aktiven Tab des Browserfensters, in das zuletzt geklickt wurde.',
+  'panel.heldWindow.card.off': 'Aus: Das Fenster bleibt auf „{tab}“.',
+  'panel.heldWindow.card.on': 'An: Das Fenster ist auf dem fokussierten Tab, „{tab}“.',
+  'panel.heldWindow.card.cannotShow': 'Weiterhin auf „{tab}“: Der fokussierte Tab kann nicht untersucht werden.',
+  'panel.heldWindow.card.unsavedEdit': 'Weiterhin auf „{tab}“: Eine ungespeicherte Änderung hält das Fenster dort.',
+  'panel.heldWindow.card.noTab':
+    'Kein Tab zum Untersuchen. Das Fenster übernimmt die nächste Webseite, die zum fokussierten Tab wird.',
+  'panel.heldWindow.card.window': 'Fenster {number}',
+  'panel.heldWindow.card.lastClicked': 'zuletzt angeklickt',
+  'panel.heldWindow.card.legendActive': 'in seinem Fenster aktiv',
+  'panel.heldWindow.card.legendOn': 'dieses Fenster ist darauf',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

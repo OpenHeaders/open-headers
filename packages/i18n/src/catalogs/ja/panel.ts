@@ -349,6 +349,19 @@ export const panel = {
   'panel.heldWindow.noTab': '検査するタブがありません',
   'panel.heldWindow.waiting': 'タブを待機中',
   'panel.heldWindow.waitingHint': 'ウェブページに切り替えると検査できます。',
+  'panel.heldWindow.card.about':
+    'このウィンドウは、最後にクリックしたブラウザウィンドウのアクティブなタブを表示します。',
+  'panel.heldWindow.card.off': 'オフ: ウィンドウは「{tab}」にとどまります。',
+  'panel.heldWindow.card.on': 'オン: ウィンドウはフォーカス中のタブ「{tab}」を表示しています。',
+  'panel.heldWindow.card.cannotShow': '引き続き「{tab}」を表示中: フォーカス中のタブは検査できません。',
+  'panel.heldWindow.card.unsavedEdit':
+    '引き続き「{tab}」を表示中: 未保存の編集があるため、ウィンドウはそこにとどまります。',
+  'panel.heldWindow.card.noTab':
+    '検査するタブがありません。次にフォーカス中のタブになったウェブページをウィンドウが表示します。',
+  'panel.heldWindow.card.window': 'ウィンドウ {number}',
+  'panel.heldWindow.card.lastClicked': '最後にクリック',
+  'panel.heldWindow.card.legendActive': 'ウィンドウ内でアクティブ',
+  'panel.heldWindow.card.legendOn': 'このウィンドウが表示中',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

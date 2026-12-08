@@ -1,13 +1,18 @@
 /**
  * `inspector-window-follow` — the tab a following Inspect window moves to:
  * the tab in front, unless the window cannot show it or an unsaved edit
- * keeps it; why it stays where it is; and the session it has of that tab,
- * one a tab for a turn-on.
+ * keeps it; why it stays where it is; the browser window the person was
+ * last in; and the session it has of that tab, one a tab for a turn-on.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { followedSession, tabToFollow, whyStays } from '@/background/correlator-host/inspector-window-follow';
+import {
+  focusedWindow,
+  followedSession,
+  tabToFollow,
+  whyStays,
+} from '@/background/correlator-host/inspector-window-follow';
 import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
 
@@ -176,5 +181,31 @@ describe('why the window stays where it is though another tab is in front', () =
   it('is said no more, the window itself in front, once its cause is gone', () => {
     expect(whyStays(OWN, HOLD, 'unsaved-edit')).toBeNull();
     expect(whyStays(OWN, { ...HOLD, follow: false }, 'cannot-show')).toBeNull();
+  });
+});
+
+describe('the browser window the person was last in', () => {
+  const OWN = front({ tabId: 1100, windowId: 100, url: 'chrome-extension://test-id/panel.html' });
+
+  it('is the window of the tab in front', () => {
+    expect(focusedWindow(front({ windowId: 3 }), HOLD, null)).toBe(3);
+    expect(focusedWindow(front({ windowId: 3 }), HOLD, 1)).toBe(3);
+  });
+
+  it('is that window whatever its tab is: one the Inspect window cannot show, or the one it holds', () => {
+    expect(focusedWindow(front({ windowId: 3, url: 'chrome://newtab/' }), HOLD, 1)).toBe(3);
+    expect(focusedWindow(front({ windowId: 3, incognito: true }), HOLD, 1)).toBe(3);
+    expect(focusedWindow(front({ windowId: 3, tabId: 5 }), HOLD, 1)).toBe(3);
+  });
+
+  it('is said the same whether the window follows or not', () => {
+    expect(focusedWindow(front({ windowId: 3 }), { ...HOLD, follow: false }, 1)).toBe(3);
+  });
+
+  it('stays as it was while the Inspect window itself is in front, and while the browser names no tab', () => {
+    expect(focusedWindow(OWN, HOLD, 3)).toBe(3);
+    expect(focusedWindow(OWN, HOLD, null)).toBeNull();
+    expect(focusedWindow(null, HOLD, 3)).toBe(3);
+    expect(focusedWindow(null, HOLD, null)).toBeNull();
   });
 });

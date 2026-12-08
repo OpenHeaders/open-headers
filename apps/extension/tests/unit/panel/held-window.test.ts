@@ -1,8 +1,9 @@
 /**
  * The Inspect window's page's view of its window: the tab its hold names, in
- * the page's own words, whether the window follows the tab in front, and
- * why it stays where it is though another tab is in front — read from the
- * background's records and from the browser, for the held page only.
+ * the page's own words and with its site's icon, whether the window follows
+ * the tab in front, why it stays where it is though another tab is in front,
+ * and the browser window the person was last in — read from the background's
+ * records and from the browser, for the held page only.
  */
 
 import { getCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -22,20 +23,19 @@ vi.mock('@openheaders/core/bridge', async (importOriginal) => {
 
 const KEY = 'oh.inspectorWindow';
 const STAYS_KEY = 'oh.inspectorWindow.stays';
+const FOCUSED_KEY = 'oh.inspectorWindow.focused';
 const OWN_TAB = 1100;
 
 interface BrowserTab {
   id: number;
   title?: string;
   url?: string;
+  favIconUrl?: string;
 }
+type TabChange = { title?: string; url?: string; favIconUrl?: string; status?: string };
 type Change = { newValue?: unknown; oldValue?: unknown };
 type ChangeListener = (changes: Record<string, Change>, areaName: string) => void;
-type UpdatedListener = (
-  tabId: number,
-  changeInfo: { title?: string; url?: string; status?: string },
-  tab: BrowserTab,
-) => void;
+type UpdatedListener = (tabId: number, changeInfo: TabChange, tab: BrowserTab) => void;
 
 let stored: Record<string, unknown>;
 let tabs: Map<number, BrowserTab>;
@@ -43,7 +43,7 @@ let changed: Set<ChangeListener>;
 let updated: Set<UpdatedListener>;
 let readTab: ReturnType<typeof vi.fn<(tabId: number) => Promise<BrowserTab>>>;
 
-function installBrowser(options: { devtools?: boolean; debuggable?: boolean } = {}): void {
+function installBrowser(options: { devtools?: boolean; debuggable?: boolean; siteIcons?: boolean } = {}): void {
   readTab = vi.fn<(tabId: number) => Promise<BrowserTab>>(async (tabId) => {
     const tab = tabs.get(tabId);
     if (!tab) throw new Error(`No tab with id: ${tabId}`);
@@ -53,6 +53,11 @@ function installBrowser(options: { devtools?: boolean; debuggable?: boolean } = 
     ...chromeMock,
     ...(options.devtools ? { devtools: { inspectedWindow: { tabId: -1 } } } : {}),
     debugger: options.debuggable === false ? undefined : {},
+    runtime: {
+      ...chromeMock.runtime,
+      getURL: (path: string) => `chrome-extension://test-id${path}`,
+      getManifest: () => ({ version: '4.0.0', permissions: options.siteIcons ? ['tabs', 'favicon'] : ['tabs'] }),
+    },
     tabs: {
       ...chromeMock.tabs,
       getCurrent: vi.fn(async () => ({ id: OWN_TAB })),
@@ -104,12 +109,23 @@ function sayStays(stays: 'cannot-show' | 'unsaved-edit' | null): void {
   for (const fn of [...changed]) fn({ [STAYS_KEY]: { newValue: stored[STAYS_KEY], oldValue } }, 'session');
 }
 
+/** The background names, beside the hold, the browser window the person was last in (`null` = it names none). */
+function sayFocused(windowId: unknown): void {
+  const oldValue = stored[FOCUSED_KEY];
+  if (windowId === null) delete stored[FOCUSED_KEY];
+  else stored[FOCUSED_KEY] = windowId;
+  for (const fn of [...changed]) fn({ [FOCUSED_KEY]: { newValue: stored[FOCUSED_KEY], oldValue } }, 'session');
+}
+
 /** The browser says a tab changed. */
-function tabChanged(tabId: number, changeInfo: { title?: string; url?: string; status?: string }): void {
+function tabChanged(tabId: number, changeInfo: TabChange): void {
   const tab = { ...(tabs.get(tabId) ?? { id: tabId }), ...changeInfo };
-  tabs.set(tabId, { id: tab.id, title: tab.title, url: tab.url });
+  tabs.set(tabId, { id: tab.id, title: tab.title, url: tab.url, favIconUrl: tab.favIconUrl });
   for (const fn of [...updated]) fn(tabId, changeInfo, tab);
 }
+
+/** A tab's words as the view says them, with no icon. */
+const words = (id: number, title: string, host: string) => ({ id, title, host, iconUrl: null });
 
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -138,9 +154,10 @@ describe('the view of the window the page is held in', () => {
     await settled();
 
     expect(view.get()).toEqual({
-      tab: { title: 'Dashboard', host: 'app.openheaders.io' },
+      tab: words(5, 'Dashboard', 'app.openheaders.io'),
       follow: false,
       stays: null,
+      focusedWindowId: null,
     });
   });
 
@@ -169,7 +186,7 @@ describe('the view of the window the page is held in', () => {
 
     write(hold(8));
     await settled();
-    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+    expect(view.get()?.tab).toEqual(words(8, 'API', 'api.openheaders.io:8443'));
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
@@ -189,11 +206,11 @@ describe('the view of the window the page is held in', () => {
     write(hold(6));
     write(hold(8));
     await settled();
-    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+    expect(view.get()?.tab).toEqual(words(8, 'API', 'api.openheaders.io:8443'));
 
     answer({ id: 6, title: 'Docs', url: 'https://docs.openheaders.io/' });
     await settled();
-    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+    expect(view.get()?.tab).toEqual(words(8, 'API', 'api.openheaders.io:8443'));
   });
 
   it('hears its tab change its name and its address', async () => {
@@ -203,10 +220,10 @@ describe('the view of the window the page is held in', () => {
     await settled();
 
     tabChanged(5, { title: 'Settings' });
-    expect(view.get()?.tab).toEqual({ title: 'Settings', host: 'app.openheaders.io' });
+    expect(view.get()?.tab).toEqual(words(5, 'Settings', 'app.openheaders.io'));
 
     tabChanged(5, { url: 'https://accounts.openheaders.io/sign-in' });
-    expect(view.get()?.tab).toEqual({ title: 'Settings', host: 'accounts.openheaders.io' });
+    expect(view.get()?.tab).toEqual(words(5, 'Settings', 'accounts.openheaders.io'));
   });
 
   it('says nothing new for another tab’s change, or for a change of neither name nor address', async () => {
@@ -246,7 +263,7 @@ describe('the view of the window the page is held in', () => {
 
     write(hold(null, { follow: true, followId: 'turn-on' }));
     await settled();
-    expect(view.get()).toEqual({ tab: null, follow: true, stays: null });
+    expect(view.get()).toEqual({ tab: null, follow: true, stays: null, focusedWindowId: null });
   });
 
   it('says no tab for one the browser no longer has', async () => {
@@ -255,7 +272,7 @@ describe('the view of the window the page is held in', () => {
     const view = createHeldWindowView();
     await settled();
 
-    expect(view.get()).toEqual({ tab: null, follow: false, stays: null });
+    expect(view.get()).toEqual({ tab: null, follow: false, stays: null, focusedWindowId: null });
   });
 
   it('cuts a long name to length, and keeps the host whole', async () => {
@@ -277,13 +294,13 @@ describe('the view of the window the page is held in', () => {
     const view = createHeldWindowView();
     await settled();
 
-    expect(view.get()?.tab).toEqual({ title: '', host: '' });
+    expect(view.get()?.tab).toEqual(words(5, '', ''));
   });
 });
 
 describe('why the window stays where it is', () => {
   const FOLLOWING = { follow: true, followId: 'turn-on' };
-  const DASHBOARD = { title: 'Dashboard', host: 'app.openheaders.io' };
+  const DASHBOARD = words(5, 'Dashboard', 'app.openheaders.io');
 
   it('is said from the record the page starts with', async () => {
     stored[KEY] = hold(5, FOLLOWING);
@@ -292,7 +309,7 @@ describe('why the window stays where it is', () => {
     const view = createHeldWindowView();
     await settled();
 
-    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, stays: 'cannot-show' });
+    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, stays: 'cannot-show', focusedWindowId: null });
   });
 
   it('is said when the background says so, and no more when it takes it back', async () => {
@@ -318,7 +335,7 @@ describe('why the window stays where it is', () => {
     await settled();
 
     sayStays('unsaved-edit');
-    expect(view.get()).toEqual({ tab: DASHBOARD, follow: false, stays: 'unsaved-edit' });
+    expect(view.get()).toEqual({ tab: DASHBOARD, follow: false, stays: 'unsaved-edit', focusedWindowId: null });
   });
 
   it('is nothing for a record that says anything else', async () => {
@@ -360,11 +377,11 @@ describe('why the window stays where it is', () => {
 
     write(hold(8, FOLLOWING));
     sayStays(null);
-    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, stays: null });
+    expect(view.get()).toEqual({ tab: DASHBOARD, follow: true, stays: null, focusedWindowId: null });
 
     answer({ id: 8, title: 'API', url: 'https://api.openheaders.io:8443/v1' });
     await settled();
-    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+    expect(view.get()?.tab).toEqual(words(8, 'API', 'api.openheaders.io:8443'));
   });
 
   it('is no view for a page no hold names', async () => {
@@ -374,6 +391,105 @@ describe('why the window stays where it is', () => {
     await settled();
 
     expect(view.get()).toBeNull();
+  });
+});
+
+describe('the browser window the person was last in', () => {
+  it('is said from the record the page starts with', async () => {
+    stored[KEY] = hold(5);
+    stored[FOCUSED_KEY] = 3;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.focusedWindowId).toBe(3);
+  });
+
+  it('is said as the background names another, and none when it names none', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    sayFocused(3);
+    expect(view.get()?.focusedWindowId).toBe(3);
+
+    sayFocused(4);
+    expect(view.get()?.focusedWindowId).toBe(4);
+
+    sayFocused(null);
+    expect(view.get()?.focusedWindowId).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(3);
+  });
+
+  it('says nothing new for a record that names the same window again', async () => {
+    stored[KEY] = hold(5);
+    stored[FOCUSED_KEY] = 3;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    sayFocused(3);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('is none for a record that is no window', async () => {
+    stored[KEY] = hold(5);
+    stored[FOCUSED_KEY] = 'the last one';
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.focusedWindowId).toBeNull();
+  });
+
+  it('is no view for a page no hold names', async () => {
+    stored[FOCUSED_KEY] = 3;
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toBeNull();
+  });
+});
+
+describe('the icon of the tab the window is on', () => {
+  const ICON =
+    'chrome-extension://test-id/_favicon/?pageUrl=https%3A%2F%2Fapp.openheaders.io%2Fdashboard%3Fteam%3D7&size=32';
+
+  it('is read from the browser’s own store, by the page’s address, where the browser offers one', async () => {
+    tabs.set(5, { ...tabs.get(5), id: 5, favIconUrl: 'https://app.openheaders.io/favicon.ico' });
+    stored[KEY] = hold(5);
+    installBrowser({ siteIcons: true });
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.tab?.iconUrl).toBe(ICON);
+  });
+
+  it('is none for a tab whose site has no icon, and appears when the site gets one', async () => {
+    stored[KEY] = hold(5);
+    installBrowser({ siteIcons: true });
+    const view = createHeldWindowView();
+    await settled();
+    expect(view.get()?.tab?.iconUrl).toBeNull();
+
+    tabChanged(5, { favIconUrl: 'https://app.openheaders.io/favicon.ico' });
+    expect(view.get()?.tab?.iconUrl).toBe(ICON);
+  });
+
+  it('is none where the browser offers no store, whatever the tab says', async () => {
+    tabs.set(5, { ...tabs.get(5), id: 5, favIconUrl: 'https://app.openheaders.io/favicon.ico' });
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.tab?.iconUrl).toBeNull();
   });
 });
 

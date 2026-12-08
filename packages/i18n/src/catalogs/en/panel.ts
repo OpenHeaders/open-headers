@@ -354,6 +354,16 @@ export const panel = {
   'panel.heldWindow.noTab': 'No tab to inspect',
   'panel.heldWindow.waiting': 'Waiting for a tab',
   'panel.heldWindow.waitingHint': 'Switch to a web page to inspect it.',
+  'panel.heldWindow.card.about': 'The window shows the active tab of the browser window you last clicked into.',
+  'panel.heldWindow.card.off': 'Off: the window stays on “{tab}”.',
+  'panel.heldWindow.card.on': 'On: the window is on the focused tab, “{tab}”.',
+  'panel.heldWindow.card.cannotShow': 'Still on “{tab}”: the focused tab can’t be inspected.',
+  'panel.heldWindow.card.unsavedEdit': 'Still on “{tab}”: an unsaved edit keeps the window there.',
+  'panel.heldWindow.card.noTab': 'No tab to inspect. The window takes the next web page that becomes the focused tab.',
+  'panel.heldWindow.card.window': 'Window {number}',
+  'panel.heldWindow.card.lastClicked': 'last clicked into',
+  'panel.heldWindow.card.legendActive': 'active in its window',
+  'panel.heldWindow.card.legendOn': 'this window is on it',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

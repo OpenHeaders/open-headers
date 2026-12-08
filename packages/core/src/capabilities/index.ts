@@ -1,5 +1,8 @@
 export type {
   AppUpdateInfo,
+  BrowserTabView,
+  BrowserWindowsApi,
+  BrowserWindowView,
   Capabilities,
   CapabilityName,
   HeldInspectorWindowApi,

@@ -81,14 +81,54 @@ export type HeldInspectorWindowStays = 'cannot-show' | 'unsaved-edit';
  */
 export interface HeldInspectorWindowView {
   /**
-   * The tab the window is on: its name, in the page's own words, and the
-   * host of its address. `null` while the window holds no tab.
+   * The tab the window is on: its name, in the page's own words, the host
+   * of its address, and where its site's icon is read from (`null` = it has
+   * none). `null` while the window holds no tab.
    */
-  readonly tab: { readonly title: string; readonly host: string } | null;
+  readonly tab: {
+    readonly id: number;
+    readonly title: string;
+    readonly host: string;
+    readonly iconUrl: string | null;
+  } | null;
   /** Whether the window moves to the tab in front. */
   readonly follow: boolean;
   /** Why the window stays where it is though another tab is in front (`null` = it does not). */
   readonly stays: HeldInspectorWindowStays | null;
+  /**
+   * The browser window the person was last in — the one whose active tab
+   * counts as focused. Never the Inspect window itself. `null` = none known.
+   */
+  readonly focusedWindowId: number | null;
+}
+
+/** A tab of a browser window, as {@link Capabilities.browserWindows} lists it. */
+export interface BrowserTabView {
+  readonly tabId: number;
+  /** Its name, in the page's own words — shown as text, cut to length. */
+  readonly title: string;
+  /** Where its site's icon is read from on this page (`null` = it has none, or the host shows none). */
+  readonly iconUrl: string | null;
+  /** Whether it is the active tab of its window. */
+  readonly active: boolean;
+}
+
+/** A browser window and its tabs, in their order in the window. */
+export interface BrowserWindowView {
+  readonly windowId: number;
+  readonly tabs: readonly BrowserTabView[];
+}
+
+/** The reader behind {@link Capabilities.browserWindows}. */
+export interface BrowserWindowsApi {
+  /** The windows as last read — the same list until it changes. Empty before the first read. */
+  get(): readonly BrowserWindowView[];
+  /**
+   * Hear the list change. The browser is read only while someone listens:
+   * the first listener starts the read, the last to leave stops it. Returns
+   * the unsubscribe handle.
+   */
+  subscribe(onChange: () => void): () => void;
 }
 
 /** The reader behind {@link Capabilities.heldInspectorWindow}. */
@@ -742,6 +782,14 @@ export interface Capabilities {
    * view is `null` on a page the host does not hold.
    */
   heldInspectorWindow?: () => HeldInspectorWindowApi;
+
+  /**
+   * The browser's windows and their tabs, for a drawing of the browser.
+   * Present only on a page that can read them (the Chromium-family
+   * extension surfaces); absent elsewhere, where shared UI draws no browser.
+   * The Inspect window is never among them.
+   */
+  browserWindows?: () => BrowserWindowsApi;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

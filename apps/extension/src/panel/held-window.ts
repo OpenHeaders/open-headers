@@ -1,13 +1,14 @@
 /**
  * The Inspect window's page's view of the window it is shown in: the tab the
  * background holds it on, in that page's own words, whether it follows the
- * tab in front, and why it stays where it is though another tab is in front.
+ * tab in front, why it stays where it is though another tab is in front,
+ * and the browser window the person was last in.
  *
  * The view is read, never told: the hold's record (`own-hold`) says the tab
- * and the choice, the record beside it says why the window stays, the
- * browser says the tab's name and address. The name is the page's own text —
- * shown as text, cut to length; of its address only the host is shown,
- * whole.
+ * and the choice, the records beside it say why the window stays and where
+ * the person was last, the browser says the tab's name, address and icon.
+ * The name is the page's own text — shown as text, cut to length; of its
+ * address only the host is shown, whole.
  *
  * The page asks the background for two things, and the background takes
  * them only from the window it holds: to turn following on or off, and to
@@ -25,18 +26,17 @@ import {
   registerCapability,
 } from '@openheaders/core/capabilities';
 import { insideDevtools } from '@/host/inspected-tab-id';
-import { watchOwnHold, watchStays } from '@/panel/own-hold';
+import { createTabIconUrl, TAB_TITLE_MAX } from '@/host/tab-words';
+import { watchFocusedWindow, watchOwnHold, watchStays } from '@/panel/own-hold';
 import type { InspectorWindowHold, InspectorWindowStays } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 
-/** The longest name shown of a tab: a page can title itself at any length. */
-const TITLE_MAX = 200;
-
-/** A tab's name and host, as the browser said them. */
+/** A tab's name, host and icon, as the browser said them. */
 interface TabWords {
   readonly tabId: number;
   readonly title: string;
   readonly host: string;
+  readonly iconUrl: string | null;
 }
 
 function hostOf(url: string | undefined): string {
@@ -47,12 +47,15 @@ function hostOf(url: string | undefined): string {
   }
 }
 
-function wordsOf(tabId: number, tab: chrome.tabs.Tab): TabWords {
-  return { tabId, title: (tab.title ?? '').slice(0, TITLE_MAX), host: hostOf(tab.url) };
-}
-
 export function createHeldWindowView(): HeldInspectorWindowApi {
   const api = getBrowserAPI();
+  const iconUrlOf = createTabIconUrl();
+  const wordsOf = (tabId: number, tab: chrome.tabs.Tab): TabWords => ({
+    tabId,
+    title: (tab.title ?? '').slice(0, TAB_TITLE_MAX),
+    host: hostOf(tab.url),
+    iconUrl: iconUrlOf(tab),
+  });
   const listeners = new Set<() => void>();
   /** The hold as the record has it now. */
   let hold: InspectorWindowHold | null = null;
@@ -60,11 +63,13 @@ export function createHeldWindowView(): HeldInspectorWindowApi {
   let shown: InspectorWindowHold | null = null;
   let words: TabWords | null = null;
   let stays: InspectorWindowStays | null = null;
+  let focusedWindowId: number | null = null;
   let view: HeldInspectorWindowView | null = null;
 
   const publish = (): void => {
     const named = shown && shown.tabId !== null && words?.tabId === shown.tabId ? words : null;
-    view = shown ? { tab: named && { title: named.title, host: named.host }, follow: shown.follow, stays } : null;
+    const tab = named && { id: named.tabId, title: named.title, host: named.host, iconUrl: named.iconUrl };
+    view = shown ? { tab, follow: shown.follow, stays, focusedWindowId } : null;
     for (const listener of [...listeners]) listener();
   };
 
@@ -92,9 +97,15 @@ export function createHeldWindowView(): HeldInspectorWindowApi {
     publish();
   });
 
+  watchFocusedWindow((next) => {
+    if (next === focusedWindowId) return;
+    focusedWindowId = next;
+    publish();
+  });
+
   api.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
     if (!shown || tabId !== shown.tabId) return;
-    if (changeInfo.title === undefined && changeInfo.url === undefined) return;
+    if (changeInfo.title === undefined && changeInfo.url === undefined && changeInfo.favIconUrl === undefined) return;
     words = wordsOf(tabId, tab);
     publish();
   });

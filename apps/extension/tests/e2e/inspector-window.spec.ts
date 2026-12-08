@@ -35,6 +35,11 @@
  *      window stays on its tab and says why: a web page that comes in front
  *      does not take it, nor does the ask for another tab. Once the edit is
  *      saved it goes to the tab in front.
+ *   9. The Follow switch's label opens a card that says how following
+ *      stands and draws the browser from what is there: every browser
+ *      window but the Inspect window, the one last in front marked, the tab
+ *      the window is on ringed with its site's icon; it is gone again when
+ *      the pointer leaves.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -51,7 +56,14 @@ import { WorkbenchPage } from './pages/workbench-page';
 const extensionPath = path.resolve(__dirname, '../../dist/chrome');
 const HOLD_KEY = 'oh.inspectorWindow';
 
-const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title></head><body>
+/** The site's icon: one transparent pixel. */
+const SITE_ICON = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title>
+<link rel="icon" type="image/png" href="/favicon.png"></head><body>
 <script>
   document.title = 'Site ' + location.pathname;
   window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
@@ -118,6 +130,11 @@ test.beforeAll(async () => {
     if (url.pathname.startsWith('/api/')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ name: 'John Doe', case: url.searchParams.get('oh-case') }));
+      return;
+    }
+    if (url.pathname === '/favicon.png') {
+      res.writeHead(200, { 'content-type': 'image/png' });
+      res.end(SITE_ICON);
       return;
     }
     res.writeHead(200, { 'content-type': 'text/html' });
@@ -435,4 +452,58 @@ test('an unsaved edit keeps the window on its tab until it is saved', async () =
   expect(await hold()).toMatchObject({ tabId: other, unsaved: false });
   await expect(stays).toHaveCount(0);
   await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /other');
+});
+
+test('the Follow label opens a card that draws the browser, with the window’s tab ringed', async () => {
+  const held = await hold();
+  expect(held).toMatchObject({ follow: true });
+  const { windows, focused } = await workbenchPage.evaluate(async (inspectWindowId) => {
+    const all = await chrome.windows.getAll({ populate: true });
+    const key = 'oh.inspectorWindow.focused';
+    return {
+      windows: all.filter((each) => each.id !== inspectWindowId).map((each) => (each.tabs ?? []).length),
+      focused: (await chrome.storage.session.get(key))[key] as number | undefined,
+    };
+  }, held?.windowId ?? -1);
+  const heldWindow = await workbenchPage.evaluate(
+    async (tabId) => (await chrome.tabs.get(tabId)).windowId,
+    held?.tabId ?? -1,
+  );
+  // Following, the window is on the tab in front: the browser window last in front is its tab's.
+  expect(focused).toBe(heldWindow);
+
+  const card = windowPage.getByTestId('held-window-card');
+  await expect(card).toHaveCount(0);
+  await windowPage.getByTestId('held-window-follow-label').hover();
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId('held-window-card-now')).toHaveText(
+    'On: the window is on the focused tab, “Site /other”.',
+  );
+
+  // Every browser window but the Inspect window itself, each with the count of its tabs.
+  const drawn = card.getByTestId('mini-browser-window');
+  await expect(drawn).toHaveCount(windows.length);
+  for (const [index, tabs] of windows.entries()) {
+    await expect(drawn.nth(index).locator('.oh-mini-browser-count')).toHaveText(tabs === 1 ? '1 tab' : `${tabs} tabs`);
+  }
+
+  // The window's tab is ringed, in the browser window marked as the one last clicked into, with its site's icon.
+  const ringed = card.locator('[data-testid="mini-browser-tab"][data-ring="inspected"]');
+  await expect(ringed).toHaveCount(1);
+  await expect(ringed).toHaveText('Site /other');
+  const marked = card.locator('[data-testid="mini-browser-window"][data-front]');
+  await expect(marked).toHaveCount(1);
+  await expect(marked.locator('.oh-mini-browser-front')).toHaveText('last clicked into');
+  await expect(marked.locator('[data-ring="inspected"]')).toHaveCount(1);
+  await expect
+    .poll(() => ringed.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  expect(await ringed.locator('img').getAttribute('src')).toContain('/_favicon/?pageUrl=');
+
+  // The line carries the same icon beside the tab's name.
+  await expect(windowPage.getByTestId('held-window-tab').locator('img')).toHaveCount(1);
+
+  // The pointer leaves: the card is gone.
+  await windowPage.mouse.move(700, 500);
+  await expect(card).toHaveCount(0);
 });

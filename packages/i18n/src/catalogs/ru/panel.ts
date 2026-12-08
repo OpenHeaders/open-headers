@@ -394,6 +394,18 @@ export const panel = {
   'panel.heldWindow.noTab': 'Нет вкладки для изучения',
   'panel.heldWindow.waiting': 'Ожидание вкладки',
   'panel.heldWindow.waitingHint': 'Перейдите на веб-страницу, чтобы изучить её.',
+  'panel.heldWindow.card.about':
+    'Окно показывает активную вкладку того окна браузера, в котором вы щёлкнули последним.',
+  'panel.heldWindow.card.off': 'Выключено: окно остаётся на «{tab}».',
+  'panel.heldWindow.card.on': 'Включено: окно на вкладке в фокусе, «{tab}».',
+  'panel.heldWindow.card.cannotShow': 'По-прежнему на «{tab}»: вкладку в фокусе нельзя изучить.',
+  'panel.heldWindow.card.unsavedEdit': 'По-прежнему на «{tab}»: несохранённая правка удерживает окно там.',
+  'panel.heldWindow.card.noTab':
+    'Нет вкладки для изучения. Окно возьмёт следующую веб-страницу, которая станет вкладкой в фокусе.',
+  'panel.heldWindow.card.window': 'Окно {number}',
+  'panel.heldWindow.card.lastClicked': 'последний щелчок здесь',
+  'panel.heldWindow.card.legendActive': 'активна в своём окне',
+  'panel.heldWindow.card.legendOn': 'это окно на ней',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

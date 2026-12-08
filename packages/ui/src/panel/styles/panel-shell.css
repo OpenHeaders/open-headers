@@ -129,6 +129,71 @@
   border-radius: 50%;
 }
 
+/* The switch's label opens the Follow card: its words say so under the pointer. */
+.dt-held-strip-follow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: default;
+}
+
+.dt-held-strip-follow-label:hover > span:last-child {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+/* ── Follow card ────────────────────────────────────────── */
+/* What the label opens: what following does, how it stands now, and the
+ * browser drawn small with a legend under it. */
+.dt-held-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, calc(100vw - 48px));
+  font-size: 11.5px;
+}
+
+.dt-held-card-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dt-held-card-about {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.dt-held-card-now {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dt-held-card-now > .dt-held-strip-dot {
+  position: relative;
+  top: -1px;
+}
+
+.dt-held-card-now[data-tone='stays'] {
+  color: var(--ant-color-warning);
+}
+
+.dt-held-card-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  font-size: 10.5px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.dt-held-card-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .dt-held-strip-divider {
   flex: none;
   width: 1px;

@@ -9,7 +9,8 @@
  * its tab, holding none until one comes in front. A tab it comes back to
  * under the same turn-on is the session it left. Beside the hold it says
  * why it stays where it is though another tab is in front: a tab it cannot
- * show, or an unsaved edit in its page, which keeps it on its tab.
+ * show, or an unsaved edit in its page, which keeps it on its tab. In a
+ * third record it names the browser window the person was last in.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -22,6 +23,7 @@ import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 
 const KEY = 'oh.inspectorWindow';
 const STAYS_KEY = 'oh.inspectorWindow.stays';
+const FOCUSED_KEY = 'oh.inspectorWindow.focused';
 const PANEL = 'chrome-extension://test-id/panel.html?ohInspectTabId=';
 const PAGE = 'https://app.openheaders.io/dashboard';
 /** How long a tab stays in front before a following window moves to it. */
@@ -31,7 +33,7 @@ type UpdatedListener = (tabId: number, changeInfo: { url?: string }) => void;
 
 interface Browser {
   /** The tabs that are really there, by id. */
-  tabs: Map<number, { id: number; url: string; incognito: boolean }>;
+  tabs: Map<number, { id: number; url: string; incognito: boolean; windowId?: number }>;
   stored: Record<string, unknown>;
   nextWindow: number;
   updated: Set<UpdatedListener>;
@@ -50,8 +52,8 @@ let onSessionStart: ReturnType<typeof vi.fn<(tabId: number, token: string, opene
 function installBrowser(): void {
   browser = {
     tabs: new Map([
-      [5, { id: 5, url: PAGE, incognito: false }],
-      [6, { id: 6, url: 'https://docs.openheaders.io/', incognito: false }],
+      [5, { id: 5, url: PAGE, incognito: false, windowId: 1 }],
+      [6, { id: 6, url: 'https://docs.openheaders.io/', incognito: false, windowId: 1 }],
       [7, { id: 7, url: 'https://private.openheaders.io/', incognito: true }],
       [8, { id: 8, url: 'https://api.openheaders.io/', incognito: false }],
       [9, { id: 9, url: 'chrome://extensions/', incognito: false }],
@@ -1347,5 +1349,100 @@ describe('an unsaved edit in the window’s page', () => {
     await vi.advanceTimersByTimeAsync(SETTLE_MS * 4);
     expect(heldTab()).toBe(5);
     expect(browser.stored[STAYS_KEY]).toBe('unsaved-edit');
+  });
+});
+
+describe('the browser window the person was last in', () => {
+  it('is, for a new window, the one its press came from', async () => {
+    await start().open(5);
+
+    expect(browser.stored[FOCUSED_KEY]).toBe(1);
+  });
+
+  it('is, for a new window, the one of the tab in front when the browser has named it', async () => {
+    const window = start();
+    window.noteTabInFront(inFront(6, { windowId: 3 }));
+    await window.open(5);
+
+    expect(browser.stored[FOCUSED_KEY]).toBe(3);
+  });
+
+  it('is the press’s when the Inspect window was already in front as its hold began', async () => {
+    const window = start();
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    await window.open(5);
+
+    expect(browser.stored[FOCUSED_KEY]).toBe(1);
+  });
+
+  it('moves with the tab in front, whether the window follows or not and whatever that tab is', async () => {
+    const window = start();
+    await window.open(5);
+
+    window.noteTabInFront(inFront(6, { windowId: 3 }));
+    expect(browser.stored[FOCUSED_KEY]).toBe(3);
+
+    window.noteTabInFront(inFront(9, { windowId: 4 }));
+    expect(browser.stored[FOCUSED_KEY]).toBe(4);
+  });
+
+  it('stays as it was while the Inspect window itself is in front, and while the browser names no tab', async () => {
+    const window = start();
+    await window.open(5);
+    window.noteTabInFront(inFront(6, { windowId: 3 }));
+
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    expect(browser.stored[FOCUSED_KEY]).toBe(3);
+
+    window.noteTabInFront(null);
+    expect(browser.stored[FOCUSED_KEY]).toBe(3);
+  });
+
+  it('is said no more once the hold ends', async () => {
+    const window = start();
+    await window.open(5);
+    window.noteTabInFront(inFront(6, { windowId: 3 }));
+
+    closeTab(1100);
+    expect(browser.stored[KEY]).toBeUndefined();
+    expect(browser.stored[FOCUSED_KEY]).toBeUndefined();
+  });
+
+  it('is said of no window while none is held', async () => {
+    const window = start();
+    window.noteTabInFront(inFront(6, { windowId: 3 }));
+    await settled();
+
+    expect(browser.stored[FOCUSED_KEY]).toBeUndefined();
+  });
+
+  it('a woken background keeps what it had kept while the Inspect window itself is in front', async () => {
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+    browser.stored[KEY] = kept();
+    browser.stored[FOCUSED_KEY] = 3;
+
+    const window = start();
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    await settled();
+    expect(browser.stored[FOCUSED_KEY]).toBe(3);
+
+    window.noteTabInFront(inFront(6, { windowId: 4 }));
+    expect(browser.stored[FOCUSED_KEY]).toBe(4);
+  });
+
+  it('a woken background drops what it had kept when no hold is left, and takes nothing that is no window', async () => {
+    browser.stored[KEY] = kept();
+    browser.stored[FOCUSED_KEY] = 3;
+    start();
+    await settled();
+    expect(browser.stored[FOCUSED_KEY]).toBeUndefined();
+
+    browser.tabs.set(1100, { id: 1100, url: `${PANEL}5`, incognito: false });
+    browser.stored[KEY] = kept();
+    browser.stored[FOCUSED_KEY] = 'the last one';
+    const window = start();
+    window.noteTabInFront(inFront(1100, { windowId: 100 }));
+    await settled();
+    expect(browser.stored[FOCUSED_KEY]).toBe('the last one');
   });
 });

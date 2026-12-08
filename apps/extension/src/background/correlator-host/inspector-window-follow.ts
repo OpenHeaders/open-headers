@@ -14,6 +14,10 @@
  * in front, and no tab named, change nothing of what it said; what it said
  * stands only while its cause does.
  *
+ * The tab that counts as focused is the active one of the browser window
+ * the person was last in (`focusedWindow`) — never the Inspect window, which
+ * is in front itself whenever it is clicked into.
+ *
  * A turn-on of following names one session a tab, so a tab the window comes
  * back to is the session it left and its list goes on. The tab the turn-on
  * found the window on keeps the session it had. A new turn-on names every
@@ -57,6 +61,15 @@ export function whyStays(
   if (!hold.follow) return still;
   if (front.incognito !== hold.incognito || !isTrackableUrl(front.url)) return 'cannot-show';
   return heldByEdit(hold) ? 'unsaved-edit' : null;
+}
+
+/**
+ * The browser window the person was last in — the one whose active tab
+ * counts as focused: that of the tab in front. With the Inspect window
+ * itself in front, or no tab named, the one that was stands (`was`).
+ */
+export function focusedWindow(front: TabInFront | null, hold: InspectorWindowHold, was: number | null): number | null {
+  return front === null || front.windowId === hold.windowId ? was : front.windowId;
 }
 
 /** The session a following window has of a tab, under the turn-on it follows by. */

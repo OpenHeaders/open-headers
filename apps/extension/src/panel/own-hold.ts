@@ -11,7 +11,8 @@
  *
  * Beside the hold the background says why the window stays where it is
  * though another tab is in front. That record names no window — there is one
- * Inspect window — so it speaks to the page a hold names.
+ * Inspect window — so it speaks to the page a hold names. So does the
+ * record of the browser window the person was last in.
  *
  * The page reads the records rather than being told: one that missed a
  * change — still loading, or loaded again — has them as they stand at its
@@ -20,10 +21,12 @@
 
 import { insideDevtools } from '@/host/inspected-tab-id';
 import {
+  INSPECTOR_WINDOW_FOCUSED_KEY,
   INSPECTOR_WINDOW_HOLD_KEY,
   INSPECTOR_WINDOW_STAYS_KEY,
   type InspectorWindowHold,
   type InspectorWindowStays,
+  isInspectorWindowFocused,
   isInspectorWindowHold,
   isInspectorWindowStays,
 } from '@/shared/inspector-window-hold';
@@ -61,4 +64,9 @@ export function watchOwnHold(onHold: (hold: InspectorWindowHold | null) => void)
 /** Hear why the Inspect window stays where it is, at the page's start and at every change (`null` = it does not). */
 export function watchStays(onStays: (stays: InspectorWindowStays | null) => void): void {
   watchRecord(INSPECTOR_WINDOW_STAYS_KEY, (record) => onStays(isInspectorWindowStays(record) ? record : null));
+}
+
+/** Hear the browser window the person was last in, at the page's start and at every change (`null` = none known). */
+export function watchFocusedWindow(onFocused: (windowId: number | null) => void): void {
+  watchRecord(INSPECTOR_WINDOW_FOCUSED_KEY, (record) => onFocused(isInspectorWindowFocused(record) ? record : null));
 }

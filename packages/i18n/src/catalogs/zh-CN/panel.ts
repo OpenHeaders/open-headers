@@ -330,6 +330,16 @@ export const panel = {
   'panel.heldWindow.noTab': '没有可检查的标签页',
   'panel.heldWindow.waiting': '正在等待标签页',
   'panel.heldWindow.waitingHint': '切换到网页即可检查。',
+  'panel.heldWindow.card.about': '窗口显示您最后点击的浏览器窗口中的活动标签页。',
+  'panel.heldWindow.card.off': '关闭:窗口停留在“{tab}”。',
+  'panel.heldWindow.card.on': '开启:窗口位于获得焦点的标签页“{tab}”。',
+  'panel.heldWindow.card.cannotShow': '仍停留在“{tab}”:获得焦点的标签页无法检查。',
+  'panel.heldWindow.card.unsavedEdit': '仍停留在“{tab}”:有未保存的编辑,窗口将停留在那里。',
+  'panel.heldWindow.card.noTab': '没有可检查的标签页。窗口将显示下一个获得焦点的网页。',
+  'panel.heldWindow.card.window': '窗口 {number}',
+  'panel.heldWindow.card.lastClicked': '最后点击',
+  'panel.heldWindow.card.legendActive': '在其窗口中处于活动状态',
+  'panel.heldWindow.card.legendOn': '此窗口正显示它',
 
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',

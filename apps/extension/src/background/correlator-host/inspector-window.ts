@@ -45,6 +45,11 @@
  * another tab is in front (`whyStays`): a tab it cannot show, or an
  * unsaved edit. Its page tells the person.
  *
+ * In a third record it names the browser window the person was last in
+ * (`focusedWindow`), whose active tab is the one that counts as focused:
+ * its page marks that window in its drawing of the browser. A new window
+ * starts with the one its press came from.
+ *
  * Offered where the browser can debug a tab, and only on a page it may
  * enter; nothing remote reaches {@link InspectorWindow.open}.
  */
@@ -53,18 +58,20 @@ import { hasCapability } from '@openheaders/core/capabilities';
 import type { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { INSPECTED_TAB_PARAM } from '@/host/inspected-tab-id';
 import {
+  INSPECTOR_WINDOW_FOCUSED_KEY,
   INSPECTOR_WINDOW_HOLD_KEY,
   INSPECTOR_WINDOW_STAYS_KEY,
   type InspectorWindowHold,
   type InspectorWindowStays,
   type InspectorWindowTabHold,
+  isInspectorWindowFocused,
   isInspectorWindowHold,
   isInspectorWindowStays,
 } from '@/shared/inspector-window-hold';
 import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { FollowedTab } from './cdp-asks';
-import { followedSession, heldByEdit, tabToFollow, whyStays } from './inspector-window-follow';
+import { focusedWindow, followedSession, heldByEdit, tabToFollow, whyStays } from './inspector-window-follow';
 import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
@@ -142,6 +149,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
   let settling: { readonly tabId: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
   /** Why the record beside the hold says the window stays where it is (`null` = it says nothing). */
   let stays: InspectorWindowStays | null = null;
+  /** The browser window the record beside the hold names as the one the person was last in (`null` = none). */
+  let focused: number | null = null;
   /** Whether the kept records were read back: nothing is said beside the hold before that. */
   let restored = false;
 
@@ -187,9 +196,22 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     void write.catch(() => {});
   };
 
-  /** Say why the window stays where it is, as the hold and the tab in front stand now. */
-  const sayStays = (): void => {
-    if (restored) keepStays(hold ? whyStays(front, hold, stays) : null);
+  /** Keep in its record beside the hold, when it changed, the browser window the person was last in. */
+  const keepFocused = (next: number | null): void => {
+    if (next === focused) return;
+    focused = next;
+    const area = api.storage?.session;
+    if (!area) return;
+    const write =
+      next === null ? area.remove(INSPECTOR_WINDOW_FOCUSED_KEY) : area.set({ [INSPECTOR_WINDOW_FOCUSED_KEY]: next });
+    void write.catch(() => {});
+  };
+
+  /** Say beside the hold, as it and the tab in front stand now, why the window stays and where the person was last. */
+  const sayBeside = (): void => {
+    if (!restored) return;
+    keepStays(hold ? whyStays(front, hold, stays) : null);
+    keepFocused(hold ? focusedWindow(front, hold, focused) : null);
   };
 
   /** Replace the hold; what it asks of Debug mode for the tabs it leaves and takes follows. */
@@ -202,7 +224,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     if (taken) onSessions(taken.tabId, [taken.token]);
     onFollowed(followedBy(next));
     settle();
-    sayStays();
+    sayBeside();
   };
 
   const begin = (next: InspectorWindowTabHold): void => {
@@ -227,6 +249,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
       const stored: unknown = (await area?.get(INSPECTOR_WINDOW_HOLD_KEY))?.[INSPECTOR_WINDOW_HOLD_KEY];
       const said: unknown = (await area?.get(INSPECTOR_WINDOW_STAYS_KEY))?.[INSPECTOR_WINDOW_STAYS_KEY];
       stays = isInspectorWindowStays(said) ? said : null;
+      const last: unknown = (await area?.get(INSPECTOR_WINDOW_FOCUSED_KEY))?.[INSPECTOR_WINDOW_FOCUSED_KEY];
+      focused = isInspectorWindowFocused(last) ? last : null;
       if (!isInspectorWindowHold(stored)) return;
       const [windowTab, tab] = await Promise.all([
         tabAt(stored.windowTabId),
@@ -240,9 +264,9 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     } catch {
       // Storage unavailable — a hold lives for this run of the background.
     } finally {
-      // What was kept is known: from here the record beside the hold says what stands.
+      // What was kept is known: from here the records beside the hold say what stands.
       restored = true;
-      sayStays();
+      sayBeside();
     }
   })();
 
@@ -319,6 +343,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
           incognito,
           unsaved: false,
         });
+        // Until the person is in a browser window again, the one the press came from is where they were last.
+        if (focused === null) keepFocused(tab.windowId);
         return { ok: true };
       } catch {
         return { ok: false, reason: 'failed' };
@@ -349,7 +375,7 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
     noteTabInFront(next) {
       front = next;
       settle();
-      sayStays();
+      sayBeside();
     },
   };
 }

@@ -12,7 +12,11 @@
  * changes; a dot before its label says how following stands — off,
  * following, or staying for a reason. It shows the host's record of the
  * choice, not the press: a press asks, and the switch turns when the record
- * does.
+ * does. Its label opens a card that says how following stands and draws
+ * the browser (`HeldWindowFollowCard`), mounted only while it is open.
+ *
+ * The tab's name carries its site's icon where the host reads one, a globe
+ * where it does not.
  *
  * One sentence at a time. While the window stays on its tab though another
  * is focused — a tab it cannot show, or an unsaved edit that a move would
@@ -22,15 +26,16 @@
  * name's place.
  */
 
-import { GlobalOutlined } from '@ant-design/icons';
 import type { HeldInspectorWindowStays } from '@openheaders/core/capabilities';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useControlTabId, useTabPaused } from '@openheaders/ui/shared/debug-mode';
+import { TabIcon } from '@openheaders/ui/shared/mini-browser';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
-import { Switch, theme } from 'antd';
+import { Popover, Switch, theme } from 'antd';
 import type React from 'react';
 import { useHeldWindow } from '../data/held-window';
+import { HeldWindowFollowCard } from './HeldWindowFollowCard';
 
 const STAYS_KEYS: Record<HeldInspectorWindowStays, MessageKey> = {
   'cannot-show': 'panel.heldWindow.frontNotInspectable',
@@ -54,8 +59,18 @@ export const HeldWindowStrip: React.FC = () => {
   return (
     <div className="dt-held-strip" data-testid="held-window-strip">
       <span className="dt-held-strip-follow">
-        <span className="dt-held-strip-dot" data-tone={tone} style={{ background: dotColor }} aria-hidden="true" />
-        <span>{follow}</span>
+        <Popover
+          placement="bottomLeft"
+          trigger={['click', 'hover']}
+          title={<span className="dt-held-card-title">{follow}</span>}
+          destroyOnHidden
+          content={<HeldWindowFollowCard view={view} stays={stays} tone={tone} dotColor={dotColor} />}
+        >
+          <span className="dt-held-strip-follow-label" data-testid="held-window-follow-label">
+            <span className="dt-held-strip-dot" data-tone={tone} style={{ background: dotColor }} aria-hidden="true" />
+            <span>{follow}</span>
+          </span>
+        </Popover>
         <Switch
           size="small"
           checked={view.follow}
@@ -67,7 +82,7 @@ export const HeldWindowStrip: React.FC = () => {
       {view.tab ? (
         <span className="dt-held-strip-tab" data-testid="held-window-tab">
           {stays && <span className="dt-held-strip-still">{t('panel.heldWindow.stillOn')}</span>}
-          <GlobalOutlined aria-hidden="true" />
+          <TabIcon url={view.tab.iconUrl} />
           {view.tab.title && <span className="dt-held-strip-title">{view.tab.title}</span>}
           {view.tab.host && <span className="dt-held-strip-host">{view.tab.host}</span>}
         </span>

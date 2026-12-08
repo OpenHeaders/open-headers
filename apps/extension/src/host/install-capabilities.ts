@@ -26,6 +26,7 @@ import './install-workflow-authoring';
 import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
 import { hasSidePanelSurface } from '@/background/view-mode/select-adapter';
 import { getBrowserAPI } from '@/types/browser';
+import { createBrowserWindows } from './browser-windows';
 import { companionReveal } from './companion-reveal';
 import { desktopLaunch } from './desktop-launch';
 import { nmAutoPair } from './nm-auto-pair';
@@ -45,8 +46,13 @@ registerCapability('getActiveWorkspaceId', () =>
 // DevTools, and both come from that protocol. Elsewhere the capability
 // stays absent and shared UI keeps showing the way to the panel inside the
 // browser's own developer tools.
+//
+// With it, the browser's windows and tabs, for the cards that draw them: a
+// page here reads them itself, and only while such a card is open.
 if (getBrowserAPI().debugger !== undefined) {
   registerCapability('inspectorWindow', (tabId) => hostBridge.call('openInspectorWindow', { tabId }));
+  const browserWindows = createBrowserWindows();
+  registerCapability('browserWindows', () => browserWindows);
 }
 
 // Kicks the SW into rebroadcasting current state to the just-mounted
