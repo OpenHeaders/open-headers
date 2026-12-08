@@ -383,6 +383,9 @@ export const panel = {
   'panel.status.theme.dark': 'Oscuro',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Seguir la pestaña en primer plano',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Contraer esta sección',

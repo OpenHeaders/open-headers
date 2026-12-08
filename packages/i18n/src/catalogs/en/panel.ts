@@ -345,6 +345,9 @@ export const panel = {
   'panel.status.theme.dark': 'Dark',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Follow the tab in front',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Collapse this section',

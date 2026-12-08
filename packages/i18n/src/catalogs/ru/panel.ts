@@ -385,6 +385,9 @@ export const panel = {
   'panel.status.theme.dark': 'Тёмная',
   'panel.status.theme.auto': 'Авто',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Следовать за вкладкой на переднем плане',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Свернуть этот раздел',

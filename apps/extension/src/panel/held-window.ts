@@ -1,0 +1,105 @@
+/**
+ * The Inspect window's page's view of the window it is shown in: the tab the
+ * background holds it on, in that page's own words, and whether it follows
+ * the tab in front.
+ *
+ * The view is read, never told: the hold's record (`own-hold`) says the tab
+ * and the choice, the browser says the tab's name and address. The name is
+ * the page's own text — shown as text, cut to length; of its address only
+ * the host is shown, whole. Turning following on or off is an ask to the
+ * background, which takes it only from the window it holds; the view then
+ * says what the record says.
+ *
+ * A page no hold names — a panel address typed by hand, the panel inside the
+ * browser's developer tools — has no view.
+ */
+
+import { hostBridge } from '@openheaders/core/bridge';
+import {
+  type HeldInspectorWindowApi,
+  type HeldInspectorWindowView,
+  registerCapability,
+} from '@openheaders/core/capabilities';
+import { insideDevtools } from '@/host/inspected-tab-id';
+import { watchOwnHold } from '@/panel/own-hold';
+import type { InspectorWindowHold } from '@/shared/inspector-window-hold';
+import { getBrowserAPI } from '@/types/browser';
+
+/** The longest name shown of a tab: a page can title itself at any length. */
+const TITLE_MAX = 200;
+
+/** A tab's name and host, as the browser said them. */
+interface TabWords {
+  readonly tabId: number;
+  readonly title: string;
+  readonly host: string;
+}
+
+function hostOf(url: string | undefined): string {
+  try {
+    return url ? new URL(url).host : '';
+  } catch {
+    return '';
+  }
+}
+
+function wordsOf(tabId: number, tab: chrome.tabs.Tab): TabWords {
+  return { tabId, title: (tab.title ?? '').slice(0, TITLE_MAX), host: hostOf(tab.url) };
+}
+
+export function createHeldWindowView(): HeldInspectorWindowApi {
+  const api = getBrowserAPI();
+  const listeners = new Set<() => void>();
+  let hold: InspectorWindowHold | null = null;
+  let words: TabWords | null = null;
+  let view: HeldInspectorWindowView | null = null;
+
+  const publish = (): void => {
+    const named = hold && hold.tabId !== null && words?.tabId === hold.tabId ? words : null;
+    view = hold ? { tab: named && { title: named.title, host: named.host }, follow: hold.follow } : null;
+    for (const listener of [...listeners]) listener();
+  };
+
+  /** The hold as it stands now: a tab it newly names is shown once the browser has said its words. */
+  const show = async (next: InspectorWindowHold | null): Promise<void> => {
+    hold = next;
+    if (next && next.tabId !== null && words?.tabId !== next.tabId) {
+      const tabId = next.tabId;
+      const tab = await api.tabs.get(tabId).catch(() => null);
+      // A later hold took the window while the browser answered.
+      if (hold !== next) return;
+      words = tab ? wordsOf(tabId, tab) : null;
+    }
+    publish();
+  };
+
+  watchOwnHold((next) => void show(next));
+
+  api.tabs.onUpdated?.addListener((tabId, changeInfo, tab) => {
+    if (!hold || tabId !== hold.tabId) return;
+    if (changeInfo.title === undefined && changeInfo.url === undefined) return;
+    words = wordsOf(tabId, tab);
+    publish();
+  });
+
+  return {
+    get: () => view,
+    subscribe(onChange) {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    setFollow: (follow) => hostBridge.call('setInspectorWindowFollow', { follow }),
+  };
+}
+
+/**
+ * Offer the page's view of its window to the shared panel — where the
+ * browser has such a window, and never inside its developer tools.
+ */
+export function startHeldWindow(): void {
+  if (insideDevtools() || getBrowserAPI().debugger === undefined) return;
+  const held = createHeldWindowView();
+  registerCapability('heldInspectorWindow', () => held);
+}

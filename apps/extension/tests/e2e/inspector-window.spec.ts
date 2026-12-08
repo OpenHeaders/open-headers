@@ -6,7 +6,8 @@
  * it serves itself:
  *
  *   1. The ask opens one window on the first tab: the background holds
- *      that tab, and the window lists a request the tab makes.
+ *      that tab, the window names it in the line under its toolbar, and
+ *      lists a request the tab makes.
  *   2. The ask for the second tab moves that window there without loading
  *      its page again: no second window, the same document, its address
  *      and the hold on the second tab, no row of the first tab left; a
@@ -14,9 +15,9 @@
  *      is not.
  *   3. The ask for the first tab again moves it back the same way.
  *   4. Following the tab in front is off in a new window and is the
- *      window's own choice: its page turns it on and off, another
- *      extension page and a panel address typed by hand do not, and a
- *      move to another tab keeps it as chosen.
+ *      window's own choice: the switch on its page turns it on, another
+ *      extension page and a panel address typed by hand — which shows no
+ *      such switch — do not, and a move to another tab keeps it as chosen.
  *   5. With following on the window moves, in place, to a web page that
  *      comes in front; it stays on its tab while a page the browser will
  *      not let it enter is in front; when its tab closes it stays open on
@@ -149,6 +150,12 @@ test('the ask opens one window, held on the tab asked for', async () => {
   windowDocument = await windowPage.evaluate(() => performance.timeOrigin);
   expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
 
+  // The window says which tab it is on, in the page's own words, and offers to follow.
+  const strip = windowPage.getByTestId('held-window-strip');
+  await expect(strip.getByTestId('held-window-tab')).toContainText('Site /first');
+  await expect(strip.getByTestId('held-window-tab')).toContainText(new URL(origin).host);
+  await expect(strip.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+
   await first.page.evaluate(() => window.ohRequest('first-a'));
   await expect(rowsOf('first-a')).toHaveCount(1, { timeout: 10_000 });
 });
@@ -161,6 +168,7 @@ test('the ask for another tab moves the window there without loading its page ag
   const after = await hold();
   expect(after).toMatchObject({ windowId: before?.windowId, windowTabId: before?.windowTabId, tabId: second.id });
   expect(after?.token).not.toBe(before?.token);
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /second');
   await expect(rowsOf('first-a')).toHaveCount(0);
 
   await first.page.evaluate(() => window.ohRequest('stray-a'));
@@ -194,20 +202,27 @@ test('following is the window’s own choice, off until its own page turns it on
   expect(await askFollow(workbenchPage, true)).toEqual({ ok: false });
   const typed = await context.newPage();
   await typed.goto(windowPage.url());
+  await expect(typed.locator('.dt-panel-root')).toBeVisible({ timeout: 15_000 });
+  await expect(typed.getByTestId('held-window-strip')).toHaveCount(0);
   expect(await askFollow(typed, true)).toEqual({ ok: false });
   await typed.close();
   expect(await hold()).toMatchObject({ follow: false });
 
-  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
-  expect(await hold()).toMatchObject({ tabId: first.id, follow: true });
+  // The window's own switch turns it on, and shows what the background kept.
+  const follow = windowPage.getByTestId('held-window-strip').getByRole('switch');
+  await follow.click();
+  await expect.poll(hold).toMatchObject({ tabId: first.id, follow: true });
+  await expect(follow).toHaveAttribute('aria-checked', 'true');
 
   // A move to another tab keeps the choice.
   expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
   await expectMovedInPlace(second.id);
   expect(await hold()).toMatchObject({ tabId: second.id, follow: true });
 
-  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
-  expect(await hold()).toMatchObject({ tabId: second.id, follow: false });
+  await expect(follow).toHaveAttribute('aria-checked', 'true');
+  await follow.click();
+  await expect.poll(hold).toMatchObject({ tabId: second.id, follow: false });
+  await expect(follow).toHaveAttribute('aria-checked', 'false');
 });
 
 /** The tab the browser names as the one in front. */

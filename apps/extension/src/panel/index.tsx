@@ -24,6 +24,7 @@ import { insideDevtools, inspectedTabId, observeInspectedTabId } from '@/host/in
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
 import { startContextSentinel } from '@/panel/context-sentinel';
 import { startHeldTab } from '@/panel/held-tab';
+import { startHeldWindow } from '@/panel/held-window';
 import '@openheaders/ui/shared/dock-layout/dock-layout.css';
 import '@openheaders/ui/panel/styles/panel.css';
 
@@ -40,6 +41,10 @@ startContextSentinel();
 // In the Inspect window the page keeps to the tab its hold names, moved
 // there by a press on another tab — see `held-tab.ts`.
 startHeldTab();
+
+// There the page also says which tab it is on, and holds the window's own
+// Follow switch — see `held-window.ts`.
+startHeldWindow();
 
 /** The panel on the tab this page inspects — in a window of its own, a tab that can change. */
 function Panel() {

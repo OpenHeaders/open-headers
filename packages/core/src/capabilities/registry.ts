@@ -69,6 +69,36 @@ export interface WhatsNewHistoryApi {
 }
 
 /**
+ * What a panel page shows of the Inspect window it is held in, read through
+ * {@link Capabilities.heldInspectorWindow}.
+ */
+export interface HeldInspectorWindowView {
+  /**
+   * The tab the window is on: its name, in the page's own words, and the
+   * host of its address. `null` while the window holds no tab.
+   */
+  readonly tab: { readonly title: string; readonly host: string } | null;
+  /** Whether the window moves to the tab in front. */
+  readonly follow: boolean;
+}
+
+/** The reader behind {@link Capabilities.heldInspectorWindow}. */
+export interface HeldInspectorWindowApi {
+  /**
+   * The view as it stands — the same object until it changes. `null` while
+   * the host holds no such window on this page.
+   */
+  get(): HeldInspectorWindowView | null;
+  /** Hear the view change. Returns the unsubscribe handle. */
+  subscribe(onChange: () => void): () => void;
+  /**
+   * Ask the host to turn following on or off. `ok: false` — the host did
+   * not take the ask. The view changes when the host's own record does.
+   */
+  setFollow(follow: boolean): Promise<{ ok: boolean }>;
+}
+
+/**
  * Input to {@link Capabilities.pairWithCode}. `url` is the back-end's
  * WebSocket URL exactly as the user configured it (`backend.url`); the
  * host implementation derives the matching HTTP origin for the daemon's
@@ -688,6 +718,15 @@ export interface Capabilities {
    * enter, or the window could not be opened.
    */
   inspectorWindow?: (tabId: number) => Promise<{ ok: boolean }>;
+
+  /**
+   * A panel page's view of the window {@link Capabilities.inspectorWindow}
+   * opened it in: the tab the host holds it on, and the window's own choice
+   * to follow the tab in front. Present only on a page of a host that opens
+   * such windows; absent elsewhere, where shared UI draws nothing of it. Its
+   * view is `null` on a page the host does not hold.
+   */
+  heldInspectorWindow?: () => HeldInspectorWindowApi;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

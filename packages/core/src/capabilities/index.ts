@@ -2,6 +2,8 @@ export type {
   AppUpdateInfo,
   Capabilities,
   CapabilityName,
+  HeldInspectorWindowApi,
+  HeldInspectorWindowView,
   InstallTargetBrowser,
   NmAutoPairResult,
   NmHostPresenceVerdict,

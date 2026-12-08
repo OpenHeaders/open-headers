@@ -328,6 +328,9 @@ export const panel = {
   'panel.status.theme.dark': '다크',
   'panel.status.theme.auto': '자동',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': '맨 앞 탭 따라가기',
+
   // ── Tool-window registry labels ─────────────────────────────────────
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': '이 섹션 접기',

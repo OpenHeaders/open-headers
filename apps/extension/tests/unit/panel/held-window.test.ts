@@ -1,0 +1,338 @@
+/**
+ * The Inspect window's page's view of its window: the tab its hold names, in
+ * the page's own words, and whether the window follows the tab in front —
+ * read from the background's record and from the browser, for the held page
+ * only.
+ */
+
+import { getCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHeldWindowView, startHeldWindow } from '@/panel/held-window';
+import { chrome as chromeMock } from '../../__mocks__/chrome';
+
+const { mockCall } = vi.hoisted(() => ({ mockCall: vi.fn() }));
+
+vi.mock('@openheaders/core/bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/core/bridge')>();
+  return {
+    ...actual,
+    hostBridge: { call: mockCall, subscribe: vi.fn(), broadcast: vi.fn(), presence: vi.fn() },
+  };
+});
+
+const KEY = 'oh.inspectorWindow';
+const OWN_TAB = 1100;
+
+interface BrowserTab {
+  id: number;
+  title?: string;
+  url?: string;
+}
+type Change = { newValue?: unknown; oldValue?: unknown };
+type ChangeListener = (changes: Record<string, Change>, areaName: string) => void;
+type UpdatedListener = (
+  tabId: number,
+  changeInfo: { title?: string; url?: string; status?: string },
+  tab: BrowserTab,
+) => void;
+
+let stored: Record<string, unknown>;
+let tabs: Map<number, BrowserTab>;
+let changed: Set<ChangeListener>;
+let updated: Set<UpdatedListener>;
+let readTab: ReturnType<typeof vi.fn<(tabId: number) => Promise<BrowserTab>>>;
+
+function installBrowser(options: { devtools?: boolean; debuggable?: boolean } = {}): void {
+  readTab = vi.fn<(tabId: number) => Promise<BrowserTab>>(async (tabId) => {
+    const tab = tabs.get(tabId);
+    if (!tab) throw new Error(`No tab with id: ${tabId}`);
+    return tab;
+  });
+  vi.stubGlobal('chrome', {
+    ...chromeMock,
+    ...(options.devtools ? { devtools: { inspectedWindow: { tabId: -1 } } } : {}),
+    debugger: options.debuggable === false ? undefined : {},
+    tabs: {
+      ...chromeMock.tabs,
+      getCurrent: vi.fn(async () => ({ id: OWN_TAB })),
+      get: readTab,
+      onUpdated: {
+        addListener: (fn: UpdatedListener): void => void updated.add(fn),
+        removeListener: (fn: UpdatedListener): void => void updated.delete(fn),
+      },
+    },
+    storage: {
+      ...chromeMock.storage,
+      session: {
+        ...chromeMock.storage.session,
+        get: vi.fn(async (key: string) => (key in stored ? { [key]: stored[key] } : {})),
+      },
+      onChanged: {
+        addListener: (fn: ChangeListener): void => void changed.add(fn),
+        removeListener: (fn: ChangeListener): void => void changed.delete(fn),
+      },
+    },
+  });
+}
+
+const hold = (tabId: number | null, over: Record<string, unknown> = {}) => ({
+  windowId: 100,
+  windowTabId: OWN_TAB,
+  tabId,
+  token: tabId === null ? null : 'held',
+  follow: false,
+  followId: null,
+  followFrom: null,
+  incognito: false,
+  ...over,
+});
+
+/** The background writes its record: the session area tells every page. */
+function write(record: unknown): void {
+  const oldValue = stored[KEY];
+  stored[KEY] = record;
+  for (const fn of [...changed]) fn({ [KEY]: { newValue: record, oldValue } }, 'session');
+}
+
+/** The browser says a tab changed. */
+function tabChanged(tabId: number, changeInfo: { title?: string; url?: string; status?: string }): void {
+  const tab = { ...(tabs.get(tabId) ?? { id: tabId }), ...changeInfo };
+  tabs.set(tabId, { id: tab.id, title: tab.title, url: tab.url });
+  for (const fn of [...updated]) fn(tabId, changeInfo, tab);
+}
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+  stored = {};
+  changed = new Set();
+  updated = new Set();
+  tabs = new Map<number, BrowserTab>([
+    [5, { id: 5, title: 'Dashboard', url: 'https://app.openheaders.io/dashboard?team=7' }],
+    [6, { id: 6, title: 'Docs', url: 'https://docs.openheaders.io/' }],
+    [8, { id: 8, title: 'API', url: 'https://api.openheaders.io:8443/v1' }],
+  ]);
+  mockCall.mockReset();
+});
+
+afterEach(() => {
+  unregisterCapability('heldInspectorWindow');
+  vi.stubGlobal('chrome', chromeMock);
+});
+
+describe('the view of the window the page is held in', () => {
+  it('says the tab the window is on, in the page’s own words, and that following is off', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toEqual({ tab: { title: 'Dashboard', host: 'app.openheaders.io' }, follow: false });
+  });
+
+  it('says following is on when the record does, and off again', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    write(hold(5, { follow: true, followId: 'turn-on' }));
+    await settled();
+    expect(view.get()?.follow).toBe(true);
+
+    write(hold(5, { followId: 'turn-on' }));
+    await settled();
+    expect(view.get()?.follow).toBe(false);
+  });
+
+  it('names the tab the hold moves to, once the browser has said its words', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    write(hold(8));
+    await settled();
+    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps to the later hold when the browser answers late for an earlier one', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    let answer: (tab: BrowserTab) => void = () => {};
+    readTab.mockImplementationOnce(
+      () =>
+        new Promise<BrowserTab>((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    write(hold(6));
+    write(hold(8));
+    await settled();
+    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+
+    answer({ id: 6, title: 'Docs', url: 'https://docs.openheaders.io/' });
+    await settled();
+    expect(view.get()?.tab).toEqual({ title: 'API', host: 'api.openheaders.io:8443' });
+  });
+
+  it('hears its tab change its name and its address', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    tabChanged(5, { title: 'Settings' });
+    expect(view.get()?.tab).toEqual({ title: 'Settings', host: 'app.openheaders.io' });
+
+    tabChanged(5, { url: 'https://accounts.openheaders.io/sign-in' });
+    expect(view.get()?.tab).toEqual({ title: 'Settings', host: 'accounts.openheaders.io' });
+  });
+
+  it('says nothing new for another tab’s change, or for a change of neither name nor address', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const before = view.get();
+    const heard = vi.fn();
+    view.subscribe(heard);
+
+    tabChanged(6, { title: 'Docs, page two' });
+    tabChanged(5, { status: 'loading' });
+    expect(heard).not.toHaveBeenCalled();
+    expect(view.get()).toBe(before);
+  });
+
+  it('is the same view until something changes, and stops telling one who left', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+    const heard = vi.fn();
+    const leave = view.subscribe(heard);
+
+    expect(view.get()).toBe(view.get());
+    leave();
+    tabChanged(5, { title: 'Settings' });
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('says no tab while the hold names none, with the choice it keeps', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    write(hold(null, { follow: true, followId: 'turn-on' }));
+    await settled();
+    expect(view.get()).toEqual({ tab: null, follow: true });
+  });
+
+  it('says no tab for one the browser no longer has', async () => {
+    stored[KEY] = hold(77);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toEqual({ tab: null, follow: false });
+  });
+
+  it('cuts a long name to length, and keeps the host whole', async () => {
+    const host = `${'very-long-label.'.repeat(12)}openheaders.io`;
+    tabs.set(5, { id: 5, title: 'x'.repeat(5000), url: `https://${host}/` });
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.tab?.title).toBe('x'.repeat(200));
+    expect(view.get()?.tab?.host).toBe(host);
+  });
+
+  it('shows no name and no host the browser withholds', async () => {
+    tabs.set(5, { id: 5 });
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()?.tab).toEqual({ title: '', host: '' });
+  });
+});
+
+describe('a page no hold names', () => {
+  it('has no view with no record', async () => {
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toBeNull();
+  });
+
+  it('has no view for a hold of another window: a panel address typed by hand', async () => {
+    stored[KEY] = hold(5, { windowTabId: 2200 });
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(view.get()).toBeNull();
+    expect(readTab).not.toHaveBeenCalled();
+  });
+
+  it('has no view once its hold ends', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    const view = createHeldWindowView();
+    await settled();
+
+    write(undefined);
+    await settled();
+    expect(view.get()).toBeNull();
+  });
+});
+
+describe('turning following on or off', () => {
+  it('is an ask to the background, which answers whether it took it', async () => {
+    stored[KEY] = hold(5);
+    installBrowser();
+    mockCall.mockResolvedValue({ ok: true });
+    const view = createHeldWindowView();
+    await settled();
+
+    expect(await view.setFollow(true)).toEqual({ ok: true });
+    expect(mockCall).toHaveBeenCalledWith('setInspectorWindowFollow', { follow: true });
+    // The view says what the record says, not what was asked.
+    expect(view.get()?.follow).toBe(false);
+  });
+});
+
+describe('offering the view to the shared panel', () => {
+  it('is done where the browser can debug a tab', () => {
+    installBrowser();
+    startHeldWindow();
+
+    expect(getCapability('heldInspectorWindow')).toBeDefined();
+  });
+
+  it('is not done inside the browser’s developer tools', () => {
+    installBrowser({ devtools: true });
+    startHeldWindow();
+
+    expect(getCapability('heldInspectorWindow')).toBeUndefined();
+    expect(updated.size).toBe(0);
+  });
+
+  it('is not done where the browser cannot debug a tab', () => {
+    installBrowser({ debuggable: false });
+    startHeldWindow();
+
+    expect(getCapability('heldInspectorWindow')).toBeUndefined();
+  });
+});

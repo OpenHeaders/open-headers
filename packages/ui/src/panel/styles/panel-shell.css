@@ -63,6 +63,47 @@
   min-height: 0;
 }
 
+/* ── Held-window strip ──────────────────────────────────── */
+/* One line under the toolbar, only in the Inspect window: the tab the
+ * window is on, and its Follow switch at the far end. A long name is cut;
+ * the host and the switch keep their room. */
+.dt-held-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  background: var(--dt-bg);
+  border-bottom: 1px solid var(--dt-border);
+}
+
+.dt-held-strip-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dt-held-strip-title {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-held-strip-host {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+}
+
+.dt-held-strip-follow {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 /* Panel status bar lifts above the popovers portalled into the root, so a
  * menu/popover that grazes the footer at very short heights is cleanly covered
  * rather than floating over it. Scoped to the panel footer (the shared

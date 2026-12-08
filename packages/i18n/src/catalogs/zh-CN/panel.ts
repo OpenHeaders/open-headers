@@ -321,6 +321,9 @@ export const panel = {
   'panel.status.theme.dark': '深色',
   'panel.status.theme.auto': '自动',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': '跟随前台标签页',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': '折叠此区域',

@@ -380,6 +380,9 @@ export const panel = {
   'panel.status.theme.dark': 'Dunkel',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Dem Tab im Vordergrund folgen',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Diesen Bereich einklappen',

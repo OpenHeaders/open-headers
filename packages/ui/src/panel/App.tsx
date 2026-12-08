@@ -67,6 +67,7 @@ import PanelDocsWindow from './components/docs/PanelDocsWindow';
 import { FILTER_BOX_DOC_ID } from './components/docs/registry';
 import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
 import { ColumnWidthsProvider } from './components/held-column-widths';
+import { HeldWindowStrip } from './components/HeldWindowStrip';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
 import { OwnBodyCaptureProvider } from './components/OwnBodyCaptureProvider';
@@ -1371,6 +1372,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           onSwitchEnvironment={handlePanelSwitchEnv}
           onOpenTour={handleOpenTour}
         />
+
+        <HeldWindowStrip />
 
         <ShellLayout<PanelToolWindowId>
           tl={tl}

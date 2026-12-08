@@ -386,6 +386,9 @@ export const panel = {
   'panel.status.theme.dark': 'Întunecată',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Urmărire filă din față',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Restrângere secțiune',
