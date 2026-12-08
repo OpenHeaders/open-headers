@@ -27,7 +27,7 @@ import {
   observeDocumentTitle,
   type SurfaceIdentityHandle,
 } from '@openheaders/ui/shared/awareness/surface-identity';
-import { inspectedTabId } from './inspected-tab-id';
+import { inspectedTabId, observeInspectedTabId } from './inspected-tab-id';
 
 /** Lookup of `chrome.tabs.getCurrent()` (workbench / sidepanel) wrapped
  *  to tolerate Firefox's promise-returning shape. */
@@ -56,16 +56,13 @@ function getCurrentTab(): Promise<chrome.tabs.Tab | null> {
   });
 }
 
-/** Inspected-tab source for DevTools panels — reads
- *  `chrome.tabs.get(inspectedTabId)` and re-reads on
- *  `chrome.tabs.onUpdated` events scoped to that tab so the context
- *  follows page navigations and title changes (e.g. SPAs that update
- *  document.title client-side). Applies the RAW page title/hostname;
- *  viewers compose the "DevTools — …" framing in their own locale. */
-function observeInspectedTab(apply: (context: string) => void): () => void {
-  const tabId = inspectedTabId();
-  if (tabId === null || !chrome.tabs?.get) return () => {};
-
+/** One tab's title (its hostname where it has none) — reads
+ *  `chrome.tabs.get(tabId)` and re-reads on `chrome.tabs.onUpdated`
+ *  events scoped to that tab so the context follows page navigations and
+ *  title changes (e.g. SPAs that update document.title client-side).
+ *  Applies the RAW page title/hostname; viewers compose the
+ *  "DevTools — …" framing in their own locale. */
+function observeTabContext(tabId: number, apply: (context: string) => void): () => void {
   const buildContext = (tab: chrome.tabs.Tab | undefined): string => {
     if (!tab) return '';
     if (tab.title && tab.title.trim().length > 0) return tab.title;
@@ -112,6 +109,26 @@ function observeInspectedTab(apply: (context: string) => void): () => void {
     } catch {
       /* ignore */
     }
+  };
+}
+
+/** Inspected-tab source for DevTools panels — the context of the tab
+ *  the panel inspects, taken up again on the new tab when the panel is
+ *  pointed at another. */
+function observeInspectedTab(apply: (context: string) => void): () => void {
+  if (!chrome.tabs?.get) return () => {};
+  const watch = (): (() => void) => {
+    const tabId = inspectedTabId();
+    return tabId === null ? () => {} : observeTabContext(tabId, apply);
+  };
+  let stop = watch();
+  const stopMoves = observeInspectedTabId(() => {
+    stop();
+    stop = watch();
+  });
+  return () => {
+    stopMoves();
+    stop();
   };
 }
 

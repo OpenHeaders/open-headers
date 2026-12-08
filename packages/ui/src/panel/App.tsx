@@ -236,9 +236,15 @@ interface AppProps {
    * alone, the one way there.
    */
   ownWindow?: boolean;
+  /**
+   * The tab the panel inspects, as the host names it now. Where the host
+   * can point the panel at another tab, everything bound to the tab mounts
+   * again on the new one; the layout and the workspace around it stay.
+   */
+  inspectedTabId?: number | null;
 }
 
-export default function App({ resolveIdentity, ownWindow }: AppProps) {
+export default function App({ resolveIdentity, ownWindow, inspectedTabId }: AppProps) {
   const devPanelIdentity = useMemo(() => resolveIdentity(), [resolveIdentity]);
   const workspaceId = useActiveWorkspaceId();
   return (
@@ -293,13 +299,14 @@ export default function App({ resolveIdentity, ownWindow }: AppProps) {
                                                 <RuleEditorDocumentIntentProvider>
                                                   <StorageRevealIntentProvider>
                                                     <RulePopoverProvider>
-                                                      <OwnBodyCaptureProvider ownWindow={ownWindow}>
-                                                        {/* Above the request tabs: a column dragged in one
-                                                            request's tab is as wide in every other's. */}
-                                                        <ColumnWidthsProvider>
-                                                          <PanelContent />
-                                                        </ColumnWidthsProvider>
-                                                      </OwnBodyCaptureProvider>
+                                                      {/* Above the request tabs: a column dragged in one
+                                                          request's tab is as wide in every other's. */}
+                                                      <ColumnWidthsProvider>
+                                                        <PanelContent
+                                                          ownWindow={ownWindow}
+                                                          inspectedTabId={inspectedTabId ?? null}
+                                                        />
+                                                      </ColumnWidthsProvider>
                                                     </RulePopoverProvider>
                                                   </StorageRevealIntentProvider>
                                                 </RuleEditorDocumentIntentProvider>
@@ -335,14 +342,19 @@ function DevPanelAwarenessPublisher(): React.ReactElement {
 
 // ── PanelContent (consumes the event bus via useFocusRegion) ─────────
 
-function PanelContent() {
+function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; inspectedTabId: number | null }) {
   const perTab = usePanelEditingScopeViewState();
   if (!perTab.ready) {
     return <div className="rules-shell rules-shell-loading" />;
   }
   return (
     <PanelResponsiveProvider>
-      <PanelContentReady perTab={perTab} />
+      {/* Keyed by the inspected tab: its streams, its Debug mode state and
+          its open documents are taken at mount, so another tab mounts them
+          again. The layout above is the window's own and stays. */}
+      <OwnBodyCaptureProvider key={inspectedTabId ?? 'none'} ownWindow={ownWindow}>
+        <PanelContentReady perTab={perTab} />
+      </OwnBodyCaptureProvider>
     </PanelResponsiveProvider>
   );
 }

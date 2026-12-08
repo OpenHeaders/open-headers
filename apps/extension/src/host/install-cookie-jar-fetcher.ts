@@ -18,13 +18,14 @@ import type {
   SiteJarCookie,
 } from '@openheaders/ui/panel/host-cookie-jar';
 import {
+  invalidateJarCache,
   setCookieJarFetcher,
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/host-cookie-jar';
 import { call } from '@utils/bridge';
 import { logger } from '@utils/logger';
-import { inspectedTabId } from './inspected-tab-id';
+import { inspectedTabId, observeInspectedTabId } from './inspected-tab-id';
 
 logger.info('CookieJarHost', 'installed');
 
@@ -35,6 +36,9 @@ function inspectedTab(): { tabId?: number } {
   const tabId = inspectedTabId();
   return tabId === null ? {} : { tabId };
 }
+
+// What was read for one tab does not stand for another.
+observeInspectedTabId(() => invalidateJarCache());
 
 setCookieJarFetcher(async (url: string): Promise<readonly JarCookie[] | null> => {
   try {

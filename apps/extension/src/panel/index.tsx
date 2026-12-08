@@ -18,8 +18,9 @@ import { installErrorFunnel } from '@openheaders/ui/shared/error-funnel';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
+import { useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { insideDevtools } from '@/host/inspected-tab-id';
+import { insideDevtools, inspectedTabId, observeInspectedTabId } from '@/host/inspected-tab-id';
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
 import { startContextSentinel } from '@/panel/context-sentinel';
 import '@openheaders/ui/shared/dock-layout/dock-layout.css';
@@ -35,6 +36,12 @@ eagerInitRendererMirrors();
 // dead frame — see `context-sentinel.ts`.
 startContextSentinel();
 
+/** The panel on the tab this page inspects — in a window of its own, a tab that can change. */
+function Panel() {
+  const tabId = useSyncExternalStore(observeInspectedTabId, inspectedTabId);
+  return <App resolveIdentity={resolveDevPanelIdentity} ownWindow={!insideDevtools()} inspectedTabId={tabId} />;
+}
+
 const container = document.getElementById('root');
 // The error funnel: every render error logs with its component stack
 // (the root boundary below was always here; it now reports too).
@@ -47,7 +54,7 @@ root.render(
         <LocaleProvider>
           <ThemeProvider>
             <AntApp>
-              <App resolveIdentity={resolveDevPanelIdentity} ownWindow={!insideDevtools()} />
+              <Panel />
             </AntApp>
           </ThemeProvider>
         </LocaleProvider>
