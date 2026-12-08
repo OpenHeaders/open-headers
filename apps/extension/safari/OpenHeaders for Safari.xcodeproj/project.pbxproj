@@ -29,7 +29,6 @@
 		8EAAC4253093912C00165334 /* delay.html in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4133093912C00165334 /* delay.html */; };
 		8EAAC4263093912C00165334 /* workbench.html in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4143093912C00165334 /* workbench.html */; };
 		8EAAC4273093912C00165334 /* panel.html in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4153093912C00165334 /* panel.html */; };
-		8EAAC4283093912C00165334 /* sandbox.html in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4163093912C00165334 /* sandbox.html */; };
 		8EAAC4293093912C00165334 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4173093912C00165334 /* manifest.json */; };
 		8EAAC42A3093912C00165334 /* merge-showcase.html in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4183093912C00165334 /* merge-showcase.html */; };
 		8EAAC42B3093912C00165334 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = 8EAAC4193093912C00165334 /* _locales */; };
@@ -86,7 +85,6 @@
 		8EAAC4133093912C00165334 /* delay.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = delay.html; path = delay.html; sourceTree = "<group>"; };
 		8EAAC4143093912C00165334 /* workbench.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = workbench.html; path = workbench.html; sourceTree = "<group>"; };
 		8EAAC4153093912C00165334 /* panel.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = panel.html; path = panel.html; sourceTree = "<group>"; };
-		8EAAC4163093912C00165334 /* sandbox.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = sandbox.html; path = sandbox.html; sourceTree = "<group>"; };
 		8EAAC4173093912C00165334 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = manifest.json; sourceTree = "<group>"; };
 		8EAAC4183093912C00165334 /* merge-showcase.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = "merge-showcase.html"; path = "merge-showcase.html"; sourceTree = "<group>"; };
 		8EAAC4193093912C00165334 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = _locales; path = _locales; sourceTree = "<group>"; };
@@ -176,7 +174,6 @@
 				8EAAC4133093912C00165334 /* delay.html */,
 				8EAAC4143093912C00165334 /* workbench.html */,
 				8EAAC4153093912C00165334 /* panel.html */,
-				8EAAC4163093912C00165334 /* sandbox.html */,
 				8EAAC4173093912C00165334 /* manifest.json */,
 				8EAAC4183093912C00165334 /* merge-showcase.html */,
 				8EAAC4193093912C00165334 /* _locales */,
@@ -289,7 +286,6 @@
 				8EAAC42C3093912C00165334 /* sidepanel.html in Resources */,
 				8EAAC4243093912C00165334 /* popup.html in Resources */,
 				8EAAC4213093912C00165334 /* images in Resources */,
-				8EAAC4283093912C00165334 /* sandbox.html in Resources */,
 				8EAAC4203093912C00165334 /* css in Resources */,
 				8EAAC42D3093912C00165334 /* fonts in Resources */,
 				8EAAC4233093912C00165334 /* js in Resources */,
@@ -467,7 +463,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20261100.2;
+				CURRENT_PROJECT_VERSION = 20261103.1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -480,7 +476,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.4;
-				MARKETING_VERSION = 2026.11.0;
+				MARKETING_VERSION = 2026.11.3;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -500,7 +496,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20261100.2;
+				CURRENT_PROJECT_VERSION = 20261103.1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -513,7 +509,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.4;
-				MARKETING_VERSION = 2026.11.0;
+				MARKETING_VERSION = 2026.11.3;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -536,7 +532,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20261100.2;
+				CURRENT_PROJECT_VERSION = 20261103.1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -551,7 +547,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2026.11.0;
+				MARKETING_VERSION = 2026.11.3;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -577,7 +573,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20261100.2;
+				CURRENT_PROJECT_VERSION = 20261103.1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -592,7 +588,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2026.11.0;
+				MARKETING_VERSION = 2026.11.3;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
