@@ -21,6 +21,9 @@
  *   - bootstrap failure resolves `hydrated` cleanly; mirror stays null
  *   - snapshot returning `null` leaves the mirror null
  *   - dispose unsubscribes from the bridge and clears state
+ *   - a re-made scope is read again and the mirror made equal to the
+ *     snapshot: cleared where it returns none, a broadcast that landed
+ *     mid-read wins, an older read's late answer is dropped
  */
 
 import type { MutationEnvelope, MutatorOutcome } from '@openheaders/core/sync';
@@ -53,19 +56,29 @@ import {
 } from '@openheaders/ui/context';
 
 type Handler = (event: SyncBroadcastPayload) => void;
+type RemadeHandler = (event: { workspaceId: string }) => void;
 
 interface Entry {
   marker: string;
 }
 
 let lastHandler: Handler | null = null;
+// The page's one `scopeRemade` subscription outlives a case that leaves
+// a mirror undisposed, so its handler is kept across cases.
+let remadeHandler: RemadeHandler | null = null;
 let unsubscribeMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   lastHandler = null;
   unsubscribeMock = vi.fn();
   mockSubscribe.mockReset();
-  mockSubscribe.mockImplementation((type: string, handler: Handler) => {
+  mockSubscribe.mockImplementation((type: string, handler: Handler & RemadeHandler) => {
+    if (type === 'scopeRemade') {
+      remadeHandler = handler;
+      return () => {
+        if (remadeHandler === handler) remadeHandler = null;
+      };
+    }
     if (type === 'syncBroadcast') lastHandler = handler;
     return unsubscribeMock;
   });
@@ -289,5 +302,187 @@ describe('singleton-entity-mirror core', () => {
     nextExtract = { marker: 'after-dispose' };
     lastHandler?.(makeEvent());
     expect(survivorCount).toBe(0);
+  });
+});
+
+describe('singleton-entity-mirror core — a re-made scope', () => {
+  const sayRemade = (workspaceId: string): void => remadeHandler?.({ workspaceId });
+  const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('reads the snapshot again, holds what it returns and tells its listeners once', async () => {
+    let snapshot: Entry | null = { marker: 'before' };
+    const mirror = createSingletonEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-1',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => Promise.resolve(snapshot),
+    });
+    await mirror.hydrated;
+    let notifyCount = 0;
+    mirror.subscribe(() => notifyCount++);
+
+    snapshot = { marker: 'as the server has it' };
+    sayRemade('ws-remade-1');
+    await turn();
+
+    expect(mirror.get()).toEqual({ marker: 'as the server has it' });
+    expect(notifyCount).toBe(1);
+    mirror.dispose();
+  });
+
+  it('clears a held entry when the re-made snapshot returns none, and tells its listeners', async () => {
+    let nextExtract: SingletonExtractResult<Entry> = { marker: 'undone' };
+    const mirror = createSingletonEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-2',
+        extractFromBroadcast: () => nextExtract,
+        fetchSnapshot: () => Promise.resolve(null),
+      },
+      { bootstrap: false },
+    );
+    lastHandler?.(makeEvent('ws-remade-2'));
+    nextExtract = null;
+    expect(mirror.get()).toEqual({ marker: 'undone' });
+    let notifyCount = 0;
+    mirror.subscribe(() => notifyCount++);
+
+    sayRemade('ws-remade-2');
+    await turn();
+
+    expect(mirror.get()).toBeNull();
+    expect(notifyCount).toBe(1);
+    mirror.dispose();
+  });
+
+  it("another scope's word reads nothing", async () => {
+    const fetchSnapshot = vi.fn((): Promise<Entry | null> => Promise.resolve(null));
+    const mirror = createSingletonEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-3', extractFromBroadcast: () => null, fetchSnapshot },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-OTHER');
+    await turn();
+    expect(fetchSnapshot).not.toHaveBeenCalled();
+
+    sayRemade('ws-remade-3');
+    await turn();
+    expect(fetchSnapshot).toHaveBeenCalledTimes(1);
+    mirror.dispose();
+  });
+
+  it('a broadcast that lands while the re-read is out wins; the answer is skipped', async () => {
+    let resolveSnapshot: (s: Entry | null) => void = () => undefined;
+    const mirror = createSingletonEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-4',
+        extractFromBroadcast: () => ({ marker: 'BROADCAST' }),
+        fetchSnapshot: () =>
+          new Promise<Entry | null>((resolve) => {
+            resolveSnapshot = resolve;
+          }),
+      },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-remade-4');
+    lastHandler?.(makeEvent('ws-remade-4'));
+    resolveSnapshot({ marker: 'STALE_SNAPSHOT' });
+    await turn();
+
+    expect(mirror.get()?.marker).toBe('BROADCAST');
+    mirror.dispose();
+  });
+
+  it('an out-of-band update while the re-read is out wins too', async () => {
+    let resolveSnapshot: (s: Entry | null) => void = () => undefined;
+    const mirror = createSingletonEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-5',
+        extractFromBroadcast: () => null,
+        fetchSnapshot: () =>
+          new Promise<Entry | null>((resolve) => {
+            resolveSnapshot = resolve;
+          }),
+      },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-remade-5');
+    mirror.mutateEntry(() => ({ marker: 'BY HAND' }));
+    resolveSnapshot({ marker: 'STALE_SNAPSHOT' });
+    await turn();
+
+    expect(mirror.get()?.marker).toBe('BY HAND');
+    mirror.dispose();
+  });
+
+  it("an older read's answer that arrives after a newer read's is dropped", async () => {
+    const answers: Array<(s: Entry | null) => void> = [];
+    const mirror = createSingletonEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-6',
+        extractFromBroadcast: () => null,
+        fetchSnapshot: () =>
+          new Promise<Entry | null>((resolve) => {
+            answers.push(resolve);
+          }),
+      },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-remade-6');
+    sayRemade('ws-remade-6');
+    expect(answers).toHaveLength(2);
+    answers[1]?.({ marker: 'newer' });
+    await turn();
+    answers[0]?.({ marker: 'older' });
+    await turn();
+
+    expect(mirror.get()?.marker).toBe('newer');
+    mirror.dispose();
+  });
+
+  it('a re-read that fails leaves the mirror as it was', async () => {
+    let fails = false;
+    const mirror = createSingletonEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-7',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => (fails ? Promise.reject(new Error('bridge dead')) : Promise.resolve({ marker: 'held' })),
+    });
+    await mirror.hydrated;
+
+    fails = true;
+    sayRemade('ws-remade-7');
+    await turn();
+
+    expect(mirror.get()).toEqual({ marker: 'held' });
+    mirror.dispose();
+  });
+
+  it('a disposed mirror reads no more while another of its scope still does', async () => {
+    const disposedReads = vi.fn((): Promise<Entry | null> => Promise.resolve(null));
+    const keptReads = vi.fn((): Promise<Entry | null> => Promise.resolve(null));
+    const disposed = createSingletonEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-8', extractFromBroadcast: () => null, fetchSnapshot: disposedReads },
+      { bootstrap: false },
+    );
+    const kept = createSingletonEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-8', extractFromBroadcast: () => null, fetchSnapshot: keptReads },
+      { bootstrap: false },
+    );
+    disposed.dispose();
+
+    sayRemade('ws-remade-8');
+    await turn();
+
+    expect(disposedReads).not.toHaveBeenCalled();
+    expect(keptReads).toHaveBeenCalledTimes(1);
+    kept.dispose();
   });
 });

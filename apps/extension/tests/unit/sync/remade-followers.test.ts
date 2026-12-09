@@ -1,14 +1,17 @@
 /**
  * Who follows the engine's "re-made" word (the Permissions plan,
  * section 5, the refusal): a re-made store announces no envelope, so
- * each cache core projects it whole, the slot reconciler looks again
- * and the Active workspace asks for its recompile.
+ * each cache core projects it whole, the slot reconciler looks again,
+ * the Active workspace asks for its recompile, and each scope's service
+ * tells the pages through the host's hook, once its caches hold the
+ * re-made projection.
  */
 
 import { hostStorage } from '@openheaders/core/storage';
 import {
   COLLECTION_ENTITY_TYPE,
   createFolder,
+  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   FOLDER_ITEMS_PATH,
   type MutationBatch,
   setVaultSecret,
@@ -17,7 +20,9 @@ import { seedCollection } from '@openheaders/core/sync-builders/projections/coll
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import { type Collection, type Environment, type Rule, treeContainerKey } from '@openheaders/core/types';
+import { getEnvironmentsForWorkspace } from '@openheaders/oracle/entity/environment-store';
 import { wsKeys } from '@openheaders/oracle/storage';
+import { setOracleHostHooks } from '@openheaders/oracle/sync';
 import { InMemoryBroadcast } from '@openheaders/oracle/sync/broadcast';
 import { createCollectionCache } from '@openheaders/oracle/sync/caches/collection-cache';
 import { createEnvironmentCache } from '@openheaders/oracle/sync/caches/environment-cache';
@@ -25,6 +30,12 @@ import { createFolderCache } from '@openheaders/oracle/sync/caches/folder-cache'
 import { createTreeOrderCache } from '@openheaders/oracle/sync/caches/tree-order-cache';
 import { createVaultCache } from '@openheaders/oracle/sync/caches/vault-cache';
 import { buildSchemaRegistry, WORKSPACE_REGISTRY } from '@openheaders/oracle/sync/entity-registry';
+import {
+  __initGlobalSyncServiceForTests,
+  disposeGlobal,
+  getGlobalOracle,
+  whenGlobalHydrated,
+} from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
 import { EntityOracle, type LockAcquirer } from '@openheaders/oracle/sync/oracle';
 import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
@@ -315,5 +326,89 @@ describe('the Active workspace after a re-make', () => {
 
     expect(recompile).not.toHaveBeenCalled();
     releaseWorkspaceService('ws-2');
+  });
+});
+
+describe('the pages after a re-make', () => {
+  let said: string[];
+
+  beforeEach(() => {
+    said = [];
+    setOracleHostHooks({ broadcastScopeRemade: (workspaceId) => said.push(workspaceId) });
+  });
+
+  afterEach(() => {
+    disposeSyncService();
+    disposeGlobal();
+    setOracleHostHooks({});
+  });
+
+  async function globalEngine(): Promise<EntityOracle> {
+    __initGlobalSyncServiceForTests();
+    await whenGlobalHydrated();
+    const engine = getGlobalOracle();
+    if (!engine) throw new Error('the global engine did not start');
+    return engine;
+  }
+
+  it("a workspace's service says the word once, with its own id", async () => {
+    __initSyncServiceForTests('ws-1');
+    const svc = getOrCreateWorkspaceService('ws-1');
+    await svc.hydrated;
+
+    await svc.oracle.remakeFromLog();
+
+    expect(said).toEqual(['ws-1']);
+    releaseWorkspaceService('ws-1');
+  });
+
+  it('says it once its caches hold the re-made projection', async () => {
+    __initSyncServiceForTests('ws-1');
+    const svc = getOrCreateWorkspaceService('ws-1');
+    await svc.hydrated;
+    const undone = seedEnvironment(makeEnvironment('env00002', 'Production'), ctxFactory());
+    await svc.oracle.apply(seedEnvironment(makeEnvironment('env00001', 'Staging'), ctxFactory()), 'inbound');
+    await svc.oracle.apply(undone, 'inbound');
+    expect(getEnvironmentsForWorkspace('ws-1').map((e) => e.uid)).toEqual(['env00001', 'env00002']);
+    const heldAtTheWord: string[][] = [];
+    setOracleHostHooks({
+      broadcastScopeRemade: (workspaceId) =>
+        heldAtTheWord.push(getEnvironmentsForWorkspace(workspaceId).map((e) => e.uid)),
+    });
+
+    await svc.oracle.remakeFromLog(async () => {
+      await svc.log.removeMutations(undone.mutations.map((env) => env.mutationId));
+    });
+
+    expect(heldAtTheWord).toEqual([['env00001']]);
+    releaseWorkspaceService('ws-1');
+  });
+
+  it('a service that was disposed says nothing', async () => {
+    __initSyncServiceForTests('ws-1');
+    const svc = getOrCreateWorkspaceService('ws-2');
+    await svc.hydrated;
+    releaseWorkspaceService('ws-2');
+
+    await svc.oracle.remakeFromLog();
+
+    expect(said).toEqual([]);
+  });
+
+  it('the global service says the word with the global scope', async () => {
+    const engine = await globalEngine();
+
+    await engine.remakeFromLog();
+
+    expect(said).toEqual([EXTENSION_WORKSPACE_GLOBAL_SCOPE]);
+  });
+
+  it('the global service, once disposed, says nothing', async () => {
+    const engine = await globalEngine();
+    disposeGlobal();
+
+    await engine.remakeFromLog();
+
+    expect(said).toEqual([]);
   });
 });

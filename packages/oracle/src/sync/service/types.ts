@@ -81,6 +81,8 @@ export interface WireDeps {
   lock: LockAcquirer;
   recompile: (reason: string) => void;
   sink: (event: SyncBroadcastEvent) => void;
+  /** Tells surfaces this scope's store was re-made; no envelope does. */
+  remadeSink: () => void;
   awarenessSink: (presence: AwarenessState[]) => void;
 }
 

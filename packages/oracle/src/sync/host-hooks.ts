@@ -146,6 +146,15 @@ export interface OracleHostHooks {
    */
   broadcastWorkspaceEvicted?: (workspaceId: string) => void;
   /**
+   * Fan "this scope's engine was re-made from its log"
+   * (`EntityOracle.remakeFromLog`) out to surfaces. A re-make mints no
+   * envelope either, so renderer mirrors of the scope need this signal
+   * to read their snapshots again. `workspaceId` is a workspace's id or
+   * the global scope's. Host wires this to its bridge `broadcast` with
+   * the `scopeRemade` channel; host-local, never fanned to peers.
+   */
+  broadcastScopeRemade?: (workspaceId: string) => void;
+  /**
    * A peer-applied workspace-list slot write changed the workspace's
    * visibility (the access-foundation plan §8 F5). Fired AFTER the
    * batch applied. Serving hosts wire this to the retraction fan-out so

@@ -22,6 +22,9 @@
  *   - bootstrap-disabled construction never calls fetchSnapshot
  *   - bootstrap-failure path leaves the mirror empty without crashing
  *   - dispose unsubscribes from the bridge and clears state
+ *   - a re-made scope is read again and the mirror made equal to the
+ *     snapshot: an entry it no longer returns leaves, a broadcast that
+ *     landed mid-read wins, an older read's late answer is dropped
  */
 
 import type { MutationEnvelope, MutatorOutcome } from '@openheaders/core/sync';
@@ -54,6 +57,7 @@ import {
 } from '@openheaders/ui/context';
 
 type Handler = (event: SyncBroadcastPayload) => void;
+type RemadeHandler = (event: { workspaceId: string }) => void;
 
 interface Entry {
   uid: string;
@@ -61,13 +65,22 @@ interface Entry {
 }
 
 let lastHandler: Handler | null = null;
+// The page's one `scopeRemade` subscription outlives a case that leaves
+// a mirror undisposed, so its handler is kept across cases.
+let remadeHandler: RemadeHandler | null = null;
 let unsubscribeMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   lastHandler = null;
   unsubscribeMock = vi.fn();
   mockSubscribe.mockReset();
-  mockSubscribe.mockImplementation((type: string, handler: Handler) => {
+  mockSubscribe.mockImplementation((type: string, handler: Handler & RemadeHandler) => {
+    if (type === 'scopeRemade') {
+      remadeHandler = handler;
+      return () => {
+        if (remadeHandler === handler) remadeHandler = null;
+      };
+    }
     if (type === 'syncBroadcast') lastHandler = handler;
     return unsubscribeMock;
   });
@@ -305,5 +318,203 @@ describe('flat-entity-mirror core', () => {
     // re-fire.
     lastHandler?.(makeEvent('e1'));
     expect(seen).toEqual([]);
+  });
+});
+
+describe('flat-entity-mirror core — a re-made scope', () => {
+  type Rows = Array<{ uid: string; entry: Entry }>;
+
+  const row = (uid: string, name: string): Rows[number] => ({ uid, entry: { uid, name } });
+  const held = (mirror: { list(): Entry[] }): string[] =>
+    mirror
+      .list()
+      .map((entry) => `${entry.uid}:${entry.name}`)
+      .sort();
+  const sayRemade = (workspaceId: string): void => remadeHandler?.({ workspaceId });
+  const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('reads the snapshot again and holds exactly what it returns; a gone entry leaves and its listeners are told', async () => {
+    let rows: Rows = [row('e1', 'one'), row('e2', 'two')];
+    const mirror = createFlatEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-1',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => Promise.resolve(rows),
+    });
+    await mirror.hydrated;
+    const goneSeen: string[] = [];
+    const allSeen: string[] = [];
+    mirror.subscribe('e2', (uid) => goneSeen.push(uid));
+    mirror.subscribeAny((uid) => allSeen.push(uid));
+
+    rows = [row('e1', 'one, as the server has it'), row('e3', 'three')];
+    sayRemade('ws-remade-1');
+    await turn();
+
+    expect(held(mirror)).toEqual(['e1:one, as the server has it', 'e3:three']);
+    expect(mirror.get('e2')).toBeNull();
+    expect(goneSeen).toEqual(['e2']);
+    expect(allSeen.sort()).toEqual(['e1', 'e2', 'e3']);
+    mirror.dispose();
+  });
+
+  it('an entry only a broadcast brought leaves too when the re-made snapshot does not return it', async () => {
+    const payload = new Map<string, Entry | null>([['e1', { uid: 'e1', name: 'undone' }]]);
+    const mirror = createFlatEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-2',
+        extractFromBroadcast: makeExtractor(payload),
+        fetchSnapshot: () => Promise.resolve([]),
+      },
+      { bootstrap: false },
+    );
+    lastHandler?.(makeEvent('e1', 'ws-remade-2'));
+    expect(mirror.get('e1')?.name).toBe('undone');
+
+    sayRemade('ws-remade-2');
+    await turn();
+
+    expect(mirror.list()).toEqual([]);
+    mirror.dispose();
+  });
+
+  it("another scope's word reads nothing", async () => {
+    const fetchSnapshot = vi.fn((): Promise<Rows> => Promise.resolve([]));
+    const mirror = createFlatEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-3', extractFromBroadcast: () => null, fetchSnapshot },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-OTHER');
+    await turn();
+    expect(fetchSnapshot).not.toHaveBeenCalled();
+
+    sayRemade('ws-remade-3');
+    await turn();
+    expect(fetchSnapshot).toHaveBeenCalledTimes(1);
+    mirror.dispose();
+  });
+
+  it('a broadcast that lands while the re-read is out wins for its uid, a set and a tombstone alike', async () => {
+    const payload = new Map<string, Entry | null>([
+      ['e1', { uid: 'e1', name: 'before' }],
+      ['e2', { uid: 'e2', name: 'before' }],
+    ]);
+    let resolveSnapshot: (rows: Rows) => void = () => undefined;
+    const mirror = createFlatEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-4',
+        extractFromBroadcast: makeExtractor(payload),
+        fetchSnapshot: () =>
+          new Promise<Rows>((resolve) => {
+            resolveSnapshot = resolve;
+          }),
+      },
+      { bootstrap: false },
+    );
+    lastHandler?.(makeEvent('e1', 'ws-remade-4'));
+    lastHandler?.(makeEvent('e2', 'ws-remade-4'));
+
+    sayRemade('ws-remade-4');
+    payload.set('e1', { uid: 'e1', name: 'BROADCAST' });
+    lastHandler?.(makeEvent('e1', 'ws-remade-4'));
+    payload.set('e2', null);
+    lastHandler?.(makeEvent('e2', 'ws-remade-4'));
+    resolveSnapshot([row('e1', 'STALE'), row('e2', 'STALE'), row('e3', 'three')]);
+    await turn();
+
+    expect(held(mirror)).toEqual(['e1:BROADCAST', 'e3:three']);
+    mirror.dispose();
+  });
+
+  it("an older read's answer that arrives after a newer read's is dropped", async () => {
+    const answers: Array<(rows: Rows) => void> = [];
+    const mirror = createFlatEntityMirror<Entry>(
+      {
+        loggerTag: 'test',
+        workspaceId: 'ws-remade-5',
+        extractFromBroadcast: () => null,
+        fetchSnapshot: () =>
+          new Promise<Rows>((resolve) => {
+            answers.push(resolve);
+          }),
+      },
+      { bootstrap: false },
+    );
+
+    sayRemade('ws-remade-5');
+    sayRemade('ws-remade-5');
+    expect(answers).toHaveLength(2);
+    answers[1]?.([row('e2', 'newer')]);
+    await turn();
+    answers[0]?.([row('e1', 'older')]);
+    await turn();
+
+    expect(held(mirror)).toEqual(['e2:newer']);
+    mirror.dispose();
+  });
+
+  it('the first read still answers when a re-read began behind it, and the re-read then replaces it', async () => {
+    const answers: Array<(rows: Rows) => void> = [];
+    const mirror = createFlatEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-6',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () =>
+        new Promise<Rows>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+
+    sayRemade('ws-remade-6');
+    answers[0]?.([row('e1', 'first')]);
+    await mirror.hydrated;
+    expect(held(mirror)).toEqual(['e1:first']);
+
+    answers[1]?.([row('e2', 're-made')]);
+    await turn();
+    expect(held(mirror)).toEqual(['e2:re-made']);
+    mirror.dispose();
+  });
+
+  it('a re-read that fails leaves the mirror as it was', async () => {
+    let fails = false;
+    const mirror = createFlatEntityMirror<Entry>({
+      loggerTag: 'test',
+      workspaceId: 'ws-remade-7',
+      extractFromBroadcast: () => null,
+      fetchSnapshot: () => (fails ? Promise.reject(new Error('bridge dead')) : Promise.resolve([row('e1', 'one')])),
+    });
+    await mirror.hydrated;
+
+    fails = true;
+    sayRemade('ws-remade-7');
+    await turn();
+
+    expect(held(mirror)).toEqual(['e1:one']);
+    mirror.dispose();
+  });
+
+  it('a disposed mirror reads no more while another of its scope still does', async () => {
+    const disposedReads = vi.fn((): Promise<Rows> => Promise.resolve([]));
+    const keptReads = vi.fn((): Promise<Rows> => Promise.resolve([]));
+    const disposed = createFlatEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-8', extractFromBroadcast: () => null, fetchSnapshot: disposedReads },
+      { bootstrap: false },
+    );
+    const kept = createFlatEntityMirror<Entry>(
+      { loggerTag: 'test', workspaceId: 'ws-remade-8', extractFromBroadcast: () => null, fetchSnapshot: keptReads },
+      { bootstrap: false },
+    );
+    disposed.dispose();
+
+    sayRemade('ws-remade-8');
+    await turn();
+
+    expect(disposedReads).not.toHaveBeenCalled();
+    expect(keptReads).toHaveBeenCalledTimes(1);
+    kept.dispose();
   });
 });

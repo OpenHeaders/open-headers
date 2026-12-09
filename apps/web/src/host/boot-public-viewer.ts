@@ -105,6 +105,7 @@ export async function bootPublicViewer(workspaceId: string): Promise<PublicViewe
       broadcastSyncEvent: (event) => broadcastLocal('syncBroadcast', event),
       broadcastAwareness: (event) => broadcastLocal('awarenessBroadcast', event),
       broadcastWorkspaceEvicted: (evictedId) => broadcastLocal('workspaceEvicted', { workspaceId: evictedId }),
+      broadcastScopeRemade: (remadeId) => broadcastLocal('scopeRemade', { workspaceId: remadeId }),
     });
     await bootstrapWorkspaces({ seedOnEmpty: false });
     await refreshIdentitySnapshotFromHostStorage();

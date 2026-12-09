@@ -46,6 +46,10 @@ export function installOracleHostHooks(): void {
     broadcastWorkspaceEvicted: (workspaceId) => {
       broadcast('workspaceEvicted', { workspaceId });
     },
+    // Nor does a re-make: the scope's mirrors read again on this word.
+    broadcastScopeRemade: (workspaceId) => {
+      broadcast('scopeRemade', { workspaceId });
+    },
     // The context's jar under delegation lives here — its changes
     // reach the jar row in the workbench page.
     broadcastCookieJarChanged: (workspaceId) => {

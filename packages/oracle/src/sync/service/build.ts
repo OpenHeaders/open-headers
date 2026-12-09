@@ -41,6 +41,7 @@ export function productionDepsFactory(workspaceId: string): WireDeps {
     lock: ruleOracleLockAcquirer,
     recompile: (reason) => getOracleHostHooks().scheduleRuleEngineUpdate?.(reason),
     sink: (event) => getOracleHostHooks().broadcastSyncEvent?.(event),
+    remadeSink: () => getOracleHostHooks().broadcastScopeRemade?.(workspaceId),
     awarenessSink: (presence) => getOracleHostHooks().broadcastAwareness?.({ workspaceId, presence }),
   };
 }
@@ -114,7 +115,14 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
   // its own subscription bookkeeping. Renderer mirrors filter by
   // `event.workspaceId` (commit 2) to dispatch to the right mirror.
   const projector = buildProjectorPipeline(oracle, WORKSPACE_REGISTRY);
-  const unsubscribeBroadcast = wireBroadcastToSink(broadcast, deps.sink, projector);
+  const unsubscribeEvents = wireBroadcastToSink(broadcast, deps.sink, projector);
+  // A re-made store reaches the surfaces by a word of its own. Subscribed
+  // after the caches above, so they hold the re-made projection first.
+  const unsubscribeRemadeSink = broadcast.subscribeRemade(deps.remadeSink);
+  const unsubscribeBroadcast = (): void => {
+    unsubscribeEvents();
+    unsubscribeRemadeSink();
+  };
 
   // Boot by replay: the scope's durable log is the source of truth, and
   // the oracle holds its replayed state before any cache looks at it.

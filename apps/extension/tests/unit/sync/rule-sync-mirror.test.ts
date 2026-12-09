@@ -54,7 +54,10 @@ beforeEach(() => {
   unsubscribeMock = vi.fn();
   mockSubscribe.mockReset();
   mockSubscribe.mockImplementation((type: string, handler: Handler) => {
-    if (type === 'syncBroadcast') lastHandler = handler;
+    // The mirror's own subscription is the sync channel's; the page-wide
+    // `scopeRemade` one is not counted as it.
+    if (type !== 'syncBroadcast') return () => undefined;
+    lastHandler = handler;
     return unsubscribeMock;
   });
   mockCall.mockReset();
@@ -143,13 +146,15 @@ describe('rule sync mirror', () => {
   });
 
   it('per-workspace registry reuses one bridge subscription per workspace', () => {
+    const syncSubscriptions = (): number =>
+      mockSubscribe.mock.calls.filter(([type]) => type === 'syncBroadcast').length;
     const a = getRuleSyncMirrorForWorkspace('ws-1');
     const b = getRuleSyncMirrorForWorkspace('ws-1');
     expect(a).toBe(b);
-    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(syncSubscriptions()).toBe(1);
     const c = getRuleSyncMirrorForWorkspace('ws-2');
     expect(c).not.toBe(a);
-    expect(mockSubscribe).toHaveBeenCalledTimes(2);
+    expect(syncSubscriptions()).toBe(2);
   });
 
   it('bootstrap seeds entries from oh.sync.snapshotRules', async () => {

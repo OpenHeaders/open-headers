@@ -12,6 +12,11 @@
  *     notify);
  *   - an ordinary syncBroadcast after the eviction still applies (the
  *     re-grant's live offer re-materializes the row).
+ *
+ * And the `scopeRemade` signal: the global scope's engine re-made from
+ * its log says no envelope either, so the mirror reads the list again
+ * and holds what the snapshot returns; a workspace's own word is not
+ * this mirror's.
  */
 
 import {
@@ -22,14 +27,15 @@ import {
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { subscribers } = vi.hoisted(() => ({
+const { subscribers, mockCall } = vi.hoisted(() => ({
   subscribers: new Map<string, Array<(payload: unknown) => void>>(),
+  mockCall: vi.fn(),
 }));
 
 vi.mock('@openheaders/core/bridge', async (importActual) => ({
   ...(await importActual<typeof import('@openheaders/core/bridge')>()),
   hostBridge: {
-    call: vi.fn(),
+    call: mockCall,
     subscribe: vi.fn((type: string, handler: (payload: unknown) => void) => {
       const list = subscribers.get(type) ?? [];
       list.push(handler);
@@ -86,6 +92,7 @@ function broadcastList(
 
 beforeEach(() => {
   subscribers.clear();
+  mockCall.mockReset();
 });
 
 describe('extension-workspace sync mirror — workspaceEvicted', () => {
@@ -153,5 +160,47 @@ describe('extension-workspace sync mirror — workspaceEvicted', () => {
     broadcastList([workspace('ws-a')], 'ws-a');
     mirror.dispose();
     expect((subscribers.get('workspaceEvicted') ?? []).length).toBe(0);
+  });
+});
+
+describe('extension-workspace sync mirror — scopeRemade', () => {
+  const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("reads the list again on the global scope's word and holds what the snapshot returns", async () => {
+    const mirror = createExtensionWorkspaceSyncMirror({ bootstrap: false });
+    broadcastList([workspace('ws-a'), workspace('ws-undone')], 'ws-a');
+    mockCall.mockResolvedValue({
+      entries: [{ workspaces: [workspace('ws-a')], activeWorkspaceId: 'ws-a', orderKeys: { 'ws-a': 'k0' } }],
+    });
+    const ticks = vi.fn();
+    mirror.subscribeMirror(ticks);
+
+    emit('scopeRemade', { workspaceId: EXTENSION_WORKSPACE_GLOBAL_SCOPE });
+    await turn();
+
+    expect(mockCall).toHaveBeenCalledWith('oh.sync.snapshotExtensionWorkspaces');
+    expect(mirror.liveWorkspaces().map((w) => w.id)).toEqual(['ws-a']);
+    expect(mirror.liveOrderKey('ws-undone')).toBeUndefined();
+    expect(ticks).toHaveBeenCalledTimes(1);
+    mirror.dispose();
+  });
+
+  it("a workspace's own word is not this mirror's", async () => {
+    const mirror = createExtensionWorkspaceSyncMirror({ bootstrap: false });
+    broadcastList([workspace('ws-a'), workspace('ws-b')], 'ws-a');
+
+    emit('scopeRemade', { workspaceId: 'ws-a' });
+    await turn();
+
+    expect(mockCall).not.toHaveBeenCalled();
+    expect(mirror.liveWorkspaces().map((w) => w.id)).toEqual(['ws-a', 'ws-b']);
+    mirror.dispose();
+  });
+
+  it('dispose lets go of the word', () => {
+    const mirror = createExtensionWorkspaceSyncMirror({ bootstrap: false });
+    expect((subscribers.get('scopeRemade') ?? []).length).toBe(1);
+    mirror.dispose();
+    expect((subscribers.get('scopeRemade') ?? []).length).toBe(0);
   });
 });

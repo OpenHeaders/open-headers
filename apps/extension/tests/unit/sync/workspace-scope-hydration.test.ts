@@ -364,6 +364,7 @@ describe('a swap between hydrated workspaces appends nothing', () => {
       lock: (_ws, _t, _id, fn) => Promise.resolve().then(fn),
       recompile: () => {},
       sink: () => {},
+      remadeSink: () => {},
       awarenessSink: () => {},
     }));
   });

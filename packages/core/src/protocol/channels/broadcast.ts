@@ -131,6 +131,16 @@ export interface BridgeBroadcastContract {
    */
   workspaceEvicted: { workspaceId: string };
   /**
+   * A scope's engine was re-made in place from its log — writes were
+   * taken out of the log and the store folded again. Like an eviction,
+   * a re-make mints no envelope, so no `syncBroadcast` says what
+   * changed: every renderer mirror of that scope reads its snapshot
+   * again and holds exactly what it returns. `workspaceId` is a
+   * workspace's id or the global scope's. Hosts wire the oracle's
+   * `broadcastScopeRemade` hook here.
+   */
+  scopeRemade: { workspaceId: string };
+  /**
    * Fires on any environment / workspace-variables / vault / active-env
    * mutation in the active workspace. Carries the full 4-scope snapshot
    * so `useEnvironments` stays in lockstep without per-field broadcasts.

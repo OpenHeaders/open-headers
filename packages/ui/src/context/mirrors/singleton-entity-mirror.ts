@@ -14,18 +14,24 @@
  *   1. Register the bridge subscription synchronously, before kicking
  *      off any async snapshot fetch. A broadcast that lands while the
  *      snapshot is in-flight carries fresher post-commit state — the
- *      mirror flips `sawBroadcast` and the snapshot handler skips
- *      re-applying the (older) snapshot row.
+ *      mirror marks the read still out as overtaken and the snapshot
+ *      handler skips re-applying the (older) snapshot row.
  *   2. Tombstones (post-state absent on a matching envelope) clear
  *      the entry and notify subscribers; per §7.2 a fresh recreate
  *      replaces the singleton in place.
  *   3. Listener errors are swallowed at the notify boundary so a
  *      broken consumer can't tear down the broadcast pipe for the
  *      others.
+ *   4. When the host says the scope's engine was re-made
+ *      (`scope-remade.ts`), the snapshot is read again and the mirror
+ *      made equal to it — cleared where it returns none, with no
+ *      envelope having said so. Rule 1 holds for that read as for the
+ *      first.
  */
 
 import { type BridgeBroadcastPayload, hostBridge } from '@openheaders/core/bridge';
 import { hostLogger as logger } from '@openheaders/core/logger';
+import { onScopeRemade } from './scope-remade';
 
 /** Bridge payload shape — see {@link ./flat-entity-mirror.ts}. */
 export type SyncBroadcastPayload = BridgeBroadcastPayload<'syncBroadcast'>;
@@ -67,9 +73,9 @@ export interface SingletonMirrorCore<E> {
   /**
    * Apply an out-of-band update to the mirrored entry — for host
    * signals that carry no envelope (e.g. `workspaceEvicted`, whose
-   * eviction deliberately mints none). Marks the mirror as
-   * broadcast-driven so a slower bootstrap snapshot cannot overwrite
-   * the update; notifies subscribers only when the mutator returns a
+   * eviction deliberately mints none). Counts as a broadcast for a
+   * snapshot read still out, so its slower answer cannot overwrite the
+   * update; notifies subscribers only when the mutator returns a
    * different reference.
    */
   mutateEntry(mutator: (entry: E | null) => E | null): void;
@@ -99,7 +105,15 @@ export function createSingletonEntityMirror<E>(
   const { bootstrap = true } = options;
   let entry: E | null = null;
   const listeners = new Set<SingletonMirrorListener>();
-  let sawBroadcast = false;
+  // One mark per snapshot read still out: whether a broadcast landed
+  // since that read began.
+  const openReads = new Set<{ overtaken: boolean }>();
+  let readsBegun = 0;
+  let newestReadApplied = 0;
+
+  const overtakeOpenReads = (): void => {
+    for (const read of openReads) read.overtaken = true;
+  };
 
   const notify = (): void => {
     for (const l of listeners) {
@@ -115,7 +129,7 @@ export function createSingletonEntityMirror<E>(
     if (event.envelope.workspaceId !== config.workspaceId) return;
     const result = config.extractFromBroadcast(event);
     if (result === null) return;
-    sawBroadcast = true;
+    overtakeOpenReads();
     if (result === 'tombstone') {
       if (entry !== null) {
         entry = null;
@@ -127,21 +141,38 @@ export function createSingletonEntityMirror<E>(
     notify();
   });
 
-  const hydrated: Promise<void> = bootstrap
-    ? config
-        .fetchSnapshot()
-        .then((snapshot) => {
-          // A broadcast that landed mid-flight already won the race —
-          // it carries fresher post-commit state, so skip the snapshot.
-          if (sawBroadcast) return;
-          if (!snapshot) return;
-          entry = snapshot;
-          notify();
-        })
-        .catch((err: Error) => {
-          logger.info(config.loggerTag, `bootstrap snapshot failed: ${err.message}`);
-        })
-    : Promise.resolve();
+  /**
+   * Read the snapshot and make the mirror equal to it. A broadcast that
+   * landed while the read was out already won the race — it carries
+   * fresher post-commit state, so the answer is skipped. An answer that
+   * arrives after a newer read's was applied is dropped.
+   */
+  const readSnapshot = (): Promise<void> => {
+    readsBegun += 1;
+    const read = readsBegun;
+    const mark = { overtaken: false };
+    openReads.add(mark);
+    return config
+      .fetchSnapshot()
+      .then((snapshot) => {
+        if (read < newestReadApplied) return;
+        newestReadApplied = read;
+        if (mark.overtaken) return;
+        if (snapshot === null && entry === null) return;
+        entry = snapshot;
+        notify();
+      })
+      .catch((err: Error) => {
+        logger.info(config.loggerTag, `snapshot read failed: ${err.message}`);
+      })
+      .finally(() => {
+        openReads.delete(mark);
+      });
+  };
+
+  const unsubscribeRemade = onScopeRemade(config.workspaceId, () => void readSnapshot());
+
+  const hydrated: Promise<void> = bootstrap ? readSnapshot() : Promise.resolve();
 
   return {
     get() {
@@ -149,7 +180,7 @@ export function createSingletonEntityMirror<E>(
     },
     mutateEntry(mutator) {
       const next = mutator(entry);
-      sawBroadcast = true;
+      overtakeOpenReads();
       if (next === entry) return;
       entry = next;
       notify();
@@ -163,6 +194,7 @@ export function createSingletonEntityMirror<E>(
     hydrated,
     dispose() {
       unsubscribe();
+      unsubscribeRemade();
       entry = null;
       listeners.clear();
     },

@@ -57,6 +57,7 @@ export function __initSyncServiceForTests(workspaceId: string, deps: SyncService
     // Production-faithful sink (see `build.ts`): routes through the
     // host hooks, a no-op while a test leaves them unset.
     sink: (event) => getOracleHostHooks().broadcastSyncEvent?.(event),
+    remadeSink: () => getOracleHostHooks().broadcastScopeRemade?.(id),
     awarenessSink: () => {},
   }));
 

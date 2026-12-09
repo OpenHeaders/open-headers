@@ -177,6 +177,7 @@ async function boot(activeWorkspaceId: string): Promise<void> {
       lock: (_ws, _t, _id, fn) => Promise.resolve().then(fn),
       recompile: () => {},
       sink: () => {},
+      remadeSink: () => {},
       awarenessSink: () => {},
     };
   });

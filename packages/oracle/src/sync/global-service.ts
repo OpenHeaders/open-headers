@@ -93,6 +93,7 @@ export function initGlobalSyncService(): void {
     intents: persistence.createPendingIntents(EXTENSION_WORKSPACE_GLOBAL_SCOPE),
     lock: ruleOracleLockAcquirer,
     sink: (event) => getOracleHostHooks().broadcastSyncEvent?.(event),
+    remadeSink: sayGlobalScopeRemade,
   });
   logger.info(
     'GlobalSyncService',
@@ -220,6 +221,7 @@ export function __initGlobalSyncServiceForTests(deps: GlobalSyncTestDeps = {}): 
     // installs `broadcastSyncEvent` — rigs exercising the fan-out
     // (e.g. the F5 visibility-flip socket test) need the real seam.
     sink: (event) => getOracleHostHooks().broadcastSyncEvent?.(event),
+    remadeSink: sayGlobalScopeRemade,
   });
 }
 
@@ -230,6 +232,12 @@ interface WireDeps {
   intents: PendingIntents;
   lock: LockAcquirer;
   sink: (event: import('@openheaders/core/protocol').SyncBroadcastEvent) => void;
+  /** Tells surfaces the global store was re-made; no envelope does. */
+  remadeSink: () => void;
+}
+
+function sayGlobalScopeRemade(): void {
+  getOracleHostHooks().broadcastScopeRemade?.(EXTENSION_WORKSPACE_GLOBAL_SCOPE);
 }
 
 function wire(deps: WireDeps): GlobalServiceState {
@@ -256,7 +264,13 @@ function wire(deps: WireDeps): GlobalServiceState {
   // longer module-level singletons (1d) — only this global one is.
   setActiveExtensionWorkspaceCache(caches[0] as ExtensionWorkspaceCache);
   const projector = buildProjectorPipeline(oracle, GLOBAL_REGISTRY);
-  const unsubscribeBroadcast = wireBroadcastToSink(broadcast, deps.sink, projector);
+  const unsubscribeEvents = wireBroadcastToSink(broadcast, deps.sink, projector);
+  // After the caches above, as in a workspace's service.
+  const unsubscribeRemadeSink = broadcast.subscribeRemade(deps.remadeSink);
+  const unsubscribeBroadcast = (): void => {
+    unsubscribeEvents();
+    unsubscribeRemadeSink();
+  };
   return {
     oracle,
     log: deps.log,

@@ -13,14 +13,19 @@
  *   1. Register the bridge subscription synchronously, before kicking
  *      off any async snapshot fetch. A broadcast that lands while the
  *      snapshot is in-flight carries fresher post-commit state — the
- *      mirror records the uid in `seenSinceMount` and the snapshot
- *      handler skips re-applying the (older) snapshot row.
+ *      mirror records the uid against the read still out and the
+ *      snapshot handler skips re-applying the (older) snapshot row.
  *   2. Tombstones (post-state absent on a matching envelope) drop the
  *      entry and notify subscribers; per §7.2 a fresh recreate is a
  *      separate uid, so dropping the local entry can't collide.
  *   3. Listener errors are swallowed at the notify boundary so a
  *      broken consumer can't tear down the broadcast pipe for the
  *      others.
+ *   4. When the host says the scope's engine was re-made
+ *      (`scope-remade.ts`), the snapshot is read again and the mirror
+ *      made equal to it: an entry it no longer returns leaves, with no
+ *      envelope having said so. Rule 1 holds for that read as for the
+ *      first.
  *
  * Adapters keep their entity-named API surface (`getRuleMirror`,
  * `subscribeEnvironmentMirror`, `liveVarNames`, ...) by aliasing /
@@ -30,6 +35,7 @@
 
 import { type BridgeBroadcastPayload, hostBridge } from '@openheaders/core/bridge';
 import { hostLogger as logger } from '@openheaders/core/logger';
+import { onScopeRemade } from './scope-remade';
 
 /** Shape an adapter receives — the bridge payload, not the wire-level
  *  `SyncBroadcastEvent` (the `type` discriminator is added at the wire
@@ -107,14 +113,18 @@ export function createFlatEntityMirror<E>(
   const entries = new Map<string, E>();
   const perUidListeners = new Map<string, Set<FlatMirrorListener>>();
   const anyListeners = new Set<FlatMirrorListener>();
-  const seenSinceMount = new Set<string>();
+  // One set per snapshot read still out: the uids a broadcast touched
+  // since that read began.
+  const openReads = new Set<Set<string>>();
+  let readsBegun = 0;
+  let newestReadApplied = 0;
 
   const unsubscribe = hostBridge.subscribe('syncBroadcast', (event) => {
     if (event.envelope.workspaceId !== config.workspaceId) return;
     const result = config.extractFromBroadcast(event);
     if (!result) return;
     const { uid, entry } = result;
-    seenSinceMount.add(uid);
+    for (const touched of openReads) touched.add(uid);
     if (entry === null) {
       if (entries.delete(uid)) notify(perUidListeners, anyListeners, uid);
       return;
@@ -123,22 +133,46 @@ export function createFlatEntityMirror<E>(
     notify(perUidListeners, anyListeners, uid);
   });
 
-  const hydrated: Promise<void> = bootstrap
-    ? config
-        .fetchSnapshot()
-        .then((rows) => {
-          for (const { uid, entry } of rows) {
-            // A broadcast that landed mid-flight carries fresher
-            // post-commit state — defer to it instead of overwriting.
-            if (seenSinceMount.has(uid)) continue;
-            entries.set(uid, entry);
-            notify(perUidListeners, anyListeners, uid);
-          }
-        })
-        .catch((err: Error) => {
-          logger.info(config.loggerTag, `bootstrap snapshot failed: ${err.message}`);
-        })
-    : Promise.resolve();
+  /**
+   * Read the snapshot and make the mirror equal to it. A uid a broadcast
+   * touched while the read was out keeps what the broadcast said — it
+   * carries fresher post-commit state. An answer that arrives after a
+   * newer read's was applied is dropped.
+   */
+  const readSnapshot = (): Promise<void> => {
+    readsBegun += 1;
+    const read = readsBegun;
+    const touched = new Set<string>();
+    openReads.add(touched);
+    return config
+      .fetchSnapshot()
+      .then((rows) => {
+        if (read < newestReadApplied) return;
+        newestReadApplied = read;
+        const returned = new Set<string>();
+        for (const { uid, entry } of rows) {
+          returned.add(uid);
+          if (touched.has(uid)) continue;
+          entries.set(uid, entry);
+          notify(perUidListeners, anyListeners, uid);
+        }
+        for (const uid of entries.keys()) {
+          if (returned.has(uid) || touched.has(uid)) continue;
+          entries.delete(uid);
+          notify(perUidListeners, anyListeners, uid);
+        }
+      })
+      .catch((err: Error) => {
+        logger.info(config.loggerTag, `snapshot read failed: ${err.message}`);
+      })
+      .finally(() => {
+        openReads.delete(touched);
+      });
+  };
+
+  const unsubscribeRemade = onScopeRemade(config.workspaceId, () => void readSnapshot());
+
+  const hydrated: Promise<void> = bootstrap ? readSnapshot() : Promise.resolve();
 
   return {
     get(uid) {
@@ -170,6 +204,7 @@ export function createFlatEntityMirror<E>(
     hydrated,
     dispose() {
       unsubscribe();
+      unsubscribeRemade();
       entries.clear();
       perUidListeners.clear();
       anyListeners.clear();

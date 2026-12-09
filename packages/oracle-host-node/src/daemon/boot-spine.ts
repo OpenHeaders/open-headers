@@ -728,6 +728,11 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     broadcastWorkspaceEvicted: (workspaceId) => {
       broadcastLocal('workspaceEvicted', { workspaceId });
     },
+    // Nor does a re-make: the scope's mirrors in the local surfaces read
+    // again on this word. Host-local, as an eviction's.
+    broadcastScopeRemade: (workspaceId) => {
+      broadcastLocal('scopeRemade', { workspaceId });
+    },
     // This host's jars (the desktop app's own sends, a forwarded
     // send's) — their changes reach the desktop renderer's jar row.
     broadcastCookieJarChanged: (workspaceId) => {

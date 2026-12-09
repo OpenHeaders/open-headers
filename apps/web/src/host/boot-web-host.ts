@@ -144,6 +144,11 @@ export async function bootWebHost(): Promise<void> {
     broadcastWorkspaceEvicted: (workspaceId) => {
       broadcastLocal('workspaceEvicted', { workspaceId });
     },
+    // Nor does a re-make: the scope's in-tab mirrors read again on this
+    // word. Nothing goes up the wire here either.
+    broadcastScopeRemade: (workspaceId) => {
+      broadcastLocal('scopeRemade', { workspaceId });
+    },
     // The tab's jar lives in the tab — its changes reach the jar row.
     broadcastCookieJarChanged: (workspaceId) => {
       broadcastLocal('cookieJarChanged', { workspaceId });
