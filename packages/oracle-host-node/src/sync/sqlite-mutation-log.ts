@@ -12,6 +12,7 @@
  *       hlc_key       TEXT NOT NULL,
  *       mutation_id   TEXT NOT NULL,
  *       envelope_json TEXT NOT NULL,
+ *       made_by       TEXT,
  *       PRIMARY KEY (scope, hlc_key, mutation_id)
  *     );
  *     CREATE UNIQUE INDEX mutation_log_dedup
@@ -62,6 +63,9 @@
  *     {@link SqliteMutationLog.setActiveBranch}, called by the
  *     workspace-tree runtime at bind-open and on every checkout; the
  *     boot state does not depend on when it flips.
+ *   - **`made_by`** is who made the write, as its append said
+ *     (`WriteMaker`): the envelope cannot say it. `NULL` where the append
+ *     said nothing, and on every row written before the column existed.
  *
  * Design notes:
  *
@@ -114,6 +118,7 @@
 
 import { hlcToString, type MutationEnvelope } from '@openheaders/core/sync';
 import type { MutationLog } from '@openheaders/oracle/sync/mutation-log';
+import { isWriteMaker, type WriteMaker } from '@openheaders/oracle/sync/write-source';
 import type Database from 'better-sqlite3';
 
 const SCHEMA_STATEMENTS = [
@@ -124,6 +129,7 @@ const SCHEMA_STATEMENTS = [
     hlc_key       TEXT NOT NULL,
     mutation_id   TEXT NOT NULL,
     envelope_json TEXT NOT NULL,
+    made_by       TEXT,
     PRIMARY KEY (scope, hlc_key, mutation_id)
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS mutation_log_dedup
@@ -139,13 +145,18 @@ const SCHEMA_STATEMENTS = [
  * {@link createSqliteSyncPersistenceProvider} during DB init. A table
  * created before the Phase 6 per-branch column gains it in place
  * (existing rows become `''` trunk rows — visible from every branch,
- * which is exactly what pre-branch history is).
+ * which is exactly what pre-branch history is). One created before
+ * `made_by` gains that too, its rows `NULL`: nobody is known to have
+ * made them.
  */
 export function ensureMutationLogSchema(db: Database.Database): void {
   db.exec(SCHEMA_STATEMENTS[0]);
   const columns = db.pragma('table_info(mutation_log)') as Array<{ name: string }>;
   if (!columns.some((column) => column.name === 'branch')) {
     db.exec(`ALTER TABLE mutation_log ADD COLUMN branch TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!columns.some((column) => column.name === 'made_by')) {
+    db.exec(`ALTER TABLE mutation_log ADD COLUMN made_by TEXT`);
   }
   for (const stmt of SCHEMA_STATEMENTS.slice(1)) db.exec(stmt);
 }
@@ -173,7 +184,7 @@ interface PageRow {
 }
 
 interface MutationLogStatements {
-  append: Database.Statement<[string, string, string, string, string, string]>;
+  append: Database.Statement<[string, string, string, string, string, string, WriteMaker | null]>;
   hasMutation: Database.Statement<[string, string]>;
   knownMutationIds: Database.Statement<[string, string]>;
   readSincePage: Database.Statement<[string, string, string, string, number], PageRow>;
@@ -183,13 +194,14 @@ interface MutationLogStatements {
   purgeOrgDelete: Database.Statement<[string, string]>;
   removeMutationsSelect: Database.Statement<[string, string], { envelope_json: string }>;
   removeMutationsDelete: Database.Statement<[string, string]>;
+  makersOf: Database.Statement<[string, string], { mutation_id: string; made_by: string }>;
 }
 
 function prepareStatements(db: Database.Database): MutationLogStatements {
   return {
     append: db.prepare(
-      `INSERT OR IGNORE INTO mutation_log (scope, org_id, branch, hlc_key, mutation_id, envelope_json)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO mutation_log (scope, org_id, branch, hlc_key, mutation_id, envelope_json, made_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ),
     hasMutation: db.prepare(`SELECT 1 FROM mutation_log WHERE scope = ? AND mutation_id = ? LIMIT 1`),
     // One probe of the dedup index per batch: the ids ride in as a JSON
@@ -234,6 +246,10 @@ function prepareStatements(db: Database.Database): MutationLogStatements {
       `DELETE FROM mutation_log
        WHERE scope = ? AND mutation_id IN (SELECT value FROM json_each(?))`,
     ),
+    makersOf: db.prepare(
+      `SELECT mutation_id, made_by FROM mutation_log
+       WHERE scope = ? AND made_by IS NOT NULL AND mutation_id IN (SELECT value FROM json_each(?))`,
+    ),
   };
 }
 
@@ -264,7 +280,7 @@ function statementsFor(db: Database.Database): MutationLogStatements {
 export class SqliteMutationLog implements BranchScopedMutationLog {
   private readonly db: Database.Database;
   private readonly scope: string;
-  private readonly appendBatch: (envs: MutationEnvelope[]) => void;
+  private readonly appendBatch: (envs: MutationEnvelope[], madeBy: WriteMaker | null) => void;
   /** §6.3 active-branch pointer; `''` = branchless trunk. */
   private branch = '';
 
@@ -274,9 +290,17 @@ export class SqliteMutationLog implements BranchScopedMutationLog {
     const stmts = statementsFor(db);
     // Pre-bind the transaction wrapper — better-sqlite3 docs recommend
     // constructing transactions once and calling them many times.
-    this.appendBatch = db.transaction((envs: MutationEnvelope[]) => {
+    this.appendBatch = db.transaction((envs: MutationEnvelope[], madeBy: WriteMaker | null) => {
       for (const env of envs) {
-        stmts.append.run(scope, env.orgId, this.branch, hlcToString(env.hlc), env.mutationId, JSON.stringify(env));
+        stmts.append.run(
+          scope,
+          env.orgId,
+          this.branch,
+          hlcToString(env.hlc),
+          env.mutationId,
+          JSON.stringify(env),
+          madeBy,
+        );
       }
     });
   }
@@ -285,14 +309,22 @@ export class SqliteMutationLog implements BranchScopedMutationLog {
     this.branch = branch;
   }
 
-  async append(env: MutationEnvelope): Promise<void> {
+  async append(env: MutationEnvelope, madeBy?: WriteMaker): Promise<void> {
     const stmts = statementsFor(this.db);
-    stmts.append.run(this.scope, env.orgId, this.branch, hlcToString(env.hlc), env.mutationId, JSON.stringify(env));
+    stmts.append.run(
+      this.scope,
+      env.orgId,
+      this.branch,
+      hlcToString(env.hlc),
+      env.mutationId,
+      JSON.stringify(env),
+      madeBy ?? null,
+    );
   }
 
-  async appendAll(envs: MutationEnvelope[]): Promise<void> {
+  async appendAll(envs: MutationEnvelope[], madeBy?: WriteMaker): Promise<void> {
     if (envs.length === 0) return;
-    this.appendBatch(envs);
+    this.appendBatch(envs, madeBy ?? null);
   }
 
   readSince(sinceHlcKey: string | null): AsyncIterable<MutationEnvelope> {
@@ -362,5 +394,15 @@ export class SqliteMutationLog implements BranchScopedMutationLog {
     const rows = stmts.removeMutationsSelect.all(this.scope, ids);
     stmts.removeMutationsDelete.run(this.scope, ids);
     return rows.map((row) => JSON.parse(row.envelope_json) as MutationEnvelope);
+  }
+
+  async makersOf(mutationIds: readonly string[]): Promise<ReadonlyMap<string, WriteMaker>> {
+    const makers = new Map<string, WriteMaker>();
+    if (mutationIds.length === 0) return makers;
+    const stmts = statementsFor(this.db);
+    for (const row of stmts.makersOf.all(this.scope, JSON.stringify(mutationIds))) {
+      if (isWriteMaker(row.made_by)) makers.set(row.mutation_id, row.made_by);
+    }
+    return makers;
   }
 }

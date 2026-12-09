@@ -24,6 +24,7 @@
 
 import { hlcToString, type MutationEnvelope } from '@openheaders/core/sync';
 import type { MutationLog } from '@openheaders/oracle/sync/mutation-log';
+import type { WriteMaker } from '@openheaders/oracle/sync/write-source';
 
 const DB_NAME = 'oh.sync.mutations';
 const DB_VERSION = 2;
@@ -39,10 +40,22 @@ interface StoredEntry {
   hlcKey: string;
   mutationId: string;
   envelope: MutationEnvelope;
+  /** Who made the write, where its append said; a row from before this was kept has none. */
+  madeBy?: WriteMaker;
 }
 
 const pkOf = (workspaceId: string, env: MutationEnvelope): string =>
   `${workspaceId}|${hlcToString(env.hlc)}|${env.mutationId}`;
+
+const entryOf = (workspaceId: string, env: MutationEnvelope, madeBy: WriteMaker | undefined): StoredEntry => ({
+  pk: pkOf(workspaceId, env),
+  workspaceId,
+  orgId: env.orgId,
+  hlcKey: hlcToString(env.hlc),
+  mutationId: env.mutationId,
+  envelope: env,
+  ...(madeBy !== undefined ? { madeBy } : {}),
+});
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -73,35 +86,21 @@ const wrap = <T>(req: IDBRequest<T>): Promise<T> =>
 export class IdbMutationLog implements MutationLog {
   constructor(private readonly workspaceId: string) {}
 
-  async append(env: MutationEnvelope): Promise<void> {
+  async append(env: MutationEnvelope, madeBy?: WriteMaker): Promise<void> {
     if (await this.hasMutation(env.mutationId)) return;
     const db = await openDb();
     const tx = db.transaction(STORE, 'readwrite');
-    const entry: StoredEntry = {
-      pk: pkOf(this.workspaceId, env),
-      workspaceId: this.workspaceId,
-      orgId: env.orgId,
-      hlcKey: hlcToString(env.hlc),
-      mutationId: env.mutationId,
-      envelope: env,
-    };
+    const entry = entryOf(this.workspaceId, env, madeBy);
     tx.objectStore(STORE).put(entry);
     await wrap<unknown>(tx.objectStore(STORE).get(entry.pk));
   }
 
-  async appendAll(envs: MutationEnvelope[]): Promise<void> {
+  async appendAll(envs: MutationEnvelope[], madeBy?: WriteMaker): Promise<void> {
     const db = await openDb();
     const tx = db.transaction(STORE, 'readwrite');
     const store = tx.objectStore(STORE);
     for (const env of envs) {
-      store.put({
-        pk: pkOf(this.workspaceId, env),
-        workspaceId: this.workspaceId,
-        orgId: env.orgId,
-        hlcKey: hlcToString(env.hlc),
-        mutationId: env.mutationId,
-        envelope: env,
-      } satisfies StoredEntry);
+      store.put(entryOf(this.workspaceId, env, madeBy));
     }
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
@@ -207,6 +206,28 @@ export class IdbMutationLog implements MutationLog {
     });
     removed.sort((a, b) => (a.pk < b.pk ? -1 : a.pk > b.pk ? 1 : 0));
     return removed.map((entry) => entry.envelope);
+  }
+
+  async makersOf(mutationIds: readonly string[]): Promise<ReadonlyMap<string, WriteMaker>> {
+    const makers = new Map<string, WriteMaker>();
+    if (mutationIds.length === 0) return makers;
+    const db = await openDb();
+    const tx = db.transaction(STORE, 'readonly');
+    const index = tx.objectStore(STORE).index(IDX_MUTATION_ID);
+    for (const id of new Set(mutationIds)) {
+      const request: IDBRequest<StoredEntry[]> = index.getAll(IDBKeyRange.only(id));
+      request.onsuccess = () => {
+        for (const entry of request.result) {
+          if (entry.workspaceId === this.workspaceId && entry.madeBy !== undefined) makers.set(id, entry.madeBy);
+        }
+      };
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('makersOf tx failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('makersOf tx aborted'));
+    });
+    return makers;
   }
 }
 

@@ -131,4 +131,30 @@ describe('InMemoryMutationLog', () => {
     expect(await log.removeMutations([])).toEqual([]);
     expect((await collect(log.readAll())).map((e) => e.mutationId)).toEqual(['m1']);
   });
+
+  it('makersOf answers who made each row as its append said, and leaves out a row whose append said nothing', async () => {
+    const log = new InMemoryMutationLog();
+    await log.append(env('m1', 1_000), 'person');
+    await log.appendAll([env('m2', 2_000), env('m3', 3_000)], 'host');
+    await log.append(env('m4', 4_000));
+
+    expect(await log.makersOf(['m1', 'm2', 'm3', 'm4', 'm9'])).toEqual(
+      new Map([
+        ['m1', 'person'],
+        ['m2', 'host'],
+        ['m3', 'host'],
+      ]),
+    );
+  });
+
+  it('a removed row has no maker left, and the same envelope appended again takes the new one', async () => {
+    const log = new InMemoryMutationLog();
+    await log.append(env('m1', 1_000), 'person');
+    await log.removeMutations(['m1']);
+    expect((await log.makersOf(['m1'])).size).toBe(0);
+
+    await log.append(env('m1', 1_000), 'inbound');
+
+    expect(await log.makersOf(['m1'])).toEqual(new Map([['m1', 'inbound']]));
+  });
 });

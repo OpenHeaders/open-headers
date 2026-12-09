@@ -42,6 +42,21 @@ export function personBehind(source: WriteSource): PersonWriteSource | null {
   return source === 'inbound' || source === 'host' ? null : source;
 }
 
+/**
+ * Who made a write, as a log keeps it beside the row: a named person is
+ * a person. A row whose append did not say — a seed, or one written
+ * before a log kept this — has none.
+ */
+export type WriteMaker = 'inbound' | 'host' | 'person';
+
+export function makerOf(source: WriteSource): WriteMaker {
+  return source === 'inbound' || source === 'host' ? source : 'person';
+}
+
+export function isWriteMaker(value: unknown): value is WriteMaker {
+  return value === 'inbound' || value === 'host' || value === 'person';
+}
+
 /** The provenance the store stamps on every field a batch writes. */
 export function fieldOriginOf(source: WriteSource): FieldOrigin {
   return source === 'inbound' ? 'inbound' : 'local';

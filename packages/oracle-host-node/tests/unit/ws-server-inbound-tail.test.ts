@@ -446,8 +446,8 @@ function walkSignallingLog(
 ): MutationLog {
   let signalled = false;
   return {
-    append: (env) => real.append(env),
-    appendAll: (envs) => real.appendAll(envs),
+    append: (env, madeBy) => real.append(env, madeBy),
+    appendAll: (envs, madeBy) => real.appendAll(envs, madeBy),
     async *readSince(since) {
       for await (const env of readSince(since)) {
         if (!signalled) {
@@ -463,6 +463,7 @@ function walkSignallingLog(
     truncateBefore: (key) => real.truncateBefore(key),
     purgeOrg: (orgId) => real.purgeOrg(orgId),
     removeMutations: (ids) => real.removeMutations(ids),
+    makersOf: (ids) => real.makersOf(ids),
   };
 }
 

@@ -16,17 +16,23 @@
  */
 
 import { hlcToString, type MutationEnvelope } from '@openheaders/core/sync';
+import type { WriteMaker } from './write-source';
 
 export interface MutationLog {
-  /** Append one envelope. Idempotent — duplicate `mutationId` is a no-op. */
-  append(env: MutationEnvelope): Promise<void>;
+  /**
+   * Append one envelope. Idempotent — duplicate `mutationId` is a no-op.
+   * `madeBy` is who made it, kept beside the row ({@link makersOf}): the
+   * engine always says it; a seed that does not know leaves it out.
+   */
+  append(env: MutationEnvelope, madeBy?: WriteMaker): Promise<void>;
 
   /**
    * Atomic-ish multi-append. The store-level guarantee is "all or
    * nothing per call"; partial-write recovery is the oracle's
-   * concern (it owns the per-batch lock).
+   * concern (it owns the per-batch lock). One `madeBy` for the batch,
+   * as {@link append}'s.
    */
-  appendAll(envs: MutationEnvelope[]): Promise<void>;
+  appendAll(envs: MutationEnvelope[], madeBy?: WriteMaker): Promise<void>;
 
   /**
    * The wire's ordered read: every envelope since `sinceHlcKey`
@@ -86,21 +92,31 @@ export interface MutationLog {
    * layers above the log.
    */
   removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]>;
+
+  /**
+   * Who made each of `mutationIds` that this scope holds, as its append
+   * said. An id the scope does not hold is left out, and so is a row
+   * whose append said nothing — a seed, or one written before the log
+   * kept this: a write nobody is known to have made is never undone.
+   */
+  makersOf(mutationIds: readonly string[]): Promise<ReadonlyMap<string, WriteMaker>>;
 }
 
 /** Test/seed implementation. Production callers use {@link openIdbMutationLog}. */
 export class InMemoryMutationLog implements MutationLog {
   private readonly entries = new Map<string, MutationEnvelope>();
   private readonly seen = new Set<string>();
+  private readonly makers = new Map<string, WriteMaker>();
 
-  async append(env: MutationEnvelope): Promise<void> {
+  async append(env: MutationEnvelope, madeBy?: WriteMaker): Promise<void> {
     if (this.seen.has(env.mutationId)) return;
     this.seen.add(env.mutationId);
     this.entries.set(hlcToString(env.hlc), env);
+    if (madeBy !== undefined) this.makers.set(env.mutationId, madeBy);
   }
 
-  async appendAll(envs: MutationEnvelope[]): Promise<void> {
-    for (const env of envs) await this.append(env);
+  async appendAll(envs: MutationEnvelope[], madeBy?: WriteMaker): Promise<void> {
+    for (const env of envs) await this.append(env, madeBy);
   }
 
   async *readSince(sinceHlcKey: string | null): AsyncIterable<MutationEnvelope> {
@@ -128,7 +144,7 @@ export class InMemoryMutationLog implements MutationLog {
     for (const key of [...this.entries.keys()]) {
       if (key < beforeHlcKey) {
         const env = this.entries.get(key);
-        if (env) this.seen.delete(env.mutationId);
+        if (env) this.forget(env.mutationId);
         this.entries.delete(key);
       }
     }
@@ -139,7 +155,7 @@ export class InMemoryMutationLog implements MutationLog {
     for (const [key, env] of [...this.entries]) {
       if (env.orgId !== orgId) continue;
       purged.push(env.mutationId);
-      this.seen.delete(env.mutationId);
+      this.forget(env.mutationId);
       this.entries.delete(key);
     }
     return purged;
@@ -152,9 +168,23 @@ export class InMemoryMutationLog implements MutationLog {
       const env = this.entries.get(key);
       if (!env || !named.has(env.mutationId)) continue;
       removed.push(env);
-      this.seen.delete(env.mutationId);
+      this.forget(env.mutationId);
       this.entries.delete(key);
     }
     return removed;
+  }
+
+  async makersOf(mutationIds: readonly string[]): Promise<ReadonlyMap<string, WriteMaker>> {
+    const makers = new Map<string, WriteMaker>();
+    for (const id of mutationIds) {
+      const madeBy = this.makers.get(id);
+      if (madeBy !== undefined) makers.set(id, madeBy);
+    }
+    return makers;
+  }
+
+  private forget(mutationId: string): void {
+    this.seen.delete(mutationId);
+    this.makers.delete(mutationId);
   }
 }

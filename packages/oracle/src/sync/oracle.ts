@@ -57,7 +57,7 @@ import type { PersonWriteJudge } from './door/judge';
 import { priorHeldBy } from './door/prior';
 import type { MutationLog } from './mutation-log';
 import type { PendingIntents } from './pending-intents';
-import { fieldOriginOf, personBehind, type WriteSource } from './write-source';
+import { fieldOriginOf, makerOf, personBehind, type WriteSource } from './write-source';
 
 /** Acquires `(workspaceId, type, entityId)` locks. */
 export type LockAcquirer = <T>(workspaceId: string, type: string, entityId: string, fn: () => Promise<T>) => Promise<T>;
@@ -347,7 +347,7 @@ export class EntityOracle {
     // before the durable appends so a read that interleaves with them
     // keys its memo on the state it actually sees.
     this.committed += 1;
-    await this.cfg.log.appendAll(novel);
+    await this.cfg.log.appendAll(novel, makerOf(source));
     const intents = novel.flatMap(deriveSideEffectsForEnvelope);
     if (intents.length > 0) await this.cfg.intents.enqueueAll(intents);
 

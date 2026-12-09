@@ -1,7 +1,8 @@
 /**
  * Where a batch comes from, as the engine's apply is told it (the
  * Permissions plan, section 2): what the store stamps on the fields
- * written, and what every surface is then broadcast.
+ * written, what every surface is then broadcast, and who the log keeps
+ * as its maker.
  */
 
 import type { FieldOrigin, MutatorContext } from '@openheaders/core/sync';
@@ -12,7 +13,14 @@ import { type BroadcastEvent, InMemoryBroadcast } from '../../src/sync/broadcast
 import { InMemoryMutationLog } from '../../src/sync/mutation-log';
 import { EntityOracle } from '../../src/sync/oracle';
 import { InMemoryPendingIntents } from '../../src/sync/pending-intents';
-import { fieldOriginOf, madeFor, type WriteSource } from '../../src/sync/write-source';
+import {
+  fieldOriginOf,
+  isWriteMaker,
+  madeFor,
+  makerOf,
+  type WriteMaker,
+  type WriteSource,
+} from '../../src/sync/write-source';
 
 const FOR_JANE_DOE = madeFor({ userId: 'user-jane-doe', snapshot: null });
 
@@ -21,6 +29,13 @@ const STAMPED: ReadonlyArray<[string, WriteSource, FieldOrigin]> = [
   ["the host's own", 'host', 'local'],
   ["the host's own person's", 'person', 'local'],
   ["a named person's", FOR_JANE_DOE, 'local'],
+];
+
+const MADE: ReadonlyArray<[string, WriteSource, WriteMaker]> = [
+  ['inbound', 'inbound', 'inbound'],
+  ["the host's own", 'host', 'host'],
+  ["the host's own person's", 'person', 'person'],
+  ["a named person's", FOR_JANE_DOE, 'person'],
 ];
 
 const ctx: MutatorContext = {
@@ -39,20 +54,21 @@ const environment: Environment = {
   variables: [],
 };
 
-function makeOracle(): { oracle: EntityOracle; events: BroadcastEvent[] } {
+function makeOracle(): { oracle: EntityOracle; events: BroadcastEvent[]; log: InMemoryMutationLog } {
   const broadcast = new InMemoryBroadcast();
   const events: BroadcastEvent[] = [];
   broadcast.subscribe((event) => {
     events.push(event);
   });
+  const log = new InMemoryMutationLog();
   const oracle = new EntityOracle({
     workspaceId: 'ws-1',
     lock: async (_ws, _type, _id, fn) => fn(),
-    log: new InMemoryMutationLog(),
+    log,
     intents: new InMemoryPendingIntents(),
     broadcast,
   });
-  return { oracle, events };
+  return { oracle, events, log };
 }
 
 describe('the source of a write', () => {
@@ -72,5 +88,27 @@ describe('the source of a write', () => {
     expect(result.ok).toBe(true);
     expect(events.length).toBeGreaterThan(0);
     expect(new Set(events.map((event) => event.applyOrigin))).toEqual(new Set([origin]));
+  });
+
+  it.each(MADE)('a batch that is %s has its maker', (_said, source, maker) => {
+    expect(makerOf(source)).toBe(maker);
+  });
+
+  it.each(MADE)('the log keeps who made a batch that is %s, beside every row of it', async (_said, source, maker) => {
+    const { oracle, log } = makeOracle();
+    const batch = seedEnvironment(environment, ctx);
+
+    const result = await oracle.apply(batch, source);
+
+    expect(result.ok).toBe(true);
+    const ids = batch.mutations.map((env) => env.mutationId);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(await log.makersOf(ids)).toEqual(new Map(ids.map((id) => [id, maker])));
+  });
+
+  it('a value no log wrote is no maker', () => {
+    expect(isWriteMaker('person')).toBe(true);
+    expect(isWriteMaker('agent')).toBe(false);
+    expect(isWriteMaker(null)).toBe(false);
   });
 });
