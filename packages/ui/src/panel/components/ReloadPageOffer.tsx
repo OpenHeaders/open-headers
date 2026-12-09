@@ -12,13 +12,20 @@ interface ReloadPageOfferProps {
   onReload: () => void;
   /** The reload chord as this platform writes it; empty where none is bound. */
   shortcut: string;
+  /** Another act leads beside it, and the reload is the plain button. */
+  plain?: boolean;
 }
 
-export const ReloadPageOffer: React.FC<ReloadPageOfferProps> = ({ onReload, shortcut }) => {
+export const ReloadPageOffer: React.FC<ReloadPageOfferProps> = ({ onReload, shortcut, plain }) => {
   const t = useT();
   return (
     <div className="dt-reload-offer">
-      <button type="button" className="dt-btn dt-btn-primary" data-testid="reload-page-offer" onClick={onReload}>
+      <button
+        type="button"
+        className={plain ? 'dt-btn' : 'dt-btn dt-btn-primary'}
+        data-testid="reload-page-offer"
+        onClick={onReload}
+      >
         {t('panel.network.reloadPage')}
       </button>
       {shortcut && <ShortcutKbd label={shortcut} surface="page" size={22} />}

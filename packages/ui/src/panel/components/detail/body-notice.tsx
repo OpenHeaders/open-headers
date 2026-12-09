@@ -7,7 +7,8 @@
  *   - A request whose content nothing kept: a later request to the same
  *     address is the one to read, where one is listed; a page that has
  *     loaded again without making the request has nothing a reload would
- *     bring; otherwise the host's way to have the next one kept.
+ *     bring; otherwise the host's way to have the next one kept — and where
+ *     that way is a reload, the request's own "Send again" before it.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -21,6 +22,8 @@ import {
   notApplicableMessage,
   unavailableMessage,
 } from '../../data/response-body-state';
+import type { SendAgainOffer } from '../../data/send-again';
+import { RequestAgainActions } from './RequestAgainActions';
 
 export interface BodyNoticeLinks {
   /** Opens the row's Messages or EventStream tab. */
@@ -31,6 +34,8 @@ export interface BodyNoticeLinks {
   newerQueryDiffers?: boolean;
   /** The page has loaded again since the request was made. */
   loadedAgain?: boolean;
+  /** The request's own "Send again"; absent where it is not offered. */
+  sendAgain?: SendAgainOffer | null;
 }
 
 export interface BodyNotice {
@@ -93,6 +98,10 @@ export function useBodyNotice(state: BodyState, links: BodyNoticeLinks = NO_LINK
   }
   return {
     detail: (state.reason === 'feed-closed' && captureOffer?.detail) || unavailableMessage(t, state.reason),
-    action: captureOffer?.control,
+    action: captureOffer?.reload ? (
+      <RequestAgainActions sendAgain={links.sendAgain} reload={captureOffer.reload} />
+    ) : (
+      captureOffer?.control
+    ),
   };
 }

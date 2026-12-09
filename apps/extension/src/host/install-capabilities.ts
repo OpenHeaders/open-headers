@@ -29,6 +29,7 @@ import { getBrowserAPI } from '@/types/browser';
 import { createBrowserWindows } from './browser-windows';
 import { companionReveal } from './companion-reveal';
 import { desktopLaunch } from './desktop-launch';
+import { inspectedTabId } from './inspected-tab-id';
 import { nmAutoPair } from './nm-auto-pair';
 import { nmHostPresence } from './nm-presence';
 import { openExternalUrl } from './open-external-url';
@@ -53,6 +54,18 @@ if (getBrowserAPI().debugger !== undefined) {
   registerCapability('inspectorWindow', (tabId) => hostBridge.call('openInspectorWindow', { tabId }));
   const browserWindows = createBrowserWindows();
   registerCapability('browserWindows', () => browserWindows);
+}
+
+// A listed request made again by the page that made it. The background runs
+// it in the document the row names, and only these browsers name a row's
+// document; elsewhere the capability stays absent and no "Send again" is
+// drawn. The tab is the one this page inspects.
+if (getBrowserAPI().debugger !== undefined) {
+  registerCapability('sendRequestAgain', async (requestId) => {
+    const tabId = inspectedTabId();
+    if (tabId === null) return { ok: false, reason: 'unavailable' };
+    return hostBridge.call('sendRequestAgain', { tabId, requestId });
+  });
 }
 
 // Kicks the SW into rebroadcasting current state to the just-mounted

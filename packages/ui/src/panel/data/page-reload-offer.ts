@@ -8,10 +8,16 @@
  * page provides nothing, and the line stands alone.
  */
 
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, useContext } from 'react';
 
-export const PageReloadOfferContext = createContext<ReactNode>(null);
+export interface PageReloadOffer {
+  readonly onReload: () => void;
+  /** The reload chord as this platform writes it; empty where none is bound. */
+  readonly shortcut: string;
+}
 
-export function usePageReloadOffer(): ReactNode {
+export const PageReloadOfferContext = createContext<PageReloadOffer | null>(null);
+
+export function usePageReloadOffer(): PageReloadOffer | null {
   return useContext(PageReloadOfferContext);
 }

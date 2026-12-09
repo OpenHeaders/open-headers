@@ -308,9 +308,9 @@ function commitCoincidesWithAbort(
  * `unbound` when neither key is known on both sides, or when the row's loader
  * id belongs to no observed page (an iframe subresource).
  */
-type LatestPageBinding = 'superseded' | 'current' | 'unbound';
+export type LatestPageBinding = 'superseded' | 'current' | 'unbound';
 
-function latestPageBinding(lifecycle: RequestLifecycle, anchor: SupersessionAnchor): LatestPageBinding {
+export function latestPageBinding(lifecycle: RequestLifecycle, anchor: SupersessionAnchor): LatestPageBinding {
   if (anchor.latestPageLoaderId && lifecycle.loaderId && anchor.pageLoaderIds?.includes(lifecycle.loaderId)) {
     return lifecycle.loaderId !== anchor.latestPageLoaderId ? 'superseded' : 'current';
   }

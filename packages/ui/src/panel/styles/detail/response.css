@@ -89,6 +89,26 @@
   flex-direction: row;
 }
 
+/* A request's own "Send again" before the reload, with the sentence that
+ * says why nothing was sent between them. Under a notice the buttons share
+ * a top edge, since the reload carries its chord under it. */
+.dt-again-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+}
+.dt-again-cannot {
+  line-height: 20px;
+}
+/* On the line the buttons keep one row beside its sentence, which wraps. */
+.dt-pending-override .dt-again-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+
 /* Response body search highlight. */
 .dt-body-pre mark {
   background: #fdd835;

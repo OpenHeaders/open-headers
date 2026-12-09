@@ -14,6 +14,7 @@
  */
 
 import type { InspectorHarEntry } from '../types/har-source';
+import type { RuleSnapshot } from '../types/telemetry';
 import { isTerminalPhase } from './invariants';
 import type { RequestLifecycle } from './types';
 
@@ -129,6 +130,17 @@ function pageBody(lifecycle: RequestLifecycle, request: HarRequest, wireHeaders:
   }
   const declaresNone = declared === undefined || Number(declared) === 0;
   return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
+}
+
+/** The request headers the rules that fired on one request wrote, in lower case — each rule as it stood when it fired. */
+export function requestHeadersWrittenBy(firedRules: Iterable<RuleSnapshot | undefined>): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const rule of firedRules) {
+    for (const mod of rule?.headerMods ?? []) {
+      if (mod.direction === 'request') names.add(mod.headerName.toLowerCase());
+    }
+  }
+  return names;
 }
 
 /**

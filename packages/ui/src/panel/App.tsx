@@ -74,7 +74,6 @@ import { HeldWindowWaiting } from './components/HeldWindowWaiting';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
 import { OwnBodyCaptureProvider } from './components/OwnBodyCaptureProvider';
-import { ReloadPageOffer } from './components/ReloadPageOffer';
 import { MatchedRulesPanel } from './components/MatchedRulesPanel';
 import PanelOnboardingTour from './components/PanelOnboardingTour';
 import PanelStatusBar from './components/PanelStatusBar';
@@ -110,7 +109,7 @@ import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filte
 import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focus-store';
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
 import { type NewerRequest, newerRequestFiredBy, newerRequestWithContent } from './data/newer-request';
-import { PageReloadOfferContext } from './data/page-reload-offer';
+import { type PageReloadOffer, PageReloadOfferContext } from './data/page-reload-offer';
 import {
   buildCacheEntryTab,
   buildCookieDraftTab,
@@ -387,8 +386,8 @@ function PanelContentReady({
   const waitingForTab = heldWindow !== null && heldWindow.view.tab === null;
   const reloadPage = waitingForTab ? null : reloadInspectedPage;
   const reloadPageShortcut = useReloadPageShortcut(reloadPage);
-  const reloadOffer = useMemo(
-    () => (reloadPage ? <ReloadPageOffer onReload={reloadPage} shortcut={reloadPageShortcut} /> : null),
+  const reloadOffer = useMemo<PageReloadOffer | null>(
+    () => (reloadPage ? { onReload: reloadPage, shortcut: reloadPageShortcut } : null),
     [reloadPage, reloadPageShortcut],
   );
   // Three port-bound clients (lifecycle / page / fire) plus

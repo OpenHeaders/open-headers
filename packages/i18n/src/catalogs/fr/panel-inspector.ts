@@ -158,6 +158,11 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': "Déterminée à l'exécution de la requête",
   'panel.inspector.pendingOverride.scriptDetail':
     "Cette règle construit sa réponse avec un script ; elle ne peut donc pas être affichée à l'avance.",
+  'panel.inspector.sendAgain.action': 'Renvoyer',
+  'panel.inspector.sendAgain.pageGone':
+    "La page qui a fait cette requête n'est plus là ; elle ne peut donc pas être renvoyée.",
+  'panel.inspector.sendAgain.pageRefused': "La page n'a pas pu envoyer cette requête.",
+  'panel.inspector.sendAgain.notSent': "Cette requête n'a pas pu être renvoyée.",
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Aperçu indisponible pour ce type de contenu.',

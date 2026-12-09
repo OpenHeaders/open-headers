@@ -113,7 +113,7 @@ const unkept = (): InspectorRowWithFires =>
     har: [{ ...makeHar(ADDRESS), _ohEntrySource: 'webrequest-partial', _ohBodyUnavailable: true, _ohFeedClosed: true }],
   });
 
-const RELOAD = <button type="button">Reload page</button>;
+const RELOAD = { onReload: vi.fn(), shortcut: '' };
 const withReload = (view: React.ReactNode) => (
   <PageReloadOfferContext.Provider value={RELOAD}>{view}</PageReloadOfferContext.Provider>
 );
@@ -137,6 +137,40 @@ describe('the Response tab, for a request a live response rule would meet next t
     expect(screen.queryByTestId('diff')).toBeNull();
     expect(captions()).toEqual([THIS_REQUEST, NEXT_REQUEST]);
     expect(textBodies()).toEqual([OWN_BODY, RULE_BODY]);
+  });
+
+  it('offers the request’s own "Send again" before the reload, which stands plain beside it', () => {
+    render(
+      withReload(
+        <ResponseBodyView
+          row={answered()}
+          bodyOnDemand
+          pendingOverride={FIXED}
+          pendingLinks={{ sendAgain: { requestId: 'r1' } }}
+        />,
+      ),
+    );
+
+    const buttons = [...line().querySelectorAll('button')];
+    expect(buttons.map((each) => each.textContent)).toEqual(['Send again', 'Reload page']);
+    expect(buttons[0].className).toContain('dt-btn-primary');
+    expect(buttons[1].className).not.toContain('dt-btn-primary');
+  });
+
+  it('says why in the button’s place where the request cannot be sent again', () => {
+    render(
+      withReload(
+        <ResponseBodyView
+          row={answered()}
+          bodyOnDemand
+          pendingOverride={FIXED}
+          pendingLinks={{ sendAgain: { requestId: 'r1', cannot: 'page-gone' } }}
+        />,
+      ),
+    );
+
+    expect(line().textContent).toContain('The page that made this request is gone, so it cannot be sent again.');
+    expect([...line().querySelectorAll('button')].map((each) => each.textContent)).toEqual(['Reload page']);
   });
 
   it('as a diff, reads from the request’s own body to the rule’s', async () => {

@@ -52,6 +52,7 @@ import type { LocalDataRemovalResult } from '../protocol/channels/local-data';
 import type { PackageSwitchState } from '../protocol/channels/package-switch';
 import type { CompanionRevealTarget } from '../protocol/messages';
 import type { PublicWorkspaceSnapshotSummary } from '../protocol/public-workspace-snapshot';
+import type { SendAgainAnswer } from '../request-lifecycle';
 import type { ScriptExecutionMode } from '../scripts';
 
 /**
@@ -790,6 +791,15 @@ export interface Capabilities {
    * The Inspect window is never among them.
    */
   browserWindows?: () => BrowserWindowsApi;
+
+  /**
+   * Have one listed request of the tab this page inspects made again by
+   * the page that made it, named by its row. Present only on a page of a
+   * host that can run it in the document that made it (the Chromium-family
+   * extension surfaces); absent elsewhere, where shared UI offers no
+   * "Send again". `ok: false` carries why nothing was sent.
+   */
+  sendRequestAgain?: (requestId: string) => Promise<SendAgainAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

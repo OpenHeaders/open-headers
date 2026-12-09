@@ -17,6 +17,7 @@
 import {
   judgeSendAgain,
   type RequestLifecycle,
+  requestHeadersWrittenBy,
   type SendAgainAnswer,
   type SendAgainHostRefusal,
 } from '@openheaders/core/request-lifecycle';
@@ -42,14 +43,9 @@ const refused = (reason: Extract<SendAgainAnswer, { ok: false }>['reason']): Sen
 
 /** The request headers the rules that fired on a request wrote, in lower case. */
 export function ruleWrittenRequestHeaders(fires: readonly MergedFire[], requestId: string): ReadonlySet<string> {
-  const names = new Set<string>();
-  for (const { record } of fires) {
-    if (record.requestId !== requestId) continue;
-    for (const mod of record.ruleSnapshot?.headerMods ?? []) {
-      if (mod.direction === 'request') names.add(mod.headerName.toLowerCase());
-    }
-  }
-  return names;
+  return requestHeadersWrittenBy(
+    fires.filter(({ record }) => record.requestId === requestId).map(({ record }) => record.ruleSnapshot),
+  );
 }
 
 /** What the function handed back, read as a stranger's word: it ran in the page's world. */

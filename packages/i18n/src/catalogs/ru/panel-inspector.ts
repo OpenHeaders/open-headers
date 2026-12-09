@@ -171,6 +171,11 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Определяется при выполнении запроса',
   'panel.inspector.pendingOverride.scriptDetail':
     'Это правило строит ответ с помощью скрипта, поэтому его нельзя показать заранее.',
+  'panel.inspector.sendAgain.action': 'Отправить снова',
+  'panel.inspector.sendAgain.pageGone':
+    'Страницы, которая сделала этот запрос, больше нет, поэтому отправить его снова нельзя.',
+  'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',
+  'panel.inspector.sendAgain.notSent': 'Не удалось отправить этот запрос снова.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Предпросмотр для этого типа содержимого недоступен.',

@@ -699,6 +699,7 @@ export function TrafficList({
           state={rowMenu}
           row={selectedRow}
           allRows={rows}
+          pages={pages}
           onClose={() => setRowMenu(null)}
           onCopyAsHar={onCopyAsHar}
           onSaveAsHar={onSaveAsHar}

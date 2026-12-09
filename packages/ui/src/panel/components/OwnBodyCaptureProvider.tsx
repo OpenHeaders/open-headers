@@ -8,7 +8,8 @@
  *   - Content is being kept for the tab — DevTools is open behind the
  *     panel, or, in a window of its own, the debugger is on the tab or on
  *     its way onto it: the request was simply made too early, and a reload
- *     makes it again.
+ *     makes it again. The notice draws that reload, behind the request's
+ *     own "Send again" where it has one.
  *   - Nothing keeps it — a window of its own with Debug mode off: this
  *     browser's own Debug mode switch.
  *   - The user paused the tab (Cancel on the browser's debugging bar): the
@@ -22,7 +23,6 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { type BodyCaptureOffer, BodyCaptureControlContext } from '../data/body-capture-control';
 import { useInspectedTabCdp } from '../data/use-inspected-tab-cdp';
-import { ReloadPageOffer } from './ReloadPageOffer';
 
 interface OwnBodyCaptureProviderProps {
   /** The panel is in a window of its own, with no DevTools behind it. */
@@ -61,11 +61,7 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
           : 'panel.inspector.bodyState.unavailable.madeBeforeDevtools',
       );
       if (!onReloadPage) return { detail, control: null };
-      return {
-        detail,
-        control: <ReloadPageOffer onReload={onReloadPage} shortcut={reloadPageShortcut} />,
-        reload: true,
-      };
+      return { detail, control: null, reload: { onReload: onReloadPage, shortcut: reloadPageShortcut } };
     }
     return { detail: t('panel.inspector.bodyState.unavailable.feedClosedWindow'), control: <OwnDebugModeSwitch /> };
   }, [paused, resume, keptNow, ownWindow, onReloadPage, reloadPageShortcut, t]);

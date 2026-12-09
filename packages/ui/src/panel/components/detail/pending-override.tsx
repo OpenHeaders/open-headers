@@ -4,7 +4,8 @@
  * hand the page on the next one — shared by both tabs.
  *
  *   - The line over the comparison says the rule applies from the next
- *     request and offers the host's reload. Once the page has made the
+ *     request and offers the ways to have it made again: the request's own
+ *     "Send again", then the host's reload. Once the page has made the
  *     request again with the rule applied, it leads to that request, where
  *     the comparison is the real one.
  *   - A body a script works out cannot be shown ahead of time: its side
@@ -13,12 +14,16 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { usePageReloadOffer } from '../../data/page-reload-offer';
+import type { SendAgainOffer } from '../../data/send-again';
+import { RequestAgainActions } from './RequestAgainActions';
 
 export interface PendingOverrideLinks {
   /** Opens a later request the rule fired on; absent where none is listed. */
   onOpenNewerRequest?: () => void;
   /** That later request shares the path alone: its query differs. */
   newerQueryDiffers?: boolean;
+  /** The request's own "Send again"; absent where it is not offered. */
+  sendAgain?: SendAgainOffer | null;
 }
 
 interface PendingOverrideLineProps {
@@ -53,7 +58,7 @@ export function PendingOverrideLine({ ruleName, links }: PendingOverrideLineProp
       ) : (
         <>
           <span>{t('panel.inspector.pendingOverride.appliesNext', { name: ruleName })}</span>
-          {reloadOffer}
+          <RequestAgainActions sendAgain={links?.sendAgain} reload={reloadOffer} />
         </>
       )}
     </div>

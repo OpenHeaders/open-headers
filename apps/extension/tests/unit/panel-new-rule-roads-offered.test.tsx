@@ -170,6 +170,7 @@ describe("a request row's menu, by whether the person may make a rule", () => {
         state={{ x: 10, y: 10, requestId: row.lifecycle.requestId }}
         row={row}
         allRows={[row]}
+        pages={[]}
         onClose={() => {}}
         onCopyAsHar={() => {}}
         onSaveAsHar={() => {}}

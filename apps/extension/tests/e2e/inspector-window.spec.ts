@@ -80,6 +80,11 @@
  *      row alone: a GET at once, a POST only with the person's yes, and
  *      neither once the tab has loaded another page — with the debugger on
  *      the tab, and with it off.
+ *  20. The line over a comparison made ahead of time offers "Send again"
+ *      first, filled, with "Reload page" plain beside it. A press has the
+ *      page make that one request again without loading: the rule answers
+ *      it, and the line leads to the newer request. The row's menu sends it
+ *      again too.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -971,4 +976,53 @@ test('a listed request is made again by its page, on an ask that names the row a
   expect(await sendAgain('again-plain')).toEqual({ ok: false, reason: 'page-gone' });
   await windowPage.waitForTimeout(500);
   await expect(rowsOf('again-plain')).toHaveCount(2);
+});
+
+test('"Send again" on the line over a comparison has the page make the request again, and the line leads to it', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const line = windowPage.locator('[data-testid="pending-override-line"]:visible');
+  const popover = windowPage.locator('[data-rule-popover-root]');
+
+  // With the debugger on the tab a request a rule answers is listed.
+  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
+  await windowPage.getByTestId('debug-mode-ask').getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+
+  // A request with its content, then an Override Response saved as captured: the line offers both ways.
+  await heldPage.evaluate(() => window.ohRequest('send-again'));
+  await openRow('send-again');
+  await openSection('Response');
+  await expect(windowPage.locator('.dt-response-view:visible')).toContainText('send-again', { timeout: 10_000 });
+  await windowPage.locator('.dt-body-override-cta:visible').filter({ hasText: 'Override Response' }).click();
+  await popover.getByRole('button', { name: /Save$/ }).click();
+  await expect(popover).toHaveCount(0);
+  await expect(line).toContainText('applies from the next request.');
+  await expect(line.getByRole('button')).toHaveText(['Send again', 'Reload page']);
+  await expect(line.getByTestId('send-again')).toHaveClass(/dt-btn-primary/);
+  await expect(line.getByTestId('reload-page-offer')).not.toHaveClass(/dt-btn-primary/);
+  await expect(line.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+
+  // The press: the page makes that one request again, and is not loaded again.
+  const loaded = await heldPage.evaluate(() => performance.timeOrigin);
+  await line.getByTestId('send-again').click();
+  await expect(line).toContainText('The page has made this request again, with the rule applied.');
+  await expect(rowsOf('send-again')).toHaveCount(2);
+  expect(await heldPage.evaluate(() => performance.timeOrigin)).toBe(loaded);
+  await expect(line.getByTestId('send-again')).toHaveCount(0);
+
+  // The row's menu sends it again too.
+  await rowsOf('send-again').first().locator('.dt-col-name-text').click({ button: 'right' });
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  await expect(menu.locator('> button').first()).toHaveText('Send again');
+  await menu.locator('> button').first().click();
+  await expect(menu).toHaveCount(0);
+  await expect(rowsOf('send-again')).toHaveCount(3);
+  expect(await heldPage.evaluate(() => performance.timeOrigin)).toBe(loaded);
+
+  await line.getByRole('button', { name: 'Open the newer request' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(windowPage.locator('.dt-body-override-cta:visible').filter({ hasText: 'Edit override' })).toBeVisible();
 });

@@ -157,6 +157,10 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.madeAgainOtherQuery': '发往此路径的较新请求（查询参数不同）已应用该规则。',
   'panel.inspector.pendingOverride.scriptTitle': '在请求运行时确定',
   'panel.inspector.pendingOverride.scriptDetail': '此规则使用脚本构建其响应，因此无法提前显示。',
+  'panel.inspector.sendAgain.action': '再次发送',
+  'panel.inspector.sendAgain.pageGone': '发出此请求的页面已不存在，因此无法再次发送。',
+  'panel.inspector.sendAgain.pageRefused': '页面未能发送此请求。',
+  'panel.inspector.sendAgain.notSent': '未能再次发送此请求。',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': '此内容类型没有可用的预览。',

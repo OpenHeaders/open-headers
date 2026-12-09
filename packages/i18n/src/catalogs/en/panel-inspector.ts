@@ -166,6 +166,10 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Worked out when the request runs',
   'panel.inspector.pendingOverride.scriptDetail':
     'This rule builds its response with a script, so it cannot be shown ahead of time.',
+  'panel.inspector.sendAgain.action': 'Send again',
+  'panel.inspector.sendAgain.pageGone': 'The page that made this request is gone, so it cannot be sent again.',
+  'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',
+  'panel.inspector.sendAgain.notSent': 'This request could not be sent again.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Preview not available for this content type.',

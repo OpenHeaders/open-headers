@@ -194,7 +194,8 @@ describe('OwnDebugModeSwitch — the in-browser panel’s control', () => {
 describe('a notice that leads on', () => {
   const WEBSOCKET: BodyState = { kind: 'not-applicable', reason: 'websocket' };
   const EVENT_STREAM: BodyState = { kind: 'not-applicable', reason: 'event-stream' };
-  const RELOAD: BodyCaptureOffer = { ...CONTROL, reload: true };
+  const onReload = vi.fn();
+  const RELOAD: BodyCaptureOffer = { control: null, reload: { onReload, shortcut: '' } };
   const NEWER = 'A newer request to this address is listed with its content.';
   const NOT_MADE_AGAIN = 'The page has loaded again since, without making this request.';
 
@@ -264,6 +265,45 @@ describe('a notice that leads on', () => {
     expect(screen.queryByText(NEWER)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open the newer request' }));
     expect(onOpenNewerRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('a host whose way forward is a reload has it drawn under the notice', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={RELOAD}>
+        <BodyStateView state={FEED_CLOSED} declaredMime="application/json" />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Reload page']);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('the request’s own "Send again" stands before that reload, in Preview too', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={RELOAD}>
+        <PreviewPane
+          state={FEED_CLOSED}
+          mime="application/json"
+          size={0}
+          noticeLinks={{ sendAgain: { requestId: 'r1' } }}
+        />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Send again', 'Reload page']);
+  });
+
+  it('no "Send again" stands under a control that is not a reload', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={CONTROL}>
+        <BodyStateView
+          state={FEED_CLOSED}
+          declaredMime="application/json"
+          noticeLinks={{ sendAgain: { requestId: 'r1' } }}
+        />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByTestId('host-control')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('once the page has loaded again without the request, a reload is no longer offered', () => {

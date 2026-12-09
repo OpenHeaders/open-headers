@@ -36,6 +36,7 @@ import type { NewerRequest } from '../data/newer-request';
 import { usePendingResponseOverride } from '../data/pending-response-override';
 import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
+import { useSendAgainOffer } from '../data/send-again';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
 import {
   buildBlockDraftFromRequest,
@@ -489,6 +490,10 @@ export function InspectorDetailContent({
     requestResponseBody(lc.requestId, lc.redirectHopCount);
   }, [bodyOnDemand, closedWithoutBody, section, lc, requestResponseBody]);
 
+  // The request made again by its page, where the host can and the request
+  // allows it: both lines below draw it before the host's reload.
+  const sendAgain = useSendAgainOffer(row, pages);
+
   // Where the notice of a body that is not shown can lead: the tab that
   // lists a stream's frames or events, and — for a request whose content
   // nothing kept — a later one to the same address that can be read.
@@ -501,6 +506,7 @@ export function InspectorDetailContent({
     onOpenNewerRequest: newer && onOpenRequest ? () => onOpenRequest(newer.row.lifecycle.requestId) : undefined,
     newerQueryDiffers: newer !== null && !newer.sameAddress,
     loadedAgain: unkept && pages.some((page) => page.startedAtMs > lc.startedAtMs),
+    sendAgain,
   };
 
   // A live response rule the request would meet if it were made again, none
@@ -516,6 +522,7 @@ export function InspectorDetailContent({
     onOpenNewerRequest:
       overridden && onOpenRequest ? () => onOpenRequest(overridden.row.lifecycle.requestId) : undefined,
     newerQueryDiffers: overridden !== null && !overridden.sameAddress,
+    sendAgain,
   };
 
   return (

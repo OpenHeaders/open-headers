@@ -172,6 +172,11 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Wird beim Ausführen der Anfrage ermittelt',
   'panel.inspector.pendingOverride.scriptDetail':
     'Diese Regel baut ihre Antwort mit einem Skript; sie lässt sich daher nicht vorab anzeigen.',
+  'panel.inspector.sendAgain.action': 'Erneut senden',
+  'panel.inspector.sendAgain.pageGone':
+    'Die Seite, die diese Anfrage gestellt hat, ist nicht mehr da; sie lässt sich daher nicht erneut senden.',
+  'panel.inspector.sendAgain.pageRefused': 'Die Seite konnte diese Anfrage nicht senden.',
+  'panel.inspector.sendAgain.notSent': 'Diese Anfrage konnte nicht erneut gesendet werden.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Für diesen Inhaltstyp gibt es keine Vorschau.',

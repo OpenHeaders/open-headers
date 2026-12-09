@@ -162,6 +162,11 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Se determina cuando se ejecuta la solicitud',
   'panel.inspector.pendingOverride.scriptDetail':
     'Esta regla construye su respuesta con un script, por lo que no se puede mostrar de antemano.',
+  'panel.inspector.sendAgain.action': 'Enviar de nuevo',
+  'panel.inspector.sendAgain.pageGone':
+    'La página que hizo esta solicitud ya no está, por lo que no se puede enviar de nuevo.',
+  'panel.inspector.sendAgain.pageRefused': 'La página no pudo enviar esta solicitud.',
+  'panel.inspector.sendAgain.notSent': 'Esta solicitud no se pudo enviar de nuevo.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Vista previa no disponible para este tipo de contenido.',

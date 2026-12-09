@@ -1,0 +1,57 @@
+/**
+ * The ways to have one request made again, drawn where a line about that
+ * request leads on: its own "Send again" first, then the host's reload of
+ * the whole page.
+ *
+ *   - A request that can be sent again: "Send again" is the filled button
+ *     and the reload stands plain beside it. A press that sent nothing puts
+ *     the button back with the reason beside it.
+ *   - One that cannot — as the panel reads it, or as the host answered a
+ *     press: a sentence says why in the button's place, and the reload is
+ *     the way.
+ *   - One "Send again" is not offered for: the reload alone, as before.
+ */
+
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { PageReloadOffer } from '../../data/page-reload-offer';
+import { cannotSendAgainMessage, type SendAgainOffer, useSendAgainPress } from '../../data/send-again';
+import { ReloadPageOffer } from '../ReloadPageOffer';
+
+interface RequestAgainActionsProps {
+  sendAgain?: SendAgainOffer | null;
+  /** The host's reload of the page; `null` where it has none. */
+  reload: PageReloadOffer | null;
+}
+
+export function RequestAgainActions({ sendAgain, reload }: RequestAgainActionsProps) {
+  if (sendAgain) return <SendAgainFirst key={sendAgain.requestId} offer={sendAgain} reload={reload} />;
+  return reload ? <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} /> : null;
+}
+
+function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: PageReloadOffer | null }) {
+  const t = useT();
+  const { sending, refusal, settled, send } = useSendAgainPress(offer.requestId);
+  const reason = offer.cannot ?? refusal;
+  const canSend = offer.cannot === undefined && !settled;
+  return (
+    <div className="dt-again-actions">
+      {canSend && (
+        <button
+          type="button"
+          className="dt-btn dt-btn-primary"
+          data-testid="send-again"
+          disabled={sending}
+          onClick={send}
+        >
+          {t('panel.inspector.sendAgain.action')}
+        </button>
+      )}
+      {reason != null && (
+        <span className="dt-again-cannot dt-col-muted" data-testid="send-again-cannot">
+          {cannotSendAgainMessage(t, reason)}
+        </span>
+      )}
+      {reload && <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} plain={canSend} />}
+    </div>
+  );
+}

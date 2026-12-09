@@ -3,6 +3,8 @@
  *
  * Mirrors the native network row menu pattern:
  *
+ *   - Send again — on a host that can have the page make the request
+ *     again; greyed for a request that cannot be sent again
  *   - Open in new tab
  *   - Copy > ... (per-row and bulk variants)
  *   - Block request URL (creates a block-rule draft) — a road to a new
@@ -15,12 +17,15 @@
  * where the clipboard API is gated.
  */
 
+import type { Page } from '@openheaders/core/page-stream';
+import { App } from 'antd';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { handOffApiRequestSeed } from '../../data/api-request-handoff';
 import { currentResponseBody, type InspectorRowWithFires } from '../../data/inspector-row-projection';
 import { formatCurl, formatFetch, formatRequestHeaders, formatResponseHeaders } from '../../data/request-formatters';
 import { handOffRuleDraft } from '../../data/rule-create/rule-draft-bridge';
+import { cannotSendAgainMessage, hostSendsAgain, sendRequestAgain, useSendAgainOffer } from '../../data/send-again';
 import { usePanelOffers } from '../../offers/PanelOffersContext';
 
 export interface RequestContextMenuState {
@@ -33,6 +38,8 @@ interface RequestContextMenuProps {
   state: RequestContextMenuState;
   row: InspectorRowWithFires;
   allRows: readonly InspectorRowWithFires[];
+  /** The tab's navigations: whether the row's page is the one shown. */
+  pages: readonly Page[];
   onClose: () => void;
   onCopyAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
@@ -117,6 +124,7 @@ export function RequestContextMenu({
   state,
   row,
   allRows,
+  pages,
   onClose,
   onCopyAsHar,
   onSaveAsHar,
@@ -124,7 +132,9 @@ export function RequestContextMenu({
   onCopyAllAsHar,
 }: RequestContextMenuProps) {
   const t = useT();
+  const { message } = App.useApp();
   const { createRule: mayCreate } = usePanelOffers();
+  const sendAgain = useSendAgainOffer(row, pages);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -165,12 +175,22 @@ export function RequestContextMenu({
     }
   };
 
+  // The menu closes at the press; a send that the host refuses says so in a message.
+  const sendAgainFromMenu = () => {
+    if (!sendAgain) return;
+    void sendRequestAgain(sendAgain.requestId).then((answer) => {
+      if (!answer.ok) message.error(cannotSendAgainMessage(t, answer.reason));
+    });
+  };
+
   const responseBody = currentResponseBody(lc)?.content ?? '';
   const allUrls = allRows.map((r) => r.lifecycle.url).join('\n');
   const allCurls = allRows.map((r) => formatCurl(r.lifecycle)).join('\n\n');
 
   return (
     <div ref={menuRef} className="dt-ctx-menu" style={{ left: state.x, top: state.y }}>
+      {hostSendsAgain() &&
+        item(t('panel.inspector.sendAgain.action'), sendAgainFromMenu, !sendAgain || sendAgain.cannot !== undefined)}
       {item(t('panel.requestMenu.openInNewTab'), openInNewTab)}
       {item(t('panel.requestMenu.createApiRequest'), () => handOffApiRequestSeed(lc))}
       <div className="dt-ctx-sep" />

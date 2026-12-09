@@ -38,7 +38,7 @@ export type {
   SendAgainRequest,
   SendAgainVerdict,
 } from './send-again';
-export { judgeSendAgain } from './send-again';
+export { judgeSendAgain, requestHeadersWrittenBy } from './send-again';
 export { appendStreamMessage, appendStreamMessageCapture } from './stream-messages';
 export type {
   InspectorOverrideBody,

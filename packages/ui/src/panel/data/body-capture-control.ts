@@ -13,15 +13,18 @@
  */
 
 import { createContext, type ReactNode, useContext } from 'react';
+import type { PageReloadOffer } from './page-reload-offer';
 
 export interface BodyCaptureOffer {
   /** The control under the notice. */
   readonly control: ReactNode;
   /** Said in place of the "no feed was open" notice's own sentence. */
   readonly detail?: string;
-  /** The control reloads the page — beside the point once the page has
-   *  loaded again without making the request. */
-  readonly reload?: true;
+  /** The way forward is the request made again, and this is the host's
+   *  reload: the notice draws it, behind the request's own "Send again"
+   *  where it has one — beside the point once the page has loaded again
+   *  without making the request. */
+  readonly reload?: PageReloadOffer;
 }
 
 export const BodyCaptureControlContext = createContext<BodyCaptureOffer | null>(null);
