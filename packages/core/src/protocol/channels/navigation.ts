@@ -4,6 +4,7 @@
  * the delay-page bypass, and the view-mode transition RPC.
  */
 
+import type { SendAgainAnswer } from '../../request-lifecycle';
 import type { ViewMode } from '../../types/view-mode';
 import type { IntentCallerContext, WorkspaceIntent } from '../../workspace-intent';
 import type { CompanionRevealTarget } from '../messages';
@@ -96,5 +97,15 @@ export interface NavigationRpc {
   reloadTab: {
     req: { tabId: number };
     res: { ok: boolean };
+  };
+
+  // ── Send again ───────────────────────────────────────────────
+  // Have one listed request made again by the page that made it. The ask
+  // names the row alone: the background sends what its own record holds.
+  // `confirmed` carries the person's yes for a request that may change
+  // something; without it such a request is answered `needs-asking`.
+  sendRequestAgain: {
+    req: { tabId: number; requestId: string; confirmed?: boolean };
+    res: SendAgainAnswer;
   };
 }

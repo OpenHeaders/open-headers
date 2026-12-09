@@ -16,7 +16,7 @@ declare const browser: typeof chrome | undefined;
 
 import type { InjectAction, InjectRule } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
-import type { Injection } from './content-scripts';
+import type { FuncInjection, Injection } from './content-scripts';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
 
@@ -59,6 +59,24 @@ export async function applyInjection(tabId: number, injection: Injection, ruleNa
     injectImmediately: true,
   });
   logger.debug('InjectEngine', `Injected ${ruleName} (inline) into tab ${tabId}`);
+}
+
+/**
+ * Run a func injection in ONE document of a tab and hand back what it
+ * returned. The document is named by its id, not by its tab: once the tab has
+ * loaded another page the browser finds no such document and rejects, so what
+ * was meant for one page never runs in the next.
+ */
+export async function runInDocument(tabId: number, documentId: string, injection: FuncInjection): Promise<unknown> {
+  const results = await browserAPI.scripting.executeScript({
+    target: { tabId, documentIds: [documentId] },
+    func: injection.func as unknown as (cfg: unknown) => unknown,
+    args: injection.args,
+    world: 'MAIN' as chrome.scripting.ExecutionWorld,
+    // The document is there already: it is not waited on to finish loading.
+    injectImmediately: true,
+  });
+  return results[0]?.result;
 }
 
 export async function injectScript(tabId: number, code: string, position: InjectAction['position']): Promise<void> {

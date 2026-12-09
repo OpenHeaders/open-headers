@@ -1,0 +1,175 @@
+/**
+ * Whether a listed request can be made again by its page, and with what.
+ *
+ * A request is made again only as the page's own code made it: a fetch or
+ * an XHR that has ended, with its first address, its method, the body the
+ * page produced and the headers the page set. What a browser writes by
+ * itself is left to the browser. That is also a wall: the request is sent
+ * by a function in the page's own world, where the page can read what the
+ * function is given, so a cookie the page's code cannot read is never part
+ * of it.
+ *
+ * Who made the request — the page shown now, a page the tab has left, an
+ * inner frame — is the caller's to settle; this judges the request alone.
+ */
+
+import type { InspectorHarEntry } from '../types/har-source';
+import { isTerminalPhase } from './invariants';
+import type { RequestLifecycle } from './types';
+
+export type SendAgainRefusal =
+  /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
+  | 'not-page-code'
+  | 'in-flight'
+  /** The record lacks what a faithful copy needs: the request itself, or its body. */
+  | 'not-kept';
+
+export interface SendAgainRequest {
+  readonly url: string;
+  readonly method: string;
+  readonly headers: readonly (readonly [name: string, value: string])[];
+  readonly body: string | null;
+  /** Cookies go to another site only where the first request carried them. */
+  readonly credentials: 'same-origin' | 'include';
+}
+
+export type SendAgainVerdict =
+  | {
+      readonly kind: 'send';
+      readonly request: SendAgainRequest;
+      /** A GET or a HEAD. Any other method may change something, and is asked about first. */
+      readonly safeMethod: boolean;
+    }
+  | { readonly kind: 'refuse'; readonly reason: SendAgainRefusal };
+
+/** Why the host that holds the page did not send a request the record allowed. */
+export type SendAgainHostRefusal =
+  /** The host has no way to send one, or is not ready. */
+  | 'unavailable'
+  | 'unknown-request'
+  /** Made by an inner frame, or by nothing the record ties to the tab's own page. */
+  | 'not-the-page'
+  /** The tab has left the page that made it. */
+  | 'page-gone'
+  /** It may change something, and the ask did not carry the person's yes. */
+  | 'needs-asking'
+  /** The page's own `fetch` failed: its policy, the network. */
+  | 'page-refused';
+
+export type SendAgainAnswer =
+  | { readonly ok: true; readonly status: number }
+  | { readonly ok: false; readonly reason: SendAgainRefusal | SendAgainHostRefusal };
+
+/** The types a page's own code makes, in both capture vocabularies. */
+const PAGE_CODE_TYPES: ReadonlySet<string> = new Set(['xmlhttprequest', 'xhr', 'fetch']);
+
+/** The request headers a page's fetch may not set: the browser writes them. */
+const SET_BY_THE_BROWSER_ALONE: ReadonlySet<string> = new Set([
+  'accept-charset',
+  'accept-encoding',
+  'access-control-request-headers',
+  'access-control-request-method',
+  'connection',
+  'content-length',
+  'cookie',
+  'cookie2',
+  'date',
+  'dnt',
+  'expect',
+  'host',
+  'keep-alive',
+  'origin',
+  'referer',
+  'set-cookie',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'via',
+]);
+
+/**
+ * Not forbidden to a page, yet written by the browser on every request.
+ * Handed back as the page's own they would turn a plain request to another
+ * site into one that needs a preflight.
+ */
+const WRITTEN_BY_THE_BROWSER: ReadonlySet<string> = new Set(['user-agent', 'priority']);
+
+type HarRequest = NonNullable<InspectorHarEntry['request']>;
+
+function isLeftToTheBrowser(lowerName: string): boolean {
+  return (
+    lowerName.startsWith(':') ||
+    lowerName.startsWith('sec-') ||
+    lowerName.startsWith('proxy-') ||
+    SET_BY_THE_BROWSER_ALONE.has(lowerName) ||
+    WRITTEN_BY_THE_BROWSER.has(lowerName)
+  );
+}
+
+function headerValue(request: HarRequest, lowerName: string): string | undefined {
+  return request.headers.find((header) => header.name.toLowerCase() === lowerName)?.value;
+}
+
+/**
+ * The body the page produced: a string, `null` for none, `undefined` where
+ * the record cannot say. A body is taken only where it is known whole — a
+ * text whose length is the one the wire declared — and "none" only where the
+ * headers are the wire's own and declare none.
+ */
+function pageBody(lifecycle: RequestLifecycle, request: HarRequest, wireHeaders: boolean): string | null | undefined {
+  if (/^multipart\//i.test(headerValue(request, 'content-type') ?? '')) return undefined;
+  const beforeRule = lifecycle.requestOverride?.original?.body;
+  if (beforeRule !== undefined) return beforeRule.encoding === '' ? beforeRule.content : undefined;
+  const declared = headerValue(request, 'content-length');
+  const text = request.postData?.text;
+  if (text !== undefined) {
+    if (declared !== undefined && new TextEncoder().encode(text).length !== Number(declared)) return undefined;
+    return text;
+  }
+  const declaresNone = declared === undefined || Number(declared) === 0;
+  return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
+}
+
+/**
+ * `ruleWrittenHeaders` names, in lower case, the request headers the rules
+ * that fired on this request wrote: a rule meets the new request too, and
+ * writes them again.
+ */
+export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: ReadonlySet<string>): SendAgainVerdict {
+  if (!PAGE_CODE_TYPES.has(lifecycle.resourceType) || lifecycle.issuedByWorker !== undefined) {
+    return { kind: 'refuse', reason: 'not-page-code' };
+  }
+  if (!isTerminalPhase(lifecycle.phase)) return { kind: 'refuse', reason: 'in-flight' };
+  const first = lifecycle.har[0];
+  const request = first?.request;
+  if (!request) return { kind: 'refuse', reason: 'not-kept' };
+  // A preflight is the browser's own request, whatever type its capture gave it.
+  if (headerValue(request, 'access-control-request-method') !== undefined) {
+    return { kind: 'refuse', reason: 'not-page-code' };
+  }
+
+  const method = request.method.toUpperCase();
+  const safeMethod = method === 'GET' || method === 'HEAD';
+  const body = safeMethod ? null : pageBody(lifecycle, request, first._ohHeaderCapture?.request === 'effective');
+  if (body === undefined) return { kind: 'refuse', reason: 'not-kept' };
+
+  const headers: (readonly [string, string])[] = [];
+  for (const header of request.headers) {
+    const lowerName = header.name.toLowerCase();
+    if (lowerName === '' || isLeftToTheBrowser(lowerName) || ruleWrittenHeaders.has(lowerName)) continue;
+    headers.push([header.name, header.value]);
+  }
+
+  return {
+    kind: 'send',
+    safeMethod,
+    request: {
+      url: lifecycle.redirectHops[0]?.sourceUrl ?? lifecycle.url,
+      method,
+      headers,
+      body,
+      credentials: headerValue(request, 'cookie') !== undefined ? 'include' : 'same-origin',
+    },
+  };
+}

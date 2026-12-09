@@ -8,12 +8,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveBackgroundReady } from '@/background/bootstrap/background-ready';
 import { handleGeneralMessage } from '@/background/modules/message-handler';
+import { __resetSendAgainForTests, registerSendAgain } from '@/background/modules/net/send-again';
 import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
 import {
   __resetInspectorWindowOpenForTests,
   registerInspectorWindowFollow,
   registerInspectorWindowUnsaved,
 } from '@/background/modules/tabs/inspector-window-open';
+import type { SendAgain } from '@/background/send-again/send-again';
 import type { MessageHandlerContext } from '@/types/browser';
 
 const ctx = {
@@ -36,6 +38,7 @@ describe('handleGeneralMessage sender gate', () => {
   afterEach(() => {
     __resetCdpTabControlsForTests();
     __resetInspectorWindowOpenForTests();
+    __resetSendAgainForTests();
   });
 
   it('drops a non-allowlisted RPC from a tab realm without dispatching', () => {
@@ -164,6 +167,23 @@ describe('handleGeneralMessage sender gate', () => {
     expect(result).toBe(false);
     expect(respond).not.toHaveBeenCalled();
     expect(unsaved).not.toHaveBeenCalled();
+  });
+
+  it('drops an ask to send a request again from a tab realm: only an extension page has a page make a request', async () => {
+    const respond = vi.fn();
+    const sender = vi.fn<SendAgain>(async () => ({ ok: true, status: 200 }));
+    registerSendAgain(sender);
+    resolveBackgroundReady();
+
+    const ask = { type: 'sendRequestAgain', tabId: 7, requestId: 'r1', confirmed: true };
+    const result = handleGeneralMessage(ask, tabSender(), respond, ctx);
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(sender).not.toHaveBeenCalled();
+
+    handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true, status: 200 }));
+    expect(sender).toHaveBeenCalledExactlyOnceWith(7, 'r1', true);
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

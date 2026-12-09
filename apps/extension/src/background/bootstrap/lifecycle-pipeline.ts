@@ -12,6 +12,7 @@ import { RequestLifecycleHub } from '@openheaders/oracle/request-lifecycle-hub';
 import { resolveRulesForCompile } from '@openheaders/oracle/rule-engine/variables-resolver';
 import { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
 import { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
+import { runInDocument } from '@openheaders/rule-engine/inject';
 import { startCaptureFeedbackHost } from '../capture-feedback-host';
 import { startConsoleStreamPortHost } from '../console-stream-port-host';
 import type { CdpAttachObservable, CdpControlReplay, InspectorWindowOpenResult } from '../correlator-host';
@@ -43,7 +44,7 @@ import {
   startOwnBundleTerminalFloor,
   startTabInFront,
 } from '../correlator-host';
-import { mainFrameUrlOf } from '../correlator-host/main-frame-registry';
+import { isMainFrame, mainFrameUrlOf } from '../correlator-host/main-frame-registry';
 import { messageCaptureSource } from '../correlator-host/message-capture-source';
 import { startDevtoolsSessionCoordinator } from '../devtools-session-coordinator';
 import { getRulesPaused, registerCdpRulesReplay } from '../dnr-manager';
@@ -64,6 +65,8 @@ import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
 import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
+import { createSendAgain, type SendAgain } from '../send-again/send-again';
+import { documentShown, loaderShown } from '../send-again/shown-document';
 import { startTabGroupReactor } from '../tab-group-reactor';
 import { startTabTelemetrySource } from '../tab-telemetry-source';
 import { startTelemetryStreamHost } from '../telemetry-stream-host';
@@ -130,6 +133,8 @@ interface LifecyclePipelineHandles {
    * taken only from the tab that shows the window.
    */
   setInspectorWindowUnsaved: (askingTabId: number | undefined, unsaved: boolean) => Promise<boolean>;
+  /** Have a listed request made again by the page that made it — a panel's "Send again". */
+  sendRequestAgain: SendAgain;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -554,6 +559,17 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   });
   reportFire = (tabId, record) => firesBridge.notifyAuthoritativeFire(tabId, record);
 
+  // Send again: what is sent comes from this pipeline's own record of the row
+  // and of the rules that fired on it, never from the asker.
+  const sendRequestAgain = createSendAgain({
+    lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
+    firesOf: (tabId) => ruleFireHub.snapshotTab(tabId),
+    isMainFrame,
+    documentShown,
+    loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),
+    runInDocument,
+  });
+
   // JS-contexts registry (JS contexts Phase A): the live execution-context
   // set of a CDP-attached tab, from the executionContext* events the standing
   // Runtime.enable already delivers (formerly dropped). Replace semantics —
@@ -633,5 +649,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     openInspectorWindow: (tabId) => inspectorWindow.open(tabId),
     setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
     setInspectorWindowUnsaved: (askingTabId, unsaved) => inspectorWindow.setUnsaved(askingTabId, unsaved),
+    sendRequestAgain,
   };
 }

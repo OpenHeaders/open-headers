@@ -76,6 +76,10 @@
  *  18. Debug mode turned on again, with a rule saved that it could extend,
  *      never says the window's tab is out of scope on the way to attaching
  *      it: every text the footer shows from the press on is read.
+ *  19. A listed request is made again by its page on an ask that names the
+ *      row alone: a GET at once, a POST only with the person's yes, and
+ *      neither once the tab has loaded another page — with the debugger on
+ *      the tab, and with it off.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -908,4 +912,63 @@ test('turning Debug mode on never says the window’s tab is out of scope on its
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.filter((text) => text.includes('Tab out of scope'))).toEqual([]);
   await expect(footer).not.toContainText('Tab out of scope');
+});
+
+test('a listed request is made again by its page, on an ask that names the row alone', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const tabId = held.tabId;
+
+  interface Answer {
+    ok: boolean;
+    status?: number;
+    reason?: string;
+  }
+  // A refusal for a request that has not ended, or whose record has not landed, sent nothing: asked again.
+  const sendAgain = async (marker: string, confirmed?: boolean): Promise<Answer> => {
+    const requestId = await rowsOf(marker).first().getAttribute('data-row-id');
+    for (let attempt = 0; ; attempt++) {
+      const answer = await workbench.rpc<Answer>('sendRequestAgain', { tabId, requestId, confirmed });
+      const notReady = answer.reason === 'in-flight' || answer.reason === 'not-kept';
+      if (!notReady || attempt >= 25) return answer;
+      await windowPage.waitForTimeout(200);
+    }
+  };
+  // With the debugger on the tab, as the leg before left it: a GET is made again at once, a second row of the tab.
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await heldPage.evaluate(() => window.ohRequest('again-debugged'));
+  await expect(rowsOf('again-debugged')).toHaveCount(1);
+  expect(await sendAgain('again-debugged')).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-debugged')).toHaveCount(2);
+
+  // A POST may change something: not without the person's yes, and then once.
+  await heldPage.evaluate(() => fetch('/api/user?oh-case=again-post', { method: 'POST', body: '{"name":"John Doe"}' }));
+  await expect(rowsOf('again-post')).toHaveCount(1);
+  expect(await sendAgain('again-post')).toEqual({ ok: false, reason: 'needs-asking' });
+  await windowPage.waitForTimeout(500);
+  await expect(rowsOf('again-post')).toHaveCount(1);
+  expect(await sendAgain('again-post', true)).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-post')).toHaveCount(2);
+
+  // The tab loads again: the page that made the request is gone, and nothing is sent in the new one.
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  expect(await sendAgain('again-debugged')).toEqual({ ok: false, reason: 'page-gone' });
+  await windowPage.waitForTimeout(500);
+  await expect(rowsOf('again-debugged')).toHaveCount(2);
+
+  // With the debugger off: a row names its own document, and the same holds.
+  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
+  await expect.poll(debuggedTabs).toEqual([]);
+  await heldPage.evaluate((marker) => window.ohRequest(marker), 'again-plain');
+  await expect(rowsOf('again-plain')).toHaveCount(1);
+  expect(await sendAgain('again-plain')).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-plain')).toHaveCount(2);
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  expect(await sendAgain('again-plain')).toEqual({ ok: false, reason: 'page-gone' });
+  await windowPage.waitForTimeout(500);
+  await expect(rowsOf('again-plain')).toHaveCount(2);
 });

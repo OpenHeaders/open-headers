@@ -37,6 +37,8 @@ export { buildDelayInjection } from './delay';
 export { buildHeaderMergeInjection, extractHeaderMerges } from './header-merge';
 export { buildRequestBodyInjection } from './request-body';
 export { buildResponseInjection } from './response';
+export type { SendAgainConfig, SendAgainOutcome } from './send-again';
+export { buildSendAgainInjection } from './send-again';
 export { buildResetInjection, buildSetupInjection, OH_BINDING } from './setup';
 export { buildSseInjection } from './sse';
 export { compileTerminalBlockSources } from './terminal-shadow';

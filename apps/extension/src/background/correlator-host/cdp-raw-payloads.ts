@@ -354,7 +354,7 @@ export interface RawStreamResourceContent {
 
 /** One `Page.getFrameTree` node — the frame plus its same-process children. */
 export interface RawFrameTreeNode {
-  readonly frame?: { readonly id?: string; readonly url?: string };
+  readonly frame?: { readonly id?: string; readonly url?: string; readonly loaderId?: string };
   readonly childFrames?: readonly RawFrameTreeNode[];
 }
 

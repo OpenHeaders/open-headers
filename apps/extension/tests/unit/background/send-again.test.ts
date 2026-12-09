@@ -1,0 +1,294 @@
+/**
+ * Send again, the background's part: the request comes from the record of
+ * the row the ask names, goes to the document that made it, and what comes
+ * back from the page is read as a stranger's word.
+ */
+
+import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
+import type { MergedFire } from '@openheaders/core/rule-fire-stream';
+import type { InspectorHarEntry } from '@openheaders/core/types';
+import type { FuncInjection, SendAgainConfig } from '@openheaders/rule-engine/content-scripts';
+import { describe, expect, it, type Mock, vi } from 'vitest';
+import { createSendAgain, ruleWrittenRequestHeaders, type SendAgainDeps } from '@/background/send-again/send-again';
+
+type HarRequest = NonNullable<InspectorHarEntry['request']>;
+
+function makeLifecycle(overrides: Partial<RequestLifecycle> = {}, request: Partial<HarRequest> = {}): RequestLifecycle {
+  return {
+    tabId: 7,
+    requestId: 'r1',
+    url: 'https://api.openheaders.io/v2/orders',
+    method: 'GET',
+    resourceType: 'xmlhttprequest',
+    documentId: 'DOC-FIRST',
+    phase: 'completed',
+    redirectHopCount: 0,
+    redirectHops: [],
+    startedAtMs: 1000,
+    hopStartedAtMs: 1000,
+    har: [
+      {
+        startedDateTime: '2026-12-09T10:00:00.000Z',
+        request: {
+          method: 'GET',
+          url: 'https://api.openheaders.io/v2/orders',
+          headers: [],
+          queryString: [],
+          ...request,
+        },
+        _ohHeaderCapture: { request: 'effective', response: 'raw' },
+      },
+    ],
+    harBodyByHop: [],
+    ...overrides,
+  };
+}
+
+function makeFire(requestId: string, headerName: string, direction: 'request' | 'response' = 'request'): MergedFire {
+  return {
+    authoritative: true,
+    record: {
+      ruleUid: 'hd000001',
+      url: 'https://api.openheaders.io/v2/orders',
+      pattern: '*://api.openheaders.io/*',
+      resourceType: 'xmlhttprequest',
+      t: 1000,
+      evidence: 'confirmed',
+      requestId,
+      ruleSnapshot: {
+        ruleUid: 'hd000001',
+        name: 'Env header',
+        type: 'header',
+        enabled: true,
+        headerMods: [{ direction, operation: 'override', headerName, valueResolved: 'staging' }],
+      },
+    },
+  };
+}
+
+type DepMocks = { [K in keyof SendAgainDeps]: Mock<SendAgainDeps[K]> };
+
+function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): DepMocks {
+  return {
+    lifecycleOf: vi.fn<SendAgainDeps['lifecycleOf']>((tabId, requestId) =>
+      rows.find((row) => row.tabId === tabId && row.requestId === requestId),
+    ),
+    firesOf: vi.fn<SendAgainDeps['firesOf']>(() => []),
+    isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => true),
+    documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => 'DOC-SHOWN'),
+    loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
+    runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 200 })),
+    ...overrides,
+  };
+}
+
+const handedOver = (deps: DepMocks): SendAgainConfig => {
+  const injection: FuncInjection | undefined = deps.runInDocument.mock.calls[0]?.[2];
+  if (!injection) throw new Error('nothing was run in the page');
+  return injection.args[0] as SendAgainConfig;
+};
+
+describe('createSendAgain', () => {
+  it('answers a row it has no record of, and runs nothing', async () => {
+    const deps = makeDeps([]);
+    await expect(createSendAgain(deps)(7, 'nope', true)).resolves.toEqual({ ok: false, reason: 'unknown-request' });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('runs the recorded request in the document the row names, and answers the status', async () => {
+    const deps = makeDeps([makeLifecycle({}, { headers: [{ name: 'X-App', value: '1' }] })]);
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+    expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(
+      7,
+      'DOC-FIRST',
+      expect.objectContaining({ kind: 'func' }),
+    );
+    expect(handedOver(deps)).toEqual({
+      url: 'https://api.openheaders.io/v2/orders',
+      method: 'GET',
+      headers: [['X-App', '1']],
+      body: null,
+      credentials: 'same-origin',
+    });
+    // A row that names its own document is never tied to whatever the tab shows now.
+    expect(deps.documentShown).not.toHaveBeenCalled();
+    expect(deps.loaderShown).not.toHaveBeenCalled();
+  });
+
+  it('hands the page no cookie', async () => {
+    const deps = makeDeps([
+      makeLifecycle(
+        {},
+        {
+          headers: [
+            { name: 'Cookie', value: 'sid=only-the-browser-reads-this' },
+            { name: 'Authorization', value: 'Bearer page-token' },
+          ],
+        },
+      ),
+    ]);
+    await createSendAgain(deps)(7, 'r1', false);
+    expect(JSON.stringify(handedOver(deps))).not.toContain('only-the-browser-reads-this');
+    expect(handedOver(deps).headers).toEqual([['Authorization', 'Bearer page-token']]);
+    expect(handedOver(deps).credentials).toBe('include');
+  });
+
+  it('leaves out a header a rule wrote on this request, and keeps one a rule wrote on another', async () => {
+    const row = makeLifecycle(
+      {},
+      {
+        headers: [
+          { name: 'X-Env', value: 'staging' },
+          { name: 'X-Other', value: 'kept' },
+        ],
+      },
+    );
+    const deps = makeDeps([row], {
+      firesOf: vi.fn<SendAgainDeps['firesOf']>(() => [makeFire('r1', 'x-env'), makeFire('r2', 'x-other')]),
+    });
+    await createSendAgain(deps)(7, 'r1', false);
+    expect(handedOver(deps).headers).toEqual([['X-Other', 'kept']]);
+    expect(deps.firesOf).toHaveBeenCalledWith(7);
+  });
+
+  it('passes on what the record itself refuses', async () => {
+    const deps = makeDeps([makeLifecycle({ phase: 'pending' })]);
+    await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'in-flight' });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  describe('a request that may change something', () => {
+    const post = () =>
+      makeLifecycle(
+        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: [{ name: 'Content-Length', value: '2' }],
+          postData: { mimeType: 'application/json', text: '{}' },
+        },
+      );
+
+    it('is not sent without the person’s yes', async () => {
+      const deps = makeDeps([post()]);
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'needs-asking' });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('is sent with it, body and all', async () => {
+      const deps = makeDeps([post()]);
+      await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: true, status: 200 });
+      expect(handedOver(deps)).toMatchObject({ method: 'POST', body: '{}' });
+    });
+  });
+
+  describe('a row the debugger captured', () => {
+    const debugged = (overrides: Partial<RequestLifecycle> = {}) =>
+      makeLifecycle({ documentId: undefined, loaderId: 'LOADER-1', frameId: 'FRAME-MAIN', ...overrides });
+
+    it('runs in the document shown now where the tab still shows the row’s loader', async () => {
+      const deps = makeDeps([debugged()]);
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+      expect(deps.isMainFrame).toHaveBeenCalledWith(7, 'FRAME-MAIN');
+      expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(7, 'DOC-SHOWN', expect.anything());
+    });
+
+    it('reads the document before the loader', async () => {
+      const order: string[] = [];
+      const deps = makeDeps([debugged()], {
+        documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => {
+          order.push('document');
+          return 'DOC-SHOWN';
+        }),
+        loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => {
+          order.push('loader');
+          return 'LOADER-1';
+        }),
+      });
+      await createSendAgain(deps)(7, 'r1', false);
+      expect(order).toEqual(['document', 'loader']);
+    });
+
+    it.each([
+      ['the tab shows another loader', { loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-2') }],
+      [
+        'no debugger is on the tab any more',
+        { loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => undefined) },
+      ],
+      [
+        'the browser names no document',
+        { documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => undefined) },
+      ],
+    ])('is not sent where %s: the page is gone', async (_why, overrides) => {
+      const deps = makeDeps([debugged()], overrides);
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('is not sent where an inner frame made it', async () => {
+      const deps = makeDeps([debugged({ frameId: 'FRAME-INNER' })], {
+        isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false),
+      });
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'not-the-page' });
+      expect(deps.documentShown).not.toHaveBeenCalled();
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  it('is not sent where the row names no document at all', async () => {
+    const deps = makeDeps([makeLifecycle({ documentId: undefined })]);
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'not-the-page' });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers the page gone where the browser finds no such document', async () => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => {
+        throw new Error('No document with id DOC-FIRST in tab with id 7');
+      }),
+    });
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+  });
+
+  it.each([
+    [undefined],
+    [null],
+    ['sent'],
+    [{ sent: false }],
+    [{ sent: true }],
+    [{ sent: true, status: '200' }],
+    [{ sent: true, status: 200.5 }],
+    [{ sent: true, status: -1 }],
+    [{ sent: true, status: 1000 }],
+    [{ sent: 'true', status: 200 }],
+  ])('reads %j from the page as not sent', async (outcome) => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => outcome),
+    });
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-refused' });
+  });
+
+  it('answers nothing but the status, whatever else the page hands back', async () => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({
+        sent: true,
+        status: 204,
+        body: 'secret',
+        ok: 'forged',
+      })),
+    });
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 204 });
+  });
+});
+
+describe('ruleWrittenRequestHeaders', () => {
+  it('names, in lower case, the request headers of the rules that fired on the request', () => {
+    const fires = [makeFire('r1', 'X-Env'), makeFire('r1', 'X-Served', 'response'), makeFire('r2', 'X-Other')];
+    expect([...ruleWrittenRequestHeaders(fires, 'r1')]).toEqual(['x-env']);
+  });
+
+  it('names none for a fire that carries no snapshot of its rule', () => {
+    const bare = makeFire('r1', 'X-Env');
+    const fires = [{ ...bare, record: { ...bare.record, ruleSnapshot: undefined } }];
+    expect([...ruleWrittenRequestHeaders(fires, 'r1')]).toEqual([]);
+  });
+});

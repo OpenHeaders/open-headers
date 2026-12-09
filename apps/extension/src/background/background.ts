@@ -101,6 +101,7 @@ import { installWorkflowRunPlaces } from './modules/live-workflow-run-places';
 import { resumeOrphanedMigrationPull } from './modules/migration-run/orphan-resume';
 import { rehydrateCacheBypassFromSessionRules } from './modules/net/cache-bypass';
 import { rehydrateNetworkConditionsFromSession } from './modules/net/network-conditions';
+import { registerSendAgain } from './modules/net/send-again';
 import { runNmBootstrap } from './modules/nm-bootstrap';
 import { installNmWatchSentinel } from './modules/nm-watch-sentinel';
 import { reconcileOAuthSchedules, startOAuthScheduler } from './modules/oauth-refresh-scheduler';
@@ -258,6 +259,7 @@ async function initializeExtension(): Promise<void> {
     openInspectorWindow,
     setInspectorWindowFollow,
     setInspectorWindowUnsaved,
+    sendRequestAgain,
   } = startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
@@ -265,6 +267,7 @@ async function initializeExtension(): Promise<void> {
   registerInspectorWindowOpen(openInspectorWindow);
   registerInspectorWindowFollow(setInspectorWindowFollow);
   registerInspectorWindowUnsaved(setInspectorWindowUnsaved);
+  registerSendAgain(sendRequestAgain);
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);
 

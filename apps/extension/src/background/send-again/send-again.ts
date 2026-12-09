@@ -1,0 +1,96 @@
+/**
+ * Send again — a listed request made once more by the page that made it.
+ *
+ * The ask names a row and nothing else. The request is taken from the
+ * background's own record of that row, judged, and handed as data to one
+ * fixed function run in the document that made it — never in whatever the
+ * tab shows by then. A request that may change something is sent only on the
+ * asker's word that the person said yes.
+ *
+ * A row names its document in one of two ways. A request captured without
+ * the debugger carries its document's own id, and only where the tab's own
+ * page made it. One captured by the debugger carries its frame and its
+ * loader: the frame has to be the tab's main one, and the loader the one the
+ * tab shows now.
+ */
+
+import {
+  judgeSendAgain,
+  type RequestLifecycle,
+  type SendAgainAnswer,
+  type SendAgainHostRefusal,
+} from '@openheaders/core/request-lifecycle';
+import type { MergedFire } from '@openheaders/core/rule-fire-stream';
+import { buildSendAgainInjection, type FuncInjection } from '@openheaders/rule-engine/content-scripts';
+
+export interface SendAgainDeps {
+  lifecycleOf(tabId: number, requestId: string): RequestLifecycle | undefined;
+  firesOf(tabId: number): readonly MergedFire[];
+  isMainFrame(tabId: number, frameId: string | undefined): boolean;
+  /** The id of the document the tab shows now. */
+  documentShown(tabId: number): Promise<string | undefined>;
+  /** The loader of the document a debugged tab shows now; none where no debugger is on the tab. */
+  loaderShown(tabId: number): Promise<string | undefined>;
+  runInDocument(tabId: number, documentId: string, injection: FuncInjection): Promise<unknown>;
+}
+
+export type SendAgain = (tabId: number, requestId: string, confirmed: boolean) => Promise<SendAgainAnswer>;
+
+type MakingDocument = { documentId: string } | { refusal: Extract<SendAgainHostRefusal, 'not-the-page' | 'page-gone'> };
+
+const refused = (reason: Extract<SendAgainAnswer, { ok: false }>['reason']): SendAgainAnswer => ({ ok: false, reason });
+
+/** The request headers the rules that fired on a request wrote, in lower case. */
+export function ruleWrittenRequestHeaders(fires: readonly MergedFire[], requestId: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const { record } of fires) {
+    if (record.requestId !== requestId) continue;
+    for (const mod of record.ruleSnapshot?.headerMods ?? []) {
+      if (mod.direction === 'request') names.add(mod.headerName.toLowerCase());
+    }
+  }
+  return names;
+}
+
+/** What the function handed back, read as a stranger's word: it ran in the page's world. */
+function readOutcome(outcome: unknown): SendAgainAnswer {
+  if (typeof outcome !== 'object' || outcome === null) return refused('page-refused');
+  const { sent, status } = outcome as { sent?: unknown; status?: unknown };
+  if (sent !== true || typeof status !== 'number' || !Number.isInteger(status) || status < 0 || status > 999) {
+    return refused('page-refused');
+  }
+  return { ok: true, status };
+}
+
+export function createSendAgain(deps: SendAgainDeps): SendAgain {
+  async function documentThatMade(lifecycle: RequestLifecycle): Promise<MakingDocument> {
+    if (lifecycle.documentId !== undefined) return { documentId: lifecycle.documentId };
+    if (lifecycle.loaderId === undefined || !deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) {
+      return { refusal: 'not-the-page' };
+    }
+    // The document is read before the loader: a page that arrives between the two fails one of them.
+    const shown = await deps.documentShown(lifecycle.tabId);
+    if (shown === undefined || (await deps.loaderShown(lifecycle.tabId)) !== lifecycle.loaderId) {
+      return { refusal: 'page-gone' };
+    }
+    return { documentId: shown };
+  }
+
+  return async (tabId, requestId, confirmed) => {
+    const lifecycle = deps.lifecycleOf(tabId, requestId);
+    if (!lifecycle) return refused('unknown-request');
+    const verdict = judgeSendAgain(lifecycle, ruleWrittenRequestHeaders(deps.firesOf(tabId), requestId));
+    if (verdict.kind === 'refuse') return refused(verdict.reason);
+    if (!verdict.safeMethod && !confirmed) return refused('needs-asking');
+    const made = await documentThatMade(lifecycle);
+    if ('refusal' in made) return refused(made.refusal);
+    let outcome: unknown;
+    try {
+      outcome = await deps.runInDocument(tabId, made.documentId, buildSendAgainInjection(verdict.request));
+    } catch {
+      // The browser found no such document in the tab: the page that made the request is gone.
+      return refused('page-gone');
+    }
+    return readOutcome(outcome);
+  };
+}

@@ -6,6 +6,7 @@ import { logger } from '@utils/logger';
 import { getViewModeController } from '@/background/view-mode/controller';
 import { getBrowserAPI } from '@/types/browser';
 import { wsRequest } from '../../../ws-request';
+import { sendRequestAgain } from '../../net/send-again';
 import { openWorkspaceIntent } from '../../workspace/workspace-navigator';
 import type { HandlerMap } from '../types';
 
@@ -72,6 +73,19 @@ export const navigationHandlers: HandlerMap = {
         logger.info('Navigation', `reload of tab ${tabId} failed:`, error.message);
         respond({ ok: false });
       });
+    return true;
+  },
+
+  sendRequestAgain: ({ message, respond }) => {
+    // The ask names a row. What is sent comes from the background's own record of it.
+    const { tabId, requestId } = message;
+    if (typeof tabId !== 'number' || tabId < 0 || typeof requestId !== 'string' || requestId === '') {
+      respond({ ok: false, reason: 'unknown-request' });
+      return true;
+    }
+    sendRequestAgain(tabId, requestId, message.confirmed === true)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'unavailable' }));
     return true;
   },
 
