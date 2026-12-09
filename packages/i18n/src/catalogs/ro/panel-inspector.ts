@@ -87,6 +87,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Editare suprascriere',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Editați regula care a produs acest răspuns — modificările se aplică cererilor viitoare',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': 'Editați regula care se aplică începând cu următoarea cerere',
   'panel.inspector.overrideCta.overrideResponse': 'Suprascriere răspuns',
   'panel.inspector.overrideCta.overrideResponseTitle':
     'Creează o regulă care servește acest răspuns ca simulare editabilă',
@@ -114,6 +115,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': 'Original · server → pagină',
   'panel.inspector.paneCaption.responseModified': 'Modificat · server → Open Headers → pagină',
+  'panel.inspector.paneCaption.responseThisRequest': 'Această cerere',
+  'panel.inspector.paneCaption.responseNextRequest': 'Următoarea cerere · cu regula',
   'panel.inspector.paneCaption.requestOriginal': 'Original · pagină → server',
   'panel.inspector.paneCaption.requestModified': 'Modificat · pagină → Open Headers → server',
   'panel.inspector.paneCaption.wsRecvDropped': 'Eliminat · nu a ajuns niciodată la pagină',
@@ -167,6 +170,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': 'Conținutul este prea mare pentru a fi afișat aici.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Corp necapturat. Gazda nu a returnat niciun conținut — răspunsul a fost transmis în flux fără memorare sau servit din cache.',
+  'panel.inspector.pendingOverride.appliesNext': 'Regula „{name}” se aplică începând cu următoarea cerere.',
+  'panel.inspector.pendingOverride.madeAgain': 'Pagina a făcut din nou această cerere, cu regula aplicată.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'O cerere mai nouă către această cale, cu alți parametri de interogare, are regula aplicată.',
+  'panel.inspector.pendingOverride.scriptTitle': 'Se stabilește la rularea cererii',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'Această regulă își construiește răspunsul cu un script, așa că nu poate fi afișat dinainte.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Previzualizarea nu este disponibilă pentru acest tip de conținut.',

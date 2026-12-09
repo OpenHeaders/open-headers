@@ -33,6 +33,7 @@ import { base64ToBytes } from '../data/base64';
 import { isTextMime } from '../data/mime';
 import { hasObservedResponseData, isPreservedUnknown, supersessionAnchorFromPages } from '../data/request-state';
 import type { NewerRequest } from '../data/newer-request';
+import { usePendingResponseOverride } from '../data/pending-response-override';
 import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
@@ -53,6 +54,7 @@ import type { BodyNoticeLinks } from './detail/body-notice';
 import EventStreamView, { isEventStream } from './detail/EventStreamView';
 import { HeadersView } from './detail/HeadersView';
 import InitiatorView from './detail/InitiatorView';
+import type { PendingOverrideLinks } from './detail/pending-override';
 import MessagesView, { hasWebSocketMessages } from './detail/MessagesView';
 import PayloadView from './detail/PayloadView';
 import PreviewView from './detail/PreviewView';
@@ -76,6 +78,10 @@ interface InspectorDetailContentProps {
    *  whose content is not lost — the one to read in place of a request whose
    *  content nothing kept. */
   getNewerRequest?: (lifecycle: RequestLifecycle, bodyOnDemand: boolean) => NewerRequest | null;
+  /** A later request to the same address, or failing that the same path,
+   *  that the given rule fired on — where a comparison made ahead of time
+   *  is the real one. */
+  getNewerFiredRequest?: (lifecycle: RequestLifecycle, ruleUid: string) => NewerRequest | null;
   cacheBypassEnabled: boolean;
   liveRulesMode: boolean;
   activeSection: DetailSection;
@@ -212,6 +218,7 @@ export function InspectorDetailContent({
   onOpenRequest,
   getRowByUrl,
   getNewerRequest,
+  getNewerFiredRequest,
   cacheBypassEnabled,
   liveRulesMode,
   activeSection,
@@ -496,6 +503,21 @@ export function InspectorDetailContent({
     loadedAgain: unkept && pages.some((page) => page.startedAtMs > lc.startedAtMs),
   };
 
+  // A live response rule the request would meet if it were made again, none
+  // having fired on it: Response and Preview set that rule's body beside the
+  // request's own, and lead to a later request the rule did fire on.
+  const pendingOverride = usePendingResponseOverride(
+    bodyState !== null && firedResponseRule === null ? row : null,
+    rulesByUid,
+  );
+  const overridden =
+    pendingOverride && onOpenRequest ? (getNewerFiredRequest?.(lc, pendingOverride.rule.uid) ?? null) : null;
+  const pendingLinks: PendingOverrideLinks = {
+    onOpenNewerRequest:
+      overridden && onOpenRequest ? () => onOpenRequest(overridden.row.lifecycle.requestId) : undefined,
+    newerQueryDiffers: overridden !== null && !overridden.sameAddress,
+  };
+
   return (
     <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="dt-detail-sections" role="tablist">
@@ -617,6 +639,8 @@ export function InspectorDetailContent({
           noticeLinks={noticeLinks}
           buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
+          pendingOverride={pendingOverride}
+          pendingLinks={pendingLinks}
         />
       )}
 
@@ -630,6 +654,8 @@ export function InspectorDetailContent({
           searchMatchIndex={searchSection === 'Response' ? searchMatchIndex : undefined}
           buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
+          pendingOverride={pendingOverride}
+          pendingLinks={pendingLinks}
         />
       )}
     </div>

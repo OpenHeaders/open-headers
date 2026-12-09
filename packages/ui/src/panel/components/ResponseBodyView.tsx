@@ -7,12 +7,19 @@ import {
   lifecycleMimeType,
   lifecycleTransferredBytes,
 } from '../data/inspector-row-projection';
-import { classifyBodyState, classifyResponseSnapshot, snapshotMime } from '../data/response-body-state';
+import type { PendingResponseOverride } from '../data/pending-response-override';
+import {
+  type BodyState,
+  classifyBodyState,
+  classifyResponseSnapshot,
+  snapshotMime,
+} from '../data/response-body-state';
 import type { BodyNoticeLinks } from './detail/body-notice';
 import BodyStateView from './detail/BodyStateView';
 import { type DualMode, DualModeButtons, SwapSidesButton } from './detail/DualViewControls';
 import OverrideBodyButton from './detail/OverrideBodyButton';
 import { overrideLabels } from './detail/override-labels';
+import { PendingOverrideLine, type PendingOverrideLinks, PendingScriptBody } from './detail/pending-override';
 import Skeleton from './detail/Skeleton';
 import SplitBodyView from './detail/SplitBodyView';
 import { useRulePopover } from './RulePopoverHost';
@@ -38,16 +45,43 @@ interface ResponseBodyViewProps {
    *  from "Override Response" (create) to "Edit override" (quick-edit
    *  popover targeting this rule). */
   firedResponseRule?: Rule | null;
+  /** A live response rule the request would meet if made again, none
+   *  having fired on it: its body stands beside the request's own, and
+   *  the CTA edits it instead of scaffolding a second rule. */
+  pendingOverride?: PendingResponseOverride | null;
+  /** Where the line over that comparison can lead. */
+  pendingLinks?: PendingOverrideLinks;
+}
+
+/** The side of a two-sided view that is not the body the page received. */
+interface OtherSide {
+  /** `null` for a body a script works out when the request runs. */
+  state: BodyState | null;
+  mime: string;
+  label: string;
+  servedLabel: string;
+  /** In a diff the served body is the changed side (a rule fired on it),
+   *  or the side the change is read from (a rule yet to fire). */
+  servedIsChanged: boolean;
+  byteCount: number;
 }
 
 /**
- * The Response tab. Renders the body the page received — and, when a response
- * rule modified a real (`network`-source) exchange, the real server response
- * as well (Modified | Original). The two-sided view opens as a Monaco diff by
- * default (both bodies text, unchanged rows collapsed) with a Full-response
- * toggle for the split view; non-text pairs go straight to the split. The
- * body rendering itself lives in the shared {@link BodyStateView}; this
- * component only decides single-pane vs two-sided and classifies each side.
+ * The Response tab. Renders the body the page received — and beside it,
+ * where there is one, the other side of a response rule's effect:
+ *
+ *   - a rule modified a real (`network`-source) exchange: the real server
+ *     response (Modified | Original);
+ *   - a live rule would meet the request next time, none having fired on
+ *     it: the body that rule would hand the page (This request | Next
+ *     request), under a line that says how to see it applied.
+ *
+ * A fired rule's view opens as a Monaco diff (both bodies text, unchanged
+ * rows collapsed) with a Full-response toggle for the split view; the view
+ * made ahead of time opens as the split, with the diff one press away;
+ * non-text pairs are always the split. The body rendering itself lives
+ * in the shared {@link BodyStateView}; this component only decides
+ * single-pane vs two-sided and classifies each side.
  */
 export function ResponseBodyView({
   row,
@@ -57,6 +91,8 @@ export function ResponseBodyView({
   searchMatchIndex,
   buildOverrideDraft,
   firedResponseRule,
+  pendingOverride,
+  pendingLinks,
 }: ResponseBodyViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
@@ -65,18 +101,29 @@ export function ResponseBodyView({
   const declaredMime = lifecycleMimeType(lc) ?? currentHarEntry(lc)?.response?.content?.mimeType ?? '';
   const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
   const fallbackBytes = lifecycleTransferredBytes(lc) ?? 0;
-  const [dualMode, setDualMode] = useState<DualMode>('diff');
+  const [chosenMode, setChosenMode] = useState<DualMode | null>(null);
   const [swapped, setSwapped] = useState(false);
-  // When a response rule fired on this request, the CTA edits THAT rule
-  // in place (pinned quick-editor popover — Save affects the next
-  // requests) instead of scaffolding a second rule over it. Otherwise
-  // the CTA opens the same popover in create mode, seeded from the
-  // captured response.
-  const overrideAction = firedResponseRule ? (
+  const original = lc.responseOverride?.original;
+  const pending = original ? null : (pendingOverride ?? null);
+  // A rule that fired opens on what it changed. A comparison made ahead of
+  // time opens on the two whole bodies: a rule saved as the response was
+  // captured changes nothing a diff could show. The mode buttons switch either.
+  const dualMode = chosenMode ?? (pending ? 'split' : 'diff');
+  // When a response rule fired on this request, or one would on the next,
+  // the CTA edits THAT rule in place (pinned quick-editor popover — Save
+  // affects the next requests) instead of scaffolding a second rule over
+  // it. Otherwise the CTA opens the same popover in create mode, seeded
+  // from the captured response.
+  const ruleToEdit = firedResponseRule ?? pending?.rule ?? null;
+  const overrideAction = ruleToEdit ? (
     <OverrideBodyButton
       label={t('panel.inspector.overrideCta.editOverride')}
-      title={t('panel.inspector.overrideCta.editOverrideTitle')}
-      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: firedResponseRule }, { pinned: true })}
+      title={t(
+        firedResponseRule
+          ? 'panel.inspector.overrideCta.editOverrideTitle'
+          : 'panel.inspector.overrideCta.editPendingOverrideTitle',
+      )}
+      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: ruleToEdit }, { pinned: true })}
     />
   ) : buildOverrideDraft ? (
     <OverrideBodyButton
@@ -91,111 +138,123 @@ export function ResponseBodyView({
     />
   ) : undefined;
 
-  const servedPane = (
-    <BodyStateView
-      state={servedState}
-      declaredMime={declaredMime}
-      searchHighlight={searchHighlight}
-      searchMatchIndex={searchMatchIndex}
-      toolbarAction={overrideAction}
-      fallbackByteCount={fallbackBytes}
-      noticeLinks={noticeLinks}
-    />
-  );
+  const other: OtherSide | null = original
+    ? {
+        state: classifyResponseSnapshot(original),
+        mime: snapshotMime(original) || declaredMime,
+        label: labels.responseOriginal,
+        servedLabel: labels.responseModified,
+        servedIsChanged: true,
+        byteCount: fallbackBytes,
+      }
+    : pending
+      ? {
+          state: pending.body.kind === 'fixed' ? pending.body.state : null,
+          mime: (pending.body.kind === 'fixed' && pending.body.mime) || declaredMime,
+          label: labels.responseNextRequest,
+          servedLabel: labels.responseThisRequest,
+          servedIsChanged: false,
+          byteCount: pending.body.kind === 'fixed' ? pending.body.size : 0,
+        }
+      : null;
 
-  // Two-sided: a network-source rule served a modified body over a real reply.
-  // Show the real server response against the modified one — the original pane
-  // is read-only (no Override CTA). One bottom row everywhere, with the mode
-  // buttons pinned to the view's far right (DiffBodyView's bar right-aligns
-  // them; the split carries them in whichever pane sits rightmost) and the
-  // swap-sides control riding the caption row, next to the titles it flips.
-  // The diff defaults to the standard original-left convention; the split
-  // leads with the modified body; the swap control flips either.
-  const original = lc.responseOverride?.original;
-  if (original) {
-    const originalState = classifyResponseSnapshot(original);
-    const canDiff = servedState.kind === 'text' && originalState.kind === 'text';
-    const showDiff = canDiff && dualMode === 'diff';
-
-    const onSwapSides = () => setSwapped((s) => !s);
-    const modeButtons = canDiff ? (
-      <DualModeButtons
-        mode={dualMode}
-        onModeChange={setDualMode}
-        splitModeLabel={t('panel.inspector.dualView.fullResponse')}
-      />
-    ) : undefined;
-
-    if (showDiff && servedState.kind === 'text' && originalState.kind === 'text') {
-      const sides = swapped
-        ? {
-            original: servedState.content,
-            modified: originalState.content,
-            originalLabel: labels.responseModified,
-            modifiedLabel: labels.responseOriginal,
-          }
-        : {
-            original: originalState.content,
-            modified: servedState.content,
-            originalLabel: labels.responseOriginal,
-            modifiedLabel: labels.responseModified,
-          };
-      return (
-        <div className="dt-body-dual">
-          <Suspense fallback={<Skeleton />}>
-            <DiffBodyView
-              original={sides.original}
-              modified={sides.modified}
-              originalLabel={sides.originalLabel}
-              modifiedLabel={sides.modifiedLabel}
-              declaredMime={snapshotMime(original) || declaredMime}
-              controls={modeButtons}
-              onSwapSides={onSwapSides}
-              overrideAction={overrideAction}
-            />
-          </Suspense>
-        </div>
-      );
-    }
-
-    const modifiedPane = (rightmost: boolean) => (
+  if (other === null) {
+    return (
       <BodyStateView
         state={servedState}
         declaredMime={declaredMime}
         searchHighlight={searchHighlight}
         searchMatchIndex={searchMatchIndex}
         toolbarAction={overrideAction}
-        toolbarTrailing={rightmost ? modeButtons : undefined}
         fallbackByteCount={fallbackBytes}
-      />
-    );
-    const originalPane = (rightmost: boolean) => (
-      <BodyStateView
-        state={originalState}
-        declaredMime={snapshotMime(original) || declaredMime}
-        toolbarTrailing={rightmost ? modeButtons : undefined}
-        fallbackByteCount={fallbackBytes}
-      />
-    );
-
-    return swapped ? (
-      <SplitBodyView
-        startLabel={labels.responseOriginal}
-        start={originalPane(false)}
-        endLabel={labels.responseModified}
-        end={modifiedPane(true)}
-        headerAction={<SwapSidesButton onSwap={onSwapSides} />}
-      />
-    ) : (
-      <SplitBodyView
-        startLabel={labels.responseModified}
-        start={modifiedPane(false)}
-        endLabel={labels.responseOriginal}
-        end={originalPane(true)}
-        headerAction={<SwapSidesButton onSwap={onSwapSides} />}
+        noticeLinks={noticeLinks}
       />
     );
   }
 
-  return servedPane;
+  // Two-sided. One bottom row everywhere, with the mode buttons pinned to
+  // the view's far right (DiffBodyView's bar right-aligns them; the split
+  // carries them in whichever pane sits rightmost) and the swap-sides
+  // control riding the caption row, next to the titles it flips. The diff
+  // reads left to right from the body before the rule to the body after
+  // it; the split leads with the body the page received; the swap control
+  // flips either. The other pane is read-only (no Override CTA).
+  const line = pending ? <PendingOverrideLine ruleName={pending.rule.name} links={pendingLinks} /> : null;
+  const canDiff = servedState.kind === 'text' && other.state?.kind === 'text';
+  const onSwapSides = () => setSwapped((s) => !s);
+  const modeButtons = canDiff ? (
+    <DualModeButtons mode={dualMode} onModeChange={setChosenMode} splitModeLabel={t('panel.inspector.dualView.fullResponse')} />
+  ) : undefined;
+
+  if (dualMode === 'diff' && servedState.kind === 'text' && other.state?.kind === 'text') {
+    const served = { content: servedState.content, label: other.servedLabel };
+    const beside = { content: other.state.content, label: other.label };
+    const [before, after] = other.servedIsChanged !== swapped ? [beside, served] : [served, beside];
+    return (
+      <div className="dt-body-dual">
+        {line}
+        <Suspense fallback={<Skeleton />}>
+          <DiffBodyView
+            original={before.content}
+            modified={after.content}
+            originalLabel={before.label}
+            modifiedLabel={after.label}
+            declaredMime={other.mime}
+            controls={modeButtons}
+            onSwapSides={onSwapSides}
+            overrideAction={overrideAction}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  const servedPane = (rightmost: boolean) => (
+    <BodyStateView
+      state={servedState}
+      declaredMime={declaredMime}
+      searchHighlight={searchHighlight}
+      searchMatchIndex={searchMatchIndex}
+      toolbarAction={overrideAction}
+      toolbarTrailing={rightmost ? modeButtons : undefined}
+      fallbackByteCount={fallbackBytes}
+      noticeLinks={noticeLinks}
+    />
+  );
+  const otherPane = (rightmost: boolean) =>
+    other.state ? (
+      <BodyStateView
+        state={other.state}
+        declaredMime={other.mime}
+        toolbarTrailing={rightmost ? modeButtons : undefined}
+        fallbackByteCount={other.byteCount}
+      />
+    ) : (
+      <PendingScriptBody />
+    );
+
+  const split = swapped ? (
+    <SplitBodyView
+      startLabel={other.label}
+      start={otherPane(false)}
+      endLabel={other.servedLabel}
+      end={servedPane(true)}
+      headerAction={<SwapSidesButton onSwap={onSwapSides} />}
+    />
+  ) : (
+    <SplitBodyView
+      startLabel={other.servedLabel}
+      start={servedPane(false)}
+      endLabel={other.label}
+      end={otherPane(true)}
+      headerAction={<SwapSidesButton onSwap={onSwapSides} />}
+    />
+  );
+  if (line === null) return split;
+  return (
+    <div className="dt-body-dual">
+      {line}
+      {split}
+    </div>
+  );
 }

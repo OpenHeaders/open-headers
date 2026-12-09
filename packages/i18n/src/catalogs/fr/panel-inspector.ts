@@ -70,6 +70,8 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Modifier la substitution',
   'panel.inspector.overrideCta.editOverrideTitle':
     "Modifier la règle qui a produit cette réponse — les changements s'appliquent aux requêtes futures",
+  'panel.inspector.overrideCta.editPendingOverrideTitle':
+    "Modifier la règle qui s'applique à partir de la prochaine requête",
   'panel.inspector.overrideCta.overrideResponse': 'Substituer la réponse',
   'panel.inspector.overrideCta.overrideResponseTitle':
     'Créer une règle qui sert cette réponse comme un mock modifiable',
@@ -95,6 +97,8 @@ export const panelInspector = {
   // Delivery-path pane captions for the two-sided views.
   'panel.inspector.paneCaption.responseOriginal': 'Originale · serveur → page',
   'panel.inspector.paneCaption.responseModified': 'Modifiée · serveur → Open Headers → page',
+  'panel.inspector.paneCaption.responseThisRequest': 'Cette requête',
+  'panel.inspector.paneCaption.responseNextRequest': 'Prochaine requête · avec la règle',
   'panel.inspector.paneCaption.requestOriginal': 'Originale · page → serveur',
   'panel.inspector.paneCaption.requestModified': 'Modifiée · page → Open Headers → serveur',
   'panel.inspector.paneCaption.wsRecvDropped': 'Abandonné · jamais parvenu à la page',
@@ -147,6 +151,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unknown':
     "Corps non capturé. L'hôte n'a renvoyé aucun contenu — la réponse a été diffusée sans mise en tampon ou " +
     'servie depuis le cache.',
+  'panel.inspector.pendingOverride.appliesNext': "La règle « {name} » s'applique à partir de la prochaine requête.",
+  'panel.inspector.pendingOverride.madeAgain': 'La page a refait cette requête, avec la règle appliquée.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    "Une requête plus récente vers ce chemin, avec d'autres paramètres de requête, a la règle appliquée.",
+  'panel.inspector.pendingOverride.scriptTitle': "Déterminée à l'exécution de la requête",
+  'panel.inspector.pendingOverride.scriptDetail':
+    "Cette règle construit sa réponse avec un script ; elle ne peut donc pas être affichée à l'avance.",
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Aperçu indisponible pour ce type de contenu.',

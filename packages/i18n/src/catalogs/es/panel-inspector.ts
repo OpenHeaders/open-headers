@@ -73,6 +73,8 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Editar la sustitución',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Editar la regla que produjo esta respuesta — los cambios se aplican a las solicitudes futuras',
+  'panel.inspector.overrideCta.editPendingOverrideTitle':
+    'Editar la regla que se aplica a partir de la próxima solicitud',
   'panel.inspector.overrideCta.overrideResponse': 'Sustituir la respuesta',
   'panel.inspector.overrideCta.overrideResponseTitle': 'Crear una regla que sirva esta respuesta como un mock editable',
   'panel.inspector.overrideCta.editQueryParams': 'Editar la sustitución de parámetros de consulta',
@@ -98,6 +100,8 @@ export const panelInspector = {
   // Delivery-path pane captions for the two-sided views.
   'panel.inspector.paneCaption.responseOriginal': 'Original · servidor → página',
   'panel.inspector.paneCaption.responseModified': 'Modificada · servidor → Open Headers → página',
+  'panel.inspector.paneCaption.responseThisRequest': 'Esta solicitud',
+  'panel.inspector.paneCaption.responseNextRequest': 'Próxima solicitud · con la regla',
   'panel.inspector.paneCaption.requestOriginal': 'Original · página → servidor',
   'panel.inspector.paneCaption.requestModified': 'Modificada · página → Open Headers → servidor',
   'panel.inspector.paneCaption.wsRecvDropped': 'Descartado · nunca llegó a la página',
@@ -151,6 +155,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unknown':
     'Cuerpo no capturado. El host no devolvió contenido — la respuesta se transmitió sin almacenarse en búfer ' +
     'o se sirvió desde la caché.',
+  'panel.inspector.pendingOverride.appliesNext': 'La regla «{name}» se aplica a partir de la próxima solicitud.',
+  'panel.inspector.pendingOverride.madeAgain': 'La página ha vuelto a hacer esta solicitud, con la regla aplicada.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'Una solicitud más reciente a esta ruta, con otros parámetros de consulta, tiene la regla aplicada.',
+  'panel.inspector.pendingOverride.scriptTitle': 'Se determina cuando se ejecuta la solicitud',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'Esta regla construye su respuesta con un script, por lo que no se puede mostrar de antemano.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Vista previa no disponible para este tipo de contenido.',

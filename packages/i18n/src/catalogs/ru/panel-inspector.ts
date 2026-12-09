@@ -86,6 +86,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Изменить переопределение',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Изменить правило, создавшее этот ответ — изменения применятся к будущим запросам',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': 'Изменить правило, которое применяется со следующего запроса',
   'panel.inspector.overrideCta.overrideResponse': 'Переопределить ответ',
   'panel.inspector.overrideCta.overrideResponseTitle':
     'Создать правило, которое отдаёт этот ответ как редактируемую имитацию',
@@ -112,6 +113,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': 'Исходный · сервер → страница',
   'panel.inspector.paneCaption.responseModified': 'Изменённый · сервер → Open Headers → страница',
+  'panel.inspector.paneCaption.responseThisRequest': 'Этот запрос',
+  'panel.inspector.paneCaption.responseNextRequest': 'Следующий запрос · с правилом',
   'panel.inspector.paneCaption.requestOriginal': 'Исходный · страница → сервер',
   'panel.inspector.paneCaption.requestModified': 'Изменённый · страница → Open Headers → сервер',
   'panel.inspector.paneCaption.wsRecvDropped': 'Отброшен · до страницы не дошёл',
@@ -161,6 +164,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': 'Содержимое слишком велико для отображения здесь.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Тело не захвачено. Хост не вернул содержимое — ответ передавался потоком без буферизации или был отдан из кеша.',
+  'panel.inspector.pendingOverride.appliesNext': 'Правило «{name}» применяется со следующего запроса.',
+  'panel.inspector.pendingOverride.madeAgain': 'Страница снова сделала этот запрос, и правило применено.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'К более новому запросу по этому пути, с другими параметрами запроса, правило применено.',
+  'panel.inspector.pendingOverride.scriptTitle': 'Определяется при выполнении запроса',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'Это правило строит ответ с помощью скрипта, поэтому его нельзя показать заранее.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Предпросмотр для этого типа содержимого недоступен.',

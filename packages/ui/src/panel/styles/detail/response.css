@@ -72,6 +72,23 @@
   gap: 6px;
 }
 
+/* The line over a comparison made ahead of time (a rule yet to fire): its
+ * sentence, then the one act that leads on, in the calm band of the pane
+ * captions under it. The reload draws its chord beside the button here. */
+.dt-pending-override {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--dt-bg-alt);
+  border-bottom: 1px solid var(--dt-border);
+}
+.dt-pending-override .dt-reload-offer {
+  flex-direction: row;
+}
+
 /* Response body search highlight. */
 .dt-body-pre mark {
   background: #fdd835;

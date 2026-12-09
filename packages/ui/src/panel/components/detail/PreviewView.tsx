@@ -2,12 +2,14 @@ import type { ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useState } from 'react';
 import { currentHarEntry, type InspectorRowWithFires, lifecycleMimeType, lifecycleTransferredBytes } from '../../data/inspector-row-projection';
+import type { PendingResponseOverride } from '../../data/pending-response-override';
 import { classifyBodyState, classifyResponseSnapshot, snapshotMime } from '../../data/response-body-state';
 import { useRulePopover } from '../RulePopoverHost';
 import { SwapSidesButton } from './DualViewControls';
 import OverrideBodyButton from './OverrideBodyButton';
 import { overrideLabels } from './override-labels';
 import type { BodyNoticeLinks } from './body-notice';
+import { PendingOverrideLine, type PendingOverrideLinks, PendingScriptBody } from './pending-override';
 import PreviewPane from './PreviewPane';
 import SplitBodyView from './SplitBodyView';
 
@@ -23,13 +25,20 @@ interface PreviewViewProps {
    *  from "Override Response" (create) to "Edit override" (quick-edit
    *  popover targeting this rule). Same flip as the Response tab. */
   firedResponseRule?: Rule | null;
+  /** A live response rule the request would meet if made again, none
+   *  having fired on it. Same comparison and CTA as the Response tab. */
+  pendingOverride?: PendingResponseOverride | null;
+  /** Where the line over that comparison can lead. */
+  pendingLinks?: PendingOverrideLinks;
 }
 
 /**
  * The Preview tab — pretty-printed body the page received, and (for a
  * network-source response rule) the real server response beside it
- * (Modified | Original). The rendering lives in the shared {@link PreviewPane};
- * this component decides single-pane vs split and classifies each side.
+ * (Modified | Original); or, where a live rule would meet the request next
+ * time, the body that rule would hand the page (This request | Next
+ * request). The rendering lives in the shared {@link PreviewPane}; this
+ * component decides single-pane vs split and classifies each side.
  */
 export default function PreviewView({
   row,
@@ -37,6 +46,8 @@ export default function PreviewView({
   noticeLinks,
   buildOverrideDraft,
   firedResponseRule,
+  pendingOverride,
+  pendingLinks,
 }: PreviewViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
@@ -47,15 +58,23 @@ export default function PreviewView({
   const mime = lifecycleMimeType(lc) ?? har?.response?.content?.mimeType ?? '';
   const size = lifecycleTransferredBytes(lc) ?? har?.response?.content?.size ?? 0;
   const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
+  const original = lc.responseOverride?.original;
+  const pending = original ? null : (pendingOverride ?? null);
   // The override CTA is a rule scaffold, not a mirror of the captured response
   // — it shows in every state (even no-body ones). Same dispatch as the
-  // Response tab: a fired response rule gets edited in place, otherwise the
-  // create popover opens seeded from the capture.
-  const overrideButton = firedResponseRule ? (
+  // Response tab: a response rule that fired, or one that would on the next
+  // request, gets edited in place; otherwise the create popover opens seeded
+  // from the capture.
+  const ruleToEdit = firedResponseRule ?? pending?.rule ?? null;
+  const overrideButton = ruleToEdit ? (
     <OverrideBodyButton
       label={t('panel.inspector.overrideCta.editOverride')}
-      title={t('panel.inspector.overrideCta.editOverrideTitle')}
-      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: firedResponseRule }, { pinned: true })}
+      title={t(
+        firedResponseRule
+          ? 'panel.inspector.overrideCta.editOverrideTitle'
+          : 'panel.inspector.overrideCta.editPendingOverrideTitle',
+      )}
+      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: ruleToEdit }, { pinned: true })}
     />
   ) : buildOverrideDraft ? (
     <OverrideBodyButton
@@ -76,7 +95,6 @@ export default function PreviewView({
 
   // Two-sided: modified leads by default, and the swap-sides control rides
   // the caption row next to the titles it flips (same as the Response tab).
-  const original = lc.responseOverride?.original;
   if (original) {
     const originalMime = snapshotMime(original) || mime;
     const headerAction = <SwapSidesButton onSwap={() => setSwapped((s) => !s)} />;
@@ -97,6 +115,39 @@ export default function PreviewView({
         end={originalPane}
         headerAction={headerAction}
       />
+    );
+  }
+
+  // Ahead of time: the request leads, the next one stands beside it.
+  if (pending) {
+    const headerAction = <SwapSidesButton onSwap={() => setSwapped((s) => !s)} />;
+    const nextPane =
+      pending.body.kind === 'fixed' ? (
+        <PreviewPane state={pending.body.state} mime={pending.body.mime || mime} size={pending.body.size} />
+      ) : (
+        <PendingScriptBody />
+      );
+    return (
+      <div className="dt-body-dual">
+        <PendingOverrideLine ruleName={pending.rule.name} links={pendingLinks} />
+        {swapped ? (
+          <SplitBodyView
+            startLabel={labels.responseNextRequest}
+            start={nextPane}
+            endLabel={labels.responseThisRequest}
+            end={servedPane}
+            headerAction={headerAction}
+          />
+        ) : (
+          <SplitBodyView
+            startLabel={labels.responseThisRequest}
+            start={servedPane}
+            endLabel={labels.responseNextRequest}
+            end={nextPane}
+            headerAction={headerAction}
+          />
+        )}
+      </div>
     );
   }
 

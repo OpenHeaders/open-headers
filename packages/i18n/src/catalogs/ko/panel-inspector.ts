@@ -88,6 +88,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': '재정의 편집',
   'panel.inspector.overrideCta.editOverrideTitle':
     '이 응답을 만든 규칙을 편집합니다. 변경 사항은 이후 요청에 적용됩니다',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': '다음 요청부터 적용되는 규칙을 편집합니다',
   'panel.inspector.overrideCta.overrideResponse': '응답 재정의',
   'panel.inspector.overrideCta.overrideResponseTitle': '이 응답을 편집 가능한 Mock 응답으로 제공하는 규칙을 만듭니다',
   'panel.inspector.overrideCta.editQueryParams': '쿼리 매개변수 재정의 편집',
@@ -113,6 +114,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': '원본 · 서버 → 페이지',
   'panel.inspector.paneCaption.responseModified': '수정됨 · 서버 → Open Headers → 페이지',
+  'panel.inspector.paneCaption.responseThisRequest': '이 요청',
+  'panel.inspector.paneCaption.responseNextRequest': '다음 요청 · 규칙 적용',
   'panel.inspector.paneCaption.requestOriginal': '원본 · 페이지 → 서버',
   'panel.inspector.paneCaption.requestModified': '수정됨 · 페이지 → Open Headers → 서버',
   'panel.inspector.paneCaption.wsRecvDropped': '폐기됨 · 페이지에 도달하지 않음',
@@ -163,6 +166,12 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': '콘텐츠가 너무 커서 여기에 표시할 수 없습니다.',
   'panel.inspector.bodyState.unavailable.unknown':
     '본문이 캡처되지 않았습니다. 호스트가 콘텐츠를 반환하지 않았습니다. 응답이 버퍼링 없이 스트리밍되었거나 캐시에서 제공되었습니다.',
+  'panel.inspector.pendingOverride.appliesNext': '“{name}” 규칙은 다음 요청부터 적용됩니다.',
+  'panel.inspector.pendingOverride.madeAgain': '페이지가 이 요청을 다시 보냈고 규칙이 적용되었습니다.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    '이 경로로 보낸 더 새로운 요청에 규칙이 적용되었습니다. 쿼리는 다릅니다.',
+  'panel.inspector.pendingOverride.scriptTitle': '요청이 실행될 때 결정됩니다',
+  'panel.inspector.pendingOverride.scriptDetail': '이 규칙은 스크립트로 응답을 만들기 때문에 미리 표시할 수 없습니다.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': '이 콘텐츠 유형은 미리보기를 사용할 수 없습니다.',

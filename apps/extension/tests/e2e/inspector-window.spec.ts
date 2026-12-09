@@ -62,6 +62,12 @@
  *      request to the same path is offered as one whose query differs, and
  *      once the page makes the request itself again the notice opens that
  *      newer one, with its content.
+ *  16. "Override Response", saved as the response was captured, sets the
+ *      rule's body beside the request's own on Response and on Preview,
+ *      under a line that says the rule applies from the next request and
+ *      offers "Reload page" with its chord; the button under the pane now
+ *      edits that rule. Once the page makes the request again the line
+ *      leads to that newer one, which the rule answered.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -139,6 +145,19 @@ function rowsOf(marker: string): Locator {
 /** The empty Network list's offer to reload: the one empty message that holds the button. */
 function reloadOffer(): Locator {
   return windowPage.locator('.dt-empty-hero').filter({ has: windowPage.getByRole('button', { name: 'Reload page' }) });
+}
+
+/** Opens a row by its name: the middle of a row the debugger built is its initiator's link. */
+function openRow(marker: string): Promise<void> {
+  return rowsOf(marker).locator('.dt-col-name-text').click();
+}
+
+/** Opens a section of the request shown. */
+function openSection(name: string): Promise<void> {
+  return windowPage
+    .locator('.dt-detail-sections:visible button')
+    .filter({ hasText: new RegExp(`^${name}$`) })
+    .click();
 }
 
 /** The window's page is the document it was, on the tab asked for. */
@@ -725,14 +744,7 @@ test('a request made before Debug mode was on says so, and its notice reloads th
         'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': enabled },
       });
     }, on);
-  const openSection = (name: string): Promise<void> =>
-    windowPage
-      .locator('.dt-detail-sections:visible button')
-      .filter({ hasText: new RegExp(`^${name}$`) })
-      .click();
   const notice = windowPage.locator('.dt-response-notice:visible');
-  // By its name: the middle of a row the debugger built is its initiator's link.
-  const openRow = (marker: string): Promise<void> => rowsOf(marker).locator('.dt-col-name-text').click();
 
   // Off: the request is listed, nothing keeps its content, and the notice offers the switch.
   await setDebugMode(false);
@@ -780,4 +792,51 @@ test('a request made before Debug mode was on says so, and its notice reloads th
   await notice.getByRole('button', { name: 'Open the newer request' }).click();
   await expect(windowPage.locator('.dt-response-view:visible')).toContainText('before-debug', { timeout: 10_000 });
   await expect(notice).toHaveCount(0);
+});
+
+test('a saved Override Response shows what the next request gets, and leads to the request it applied to', async () => {
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage) throw new Error('the tab the window is on has no page');
+  const line = windowPage.locator('[data-testid="pending-override-line"]:visible');
+  const captions = windowPage.locator('.dt-body-split-label:visible');
+  const popover = windowPage.locator('[data-rule-popover-root]');
+  const cta = (label: string): Locator =>
+    windowPage.locator('.dt-body-override-cta:visible').filter({ hasText: label });
+
+  // A request with its content and no rule on it: one pane, and the create under it.
+  await heldPage.evaluate(() => window.ohRequest('to-override'));
+  await openRow('to-override');
+  await openSection('Response');
+  await expect(windowPage.locator('.dt-response-view:visible')).toContainText('to-override', { timeout: 10_000 });
+  await expect(line).toHaveCount(0);
+
+  // Saved as captured: the rule's body stands beside the request's own, under the line that offers the reload.
+  await cta('Override Response').click();
+  await popover.getByRole('button', { name: /Save$/ }).click();
+  await expect(popover).toHaveCount(0);
+  for (const section of ['Response', 'Preview']) {
+    await openSection(section);
+    await expect(line).toContainText(/^The rule “.+” applies from the next request\./);
+    await expect(line.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+    await expect(captions).toHaveText([/^This request$/, /^Next request · with the rule/]);
+    await expect(cta('Edit override')).toBeVisible();
+    await expect(cta('Override Response')).toHaveCount(0);
+  }
+
+  // The reload loads the page again. The page has not made the request yet, so the line stands.
+  const loaded = await heldPage.evaluate(() => performance.timeOrigin);
+  await line.getByRole('button', { name: 'Reload page' }).click();
+  await expect(async () => {
+    expect(await heldPage.evaluate(() => performance.timeOrigin)).not.toBe(loaded);
+  }).toPass({ timeout: 10_000 });
+  await heldPage.waitForLoadState('load');
+  await expect(line).toContainText('applies from the next request.');
+
+  // The page makes the request again: the rule answers it, and the line leads to that request.
+  await heldPage.evaluate(() => window.ohRequest('to-override'));
+  await expect(line).toContainText('The page has made this request again, with the rule applied.');
+  await expect(line.locator('.dt-reload-offer')).toHaveCount(0);
+  await line.getByRole('button', { name: 'Open the newer request' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(cta('Edit override')).toBeVisible();
 });

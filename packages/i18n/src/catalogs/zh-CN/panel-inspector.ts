@@ -84,6 +84,7 @@ export const panelInspector = {
   // (same control, same rule target on both surfaces).
   'panel.inspector.overrideCta.editOverride': '编辑覆盖',
   'panel.inspector.overrideCta.editOverrideTitle': '编辑生成此响应的规则——更改应用于未来的请求',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': '编辑从下一个请求起生效的规则',
   'panel.inspector.overrideCta.overrideResponse': '覆盖响应',
   'panel.inspector.overrideCta.overrideResponseTitle': '创建一条规则，把此响应作为可编辑的 Mock 提供',
   'panel.inspector.overrideCta.editQueryParams': '编辑查询参数覆盖',
@@ -106,6 +107,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': '原始 · 服务器 → 页面',
   'panel.inspector.paneCaption.responseModified': '已修改 · 服务器 → Open Headers → 页面',
+  'panel.inspector.paneCaption.responseThisRequest': '此请求',
+  'panel.inspector.paneCaption.responseNextRequest': '下一个请求 · 应用规则后',
   'panel.inspector.paneCaption.requestOriginal': '原始 · 页面 → 服务器',
   'panel.inspector.paneCaption.requestModified': '已修改 · 页面 → Open Headers → 服务器',
   'panel.inspector.paneCaption.wsRecvDropped': '已丢弃 · 从未送达页面',
@@ -149,6 +152,11 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': '内容过大，无法在此处显示。',
   'panel.inspector.bodyState.unavailable.unknown':
     '响应体未捕获。宿主未返回内容——响应以不缓冲的方式流式传输，或由缓存提供。',
+  'panel.inspector.pendingOverride.appliesNext': '规则“{name}”从下一个请求起生效。',
+  'panel.inspector.pendingOverride.madeAgain': '页面已再次发出此请求，且已应用该规则。',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery': '发往此路径的较新请求（查询参数不同）已应用该规则。',
+  'panel.inspector.pendingOverride.scriptTitle': '在请求运行时确定',
+  'panel.inspector.pendingOverride.scriptDetail': '此规则使用脚本构建其响应，因此无法提前显示。',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': '此内容类型没有可用的预览。',

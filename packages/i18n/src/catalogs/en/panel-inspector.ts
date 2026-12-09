@@ -80,6 +80,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Edit override',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Edit the rule that produced this response — changes apply to future requests',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': 'Edit the rule that applies from the next request',
   'panel.inspector.overrideCta.overrideResponse': 'Override Response',
   'panel.inspector.overrideCta.overrideResponseTitle': 'Create a rule that serves this response as an editable mock',
   'panel.inspector.overrideCta.editQueryParams': 'Edit query params override',
@@ -105,6 +106,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': 'Original · server → page',
   'panel.inspector.paneCaption.responseModified': 'Modified · server → Open Headers → page',
+  'panel.inspector.paneCaption.responseThisRequest': 'This request',
+  'panel.inspector.paneCaption.responseNextRequest': 'Next request · with the rule',
   'panel.inspector.paneCaption.requestOriginal': 'Original · page → server',
   'panel.inspector.paneCaption.requestModified': 'Modified · page → Open Headers → server',
   'panel.inspector.paneCaption.wsRecvDropped': 'Dropped · never reached the page',
@@ -153,6 +156,16 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': 'Content is too large to show here.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Body not captured. The host returned no content — the response was streamed without buffering or served from cache.',
+
+  // A comparison made ahead of time: a response rule that would meet the
+  // request next time, none having fired on it.
+  'panel.inspector.pendingOverride.appliesNext': 'The rule “{name}” applies from the next request.',
+  'panel.inspector.pendingOverride.madeAgain': 'The page has made this request again, with the rule applied.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'A newer request to this path, with a different query, has the rule applied.',
+  'panel.inspector.pendingOverride.scriptTitle': 'Worked out when the request runs',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'This rule builds its response with a script, so it cannot be shown ahead of time.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Preview not available for this content type.',

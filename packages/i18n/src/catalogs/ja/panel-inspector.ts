@@ -89,6 +89,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': '上書きを編集',
   'panel.inspector.overrideCta.editOverrideTitle':
     'このレスポンスを生成したルールを編集します。変更は今後のリクエストに適用されます',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': '次のリクエストから適用されるルールを編集します',
   'panel.inspector.overrideCta.overrideResponse': 'レスポンスを上書き',
   'panel.inspector.overrideCta.overrideResponseTitle':
     'このレスポンスを編集可能な Mock として提供するルールを作成します',
@@ -115,6 +116,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': '元 · サーバー → ページ',
   'panel.inspector.paneCaption.responseModified': '変更後 · サーバー → Open Headers → ページ',
+  'panel.inspector.paneCaption.responseThisRequest': 'このリクエスト',
+  'panel.inspector.paneCaption.responseNextRequest': '次のリクエスト · ルール適用後',
   'panel.inspector.paneCaption.requestOriginal': '元 · ページ → サーバー',
   'panel.inspector.paneCaption.requestModified': '変更後 · ページ → Open Headers → サーバー',
   'panel.inspector.paneCaption.wsRecvDropped': '破棄 · ページには届いていません',
@@ -169,6 +172,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.tooLarge': 'コンテンツが大きすぎるため、ここには表示できません。',
   'panel.inspector.bodyState.unavailable.unknown':
     'ボディはキャプチャされていません。ホストはコンテンツを返しませんでした。レスポンスはバッファリングなしでストリーミングされたか、キャッシュから提供されました。',
+  'panel.inspector.pendingOverride.appliesNext': 'ルール「{name}」は次のリクエストから適用されます。',
+  'panel.inspector.pendingOverride.madeAgain': 'ページがこのリクエストを再度行い、ルールが適用されました。',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'このパスへの新しいリクエスト（クエリは異なります）にルールが適用されました。',
+  'panel.inspector.pendingOverride.scriptTitle': 'リクエストの実行時に決まります',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'このルールはスクリプトでレスポンスを組み立てるため、事前には表示できません。',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'このコンテンツタイプのプレビューはありません。',

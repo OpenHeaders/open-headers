@@ -1,0 +1,76 @@
+/**
+ * What the Response and Preview tabs draw around a comparison made ahead
+ * of time — a request's own body beside the body a response rule would
+ * hand the page on the next one — shared by both tabs.
+ *
+ *   - The line over the comparison says the rule applies from the next
+ *     request and offers the host's reload. Once the page has made the
+ *     request again with the rule applied, it leads to that request, where
+ *     the comparison is the real one.
+ *   - A body a script works out cannot be shown ahead of time: its side
+ *     says so.
+ */
+
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { usePageReloadOffer } from '../../data/page-reload-offer';
+
+export interface PendingOverrideLinks {
+  /** Opens a later request the rule fired on; absent where none is listed. */
+  onOpenNewerRequest?: () => void;
+  /** That later request shares the path alone: its query differs. */
+  newerQueryDiffers?: boolean;
+}
+
+interface PendingOverrideLineProps {
+  ruleName: string;
+  links?: PendingOverrideLinks;
+}
+
+export function PendingOverrideLine({ ruleName, links }: PendingOverrideLineProps) {
+  const t = useT();
+  const reloadOffer = usePageReloadOffer();
+  const onOpenNewerRequest = links?.onOpenNewerRequest;
+  return (
+    <div className="dt-pending-override" data-testid="pending-override-line">
+      {onOpenNewerRequest ? (
+        <>
+          <span>
+            {t(
+              links?.newerQueryDiffers
+                ? 'panel.inspector.pendingOverride.madeAgainOtherQuery'
+                : 'panel.inspector.pendingOverride.madeAgain',
+            )}
+          </span>
+          <button
+            type="button"
+            className="dt-btn dt-btn-primary"
+            data-testid="open-overridden-request"
+            onClick={onOpenNewerRequest}
+          >
+            {t('panel.inspector.bodyState.openNewerRequest')}
+          </button>
+        </>
+      ) : (
+        <>
+          <span>{t('panel.inspector.pendingOverride.appliesNext', { name: ruleName })}</span>
+          {reloadOffer}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The rule's side of the comparison where its body is a script. */
+export function PendingScriptBody() {
+  const t = useT();
+  return (
+    <div className="dt-response-view">
+      <div className="dt-response-view-content">
+        <div className="dt-response-notice">
+          <strong>{t('panel.inspector.pendingOverride.scriptTitle')}</strong>
+          <span className="dt-col-muted">{t('panel.inspector.pendingOverride.scriptDetail')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

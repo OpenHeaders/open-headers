@@ -3,13 +3,16 @@
  * content nothing kept: the latest later one with its method and address
  * whose content is not lost too, and failing that the latest one to its
  * path, said to differ in its query.
+ *
+ * newerRequestFiredBy — the same search for the later request a rule fired
+ * on, where a comparison made ahead of time is the real one.
  */
 
 import type { InspectorHarBody, InspectorHarEntry } from '@openheaders/core/types';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
-import { newerRequestWithContent } from '@openheaders/ui/panel/data/newer-request';
+import { newerRequestFiredBy, newerRequestWithContent } from '@openheaders/ui/panel/data/newer-request';
 import { describe, expect, it } from 'vitest';
-import { makeHar, makeRow, type RowOverrides } from '../__factories__/lifecycle';
+import { makeFire, makeHar, makeRow, type RowOverrides } from '../__factories__/lifecycle';
 
 const ADDRESS = 'https://api.openheaders.io/v2/user';
 
@@ -91,5 +94,42 @@ describe('newerRequestWithContent', () => {
     const read = rowAt(3_000, { harBodyByHop: [body('{"name":"John Doe"}')] });
     expect(newerRequestWithContent([old, unread], old.lifecycle, false)).toBeNull();
     expect(newerRequestWithContent([old, unread, read], old.lifecycle, false)?.row).toBe(read);
+  });
+});
+
+describe('newerRequestFiredBy', () => {
+  const shown = rowAt(1_000);
+  const firedBy = (...later: InspectorRowWithFires[]) => newerRequestFiredBy([shown, ...later], shown.lifecycle, 'R1');
+
+  it('finds none while the page has not made the request again, nor where the rule did not fire on it', () => {
+    expect(firedBy()).toBeNull();
+    expect(firedBy(rowAt(2_000), rowAt(3_000, { fires: [makeFire('R2')] }))).toBeNull();
+  });
+
+  it('finds the latest later request to the same address that the rule fired on', () => {
+    const second = rowAt(2_000, { fires: [makeFire('R1')] });
+    const third = rowAt(3_000, { fires: [makeFire('R2'), makeFire('R1')] });
+    const untouched = rowAt(4_000);
+    expect(firedBy(untouched, third, second)).toEqual({ row: third, sameAddress: true });
+  });
+
+  it('passes over an earlier request, another method and another path the rule fired on', () => {
+    const fires = [makeFire('R1')];
+    const earlier = rowAt(500, { fires });
+    const posted = rowAt(2_000, { method: 'POST', fires });
+    const elsewhere = rowAt(2_000, { url: `${ADDRESS}/settings`, fires });
+    expect(firedBy(earlier, posted, elsewhere)).toBeNull();
+  });
+
+  it('with none to the same address, offers one to the same path and says its query differs', () => {
+    const otherQuery = rowAt(2_000, { url: `${ADDRESS}?page=2`, fires: [makeFire('R1')] });
+    expect(firedBy(otherQuery)).toEqual({ row: otherQuery, sameAddress: false });
+    const again = rowAt(1_500, { fires: [makeFire('R1')] });
+    expect(firedBy(otherQuery, again)).toEqual({ row: again, sameAddress: true });
+  });
+
+  it('takes a request the rule fired on whatever became of its content', () => {
+    const lost = rowAt(2_000, { har: [notKept()], fires: [makeFire('R1')] });
+    expect(firedBy(lost)?.row).toBe(lost);
   });
 });

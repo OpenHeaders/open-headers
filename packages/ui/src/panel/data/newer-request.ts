@@ -1,9 +1,12 @@
 /**
- * The request to read in place of one whose content nothing kept: the
- * latest one made after it whose content is not lost too. A page that
- * repeats a request — on a reload, or on its own — lists it again; the
- * copy made while something was keeping content is the one that can be
- * shown.
+ * A later request to read in place of the one shown: the latest one made
+ * after it to the same address that has what this one lacks.
+ *
+ *   - Content: a request whose content nothing kept is read in a later
+ *     copy made while something was keeping content. A page that repeats a
+ *     request — on a reload, or on its own — lists it again.
+ *   - A rule's effect: a request a response rule would meet next time is
+ *     read in the later copy the rule did fire on.
  *
  * One with the same method and address is the same request made again.
  * Where there is none, one to the same path is offered as such: its query
@@ -31,10 +34,10 @@ function pathOf(url: string): string {
   }
 }
 
-export function newerRequestWithContent(
+function latestNewer(
   rows: readonly InspectorRowWithFires[],
   lifecycle: RequestLifecycle,
-  bodyOnDemand: boolean,
+  admits: (row: InspectorRowWithFires) => boolean,
 ): NewerRequest | null {
   const path = pathOf(lifecycle.url);
   let sameAddress: InspectorRowWithFires | null = null;
@@ -47,11 +50,29 @@ export function newerRequestWithContent(
     if (!exact && pathOf(other.url) !== path) continue;
     const best = exact ? sameAddress : samePath;
     if (best !== null && other.startedAtMs <= best.lifecycle.startedAtMs) continue;
-    const state = classifyBodyState(other, bodyOnDemand);
-    if (state.kind === 'no-response' || (state.kind === 'unavailable' && isUnkeptBody(state.reason))) continue;
+    if (!admits(row)) continue;
     if (exact) sameAddress = row;
     else samePath = row;
   }
   if (sameAddress !== null) return { row: sameAddress, sameAddress: true };
   return samePath !== null ? { row: samePath, sameAddress: false } : null;
+}
+
+export function newerRequestWithContent(
+  rows: readonly InspectorRowWithFires[],
+  lifecycle: RequestLifecycle,
+  bodyOnDemand: boolean,
+): NewerRequest | null {
+  return latestNewer(rows, lifecycle, (row) => {
+    const state = classifyBodyState(row.lifecycle, bodyOnDemand);
+    return !(state.kind === 'no-response' || (state.kind === 'unavailable' && isUnkeptBody(state.reason)));
+  });
+}
+
+export function newerRequestFiredBy(
+  rows: readonly InspectorRowWithFires[],
+  lifecycle: RequestLifecycle,
+  ruleUid: string,
+): NewerRequest | null {
+  return latestNewer(rows, lifecycle, (row) => row.fires.some((fire) => fire.ruleUid === ruleUid));
 }

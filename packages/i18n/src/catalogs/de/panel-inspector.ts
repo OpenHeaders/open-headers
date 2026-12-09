@@ -82,6 +82,7 @@ export const panelInspector = {
   'panel.inspector.overrideCta.editOverride': 'Überschreibung bearbeiten',
   'panel.inspector.overrideCta.editOverrideTitle':
     'Die Regel bearbeiten, die diese Antwort erzeugt hat — Änderungen gelten für künftige Anfragen',
+  'panel.inspector.overrideCta.editPendingOverrideTitle': 'Die Regel bearbeiten, die ab der nächsten Anfrage gilt',
   'panel.inspector.overrideCta.overrideResponse': 'Antwort überschreiben',
   'panel.inspector.overrideCta.overrideResponseTitle':
     'Eine Regel anlegen, die diese Antwort als bearbeitbaren Mock ausliefert',
@@ -108,6 +109,8 @@ export const panelInspector = {
   // the delivery path; the server/page arrows ride raw inside the value.
   'panel.inspector.paneCaption.responseOriginal': 'Original · Server → Seite',
   'panel.inspector.paneCaption.responseModified': 'Verändert · Server → Open Headers → Seite',
+  'panel.inspector.paneCaption.responseThisRequest': 'Diese Anfrage',
+  'panel.inspector.paneCaption.responseNextRequest': 'Nächste Anfrage · mit der Regel',
   'panel.inspector.paneCaption.requestOriginal': 'Original · Seite → Server',
   'panel.inspector.paneCaption.requestModified': 'Verändert · Seite → Open Headers → Server',
   'panel.inspector.paneCaption.wsRecvDropped': 'Verworfen · hat die Seite nie erreicht',
@@ -162,6 +165,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unknown':
     'Body nicht erfasst. Der Host lieferte keinen Inhalt — die Antwort wurde ohne Pufferung gestreamt oder aus ' +
     'dem Cache bedient.',
+  'panel.inspector.pendingOverride.appliesNext': 'Die Regel „{name}“ gilt ab der nächsten Anfrage.',
+  'panel.inspector.pendingOverride.madeAgain': 'Die Seite hat diese Anfrage erneut gestellt, mit angewendeter Regel.',
+  'panel.inspector.pendingOverride.madeAgainOtherQuery':
+    'Auf eine neuere Anfrage an diesen Pfad, mit anderen Query-Parametern, wurde die Regel angewendet.',
+  'panel.inspector.pendingOverride.scriptTitle': 'Wird beim Ausführen der Anfrage ermittelt',
+  'panel.inspector.pendingOverride.scriptDetail':
+    'Diese Regel baut ihre Antwort mit einem Skript; sie lässt sich daher nicht vorab anzeigen.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Für diesen Inhaltstyp gibt es keine Vorschau.',
