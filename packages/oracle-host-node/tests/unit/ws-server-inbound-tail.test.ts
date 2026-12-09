@@ -462,6 +462,7 @@ function walkSignallingLog(
     knownMutationIds: (ids) => real.knownMutationIds(ids),
     truncateBefore: (key) => real.truncateBefore(key),
     purgeOrg: (orgId) => real.purgeOrg(orgId),
+    removeMutations: (ids) => real.removeMutations(ids),
   };
 }
 

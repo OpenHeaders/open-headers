@@ -181,6 +181,33 @@ export class IdbMutationLog implements MutationLog {
     });
     return purged;
   }
+
+  async removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]> {
+    if (mutationIds.length === 0) return [];
+    const db = await openDb();
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const index = store.index(IDX_MUTATION_ID);
+    const removed: StoredEntry[] = [];
+    // The index spans every workspace's rows: only this scope's leave.
+    for (const id of new Set(mutationIds)) {
+      const request: IDBRequest<StoredEntry[]> = index.getAll(IDBKeyRange.only(id));
+      request.onsuccess = () => {
+        for (const entry of request.result) {
+          if (entry.workspaceId !== this.workspaceId) continue;
+          removed.push(entry);
+          store.delete(entry.pk);
+        }
+      };
+    }
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('removeMutations tx failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('removeMutations tx aborted'));
+    });
+    removed.sort((a, b) => (a.pk < b.pk ? -1 : a.pk > b.pk ? 1 : 0));
+    return removed.map((entry) => entry.envelope);
+  }
 }
 
 async function* readCursor(req: IDBRequest<IDBCursorWithValue | null>): AsyncIterable<MutationEnvelope> {

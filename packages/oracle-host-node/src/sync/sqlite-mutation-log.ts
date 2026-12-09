@@ -181,6 +181,8 @@ interface MutationLogStatements {
   truncateBefore: Database.Statement<[string, string]>;
   purgeOrgSelect: Database.Statement<[string, string]>;
   purgeOrgDelete: Database.Statement<[string, string]>;
+  removeMutationsSelect: Database.Statement<[string, string], { envelope_json: string }>;
+  removeMutationsDelete: Database.Statement<[string, string]>;
 }
 
 function prepareStatements(db: Database.Database): MutationLogStatements {
@@ -220,6 +222,18 @@ function prepareStatements(db: Database.Database): MutationLogStatements {
     truncateBefore: db.prepare(`DELETE FROM mutation_log WHERE scope = ? AND hlc_key < ?`),
     purgeOrgSelect: db.prepare(`SELECT mutation_id FROM mutation_log WHERE scope = ? AND org_id = ?`),
     purgeOrgDelete: db.prepare(`DELETE FROM mutation_log WHERE scope = ? AND org_id = ?`),
+    // The named rows of the scope on EVERY branch — the store applied
+    // each of them, whatever stamped it. The ids ride as one JSON array,
+    // as the dedup probe's do.
+    removeMutationsSelect: db.prepare(
+      `SELECT envelope_json FROM mutation_log
+       WHERE scope = ? AND mutation_id IN (SELECT value FROM json_each(?))
+       ORDER BY hlc_key ASC, mutation_id ASC`,
+    ),
+    removeMutationsDelete: db.prepare(
+      `DELETE FROM mutation_log
+       WHERE scope = ? AND mutation_id IN (SELECT value FROM json_each(?))`,
+    ),
   };
 }
 
@@ -339,5 +353,14 @@ export class SqliteMutationLog implements BranchScopedMutationLog {
     const rows = stmts.purgeOrgSelect.all(this.scope, orgId) as Array<{ mutation_id: string }>;
     stmts.purgeOrgDelete.run(this.scope, orgId);
     return rows.map((row) => row.mutation_id);
+  }
+
+  async removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]> {
+    if (mutationIds.length === 0) return [];
+    const stmts = statementsFor(this.db);
+    const ids = JSON.stringify(mutationIds);
+    const rows = stmts.removeMutationsSelect.all(this.scope, ids);
+    stmts.removeMutationsDelete.run(this.scope, ids);
+    return rows.map((row) => JSON.parse(row.envelope_json) as MutationEnvelope);
   }
 }

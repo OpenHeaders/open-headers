@@ -1,7 +1,8 @@
 /**
  * Append-only contract for the in-memory MutationLog reference impl
- * (R5 test surface). The IDB-backed impl is exercised E2E since the
- * repo deliberately avoids a fake-indexeddb dependency.
+ * (R5 test surface). The IDB-backed impl's removal by id has its own
+ * suite (`idb-mutation-log-remove.test.ts`); the rest of it is
+ * exercised E2E.
  */
 
 import type { MutationEnvelope } from '@openheaders/core/sync';
@@ -97,5 +98,37 @@ describe('InMemoryMutationLog', () => {
     expect((await log.knownMutationIds([])).size).toBe(0);
     await log.purgeOrg('org-test');
     expect((await log.knownMutationIds(['m1', 'm2'])).size).toBe(0);
+  });
+
+  it('removeMutations takes out exactly the named envelopes and returns them in stored order', async () => {
+    const log = new InMemoryMutationLog();
+    await log.append(env('m3', 3_000));
+    await log.append(env('m1', 1_000));
+    await log.append(env('m2', 2_000));
+
+    const removed = await log.removeMutations(['m3', 'm1']);
+
+    expect(removed).toEqual([env('m1', 1_000), env('m3', 3_000)]);
+    expect((await collect(log.readAll())).map((e) => e.mutationId)).toEqual(['m2']);
+  });
+
+  it('removeMutations forgets the dedup ids, so the same envelope appends again', async () => {
+    const log = new InMemoryMutationLog();
+    await log.append(env('m1', 1_000));
+    await log.removeMutations(['m1']);
+    expect(await log.hasMutation('m1')).toBe(false);
+    expect((await log.knownMutationIds(['m1'])).size).toBe(0);
+
+    await log.append(env('m1', 1_000));
+
+    expect((await collect(log.readAll())).map((e) => e.mutationId)).toEqual(['m1']);
+  });
+
+  it('removeMutations skips an id the log does not hold; an empty list removes nothing', async () => {
+    const log = new InMemoryMutationLog();
+    await log.append(env('m1', 1_000));
+    expect(await log.removeMutations(['m9'])).toEqual([]);
+    expect(await log.removeMutations([])).toEqual([]);
+    expect((await collect(log.readAll())).map((e) => e.mutationId)).toEqual(['m1']);
   });
 });

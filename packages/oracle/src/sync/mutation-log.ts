@@ -76,6 +76,16 @@ export interface MutationLog {
    * and they must not read as duplicates.
    */
   purgeOrg(orgId: string): Promise<string[]>;
+
+  /**
+   * Take the named envelopes out of this scope's log, whatever branch
+   * stamped them — the removal an undo rests on: a refused write leaves
+   * the host's history and nothing is minted. Returns the envelopes
+   * removed, in stored order; an id the scope does not hold is skipped.
+   * As with {@link purgeOrg}, the caller forgets the ids in the dedup
+   * layers above the log.
+   */
+  removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]>;
 }
 
 /** Test/seed implementation. Production callers use {@link openIdbMutationLog}. */
@@ -133,5 +143,18 @@ export class InMemoryMutationLog implements MutationLog {
       this.entries.delete(key);
     }
     return purged;
+  }
+
+  async removeMutations(mutationIds: readonly string[]): Promise<MutationEnvelope[]> {
+    const named = new Set(mutationIds);
+    const removed: MutationEnvelope[] = [];
+    for (const key of [...this.entries.keys()].sort()) {
+      const env = this.entries.get(key);
+      if (!env || !named.has(env.mutationId)) continue;
+      removed.push(env);
+      this.seen.delete(env.mutationId);
+      this.entries.delete(key);
+    }
+    return removed;
   }
 }
