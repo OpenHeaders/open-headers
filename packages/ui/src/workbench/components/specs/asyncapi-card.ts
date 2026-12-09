@@ -59,18 +59,9 @@ import {
   asyncApiSchemaPlace,
   asyncApiSchemaRequiresAt,
 } from './asyncapi-schemas';
-import {
-  joinedTypes,
-  type SchemaDialect,
-  schemaFacts,
-  schemaFields,
-  schemaFieldsRead,
-  schemaOwnFields,
-  schemaType,
-} from './schema-fields';
+import { joinedTypes, type SchemaDialect, schemaFields } from './schema-fields';
 import {
   factsSection,
-  factText,
   fieldsSection,
   linesSection,
   linksSection,
@@ -83,23 +74,22 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 import {
   described,
   describedAt,
   fieldsIfAny,
   groupHeading,
+  headFacts,
   lineFields,
   linksIfAny,
   listedAt,
   namedLinks,
   namedPart,
-  namedParty,
   namePart,
   standsFor,
   unread,
-  writtenAt,
 } from './spec-reading-card';
+import { namedFields, schemaPartCard } from './spec-schema-card';
 
 interface Reader {
   reading: AsyncApiReading;
@@ -209,25 +199,6 @@ function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiCom
   return [linksSection(groupHeading(asyncApiComponentGroupKey(kind), 'traits'), links, undefined, at)];
 }
 
-/** A map of named entries that each say a default, allowed values or examples — a server's variables, a channel's parameters. */
-function namedFields(reader: Reader, read: AsyncApiFollowed, keyword: string): SpecCardField[] {
-  const { reading, dialect } = reader;
-  const entries = own(read.value, keyword);
-  if (!isRecord(entries)) return [];
-  return Object.entries(entries).map(([name, raw]) => {
-    const entry = reading.follow(raw, [...read.path, keyword, name]);
-    const location = text(own(entry.value, 'location'));
-    return plainField(name, {
-      type: entry.ref !== undefined ? [namePart(reading, entry.ref)] : [],
-      facts: [
-        ...schemaFacts(dialect, entry.value),
-        ...(location !== undefined ? [{ keyword: 'location', text: location }] : []),
-      ],
-      ...described(entry.value),
-    });
-  });
-}
-
 /**
  * A schema a message carries, as fields: the schema itself, or the one
  * a schema format wraps. `written` says the card's part writes the
@@ -318,7 +289,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
   const host = text(own(value, 'host'));
   const protocol = text(own(value, 'protocol'));
   const { fields, lines } = unread(reader.reading, read, SERVER_READ);
-  const variables = namedFields(reader, read, 'variables');
+  const variables = namedFields(reading, reader.dialect, read, 'variables');
   // A channel that names no server is on every one.
   const channels =
     part.path[0] === 'servers'
@@ -366,7 +337,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
   const { value } = read;
   const address = text(own(value, 'address'));
   const { fields, lines } = unread(reader.reading, read, CHANNEL_READ);
-  const parameters = namedFields(reader, read, 'parameters');
+  const parameters = namedFields(reading, reader.dialect, read, 'parameters');
   const operations = operationsOn(reading, part);
   return {
     ...base,
@@ -564,30 +535,8 @@ const messageCard: PartCard = (reader, base, part, read) => {
 };
 
 const schemaCard: PartCard = (reader, base, part, read) => {
-  const { reading, dialect } = reader;
-  const written = valueAt(reading.root, part.path);
-  const named = refOf(written) !== undefined;
-  // What a schema read through a reference says is that schema's to change.
-  const at = read.ref === undefined ? read.path : undefined;
-  const type = schemaType(dialect, written);
-  const facts = schemaFacts(dialect, read.value);
-  const { fields, keyword } = schemaFieldsRead(dialect, read.value, at);
-  const said = schemaOwnFields(dialect, read.value, at);
-  // Properties stand under their keyword, apart from what the schema says of itself; an array's items are one such value.
-  const of = { of: named ? type : [] };
-  const listed =
-    fields.length > 0 && keyword !== 'properties'
-      ? factsSection(null, fields, of)
-      : fieldsSection(fields.length > 0 ? { kind: 'text', text: keyword } : null, fields, of);
-  return {
-    ...base,
-    ...(!named && type.length > 0 ? { chip: type.map((run) => run.text).join('') } : {}),
-    deprecated: own(read.value, 'deprecated') === true,
-    ...(facts.length > 0 ? { subtitle: facts.map(factText).join(' · ') } : {}),
-    ...(said.length > 0 ? { lineFields: said } : {}),
-    ...describedAt(reading, read),
-    sections: [...(fields.length > 0 || named ? [listed] : []), usedBySection(reader, part)],
-  };
+  const card = schemaPartCard(reader.reading, reader.dialect, base, part, read);
+  return { ...card, sections: [...card.sections, usedBySection(reader, part)] };
 };
 
 const replyCard: PartCard = (reader, base, part, read) => ({
@@ -622,38 +571,10 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
   replies: replyCard,
 };
 
-/**
- * What the document's head says of itself: its name, version,
- * description, plain facts and tags. Its name and its version say where
- * the text writes them, as a plain fact does.
- */
+/** What the document's head says of itself (`headFacts`), its tags after its plain facts. */
 export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
-  const reader = asyncApiReader(reading);
-  const { root } = reading;
-  const info: AsyncApiFollowed = { value: root.info, path: ['info'] };
-  const title = text(own(root.info, 'title'));
-  const subtitle = text(own(root.info, 'version'));
-  const titleAt = title !== undefined ? writtenAt(reading, info, 'title') : undefined;
-  const subtitleAt = subtitle !== undefined ? writtenAt(reading, info, 'version') : undefined;
-  const known = [...namedParty(info, 'contact'), ...namedParty(info, 'license')];
-  // An entry with no reading as a name reads as the rest of what the head says.
-  const read = new Set([...INFO_READ, ...known.map((field) => field.name)]);
-  const fields = [
-    ...unread(reader.reading, info, read).fields,
-    ...known,
-    ...unread(reader.reading, { value: root, path: [] }, HEAD_READ).fields,
-    ...tagsField(reader, info),
-  ];
-  return {
-    title: title ?? '',
-    ...(titleAt !== undefined ? { titleAt } : {}),
-    chip: SPEC_FORMAT_LABELS[format],
-    deprecated: false,
-    ...(subtitle !== undefined ? { subtitle } : {}),
-    ...(subtitleAt !== undefined ? { subtitleAt } : {}),
-    ...describedAt(reading, info),
-    sections: fieldsIfAny(fields),
-  };
+  const info: AsyncApiFollowed = { value: reading.root.info, path: ['info'] };
+  return headFacts(reading, format, { info: INFO_READ, root: HEAD_READ }, tagsField(asyncApiReader(reading), info));
 }
 
 /** The head's card: what it says of itself, then its servers and its operations as names that lead to them. */

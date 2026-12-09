@@ -15,6 +15,7 @@
  * another part's to change and says no place.
  */
 
+import type { SpecFormat } from '@openheaders/core/types';
 import {
   factsSection,
   linesSection,
@@ -28,6 +29,7 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
+import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 import type { SpecFollowed, SpecReading } from './spec-reading';
 
 /** A reference as a name, leading to its part where the text holds one. */
@@ -235,4 +237,45 @@ export function namedParty(info: SpecFollowed, keyword: string): SpecCardField[]
       facts,
     }),
   ];
+}
+
+/**
+ * What a document's head says of itself: its name, version,
+ * description and plain facts — who it names as its contact and its
+ * license each one field. Its name and its version say where the text
+ * writes them, as a plain fact does. Which entries a format's cards
+ * read another way is the format's to say (`read`), and so is what it
+ * says of its head beside them (`more`).
+ */
+export function headFacts(
+  reading: SpecReading,
+  format: SpecFormat,
+  read: { info: ReadonlySet<string>; root: ReadonlySet<string> },
+  more: SpecCardField[] = [],
+): SpecCardBody {
+  const { root } = reading;
+  const info: SpecFollowed = { value: root.info, path: ['info'] };
+  const title = text(own(root.info, 'title'));
+  const subtitle = text(own(root.info, 'version'));
+  const titleAt = title !== undefined ? writtenAt(reading, info, 'title') : undefined;
+  const subtitleAt = subtitle !== undefined ? writtenAt(reading, info, 'version') : undefined;
+  const known = [...namedParty(info, 'contact'), ...namedParty(info, 'license')];
+  // An entry with no reading as a name reads as the rest of what the head says.
+  const handled = new Set([...read.info, ...known.map((field) => field.name)]);
+  const fields = [
+    ...unread(reading, info, handled).fields,
+    ...known,
+    ...unread(reading, { value: root, path: [] }, read.root).fields,
+    ...more,
+  ];
+  return {
+    title: title ?? '',
+    ...(titleAt !== undefined ? { titleAt } : {}),
+    chip: SPEC_FORMAT_LABELS[format],
+    deprecated: false,
+    ...(subtitle !== undefined ? { subtitle } : {}),
+    ...(subtitleAt !== undefined ? { subtitleAt } : {}),
+    ...describedAt(reading, info),
+    sections: fieldsIfAny(fields),
+  };
 }
