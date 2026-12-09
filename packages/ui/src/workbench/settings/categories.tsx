@@ -510,6 +510,7 @@ registerCategory({
     { id: 'workbench-focus', labelKey: 'workbench.settings.category.keyboard.sub.workbench-focus', order: 40 },
     { id: 'workbench-editor', labelKey: 'workbench.settings.category.keyboard.sub.workbench-editor', order: 50 },
     { id: 'filter-box', labelKey: 'workbench.settings.category.keyboard.sub.filter-box', order: 60 },
+    { id: 'devpanel', labelKey: 'workbench.settings.category.keyboard.sub.devpanel', order: 70 },
     { id: 'popup-general', labelKey: 'workbench.settings.category.keyboard.sub.popup-general', order: 110 },
     { id: 'popup-navigation', labelKey: 'workbench.settings.category.keyboard.sub.popup-navigation', order: 120 },
   ],

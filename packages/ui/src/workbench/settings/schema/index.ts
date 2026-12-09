@@ -31,6 +31,7 @@ import './keyboard';
 import './terminal';
 import './keyboard-popup';
 import './keyboard-filter';
+import './keyboard-devpanel';
 import './workspace-sharing';
 import './data';
 import './about';

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ShortcutKbd } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { NETWORK_AUTO_COMPACT_MAX_PX } from '../responsive';
 import type { FilterConfig } from '../data/filter-engine';
@@ -75,6 +76,9 @@ interface TrafficListProps {
   recording: boolean;
   onStartRecording: () => void;
   onReloadPage: () => void;
+  /** The reload chord as this platform writes it, drawn under the empty
+   *  list's "Reload page"; absent or empty where no chord reloads. */
+  reloadPageShortcut?: string;
   visibleColumns: ReadonlySet<ColumnKey>;
   onVisibleColumnsChange: (next: Set<ColumnKey>) => void;
   onCopyAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
@@ -124,6 +128,7 @@ export function TrafficList({
   recording,
   onStartRecording,
   onReloadPage,
+  reloadPageShortcut,
   visibleColumns,
   onVisibleColumnsChange,
   onCopyAsHar,
@@ -683,6 +688,7 @@ export function TrafficList({
             >
               {recording ? t('panel.network.reloadPage') : t('panel.network.startRecording')}
             </button>
+            {recording && reloadPageShortcut && <ShortcutKbd label={reloadPageShortcut} surface="page" size={22} />}
           </div>
           ))
         ) : (

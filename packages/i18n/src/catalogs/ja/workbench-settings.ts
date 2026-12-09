@@ -215,6 +215,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-focus': 'ワークベンチ · フォーカス',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'ワークベンチ · エディター',
   'workbench.settings.category.keyboard.sub.filter-box': 'フィルター入力',
+  'workbench.settings.category.keyboard.sub.devpanel': 'DevTools パネル',
   'workbench.settings.category.keyboard.sub.popup-general': 'ポップアップとサイドパネル',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'ポップアップとサイドパネル · ナビゲーション',
   'workbench.settings.category.diffViewer.label': '差分ビューアー',

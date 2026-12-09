@@ -112,4 +112,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.wholeWord.description': '在筛选输入框获得焦点时切换此匹配开关。',
   'workbench.settings.def.keyboard.filter.regex.label': '使用正则表达式',
   'workbench.settings.def.keyboard.filter.regex.description': '在筛选输入框获得焦点时切换此匹配开关。',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': '重新加载页面',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    '重新加载 DevTools 面板正在检查的页面。在输入框中输入时不生效。',
 } as const satisfies Catalog;

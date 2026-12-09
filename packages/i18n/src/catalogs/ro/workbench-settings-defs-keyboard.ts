@@ -139,4 +139,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Utilizare expresie regulată',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Comută această opțiune de potrivire cât timp un câmp de filtrare are focalizarea.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Reîncărcare pagină',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Reîncarcă pagina pe care o inspectează panoul DevTools. Este ignorată cât timp tastezi într-un câmp.',
 } as const satisfies Catalog;

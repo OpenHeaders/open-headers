@@ -132,4 +132,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Utiliser une expression régulière',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Actionne cette bascule de correspondance quand un champ de filtre a le focus.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Recharger la page',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Recharge la page que le panneau DevTools inspecte. Ignoré pendant la saisie dans un champ.',
 } as const satisfies Catalog;

@@ -6,6 +6,7 @@ import { LayoutMenuIcon, RegionToggle } from '@openheaders/ui/shared/dock-layout
 import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-scope-view-state';
 import { RecordStartIcon, RecordStopIcon } from '@openheaders/ui/shared/icons';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useSetting, useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { SettingsGearMenu } from '@openheaders/ui/shared/settings-menu';
@@ -30,7 +31,7 @@ import {
   menuLabel,
   splitGlyph,
 } from './toolbar-layout-menu';
-import { IconClear } from './toolbar-icons';
+import { IconClear, IconReload } from './toolbar-icons';
 import { getMoreFiltersInfo, getViewInfo } from './toolbar-menu-info';
 import { ExportMenu, MoreFiltersMenu, ViewMenu } from './toolbar-menus';
 import { ToolbarOverflowMenu } from './ToolbarOverflowMenu';
@@ -67,6 +68,11 @@ function IconSearch() {
 }
 
 export interface PanelToolbarProps {
+  /** Loads the inspected page again; `null` while there is no page to
+   *  reload — the button stays, disabled. */
+  onReloadPage: (() => void) | null;
+  /** The reload chord as this platform writes it; empty when unbound. */
+  reloadPageShortcut: string;
   recording: boolean;
   onToggleRecording: () => void;
   onClear: () => void;
@@ -109,6 +115,8 @@ export interface PanelToolbarProps {
 }
 
 export const PanelToolbar: React.FC<PanelToolbarProps> = ({
+  onReloadPage,
+  reloadPageShortcut,
   recording,
   onToggleRecording,
   onClear,
@@ -141,6 +149,8 @@ export const PanelToolbar: React.FC<PanelToolbarProps> = ({
   // whichever host the tier picks (pure relocation, same components).
   const { tier } = usePanelResponsive();
   const foldSecondary = tierAtMost(tier, 'md');
+  const reloadPageLabel = t('panel.network.reloadPage');
+  const recordLabel = recording ? t('panel.toolbar.stopRecording') : t('panel.toolbar.record');
 
   // In-panel settings surface — the gear menu opens the shared modal
   // right here instead of bouncing the user out to the workbench tab.
@@ -261,37 +271,64 @@ export const PanelToolbar: React.FC<PanelToolbarProps> = ({
       <div className="dt-header-rows">
         <div className="dt-toolbar">
           <div className="dt-toolbar-left">
-          <button
-            type="button"
-            className="dt-toolbar-icon dt-toolbar-icon--record"
-            data-active={recording}
-            onClick={onToggleRecording}
-            title={recording ? t('panel.toolbar.stopRecording') : t('panel.toolbar.record')}
+          <Tooltip
+            title={
+              reloadPageShortcut ? (
+                <ShortcutHintTitle label={reloadPageShortcut}>{reloadPageLabel}</ShortcutHintTitle>
+              ) : (
+                reloadPageLabel
+              )
+            }
           >
-            <IconRecord active={recording} />
-          </button>
-          <button type="button" className="dt-toolbar-icon" onClick={onClear} title={t('panel.toolbar.clear')}>
-            <IconClear />
-          </button>
+            <button
+              type="button"
+              className="dt-toolbar-icon"
+              onClick={onReloadPage ?? undefined}
+              disabled={onReloadPage === null}
+              aria-label={reloadPageLabel}
+            >
+              <IconReload />
+            </button>
+          </Tooltip>
+          <Tooltip title={recordLabel}>
+            <button
+              type="button"
+              className="dt-toolbar-icon dt-toolbar-icon--record"
+              data-active={recording}
+              onClick={onToggleRecording}
+              aria-label={recordLabel}
+            >
+              <IconRecord active={recording} />
+            </button>
+          </Tooltip>
+          <Tooltip title={t('panel.toolbar.clear')}>
+            <button type="button" className="dt-toolbar-icon" onClick={onClear} aria-label={t('panel.toolbar.clear')}>
+              <IconClear />
+            </button>
+          </Tooltip>
           <div className="dt-toolbar-separator" />
-          <button
-            type="button"
-            className="dt-toolbar-icon"
-            data-active={showFilter}
-            onClick={onToggleFilter}
-            title={t('panel.toolbar.filter')}
-          >
-            <IconFilter />
-          </button>
-          <button
-            type="button"
-            className="dt-toolbar-icon"
-            data-active={searchActive}
-            onClick={onToggleSearch}
-            title={t('panel.toolbar.search')}
-          >
-            <IconSearch />
-          </button>
+          <Tooltip title={t('panel.toolbar.filter')}>
+            <button
+              type="button"
+              className="dt-toolbar-icon"
+              data-active={showFilter}
+              onClick={onToggleFilter}
+              aria-label={t('panel.toolbar.filter')}
+            >
+              <IconFilter />
+            </button>
+          </Tooltip>
+          <Tooltip title={t('panel.toolbar.search')}>
+            <button
+              type="button"
+              className="dt-toolbar-icon"
+              data-active={searchActive}
+              onClick={onToggleSearch}
+              aria-label={t('panel.toolbar.search')}
+            >
+              <IconSearch />
+            </button>
+          </Tooltip>
           <div className="dt-toolbar-separator" />
           {foldSecondary ? (
             <ToolbarOverflowMenu title={t('panel.toolbar.moreTools')}>

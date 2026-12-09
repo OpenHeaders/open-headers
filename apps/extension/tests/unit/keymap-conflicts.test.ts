@@ -10,6 +10,7 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-devpanel';
 import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import {
@@ -40,8 +41,12 @@ describe('scopesOf', () => {
     expect(scopesOf(def('keyboard.popup.addRule'))).toEqual(['popup']);
   });
 
-  it('counts global-subcategory bindings in both scopes', () => {
-    expect(scopesOf(def('keyboard.toggleDebugMode'))).toEqual(['workbench', 'popup']);
+  it('counts global-subcategory bindings in every surface’s scope', () => {
+    expect(scopesOf(def('keyboard.toggleDebugMode'))).toEqual(['workbench', 'popup', 'devpanel']);
+  });
+
+  it('gives the DevTools panel’s chords a scope of their own', () => {
+    expect(scopesOf(def('keyboard.devpanel.reloadPage'))).toEqual(['devpanel']);
   });
 
   it('gives a filter box’s chords a scope of their own', () => {
@@ -68,6 +73,35 @@ describe('a filter box’s chords', () => {
       'keyboard.filter.matchCase',
       'keyboard.filter.wholeWord',
     ]);
+  });
+});
+
+describe('the DevTools panel’s reload chord', () => {
+  it('shares a chord with a workbench or a popup binding without colliding: the panel is its own surface', () => {
+    const defs = [def('keyboard.newRule'), def('keyboard.popup.addRule'), def('keyboard.devpanel.reloadPage')];
+    const values = {
+      'keyboard.newRule': 'shift+r',
+      'keyboard.popup.addRule': 'shift+r',
+      'keyboard.devpanel.reloadPage': 'shift+r',
+    };
+    expect(buildKeymapConflicts(defs, reader(values)).size).toBe(0);
+    expect(findChordOwners(defs, def('keyboard.devpanel.reloadPage'), 'shift+r', reader(values))).toEqual([]);
+  });
+
+  it('collides with a cross-surface binding, which the panel also takes', () => {
+    const defs = [def('keyboard.toggleDebugMode'), def('keyboard.devpanel.reloadPage')];
+    const values = { 'keyboard.toggleDebugMode': 'shift+d', 'keyboard.devpanel.reloadPage': 'shift+d' };
+    expect([...buildKeymapConflicts(defs, reader(values)).keys()].sort()).toEqual([
+      'keyboard.devpanel.reloadPage',
+      'keyboard.toggleDebugMode',
+    ]);
+  });
+
+  it('defaults to a chord no browser and no system reserves', () => {
+    const chord = String(def('keyboard.devpanel.reloadPage').default);
+    expect(chord).toBe('shift+r');
+    expect(reservedKindFor(chord, 'extension', true)).toBeNull();
+    expect(reservedKindFor(chord, 'extension', false)).toBeNull();
   });
 });
 

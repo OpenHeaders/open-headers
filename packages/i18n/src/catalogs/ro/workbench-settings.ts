@@ -242,6 +242,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Workbench · Focalizare',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Workbench · Editor',
   'workbench.settings.category.keyboard.sub.filter-box': 'Câmp de filtrare',
+  'workbench.settings.category.keyboard.sub.devpanel': 'Panoul DevTools',
   'workbench.settings.category.keyboard.sub.popup-general': 'Fereastra popup și panoul lateral',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Fereastra popup și panoul lateral · Navigare',
   'workbench.settings.category.diffViewer.label': 'Vizualizator Diff',

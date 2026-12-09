@@ -121,4 +121,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': '정규식 사용',
   'workbench.settings.def.keyboard.filter.regex.description':
     '필터 입력에 포커스가 있는 동안 이 일치 토글을 전환합니다.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': '페이지 새로 고침',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'DevTools 패널이 검사 중인 페이지를 새로 고칩니다. 입력란에 입력하는 동안에는 무시됩니다.',
 } as const satisfies Catalog;

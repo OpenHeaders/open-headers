@@ -76,6 +76,7 @@ import { MatchedRulesPanel } from './components/MatchedRulesPanel';
 import PanelOnboardingTour from './components/PanelOnboardingTour';
 import PanelStatusBar from './components/PanelStatusBar';
 import { PanelToolbar } from './components/PanelToolbar';
+import { useReloadPageShortcut } from './components/reload-page-shortcut';
 import { RuleExecutions } from './components/RuleExecutions';
 import { RulePopoverProvider } from './components/RulePopoverHost';
 import { PanelOffersProviders } from './offers/PanelOffersProviders';
@@ -363,6 +364,10 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
   );
 }
 
+function reloadInspectedPage(): void {
+  hostNavigation.reloadInspectedTab();
+}
+
 function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelViewState> }) {
   const t = useT();
   // The Inspect window: its title names the tab it is on, and its Network
@@ -370,6 +375,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   const heldWindow = useHeldWindow();
   useHeldWindowTitle(heldWindow?.view ?? null);
   const waitingForTab = heldWindow !== null && heldWindow.view.tab === null;
+  const reloadPage = waitingForTab ? null : reloadInspectedPage;
+  const reloadPageShortcut = useReloadPageShortcut(reloadPage);
   // Three port-bound clients (lifecycle / page / fire) plus
   // `usePanelUiState`, which owns the panel-local toggles
   // (preserveLog / recording) and the `clear()` action that fans out
@@ -1173,7 +1180,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               showFilter={showFilter}
               recording={ui.recording}
               onStartRecording={() => ui.setRecording(true)}
-              onReloadPage={() => hostNavigation.reloadInspectedTab()}
+              onReloadPage={reloadInspectedPage}
+              reloadPageShortcut={reloadPageShortcut}
               visibleColumns={visibleColumns}
               onVisibleColumnsChange={setVisibleColumns}
               onCopyAsHar={handleCopyAsHar}
@@ -1361,6 +1369,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         <HeldWindowStrip />
 
         <PanelToolbar
+          onReloadPage={reloadPage}
+          reloadPageShortcut={reloadPageShortcut}
           recording={ui.recording}
           onToggleRecording={() => ui.setRecording(!ui.recording)}
           onClear={clear}

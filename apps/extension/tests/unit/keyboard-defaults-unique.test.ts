@@ -10,12 +10,14 @@
  * shipping.
  *
  * Surface model: `workbench-*` and `popup-*` subcategories are separate
- * dispatch scopes; `global` participates in both. A filter box's chords
+ * dispatch scopes, as is the DevTools panel's (`devpanel`); `global`
+ * participates in all three. A filter box's chords
  * (`filter-box`) are a scope of their own — the focused box takes the
  * press.
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-devpanel';
 import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import { allDefs } from '@openheaders/ui/workbench/settings/registry';
@@ -75,6 +77,12 @@ describe('keyboard default chords', () => {
 
   it('has no default-chord collisions on the popup / side panel surface', () => {
     const surface = defs.filter((d) => d.subcategory.startsWith('popup') || d.subcategory === 'global');
+    expect(collisions(surface)).toEqual([]);
+  });
+
+  it('has no default-chord collisions on the DevTools panel surface', () => {
+    const surface = defs.filter((d) => d.subcategory === 'devpanel' || d.subcategory === 'global');
+    expect(surface.map((d) => d.key)).toContain('keyboard.devpanel.reloadPage');
     expect(collisions(surface)).toEqual([]);
   });
 

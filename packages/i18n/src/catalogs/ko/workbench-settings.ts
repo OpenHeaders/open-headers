@@ -215,6 +215,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-focus': '워크벤치 · 포커스',
   'workbench.settings.category.keyboard.sub.workbench-editor': '워크벤치 · 편집기',
   'workbench.settings.category.keyboard.sub.filter-box': '필터 입력',
+  'workbench.settings.category.keyboard.sub.devpanel': 'DevTools 패널',
   'workbench.settings.category.keyboard.sub.popup-general': '팝업 및 사이드 패널',
   'workbench.settings.category.keyboard.sub.popup-navigation': '팝업 및 사이드 패널 · 탐색',
   'workbench.settings.category.diffViewer.label': '차이 뷰어',

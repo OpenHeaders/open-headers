@@ -136,4 +136,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Usar expresión regular',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Recargar la página',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Recarga la página que inspecciona el panel de DevTools. Se ignora mientras se escribe en un campo.',
 } as const satisfies Catalog;

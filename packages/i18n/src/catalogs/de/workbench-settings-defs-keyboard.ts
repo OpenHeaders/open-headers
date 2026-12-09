@@ -135,4 +135,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Regulären Ausdruck verwenden',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Seite neu laden',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Lädt die Seite neu, die das DevTools-Panel untersucht. Wird beim Tippen in einem Feld ignoriert.',
 } as const satisfies Catalog;

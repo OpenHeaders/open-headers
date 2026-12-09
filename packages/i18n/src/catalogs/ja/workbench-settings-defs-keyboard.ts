@@ -130,4 +130,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': '正規表現を使用',
   'workbench.settings.def.keyboard.filter.regex.description':
     'フィルター入力にフォーカスがある間、この一致トグルを切り替えます。',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'ページを再読み込み',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'DevTools パネルが検査しているページを再読み込みします。入力欄での入力中は無視されます。',
 } as const satisfies Catalog;

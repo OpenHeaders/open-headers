@@ -226,6 +226,7 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Espace de travail · Focus',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Espace de travail · Éditeur',
   'workbench.settings.category.keyboard.sub.filter-box': 'Champ de filtre',
+  'workbench.settings.category.keyboard.sub.devpanel': 'Panneau DevTools',
   'workbench.settings.category.keyboard.sub.popup-general': 'Popup et panneau latéral',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Popup et panneau latéral · Navigation',
   'workbench.settings.category.diffViewer.label': 'Visionneuse de diff',

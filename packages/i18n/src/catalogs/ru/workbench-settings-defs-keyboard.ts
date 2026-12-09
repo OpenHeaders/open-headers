@@ -133,4 +133,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Регулярное выражение',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Перезагрузить страницу',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Перезагружает страницу, которую проверяет панель DevTools. Не срабатывает во время ввода в поле.',
 } as const satisfies Catalog;

@@ -2,11 +2,12 @@
  * keymap-conflicts — pure duplicate-assignment engine for the Keymap
  * pane.
  *
- * Workbench and popup are separate conflict scopes: they never coexist
- * on screen, so `keyboard.save` and `keyboard.popup.editRow` may share
- * a chord without colliding. Cross-surface bindings (subcategory
+ * Workbench, popup and DevTools panel are separate conflict scopes:
+ * they never coexist on screen, so `keyboard.save`,
+ * `keyboard.popup.editRow` and a panel chord (`keyboard.devpanel.*`) may
+ * share a chord without colliding. Cross-surface bindings (subcategory
  * `global`, e.g. the Debug mode toggle) dispatch on every surface and
- * therefore count in BOTH scopes. A filter box's chords
+ * therefore count in ALL of them. A filter box's chords
  * (`keyboard.filter.*`) are a scope of their own: the focused box takes
  * the press, so they collide with each other alone. An empty chord is
  * unbound and never conflicts.
@@ -17,18 +18,19 @@
 
 import type { SettingDef, SettingKey } from '../../types';
 
-export type KeymapScope = 'workbench' | 'popup' | 'filter';
+export type KeymapScope = 'workbench' | 'popup' | 'devpanel' | 'filter';
 
-const SCOPES: readonly KeymapScope[] = ['workbench', 'popup', 'filter'];
+const SCOPES: readonly KeymapScope[] = ['workbench', 'popup', 'devpanel', 'filter'];
 
 /** The scopes a cross-surface (`global`) binding dispatches in — every
  *  surface's own; a focused filter box takes its chords before them. */
-const SURFACE_SCOPES: readonly KeymapScope[] = ['workbench', 'popup'];
+const SURFACE_SCOPES: readonly KeymapScope[] = ['workbench', 'popup', 'devpanel'];
 
 /** The conflict scope(s) a binding dispatches in. */
 export function scopesOf(def: SettingDef): readonly KeymapScope[] {
   if (def.subcategory === 'global') return SURFACE_SCOPES;
   if (def.key.startsWith('keyboard.filter.')) return ['filter'];
+  if (def.key.startsWith('keyboard.devpanel.')) return ['devpanel'];
   return def.key.startsWith('keyboard.popup.') ? ['popup'] : ['workbench'];
 }
 
@@ -64,6 +66,7 @@ export function buildKeymapConflicts(
   const byScope: Record<KeymapScope, Map<string, SettingDef[]>> = {
     workbench: new Map(),
     popup: new Map(),
+    devpanel: new Map(),
     filter: new Map(),
   };
   for (const def of defs) {

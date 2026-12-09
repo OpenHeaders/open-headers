@@ -111,4 +111,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.filter.regex.label': 'Use Regular Expression',
   'workbench.settings.def.keyboard.filter.regex.description':
     'Switches this match toggle on or off while a filter box has focus.',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.label': 'Reload Page',
+  'workbench.settings.def.keyboard.devpanel.reloadPage.description':
+    'Reloads the page the DevTools panel inspects. Ignored while typing in a field.',
 } as const satisfies Catalog;

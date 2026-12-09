@@ -49,6 +49,9 @@
  *      shows the line it left, and Enter runs it in that tab.
  *  12. "Reload page", offered by the empty list, loads the window's tab
  *      again: the tab's page is a new document and the list fills.
+ *  13. The toolbar's first button reloads the tab too, and so does its
+ *      chord (Shift with R) from anywhere but a field; the button's hint
+ *      and the empty list both draw the chord.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -121,6 +124,11 @@ function hold(): Promise<Hold | null> {
 
 function rowsOf(marker: string): Locator {
   return windowPage.locator('.dt-row').filter({ hasText: `oh-case=${marker}` });
+}
+
+/** The empty Network list's offer to reload: the one empty message that holds the button. */
+function reloadOffer(): Locator {
+  return windowPage.locator('.dt-empty-hero').filter({ has: windowPage.getByRole('button', { name: 'Reload page' }) });
 }
 
 /** The window's page is the document it was, on the tab asked for. */
@@ -315,7 +323,9 @@ test('with following on, the window moves with the tab in front and outlives its
   await expect(windowPage.getByTestId('held-window-no-tab')).toHaveText('No tab to inspect');
   await expect(windowPage.getByTestId('held-window-stays')).toHaveCount(0);
   await expect(windowPage.getByTestId('held-window-waiting')).toContainText('Waiting for a tab');
-  await expect(windowPage.getByRole('button', { name: 'Reload page' })).toHaveCount(0);
+  // No page to reload: the list offers no button, and the toolbar's one is off.
+  await expect(reloadOffer()).toHaveCount(0);
+  await expect(windowPage.locator('.dt-toolbar-left').getByRole('button', { name: 'Reload page' })).toBeDisabled();
   await expect(windowPage).toHaveTitle('No tab to inspect — Open Headers');
 
   // A web page comes in front again: the window takes it.
@@ -606,14 +616,62 @@ test('Reload page, on the empty list, loads the window’s tab again', async () 
   expect(await workbench.tabIdForUrl(`${origin}/typed`)).toBe(held?.tabId);
   const loaded = await heldPage.evaluate(() => performance.timeOrigin);
 
-  const reload = windowPage.getByRole('button', { name: 'Reload page' });
-  await windowPage.getByTitle('Clear network log', { exact: true }).click();
+  const hero = reloadOffer();
+  await windowPage.getByRole('button', { name: 'Clear network log', exact: true }).click();
   await expect(windowPage.locator('.dt-row')).toHaveCount(0);
-  await reload.click();
+  await hero.getByRole('button', { name: 'Reload page' }).click();
 
   await expect(async () => {
     expect(await heldPage.evaluate(() => performance.timeOrigin)).not.toBe(loaded);
   }).toPass({ timeout: 10_000 });
   await expect(windowPage.locator('.dt-row').first()).toBeVisible({ timeout: 10_000 });
-  await expect(reload).toHaveCount(0);
+  await expect(hero).toHaveCount(0);
+});
+
+test('the toolbar’s Reload page and its chord load the tab again, and both say the chord', async () => {
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage) throw new Error('the tab the window is on has no page');
+  const loadedAt = (): Promise<number> => heldPage.evaluate(() => performance.timeOrigin);
+  const expectLoadedAgain = async (before: number): Promise<void> => {
+    await expect(async () => {
+      expect(await loadedAt()).not.toBe(before);
+    }).toPass({ timeout: 10_000 });
+    await heldPage.waitForLoadState('load');
+  };
+
+  // The button stands first in the toolbar, before the record button; its hint is the app's, with the chord's caps.
+  const toolbarButtons = windowPage.locator('.dt-toolbar-left > button');
+  const reload = toolbarButtons.first();
+  await expect(reload).toHaveAccessibleName('Reload page');
+  await expect(toolbarButtons.nth(1)).toHaveAccessibleName('Stop recording');
+  await expect(reload).not.toHaveAttribute('title');
+  await reload.hover();
+  const hint = windowPage.getByRole('tooltip').filter({ hasText: 'Reload page' });
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveText(/^⇧\+RReload page$|^Shift\+RReload page$/);
+
+  let before = await loadedAt();
+  await reload.click();
+  await expectLoadedAgain(before);
+
+  // The chord does the same from anywhere in the window but a field, where it is a typed letter.
+  before = await loadedAt();
+  await windowPage.keyboard.press('Shift+R');
+  await expectLoadedAgain(before);
+
+  const prompt = windowPage.locator('.dt-console-prompt-input');
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await prompt.focus();
+  before = await loadedAt();
+  await windowPage.keyboard.press('Shift+R');
+  await expect(prompt).toHaveValue(/R/);
+  await windowPage.waitForTimeout(500);
+  expect(await loadedAt()).toBe(before);
+  await prompt.fill('location.pathname');
+
+  // The empty list says the chord under its own button.
+  await windowPage.getByRole('button', { name: 'Clear network log', exact: true }).click();
+  const hero = reloadOffer();
+  await expect(hero).toBeVisible();
+  await expect(hero).toContainText(/⇧\+R$|Shift\+R$/);
 });
