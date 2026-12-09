@@ -397,7 +397,9 @@ describe('the other OpenAPI cards', () => {
     expect(components.sections.map((section) => section.heading)).toEqual([
       { kind: 'group', outlineKey: 'components:schemas', text: 'schemas' },
       { kind: 'group', outlineKey: 'components:securitySchemes', text: 'securitySchemes' },
+      { kind: 'group', outlineKey: 'components:parameters', text: 'parameters' },
     ]);
+    expect(linksOf(components.sections[2])).toEqual([{ label: 'Trace', outlineKey: 'component:parameters:Trace' }]);
     expect(linksOf(notesCard('tags').sections[0])).toEqual([{ label: 'notes', outlineKey: 'tag:notes' }]);
   });
 

@@ -168,6 +168,7 @@ const SYMBOL_KINDS: Record<SpecSymbol['kind'], keyof typeof monaco.languages.Sym
   server: 'Constant',
   tag: 'Property',
   path: 'Namespace',
+  webhook: 'Event',
   operation: 'Method',
   schema: 'Struct',
   securityScheme: 'Key',

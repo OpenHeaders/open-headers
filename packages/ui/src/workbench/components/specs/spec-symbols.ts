@@ -4,13 +4,19 @@
  *
  * A group is the sidebar's row, not a name to jump to: its parts are
  * listed in its place. An OpenAPI operation is named by its method and
- * path and stands beside its path, not under it — the list writes a
- * part's holder next to its name, and the path would read twice. Every
- * other part goes by its own name, under the part that holds it. A part
- * the text gives no place for is left out, what it holds kept.
+ * its path, or its webhook's name, and stands beside that part, not
+ * under it — the list writes a part's holder next to its name, and the
+ * path would read twice. Every other part goes by its own name, under
+ * the part that holds it. A part the text gives no place for is left
+ * out, what it holds kept.
  */
 
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
+
+/** Whether a part holds operations that are named by their method and its own name. */
+function holdsOperations(node: SpecOutlineNode): boolean {
+  return node.kind === 'path' || node.kind === 'webhook';
+}
 
 export interface SpecSymbol {
   name: string;
@@ -26,13 +32,14 @@ export interface SpecSymbol {
 function symbolsOf(node: SpecOutlineNode, parent: SpecOutlineNode | null): SpecSymbol[] {
   const held = node.children.flatMap((child) => symbolsOf(child, node));
   if (node.kind === 'group' || node.offset === null) return held;
-  const byMethod = node.kind === 'operation' && node.method !== undefined && parent?.kind === 'path';
+  const holder = parent !== null && holdsOperations(parent) ? parent : null;
+  const byMethod = node.kind === 'operation' && node.method !== undefined && holder !== null;
   const isOperation = (symbol: SpecSymbol): boolean => symbol.kind === 'operation';
-  const children = node.kind === 'path' ? held.filter((symbol) => !isOperation(symbol)) : held;
-  const beside = node.kind === 'path' ? held.filter(isOperation) : [];
+  const children = holdsOperations(node) ? held.filter((symbol) => !isOperation(symbol)) : held;
+  const beside = holdsOperations(node) ? held.filter(isOperation) : [];
   return [
     {
-      name: byMethod ? `${node.method} ${parent.label}` : node.label,
+      name: byMethod ? `${node.method} ${holder.label}` : node.label,
       detail: byMethod ? (node.label === node.method ? '' : node.label) : (node.typeText ?? node.protocol ?? ''),
       kind: node.kind,
       offset: node.offset,

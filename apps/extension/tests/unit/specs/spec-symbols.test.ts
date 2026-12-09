@@ -92,6 +92,27 @@ describe('specOutlineSymbols', () => {
     expect(json.slice(symbols[2].offset).startsWith('"Note"')).toBe(true);
   });
 
+  it('names a webhook’s operation by its method and the webhook, beside it, and a reusable part by its name', () => {
+    const text = `openapi: 3.1.0
+info:
+  title: Notes API
+  version: 1.0.0
+webhooks:
+  noteChanged:
+    post:
+      summary: A note changed
+components:
+  responses:
+    NotFound:
+      description: No such note
+`;
+    expect(shape(symbolsOf(text, 'openapi-3.1'))).toEqual([
+      { name: 'noteChanged', detail: '', kind: 'webhook' },
+      { name: 'POST noteChanged', detail: 'A note changed', kind: 'operation' },
+      { name: 'NotFound', detail: '', kind: 'component' },
+    ]);
+  });
+
   it('lists a Protobuf text by service, call and message, a part with no end spanning none', () => {
     const proto = `syntax = "proto3";
 package notes.v1;

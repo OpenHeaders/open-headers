@@ -235,6 +235,93 @@ describe('a spec and its outline rows', () => {
     expect([textOf(operation.icon), operation.label]).toEqual(['GET', '/status']);
   });
 
+  it('an OpenAPI document’s webhooks and every other kind of reusable part it holds are groups of their own, each worded and with a glyph', () => {
+    const content = `openapi: 3.1.0
+info:
+  title: T
+  version: '1'
+paths:
+  /me:
+    $ref: '#/components/pathItems/me'
+webhooks:
+  noteChanged:
+    post:
+      responses: {}
+components:
+  responses:
+    NotFound:
+      description: No such note
+  parameters:
+    limit:
+      name: limit
+      in: query
+  examples:
+    note:
+      value: {}
+  requestBodies:
+    NoteInput:
+      content: {}
+  headers:
+    ETag:
+      schema:
+        type: string
+  links:
+    readNote:
+      operationId: readNote
+  callbacks:
+    done: {}
+  pathItems:
+    me:
+      get:
+        summary: Read the signed-in person
+`;
+    const { nodes } = nodesOf([makeSpec({ files: [{ ...ROOT, content }] })], {
+      expanded: [
+        SPEC_ID,
+        rowId('paths'),
+        rowId('path:/me'),
+        rowId('webhooks'),
+        rowId('webhook:noteChanged'),
+        rowId('components'),
+        rowId('components:responses'),
+      ],
+    });
+    expect(nodes.slice(1).map((node) => [textOf(node.icon), node.label, node.depth])).toEqual([
+      ['', 'Servers', 1],
+      ['', 'Tags', 1],
+      ['', 'Paths', 1],
+      ['', '/me', 2],
+      // A path written as a reference lists what its path item writes.
+      ['GET', 'Read the signed-in person', 3],
+      ['', 'Webhooks', 1],
+      ['', 'noteChanged', 2],
+      // An operation with no summary reads as its method and its webhook.
+      ['POST', 'noteChanged', 3],
+      ['', 'Components', 1],
+      ['', 'Schemas', 2],
+      ['', 'Security Schemes', 2],
+      ['', 'Responses', 2],
+      ['', 'NotFound', 3],
+      ['', 'Parameters', 2],
+      ['', 'Examples', 2],
+      ['', 'Request Bodies', 2],
+      ['', 'Headers', 2],
+      ['', 'Links', 2],
+      ['', 'Callbacks', 2],
+      ['', 'Path Items', 2],
+      ['', 'Security', 1],
+      ['', 'Files', 1],
+    ]);
+    for (const node of nodes.filter((held) => held.depth > 0 && held.expandable)) {
+      const { container, unmount } = render(<span>{node.icon}</span>);
+      const isGroup = !['/me', 'noteChanged'].includes(String(node.label));
+      expect(container.querySelector('svg') !== null, String(node.label)).toBe(isGroup);
+      unmount();
+    }
+    // The path takes no operation of its own: one would stand beside its reference.
+    expect(byId(nodes, rowId('path:/me')).canAddChild).toBe(false);
+  });
+
   it('a row’s click opens the spec’s tab with a command that names the part, and toggles a row that holds parts', () => {
     const { nodes, calls } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('paths'), rowId('path:/notes')] });
 

@@ -26,8 +26,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguageId } from '../../languages/registry';
 import { buildAsyncApiOutline } from './asyncapi-outline';
 import { buildGraphqlOutline } from './graphql-outline';
+import { buildOpenApiOutline } from './openapi-outline';
 import { buildProtoOutline } from './proto-outline';
-import { buildSpecOutline, type SpecOutlineNode, specOutlineGroups } from './spec-outline';
+import type { SpecOutlineNode } from './spec-outline';
 import {
   SPEC_TEXT_SYNTAX_LABELS,
   type SpecTextSyntax,
@@ -57,8 +58,7 @@ export function buildSpecOutlineGroups(content: string, format: SpecFormat): Spe
   if (format === 'graphql') return buildGraphqlOutline(content);
   if (format === 'asyncapi') return buildAsyncApiOutline(content);
   if (format === 'protobuf') return buildProtoOutline(content);
-  const outline = buildSpecOutline(content);
-  return outline === null ? null : specOutlineGroups(outline);
+  return buildOpenApiOutline(content);
 }
 
 export interface SpecAnalysis {
