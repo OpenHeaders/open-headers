@@ -138,6 +138,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'Nemodificat — corp servit din cache-ul browserului',
   'panel.inspector.bodyState.notApplicable.informational': 'Fără conținut (răspuns informațional)',
   'panel.inspector.bodyState.notApplicable.websocket': 'Conexiune WebSocket stabilită — vedeți fila Messages',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events — vedeți fila EventStream',
+  'panel.inspector.bodyState.openMessages': 'Deschideți Messages',
+  'panel.inspector.bodyState.openEventStream': 'Deschideți EventStream',
   'panel.inspector.bodyState.unavailable.opaque': 'Corpul răspunsului nu este disponibil — răspuns cross-origin opac',
   'panel.inspector.bodyState.unavailable.cache':
     'Corp indisponibil — răspunsul a fost servit din cache înainte de deschiderea DevTools',
@@ -154,6 +157,11 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'Această cerere a fost făcută înainte de ultima activare a modului Depanare, așa că nu i s-a păstrat conținutul.',
   'panel.inspector.bodyState.unavailable.released': 'Modul Depanare nu mai păstrează acest conținut.',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'O cerere mai nouă către această adresă este listată cu conținutul ei.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain':
+    'Pagina s-a încărcat din nou între timp, fără să facă această cerere.',
+  'panel.inspector.bodyState.openNewerRequest': 'Deschideți cererea mai nouă',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Conținutul este prea mare pentru a fi afișat aici.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Corp necapturat. Gazda nu a returnat niciun conținut — răspunsul a fost transmis în flux fără memorare sau servit din cache.',

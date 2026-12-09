@@ -1,14 +1,8 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useBodyCaptureControl } from '../../data/body-capture-control';
-import {
-  type BodyState,
-  isUnkeptBody,
-  notApplicableMessage,
-  unavailableMessage,
-  unavailableTitle,
-} from '../../data/response-body-state';
+import { type BodyState, unavailableTitle } from '../../data/response-body-state';
 import { JsonTree } from '../JsonTree';
+import { type BodyNoticeLinks, useBodyNotice } from './body-notice';
 import Skeleton from './Skeleton';
 
 // Lazy-loaded — keeps Monaco out of the panel's initial chunk graph.
@@ -129,6 +123,8 @@ interface PreviewPaneProps {
   /** Bottom-bar action (the Override Response CTA); omitted on a read-only
    *  original pane of a split. */
   readonly action?: React.ReactNode;
+  /** Where a notice can lead; omitted on the read-only original pane of a split. */
+  readonly noticeLinks?: BodyNoticeLinks;
 }
 
 /**
@@ -137,9 +133,9 @@ interface PreviewPaneProps {
  * renderer behind the Preview tab and each half of the split Served | Original
  * view; the row-level classification (which body) is the caller's.
  */
-export default function PreviewPane({ state, mime, size, action }: PreviewPaneProps) {
+export default function PreviewPane({ state, mime, size, action, noticeLinks }: PreviewPaneProps) {
   const t = useT();
-  const captureOffer = useBodyCaptureControl();
+  const notice = useBodyNotice(state, noticeLinks);
   const textContent = useMemo(() => {
     if (state.kind === 'text') return state.content;
     if (state.kind === 'binary') {
@@ -182,7 +178,8 @@ export default function PreviewPane({ state, mime, size, action }: PreviewPanePr
     return shell(
       <PreviewNotice
         title={t('panel.inspector.bodyState.noPreviewTitle')}
-        detail={notApplicableMessage(t, state.reason)}
+        detail={notice?.detail ?? ''}
+        action={notice?.action}
       />,
     );
   }
@@ -195,12 +192,11 @@ export default function PreviewPane({ state, mime, size, action }: PreviewPanePr
     );
   }
   if (state.kind === 'unavailable') {
-    const feedClosed = state.reason === 'feed-closed';
     return shell(
       <PreviewNotice
         title={unavailableTitle(t, state.reason)}
-        detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
-        action={isUnkeptBody(state.reason) ? captureOffer?.control : undefined}
+        detail={notice?.detail ?? ''}
+        action={notice?.action}
       />,
     );
   }

@@ -32,7 +32,7 @@ import {
 import { base64ToBytes } from '../data/base64';
 import { isTextMime } from '../data/mime';
 import { hasObservedResponseData, isPreservedUnknown, supersessionAnchorFromPages } from '../data/request-state';
-import { classifyBodyState } from '../data/response-body-state';
+import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
 import {
@@ -48,6 +48,7 @@ import type { RepeatStats } from '../data/timing/timing-repeats';
 import type { RulesByUid } from '../data/rule-create/use-rules-lookup';
 import { usePanelOffers } from '../offers/PanelOffersContext';
 import CookiesView from './detail/CookiesView';
+import type { BodyNoticeLinks } from './detail/body-notice';
 import EventStreamView, { isEventStream } from './detail/EventStreamView';
 import { HeadersView } from './detail/HeadersView';
 import InitiatorView from './detail/InitiatorView';
@@ -70,6 +71,9 @@ interface InspectorDetailContentProps {
   pageOrigin: string | null;
   onOpenRequest?: (requestId: string) => void;
   getRowByUrl: (url: string) => InspectorRowWithFires | null;
+  /** A later request to the same address whose content is not lost — the one
+   *  to read in place of a request whose content nothing kept. */
+  getNewerRequest?: (lifecycle: RequestLifecycle, bodyOnDemand: boolean) => InspectorRowWithFires | null;
   cacheBypassEnabled: boolean;
   liveRulesMode: boolean;
   activeSection: DetailSection;
@@ -205,6 +209,7 @@ export function InspectorDetailContent({
   pageOrigin,
   onOpenRequest,
   getRowByUrl,
+  getNewerRequest,
   cacheBypassEnabled,
   liveRulesMode,
   activeSection,
@@ -475,6 +480,20 @@ export function InspectorDetailContent({
     requestResponseBody(lc.requestId, lc.redirectHopCount);
   }, [bodyOnDemand, closedWithoutBody, section, lc, requestResponseBody]);
 
+  // Where the notice of a body that is not shown can lead: the tab that
+  // lists a stream's frames or events, and — for a request whose content
+  // nothing kept — a later one to the same address that can be read.
+  const streamSection: DetailSection | null = showMessages ? 'messages' : showEventStream ? 'eventstream' : null;
+  const bodyState = section === 'response' || section === 'preview' ? classifyBodyState(lc, bodyOnDemand) : null;
+  const unkept = bodyState?.kind === 'unavailable' && isUnkeptBody(bodyState.reason);
+  const newerRequestId = unkept ? getNewerRequest?.(lc, bodyOnDemand)?.lifecycle.requestId : undefined;
+  const noticeLinks: BodyNoticeLinks = {
+    onOpenStreamTab: streamSection ? () => onSectionChange(streamSection) : undefined,
+    onOpenNewerRequest:
+      newerRequestId !== undefined && onOpenRequest ? () => onOpenRequest(newerRequestId) : undefined,
+    loadedAgain: unkept && pages.some((page) => page.startedAtMs > lc.startedAtMs),
+  };
+
   return (
     <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div className="dt-detail-sections" role="tablist">
@@ -593,6 +612,7 @@ export function InspectorDetailContent({
         <PreviewView
           row={row}
           bodyOnDemand={bodyOnDemand}
+          noticeLinks={noticeLinks}
           buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
         />
@@ -602,6 +622,7 @@ export function InspectorDetailContent({
         <ResponseBodyView
           row={row}
           bodyOnDemand={bodyOnDemand}
+          noticeLinks={noticeLinks}
           searchHighlight={searchSection === 'Response' ? searchHighlight : undefined}
           searchLineNumber={searchSection === 'Response' ? searchLineNumber : undefined}
           searchMatchIndex={searchSection === 'Response' ? searchMatchIndex : undefined}

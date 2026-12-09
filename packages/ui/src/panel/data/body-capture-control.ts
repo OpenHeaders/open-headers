@@ -19,6 +19,9 @@ export interface BodyCaptureOffer {
   readonly control: ReactNode;
   /** Said in place of the "no feed was open" notice's own sentence. */
   readonly detail?: string;
+  /** The control reloads the page — beside the point once the page has
+   *  loaded again without making the request. */
+  readonly reload?: true;
 }
 
 export const BodyCaptureControlContext = createContext<BodyCaptureOffer | null>(null);

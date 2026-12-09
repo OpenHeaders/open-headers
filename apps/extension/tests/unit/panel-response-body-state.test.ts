@@ -328,6 +328,49 @@ describe('classifyBodyState — a request that ran with its tab’s DevTools clo
   });
 });
 
+describe('classifyBodyState — an event stream', () => {
+  const streamOf = (mimeType: string): InspectorHarEntry =>
+    makeHar({ response: { status: 200, statusText: 'OK', headers: [], content: { size: 0, mimeType } } });
+  const pointsToItsTab = { kind: 'not-applicable', reason: 'event-stream' };
+
+  it('points to its EventStream tab while it runs', () => {
+    const lc = makeLifecycle({
+      har: streamOf('text/event-stream'),
+      body: null,
+      phase: 'headers-received',
+      resourceType: 'eventsource',
+    });
+    expect(classifyBodyState(lc, true)).toEqual(pointsToItsTab);
+  });
+
+  it('points there too with what had arrived attached as text, and with a charset on its type', () => {
+    const lc = makeLifecycle({ har: streamOf('text/event-stream; charset=utf-8'), body: makeBody('data: tick\n\n') });
+    expect(classifyBodyState(lc)).toEqual(pointsToItsTab);
+  });
+
+  it('does so whoever kept it, or nobody', () => {
+    const unwatched: InspectorHarBody = { ...makeBody(''), omitted: 'unwatched' };
+    expect(classifyBodyState(makeLifecycle({ har: streamOf('text/event-stream'), body: unwatched }), true)).toEqual(
+      pointsToItsTab,
+    );
+  });
+
+  it('a stream that failed stays no-response', () => {
+    const lc = makeLifecycle({
+      har: streamOf('text/event-stream'),
+      body: null,
+      phase: 'failed',
+      error: { code: 'net::ERR_ABORTED', reason: 'aborted' },
+    });
+    expect(classifyBodyState(lc)).toEqual({ kind: 'no-response' });
+  });
+
+  it('an EventSource answered with another type shows that body', () => {
+    const lc = makeLifecycle({ resourceType: 'eventsource', body: makeBody('{"error":"nope"}') });
+    expect(classifyBodyState(lc)).toEqual({ kind: 'text', content: '{"error":"nope"}' });
+  });
+});
+
 describe('classifyBodyState — a request no debugger holds', () => {
   const unwatched: InspectorHarBody = { ...makeBody(''), omitted: 'unwatched' };
   const plainBuilt = makeHar({ _ohEntrySource: 'webrequest-partial' });

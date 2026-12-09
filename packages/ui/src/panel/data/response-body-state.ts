@@ -17,7 +17,13 @@
 import type { InspectorResponseSnapshot, RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { currentHarEntry, currentResponseBody, servedResponseBody } from './inspector-row-projection';
+import {
+  currentHarEntry,
+  currentResponseBody,
+  lifecycleMimeType,
+  servedResponseBody,
+} from './inspector-row-projection';
+import { isEventStream } from './mime';
 import { classifyRequestState, isRequestFailed } from './request-state';
 
 export type BodyState =
@@ -45,7 +51,8 @@ export type NotApplicableReason =
   | 'status-205'
   | 'status-304'
   | 'informational'
-  | 'websocket';
+  | 'websocket'
+  | 'event-stream';
 
 export type UnavailableReason =
   | 'opaque'
@@ -69,6 +76,7 @@ const NOT_APPLICABLE_KEY: Record<NotApplicableReason, MessageKey> = {
   'status-304': 'panel.inspector.bodyState.notApplicable.status304',
   informational: 'panel.inspector.bodyState.notApplicable.informational',
   websocket: 'panel.inspector.bodyState.notApplicable.websocket',
+  'event-stream': 'panel.inspector.bodyState.notApplicable.eventStream',
 };
 
 const UNAVAILABLE_KEY: Record<UnavailableReason, MessageKey> = {
@@ -198,6 +206,13 @@ export function classifyBodyState(lifecycle: RequestLifecycle, bodyOnDemand?: bo
   const reqState = classifyRequestState(lifecycle);
   if (reqState.kind === 'blocked' || reqState.kind === 'failed' || isRequestFailed(lifecycle)) {
     return { kind: 'no-response' };
+  }
+
+  // ── Event stream ─────────────────────────────────────────
+  // Its body is the stream itself, read event by event in the EventStream
+  // tab; as one text it is only what had arrived when it was asked for.
+  if (isEventStream(lifecycleMimeType(lifecycle))) {
+    return { kind: 'not-applicable', reason: 'event-stream' };
   }
 
   // ── Rule-served body ─────────────────────────────────────

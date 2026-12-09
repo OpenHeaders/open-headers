@@ -1,15 +1,9 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useState } from 'react';
 import { base64ToBytes } from '../../data/base64';
-import { useBodyCaptureControl } from '../../data/body-capture-control';
 import { isTextMime } from '../../data/mime';
-import {
-  type BodyState,
-  isUnkeptBody,
-  notApplicableMessage,
-  unavailableMessage,
-  unavailableTitle,
-} from '../../data/response-body-state';
+import { type BodyState, unavailableTitle } from '../../data/response-body-state';
+import { type BodyNoticeLinks, useBodyNotice } from './body-notice';
 import HexViewer from './HexViewer';
 import ResponseViewerToolbar, { type ViewMode } from './ResponseViewerToolbar';
 import Skeleton from './Skeleton';
@@ -29,6 +23,8 @@ interface BodyStateViewProps {
   readonly toolbarTrailing?: React.ReactNode;
   /** Byte count to show when a binary body cannot be decoded. */
   readonly fallbackByteCount?: number;
+  /** Where a notice can lead; omitted on the read-only original pane of a split. */
+  readonly noticeLinks?: BodyNoticeLinks;
 }
 
 /** Center a short explanatory message for a deliberately-absent body, with
@@ -57,9 +53,10 @@ export default function BodyStateView({
   toolbarAction,
   toolbarTrailing,
   fallbackByteCount,
+  noticeLinks,
 }: BodyStateViewProps) {
   const t = useT();
-  const captureOffer = useBodyCaptureControl();
+  const notice = useBodyNotice(state, noticeLinks);
   const highlight = searchHighlight ?? '';
   const [viewMode, setViewMode] = useState<ViewMode>('hex');
 
@@ -101,7 +98,8 @@ export default function BodyStateView({
     return shell(
       <ResponseNotice
         title={t('panel.inspector.bodyState.noResponseBodyTitle')}
-        detail={notApplicableMessage(t, state.reason)}
+        detail={notice?.detail ?? ''}
+        action={notice?.action}
       />,
     );
   }
@@ -114,12 +112,11 @@ export default function BodyStateView({
     );
   }
   if (state.kind === 'unavailable') {
-    const feedClosed = state.reason === 'feed-closed';
     return shell(
       <ResponseNotice
         title={unavailableTitle(t, state.reason)}
-        detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
-        action={isUnkeptBody(state.reason) ? captureOffer?.control : undefined}
+        detail={notice?.detail ?? ''}
+        action={notice?.action}
       />,
     );
   }

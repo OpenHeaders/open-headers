@@ -121,6 +121,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'No modificado — cuerpo servido desde la caché del navegador',
   'panel.inspector.bodyState.notApplicable.informational': 'Sin contenido (respuesta informativa)',
   'panel.inspector.bodyState.notApplicable.websocket': 'Conexión WebSocket establecida — mira la pestaña Messages',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events — mira la pestaña EventStream',
+  'panel.inspector.bodyState.openMessages': 'Abrir Messages',
+  'panel.inspector.bodyState.openEventStream': 'Abrir EventStream',
   'panel.inspector.bodyState.unavailable.opaque': 'Cuerpo de respuesta no disponible — respuesta cross-origin opaca',
   'panel.inspector.bodyState.unavailable.cache':
     'Cuerpo no disponible — la respuesta se sirvió desde la caché antes de abrir las DevTools',
@@ -137,6 +140,11 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'Esta solicitud se hizo antes de la última activación del modo de depuración, por lo que no se conservó su contenido.',
   'panel.inspector.bodyState.unavailable.released': 'El modo de depuración ya no conserva este contenido.',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'Hay una solicitud más reciente a esta dirección con su contenido.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain':
+    'La página se ha vuelto a cargar desde entonces sin hacer esta solicitud.',
+  'panel.inspector.bodyState.openNewerRequest': 'Abrir la solicitud más reciente',
   'panel.inspector.bodyState.unavailable.tooLarge': 'El contenido es demasiado grande para mostrarlo aquí.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Cuerpo no capturado. El host no devolvió contenido — la respuesta se transmitió sin almacenarse en búfer ' +

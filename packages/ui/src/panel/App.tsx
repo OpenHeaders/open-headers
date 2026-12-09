@@ -1,6 +1,7 @@
 import 'allotment/dist/style.css';
 import { GlobalOutlined } from '@ant-design/icons';
 import { hostNavigation } from '@openheaders/core/navigation';
+import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import { RULE_ENTITY_TYPE } from '@openheaders/core/sync';
 import { generateUid, isFetchRealizableNow, isRuleComplete } from '@openheaders/core/utils';
 import {
@@ -107,6 +108,7 @@ import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
 import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focus-store';
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
+import { newerRequestWithContent } from './data/newer-request';
 import {
   buildCacheEntryTab,
   buildCookieDraftTab,
@@ -458,6 +460,11 @@ function PanelContentReady({
   const getRowByUrl = useCallback(
     (url: string): InspectorRowWithFires | null => data.lookupByUrl.get(url) ?? null,
     [data.lookupByUrl],
+  );
+  const getNewerRequest = useCallback(
+    (lifecycle: RequestLifecycle, bodyOnDemand: boolean): InspectorRowWithFires | null =>
+      newerRequestWithContent(data.rows, lifecycle, bodyOnDemand),
+    [data.rows],
   );
 
   // Parity capture loop reads the rendered rows — the same merged, scoped
@@ -1038,6 +1045,7 @@ function PanelContentReady({
           pageOrigin={filterConfig.pageOrigin}
           onOpenRequest={handleCrossNav}
           getRowByUrl={getRowByUrl}
+          getNewerRequest={getNewerRequest}
           cacheBypassEnabled={cacheBypass.enabled}
           liveRulesMode={liveRulesMode}
           activeSection={tab.activeSection}
@@ -1069,6 +1077,7 @@ function PanelContentReady({
       filterConfig.pageOrigin,
       handleCrossNav,
       getRowByUrl,
+      getNewerRequest,
       cacheBypass.enabled,
       liveRulesMode,
       lifecycleClient.source,

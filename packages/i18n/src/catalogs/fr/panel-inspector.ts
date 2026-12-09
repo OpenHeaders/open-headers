@@ -118,6 +118,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'Non modifié — corps servi depuis le cache du navigateur',
   'panel.inspector.bodyState.notApplicable.informational': 'Aucun contenu (réponse informationnelle)',
   'panel.inspector.bodyState.notApplicable.websocket': "Connexion WebSocket établie — voir l'onglet Messages",
+  'panel.inspector.bodyState.notApplicable.eventStream': "Server-Sent Events — voir l'onglet EventStream",
+  'panel.inspector.bodyState.openMessages': 'Ouvrir Messages',
+  'panel.inspector.bodyState.openEventStream': 'Ouvrir EventStream',
   'panel.inspector.bodyState.unavailable.opaque': 'Corps de réponse indisponible — réponse cross-origin opaque',
   'panel.inspector.bodyState.unavailable.cache':
     "Corps indisponible — la réponse a été servie depuis le cache avant l'ouverture des DevTools",
@@ -134,6 +137,10 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     "Cette requête a été faite avant la dernière activation du mode débogage ; son contenu n'a donc pas été conservé.",
   'panel.inspector.bodyState.unavailable.released': 'Le mode débogage ne conserve plus ce contenu.',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'Une requête plus récente vers cette adresse figure dans la liste avec son contenu.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain': 'La page a été rechargée depuis, sans faire cette requête.',
+  'panel.inspector.bodyState.openNewerRequest': 'Ouvrir la requête plus récente',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Le contenu est trop volumineux pour être affiché ici.',
   'panel.inspector.bodyState.unavailable.unknown':
     "Corps non capturé. L'hôte n'a renvoyé aucun contenu — la réponse a été diffusée sans mise en tampon ou " +

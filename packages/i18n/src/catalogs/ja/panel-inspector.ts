@@ -140,6 +140,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.informational': 'コンテンツなし（情報レスポンス）',
   'panel.inspector.bodyState.notApplicable.websocket':
     'WebSocket 接続にアップグレードされました。Messages タブを参照してください',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events です。EventStream タブを参照してください',
+  'panel.inspector.bodyState.openMessages': 'Messages を開く',
+  'panel.inspector.bodyState.openEventStream': 'EventStream を開く',
   'panel.inspector.bodyState.unavailable.opaque':
     'レスポンスボディは利用できません。不透明なクロスオリジンレスポンスです',
   'panel.inspector.bodyState.unavailable.cache':
@@ -156,6 +159,11 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'このリクエストはデバッグモードを最後にオンにする前に行われたため、コンテンツは保持されていません。',
   'panel.inspector.bodyState.unavailable.released': 'デバッグモードはこのコンテンツをもう保持していません。',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'このアドレスへの新しいリクエストが、コンテンツとともに一覧にあります。',
+  'panel.inspector.bodyState.unavailable.notMadeAgain':
+    'その後ページは再読み込みされましたが、このリクエストは行われていません。',
+  'panel.inspector.bodyState.openNewerRequest': '新しいリクエストを開く',
   'panel.inspector.bodyState.unavailable.tooLarge': 'コンテンツが大きすぎるため、ここには表示できません。',
   'panel.inspector.bodyState.unavailable.unknown':
     'ボディはキャプチャされていません。ホストはコンテンツを返しませんでした。レスポンスはバッファリングなしでストリーミングされたか、キャッシュから提供されました。',

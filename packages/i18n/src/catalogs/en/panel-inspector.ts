@@ -129,6 +129,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'Not modified — body served from browser cache',
   'panel.inspector.bodyState.notApplicable.informational': 'No content (informational response)',
   'panel.inspector.bodyState.notApplicable.websocket': 'WebSocket connection upgraded — see the Messages tab',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-sent events — see the EventStream tab',
+  'panel.inspector.bodyState.openMessages': 'Open Messages',
+  'panel.inspector.bodyState.openEventStream': 'Open EventStream',
   'panel.inspector.bodyState.unavailable.opaque': 'Response body not available — opaque cross-origin response',
   'panel.inspector.bodyState.unavailable.cache':
     'Body not available — response was served from cache before DevTools opened',
@@ -142,6 +145,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'This request was made before Debug mode was last turned on, so its content was not kept.',
   'panel.inspector.bodyState.unavailable.released': 'Debug mode no longer keeps this content.',
+  'panel.inspector.bodyState.unavailable.newerListed': 'A newer request to this address is listed with its content.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain': 'The page has loaded again since, without making this request.',
+  'panel.inspector.bodyState.openNewerRequest': 'Open the newer request',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Content is too large to show here.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Body not captured. The host returned no content — the response was streamed without buffering or served from cache.',

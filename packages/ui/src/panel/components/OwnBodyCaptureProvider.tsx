@@ -54,13 +54,16 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
       };
     }
     if (keptNow) {
+      const detail = t(
+        ownWindow
+          ? 'panel.inspector.bodyState.unavailable.unwatched'
+          : 'panel.inspector.bodyState.unavailable.madeBeforeDevtools',
+      );
+      if (!onReloadPage) return { detail, control: null };
       return {
-        detail: t(
-          ownWindow
-            ? 'panel.inspector.bodyState.unavailable.unwatched'
-            : 'panel.inspector.bodyState.unavailable.madeBeforeDevtools',
-        ),
-        control: onReloadPage ? <ReloadPageOffer onReload={onReloadPage} shortcut={reloadPageShortcut} /> : null,
+        detail,
+        control: <ReloadPageOffer onReload={onReloadPage} shortcut={reloadPageShortcut} />,
+        reload: true,
       };
     }
     return { detail: t('panel.inspector.bodyState.unavailable.feedClosedWindow'), control: <OwnDebugModeSwitch /> };

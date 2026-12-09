@@ -57,8 +57,9 @@
  *      go.
  *  15. A request made with Debug mode off has no content and its notice
  *      offers the switch; once Debug mode is on the same request says it
- *      was made too early and offers "Reload page" with its chord, and a
- *      request made after the reload shows its content.
+ *      was made too early and offers "Reload page" with its chord. After
+ *      the reload the notice says the page did not make it again; once the
+ *      page does, the notice opens that newer request, with its content.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -762,9 +763,14 @@ test('a request made before Debug mode was on says so, and its notice reloads th
   }).toPass({ timeout: 10_000 });
   await heldPage.waitForLoadState('load');
 
-  // A request made now has its content.
-  await heldPage.evaluate(() => window.ohRequest('after-debug'));
-  await openRow('after-debug');
-  await openSection('Response');
+  // The page loaded again without making that request: the notice says so, and a reload is no longer offered.
+  await expect(notice).toContainText('The page has loaded again since, without making this request.');
+  await expect(notice.getByRole('button')).toHaveCount(0);
+
+  // The page makes it again: the notice leads to the newer request, which shows its content.
+  await heldPage.evaluate(() => window.ohRequest('before-debug'));
+  await expect(notice).toContainText('A newer request to this address is listed with its content.');
+  await notice.getByRole('button', { name: 'Open the newer request' }).click();
   await expect(windowPage.locator('.dt-response-view:visible')).toContainText('John Doe', { timeout: 10_000 });
+  await expect(notice).toHaveCount(0);
 });

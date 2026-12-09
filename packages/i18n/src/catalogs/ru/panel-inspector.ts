@@ -136,6 +136,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'Не изменено — тело отдано из кеша браузера',
   'panel.inspector.bodyState.notApplicable.informational': 'Нет содержимого (информационный ответ)',
   'panel.inspector.bodyState.notApplicable.websocket': 'Соединение WebSocket установлено — см. вкладку Messages',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events — см. вкладку EventStream',
+  'panel.inspector.bodyState.openMessages': 'Открыть Messages',
+  'panel.inspector.bodyState.openEventStream': 'Открыть EventStream',
   'panel.inspector.bodyState.unavailable.opaque': 'Тело ответа недоступно — непрозрачный ответ другого источника',
   'panel.inspector.bodyState.unavailable.cache': 'Тело недоступно — ответ был отдан из кеша до открытия DevTools',
   'panel.inspector.bodyState.unavailable.redirect': 'Содержимого нет, потому что этот запрос был перенаправлен',
@@ -149,6 +152,10 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'Этот запрос был сделан до последнего включения режима отладки, поэтому его содержимое не сохранено.',
   'panel.inspector.bodyState.unavailable.released': 'Режим отладки больше не хранит это содержимое.',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'В списке есть более новый запрос на этот адрес с его содержимым.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain': 'С тех пор страница загрузилась снова, не сделав этот запрос.',
+  'panel.inspector.bodyState.openNewerRequest': 'Открыть более новый запрос',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Содержимое слишком велико для отображения здесь.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Тело не захвачено. Хост не вернул содержимое — ответ передавался потоком без буферизации или был отдан из кеша.',

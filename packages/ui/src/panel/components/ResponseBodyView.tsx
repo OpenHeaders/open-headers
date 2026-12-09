@@ -8,6 +8,7 @@ import {
   lifecycleTransferredBytes,
 } from '../data/inspector-row-projection';
 import { classifyBodyState, classifyResponseSnapshot, snapshotMime } from '../data/response-body-state';
+import type { BodyNoticeLinks } from './detail/body-notice';
 import BodyStateView from './detail/BodyStateView';
 import { type DualMode, DualModeButtons, SwapSidesButton } from './detail/DualViewControls';
 import OverrideBodyButton from './detail/OverrideBodyButton';
@@ -24,6 +25,8 @@ interface ResponseBodyViewProps {
   row: InspectorRowWithFires;
   /** Whether anything can still be asked for a body the row does not hold. */
   bodyOnDemand: boolean;
+  /** Where the notice of a body that is not shown can lead. */
+  noticeLinks?: BodyNoticeLinks;
   searchHighlight?: string;
   searchLineNumber?: number;
   /** N-th occurrence of `searchHighlight` in this body (0-based). */
@@ -49,6 +52,7 @@ interface ResponseBodyViewProps {
 export function ResponseBodyView({
   row,
   bodyOnDemand,
+  noticeLinks,
   searchHighlight,
   searchMatchIndex,
   buildOverrideDraft,
@@ -95,6 +99,7 @@ export function ResponseBodyView({
       searchMatchIndex={searchMatchIndex}
       toolbarAction={overrideAction}
       fallbackByteCount={fallbackBytes}
+      noticeLinks={noticeLinks}
     />
   );
 

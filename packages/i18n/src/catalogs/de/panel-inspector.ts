@@ -132,6 +132,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': 'Nicht verändert — Body aus dem Browser-Cache bedient',
   'panel.inspector.bodyState.notApplicable.informational': 'Kein Inhalt (informative Antwort)',
   'panel.inspector.bodyState.notApplicable.websocket': 'WebSocket-Verbindung hochgestuft — siehe den Messages-Tab',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events — siehe den EventStream-Tab',
+  'panel.inspector.bodyState.openMessages': 'Messages öffnen',
+  'panel.inspector.bodyState.openEventStream': 'EventStream öffnen',
   'panel.inspector.bodyState.unavailable.opaque': 'Antwort-Body nicht verfügbar — opake Cross-Origin-Antwort',
   'panel.inspector.bodyState.unavailable.cache':
     'Body nicht verfügbar — die Antwort wurde aus dem Cache bedient, bevor die DevTools geöffnet waren',
@@ -148,6 +151,11 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     'Diese Anfrage wurde gestellt, bevor der Debug-Modus zuletzt eingeschaltet wurde; ihr Inhalt wurde daher nicht aufbewahrt.',
   'panel.inspector.bodyState.unavailable.released': 'Der Debug-Modus bewahrt diesen Inhalt nicht mehr auf.',
+  'panel.inspector.bodyState.unavailable.newerListed':
+    'Eine neuere Anfrage an diese Adresse ist mit ihrem Inhalt aufgeführt.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain':
+    'Die Seite wurde seitdem neu geladen, ohne diese Anfrage zu stellen.',
+  'panel.inspector.bodyState.openNewerRequest': 'Neuere Anfrage öffnen',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Der Inhalt ist zu groß, um hier angezeigt zu werden.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Body nicht erfasst. Der Host lieferte keinen Inhalt — die Antwort wurde ohne Pufferung gestreamt oder aus ' +

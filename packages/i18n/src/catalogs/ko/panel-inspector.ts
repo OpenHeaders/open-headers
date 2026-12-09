@@ -137,6 +137,9 @@ export const panelInspector = {
   'panel.inspector.bodyState.notApplicable.status304': '수정되지 않음. 본문은 브라우저 캐시에서 제공되었습니다',
   'panel.inspector.bodyState.notApplicable.informational': '콘텐츠 없음 (정보 응답)',
   'panel.inspector.bodyState.notApplicable.websocket': 'WebSocket 연결로 업그레이드되었습니다. Messages 탭을 보세요',
+  'panel.inspector.bodyState.notApplicable.eventStream': 'Server-Sent Events입니다. EventStream 탭을 보세요',
+  'panel.inspector.bodyState.openMessages': 'Messages 열기',
+  'panel.inspector.bodyState.openEventStream': 'EventStream 열기',
   'panel.inspector.bodyState.unavailable.opaque': '응답 본문을 사용할 수 없습니다. 불투명한 교차 출처 응답입니다',
   'panel.inspector.bodyState.unavailable.cache':
     '본문을 사용할 수 없습니다. DevTools 창을 열기 전에 응답이 캐시에서 제공되었습니다',
@@ -151,6 +154,10 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched':
     '이 요청은 디버그 모드를 마지막으로 켜기 전에 보낸 것이어서 콘텐츠가 보관되지 않았습니다.',
   'panel.inspector.bodyState.unavailable.released': '디버그 모드가 이 콘텐츠를 더 이상 보관하지 않습니다.',
+  'panel.inspector.bodyState.unavailable.newerListed': '이 주소로 보낸 더 새로운 요청이 콘텐츠와 함께 목록에 있습니다.',
+  'panel.inspector.bodyState.unavailable.notMadeAgain':
+    '그 뒤로 페이지가 다시 로드되었지만 이 요청은 보내지 않았습니다.',
+  'panel.inspector.bodyState.openNewerRequest': '더 새로운 요청 열기',
   'panel.inspector.bodyState.unavailable.tooLarge': '콘텐츠가 너무 커서 여기에 표시할 수 없습니다.',
   'panel.inspector.bodyState.unavailable.unknown':
     '본문이 캡처되지 않았습니다. 호스트가 콘텐츠를 반환하지 않았습니다. 응답이 버퍼링 없이 스트리밍되었거나 캐시에서 제공되었습니다.',

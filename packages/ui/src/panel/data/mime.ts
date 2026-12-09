@@ -7,3 +7,9 @@
  */
 
 export { type BodyLanguage, canPrettyPrint, detectLanguage, isTextMime } from '@openheaders/ui/shared/mime';
+
+/** A server-sent event stream, by its content type. */
+export function isEventStream(mimeType: string | undefined | null): boolean {
+  if (!mimeType) return false;
+  return mimeType.toLowerCase().startsWith('text/event-stream');
+}

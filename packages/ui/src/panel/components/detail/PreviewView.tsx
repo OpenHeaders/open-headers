@@ -7,6 +7,7 @@ import { useRulePopover } from '../RulePopoverHost';
 import { SwapSidesButton } from './DualViewControls';
 import OverrideBodyButton from './OverrideBodyButton';
 import { overrideLabels } from './override-labels';
+import type { BodyNoticeLinks } from './body-notice';
 import PreviewPane from './PreviewPane';
 import SplitBodyView from './SplitBodyView';
 
@@ -14,6 +15,8 @@ interface PreviewViewProps {
   row: InspectorRowWithFires;
   /** Whether anything can still be asked for a body the row does not hold. */
   bodyOnDemand: boolean;
+  /** Where the notice of a body that is not shown can lead. */
+  noticeLinks?: BodyNoticeLinks;
   /** Build the captured-response draft the create popover seeds from. */
   buildOverrideDraft?: () => ResponseRuleDraft;
   /** Live response rule that fired on this request — flips the CTA
@@ -28,7 +31,13 @@ interface PreviewViewProps {
  * (Modified | Original). The rendering lives in the shared {@link PreviewPane};
  * this component decides single-pane vs split and classifies each side.
  */
-export default function PreviewView({ row, bodyOnDemand, buildOverrideDraft, firedResponseRule }: PreviewViewProps) {
+export default function PreviewView({
+  row,
+  bodyOnDemand,
+  noticeLinks,
+  buildOverrideDraft,
+  firedResponseRule,
+}: PreviewViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
   const rulePopover = useRulePopover();
@@ -61,7 +70,9 @@ export default function PreviewView({ row, bodyOnDemand, buildOverrideDraft, fir
     />
   ) : null;
 
-  const servedPane = <PreviewPane state={servedState} mime={mime} size={size} action={overrideButton} />;
+  const servedPane = (
+    <PreviewPane state={servedState} mime={mime} size={size} action={overrideButton} noticeLinks={noticeLinks} />
+  );
 
   // Two-sided: modified leads by default, and the swap-sides control rides
   // the caption row next to the titles it flips (same as the Response tab).

@@ -72,10 +72,7 @@ import { useStickToBottom } from './streams/use-stick-to-bottom';
 import { STREAM_ROW_PX, useStreamRowWindow } from './streams/use-stream-row-window';
 import { WS_SYNTHETIC_INDEX_BASE } from './streams/ws-frames';
 
-export function isEventStream(mimeType: string | undefined | null): boolean {
-  if (!mimeType) return false;
-  return mimeType.toLowerCase().startsWith('text/event-stream');
-}
+export { isEventStream } from '../../data/mime';
 
 type SortColumn = 'id' | 'type' | 'time';
 type SortDirection = 'asc' | 'desc';

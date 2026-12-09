@@ -23,7 +23,7 @@ import {
   initSettingsStore,
 } from '@openheaders/ui/workbench/settings/store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findAskCard } from '../helpers/debug-mode-ask';
 
 const HINT = /available in Chrome and Edge/i;
@@ -188,5 +188,102 @@ describe('OwnDebugModeSwitch — the in-browser panel’s control', () => {
     setCurrentHost('desktop');
     const { container } = render(<OwnDebugModeSwitch />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe('a notice that leads on', () => {
+  const WEBSOCKET: BodyState = { kind: 'not-applicable', reason: 'websocket' };
+  const EVENT_STREAM: BodyState = { kind: 'not-applicable', reason: 'event-stream' };
+  const RELOAD: BodyCaptureOffer = { ...CONTROL, reload: true };
+  const NEWER = 'A newer request to this address is listed with its content.';
+  const NOT_MADE_AGAIN = 'The page has loaded again since, without making this request.';
+
+  it('a WebSocket’s notice opens its Messages tab', () => {
+    const onOpenStreamTab = vi.fn();
+    render(<BodyStateView state={WEBSOCKET} declaredMime="" noticeLinks={{ onOpenStreamTab }} />);
+    expect(screen.getByText('WebSocket connection upgraded — see the Messages tab')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Messages' }));
+    expect(onOpenStreamTab).toHaveBeenCalledTimes(1);
+  });
+
+  it('an event stream’s notice opens its EventStream tab, in Preview too', () => {
+    const onOpenStreamTab = vi.fn();
+    render(<PreviewPane state={EVENT_STREAM} mime="text/event-stream" size={0} noticeLinks={{ onOpenStreamTab }} />);
+    expect(screen.getByText('No preview available')).toBeTruthy();
+    expect(screen.getByText('Server-sent events — see the EventStream tab')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open EventStream' }));
+    expect(onOpenStreamTab).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no tab where none was handed in, nor under another no-body notice', () => {
+    const view = render(<BodyStateView state={WEBSOCKET} declaredMime="" />);
+    expect(screen.queryByRole('button')).toBeNull();
+    view.unmount();
+    render(
+      <BodyStateView
+        state={{ kind: 'not-applicable', reason: 'head' }}
+        declaredMime=""
+        noticeLinks={{ onOpenStreamTab: () => {} }}
+      />,
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each(['feed-closed', 'unwatched', 'released'] as const)(
+    'a later request with its content is the one offered under a %s notice, in the host’s place',
+    (reason) => {
+      const onOpenNewerRequest = vi.fn();
+      render(
+        <BodyCaptureControlContext.Provider value={WITH_REASON}>
+          <BodyStateView
+            state={{ kind: 'unavailable', reason }}
+            declaredMime="application/json"
+            noticeLinks={{ onOpenNewerRequest, loadedAgain: true }}
+          />
+        </BodyCaptureControlContext.Provider>,
+      );
+      expect(screen.getByText('Response body not available')).toBeTruthy();
+      expect(screen.getByText(NEWER)).toBeTruthy();
+      expect(screen.queryByText(CLOSER_REASON)).toBeNull();
+      expect(screen.queryByTestId('host-control')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Open the newer request' }));
+      expect(onOpenNewerRequest).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('once the page has loaded again without the request, a reload is no longer offered', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={RELOAD}>
+        <PreviewPane state={FEED_CLOSED} mime="application/json" size={0} noticeLinks={{ loadedAgain: true }} />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByText(NOT_MADE_AGAIN)).toBeTruthy();
+    expect(screen.queryByTestId('host-control')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('a control that is not a reload stays, whatever the page did since', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={CONTROL}>
+        <BodyStateView state={FEED_CLOSED} declaredMime="application/json" noticeLinks={{ loadedAgain: true }} />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    expect(screen.getByTestId('host-control')).toBeTruthy();
+  });
+
+  it('a body that failed to load is led nowhere', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={RELOAD}>
+        <BodyStateView
+          state={{ kind: 'unavailable', reason: 'unknown' }}
+          declaredMime="application/json"
+          noticeLinks={{ onOpenNewerRequest: () => {}, loadedAgain: true }}
+        />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByText('Failed to load response data')).toBeTruthy();
+    expect(screen.queryByText(NEWER)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
