@@ -3,11 +3,11 @@
  * in, derived from the text and never stored. This is the door: it
  * reads a text once for all its cards and hands a part to its format.
  *
- * Every part has a card. An OpenAPI part reads the document
- * (`openapi-card`), an AsyncAPI 3 part its reader (`asyncapi-card`,
- * `asyncapi-reading`); a part of the other formats, and any part the
- * document says nothing more about, reads the outline alone
- * (`outline-card`): its name, a declared type, what it holds. The
+ * Every part has a card. An OpenAPI part and an AsyncAPI 3 part read
+ * their document's reader (`openapi-card` and `openapi-reading`,
+ * `asyncapi-card` and `asyncapi-reading`); a part of the other formats,
+ * and any part the document says nothing more about, reads the outline
+ * alone (`outline-card`): its name, a declared type, what it holds. The
  * card's shapes are `spec-card-shapes`.
  */
 
@@ -15,10 +15,10 @@ import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadCard, asyncApiPartCard } from './asyncapi-card';
 import { type AsyncApiReading, readAsyncApiDocument } from './asyncapi-reading';
 import { openApiHeadCard, openApiPartCard } from './openapi-card';
+import { type OpenApiReading, readOpenApiDocument } from './openapi-reading';
 import { findOutlineChain, type OutlineStep, outlineCard, outlineHeadCard, walkOutlineChain } from './outline-card';
 import type { SpecCard, SpecCardBody, SpecCardCrumb, SpecCardSection } from './spec-card-shapes';
 import { parseSpecDocument } from './spec-doc-path';
-import { isRecord, type Json } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 
 export type {
@@ -34,8 +34,10 @@ export type {
   SpecCardTypePart,
 } from './spec-card-shapes';
 
-/** A text's document as its format's cards read it. */
-export type SpecCardDocument = { format: 'openapi'; root: Json } | { format: 'asyncapi'; reading: AsyncApiReading };
+/** A text's document as its format's cards read it: through the format's reader. */
+export type SpecCardDocument =
+  | { format: 'openapi'; reading: OpenApiReading }
+  | { format: 'asyncapi'; reading: AsyncApiReading };
 
 export interface SpecCardSource {
   format: SpecFormat;
@@ -57,8 +59,8 @@ function readDocument(
       const reading = readAsyncApiDocument(doc, content, groups);
       return reading === null ? null : { format: 'asyncapi', reading };
     }
-    const root: unknown = doc.toJS();
-    return isRecord(root) ? { format: 'openapi', root } : null;
+    const reading = readOpenApiDocument(doc, content, groups);
+    return reading === null ? null : { format: 'openapi', reading };
   } catch {
     // A document whose aliases cannot be written out reads as the outline alone.
     return null;
@@ -81,16 +83,16 @@ export function readSpecCardSource(
 function headCard({ format, groups, document }: SpecCardSource): SpecCardBody {
   if (document === null) return outlineHeadCard(format, groups);
   return document.format === 'openapi'
-    ? openApiHeadCard(document.root, format, groups)
+    ? openApiHeadCard(document.reading, format)
     : asyncApiHeadCard(document.reading, format);
 }
 
-function partCard({ groups, document }: SpecCardSource, steps: readonly OutlineStep[]): SpecCardBody {
+function partCard({ document }: SpecCardSource, steps: readonly OutlineStep[]): SpecCardBody {
   const { node } = steps[steps.length - 1];
   const base = outlineCard(node, steps[steps.length - 2]?.node.label ?? '');
   if (document === null) return base;
   return document.format === 'openapi'
-    ? openApiPartCard(document.root, groups, steps, base)
+    ? openApiPartCard(document.reading, node.key, base)
     : asyncApiPartCard(document.reading, node.key, base);
 }
 
@@ -100,9 +102,10 @@ export function namesAnotherFile(body: SpecCardBody): boolean {
     if (section.ref?.external === true) return true;
     if (section.kind === 'links') return section.links.some((link) => link.external === true);
     if (section.kind === 'lines') return false;
+    if (section.kind === 'parts') return section.sections.some(elsewhere);
     return (
       section.of.some((part) => part.external === true) ||
-      section.fields.some((field) => field.type.some((part) => part.external === true))
+      section.fields.some((field) => field.ref?.external === true || field.type.some((part) => part.external === true))
     );
   };
   return body.ref?.external === true || body.sections.some(elsewhere);

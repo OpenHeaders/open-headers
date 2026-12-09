@@ -34,6 +34,11 @@
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it.
+ *
+ * A section that holds sections — a response, with its headers, its
+ * bodies and its links — draws them set in under its heading. A field
+ * written as a reference says the reusable part it stands for after its
+ * type, as a card and a section do beside their names.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -77,6 +82,7 @@ const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
   everyServer: 'workbench.editors.spec.preview.note.everyServer',
   everyMessage: 'workbench.editors.spec.preview.note.everyMessage',
   madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
+  sharedParameters: 'workbench.editors.spec.preview.note.sharedParameters',
 };
 
 /**
@@ -398,9 +404,15 @@ const FieldRow: React.FC<FieldRowProps> = ({
       >
         {field.name}
       </b>
-      {(ticks !== null || field.type.length > 0) && (
+      {(ticks !== null || field.type.length > 0 || field.ref !== undefined) && (
         <span className="oh-spec-card-prop-type" data-testid="spec-card-field-type">
           {ticks ?? <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />}
+          {field.ref !== undefined && (
+            <>
+              {field.type.length > 0 && ' '}
+              <StandsFor part={field.ref} onReveal={onReveal} />
+            </>
+          )}
         </span>
       )}
       {field.facts.length > 0 && (
@@ -461,6 +473,7 @@ const FactRow: React.FC<FieldRowProps> = ({
               marks={field.marks === true}
             />
           ))}
+        {field.ref !== undefined && <StandsFor part={field.ref} onReveal={onReveal} />}
         {field.facts.length > 0 && (
           <span style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
             <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
@@ -588,6 +601,32 @@ const Section: React.FC<{
       {section.note !== undefined && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-note">
           {t(NOTE_KEYS[section.note])}
+        </div>
+      )}
+      {section.kind === 'parts' && section.description !== undefined && (
+        <div
+          style={{ color: token.colorTextSecondary, padding: '3px 0', overflowWrap: 'anywhere' }}
+          data-testid="spec-card-part-description"
+        >
+          {markdownOf(section.description, true)}
+        </div>
+      )}
+      {section.kind === 'parts' && section.sections.length > 0 && (
+        <div className="oh-spec-card-under">
+          {section.sections.map((inner, index) => (
+            <Section
+              // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
+              key={index}
+              section={inner}
+              onReveal={onReveal}
+              flush
+              drawValue={drawValue}
+              drawList={drawList}
+              drawText={drawText}
+              drawMark={drawMark}
+              drawMore={drawMore}
+            />
+          ))}
         </div>
       )}
       {fields.length > 0 && (

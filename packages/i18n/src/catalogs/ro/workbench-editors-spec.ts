@@ -318,6 +318,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyMessage':
     'Nu este listat niciun mesaj, deci se aplică fiecare mesaj al canalului.',
   'workbench.editors.spec.preview.note.madeFromSchema': 'Generat din schemă.',
+  'workbench.editors.spec.preview.note.sharedParameters':
+    'Comuni tuturor operațiilor aceleiași căi sau aceluiași webhook.',
   'workbench.editors.spec.generate.button': 'Generare colecție',
   'workbench.editors.spec.generate.collectionsButton': 'Colecții',
   'workbench.editors.spec.generate.popoverTitle': 'Colecții generate',

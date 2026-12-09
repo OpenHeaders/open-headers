@@ -23,6 +23,12 @@
  * does not say yet. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
+ *
+ * An entry a part writes in place that is no part of the document — a
+ * response, a request body — has no card to lead to: the card says it
+ * under a heading of its own, with sections of its own (`parts`). A
+ * field written as a reference says the reusable part it stands for,
+ * as a card and a section do (`ref`).
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -81,6 +87,8 @@ export interface SpecCardField {
   deprecated: boolean;
   /** The type's runs are names of a list, each a mark of its own: the tags a part has. */
   marks?: true;
+  /** The reusable part the field stands for, where the document wrote a reference: a parameter, a header. */
+  ref?: SpecCardTypePart;
   /**
    * Where the text writes the field, when the part writes it itself and
    * a page can write under it what the field can say and does not yet:
@@ -152,7 +160,7 @@ export type SpecCardHeading =
   | { kind: 'text'; text: string };
 
 /** A fixed sentence under a heading, worded by the view. */
-export type SpecCardNote = 'everyServer' | 'everyMessage' | 'madeFromSchema';
+export type SpecCardNote = 'everyServer' | 'everyMessage' | 'madeFromSchema' | 'sharedParameters';
 
 interface SpecCardSectionBase {
   heading: SpecCardHeading | null;
@@ -193,7 +201,18 @@ export type SpecCardSection =
       listAt?: readonly string[];
     })
   /** Lines of text kept as they are: the part's own lines of the file, or an example. */
-  | (SpecCardSectionBase & { kind: 'lines'; text: string });
+  | (SpecCardSectionBase & { kind: 'lines'; text: string })
+  /**
+   * Sections under one heading: what an entry written in place says by
+   * parts of its own — a response its headers, its bodies and its
+   * links — where the entry is no part of the document.
+   */
+  | (SpecCardSectionBase & {
+      kind: 'parts';
+      /** Markdown, as the document wrote it: the entry's own description. */
+      description?: string;
+      sections: SpecCardSection[];
+    });
 
 export interface SpecCardCrumb {
   text: string;
@@ -288,6 +307,23 @@ export function linksSection(
 
 export function linesSection(heading: SpecCardHeading | null, lines: string): SpecCardSection {
   return { kind: 'lines', heading, chips: [], text: lines };
+}
+
+/** What an entry written in place says, under its own heading: its mark, the part it stands for, its own words, then its sections. */
+export function partsSection(
+  heading: SpecCardHeading,
+  sections: SpecCardSection[],
+  more: { chips?: string[]; ref?: SpecCardTypePart; summary?: string; description?: string } = {},
+): SpecCardSection {
+  return {
+    kind: 'parts',
+    heading,
+    chips: more.chips ?? [],
+    sections,
+    ...(more.ref !== undefined ? { ref: more.ref } : {}),
+    ...(more.summary !== undefined ? { summary: more.summary } : {}),
+    ...(more.description !== undefined ? { description: more.description } : {}),
+  };
 }
 
 /** A field that says a plain value and nothing of a schema. */

@@ -1,8 +1,9 @@
 /**
  * buildSpecCard — the card of the part a caret is in, derived from the
- * text: an OpenAPI part reads the document, a part of the other formats
- * reads the outline alone, and a name leads only to a part the text
- * holds.
+ * text: an OpenAPI part reads its document's reader — an entry written
+ * in place said under a heading of its own, one written as a reference
+ * read through it — a part of the other formats reads the outline
+ * alone, and a name leads only to a part the text holds.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -15,6 +16,7 @@ import {
 import { findSpecOutlineSpan, type SpecOutlineNode } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 const NOTES_API = `openapi: 3.1.0
 info:
@@ -237,6 +239,35 @@ function linksOf(section: SpecCardSection) {
   return section.links;
 }
 
+function partsOf(section: SpecCardSection): SpecCardSection[] {
+  if (section.kind !== 'parts') throw new Error('not a section of sections');
+  return section.sections;
+}
+
+/** Every outline key the cards of an OpenAPI text lead to, from the head's and from each row's. */
+function everyLead(text: string, groups: readonly SpecOutlineNode[]): string[] {
+  const source = readSpecCardSource(text, 'openapi-3.1', groups);
+  const keys: string[] = [];
+  const read = (section: SpecCardSection): void => {
+    if (section.headingKey !== undefined) keys.push(section.headingKey);
+    if (section.ref?.outlineKey !== undefined) keys.push(section.ref.outlineKey);
+    if (section.kind === 'links') {
+      keys.push(...section.links.flatMap((link) => link.outlineKey ?? []));
+    } else if (section.kind === 'parts') {
+      section.sections.forEach(read);
+    } else if (section.kind === 'fields') {
+      const runs = section.fields.flatMap((field) => [...field.type, ...(field.ref !== undefined ? [field.ref] : [])]);
+      keys.push(...[...section.of, ...runs].flatMap((part) => part.outlineKey ?? []));
+    }
+  };
+  for (const chain of [[], ...everyChain(groups)]) {
+    const card = buildSpecCard(source, chain);
+    if (card.ref?.outlineKey !== undefined) keys.push(card.ref.outlineKey);
+    card.sections.forEach(read);
+  }
+  return keys;
+}
+
 describe('an operation’s card', () => {
   const card = notesCard('paths', 'path:/notes', 'operation:/notes:get');
 
@@ -258,7 +289,21 @@ describe('an operation’s card', () => {
     ]);
   });
 
-  it('lists its parameters by place, a named parameter read where it is defined', () => {
+  it('names its tags as marks, one the document lists leading to it with its description', () => {
+    const [facts] = card.sections;
+    expect(fieldsOf(facts)).toEqual([
+      {
+        name: 'tags',
+        type: [{ text: 'notes', outlineKey: 'tag:notes', detail: 'Notes and their tags' }],
+        facts: [],
+        required: false,
+        deprecated: false,
+        marks: true,
+      },
+    ]);
+  });
+
+  it('lists its parameters by place, a named parameter read where it is defined and saying the part it stands for', () => {
     expect(fieldsOf(labelled(card, 'queryParameters'))).toEqual([
       {
         name: 'tag',
@@ -276,18 +321,32 @@ describe('an operation’s card', () => {
         deprecated: false,
       },
     ]);
-    expect(fieldsOf(labelled(card, 'headerParameters')).map((field) => field.name)).toEqual(['X-Trace']);
+    expect(fieldsOf(labelled(card, 'headerParameters'))).toEqual([
+      {
+        name: 'X-Trace',
+        type: [{ text: 'string' }],
+        facts: [],
+        required: false,
+        deprecated: false,
+        ref: { text: 'Trace', outlineKey: 'component:parameters:Trace' },
+      },
+    ]);
   });
 
-  it('reads a response’s schema as a name that leads to it', () => {
-    const [ok, fallback] = fieldsOf(labelled(card, 'responses'));
-    expect(ok).toMatchObject({
-      name: '200',
-      type: [{ text: 'Note', outlineKey: 'schema:Note' }, { text: '[]' }],
-      facts: [{ text: 'application/json' }],
-      description: 'The notes, newest first',
+  it('says each response under its status, its schema a name that leads to it', () => {
+    const [ok, fallback] = partsOf(labelled(card, 'responses'));
+    expect(ok).toMatchObject({ heading: { kind: 'text', text: '200' }, description: 'The notes, newest first' });
+    expect(partsOf(ok)).toMatchObject([
+      {
+        heading: { kind: 'text', text: 'application/json' },
+        of: [{ text: 'Note', outlineKey: 'schema:Note' }, { text: '[]' }],
+      },
+    ]);
+    expect(fallback).toMatchObject({
+      heading: { kind: 'text', text: 'default' },
+      ref: { text: './errors.yaml#/Problem', external: true },
+      sections: [],
     });
-    expect(fallback).toMatchObject({ name: 'default', type: [{ text: './errors.yaml#/Problem', external: true }] });
     expect(card.external).toBe(true);
   });
 
@@ -301,12 +360,12 @@ describe('an operation’s card', () => {
   });
 
   it('reads its body’s fields through the schema it names, every part of an allOf', () => {
-    const body = labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body');
-    expect(body).toMatchObject({
-      chips: ['application/json'],
+    const [json] = partsOf(labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body'));
+    expect(json).toMatchObject({
+      heading: { kind: 'text', text: 'application/json' },
       of: [{ text: 'NewNote', outlineKey: 'schema:NewNote' }],
     });
-    expect(fieldsOf(body)).toMatchObject([
+    expect(fieldsOf(json)).toMatchObject([
       { name: 'pinned', type: [{ text: 'boolean' }], facts: [{ keyword: 'default', text: 'false' }], required: false },
       { name: 'text', type: [{ text: 'string' }], required: true },
     ]);
@@ -315,7 +374,10 @@ describe('an operation’s card', () => {
   it('takes its own parameter over its path’s, and names a schema the text does not hold without a lead', () => {
     const read = notesCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:get');
     expect(read.deprecated).toBe(true);
-    expect(fieldsOf(labelled(read, 'pathParameters'))).toEqual([
+    const byPath = read.sections.filter((s) => s.heading?.kind === 'label' && s.heading.label === 'pathParameters');
+    expect(byPath).toHaveLength(1);
+    expect(byPath[0].note).toBeUndefined();
+    expect(fieldsOf(byPath[0])).toEqual([
       {
         name: 'noteId',
         type: [{ text: 'string' }],
@@ -325,7 +387,8 @@ describe('an operation’s card', () => {
         description: 'The id of the note to read',
       },
     ]);
-    expect(fieldsOf(labelled(read, 'responses'))[1]).toMatchObject({ name: '404', type: [{ text: 'Missing' }] });
+    const missing = partsOf(partsOf(labelled(read, 'responses'))[1]);
+    expect(missing).toMatchObject([{ heading: { text: 'application/json' }, of: [{ text: 'Missing' }], fields: [] }]);
   });
 });
 
@@ -333,6 +396,7 @@ describe('a schema’s card', () => {
   it('lists its properties, the required ones marked, another file’s named as written', () => {
     const card = notesCard('components', 'components:schemas', 'schema:Note');
     expect(card).toMatchObject({ title: 'Note', chip: 'object', description: 'One note', external: true });
+    expect(card.sections[0].heading).toEqual({ kind: 'text', text: 'properties' });
     expect(fieldsOf(card.sections[0])).toMatchObject([
       { name: 'id', required: true },
       { name: 'text', required: true },
@@ -341,12 +405,12 @@ describe('a schema’s card', () => {
     ]);
   });
 
-  it('says what refers to it: the schemas first, then the operations', () => {
+  it('says what refers to it in the document’s order: an operation by its method and path, any other by its section', () => {
     const card = notesCard('components', 'components:schemas', 'schema:Note');
     expect(linksOf(labelled(card, 'usedBy'))).toEqual([
-      { label: 'NoteList', outlineKey: 'schema:NoteList' },
-      { label: 'List notes', outlineKey: 'operation:/notes:get', method: 'GET' },
-      { label: 'Read a note', outlineKey: 'operation:/notes/{noteId}:get', method: 'GET' },
+      { label: '/notes', outlineKey: 'operation:/notes:get', method: 'GET', detail: 'List notes' },
+      { label: '/notes/{noteId}', outlineKey: 'operation:/notes/{noteId}:get', method: 'GET', detail: 'Read a note' },
+      { label: 'NoteList', outlineKey: 'schema:NoteList', detail: 'schemas' },
     ]);
   });
 
@@ -365,7 +429,7 @@ describe('a schema’s card', () => {
 });
 
 describe('the other OpenAPI cards', () => {
-  it('reads the document’s head above every part', () => {
+  it('reads the document’s head above every part, its servers names that lead to them', () => {
     const card = notesCard();
     expect(card).toMatchObject({
       where: [],
@@ -378,9 +442,9 @@ describe('the other OpenAPI cards', () => {
       heading: { kind: 'group', outlineKey: 'servers' },
       headingKey: 'servers',
     });
-    expect(fieldsOf(card.sections[0])).toMatchObject([
-      { name: 'https://api.openheaders.io/v1/', description: 'Production' },
-      { name: 'https://{region}.openheaders.io' },
+    expect(linksOf(card.sections[0])).toEqual([
+      { label: 'https://api.openheaders.io/v1/', outlineKey: 'server:0', detail: 'Production' },
+      { label: 'https://{region}.openheaders.io', outlineKey: 'server:1' },
     ]);
     expect(linksOf(labelled(card, 'authorization')).map((link) => link.label)).toEqual(['ApiKey', 'Login']);
   });
@@ -405,11 +469,11 @@ describe('the other OpenAPI cards', () => {
 
   it('gives a path its own parameters and its operations', () => {
     const card = notesCard('paths', 'path:/notes/{noteId}');
-    expect(fieldsOf(labelled(card, 'pathParameters'))).toMatchObject([
-      { name: 'noteId', description: "The note's id" },
-    ]);
+    const byPath = labelled(card, 'pathParameters');
+    expect(byPath.note).toBeUndefined();
+    expect(fieldsOf(byPath)).toMatchObject([{ name: 'noteId', description: "The note's id" }]);
     expect(linksOf(labelled(card, 'operations'))).toEqual([
-      { label: 'Read a note', outlineKey: 'operation:/notes/{noteId}:get', method: 'GET' },
+      { label: '/notes/{noteId}', outlineKey: 'operation:/notes/{noteId}:get', method: 'GET', detail: 'Read a note' },
     ]);
   });
 
@@ -443,31 +507,29 @@ describe('the other OpenAPI cards', () => {
     ]);
     const tag = notesCard('tags', 'tag:notes');
     expect(tag.description).toBe('Notes and their tags');
-    expect(linksOf(labelled(tag, 'operations')).map((link) => link.outlineKey)).toEqual([
-      'operation:/notes:get',
-      'operation:/notes:post',
+    expect(linksOf(labelled(tag, 'operations'))).toEqual([
+      { label: '/notes', outlineKey: 'operation:/notes:get', method: 'GET', detail: 'List notes' },
+      { label: '/notes', outlineKey: 'operation:/notes:post', method: 'POST' },
     ]);
     expect(linksOf(notesCard('security', 'security:1').sections[0])).toEqual([
       { label: 'Login', outlineKey: 'securityScheme:Login', detail: 'notes:read' },
     ]);
   });
 
+  it('gives a reusable parameter the place it is carried in, what it says of itself and what refers to it', () => {
+    const card = notesCard('components', 'components:parameters', 'component:parameters:Trace');
+    expect(card).toMatchObject({ title: 'Trace', chip: 'header' });
+    expect(fieldsOf(card.sections[0])).toMatchObject([{ name: 'name', type: [{ text: 'X-Trace' }] }]);
+    expect(card.sections[1]).toMatchObject({ heading: { kind: 'text', text: 'schema' }, of: [] });
+    expect(fieldsOf(card.sections[1])).toMatchObject([{ name: 'type', type: [{ text: 'string' }] }]);
+    expect(linksOf(labelled(card, 'usedBy'))).toEqual([
+      { label: '/notes', outlineKey: 'operation:/notes:get', method: 'GET', detail: 'List notes' },
+    ]);
+  });
+
   it('leads only to parts the text holds, from every card it has', () => {
     const groups = groupsOf(NOTES_API, 'openapi-3.1');
-    const source = readSpecCardSource(NOTES_API, 'openapi-3.1', groups);
-    const keys: string[] = [];
-    for (const chain of [[], ...everyChain(groups)]) {
-      for (const section of buildSpecCard(source, chain).sections) {
-        if (section.headingKey !== undefined) keys.push(section.headingKey);
-        if (section.kind === 'links') {
-          keys.push(...section.links.flatMap((link) => link.outlineKey ?? []));
-          continue;
-        }
-        if (section.kind !== 'fields') continue;
-        const parts = [...section.of, ...section.fields.flatMap((field) => field.type)];
-        keys.push(...parts.flatMap((part) => part.outlineKey ?? []));
-      }
-    }
+    const keys = everyLead(NOTES_API, groups);
     expect(keys.length).toBeGreaterThan(20);
     expect(keys.filter((key) => findSpecOutlineSpan(groups, key) === null)).toEqual([]);
   });
@@ -498,7 +560,249 @@ paths:
     const card = cardAt(text, 'openapi-3.1', ['paths', 'path:/odd', 'operation:/odd:get']);
     expect(card.sections[0]).toMatchObject({ heading: { kind: 'text', text: 'toString' } });
     expect(fieldsOf(card.sections[0]).map((field) => field.name)).toEqual(['constructor']);
-    expect(fieldsOf(labelled(card, 'responses'))[0].type).toEqual([{ text: 'constructor' }]);
+    // A reference that leads to no parameter in this text is named as written, with no lead.
+    expect(card.sections[1]).toMatchObject({ heading: { kind: 'text', text: 'parameters' } });
+    expect(fieldsOf(card.sections[1])).toMatchObject([{ name: '$ref', type: [{ text: '__proto__' }] }]);
+    const [ok] = partsOf(labelled(card, 'responses'));
+    expect(partsOf(ok)).toMatchObject([{ heading: { text: 'text/plain' }, of: [{ text: 'constructor' }] }]);
+  });
+});
+
+describe('an OpenAPI card on a text that holds every kind of part', () => {
+  const httpCard = (...chain: string[]) => cardAt(NOTES_HTTP, 'openapi-3.1', chain);
+  const component = (kind: string, name: string) =>
+    httpCard('components', `components:${kind}`, `component:${kind}:${name}`);
+
+  it('says the head’s plain facts, who it names and its docs, each under its keyword', () => {
+    const card = httpCard();
+    expect(card).toMatchObject({ title: 'Notes API', subtitle: '2.0.0', titleAt: ['info', 'title'] });
+    expect(fieldsOf(card.sections[0])).toMatchObject([
+      { name: 'summary', type: [{ text: 'Write, tag and find notes' }] },
+      { name: 'termsOfService', type: [{ text: 'https://openheaders.io/terms' }] },
+      { name: 'x-owner', type: [{ text: 'notes-team' }] },
+      { name: 'contact', type: [{ text: 'OpenHeaders', href: 'https://openheaders.io' }] },
+      { name: 'license', type: [{ text: 'Apache 2.0' }], facts: [{ keyword: 'identifier', text: 'Apache-2.0' }] },
+      { name: 'externalDocs', facts: [{ keyword: 'description' }, { keyword: 'url' }] },
+    ]);
+    expect(linksOf(card.sections[1]).map((link) => link.detail)).toEqual([
+      'Production, one a region',
+      'Local playground',
+    ]);
+  });
+
+  it('says a response’s headers, every content type it is offered in, an example and its links', () => {
+    const list = httpCard('paths', 'path:/notes', 'operation:/notes:get');
+    const [ok, unauthorized, fallback] = partsOf(labelled(list, 'responses'));
+    expect(ok).toMatchObject({ heading: { text: '200' }, description: 'One page of notes' });
+    const [headers, json, example, csv, links] = partsOf(ok);
+    expect(headers.heading).toEqual({ kind: 'label', label: 'headerParameters' });
+    expect(fieldsOf(headers)).toMatchObject([
+      {
+        name: 'X-RateLimit-Remaining',
+        type: [{ text: 'integer' }],
+        ref: { text: 'RateLimitRemaining', outlineKey: 'component:headers:RateLimitRemaining' },
+        description: 'Requests left in this minute',
+      },
+      { name: 'Link', type: [{ text: 'string' }], description: "The next page's address" },
+    ]);
+    expect(json).toMatchObject({
+      heading: { kind: 'text', text: 'application/json' },
+      of: [{ text: 'NotePage', outlineKey: 'schema:NotePage' }],
+    });
+    expect(fieldsOf(json).map((field) => field.name)).toEqual(['items', 'nextCursor']);
+    expect(example).toMatchObject({
+      kind: 'lines',
+      heading: { kind: 'label', label: 'example' },
+      chips: ['firstPage'],
+      ref: { text: 'notePage', outlineKey: 'component:examples:notePage' },
+      summary: 'A first page',
+      text: 'items: []\nnextCursor: null',
+    });
+    // A schema with no field says itself under its content type.
+    expect(csv).toMatchObject({ heading: { text: 'text/csv' }, of: [], keywords: true });
+    expect(fieldsOf(csv)).toMatchObject([{ name: 'type', type: [{ text: 'string' }] }]);
+    expect(links.heading).toEqual({ kind: 'group', outlineKey: 'components:links', text: 'links' });
+    expect(fieldsOf(links)).toMatchObject([
+      {
+        name: 'nextPage',
+        type: [{ text: 'listNotes', outlineKey: 'operation:/notes:get' }],
+        facts: [{ keyword: 'cursor', text: '$response.body#/nextCursor' }],
+      },
+    ]);
+    // A response written as a reference is read through it and says the part it stands for.
+    expect(unauthorized).toMatchObject({
+      heading: { text: '401' },
+      ref: { text: 'Unauthorized', outlineKey: 'component:responses:Unauthorized' },
+      description: 'No sign-in, or one that has ended',
+    });
+    expect(partsOf(unauthorized).map((section) => section.heading)).toEqual([
+      { kind: 'label', label: 'headerParameters' },
+      { kind: 'text', text: 'application/problem+json' },
+    ]);
+    expect(fallback).toMatchObject({ ref: { text: './errors.yaml#/Problem', external: true }, sections: [] });
+  });
+
+  it('says a request body under one heading, the reusable one it stands for and every content type', () => {
+    const create = httpCard('paths', 'path:/notes', 'operation:/notes:post');
+    const body = labelled(create, 'body');
+    expect(body).toMatchObject({
+      kind: 'parts',
+      ref: { text: 'NoteInput', outlineKey: 'component:requestBodies:NoteInput' },
+      description: 'The note to write',
+    });
+    const [facts, json, example, xml] = partsOf(body);
+    expect(fieldsOf(facts)).toMatchObject([{ name: 'required', type: [{ text: 'true' }] }]);
+    expect(json).toMatchObject({ heading: { text: 'application/json' }, of: [{ text: 'NoteInput' }] });
+    expect(example).toMatchObject({ kind: 'lines', chips: ['text'], summary: 'A text note' });
+    expect(example.ref).toBeUndefined();
+    expect(xml).toMatchObject({ heading: { text: 'application/xml' }, of: [{ outlineKey: 'schema:NoteInput' }] });
+  });
+
+  it('names a callback and a link written as references by the parts they stand for', () => {
+    const create = httpCard('paths', 'path:/notes', 'operation:/notes:post');
+    const callbacks = create.sections.find((s) => s.heading?.kind === 'group' && s.heading.text === 'callbacks');
+    if (callbacks === undefined) throw new Error('the card has no callbacks');
+    expect(callbacks.heading).toEqual({ kind: 'group', outlineKey: 'components:callbacks', text: 'callbacks' });
+    expect(fieldsOf(partsOf(callbacks)[0])).toMatchObject([
+      { name: 'created', ref: { text: 'noteCreated', outlineKey: 'component:callbacks:noteCreated' } },
+    ]);
+    const [created] = partsOf(labelled(create, 'responses'));
+    expect(fieldsOf(partsOf(created)[1])).toMatchObject([
+      {
+        name: 'readCreatedNote',
+        type: [{ text: 'readNote', outlineKey: 'operation:/notes/{noteId}:get' }],
+        ref: { text: 'readNote', outlineKey: 'component:links:readNote' },
+        description: 'The note just created',
+      },
+    ]);
+  });
+
+  it('says the parameters an operation takes from its path as shared, each the part it stands for', () => {
+    const remove = httpCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete');
+    const shared = labelled(remove, 'pathParameters');
+    expect(shared.note).toBe('sharedParameters');
+    expect(fieldsOf(shared)).toMatchObject([
+      {
+        name: 'noteId',
+        type: [{ text: 'NoteId', outlineKey: 'schema:NoteId' }],
+        required: true,
+        ref: { text: 'noteId', outlineKey: 'component:parameters:noteId' },
+      },
+    ]);
+    // The path's own card says them as its own.
+    expect(labelled(httpCard('paths', 'path:/notes/{noteId}'), 'pathParameters').note).toBeUndefined();
+  });
+
+  it('reads a path written as a reference through it: the part it stands for, and its operation’s URL', () => {
+    const me = httpCard('paths', 'path:/me');
+    expect(me.ref).toEqual({ text: 'me', outlineKey: 'component:pathItems:me' });
+    expect(linksOf(labelled(me, 'operations'))).toEqual([
+      { label: '/me', outlineKey: 'operation:/me:get', method: 'GET', detail: 'Read the signed-in person' },
+    ]);
+    const read = httpCard('paths', 'path:/me', 'operation:/me:get');
+    expect(read).toMatchObject({
+      method: 'GET',
+      subtitle: 'readMe',
+      url: 'https://{region}.api.openheaders.io/v2/me',
+    });
+    expect(read.ref).toBeUndefined();
+  });
+
+  it('says a webhook’s operation with no URL, and a tag’s operations under paths and webhooks alike', () => {
+    const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+    expect(changed).toMatchObject({ title: 'A note changed', method: 'POST' });
+    expect(changed.url).toBeUndefined();
+    expect(partsOf(labelled(changed, 'body'))).toMatchObject([{ heading: { text: 'application/json' } }]);
+    expect(linksOf(labelled(httpCard('webhooks', 'webhook:noteChanged'), 'operations'))).toEqual([
+      {
+        label: 'noteChanged',
+        outlineKey: 'webhook:noteChanged:operation:post',
+        method: 'POST',
+        detail: 'A note changed',
+      },
+    ]);
+    const tagged = linksOf(labelled(httpCard('tags', 'tag:notes'), 'operations'));
+    expect(tagged.map((link) => link.outlineKey)).toEqual([
+      'operation:/notes:get',
+      'operation:/notes:post',
+      'operation:/notes/{noteId}:get',
+      'operation:/notes/{noteId}:delete',
+      'webhook:noteChanged:operation:post',
+    ]);
+  });
+
+  it('gives a reusable response, request body, header and parameter what each says and what refers to it', () => {
+    const unauthorized = component('responses', 'Unauthorized');
+    expect(unauthorized.description).toBe('No sign-in, or one that has ended');
+    expect(unauthorized.descriptionAt).toEqual(['components', 'responses', 'Unauthorized', 'description']);
+    expect(unauthorized.sections.map((section) => section.heading)).toEqual([
+      { kind: 'label', label: 'headerParameters' },
+      { kind: 'text', text: 'application/problem+json' },
+      { kind: 'label', label: 'usedBy' },
+    ]);
+    expect(linksOf(labelled(unauthorized, 'usedBy')).map((link) => link.outlineKey)).toEqual([
+      'operation:/notes:get',
+      'operation:/me:get',
+    ]);
+
+    const input = component('requestBodies', 'NoteInput');
+    expect(input.sections.map((section) => section.heading)).toEqual([
+      null,
+      { kind: 'text', text: 'application/json' },
+      { kind: 'label', label: 'example' },
+      { kind: 'text', text: 'application/xml' },
+      { kind: 'label', label: 'usedBy' },
+    ]);
+
+    const remaining = component('headers', 'RateLimitRemaining');
+    expect(remaining.chip).toBeUndefined();
+    expect(fieldsOf(remaining.sections[0])).toMatchObject([{ name: 'type', type: [{ text: 'integer' }] }]);
+
+    const limit = component('parameters', 'limit');
+    expect(limit).toMatchObject({ chip: 'query', description: 'How many notes a page holds' });
+    expect(fieldsOf(limit.sections[1])).toMatchObject([
+      { name: 'type', type: [{ text: 'integer' }] },
+      { name: 'default', type: [{ text: '20' }] },
+    ]);
+  });
+
+  it('gives a reusable example its value as the file writes it, and a link the operation it leads to', () => {
+    const page = component('examples', 'notePage');
+    expect(fieldsOf(page.sections[0])).toMatchObject([{ name: 'summary', type: [{ text: 'A first page' }] }]);
+    expect(page.sections[1]).toMatchObject({ kind: 'lines', text: 'items: []\nnextCursor: null' });
+    expect(linksOf(labelled(page, 'usedBy')).map((link) => link.outlineKey)).toEqual(['operation:/notes:get']);
+
+    const link = component('links', 'readNote');
+    expect(fieldsOf(link.sections[0])).toMatchObject([
+      { name: 'operationId', type: [{ text: 'readNote', outlineKey: 'operation:/notes/{noteId}:get' }] },
+      { name: 'parameters', facts: [{ keyword: 'noteId', text: '$response.body#/id' }] },
+    ]);
+  });
+
+  it('says a reusable callback’s operations in place, and a reusable path item’s as names where a path lists them', () => {
+    const callback = component('callbacks', 'noteCreated');
+    const [called, usedBy] = callback.sections;
+    expect(called).toMatchObject({
+      kind: 'parts',
+      heading: { kind: 'text', text: '{$request.body#/callbackUrl}' },
+      chips: ['POST'],
+      summary: 'The note was created',
+    });
+    const responses = partsOf(called).find((s) => s.heading?.kind === 'label' && s.heading.label === 'responses');
+    if (responses === undefined) throw new Error('the callback’s operation has no responses');
+    expect(partsOf(responses)).toMatchObject([{ heading: { text: '204' }, description: 'Taken' }]);
+    expect(linksOf(usedBy).map((link) => link.outlineKey)).toEqual(['operation:/notes:post']);
+
+    const item = component('pathItems', 'me');
+    expect(linksOf(labelled(item, 'operations')).map((link) => link.outlineKey)).toEqual(['operation:/me:get']);
+    expect(linksOf(labelled(item, 'usedBy'))).toEqual([{ label: '/me', outlineKey: 'path:/me', detail: 'paths' }]);
+  });
+
+  it('leads only to parts the text holds, from every card it has', () => {
+    const groups = groupsOf(NOTES_HTTP, 'openapi-3.1');
+    const keys = everyLead(NOTES_HTTP, groups);
+    expect(keys.length).toBeGreaterThan(100);
+    expect(keys.filter((key) => findSpecOutlineSpan(groups, key) === null)).toEqual([]);
   });
 });
 

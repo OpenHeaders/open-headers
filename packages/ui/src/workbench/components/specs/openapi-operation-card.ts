@@ -1,0 +1,222 @@
+/**
+ * An operation, the path item it is written under and a callback, as
+ * OpenAPI's cards say them.
+ *
+ * An operation: the URL a call goes to — the first server that applies,
+ * its own before its path item's before the document's — the schemes a
+ * call must carry, its own where it writes any and the document's
+ * otherwise, its parameters and those its path item shares, its request
+ * body, its responses and its callbacks. A webhook's operation says no
+ * URL: its receiver gives the address.
+ *
+ * A path item — a path, a webhook, a reusable one — says its own
+ * parameters and its operations: a name that leads to each the outline
+ * lists, and one the outline does not list in place, under a heading of
+ * its own.
+ *
+ * A callback an operation names by a reference is a name that leads to
+ * it; one it writes itself is said in place, as a reusable callback's
+ * card says it: under each address it calls, the operations that
+ * address takes.
+ */
+
+import {
+  authorizationSection,
+  type OpenApiCardReader,
+  type OpenApiPartCard,
+  tagsField,
+  usedBySection,
+} from './openapi-card-readings';
+import { requestBodySection, responsesSection } from './openapi-content-card';
+import { openApiOperationLink } from './openapi-links';
+import { operationParameterSections, parameterSections } from './openapi-parameter-card';
+import { isOpenApiOperationVerb, OPENAPI_OPERATION_VERBS, openApiComponentGroupKey } from './openapi-part-keys';
+import type { OpenApiFollowed } from './openapi-reading';
+import {
+  fieldsSection,
+  partsSection,
+  plainField,
+  type SpecCardField,
+  type SpecCardHeading,
+  type SpecCardLink,
+  type SpecCardSection,
+} from './spec-card-shapes';
+import { isRecord, list, own, text } from './spec-doc-values';
+import {
+  described,
+  describedAt,
+  fieldsIfAny,
+  groupHeading,
+  lineFields,
+  linksIfAny,
+  standsFor,
+  unread,
+} from './spec-reading-card';
+
+/** What an operation's sections read, and its summary: its card's name, or the line under its heading in place. */
+const OPERATION_READ: ReadonlySet<string> = new Set([
+  'summary',
+  'description',
+  'tags',
+  'parameters',
+  'requestBody',
+  'responses',
+  'callbacks',
+  'security',
+  'servers',
+]);
+/** An operation's own card draws its id as its quiet line and strikes a deprecated one's name. */
+const OPERATION_CARD_READ: ReadonlySet<string> = new Set([...OPERATION_READ, 'operationId', 'deprecated']);
+const PATH_ITEM_READ: ReadonlySet<string> = new Set([
+  'description',
+  'parameters',
+  'servers',
+  ...OPENAPI_OPERATION_VERBS,
+]);
+
+/** The servers a part writes for itself, in place of the document's. */
+function ownServers(read: OpenApiFollowed): SpecCardSection[] {
+  const fields = list(own(read.value, 'servers')).flatMap((server): SpecCardField[] => {
+    const url = text(own(server, 'url'));
+    return url === undefined ? [] : [plainField(url, described(server))];
+  });
+  return fields.length > 0 ? [fieldsSection(groupHeading('servers', 'servers'), fields)] : [];
+}
+
+/** The first URL a list of servers says, the lists taken in order. */
+function firstServerUrl(...lists: unknown[]): string | undefined {
+  for (const servers of lists) {
+    for (const server of list(servers)) {
+      const url = text(own(server, 'url'));
+      if (url !== undefined) return url;
+    }
+  }
+  return undefined;
+}
+
+/** The operations a path item writes: a name that leads to each the outline lists, the others in place. */
+function operationsOf(reader: OpenApiCardReader, item: OpenApiFollowed, address?: string): SpecCardSection[] {
+  const { reading } = reader;
+  const listed: SpecCardLink[] = [];
+  const written: SpecCardSection[] = [];
+  for (const verb of isRecord(item.value) ? Object.keys(item.value) : []) {
+    if (!isOpenApiOperationVerb(verb)) continue;
+    const path = [...item.path, verb];
+    const part = reading.partAt(path);
+    if (part !== undefined) {
+      listed.push(openApiOperationLink(reading, part));
+      continue;
+    }
+    const operation: OpenApiFollowed = { value: own(item.value, verb), path };
+    const summary = text(own(operation.value, 'summary'));
+    // An operation in place is named by the address it is called at, its method beside; by its method where it has none.
+    const heading: SpecCardHeading = { kind: 'text', text: address ?? verb.toUpperCase() };
+    written.push(
+      partsSection(heading, operationSections(reader, operation, item, OPERATION_READ), {
+        ...(address !== undefined ? { chips: [verb.toUpperCase()] } : {}),
+        ...(summary !== undefined ? { summary } : {}),
+        ...described(operation.value),
+      }),
+    );
+  }
+  return [...linksIfAny({ kind: 'label', label: 'operations' }, listed), ...written];
+}
+
+/** What a callback says: under each address it calls, the operations that address takes. */
+function callbackSections(reader: OpenApiCardReader, callback: OpenApiFollowed): SpecCardSection[] {
+  const { reading } = reader;
+  if (!isRecord(callback.value)) return [];
+  return Object.keys(callback.value).flatMap((address) => {
+    if (address.startsWith('x-')) return [];
+    const item = reading.follow(own(callback.value, address), [...callback.path, address]);
+    return operationsOf(reader, item, address);
+  });
+}
+
+/**
+ * An operation's callbacks under one heading: one named by a reference
+ * a name that leads to it, one written in place said there.
+ */
+function callbacksSection(reader: OpenApiCardReader, operation: OpenApiFollowed): SpecCardSection[] {
+  const { reading } = reader;
+  const callbacks = own(operation.value, 'callbacks');
+  if (!isRecord(callbacks) || Object.keys(callbacks).length === 0) return [];
+  const named: SpecCardField[] = [];
+  const written: SpecCardSection[] = [];
+  for (const name of Object.keys(callbacks)) {
+    const callback = reading.follow(own(callbacks, name), [...operation.path, 'callbacks', name]);
+    if (callback.ref !== undefined) named.push(plainField(name, standsFor(reading, callback)));
+    else written.push(partsSection({ kind: 'text', text: name }, callbackSections(reader, callback)));
+  }
+  return [
+    partsSection(groupHeading(openApiComponentGroupKey('callbacks'), 'callbacks'), [...fieldsIfAny(named), ...written]),
+  ];
+}
+
+/**
+ * What an operation says under its name; `read` is what its holder
+ * draws of it another way, and the rest it says reads as the document
+ * wrote it.
+ */
+function operationSections(
+  reader: OpenApiCardReader,
+  operation: OpenApiFollowed,
+  pathItem: OpenApiFollowed | undefined,
+  read: ReadonlySet<string>,
+): SpecCardSection[] {
+  const { reading } = reader;
+  const { fields, lines } = unread(reading, operation, read);
+  const security = own(operation.value, 'security');
+  return [
+    ...fieldsIfAny([...fields, ...tagsField(reader, operation)]),
+    ...authorizationSection(reader, Array.isArray(security) ? security : reading.root.security),
+    ...ownServers(operation),
+    ...operationParameterSections(reader, operation, pathItem),
+    ...requestBodySection(reader, operation),
+    ...responsesSection(reader, operation),
+    ...callbacksSection(reader, operation),
+    ...lines,
+  ];
+}
+
+export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
+  const { reading } = reader;
+  const { value } = read;
+  const { under } = part;
+  const pathItem = under !== undefined ? reading.read(under) : undefined;
+  const subtitle = text(own(value, 'operationId'));
+  const server = firstServerUrl(own(value, 'servers'), own(pathItem?.value, 'servers'), reading.root.servers) ?? '';
+  const called = under?.kind === 'paths' ? `${server.replace(/\/$/, '')}${under.name}` : undefined;
+  return {
+    ...base,
+    deprecated: own(value, 'deprecated') === true,
+    ...(subtitle !== undefined ? { subtitle } : {}),
+    ...(called !== undefined ? { url: called } : {}),
+    ...lineFields(reading, read, ['operationId']),
+    ...describedAt(reading, read),
+    sections: operationSections(reader, read, pathItem, OPERATION_CARD_READ),
+  };
+};
+
+/** A path's card, a webhook's and a reusable path item's; the reusable one says what refers to it. */
+export const pathItemCard: OpenApiPartCard = (reader, base, part, read) => {
+  const { reading } = reader;
+  const { fields, lines } = unread(reading, read, PATH_ITEM_READ);
+  return {
+    ...base,
+    ...describedAt(reading, read),
+    sections: [
+      ...fieldsIfAny(fields),
+      ...ownServers(read),
+      ...parameterSections(reader, read),
+      ...operationsOf(reader, read),
+      ...lines,
+      ...(part.kind === 'pathItems' ? [usedBySection(reader, part)] : []),
+    ],
+  };
+};
+
+export const callbackCard: OpenApiPartCard = (reader, base, part, read) => ({
+  ...base,
+  sections: [...callbackSections(reader, read), usedBySection(reader, part)],
+});

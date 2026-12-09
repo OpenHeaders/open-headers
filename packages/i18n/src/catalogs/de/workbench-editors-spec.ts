@@ -309,6 +309,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyMessage':
     'Keine Nachricht ist aufgeführt, daher gilt jede Nachricht des Kanals.',
   'workbench.editors.spec.preview.note.madeFromSchema': 'Aus dem Schema erzeugt.',
+  'workbench.editors.spec.preview.note.sharedParameters': 'Gilt für jede Operation desselben Pfads oder Webhooks.',
   'workbench.editors.spec.generate.button': 'Sammlung generieren',
   'workbench.editors.spec.generate.collectionsButton': 'Sammlungen',
   'workbench.editors.spec.generate.popoverTitle': 'Generierte Sammlungen',

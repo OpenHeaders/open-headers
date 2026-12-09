@@ -102,6 +102,22 @@
   overflow-wrap: anywhere;
 }
 
+/* What an entry written in place says by sections of its own — a
+ * response's headers, bodies and links: set in from its heading, each
+ * a step under the one before. */
+.oh-spec-card-under {
+  display: flex;
+  flex-direction: column;
+  row-gap: 10px;
+  min-width: 0;
+  padding: 6px 0 2px;
+  padding-inline-start: 12px;
+}
+
+.oh-spec-card-under > section {
+  min-width: 0;
+}
+
 /* A name that leads to its part where it stands as a heading or at a
  * line's end: the colour of the words around it, a link's under the
  * pointer. */

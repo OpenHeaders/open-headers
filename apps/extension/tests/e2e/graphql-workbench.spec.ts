@@ -1611,11 +1611,13 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths › /memos › List memos');
   await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
   await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
-  await expect(panel.getByTestId('spec-card-field')).toHaveText(['200Memo[]application/jsonThe memos']);
+  await expect(panel.getByTestId('spec-card-heading')).toHaveText(['Responses', '200', 'application/jsonMemo[]']);
+  await expect(panel.getByTestId('spec-card-part-description')).toHaveText('The memos');
+  await expect(panel.getByTestId('spec-card-field')).toHaveText(['itemsMemo']);
 
   // The schema's name in the response is a link: the caret goes to the
   // schema, its card shows, and the closed Components row stands for it.
-  await go('schema:Memo').click();
+  await go('schema:Memo').first().click();
   await expect(title).toHaveText('Memo');
   await expect(panel.getByTestId('spec-card-where')).toHaveText('Components › Schemas › Memo');
   await expect(row('components')).toHaveClass(SELECTED);

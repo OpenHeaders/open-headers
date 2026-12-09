@@ -317,6 +317,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyMessage':
     'No se indica ningún mensaje, así que se aplican todos los mensajes del canal.',
   'workbench.editors.spec.preview.note.madeFromSchema': 'Generado a partir del esquema.',
+  'workbench.editors.spec.preview.note.sharedParameters':
+    'Compartidos por todas las operaciones de la misma ruta o webhook.',
   'workbench.editors.spec.generate.button': 'Generar colección',
   'workbench.editors.spec.generate.collectionsButton': 'Colecciones',
   'workbench.editors.spec.generate.popoverTitle': 'Colecciones generadas',

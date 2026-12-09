@@ -283,6 +283,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyServer': 'On every server of the document.',
   'workbench.editors.spec.preview.note.everyMessage': 'No message is listed, so every message of the channel applies.',
   'workbench.editors.spec.preview.note.madeFromSchema': 'Made from the schema.',
+  'workbench.editors.spec.preview.note.sharedParameters': 'Shared by every operation of the same path or webhook.',
   'workbench.editors.spec.generate.button': 'Generate Collection',
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Generated collections',

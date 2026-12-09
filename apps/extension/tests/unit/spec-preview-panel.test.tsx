@@ -142,21 +142,26 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-title')).toBe('List notes');
     expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('line-through');
     expect(textOf('spec-card-url')).toBe('https://api.openheaders.io/v1/notes');
+    // A response stands under its status, its body under the content type, each set in under the one before.
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
       'Query Params',
       'Responses',
+      '200',
+      'application/jsonNote[]',
+      'default→ ./errors.yaml#/Problem',
     ]);
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
       'limitintegerRequired',
-      '200Note[]application/jsonThe notes',
-      'default./errors.yaml#/Problem',
+      'itemsNote',
     ]);
+    const responses = screen.getAllByTestId('spec-card-heading')[1].closest('section');
+    expect(responses?.querySelectorAll('.oh-spec-card-under section')).toHaveLength(3);
     expect(textOf('spec-card-external')).toBe('A reference to another file is named as written; it is not read.');
 
     act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
     expect(textOf('spec-card-where')).toBe('Components › Schemas › Note');
     expect(textOf('spec-card-title')).toBe('Note');
-    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual(['GETList notes']);
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual(['GET/notesList notes']);
     expect(screen.queryByTestId('spec-card-external')).toBeNull();
   });
 
@@ -453,9 +458,9 @@ describe('SpecPreviewPanel', () => {
     sayOutline();
     publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
     renderPanel(SPEC_TAB);
-    const described = screen.getAllByTestId('spec-card-field-description').map((node) => node.textContent);
+    const described = screen.getAllByTestId('spec-card-part-description').map((node) => node.textContent);
     expect(described).toEqual(['The notes']);
-    expect(screen.getByTestId('spec-card-field-description').querySelector('.oh-markdown-inherit p')?.textContent).toBe(
+    expect(screen.getByTestId('spec-card-part-description').querySelector('.oh-markdown-inherit p')?.textContent).toBe(
       'The notes',
     );
   });
@@ -528,8 +533,8 @@ describe('SpecPreviewPanel', () => {
     publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
     renderPanel(SPEC_TAB);
 
-    // The schema a response names leads to it; the reference to another file leads nowhere.
-    expect(goes().map((node) => node.textContent)).toEqual(['Note']);
+    // The schema a response names leads to it, beside its content type and in its field; the reference to another file leads nowhere.
+    expect(goes().map((node) => node.textContent)).toEqual(['Note', 'Note']);
     fireEvent.click(goes()[0]);
     expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'schema:Note' });
 
