@@ -153,6 +153,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'Der Debug-Modus bewahrt diesen Inhalt nicht mehr auf.',
   'panel.inspector.bodyState.unavailable.newerListed':
     'Eine neuere Anfrage an diese Adresse ist mit ihrem Inhalt aufgeführt.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'Eine neuere Anfrage an diesen Pfad ist aufgeführt, mit anderen Query-Parametern.',
   'panel.inspector.bodyState.unavailable.notMadeAgain':
     'Die Seite wurde seitdem neu geladen, ohne diese Anfrage zu stellen.',
   'panel.inspector.bodyState.openNewerRequest': 'Neuere Anfrage öffnen',

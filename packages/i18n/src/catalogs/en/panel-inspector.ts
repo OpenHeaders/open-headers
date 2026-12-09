@@ -146,6 +146,8 @@ export const panelInspector = {
     'This request was made before Debug mode was last turned on, so its content was not kept.',
   'panel.inspector.bodyState.unavailable.released': 'Debug mode no longer keeps this content.',
   'panel.inspector.bodyState.unavailable.newerListed': 'A newer request to this address is listed with its content.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'A newer request to this path is listed, with a different query.',
   'panel.inspector.bodyState.unavailable.notMadeAgain': 'The page has loaded again since, without making this request.',
   'panel.inspector.bodyState.openNewerRequest': 'Open the newer request',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Content is too large to show here.',

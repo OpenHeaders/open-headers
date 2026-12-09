@@ -251,6 +251,21 @@ describe('a notice that leads on', () => {
     },
   );
 
+  it('a later request that shares the path alone is offered as one whose query differs', () => {
+    const onOpenNewerRequest = vi.fn();
+    render(
+      <BodyStateView
+        state={FEED_CLOSED}
+        declaredMime="application/json"
+        noticeLinks={{ onOpenNewerRequest, newerQueryDiffers: true }}
+      />,
+    );
+    expect(screen.getByText('A newer request to this path is listed, with a different query.')).toBeTruthy();
+    expect(screen.queryByText(NEWER)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the newer request' }));
+    expect(onOpenNewerRequest).toHaveBeenCalledTimes(1);
+  });
+
   it('once the page has loaded again without the request, a reload is no longer offered', () => {
     render(
       <BodyCaptureControlContext.Provider value={RELOAD}>

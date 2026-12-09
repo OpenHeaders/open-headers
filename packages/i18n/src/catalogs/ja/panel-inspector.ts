@@ -161,6 +161,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'デバッグモードはこのコンテンツをもう保持していません。',
   'panel.inspector.bodyState.unavailable.newerListed':
     'このアドレスへの新しいリクエストが、コンテンツとともに一覧にあります。',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'このパスへの新しいリクエストが一覧にあります。クエリは異なります。',
   'panel.inspector.bodyState.unavailable.notMadeAgain':
     'その後ページは再読み込みされましたが、このリクエストは行われていません。',
   'panel.inspector.bodyState.openNewerRequest': '新しいリクエストを開く',

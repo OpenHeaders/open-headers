@@ -27,6 +27,8 @@ export interface BodyNoticeLinks {
   onOpenStreamTab?: () => void;
   /** Opens a later request to the same address whose content is not lost; absent where none is listed. */
   onOpenNewerRequest?: () => void;
+  /** That later request shares the path alone: its query differs. */
+  newerQueryDiffers?: boolean;
   /** The page has loaded again since the request was made. */
   loadedAgain?: boolean;
 }
@@ -69,7 +71,11 @@ export function useBodyNotice(state: BodyState, links: BodyNoticeLinks = NO_LINK
   if (!isUnkeptBody(state.reason)) return { detail: unavailableMessage(t, state.reason) };
   if (links.onOpenNewerRequest) {
     return {
-      detail: t('panel.inspector.bodyState.unavailable.newerListed'),
+      detail: t(
+        links.newerQueryDiffers
+          ? 'panel.inspector.bodyState.unavailable.newerOtherQuery'
+          : 'panel.inspector.bodyState.unavailable.newerListed',
+      ),
       action: (
         <button
           type="button"

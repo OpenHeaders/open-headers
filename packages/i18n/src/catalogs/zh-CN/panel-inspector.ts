@@ -143,6 +143,7 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.unwatched': '此请求是在上次开启调试模式之前发出的，因此未保留其内容。',
   'panel.inspector.bodyState.unavailable.released': '调试模式已不再保留此内容。',
   'panel.inspector.bodyState.unavailable.newerListed': '列表中有发往此地址的较新请求，并带有其内容。',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery': '列表中有发往此路径的较新请求，但查询参数不同。',
   'panel.inspector.bodyState.unavailable.notMadeAgain': '此后页面已重新加载，但未发出此请求。',
   'panel.inspector.bodyState.openNewerRequest': '打开较新的请求',
   'panel.inspector.bodyState.unavailable.tooLarge': '内容过大，无法在此处显示。',

@@ -159,6 +159,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'Modul Depanare nu mai păstrează acest conținut.',
   'panel.inspector.bodyState.unavailable.newerListed':
     'O cerere mai nouă către această adresă este listată cu conținutul ei.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'O cerere mai nouă către această cale este listată, cu alți parametri de interogare.',
   'panel.inspector.bodyState.unavailable.notMadeAgain':
     'Pagina s-a încărcat din nou între timp, fără să facă această cerere.',
   'panel.inspector.bodyState.openNewerRequest': 'Deschideți cererea mai nouă',

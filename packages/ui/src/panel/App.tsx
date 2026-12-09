@@ -108,7 +108,7 @@ import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
 import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focus-store';
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
-import { newerRequestWithContent } from './data/newer-request';
+import { type NewerRequest, newerRequestWithContent } from './data/newer-request';
 import {
   buildCacheEntryTab,
   buildCookieDraftTab,
@@ -462,7 +462,7 @@ function PanelContentReady({
     [data.lookupByUrl],
   );
   const getNewerRequest = useCallback(
-    (lifecycle: RequestLifecycle, bodyOnDemand: boolean): InspectorRowWithFires | null =>
+    (lifecycle: RequestLifecycle, bodyOnDemand: boolean): NewerRequest | null =>
       newerRequestWithContent(data.rows, lifecycle, bodyOnDemand),
     [data.rows],
   );

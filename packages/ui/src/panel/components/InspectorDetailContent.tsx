@@ -32,6 +32,7 @@ import {
 import { base64ToBytes } from '../data/base64';
 import { isTextMime } from '../data/mime';
 import { hasObservedResponseData, isPreservedUnknown, supersessionAnchorFromPages } from '../data/request-state';
+import type { NewerRequest } from '../data/newer-request';
 import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
@@ -71,9 +72,10 @@ interface InspectorDetailContentProps {
   pageOrigin: string | null;
   onOpenRequest?: (requestId: string) => void;
   getRowByUrl: (url: string) => InspectorRowWithFires | null;
-  /** A later request to the same address whose content is not lost — the one
-   *  to read in place of a request whose content nothing kept. */
-  getNewerRequest?: (lifecycle: RequestLifecycle, bodyOnDemand: boolean) => InspectorRowWithFires | null;
+  /** A later request to the same address, or failing that the same path,
+   *  whose content is not lost — the one to read in place of a request whose
+   *  content nothing kept. */
+  getNewerRequest?: (lifecycle: RequestLifecycle, bodyOnDemand: boolean) => NewerRequest | null;
   cacheBypassEnabled: boolean;
   liveRulesMode: boolean;
   activeSection: DetailSection;
@@ -486,11 +488,11 @@ export function InspectorDetailContent({
   const streamSection: DetailSection | null = showMessages ? 'messages' : showEventStream ? 'eventstream' : null;
   const bodyState = section === 'response' || section === 'preview' ? classifyBodyState(lc, bodyOnDemand) : null;
   const unkept = bodyState?.kind === 'unavailable' && isUnkeptBody(bodyState.reason);
-  const newerRequestId = unkept ? getNewerRequest?.(lc, bodyOnDemand)?.lifecycle.requestId : undefined;
+  const newer = unkept && onOpenRequest ? (getNewerRequest?.(lc, bodyOnDemand) ?? null) : null;
   const noticeLinks: BodyNoticeLinks = {
     onOpenStreamTab: streamSection ? () => onSectionChange(streamSection) : undefined,
-    onOpenNewerRequest:
-      newerRequestId !== undefined && onOpenRequest ? () => onOpenRequest(newerRequestId) : undefined,
+    onOpenNewerRequest: newer && onOpenRequest ? () => onOpenRequest(newer.row.lifecycle.requestId) : undefined,
+    newerQueryDiffers: newer !== null && !newer.sameAddress,
     loadedAgain: unkept && pages.some((page) => page.startedAtMs > lc.startedAtMs),
   };
 

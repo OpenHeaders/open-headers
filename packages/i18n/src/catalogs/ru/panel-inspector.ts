@@ -154,6 +154,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'Режим отладки больше не хранит это содержимое.',
   'panel.inspector.bodyState.unavailable.newerListed':
     'В списке есть более новый запрос на этот адрес с его содержимым.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'В списке есть более новый запрос по этому пути, с другими параметрами запроса.',
   'panel.inspector.bodyState.unavailable.notMadeAgain': 'С тех пор страница загрузилась снова, не сделав этот запрос.',
   'panel.inspector.bodyState.openNewerRequest': 'Открыть более новый запрос',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Содержимое слишком велико для отображения здесь.',

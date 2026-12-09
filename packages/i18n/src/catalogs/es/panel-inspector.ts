@@ -142,6 +142,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'El modo de depuración ya no conserva este contenido.',
   'panel.inspector.bodyState.unavailable.newerListed':
     'Hay una solicitud más reciente a esta dirección con su contenido.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    'Hay una solicitud más reciente a esta ruta, con otros parámetros de consulta.',
   'panel.inspector.bodyState.unavailable.notMadeAgain':
     'La página se ha vuelto a cargar desde entonces sin hacer esta solicitud.',
   'panel.inspector.bodyState.openNewerRequest': 'Abrir la solicitud más reciente',

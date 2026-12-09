@@ -155,6 +155,8 @@ export const panelInspector = {
     '이 요청은 디버그 모드를 마지막으로 켜기 전에 보낸 것이어서 콘텐츠가 보관되지 않았습니다.',
   'panel.inspector.bodyState.unavailable.released': '디버그 모드가 이 콘텐츠를 더 이상 보관하지 않습니다.',
   'panel.inspector.bodyState.unavailable.newerListed': '이 주소로 보낸 더 새로운 요청이 콘텐츠와 함께 목록에 있습니다.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    '이 경로로 보낸 더 새로운 요청이 목록에 있습니다. 쿼리는 다릅니다.',
   'panel.inspector.bodyState.unavailable.notMadeAgain':
     '그 뒤로 페이지가 다시 로드되었지만 이 요청은 보내지 않았습니다.',
   'panel.inspector.bodyState.openNewerRequest': '더 새로운 요청 열기',

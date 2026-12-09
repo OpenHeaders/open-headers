@@ -139,6 +139,8 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.released': 'Le mode débogage ne conserve plus ce contenu.',
   'panel.inspector.bodyState.unavailable.newerListed':
     'Une requête plus récente vers cette adresse figure dans la liste avec son contenu.',
+  'panel.inspector.bodyState.unavailable.newerOtherQuery':
+    "Une requête plus récente vers ce chemin figure dans la liste, avec d'autres paramètres de requête.",
   'panel.inspector.bodyState.unavailable.notMadeAgain': 'La page a été rechargée depuis, sans faire cette requête.',
   'panel.inspector.bodyState.openNewerRequest': 'Ouvrir la requête plus récente',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Le contenu est trop volumineux pour être affiché ici.',

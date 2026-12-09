@@ -58,8 +58,10 @@
  *  15. A request made with Debug mode off has no content and its notice
  *      offers the switch; once Debug mode is on the same request says it
  *      was made too early and offers "Reload page" with its chord. After
- *      the reload the notice says the page did not make it again; once the
- *      page does, the notice opens that newer request, with its content.
+ *      the reload the notice says the page did not make it again; a
+ *      request to the same path is offered as one whose query differs, and
+ *      once the page makes the request itself again the notice opens that
+ *      newer one, with its content.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -767,10 +769,15 @@ test('a request made before Debug mode was on says so, and its notice reloads th
   await expect(notice).toContainText('The page has loaded again since, without making this request.');
   await expect(notice.getByRole('button')).toHaveCount(0);
 
-  // The page makes it again: the notice leads to the newer request, which shows its content.
+  // A request to the same path with another query is offered as that.
+  await heldPage.evaluate(() => window.ohRequest('another-query'));
+  await expect(notice).toContainText('A newer request to this path is listed, with a different query.');
+  await expect(notice.getByRole('button', { name: 'Open the newer request' })).toBeVisible();
+
+  // The page makes the request itself again: the notice leads to it, and it shows its content.
   await heldPage.evaluate(() => window.ohRequest('before-debug'));
   await expect(notice).toContainText('A newer request to this address is listed with its content.');
   await notice.getByRole('button', { name: 'Open the newer request' }).click();
-  await expect(windowPage.locator('.dt-response-view:visible')).toContainText('John Doe', { timeout: 10_000 });
+  await expect(windowPage.locator('.dt-response-view:visible')).toContainText('before-debug', { timeout: 10_000 });
   await expect(notice).toHaveCount(0);
 });
