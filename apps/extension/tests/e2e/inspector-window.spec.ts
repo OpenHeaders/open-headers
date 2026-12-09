@@ -52,6 +52,9 @@
  *  13. The toolbar's first button reloads the tab too, and so does its
  *      chord (Shift with R) from anywhere but a field; the button's hint
  *      and the empty list both draw the chord.
+ *  14. The side pane and the editor open even; the divider between them
+ *      moves with the pointer, pixel for pixel, and stays where it is let
+ *      go.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -674,4 +677,32 @@ test('the toolbar’s Reload page and its chord load the tab again, and both say
   const hero = reloadOffer();
   await expect(hero).toBeVisible();
   await expect(hero).toContainText(/⇧\+R$|Shift\+R$/);
+});
+
+test('the divider between the side pane and the editor moves with the pointer and stays where it is let go', async () => {
+  const side = windowPage.locator('.rules-shell-cell--left');
+  const editor = windowPage.locator('.rules-shell-cell--editor');
+  const widthOf = (cell: Locator): Promise<number> => cell.evaluate((el) => el.getBoundingClientRect().width);
+
+  // Never dragged, the two share the room between the rails evenly.
+  const start = await widthOf(side);
+  expect(Math.abs(start - (await widthOf(editor)))).toBeLessThanOrEqual(1);
+
+  const handle = await side.locator('> .oh-sash').boundingBox();
+  if (!handle) throw new Error('the side pane has no divider');
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await windowPage.mouse.move(x, y);
+  await windowPage.mouse.down();
+
+  // The first pixel of the drag is one pixel of the pane, and so is every one after it.
+  await windowPage.mouse.move(x - 1, y);
+  expect(Math.abs((await widthOf(side)) - (start - 1))).toBeLessThanOrEqual(0.5);
+  await windowPage.mouse.move(x - 120, y, { steps: 6 });
+  expect(Math.abs((await widthOf(side)) - (start - 120))).toBeLessThanOrEqual(0.5);
+
+  // Let go: the width the drag ended on is the width kept.
+  await windowPage.mouse.up();
+  await windowPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(Math.abs((await widthOf(side)) - (start - 120))).toBeLessThanOrEqual(0.5);
 });

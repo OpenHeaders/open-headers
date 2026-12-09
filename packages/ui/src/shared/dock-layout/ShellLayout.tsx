@@ -34,7 +34,7 @@ import { type CollisionDetection, closestCenter, DndContext, DragOverlay, Measur
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { BAR_COMPACT_WIDTH, BAR_LABELED_MAX, BAR_LABELED_MIN } from './constants';
+import { BAR_LABELED_MAX, BAR_LABELED_MIN, railWidths } from './constants';
 import { BottomRegion, SideRegion } from './DockRegions';
 import { computeDropZoneRects } from './drop-zone-rects';
 import DropZoneOverlay from './DropZoneOverlay';
@@ -179,6 +179,7 @@ function ShellLayoutInner<T extends string>({
   const shellRef = useRef<HTMLDivElement>(null);
   useNativeDragGuard(shellRef);
   const gridRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
   const barLeftRef = useRef<HTMLDivElement>(null);
   const barRightRef = useRef<HTMLDivElement>(null);
   const leftCellRef = useRef<HTMLDivElement>(null);
@@ -193,8 +194,7 @@ function ShellLayoutInner<T extends string>({
   // user drags between BAR_LABELED_MIN and BAR_LABELED_MAX, persisted
   // per rail via the host settings.
   const compactBars = !showToolWindowLabels;
-  const barLeft = compactBars ? BAR_COMPACT_WIDTH : activityBarWidths.left;
-  const barRight = compactBars ? BAR_COMPACT_WIDTH : activityBarWidths.right;
+  const { left: barLeft, right: barRight } = railWidths(showToolWindowLabels, activityBarWidths);
 
   // Fixed px inputs go straight onto the grid as custom properties.
   const trackStyle = useMemo(
@@ -212,18 +212,23 @@ function ShellLayoutInner<T extends string>({
 
   // The three pane sizes are written from a layout effect (pre-paint)
   // rather than the style prop: in the proportional model a px seed
-  // becomes a share of the grid, which needs the grid measured. The
-  // host owns these values — whenever `sizes` changes (persisted drag
-  // flowing back, workspace switch, panel re-dock) they're re-applied;
-  // a drag in progress writes the same properties directly.
+  // becomes a share of the pane grid, which needs it measured — the
+  // center, where the pane tracks live and a percentage resolves, not
+  // the outer grid that also holds the rails. The host owns these
+  // values — whenever `sizes` changes (persisted drag flowing back,
+  // workspace switch, panel re-dock) they're re-applied; a drag in
+  // progress writes the same properties directly.
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
-    const gridW = grid.clientWidth;
-    grid.style.setProperty(SHELL_TRACK_VARS.sidebar, trackValue(sizes.sidebar.preferred, proportionalHorizontal, gridW));
+    const panesW = widthOf(centerRef.current);
+    grid.style.setProperty(
+      SHELL_TRACK_VARS.sidebar,
+      trackValue(sizes.sidebar.preferred, proportionalHorizontal, panesW),
+    );
     grid.style.setProperty(
       SHELL_TRACK_VARS.inspector,
-      trackValue(sizes.inspector.preferred, proportionalHorizontal, gridW),
+      trackValue(sizes.inspector.preferred, proportionalHorizontal, panesW),
     );
     grid.style.setProperty(SHELL_TRACK_VARS.bottom, trackValue(sizes.bottom.preferred, false, 0));
   }, [sizes, proportionalHorizontal]);
@@ -249,13 +254,13 @@ function ShellLayoutInner<T extends string>({
       if (!grid || !cell) return null;
       const start = widthOf(cell);
       const slack = widthOf(editorCellRef.current) - sizes.editorMin;
-      const gridW = grid.clientWidth;
+      const panesW = widthOf(centerRef.current);
       const varName = SHELL_TRACK_VARS[pane];
       return {
         start,
         min: sizes[pane].min,
         max: Math.max(sizes[pane].min, Math.min(sizes[pane].max, start + slack)),
-        apply: (px) => grid.style.setProperty(varName, trackValue(px, proportionalHorizontal, gridW)),
+        apply: (px) => grid.style.setProperty(varName, trackValue(px, proportionalHorizontal, panesW)),
         commit: reportColumns,
       };
     },
@@ -269,7 +274,10 @@ function ShellLayoutInner<T extends string>({
       const grid = gridRef.current;
       if (!grid) return;
       const target = sizes[pane].resetTarget ?? sizes[pane].min;
-      grid.style.setProperty(SHELL_TRACK_VARS[pane], trackValue(target, proportionalHorizontal, grid.clientWidth));
+      grid.style.setProperty(
+        SHELL_TRACK_VARS[pane],
+        trackValue(target, proportionalHorizontal, widthOf(centerRef.current)),
+      );
       reportColumns();
     },
     [sizes, proportionalHorizontal, reportColumns],
@@ -399,7 +407,7 @@ function ShellLayoutInner<T extends string>({
         {!compactBars && <Sash axis="x" edge="end" begin={beginBarLeft} onReset={resetBars} />}
       </div>
 
-      <div className={centerClass}>
+      <div className={centerClass} ref={centerRef}>
         <div
           className="rules-shell-cell rules-shell-cell--left"
           ref={leftCellRef}

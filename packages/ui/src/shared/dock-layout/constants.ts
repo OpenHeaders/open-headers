@@ -37,3 +37,11 @@ export const BAR_LABELED_MIN = 64;
 // after rail + tab padding, with slack for larger UI scales and the
 // wordier locales. 160 clipped them even at full stretch.
 export const BAR_LABELED_MAX = 280;
+
+/** Each rail's width as drawn: pinned in icon-only mode, the user's own with labels. */
+export function railWidths(
+  showLabels: boolean,
+  widths: { left: number; right: number },
+): { left: number; right: number } {
+  return showLabels ? widths : { left: BAR_COMPACT_WIDTH, right: BAR_COMPACT_WIDTH };
+}

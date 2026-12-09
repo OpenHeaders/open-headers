@@ -32,6 +32,7 @@ import type {
 import {
   createShellEventBus,
   makeEditorTabCollisionDetection,
+  railWidths,
   ShellEventBusContext,
   ShellLayout,
   useFocusRegion,
@@ -196,10 +197,11 @@ const NO_PANE_SHARES: PanelPaneShares = { sidebar: null, inspector: null, bottom
 
 const clampPx = (px: number, min: number, max: number) => Math.max(min, Math.min(max, px));
 
-function getPanelSizes(shares: PanelPaneShares) {
+function getPanelSizes(shares: PanelPaneShares, railsWidth: number) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const half = Math.round(vw * 0.5);
+  // Half of the room between the two rails: the sidebar and the editor open even.
+  const half = Math.round((vw - railsWidth) * 0.5);
   const sidebarMax = Math.round(vw * 0.65);
   return {
     // `resetTarget` = the seed, so a sash double-click restores the
@@ -543,8 +545,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // whole shell per frame). Seam drags flow back as shares so the
   // recompute preserves the user's split.
   const [paneShares, setPaneShares] = useState<PanelPaneShares>(NO_PANE_SHARES);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: responsive.width IS getPanelSizes's input (window.innerWidth), read at call time
-  const panelSizes = useMemo(() => getPanelSizes(paneShares), [responsive.width, paneShares]);
   const handleHorizontalResize = useCallback((px: number[]) => {
     const vw = window.innerWidth;
     if (vw <= 0) return;
@@ -617,6 +617,10 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     },
     [setBarWidthLeft, setBarWidthRight],
   );
+  const rails = railWidths(activityLabels, { left: barWidthLeft, right: barWidthRight });
+  const railsWidth = rails.left + rails.right;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: responsive.width IS getPanelSizes's input (window.innerWidth), read at call time
+  const panelSizes = useMemo(() => getPanelSizes(paneShares, railsWidth), [responsive.width, paneShares, railsWidth]);
 
   // ── Onboarding tour (null = self-gated; true = gear-menu replay) ──
   const [tourOpen, setTourOpen] = useState<boolean | null>(null);

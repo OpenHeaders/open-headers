@@ -54,11 +54,12 @@ interface HarnessProps {
   alignment: BottomPanelAlignment;
   onHorizontalResize: (sizes: number[]) => void;
   expose: (tl: DockLayoutApi<Id>) => void;
+  proportional?: boolean;
 }
 
 const focusStore = createFocusStore();
 
-const Harness: React.FC<HarnessProps> = ({ alignment, onHorizontalResize, expose }) => {
+const Harness: React.FC<HarnessProps> = ({ alignment, onHorizontalResize, expose, proportional }) => {
   const tl = useDockLayout<Id>({ windowDefs: DEFS, windowMap: MAP, focusStore });
   expose(tl);
   return (
@@ -77,6 +78,7 @@ const Harness: React.FC<HarnessProps> = ({ alignment, onHorizontalResize, expose
       onActivityBarResize={() => {}}
       sizes={SIZES}
       focusStore={focusStore}
+      proportionalHorizontal={proportional}
     />
   );
 };
@@ -88,13 +90,43 @@ function center(grid: HTMLElement): HTMLElement {
   return el;
 }
 
-function mount(alignment: BottomPanelAlignment = 'center') {
+/** jsdom lays nothing out: give the shell's boxes the widths a 1156 px window with two 78 px rails would. */
+function layOut(): () => void {
+  const widths: Record<string, number> = {
+    'rules-shell-grid': 1156,
+    'rules-shell-center': 1000,
+    'rules-shell-cell--left': 300,
+    'rules-shell-cell--editor': 700,
+  };
+  const widthOf = (el: HTMLElement): number =>
+    Object.entries(widths).find(([name]) => el.classList.contains(name))?.[1] ?? 0;
+  const kept = ['offsetWidth', 'clientWidth'].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
+  );
+  for (const [name] of kept) {
+    Object.defineProperty(HTMLElement.prototype, name, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return widthOf(this);
+      },
+    });
+  }
+  return () => {
+    for (const [name, descriptor] of kept) {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, name, descriptor);
+      else Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
+  };
+}
+
+function mount(alignment: BottomPanelAlignment = 'center', proportional = false) {
   const onHorizontalResize = vi.fn();
   let tl: DockLayoutApi<Id> | null = null;
   const api = render(
     <Harness
       alignment={alignment}
       onHorizontalResize={onHorizontalResize}
+      proportional={proportional}
       expose={(next) => {
         tl = next;
       }}
@@ -168,6 +200,31 @@ describe('ShellLayout — CSS-track shell', () => {
     expect(document.documentElement.classList.contains('oh-sash-dragging-x')).toBe(false);
     expect(onHorizontalResize).toHaveBeenCalledTimes(1);
     expect(onHorizontalResize).toHaveBeenCalledWith([0, 0, 0]);
+  });
+
+  it('a proportional pane is a share of the room between the rails: the seed, a drag and a reset land on their pixels', () => {
+    const restore = layOut();
+    try {
+      const { grid, onHorizontalResize } = mount('center', true);
+      // 300 of the 1000 px the panes share — of the 1156 with the rails it would be 25.952%.
+      expect(grid.style.getPropertyValue(SHELL_TRACK_VARS.sidebar)).toBe('30.000%');
+      expect(grid.style.getPropertyValue(SHELL_TRACK_VARS.inspector)).toBe('32.000%');
+
+      const sash = grid.querySelector<HTMLElement>('.rules-shell-cell--left > .oh-sash');
+      if (!sash) throw new Error('sidebar sash missing');
+      fireEvent.pointerDown(sash, { button: 0, clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(sash, { clientX: 101, pointerId: 1 });
+      expect(grid.style.getPropertyValue(SHELL_TRACK_VARS.sidebar)).toBe('30.100%');
+      fireEvent.pointerMove(sash, { clientX: 160, pointerId: 1 });
+      expect(grid.style.getPropertyValue(SHELL_TRACK_VARS.sidebar)).toBe('36.000%');
+      fireEvent.pointerUp(sash, { pointerId: 1 });
+      expect(onHorizontalResize).toHaveBeenCalledTimes(1);
+
+      fireEvent.doubleClick(sash);
+      expect(grid.style.getPropertyValue(SHELL_TRACK_VARS.sidebar)).toBe('20.000%');
+    } finally {
+      restore();
+    }
   });
 
   it('labeled rails carry a sash on their inner edge', () => {
