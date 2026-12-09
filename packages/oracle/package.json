@@ -21,6 +21,10 @@
       "import": "./src/sync/service/index.ts",
       "default": "./dist/sync/service/index.js"
     },
+    "./sync/mutation-stream-bridge": {
+      "import": "./src/sync/mutation-stream-bridge/index.ts",
+      "default": "./dist/sync/mutation-stream-bridge/index.js"
+    },
     "./sync/*": {
       "import": "./src/sync/*.ts",
       "default": "./dist/sync/*.js"

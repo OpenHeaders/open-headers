@@ -2,7 +2,7 @@
  * Outbound transport gate — the single authority deciding whether a
  * locally-committed envelope may cross the wire toward the backend.
  *
- * Sender-side sibling of `mutation-stream-bridge.ts` (which owns the
+ * Sender-side sibling of `mutation-stream-bridge` (which owns the
  * receiver-side org filter). Every outbound path funnels through
  * {@link evaluateOutboundEnvelope} — the live forwarder, the reconnect
  * pending-out flush, and (Phase U6.3+) the handshake state-vector fold —
