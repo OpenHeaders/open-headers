@@ -3,8 +3,10 @@
  *
  * Renders "Paused on this tab" whenever the surface's tab is among the
  * paused tabs — whatever rules exist — with the way back in its card, and
- * "Tab out of scope" only when Debug mode is on, a realizable debug-tier
- * rule exists, and the surface's tab is OUTSIDE the live CDP roster. The tab is resolved from `tabSource`: the panel inspects a fixed
+ * "Tab out of scope" only when the background says Debug mode is on, a
+ * realizable debug-tier rule exists, and the surface's tab is in none of the
+ * background's lists — not while the tab is on its way in, and not on the
+ * word of this surface's own copy of the switch. The tab is resolved from `tabSource`: the panel inspects a fixed
  * tab (`inspected`), the popup / side panel follow the active tab (`active`).
  * Pins both tab-source paths plus every silencing gate.
  */
@@ -169,11 +171,39 @@ describe('DebugModeDormantNotice', () => {
     expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
   });
 
-  it('stays silent while the master switch is off', async () => {
-    set('inspection.cdpEnabled', false);
+  it('stays silent while the background says the master switch is off — the switch here moves first', async () => {
+    // Just turned on here: the setting is on, the background has not acted on it yet.
+    mockCall.mockResolvedValue({
+      snapshot: { cdp: { context: { enabled: false, tabs: [], attachingTabs: [], pausedTabs: [], pinnedTabs: [] } } },
+    });
     render(<DebugModeDormantNotice tabSource="active" hasRealizableRule />);
     await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
     expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
+  });
+
+  it('stays silent while the tab is on its way in', async () => {
+    mockCall.mockResolvedValue({
+      snapshot: { cdp: { context: { enabled: true, attachedCount: 0, tabs: [], attachingTabs: [7], pausedTabs: [] } } },
+    });
+    render(<DebugModeDormantNotice tabSource="inspected" hasRealizableRule />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
+  });
+
+  it('says out of scope once Debug mode is on and it is another tab that is on its way in', async () => {
+    mockCall.mockResolvedValue({
+      snapshot: { cdp: { context: { enabled: true, attachedCount: 0, tabs: [], attachingTabs: [8], pausedTabs: [] } } },
+    });
+    render(<DebugModeDormantNotice tabSource="inspected" hasRealizableRule />);
+    expect(await screen.findByText(NOTICE_TEXT)).toBeTruthy();
+  });
+
+  it('says out of scope on the background’s word, whatever the switch here says', async () => {
+    // Just turned off here: the background still reports Debug mode on, with the tab outside its scope.
+    set('inspection.cdpEnabled', false);
+    mockCall.mockResolvedValue({ snapshot: { cdp: { context: { enabled: true, tabs: [], attachingTabs: [] } } } });
+    render(<DebugModeDormantNotice tabSource="active" hasRealizableRule />);
+    expect(await screen.findByText(NOTICE_TEXT)).toBeTruthy();
   });
 
   it('stays silent when no realizable debug-tier rule exists', async () => {

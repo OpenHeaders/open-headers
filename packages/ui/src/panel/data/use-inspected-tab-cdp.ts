@@ -6,13 +6,13 @@
  * (available only when the tab is CDP-controlled), the cache toggle's
  * mode-aware tooltip (standard DNR path vs whole-tab CDP disable), and every
  * place that says why the tab is not controlled — outside the scope, or
- * paused by the user's Cancel on the browser's bar. Mirrors the scope check
- * `DebugModeDormantNotice` does inline.
+ * paused by the user's Cancel on the browser's bar. The same reading of the
+ * tab's standing `DebugModeDormantNotice` makes (`readCdpTabStanding`).
  */
 
 import { hasCapability } from '@openheaders/core/capabilities';
 import { hostNavigation } from '@openheaders/core/navigation';
-import { readCdpRoster } from '@openheaders/core/types';
+import { readCdpTabStanding } from '@openheaders/core/types';
 import { resumeDebugMode, useTabPaused } from '@openheaders/ui/shared/debug-mode';
 import { useStatus } from '@openheaders/ui/shared/hooks/useStatus';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
@@ -25,6 +25,8 @@ export interface InspectedTabCdpState {
   cdpEnabled: boolean;
   /** The inspected tab is actively CDP-controlled (present in the attach roster). */
   cdpOwned: boolean;
+  /** The inspected tab is on its way in: asked for, and not attached yet. Not controlled, and not out of scope. */
+  attaching: boolean;
   /** Debug mode is paused on the inspected tab. */
   paused: boolean;
   /** Resume Debug mode on the inspected tab. */
@@ -36,13 +38,15 @@ export function useInspectedTabCdp(): InspectedTabCdpState {
   const cdpEnabled = useSettingValue('inspection.cdpEnabled');
   const hasCdpCapability = hasCapability('cdpInspection');
   const inspectedTabId = hostNavigation.inspectedTabId();
-  const cdpOwned = useMemo(() => {
-    if (!hasCdpCapability || !cdpEnabled || inspectedTabId == null) return false;
-    return readCdpRoster(snapshot.cdp?.context).some((tab) => tab.tabId === inspectedTabId);
+  const standing = useMemo(() => {
+    if (!hasCdpCapability || !cdpEnabled || inspectedTabId == null) return 'off';
+    return readCdpTabStanding(snapshot.cdp?.context, inspectedTabId);
   }, [hasCdpCapability, cdpEnabled, inspectedTabId, snapshot.cdp?.context]);
+  const cdpOwned = standing === 'attached';
+  const attaching = standing === 'attaching';
   const paused = useTabPaused(inspectedTabId) && hasCdpCapability && cdpEnabled;
   const resume = useCallback(() => {
     if (inspectedTabId != null) resumeDebugMode(inspectedTabId);
   }, [inspectedTabId]);
-  return { hasCdpCapability, cdpEnabled, cdpOwned, paused, resume };
+  return { hasCdpCapability, cdpEnabled, cdpOwned, attaching, paused, resume };
 }

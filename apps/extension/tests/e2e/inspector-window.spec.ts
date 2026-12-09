@@ -73,6 +73,9 @@
  *      content is no longer kept — nothing failed: the browser lets go of
  *      a page's content when the tab loads again — and leads on as the
  *      other notices do.
+ *  18. Debug mode turned on again, with a rule saved that it could extend,
+ *      never says the window's tab is out of scope on the way to attaching
+ *      it: every text the footer shows from the press on is read.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -105,6 +108,8 @@ const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title>
 declare global {
   interface Window {
     ohRequest(marker: string): Promise<unknown>;
+    /** Leg 18: every text the footer's right side showed, by change. */
+    ohFooterSeen?: string[];
   }
 }
 
@@ -869,4 +874,38 @@ test('a request from before a reload, opened after it, says its content is no lo
   await heldPage.evaluate(() => window.ohRequest('before-reload'));
   await expect(notice).toContainText('A newer request to this address is listed with its content.');
   await expect(notice.getByRole('button', { name: 'Open the newer request' })).toBeVisible();
+});
+
+test('turning Debug mode on never says the window’s tab is out of scope on its way in', async () => {
+  const held = await hold();
+  const toggle = windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch');
+  const footer = windowPage.locator('.rules-statusbar-right');
+
+  // The override saved above is a rule Debug mode could extend: with one, the footer names a tab outside the scope.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(debuggedTabs).toEqual([]);
+
+  // Every text the footer shows, from before the press until the tab is attached.
+  await windowPage.evaluate(() => {
+    const right = document.querySelector('.rules-statusbar-right');
+    const seen: string[] = [];
+    const note = (): void => {
+      const text = right?.textContent ?? '';
+      if (seen.at(-1) !== text) seen.push(text);
+    };
+    note();
+    const timer = setInterval(note, 10);
+    setTimeout(() => clearInterval(timer), 5_000);
+    window.ohFooterSeen = seen;
+  });
+  await toggle.click();
+  await windowPage.getByTestId('debug-mode-ask').getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(debuggedTabs).toEqual([held?.tabId]);
+  await windowPage.waitForTimeout(300);
+
+  const seen = await windowPage.evaluate(() => window.ohFooterSeen ?? []);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((text) => text.includes('Tab out of scope'))).toEqual([]);
+  await expect(footer).not.toContainText('Tab out of scope');
 });

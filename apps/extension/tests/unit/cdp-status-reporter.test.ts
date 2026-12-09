@@ -25,7 +25,15 @@ function flush(): Promise<void> {
 }
 
 function state(overrides: Partial<CdpAttachState> = {}): CdpAttachState {
-  return { enabled: false, attachedTabs: [], pausedTabs: [], pinnedTabs: [], lastFault: null, ...overrides };
+  return {
+    enabled: false,
+    attachedTabs: [],
+    attachingTabs: [],
+    pausedTabs: [],
+    pinnedTabs: [],
+    lastFault: null,
+    ...overrides,
+  };
 }
 
 /** Default tab resolver — title/url/window keyed off the id. */
@@ -107,11 +115,19 @@ describe('describeCdpStatus', () => {
     ];
     expect(
       describeCdpStatus(state({ enabled: true, attachedTabs: [2], pausedTabs: [7] }), roster, paused).context,
-    ).toEqual({ enabled: true, attachedCount: 1, tabs: roster, pausedTabs: paused, pinnedTabs: [] });
+    ).toEqual({
+      enabled: true,
+      attachedCount: 1,
+      tabs: roster,
+      attachingTabs: [],
+      pausedTabs: paused,
+      pinnedTabs: [],
+    });
     expect(describeCdpStatus(state({ enabled: true, pausedTabs: [7] }), [], paused).context).toEqual({
       enabled: true,
       attachedCount: 0,
       tabs: [],
+      attachingTabs: [],
       pausedTabs: paused,
       pinnedTabs: [],
     });
@@ -119,10 +135,31 @@ describe('describeCdpStatus', () => {
     expect(describeCdpStatus(failed, [], paused).context).toMatchObject({ faultTabId: 5, pausedTabs: paused });
   });
 
+  it('carries the tabs on their way in as ids, so a surface can tell them from tabs out of scope', () => {
+    expect(describeCdpStatus(state({ enabled: true, attachingTabs: [5] })).context).toEqual({
+      enabled: true,
+      attachedCount: 0,
+      tabs: [],
+      attachingTabs: [5],
+      pausedTabs: [],
+      pinnedTabs: [],
+    });
+    const roster = [
+      { tabId: 2, windowId: 10, index: 0, title: 'Docs', url: 'https://openheaders.io/docs', pinned: false },
+    ];
+    expect(
+      describeCdpStatus(state({ enabled: true, attachedTabs: [2], attachingTabs: [5] }), roster).context,
+    ).toMatchObject({ tabs: roster, attachingTabs: [5] });
+    expect(describeCdpStatus(state({ enabled: false, attachingTabs: [5] })).context).toMatchObject({
+      attachingTabs: [],
+    });
+  });
+
   it('carries pinnedTabs even while OFF (so the control reflects the pin pre-enable)', () => {
     expect(describeCdpStatus(state({ enabled: false, pinnedTabs: [4] })).context).toEqual({
       enabled: false,
       tabs: [],
+      attachingTabs: [],
       pausedTabs: [],
       pinnedTabs: [4],
     });
@@ -132,6 +169,7 @@ describe('describeCdpStatus', () => {
     expect(describeCdpStatus(state({ enabled: false })).context).toEqual({
       enabled: false,
       tabs: [],
+      attachingTabs: [],
       pausedTabs: [],
       pinnedTabs: [],
     });
@@ -139,6 +177,7 @@ describe('describeCdpStatus', () => {
       enabled: true,
       attachedCount: 0,
       tabs: [],
+      attachingTabs: [],
       pausedTabs: [],
       pinnedTabs: [],
     });
@@ -158,7 +197,7 @@ describe('installCdpStatusReporter', () => {
     expect(report).toHaveBeenCalledWith({
       state: 'green',
       message: 'Off',
-      context: { enabled: false, tabs: [], pausedTabs: [], pinnedTabs: [] },
+      context: { enabled: false, tabs: [], attachingTabs: [], pausedTabs: [], pinnedTabs: [] },
     });
   });
 
@@ -200,6 +239,7 @@ describe('installCdpStatusReporter', () => {
       context: {
         enabled: true,
         attachedCount: 2,
+        attachingTabs: [],
         pausedTabs: [],
         pinnedTabs: [2],
         tabs: [
@@ -276,6 +316,7 @@ describe('installCdpStatusReporter', () => {
         enabled: true,
         attachedCount: 0,
         tabs: [],
+        attachingTabs: [],
         pausedTabs: [
           { tabId: 4, windowId: 104, index: 4, title: 'Tab 4', url: 'https://openheaders.io/4', pinned: false },
         ],

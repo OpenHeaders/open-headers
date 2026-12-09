@@ -56,9 +56,21 @@ function rosterTab(tabId: number): CdpRosterTab {
 }
 
 /** The status the background answers with: the tabs the debugger is on, and the paused ones. */
-function installStatus({ debugged = [], paused = [] }: { debugged?: number[]; paused?: number[] } = {}): void {
+function installStatus({
+  debugged = [],
+  attaching = [],
+  paused = [],
+}: {
+  debugged?: number[];
+  attaching?: number[];
+  paused?: number[];
+} = {}): void {
   mockCall.mockResolvedValue({
-    snapshot: { cdp: { context: { tabs: debugged.map(rosterTab), pausedTabs: paused.map(rosterTab) } } },
+    snapshot: {
+      cdp: {
+        context: { tabs: debugged.map(rosterTab), attachingTabs: attaching, pausedTabs: paused.map(rosterTab) },
+      },
+    },
   });
 }
 
@@ -197,6 +209,15 @@ describe('OwnBodyCaptureProvider — in a window of its own', () => {
     expect(reloadButton()).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByText(NOTHING_KEEPS)).toBeNull();
+  });
+
+  it('with the debugger on its way onto its tab offers the reload already, no switch', async () => {
+    installStatus({ attaching: [7] });
+    const view = await renderNotice({ ownWindow: true });
+
+    expect(await screen.findByText(BEFORE_DEBUG_MODE)).toBeTruthy();
+    expect(reloadButton()).not.toBeNull();
+    expect(view.container.querySelector('[role="switch"]')).toBeNull();
   });
 
   it('with the debugger on another tab alone keeps the switch', async () => {

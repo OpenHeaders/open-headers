@@ -64,6 +64,7 @@ function makeCdpObservable(initialFault: CdpAttachFault | null = null) {
   let state: CdpAttachState = {
     enabled: true,
     attachedTabs: [],
+    attachingTabs: [],
     pausedTabs: [],
     pinnedTabs: [],
     lastFault: initialFault,

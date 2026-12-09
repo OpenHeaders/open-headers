@@ -45,20 +45,26 @@ function tabsWord(count: number): string {
  * window / pinned) for {@link CdpAttachState.attachedTabs} and
  * {@link CdpAttachState.pausedTabs}; they ride in `context.tabs` and
  * `context.pausedTabs` so the chrome-free footer can render both lists and
- * jump to a tab. Empty when off.
+ * jump to a tab. Empty when off. The tabs on their way in ride as ids in
+ * `context.attachingTabs`, so a surface can tell a tab being attached from
+ * one outside the scope.
  */
 export function describeCdpStatus(
   state: CdpAttachState,
   roster: readonly CdpRosterTab[] = [],
   paused: readonly CdpRosterTab[] = [],
 ): CdpStatusEntry {
-  const { enabled, attachedTabs, pausedTabs, pinnedTabs, lastFault } = state;
+  const { enabled, attachedTabs, attachingTabs, pausedTabs, pinnedTabs, lastFault } = state;
   const attachedCount = attachedTabs.length;
   const pausedCount = pausedTabs.length;
   // `pinnedTabs` rides in every context (independent of the master switch) so
   // the control surface can reflect the per-tab pin before inspection is on.
   if (!enabled) {
-    return { state: 'green', message: 'Off', context: { enabled: false, tabs: [], pausedTabs: [], pinnedTabs } };
+    return {
+      state: 'green',
+      message: 'Off',
+      context: { enabled: false, tabs: [], attachingTabs: [], pausedTabs: [], pinnedTabs },
+    };
   }
   if (lastFault?.kind === 'attach-failed') {
     return {
@@ -69,6 +75,7 @@ export function describeCdpStatus(
         attachedCount,
         faultTabId: lastFault.tabId,
         tabs: roster,
+        attachingTabs,
         pausedTabs: paused,
         pinnedTabs,
       },
@@ -78,14 +85,14 @@ export function describeCdpStatus(
     return {
       state: 'green',
       message: pausedCount > 0 ? `On · paused on ${pausedCount} ${tabsWord(pausedCount)}` : 'On · no tabs attached yet',
-      context: { enabled: true, attachedCount: 0, tabs: [], pausedTabs: paused, pinnedTabs },
+      context: { enabled: true, attachedCount: 0, tabs: [], attachingTabs, pausedTabs: paused, pinnedTabs },
     };
   }
   const attachedText = `On · ${attachedCount} ${tabsWord(attachedCount)}`;
   return {
     state: 'green',
     message: pausedCount > 0 ? `${attachedText} · paused on ${pausedCount}` : attachedText,
-    context: { enabled: true, attachedCount, tabs: roster, pausedTabs: paused, pinnedTabs },
+    context: { enabled: true, attachedCount, tabs: roster, attachingTabs, pausedTabs: paused, pinnedTabs },
   };
 }
 

@@ -154,7 +154,7 @@ export function readTabSystemOverrides(raw: unknown): TabSystemOverrides | null 
   return Object.values(normalized).some((value) => value !== undefined) ? normalized : null;
 }
 
-const cdpPinnedTabsSchema = v.array(v.number());
+const cdpTabIdsSchema = v.array(v.number());
 
 /**
  * Read the explicitly-pinned tab ids out of a `cdp` Status entry's `context`.
@@ -164,6 +164,43 @@ const cdpPinnedTabsSchema = v.array(v.number());
  */
 export function readCdpPinnedTabs(context: Record<string, unknown> | undefined): readonly number[] {
   if (!context) return [];
-  const result = v.safeParse(cdpPinnedTabsSchema, context.pinnedTabs);
+  const result = v.safeParse(cdpTabIdsSchema, context.pinnedTabs);
   return result.success ? result.output : [];
+}
+
+/**
+ * Read the tabs on their way in out of a `cdp` Status entry's `context`:
+ * an ask stands for each and the browser's handshake is under way. Returns
+ * `[]` for an absent or malformed payload.
+ */
+export function readCdpAttachingTabs(context: Record<string, unknown> | undefined): readonly number[] {
+  if (!context) return [];
+  const result = v.safeParse(cdpTabIdsSchema, context.attachingTabs);
+  return result.success ? result.output : [];
+}
+
+/**
+ * How Debug mode stands on one tab, as the background last reported it:
+ *
+ *   - `off`          — the master switch is off, or nothing was reported;
+ *   - `attached`     — the tab is debugged;
+ *   - `attaching`    — an ask stands for it and it is on its way in;
+ *   - `paused`       — the user's Cancel keeps it out;
+ *   - `out-of-scope` — Debug mode is on and nothing brings this tab in.
+ */
+export type CdpTabStanding = 'off' | 'attached' | 'attaching' | 'paused' | 'out-of-scope';
+
+/**
+ * The one reading of a tab's standing every surface that speaks of a tab's
+ * Debug mode shares. It rests on the background's report alone — never on a
+ * local copy of the switch, which moves before the background has acted on
+ * it — so a tab is called out of scope only when the background says Debug
+ * mode is on and names the tab in none of its lists.
+ */
+export function readCdpTabStanding(context: Record<string, unknown> | undefined, tabId: number): CdpTabStanding {
+  if (context === undefined || context.enabled === false) return 'off';
+  if (readCdpRoster(context).some((tab) => tab.tabId === tabId)) return 'attached';
+  if (readCdpAttachingTabs(context).includes(tabId)) return 'attaching';
+  if (readCdpPausedRoster(context).some((tab) => tab.tabId === tabId)) return 'paused';
+  return 'out-of-scope';
 }

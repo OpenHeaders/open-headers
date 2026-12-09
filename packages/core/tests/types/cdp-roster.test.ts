@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type CdpRosterTab, readCdpPausedRoster, readCdpPinnedTabs, readCdpRoster } from '../../src/types/cdp';
+import {
+  type CdpRosterTab,
+  readCdpAttachingTabs,
+  readCdpPausedRoster,
+  readCdpPinnedTabs,
+  readCdpRoster,
+  readCdpTabStanding,
+} from '../../src/types/cdp';
 
 const tab: CdpRosterTab = {
   tabId: 7,
@@ -52,5 +59,44 @@ describe('readCdpPinnedTabs', () => {
     expect(readCdpPinnedTabs(undefined)).toEqual([]);
     expect(readCdpPinnedTabs({ enabled: false })).toEqual([]);
     expect(readCdpPinnedTabs({ pinnedTabs: ['4'] })).toEqual([]);
+  });
+});
+
+describe('readCdpAttachingTabs', () => {
+  it('reads the ids of the tabs on their way in', () => {
+    expect(readCdpAttachingTabs({ attachingTabs: [4, 9] })).toEqual([4, 9]);
+  });
+
+  it('returns [] for absent / malformed payloads', () => {
+    expect(readCdpAttachingTabs(undefined)).toEqual([]);
+    expect(readCdpAttachingTabs({ enabled: true })).toEqual([]);
+    expect(readCdpAttachingTabs({ attachingTabs: ['4'] })).toEqual([]);
+  });
+});
+
+describe('readCdpTabStanding', () => {
+  const other: CdpRosterTab = { ...tab, tabId: 9, pinned: false };
+
+  it('is off where nothing was reported, and where the background says the switch is off', () => {
+    expect(readCdpTabStanding(undefined, 7)).toBe('off');
+    expect(readCdpTabStanding({ enabled: false, tabs: [], attachingTabs: [], pausedTabs: [] }, 7)).toBe('off');
+  });
+
+  it('names the list the tab is in: attached, on its way in, or paused', () => {
+    expect(readCdpTabStanding({ enabled: true, tabs: [tab] }, 7)).toBe('attached');
+    expect(readCdpTabStanding({ enabled: true, tabs: [other], attachingTabs: [7] }, 7)).toBe('attaching');
+    expect(readCdpTabStanding({ enabled: true, tabs: [], pausedTabs: [tab] }, 7)).toBe('paused');
+  });
+
+  it('is out of scope only where Debug mode is on and the tab is in none of the lists', () => {
+    expect(readCdpTabStanding({ enabled: true, tabs: [other], attachingTabs: [4], pausedTabs: [] }, 7)).toBe(
+      'out-of-scope',
+    );
+    expect(readCdpTabStanding({ enabled: true, tabs: [] }, 7)).toBe('out-of-scope');
+  });
+
+  it('reads a report from a background that names no tabs on their way in as it always did', () => {
+    expect(readCdpTabStanding({ tabs: [tab] }, 7)).toBe('attached');
+    expect(readCdpTabStanding({ tabs: [] }, 7)).toBe('out-of-scope');
   });
 });

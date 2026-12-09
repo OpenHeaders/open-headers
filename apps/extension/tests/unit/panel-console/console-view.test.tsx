@@ -26,7 +26,7 @@ beforeAll(() => {
 const { mockScope, mockAsk, setCdpEnabledSpy, setAskSpy, resumeSpy, resolvedFramesMock } = vi.hoisted(() => {
   const resume = vi.fn();
   return {
-    mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true, paused: false, resume },
+    mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true, attaching: false, paused: false, resume },
     // Settings → Debug mode: whether a press that turns it on asks first.
     mockAsk: { first: true },
     resumeSpy: resume,
@@ -156,6 +156,7 @@ beforeEach(() => {
   mockScope.hasCdpCapability = true;
   mockScope.cdpEnabled = true;
   mockScope.cdpOwned = true;
+  mockScope.attaching = false;
   mockScope.paused = false;
   mockAsk.first = true;
   setCdpEnabledSpy.mockReset();
@@ -491,6 +492,14 @@ describe('ConsoleView never-silent surfaces', () => {
     mockScope.cdpOwned = false;
     const { container } = renderView([]);
     expect(container.textContent).toContain('This tab is outside Debug mode');
+  });
+
+  it('Debug mode on and the tab on its way in — says neither that it captures nor that it is out of scope', () => {
+    mockScope.cdpOwned = false;
+    mockScope.attaching = true;
+    const { container } = renderView([]);
+    expect(container.textContent).not.toContain('This tab is outside Debug mode');
+    expect(container.querySelector('.dt-empty-hero')).toBeNull();
   });
 
   it('capture stopped mid-session — keeps the captured entries under a banner', () => {

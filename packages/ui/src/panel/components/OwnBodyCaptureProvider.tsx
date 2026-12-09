@@ -6,8 +6,9 @@
  * what holds now:
  *
  *   - Content is being kept for the tab — DevTools is open behind the
- *     panel, or, in a window of its own, the debugger is on the tab: the
- *     request was simply made too early, and a reload makes it again.
+ *     panel, or, in a window of its own, the debugger is on the tab or on
+ *     its way onto it: the request was simply made too early, and a reload
+ *     makes it again.
  *   - Nothing keeps it — a window of its own with Debug mode off: this
  *     browser's own Debug mode switch.
  *   - The user paused the tab (Cancel on the browser's debugging bar): the
@@ -40,8 +41,8 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
   children,
 }) => {
   const t = useT();
-  const { paused, resume, cdpOwned } = useInspectedTabCdp();
-  const keptNow = ownWindow ? cdpOwned : true;
+  const { paused, resume, cdpOwned, attaching } = useInspectedTabCdp();
+  const keptNow = ownWindow ? cdpOwned || attaching : true;
   const offer = useMemo<BodyCaptureOffer>(() => {
     if (paused) {
       return {

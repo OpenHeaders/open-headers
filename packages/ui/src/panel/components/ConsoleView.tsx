@@ -330,6 +330,9 @@ export function ConsoleView({
   // A pause is this browser's own: a remote mount shows another browser's
   // tab, whose pause is neither known here nor lifted from here.
   const paused = remoteCapture === undefined && localCdp.paused;
+  // On its way in, the tab is neither captured nor outside the scope: for
+  // that moment the console says neither.
+  const attaching = remoteCapture === undefined && localCdp.attaching;
   const turnOnDebug = useDebugModeTurnOn();
 
   // Console settings + level mask live in a panel-session store (the view
@@ -867,12 +870,13 @@ export function ConsoleView({
             hasCdpCapability={hasCdpCapability}
             cdpEnabled={cdpEnabled}
             capturing={capturing}
+            attaching={attaching}
             turnOnDebug={canEnableDebug ? turnOnDebug : undefined}
             onResume={paused ? localCdp.resume : undefined}
           />
         ) : (
           <>
-            {!capturing && (
+            {!capturing && !attaching && (
               <div className="dt-console-banner">
                 <span>
                   {!cdpEnabled
@@ -1075,13 +1079,22 @@ interface ConsoleEmptyProps {
   hasCdpCapability: boolean;
   cdpEnabled: boolean;
   capturing: boolean;
+  /** The tab is on its way in: not captured yet, and not out of scope. */
+  attaching: boolean;
   /** Set while Debug mode is off and this surface may turn it on — the press, and its ask. */
   turnOnDebug?: DebugModeTurnOn;
   /** Set while Debug mode is paused on the tab — the way back. */
   onResume?: () => void;
 }
 
-function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, turnOnDebug, onResume }: ConsoleEmptyProps) {
+function ConsoleEmpty({
+  hasCdpCapability,
+  cdpEnabled,
+  capturing,
+  attaching,
+  turnOnDebug,
+  onResume,
+}: ConsoleEmptyProps) {
   const t = useT();
   if (!hasCdpCapability) {
     return (
@@ -1099,6 +1112,7 @@ function ConsoleEmpty({ hasCdpCapability, cdpEnabled, capturing, turnOnDebug, on
       </div>
     );
   }
+  if (attaching) return null;
   if (!cdpEnabled) {
     return (
       <div className="dt-empty-hero">

@@ -146,6 +146,14 @@ export interface CdpAttachState {
   readonly enabled: boolean;
   readonly attachedTabs: readonly number[];
   /**
+   * Tabs an ask stands for that are not attached yet: the handshake with
+   * the browser is under way, or waits for the kept answers. On its way in,
+   * such a tab is neither attached nor outside the scope, and a surface
+   * that speaks of the tab must not say either. Empty while the master
+   * switch is OFF.
+   */
+  readonly attachingTabs: readonly number[];
+  /**
    * Tabs the user's Cancel keeps out while something still asks for them
    * ({@link pausedTabs}) — what a surface offers to resume. Empty while the
    * master switch is OFF, which holds no answers.
@@ -172,6 +180,11 @@ export interface CdpAttachObservable {
   onChange(listener: (state: CdpAttachState) => void): () => void;
   /** Whether a tab is explicitly pinned — the roster's per-tab pin flag. */
   isPinned(tabId: number): boolean;
+}
+
+/** The part of the state no attach or detach announces, as one comparable key. */
+function derivedKey(state: CdpAttachState): string {
+  return `${state.pausedTabs.join()}|${state.attachingTabs.join()}`;
 }
 
 export class CdpAttachController implements CdpAttachObservable {
@@ -201,8 +214,8 @@ export class CdpAttachController implements CdpAttachObservable {
   private readonly pending = new Map<number, Promise<void>>();
   /** Most-recent fault for the status pill; see {@link CdpAttachState}. */
   private lastFault: CdpAttachFault | null = null;
-  /** The paused tabs as last fanned — a change of them alone is a change of state. */
-  private fannedPaused = '';
+  /** The paused and the attaching tabs as last fanned — a change of them alone is a change of state. */
+  private fannedDerived = '|';
   /** Status observers — fed the effective state on every change. */
   private readonly changeListeners = new Set<(state: CdpAttachState) => void>();
 
@@ -213,7 +226,7 @@ export class CdpAttachController implements CdpAttachObservable {
     this.answers = options.answers ?? createMemoryCdpAnswers();
     this.unsubscribeDetach = this.source.onDetach((tabId, reason) => this.handleDetach(tabId, reason));
     // The kept answers become readable: what they pause is known from here.
-    void this.answers.ready.then(() => this.fanPaused());
+    void this.answers.ready.then(() => this.fanDerived());
   }
 
   /**
@@ -227,7 +240,7 @@ export class CdpAttachController implements CdpAttachObservable {
     if (sessions.length === 0) this.sessions.delete(tabId);
     else this.sessions.set(tabId, sessions);
     this.scheduleTab(tabId);
-    this.fanPaused();
+    this.fanDerived();
   }
 
   /**
@@ -243,7 +256,7 @@ export class CdpAttachController implements CdpAttachObservable {
     this.activeTab = tabId;
     if (tabId !== null && scopeHasActive(this.scopeMode)) this.settled.delete(tabId);
     this.reconcile();
-    this.fanPaused();
+    this.fanDerived();
   }
 
   /**
@@ -259,7 +272,7 @@ export class CdpAttachController implements CdpAttachObservable {
     if (followed !== null) this.settled.delete(followed.tabId);
     if (before !== null) this.scheduleTab(before.tabId);
     if (followed !== null) this.scheduleTab(followed.tabId);
-    this.fanPaused();
+    this.fanDerived();
   }
 
   /**
@@ -271,7 +284,7 @@ export class CdpAttachController implements CdpAttachObservable {
     void this.answers.ready.then(() => {
       const paused = this.answers.pausedScope();
       if (paused !== undefined && paused !== mode) this.answers.resumeScope();
-      this.fanPaused();
+      this.fanDerived();
     });
     if (this.scopeMode === mode) return;
     this.scopeMode = mode;
@@ -311,6 +324,7 @@ export class CdpAttachController implements CdpAttachObservable {
   noteDocument(tabId: number): void {
     if (!this.settled.delete(tabId)) return;
     this.scheduleTab(tabId);
+    this.fanDerived();
   }
 
   /**
@@ -322,7 +336,7 @@ export class CdpAttachController implements CdpAttachObservable {
     this.settled.delete(tabId);
     this.answers.forgetTab(tabId);
     this.noteUnpinned(tabId);
-    this.fanPaused();
+    this.fanDerived();
   }
 
   /**
@@ -339,7 +353,7 @@ export class CdpAttachController implements CdpAttachObservable {
       if (this.followed?.tabId === tabId) this.answers.resumeFollow();
       this.settled.delete(tabId);
       this.scheduleTab(tabId);
-      this.fanPaused();
+      this.fanDerived();
     });
   }
 
@@ -397,6 +411,7 @@ export class CdpAttachController implements CdpAttachObservable {
     return {
       enabled: this.enabled,
       attachedTabs: [...this.attached],
+      attachingTabs: [...this.namedTabs()].filter((tabId) => !this.attached.has(tabId) && this.isDesired(tabId)),
       pausedTabs: this.enabled ? pausedTabs(this.askInputs(), this.answers) : [],
       pinnedTabs: [...this.pinned],
       lastFault: this.lastFault,
@@ -414,16 +429,17 @@ export class CdpAttachController implements CdpAttachObservable {
   /** Fan the current effective state to every observer. */
   private emit(): void {
     const state = this.getState();
-    this.fannedPaused = state.pausedTabs.join();
+    this.fannedDerived = derivedKey(state);
     for (const listener of this.changeListeners) listener(state);
   }
 
   /**
-   * Fan the state when the paused tabs moved. They are derived from inputs
-   * and answers that can change with no attach or detach to announce them.
+   * Fan the state when the paused or the attaching tabs moved. They are
+   * derived from inputs and answers that can change with no attach or
+   * detach to announce them.
    */
-  private fanPaused(): void {
-    if (this.getState().pausedTabs.join() !== this.fannedPaused) this.emit();
+  private fanDerived(): void {
+    if (derivedKey(this.getState()) !== this.fannedDerived) this.emit();
   }
 
   // ── reconcile ────────────────────────────────────────────────────────
@@ -437,12 +453,17 @@ export class CdpAttachController implements CdpAttachObservable {
    * convergence step that detaches it.
    */
   private reconcile(): void {
-    const affected = new Set<number>([...this.sessions.keys(), ...this.pinned, ...this.attached]);
-    if (this.activeTab !== null) affected.add(this.activeTab);
-    if (this.followed !== null) affected.add(this.followed.tabId);
-    for (const tabId of affected) {
+    for (const tabId of new Set<number>([...this.namedTabs(), ...this.attached])) {
       this.scheduleTab(tabId);
     }
+  }
+
+  /** Every tab an ask-bearing input names — the tabs an ask can stand for. */
+  private namedTabs(): Set<number> {
+    const named = new Set<number>([...this.sessions.keys(), ...this.pinned]);
+    if (this.activeTab !== null) named.add(this.activeTab);
+    if (this.followed !== null) named.add(this.followed.tabId);
+    return named;
   }
 
   private askInputs(): CdpAskInputs {

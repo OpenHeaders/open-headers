@@ -1292,6 +1292,7 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: false,
         attachedTabs: [],
+        attachingTabs: [],
         pausedTabs: [],
         pinnedTabs: [],
         lastFault: null,
@@ -1366,6 +1367,7 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: true,
         attachedTabs: [],
+        attachingTabs: [],
         pausedTabs: [],
         pinnedTabs: [],
         lastFault: { kind: 'attach-failed', tabId: 5 },
@@ -1384,6 +1386,7 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: true,
         attachedTabs: [],
+        attachingTabs: [],
         pausedTabs: [5],
         pinnedTabs: [],
         lastFault: null,
@@ -1399,10 +1402,73 @@ describe('CdpAttachController', () => {
       expect(h.controller.getState()).toEqual({
         enabled: true,
         attachedTabs: [],
+        attachingTabs: [],
         pausedTabs: [],
         pinnedTabs: [],
         lastFault: null,
       });
+    });
+
+    it('names a tab on its way in as attaching, from the ask to the attach, and fans both ends', async () => {
+      let commit: () => void = () => {};
+      h.attach.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            commit = resolve;
+          }),
+      );
+      const seen: Array<{ attaching: readonly number[]; attached: readonly number[] }> = [];
+      h.controller.onChange((s) => seen.push({ attaching: s.attachingTabs, attached: s.attachedTabs }));
+
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [], attachingTabs: [5] });
+      expect(seen.at(-1)).toEqual({ attaching: [5], attached: [] });
+
+      commit();
+      await flush();
+      expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], attachingTabs: [] });
+      expect(seen.at(-1)).toEqual({ attaching: [], attached: [5] });
+    });
+
+    it('a switch turned on over a tab already asked for says at once that it is on its way in', () => {
+      h.open(5);
+      expect(h.controller.getState().attachingTabs).toEqual([]);
+      const seen: Array<readonly number[]> = [];
+      h.controller.onChange((s) => seen.push(s.attachingTabs));
+
+      h.controller.setEnabled(true);
+
+      expect(seen).toEqual([[5]]);
+    });
+
+    it('names no tab as attaching once the browser refused it, or once the user said no', async () => {
+      h.attach.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'));
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      expect(h.controller.getState().attachingTabs).toEqual([]);
+
+      h.open(6);
+      await flush();
+      h.fireDetach(6, 'canceled_by_user');
+      expect(h.controller.getState()).toMatchObject({ attachingTabs: [], pausedTabs: [6] });
+    });
+
+    it('a new page in a tab the browser refused puts it on its way in again, and says so', async () => {
+      h.attach.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'));
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      h.attach.mockImplementationOnce(() => new Promise<void>(() => {}));
+      const seen: Array<readonly number[]> = [];
+      h.controller.onChange((s) => seen.push(s.attachingTabs));
+
+      h.controller.noteDocument(5);
+
+      expect(seen).toEqual([[5]]);
+      expect(h.controller.getState().attachingTabs).toEqual([5]);
     });
 
     it('a flag flip clears a stale fault', async () => {

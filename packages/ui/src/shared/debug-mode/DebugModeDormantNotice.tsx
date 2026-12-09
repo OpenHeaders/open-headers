@@ -9,7 +9,9 @@
  *   - OUT OF SCOPE — Debug mode is ON, but the tab is OUTSIDE its scope, so a
  *     realizable debug-tier rule's nav / worker / OOPIF reach is dormant on
  *     that tab specifically. (Dynamic debug rules aren't realizable yet, so
- *     they don't count — folded into `isFetchRealizableNow` upstream.)
+ *     they don't count — folded into `isFetchRealizableNow` upstream.) A tab
+ *     on its way in — just asked for, the browser's handshake under way —
+ *     is not outside the scope, and the chip says nothing of it.
  *
  * Surface-agnostic via `tabSource`: the panel resolves the inspected tab, the
  * popup / side panel the active tab. Master-off dormancy is signalled
@@ -19,21 +21,22 @@
  *
  * Never lying: an out-of-scope rule still runs over page xhr/fetch — only
  * its extended all-context reach is dormant here. Derived, never stored:
- * both cases are read off the live `cdp` Status snapshot; the
- * realizable-rule existence is computed by the surface root and passed in.
+ * both cases are one reading of the live `cdp` Status snapshot
+ * (`readCdpTabStanding`), never of this surface's own copy of the switch,
+ * which moves before the background has acted on it; the realizable-rule
+ * existence is computed by the surface root and passed in.
  *
  * Capability-gated — nothing renders on hosts without `cdpInspection`.
  */
 
 import { PauseCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { hasCapability } from '@openheaders/core/capabilities';
-import { readCdpRoster } from '@openheaders/core/types';
+import { readCdpTabStanding } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { Button, ConfigProvider, Popover, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { useStatus } from '../hooks/useStatus';
-import { resumeDebugMode, useTabPaused } from './debug-mode-pause';
+import { resumeDebugMode } from './debug-mode-pause';
 import { type DebugModeTabSource, useControlTabId } from './useControlTabId';
 
 interface DebugModeDormantNoticeProps {
@@ -53,14 +56,13 @@ export const DebugModeDormantNotice: React.FC<DebugModeDormantNoticeProps> = ({
   const t = useT();
   const { token } = theme.useToken();
   const { snapshot } = useStatus();
-  const cdpEnabled = useSettingValue('inspection.cdpEnabled');
   const tabId = useControlTabId(tabSource);
-  const paused = useTabPaused(tabId);
 
   if (!hasCapability('cdpInspection')) return null;
   if (tabId == null) return null;
+  const standing = readCdpTabStanding(snapshot.cdp?.context, tabId);
 
-  if (paused) {
+  if (standing === 'paused') {
     return (
       <Popover
         placement="top"
@@ -97,12 +99,9 @@ export const DebugModeDormantNotice: React.FC<DebugModeDormantNoticeProps> = ({
   }
 
   // Master-off dormancy is signalled elsewhere (see header). The out-of-scope
-  // case is silent unless Debug mode is on and a rule it could extend
-  // actually exists.
-  if (!cdpEnabled || !hasRealizableRule) return null;
-
-  const inScope = readCdpRoster(snapshot.cdp?.context).some((tab) => tab.tabId === tabId);
-  if (inScope) return null;
+  // case is silent unless the background says the tab is outside the scope
+  // and a rule Debug mode could extend actually exists.
+  if (standing !== 'out-of-scope' || !hasRealizableRule) return null;
 
   return (
     <Tooltip placement="top" title={t('shared.chrome.debug.dormantTooltip')}>
