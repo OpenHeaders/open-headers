@@ -53,6 +53,12 @@ export interface WorkspaceServiceState {
    */
   resolverInvalidateSubscription: { dispose(): void } | null;
   /**
+   * Active-bound, as the two runners are: a re-made store derives no
+   * intent for either to drain, so the Active workspace asks for its
+   * recompile itself. Non-null only while this service is Active.
+   */
+  unsubscribeRemade: (() => void) | null;
+  /**
    * Stored deps used to (re)build Active-bound runner subscriptions on
    * Active flip. All resident workspaces share the same `recompile`
    * function in production (it's `rule-engine.scheduleUpdate`); kept

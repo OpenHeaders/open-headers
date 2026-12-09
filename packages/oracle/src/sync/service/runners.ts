@@ -1,6 +1,7 @@
 /**
  * Sync service — Active-bound runner attach/detach: the DNR-intent and
- * resolver-invalidate subscriptions only the Active workspace drives.
+ * resolver-invalidate subscriptions only the Active workspace drives,
+ * and its one recompile after a re-make of the store.
  */
 
 import {
@@ -59,6 +60,9 @@ export function attachActiveBoundRunners(svc: WorkspaceServiceState): void {
     entityTypes: RESOLVER_INVALIDATE_ENTITY_TYPES,
     recompile: svc.recompile,
   });
+  // Subscribed after the caches, as the runners are: the recompile
+  // reads what they re-projected from the re-made store.
+  svc.unsubscribeRemade = svc.broadcast.subscribeRemade(() => svc.recompile('rules'));
 }
 
 export function detachActiveBoundRunners(svc: WorkspaceServiceState): void {
@@ -66,4 +70,6 @@ export function detachActiveBoundRunners(svc: WorkspaceServiceState): void {
   svc.dnrSubscription = null;
   svc.resolverInvalidateSubscription?.dispose();
   svc.resolverInvalidateSubscription = null;
+  svc.unsubscribeRemade?.();
+  svc.unsubscribeRemade = null;
 }

@@ -1,0 +1,319 @@
+/**
+ * Who follows the engine's "re-made" word (the Permissions plan,
+ * section 5, the refusal): a re-made store announces no envelope, so
+ * each cache core projects it whole, the slot reconciler looks again
+ * and the Active workspace asks for its recompile.
+ */
+
+import { hostStorage } from '@openheaders/core/storage';
+import {
+  COLLECTION_ENTITY_TYPE,
+  createFolder,
+  FOLDER_ITEMS_PATH,
+  type MutationBatch,
+  setVaultSecret,
+} from '@openheaders/core/sync';
+import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
+import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
+import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
+import { type Collection, type Environment, type Rule, treeContainerKey } from '@openheaders/core/types';
+import { wsKeys } from '@openheaders/oracle/storage';
+import { InMemoryBroadcast } from '@openheaders/oracle/sync/broadcast';
+import { createCollectionCache } from '@openheaders/oracle/sync/caches/collection-cache';
+import { createEnvironmentCache } from '@openheaders/oracle/sync/caches/environment-cache';
+import { createFolderCache } from '@openheaders/oracle/sync/caches/folder-cache';
+import { createTreeOrderCache } from '@openheaders/oracle/sync/caches/tree-order-cache';
+import { createVaultCache } from '@openheaders/oracle/sync/caches/vault-cache';
+import { buildSchemaRegistry, WORKSPACE_REGISTRY } from '@openheaders/oracle/sync/entity-registry';
+import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
+import { EntityOracle, type LockAcquirer } from '@openheaders/oracle/sync/oracle';
+import { InMemoryPendingIntents } from '@openheaders/oracle/sync/pending-intents';
+import {
+  __initSyncServiceForTests,
+  dispose as disposeSyncService,
+  getOrCreateWorkspaceService,
+  releaseWorkspaceService,
+} from '@openheaders/oracle/sync/service';
+import { createTreeSlotReconciler } from '@openheaders/oracle/sync/tree-slot-reconciler';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installBackingStorage, installHostStorage } from '../../helpers/chrome-storage-backing';
+
+const lock: LockAcquirer = async (_ws, _t, _id, fn) => fn();
+
+let hlcCounter = 0;
+const ctxFactory = () => {
+  hlcCounter += 1;
+  return {
+    workspaceId: 'ws-1',
+    hlc: { physicalMs: 1_000 + hlcCounter, logical: 0, nodeId: 'n0' },
+    surfaceId: 's',
+    deviceId: 'd',
+  };
+};
+
+const makeEnvironment = (uid: string, name: string): Environment => ({
+  schemaVersion: 5,
+  uid,
+  path: `environments/${name.toLowerCase()}-${uid}`,
+  name,
+  variables: [],
+});
+
+const makeCollection = (uid: string): Collection =>
+  ({
+    schemaVersion: 5,
+    uid,
+    name: uid,
+    path: `rules/api-${uid}`,
+    variables: [],
+    pinnedEnvironmentIds: [],
+    defaultEnvironmentId: null,
+  }) as unknown as Collection;
+
+const makeRule = (uid: string, path: string): Rule =>
+  ({
+    schemaVersion: 5,
+    uid,
+    path,
+    type: 'header',
+    name: uid,
+    enabled: true,
+    conditions: [],
+    action: { requestHeaders: [], responseHeaders: [] },
+  }) as unknown as Rule;
+
+const folderIn = (collectionUid: string, folderUid: string): MutationBatch =>
+  createFolder(ctxFactory(), {
+    folderUid,
+    parent: { type: COLLECTION_ENTITY_TYPE, uid: collectionUid },
+    name: folderUid,
+  }).batch;
+
+const afterTheDebounce = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 80));
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+let oracle: EntityOracle;
+let broadcast: InMemoryBroadcast;
+let log: InMemoryMutationLog;
+
+/** A person's write the server refused: its rows leave the log and the store is re-made. */
+async function undo(refused: MutationBatch): Promise<void> {
+  await oracle.remakeFromLog(async () => {
+    await log.removeMutations(refused.mutations.map((env) => env.mutationId));
+  });
+}
+
+beforeEach(async () => {
+  installBackingStorage();
+  await installHostStorage();
+  hlcCounter = 0;
+  broadcast = new InMemoryBroadcast();
+  log = new InMemoryMutationLog();
+  oracle = new EntityOracle({
+    workspaceId: 'ws-1',
+    lock,
+    log,
+    intents: new InMemoryPendingIntents(),
+    broadcast,
+    schemas: buildSchemaRegistry(WORKSPACE_REGISTRY),
+  });
+  await hostStorage.set(wsKeys('ws-1').rules, []);
+  await hostStorage.set(wsKeys('ws-1').collections, []);
+});
+
+describe('the cache cores after a re-make', () => {
+  it('a flat cache projects the re-made store and tells its listeners once', async () => {
+    const cache = createEnvironmentCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = seedEnvironment(makeEnvironment('env00002', 'Production'), ctxFactory());
+    await oracle.apply(seedEnvironment(makeEnvironment('env00001', 'Staging'), ctxFactory()), 'inbound');
+    await oracle.apply(refused, 'person');
+    expect(cache.getEnvironments().map((e) => e.uid)).toEqual(['env00001', 'env00002']);
+    let told = 0;
+    cache.onChange(() => {
+      told += 1;
+    });
+
+    await undo(refused);
+
+    expect(cache.getEnvironments().map((e) => e.uid)).toEqual(['env00001']);
+    expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('a singleton cache projects the re-made store and tells its listeners once', async () => {
+    const cache = createVaultCache('ws-1', oracle, broadcast, ctxFactory);
+    await cache.seedFromPersistedVault({
+      schemaVersion: 5,
+      secrets: [{ uid: 'scaxxxxxx', kind: 'string', name: 'A', value: '1' }],
+    });
+    const refused = setVaultSecret(ctxFactory(), {
+      secret: { uid: 'scbxxxxxx', kind: 'string', name: 'B', value: '2' },
+    }).batch;
+    await oracle.apply(refused, 'person');
+    expect(
+      cache
+        .getVault()
+        .secrets.map((s) => s.name)
+        .sort(),
+    ).toEqual(['A', 'B']);
+    let told = 0;
+    cache.onChange(() => {
+      told += 1;
+    });
+
+    await undo(refused);
+
+    expect(cache.getVault().secrets.map((s) => s.name)).toEqual(['A']);
+    expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('the collection cache projects the re-made store and tells its listeners once', async () => {
+    const cache = createCollectionCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = seedCollection(makeCollection('col00002'), ctxFactory());
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    await oracle.apply(refused, 'person');
+    expect(
+      cache
+        .getCollections()
+        .map((c) => c.uid)
+        .sort(),
+    ).toEqual(['col00001', 'col00002']);
+    let told = 0;
+    cache.onChange(() => {
+      told += 1;
+    });
+
+    await undo(refused);
+
+    expect(cache.getCollections().map((c) => c.uid)).toEqual(['col00001']);
+    expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('a folder cache projects the re-made store and tells its listeners once', async () => {
+    const cache = createFolderCache('ws-1', oracle, broadcast, ctxFactory);
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const refused = folderIn('col00001', 'fol00002');
+    await oracle.apply(folderIn('col00001', 'fol00001'), 'inbound');
+    await oracle.apply(refused, 'person');
+    expect(
+      cache
+        .getFolders()
+        .map((f) => f.uid)
+        .sort(),
+    ).toEqual(['fol00001', 'fol00002']);
+    let told = 0;
+    cache.onChange(() => {
+      told += 1;
+    });
+
+    await undo(refused);
+
+    expect(cache.getFolders().map((f) => f.uid)).toEqual(['fol00001']);
+    expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('the tree-order cache, once armed, folds the re-made store and persists the record', async () => {
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const refused = folderIn('col00001', 'fol00002');
+    await oracle.apply(folderIn('col00001', 'fol00001'), 'inbound');
+    await oracle.apply(refused, 'person');
+    const cache = createTreeOrderCache('ws-1', oracle, broadcast);
+    await cache.hydrateFromStorage();
+    const key = treeContainerKey(COLLECTION_ENTITY_TYPE, 'col00001');
+    expect(cache.getTreeOrder().containers[key]).toEqual({ children: ['fol00001', 'fol00002'] });
+
+    await undo(refused);
+
+    expect(cache.getTreeOrder().containers[key]).toEqual({ children: ['fol00001'] });
+    await turn();
+    expect((await hostStorage.get(wsKeys('ws-1').treeOrder))?.containers[key]).toEqual({ children: ['fol00001'] });
+    cache.dispose();
+  });
+
+  it('the tree-order cache stays quiet before its hydrate, as it does for an envelope', async () => {
+    const stored = { schemaVersion: 5 as const, containers: {} };
+    await hostStorage.set(wsKeys('ws-1').treeOrder, stored);
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    await oracle.apply(folderIn('col00001', 'fol00001'), 'inbound');
+    const cache = createTreeOrderCache('ws-1', oracle, broadcast);
+
+    await oracle.remakeFromLog();
+    await turn();
+
+    expect(await hostStorage.get(wsKeys('ws-1').treeOrder)).toEqual(stored);
+    cache.dispose();
+  });
+});
+
+describe('the slot reconciler after a re-make', () => {
+  const ruleSlots = (collectionUid: string): string[] =>
+    oracle.liveOrderedSetItems(COLLECTION_ENTITY_TYPE, collectionUid, FOLDER_ITEMS_PATH).map((s) => s.itemId);
+
+  /** A slot-less rule the store holds with no envelope having said so. */
+  async function remadeWithASlotLessRule(): Promise<void> {
+    await log.appendAll(seedRule(makeRule('rul00001', 'rules/api-col00001/a-rul00001'), ctxFactory()).mutations);
+    await oracle.remakeFromLog();
+  }
+
+  it('looks again once armed: a pass follows the word', async () => {
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const reconciler = createTreeSlotReconciler('ws-1', oracle, broadcast, ctxFactory);
+    await reconciler.hydrateFromStorage();
+
+    await remadeWithASlotLessRule();
+    expect(ruleSlots('col00001')).toEqual([]);
+
+    await afterTheDebounce();
+    expect(ruleSlots('col00001')).toEqual(['rul00001']);
+    reconciler.dispose();
+  });
+
+  it('does not look before its hydrate', async () => {
+    await oracle.apply(seedCollection(makeCollection('col00001'), ctxFactory()), 'inbound');
+    const reconciler = createTreeSlotReconciler('ws-1', oracle, broadcast, ctxFactory);
+
+    await remadeWithASlotLessRule();
+    await afterTheDebounce();
+
+    expect(ruleSlots('col00001')).toEqual([]);
+    reconciler.dispose();
+  });
+});
+
+describe('the Active workspace after a re-make', () => {
+  const recompile = vi.fn<(reason: string) => void>();
+
+  afterEach(() => {
+    disposeSyncService();
+  });
+
+  async function hydratedService(workspaceId: string) {
+    const svc = getOrCreateWorkspaceService(workspaceId);
+    await svc.hydrated;
+    recompile.mockClear();
+    return svc;
+  }
+
+  it('asks for one recompile', async () => {
+    __initSyncServiceForTests('ws-1', { recompile });
+    const svc = await hydratedService('ws-1');
+
+    await svc.oracle.remakeFromLog();
+
+    expect(recompile.mock.calls).toEqual([['rules']]);
+    releaseWorkspaceService('ws-1');
+  });
+
+  it('a workspace that is not Active asks for none', async () => {
+    __initSyncServiceForTests('ws-1', { recompile });
+    const svc = await hydratedService('ws-2');
+
+    await svc.oracle.remakeFromLog();
+
+    expect(recompile).not.toHaveBeenCalled();
+    releaseWorkspaceService('ws-2');
+  });
+});

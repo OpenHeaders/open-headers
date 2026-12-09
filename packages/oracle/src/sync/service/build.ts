@@ -172,6 +172,7 @@ export function buildService(deps: WireDeps): WorkspaceServiceState {
     awareness,
     dnrSubscription: null,
     resolverInvalidateSubscription: null,
+    unsubscribeRemade: null,
     recompile: deps.recompile,
     unsubscribeBroadcast,
     refcount: 0,

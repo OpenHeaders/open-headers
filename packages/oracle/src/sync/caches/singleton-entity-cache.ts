@@ -213,6 +213,7 @@ export function createSingletonEntityCache<T, I>(
     if (!observed.has(event.envelope.body.type)) return;
     refreshFromOracle();
   });
+  const unsubscribeRemade = broadcast.subscribeRemade(refreshFromOracle);
 
   const seedFromPersisted = async (input: I): Promise<void> => {
     const batch = config.buildSeedBatch(input, contextFactory());
@@ -294,6 +295,7 @@ export function createSingletonEntityCache<T, I>(
 
     dispose() {
       unsubscribe();
+      unsubscribeRemade();
       listeners.clear();
     },
   };

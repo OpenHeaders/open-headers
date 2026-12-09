@@ -123,6 +123,9 @@ export function createTreeOrderCache(
     projection.invalidate();
   });
   const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
+  const unsubscribeRemade = broadcast.subscribeRemade(() => {
+    if (armed) projection.refresh();
+  });
 
   return {
     workspaceId,
@@ -134,6 +137,7 @@ export function createTreeOrderCache(
     dispose(): void {
       unsubscribe();
       unsubscribeSettled();
+      unsubscribeRemade();
     },
   };
 }

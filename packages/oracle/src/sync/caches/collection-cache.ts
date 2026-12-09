@@ -81,6 +81,7 @@ export function createCollectionCache(
     projection.invalidate();
   });
   const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
+  const unsubscribeRemade = broadcast.subscribeRemade(refreshFromOracle);
 
   const seedFromPersistedCollections = async (persisted: Collection[]): Promise<void> => {
     for (const coll of persisted) {
@@ -134,6 +135,7 @@ export function createCollectionCache(
     dispose() {
       unsubscribe();
       unsubscribeSettled();
+      unsubscribeRemade();
       listeners.clear();
     },
   };

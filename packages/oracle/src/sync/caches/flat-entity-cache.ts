@@ -145,6 +145,7 @@ export function createFlatEntityCache<E extends { uid: string }, T extends strin
     projection.invalidate();
   });
   const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
+  const unsubscribeRemade = broadcast.subscribeRemade(refreshFromOracle);
 
   const seedFromPersisted = async (persisted: readonly E[]): Promise<void> => {
     seeding = true;
@@ -213,6 +214,7 @@ export function createFlatEntityCache<E extends { uid: string }, T extends strin
     dispose() {
       unsubscribe();
       unsubscribeSettled();
+      unsubscribeRemade();
       listeners.clear();
     },
   };

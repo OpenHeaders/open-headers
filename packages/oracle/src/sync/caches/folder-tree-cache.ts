@@ -116,6 +116,7 @@ export function createFolderTreeCache<P extends ParentRefShape>(
     projection.invalidate();
   });
   const unsubscribeSettled = broadcast.subscribeSettled(projection.settle);
+  const unsubscribeRemade = broadcast.subscribeRemade(refreshFromOracle);
 
   const seedFromPersisted = async (
     persistedFolders: PersistedLocalFolder[],
@@ -219,6 +220,7 @@ export function createFolderTreeCache<P extends ParentRefShape>(
     dispose() {
       unsubscribe();
       unsubscribeSettled();
+      unsubscribeRemade();
       listeners.clear();
     },
   };

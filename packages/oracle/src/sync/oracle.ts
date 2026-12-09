@@ -28,6 +28,9 @@
  *   5. Boots by replaying the log (§9.1: the log is the source of truth
  *      and every store derives from it) — {@link EntityOracle.hydrate}
  *      applies the stored envelopes without committing anything.
+ *   6. Re-makes its store in place from the log after log surgery —
+ *      {@link EntityOracle.remakeFromLog}, alone at the scope's gate
+ *      (`scope-gate.ts`) that every apply passes through.
  *
  * Per-batch all-or-nothing (§11.2) over the novel subset: if any
  * constituent fails the mutator (status `schema-rejected` /
@@ -57,6 +60,7 @@ import type { PersonWriteJudge } from './door/judge';
 import { priorHeldBy } from './door/prior';
 import type { MutationLog } from './mutation-log';
 import type { PendingIntents } from './pending-intents';
+import { createScopeGate } from './scope-gate';
 import { fieldOriginOf, makerOf, personBehind, type WriteSource } from './write-source';
 
 /** Acquires `(workspaceId, type, entityId)` locks. */
@@ -127,6 +131,7 @@ export interface OracleConfig {
 
 export class EntityOracle {
   private readonly store: InMemoryDocumentStore;
+  private readonly gate = createScopeGate();
   private committed = 0;
 
   constructor(private readonly cfg: OracleConfig) {
@@ -134,10 +139,10 @@ export class EntityOracle {
   }
 
   /**
-   * Monotonic count of committed state changes (applied batches +
-   * eviction surgery). Read-side memos key on it: a derived view built
-   * at revision N is exact until the next commit bumps it. Bumped
-   * BEFORE the batch broadcasts, so every projector run by that
+   * Monotonic count of committed state changes (applied batches,
+   * eviction surgery, a re-make). Read-side memos key on it: a derived
+   * view built at revision N is exact until the next commit bumps it.
+   * Bumped BEFORE the batch broadcasts, so every projector run by that
    * broadcast sees the post-commit revision.
    */
   get revision(): number {
@@ -159,7 +164,7 @@ export class EntityOracle {
       return { ok: true, outcomes: [] };
     }
     const targets = collectEntityTargets(batch.mutations);
-    return this.lockChain(targets, async () => this.applyUnderLock(batch, source));
+    return this.gate.shared(() => this.lockChain(targets, async () => this.applyUnderLock(batch, source)));
   }
 
   /** Direct snapshot read for surfaces that need the materialized view. */
@@ -237,10 +242,46 @@ export class EntityOracle {
    * nothing was minted; the caller refreshes its cache explicitly.
    */
   async evictSetItem(type: string, id: string, setPath: string, itemId: string, forgetIds: string[]): Promise<void> {
-    await this.cfg.lock(this.cfg.workspaceId, type, id, async () => {
-      this.store.evictSetItem(type, id, setPath, itemId);
-      this.store.forgetMutations(forgetIds);
+    await this.gate.shared(() =>
+      this.cfg.lock(this.cfg.workspaceId, type, id, async () => {
+        this.store.evictSetItem(type, id, setPath, itemId);
+        this.store.forgetMutations(forgetIds);
+        this.committed += 1;
+      }),
+    );
+  }
+
+  /**
+   * Re-make the store in place from this scope's durable log — what log
+   * surgery owes the engine: the store is a fold of the log, and a log
+   * that lost rows is folded again. Runs alone at the scope's gate, so
+   * every apply already running has reached the log before the rows are
+   * read and every apply that arrives waits for the re-made store.
+   * `surgery`, when given, runs first inside the same hold — no apply
+   * lands between a removal and the replay; it must not apply to this
+   * engine.
+   *
+   * The rows are buffered, replayed into a fresh store as the boot
+   * replays them ({@link hydrate}: stored order, `inbound` field origin,
+   * a refused row skipped) and swapped in whole, so the engine reads as
+   * it would after a restart — a removed write's state is gone and its
+   * id forgotten. Nothing is appended, no intent derives, no envelope is
+   * broadcast: the revision bumps and the bus says "re-made" once,
+   * before any waiting apply runs. A `surgery` or a read that rejects
+   * leaves the store as it was and rejects the call. Returns the number
+   * of envelopes replayed.
+   */
+  async remakeFromLog(surgery?: () => Promise<void>): Promise<number> {
+    return this.gate.alone(async () => {
+      if (surgery) await surgery();
+      const stored: MutationEnvelope[] = [];
+      for await (const env of this.cfg.log.readAll()) stored.push(env);
+      const remade = new InMemoryDocumentStore(this.cfg.schemas);
+      for (const env of stored) remade.apply(env, 'inbound');
+      this.store.restore(remade.snapshot());
       this.committed += 1;
+      this.cfg.broadcast.publishRemade();
+      return stored.length;
     });
   }
 

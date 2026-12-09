@@ -358,6 +358,11 @@ export function createTreeSlotReconciler(
     if (!armed || !triggersPass(event.envelope.body, event.applyOrigin)) return;
     schedule(RECONCILE_DEBOUNCE_MS);
   });
+  // A re-made store announces no envelope, and what left it may be the
+  // parent a child stood under.
+  const unsubscribeRemade = broadcast.subscribeRemade(() => {
+    if (armed) schedule(RECONCILE_DEBOUNCE_MS);
+  });
 
   return {
     reconcile,
@@ -372,6 +377,7 @@ export function createTreeSlotReconciler(
     },
     dispose(): void {
       unsubscribe();
+      unsubscribeRemade();
       if (timer !== null) clearTimeout(timer);
       timer = null;
     },

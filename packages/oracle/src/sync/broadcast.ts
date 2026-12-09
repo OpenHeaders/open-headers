@@ -37,6 +37,12 @@ export interface MutationBroadcast {
    * settle, never per event (`caches/batched-projection.ts`).
    */
   publishBatch(events: readonly BroadcastEvent[]): void;
+  /**
+   * The store was re-made in place from its log (`EntityOracle.remakeFromLog`).
+   * No envelope says what changed, so a listener that holds anything
+   * derived from the store derives it again, whole.
+   */
+  publishRemade(): void;
 }
 
 /**
@@ -46,6 +52,7 @@ export interface MutationBroadcast {
 export class InMemoryBroadcast implements MutationBroadcast {
   private readonly listeners = new Set<(e: BroadcastEvent) => void>();
   private readonly settledListeners = new Set<() => void>();
+  private readonly remadeListeners = new Set<() => void>();
 
   publish(event: BroadcastEvent): void {
     this.publishBatch([event]);
@@ -59,6 +66,10 @@ export class InMemoryBroadcast implements MutationBroadcast {
     for (const l of this.settledListeners) l();
   }
 
+  publishRemade(): void {
+    for (const l of this.remadeListeners) l();
+  }
+
   subscribe(listener: (e: BroadcastEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -68,5 +79,11 @@ export class InMemoryBroadcast implements MutationBroadcast {
   subscribeSettled(listener: () => void): () => void {
     this.settledListeners.add(listener);
     return () => this.settledListeners.delete(listener);
+  }
+
+  /** After the store was re-made in place, in subscription order. */
+  subscribeRemade(listener: () => void): () => void {
+    this.remadeListeners.add(listener);
+    return () => this.remadeListeners.delete(listener);
   }
 }
