@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useBodyCaptureControl } from '../../data/body-capture-control';
 import {
   type BodyState,
+  isUnkeptBody,
   notApplicableMessage,
   unavailableMessage,
   unavailableTitle,
@@ -199,7 +200,7 @@ export default function PreviewPane({ state, mime, size, action }: PreviewPanePr
       <PreviewNotice
         title={unavailableTitle(t, state.reason)}
         detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
-        action={feedClosed ? captureOffer?.control : undefined}
+        action={isUnkeptBody(state.reason) ? captureOffer?.control : undefined}
       />,
     );
   }

@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findAskCard } from '../helpers/debug-mode-ask';
 
 const HINT = /available in Chrome and Edge/i;
-const NOTICE = 'Content is available only with DevTools opened, or with Debug mode on.';
+const NOTICE = 'Content is shown for requests made with DevTools open, or with Debug mode on.';
 const FEED_CLOSED: BodyState = { kind: 'unavailable', reason: 'feed-closed' };
 const CONTROL: BodyCaptureOffer = { control: <span data-testid="host-control">host control</span> };
 const CLOSER_REASON = 'Debug mode is paused on this tab.';

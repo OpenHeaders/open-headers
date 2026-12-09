@@ -47,7 +47,18 @@ export type NotApplicableReason =
   | 'informational'
   | 'websocket';
 
-export type UnavailableReason = 'opaque' | 'cache' | 'redirect' | 'host' | 'feed-closed' | 'too-large' | 'unknown';
+export type UnavailableReason =
+  | 'opaque'
+  | 'cache'
+  | 'redirect'
+  | 'host'
+  | 'feed-closed'
+  /** Made before the debugger now on the tab was attached: it never watched the request. */
+  | 'unwatched'
+  /** The debugger built the row and no longer keeps its body: it left the tab, or dropped the request. */
+  | 'released'
+  | 'too-large'
+  | 'unknown';
 
 const NOT_APPLICABLE_KEY: Record<NotApplicableReason, MessageKey> = {
   preflight: 'panel.inspector.bodyState.notApplicable.preflight',
@@ -66,6 +77,8 @@ const UNAVAILABLE_KEY: Record<UnavailableReason, MessageKey> = {
   redirect: 'panel.inspector.bodyState.unavailable.redirect',
   host: 'panel.inspector.bodyState.unavailable.host',
   'feed-closed': 'panel.inspector.bodyState.unavailable.feedClosed',
+  unwatched: 'panel.inspector.bodyState.unavailable.unwatched',
+  released: 'panel.inspector.bodyState.unavailable.released',
   'too-large': 'panel.inspector.bodyState.unavailable.tooLarge',
   unknown: 'panel.inspector.bodyState.unavailable.unknown',
 };
@@ -81,12 +94,17 @@ export function unavailableMessage(t: Translate, reason: UnavailableReason): str
   return t(UNAVAILABLE_KEY[reason]);
 }
 
+/** A body nothing kept: no feed was open for the request, or no debugger
+ *  holds it. The host's way to have the next one kept stands under these. */
+export function isUnkeptBody(reason: UnavailableReason): boolean {
+  return reason === 'feed-closed' || reason === 'unwatched' || reason === 'released';
+}
+
 /** Notice title for an `unavailable` body — nothing failed when the host
- *  never hands bodies over, when nothing was open to read this one, or
- *  when it was left out for its size, so those reasons read as a plain
- *  fact. */
+ *  never hands bodies over, when nothing kept this one, or when it was
+ *  left out for its size, so those reasons read as a plain fact. */
 export function unavailableTitle(t: Translate, reason: UnavailableReason): string {
-  const nothingFailed = reason === 'host' || reason === 'feed-closed' || reason === 'too-large';
+  const nothingFailed = reason === 'host' || reason === 'too-large' || isUnkeptBody(reason);
   return t(nothingFailed ? 'panel.inspector.bodyState.notAvailableTitle' : 'panel.inspector.bodyState.failedTitle');
 }
 
@@ -135,8 +153,12 @@ function servedFromCache(lifecycle: RequestLifecycle): boolean {
 /**
  * Classify the body state for a lifecycle. Views render exactly the
  * branch they're given — no fallbacks around the result.
+ *
+ * @param bodyOnDemand Whether anything can still be asked for a body the
+ *   row does not hold. `false` ends the wait of a row whose debugger has
+ *   left its tab; unsaid, a row without a body keeps loading.
  */
-export function classifyBodyState(lifecycle: RequestLifecycle): BodyState {
+export function classifyBodyState(lifecycle: RequestLifecycle, bodyOnDemand?: boolean): BodyState {
   const method = lifecycle.method.toUpperCase();
   const status = lifecycle.statusCode;
   const resourceType = lifecycle.resourceType.toLowerCase();
@@ -208,6 +230,10 @@ export function classifyBodyState(lifecycle: RequestLifecycle): BodyState {
       if (contentLengthZero(lifecycle)) return { kind: 'empty' };
       return { kind: 'unavailable', reason: har._ohFeedClosed === true ? 'feed-closed' : 'host' };
     }
+    // The debugger that built the row has left the tab: no one is there to ask.
+    if (bodyOnDemand === false && har?._ohEntrySource === 'cdp') {
+      return { kind: 'unavailable', reason: 'released' };
+    }
     return { kind: 'loading' };
   }
 
@@ -216,6 +242,12 @@ export function classifyBodyState(lifecycle: RequestLifecycle): BodyState {
     // Left out on the way here — the body exists, it did not cross.
     if (body.omitted === 'too-large') return { kind: 'unavailable', reason: 'too-large' };
     if (contentLengthZero(lifecycle)) return { kind: 'empty' };
+    // The debugger asked is not watching this request: one it built itself it
+    // has let go, any other was made before it was attached.
+    if (body.omitted === 'unwatched') {
+      const builtByDebugger = currentHarEntry(lifecycle)?._ohEntrySource === 'cdp';
+      return { kind: 'unavailable', reason: builtByDebugger ? 'released' : 'unwatched' };
+    }
     if (isOpaqueResponse(lifecycle)) {
       return { kind: 'unavailable', reason: 'opaque' };
     }

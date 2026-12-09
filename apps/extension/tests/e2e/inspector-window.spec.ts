@@ -55,6 +55,10 @@
  *  14. The side pane and the editor open even; the divider between them
  *      moves with the pointer, pixel for pixel, and stays where it is let
  *      go.
+ *  15. A request made with Debug mode off has no content and its notice
+ *      offers the switch; once Debug mode is on the same request says it
+ *      was made too early and offers "Reload page" with its chord, and a
+ *      request made after the reload shows its content.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -705,4 +709,62 @@ test('the divider between the side pane and the editor moves with the pointer an
   await windowPage.mouse.up();
   await windowPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(Math.abs((await widthOf(side)) - (start - 120))).toBeLessThanOrEqual(0.5);
+});
+
+test('a request made before Debug mode was on says so, and its notice reloads the tab', async () => {
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage) throw new Error('the tab the window is on has no page');
+  const setDebugMode = (on: boolean): Promise<void> =>
+    workbenchPage.evaluate(async (enabled) => {
+      const kept = await chrome.storage.local.get('oh.settings.user');
+      await chrome.storage.local.set({
+        'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': enabled },
+      });
+    }, on);
+  const openSection = (name: string): Promise<void> =>
+    windowPage
+      .locator('.dt-detail-sections:visible button')
+      .filter({ hasText: new RegExp(`^${name}$`) })
+      .click();
+  const notice = windowPage.locator('.dt-response-notice:visible');
+  // By its name: the middle of a row the debugger built is its initiator's link.
+  const openRow = (marker: string): Promise<void> => rowsOf(marker).locator('.dt-col-name-text').click();
+
+  // Off: the request is listed, nothing keeps its content, and the notice offers the switch.
+  await setDebugMode(false);
+  await expect.poll(debuggedTabs).toEqual([]);
+  await heldPage.evaluate(() => window.ohRequest('before-debug'));
+  await openRow('before-debug');
+  await openSection('Response');
+  await expect(notice).toContainText('Response body not available');
+  await expect(notice).toContainText('Content is shown for requests made with Debug mode on.');
+  await expect(notice.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(notice.getByRole('button', { name: 'Reload page' })).toHaveCount(0);
+
+  // On: the same request says it came too early — nothing failed — and offers the reload with its chord.
+  await setDebugMode(true);
+  await expect.poll(debuggedTabs).toEqual([held?.tabId]);
+  for (const section of ['Response', 'Preview']) {
+    await openSection(section);
+    await expect(notice).toContainText('Response body not available');
+    await expect(notice).toContainText(
+      'This request was made before Debug mode was last turned on, so its content was not kept.',
+    );
+    await expect(notice.getByRole('switch')).toHaveCount(0);
+    await expect(notice.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+  }
+
+  const loaded = await heldPage.evaluate(() => performance.timeOrigin);
+  await notice.getByRole('button', { name: 'Reload page' }).click();
+  await expect(async () => {
+    expect(await heldPage.evaluate(() => performance.timeOrigin)).not.toBe(loaded);
+  }).toPass({ timeout: 10_000 });
+  await heldPage.waitForLoadState('load');
+
+  // A request made now has its content.
+  await heldPage.evaluate(() => window.ohRequest('after-debug'));
+  await openRow('after-debug');
+  await openSection('Response');
+  await expect(windowPage.locator('.dt-response-view:visible')).toContainText('John Doe', { timeout: 10_000 });
 });

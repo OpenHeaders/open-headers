@@ -1,8 +1,9 @@
 /**
- * OwnBodyCaptureProvider — what the in-browser panel offers under the
- * "content is available only with DevTools opened, or with Debug mode on"
- * notice: its own Debug mode switch, and on a tab the user paused, the
- * pause said in the notice's sentence with Resume in the switch's place.
+ * OwnBodyCaptureProvider — what the in-browser panel offers under the notice
+ * of a request whose content nothing kept: a reload where content is being
+ * kept for the tab now (DevTools open behind the panel, or the debugger on
+ * the tab of a window of its own), its own Debug mode switch where nothing
+ * keeps it, and on a tab the user paused the pause with Resume.
  */
 
 import '@openheaders/ui/workbench/settings/schema/inspection';
@@ -23,9 +24,11 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const NOTICE = 'Content is available only with DevTools opened, or with Debug mode on.';
 const PAUSED = 'Debug mode is paused on this tab.';
-const NOTICE_OWN_WINDOW = 'Content is available only with Debug mode on.';
+const NOTHING_KEEPS = 'Content is shown for requests made with Debug mode on.';
+const BEFORE_DEVTOOLS = 'This request was made before DevTools was open.';
+const BEFORE_DEBUG_MODE = 'This request was made before Debug mode was last turned on, so its content was not kept.';
+const RELEASED = 'Debug mode no longer keeps this content.';
 const FEED_CLOSED: BodyState = { kind: 'unavailable', reason: 'feed-closed' };
 
 const { mockCall, mockSubscribe } = vi.hoisted(() => ({ mockCall: vi.fn(), mockSubscribe: vi.fn() }));
@@ -52,8 +55,11 @@ function rosterTab(tabId: number): CdpRosterTab {
   return { tabId, windowId: 1, index: 0, title: '', url: 'https://app.openheaders.io', pinned: false };
 }
 
-function installPaused(tabIds: number[]): void {
-  mockCall.mockResolvedValue({ snapshot: { cdp: { context: { tabs: [], pausedTabs: tabIds.map(rosterTab) } } } });
+/** The status the background answers with: the tabs the debugger is on, and the paused ones. */
+function installStatus({ debugged = [], paused = [] }: { debugged?: number[]; paused?: number[] } = {}): void {
+  mockCall.mockResolvedValue({
+    snapshot: { cdp: { context: { tabs: debugged.map(rosterTab), pausedTabs: paused.map(rosterTab) } } },
+  });
 }
 
 function installInspectedTab(tabId: number | null): void {
@@ -73,13 +79,23 @@ function installInspectedTab(tabId: number | null): void {
   setHostNavigation(nav);
 }
 
-function renderNotice(ownWindow = false) {
-  return render(
-    <OwnBodyCaptureProvider ownWindow={ownWindow}>
-      <BodyStateView state={FEED_CLOSED} declaredMime="application/json" />
+interface Mounted {
+  ownWindow?: boolean;
+  onReloadPage?: (() => void) | null;
+  state?: BodyState;
+}
+
+async function renderNotice({ ownWindow = false, onReloadPage = () => {}, state = FEED_CLOSED }: Mounted = {}) {
+  const view = render(
+    <OwnBodyCaptureProvider ownWindow={ownWindow} onReloadPage={onReloadPage} reloadPageShortcut="⇧R">
+      <BodyStateView state={state} declaredMime="application/json" />
     </OwnBodyCaptureProvider>,
   );
+  await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+  return view;
 }
+
+const reloadButton = () => screen.queryByRole('button', { name: 'Reload page' });
 
 beforeEach(async () => {
   __resetStoreForTests();
@@ -100,65 +116,143 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('OwnBodyCaptureProvider', () => {
-  it('offers this browser’s Debug mode switch under the notice’s own sentence', async () => {
-    installPaused([]);
-    renderNotice();
-    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+describe('OwnBodyCaptureProvider — inside DevTools', () => {
+  it('says the request was made before DevTools was open and offers a reload, with its chord and no switch', async () => {
+    installStatus();
+    const onReloadPage = vi.fn();
+    const view = await renderNotice({ onReloadPage });
 
-    expect(screen.getByText(NOTICE)).toBeTruthy();
-    expect(screen.getByRole('switch')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
-  });
-
-  it('in a window of its own names Debug mode alone, over the same switch', async () => {
-    installPaused([]);
-    renderNotice(true);
-    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
-
-    expect(screen.getByText(NOTICE_OWN_WINDOW)).toBeTruthy();
-    expect(screen.queryByText(NOTICE)).toBeNull();
-    expect(screen.getByRole('switch')).toBeTruthy();
-  });
-
-  it('in a window of its own a paused tab still says the pause', async () => {
-    installPaused([7]);
-    renderNotice(true);
-
-    expect(await screen.findByText(PAUSED)).toBeTruthy();
-    expect(screen.queryByText(NOTICE_OWN_WINDOW)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
-  });
-
-  it('on a paused tab says the pause, with Resume in the switch’s place', async () => {
-    installPaused([7]);
-    renderNotice();
-
-    expect(await screen.findByText(PAUSED)).toBeTruthy();
     expect(screen.getByText('Response body not available')).toBeTruthy();
-    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.getByText(BEFORE_DEVTOOLS)).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
+    expect(view.container.querySelector('.dt-reload-offer')?.textContent).toMatch(/^Reload page.*R$/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(onReloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the same with Debug mode off', async () => {
+    installStatus();
+    set('inspection.cdpEnabled', false);
+    await renderNotice();
+
+    expect(screen.getByText(BEFORE_DEVTOOLS)).toBeTruthy();
+    expect(reloadButton()).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('offers the same in a browser with no Debug mode', async () => {
+    unregisterCapability('cdpInspection');
+    installStatus();
+    await renderNotice();
+
+    expect(screen.getByText(BEFORE_DEVTOOLS)).toBeTruthy();
+    expect(reloadButton()).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('on a paused tab says the pause, with Resume', async () => {
+    installStatus({ paused: [7] });
+    await renderNotice();
+
+    expect(await screen.findByText(PAUSED)).toBeTruthy();
+    expect(screen.queryByText(BEFORE_DEVTOOLS)).toBeNull();
+    expect(reloadButton()).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     expect(mockCall).toHaveBeenCalledWith('resumeCdpTab', { tabId: 7 });
   });
 
-  it('keeps the switch when the pause is another tab’s', async () => {
-    installPaused([9]);
-    renderNotice();
-    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+  it('keeps the reload when the pause is another tab’s, and once Debug mode is off', async () => {
+    installStatus({ paused: [9] });
+    const view = await renderNotice();
+    await waitFor(() => expect(reloadButton()).toBeTruthy());
+    expect(screen.queryByText(PAUSED)).toBeNull();
+    view.unmount();
 
-    await waitFor(() => expect(screen.getByRole('switch')).toBeTruthy());
+    installStatus({ paused: [7] });
+    set('inspection.cdpEnabled', false);
+    await renderNotice();
+    await waitFor(() => expect(reloadButton()).toBeTruthy());
     expect(screen.queryByText(PAUSED)).toBeNull();
   });
+});
 
-  it('keeps the switch once Debug mode is off, whatever the last status held', async () => {
-    installPaused([7]);
+describe('OwnBodyCaptureProvider — in a window of its own', () => {
+  it('with Debug mode off offers the switch, under what it would bring', async () => {
+    installStatus();
     set('inspection.cdpEnabled', false);
-    renderNotice();
-    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    await renderNotice({ ownWindow: true });
 
-    await waitFor(() => expect(screen.getByRole('switch')).toBeTruthy());
-    expect(screen.queryByText(PAUSED)).toBeNull();
+    expect(screen.getByText(NOTHING_KEEPS)).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+    expect(reloadButton()).toBeNull();
+  });
+
+  it('with the debugger on its tab says the request came too early and offers a reload, no switch', async () => {
+    installStatus({ debugged: [7] });
+    await renderNotice({ ownWindow: true });
+
+    expect(await screen.findByText(BEFORE_DEBUG_MODE)).toBeTruthy();
+    expect(reloadButton()).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText(NOTHING_KEEPS)).toBeNull();
+  });
+
+  it('with the debugger on another tab alone keeps the switch', async () => {
+    installStatus({ debugged: [9] });
+    await renderNotice({ ownWindow: true });
+
+    expect(screen.getByText(NOTHING_KEEPS)).toBeTruthy();
+    expect(screen.getByRole('switch')).toBeTruthy();
+    expect(reloadButton()).toBeNull();
+  });
+
+  it('on a paused tab says the pause, with Resume', async () => {
+    installStatus({ paused: [7] });
+    await renderNotice({ ownWindow: true });
+
+    expect(await screen.findByText(PAUSED)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+    expect(reloadButton()).toBeNull();
+  });
+
+  it('with no page to reload offers no button', async () => {
+    installStatus({ debugged: [7] });
+    await renderNotice({ ownWindow: true, onReloadPage: null });
+
+    expect(await screen.findByText(BEFORE_DEBUG_MODE)).toBeTruthy();
+    expect(reloadButton()).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
+describe('OwnBodyCaptureProvider — a request no debugger holds', () => {
+  it.each([
+    ['unwatched', BEFORE_DEBUG_MODE],
+    ['released', RELEASED],
+  ] as const)('%s keeps its own sentence over the offer of the moment', async (reason, sentence) => {
+    installStatus({ debugged: [7] });
+    const view = await renderNotice({ ownWindow: true, state: { kind: 'unavailable', reason } });
+    expect(screen.getByText('Response body not available')).toBeTruthy();
+    expect(screen.getByText(sentence)).toBeTruthy();
+    await waitFor(() => expect(reloadButton()).toBeTruthy());
+    view.unmount();
+
+    installStatus();
+    set('inspection.cdpEnabled', false);
+    await renderNotice({ ownWindow: true, state: { kind: 'unavailable', reason } });
+    expect(screen.getByText(sentence)).toBeTruthy();
+    expect(screen.getByRole('switch')).toBeTruthy();
+    expect(reloadButton()).toBeNull();
+  });
+
+  it('a body that failed to load is offered nothing', async () => {
+    installStatus({ debugged: [7] });
+    await renderNotice({ ownWindow: true, state: { kind: 'unavailable', reason: 'unknown' } });
+
+    expect(screen.getByText('Failed to load response data')).toBeTruthy();
+    expect(reloadButton()).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

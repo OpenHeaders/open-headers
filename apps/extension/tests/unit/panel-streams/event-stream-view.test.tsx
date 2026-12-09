@@ -619,3 +619,31 @@ describe('EventStreamView — row view eye', () => {
     expect(screen.getAllByRole('button', { name: 'View decoded — Base64 value' })).toHaveLength(1);
   });
 });
+
+describe('EventStreamView — a stream with no event listed', () => {
+  const mount = (builtBy: 'webrequest-partial' | 'cdp') =>
+    render(
+      <EventStreamView
+        lifecycle={{
+          ...makeSseLifecycle([]),
+          har: [{ startedDateTime: '2026-04-16T00:00:00.000Z', _ohEntrySource: builtBy }],
+        }}
+        source="cdp"
+        fires={[]}
+        rulesByUid={new Map()}
+      />,
+    );
+
+  it('opened before the debugger was on its tab, it says so and not that it is silent', () => {
+    const view = mount('webrequest-partial');
+    expect(
+      view.getByText('This stream was opened before Debug mode was on. Reload the page to see its events.'),
+    ).toBeTruthy();
+    expect(view.queryByText('No events received yet.')).toBeNull();
+  });
+
+  it('watched by the debugger from its opening, it says no event was received yet', () => {
+    const view = mount('cdp');
+    expect(view.getByText('No events received yet.')).toBeTruthy();
+  });
+});

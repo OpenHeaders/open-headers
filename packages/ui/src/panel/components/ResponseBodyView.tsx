@@ -22,6 +22,8 @@ const DiffBodyView = lazy(() => import('./detail/DiffBodyView'));
 
 interface ResponseBodyViewProps {
   row: InspectorRowWithFires;
+  /** Whether anything can still be asked for a body the row does not hold. */
+  bodyOnDemand: boolean;
   searchHighlight?: string;
   searchLineNumber?: number;
   /** N-th occurrence of `searchHighlight` in this body (0-based). */
@@ -46,6 +48,7 @@ interface ResponseBodyViewProps {
  */
 export function ResponseBodyView({
   row,
+  bodyOnDemand,
   searchHighlight,
   searchMatchIndex,
   buildOverrideDraft,
@@ -56,7 +59,7 @@ export function ResponseBodyView({
   const rulePopover = useRulePopover();
   const lc = row.lifecycle;
   const declaredMime = lifecycleMimeType(lc) ?? currentHarEntry(lc)?.response?.content?.mimeType ?? '';
-  const servedState = useMemo(() => classifyBodyState(lc), [lc]);
+  const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
   const fallbackBytes = lifecycleTransferredBytes(lc) ?? 0;
   const [dualMode, setDualMode] = useState<DualMode>('diff');
   const [swapped, setSwapped] = useState(false);

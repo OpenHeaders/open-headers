@@ -81,6 +81,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     'По сети фреймы не проходили — здесь сработало правило внедрения, а внедрённые фреймы доставляются синтетически внутри страницы и невидимы для сетевого захвата.',
   'panel.inspector.messages.emptyNone': 'Фреймы WebSocket пока не передавались.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'Это соединение было открыто до включения режима отладки. Перезагрузите страницу, чтобы увидеть его фреймы.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} более старый фрейм отброшен.',
@@ -106,6 +108,8 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     'События не захвачены. Без режима отладки потоки Server-Sent Events материализуются только после завершения запроса; долгие потоки могут не появиться здесь, пока соединение не закроется.',
   'panel.inspector.sse.emptyNone': 'События пока не получены.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'Этот поток был открыт до включения режима отладки. Перезагрузите страницу, чтобы увидеть его события.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} более старое событие отброшено.',

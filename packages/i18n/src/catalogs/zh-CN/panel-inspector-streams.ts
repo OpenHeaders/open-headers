@@ -73,6 +73,7 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     '没有帧经过线路——一条注入规则在此触发，注入的帧在页面内合成送达，网络捕获不可见。',
   'panel.inspector.messages.emptyNone': '尚未交换任何 WebSocket 帧。',
+  'panel.inspector.messages.emptyOpenedBefore': '此连接是在调试模式开启之前打开的。重新加载页面即可查看其帧。',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '已丢弃 {count} 个较早的帧。' });
     return `正在显示最新的 ${String(shown)} 个帧——${dropped}`;
@@ -92,6 +93,7 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     '未捕获任何事件。没有调试模式时，服务器发送的流只有在请求结束后才会具体化；长时间运行的流可能要等连接关闭后才会显示在这里。',
   'panel.inspector.sse.emptyNone': '尚未收到任何事件。',
+  'panel.inspector.sse.emptyOpenedBefore': '此流是在调试模式开启之前打开的。重新加载页面即可查看其事件。',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '已丢弃 {count} 个较早的事件。' });
     return `正在显示最新的 ${String(shown)} 个事件——${dropped}`;

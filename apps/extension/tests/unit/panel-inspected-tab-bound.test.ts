@@ -49,11 +49,12 @@ function elementsOf(file: string): StoodElement[] {
   return found;
 }
 
-const KEYED = 'OwnBodyCaptureProvider';
+const KEYED = 'PanelContentReady';
 
 describe("where the panel's app stands what is bound to the inspected tab", () => {
   const elements = elementsOf(PANEL_APP);
   const keyed = elements.filter(({ tag }) => tag === KEYED);
+  const source = fs.readFileSync(PANEL_APP, 'utf8');
 
   it('keys one element by the inspected tab', () => {
     expect(keyed).toHaveLength(1);
@@ -61,15 +62,15 @@ describe("where the panel's app stands what is bound to the inspected tab", () =
     expect(elements.filter(({ attributes }) => attributes.includes('key={inspectedTabId'))).toHaveLength(1);
   });
 
-  it("stands the panel's tab-bound content inside it", () => {
-    const content = elements.filter(({ tag }) => tag === 'PanelContentReady');
-    expect(content).toHaveLength(1);
-    expect(content[0].inside).toContain(KEYED);
+  it("stands the tab's Debug mode offer inside it, where the tab's reload is known", () => {
+    expect(elements.filter(({ tag }) => tag === 'OwnBodyCaptureProvider')).toHaveLength(1);
+    const content = source.slice(source.indexOf(`function ${KEYED}(`));
+    expect(content).toContain('<OwnBodyCaptureProvider ');
+    expect(content).toContain('onReloadPage={reloadPage}');
   });
 
   it("stands it under the window's own view state", () => {
-    const source = fs.readFileSync(PANEL_APP, 'utf8');
-    const owner = source.slice(source.indexOf('function PanelContent('), source.indexOf('function PanelContentReady('));
+    const owner = source.slice(source.indexOf('function PanelContent('), source.indexOf(`function ${KEYED}(`));
     expect(owner).toMatch(/usePanelEditingScopeViewState\s*\(\s*\)/);
     expect(owner).toContain(`<${KEYED} key=`);
   });

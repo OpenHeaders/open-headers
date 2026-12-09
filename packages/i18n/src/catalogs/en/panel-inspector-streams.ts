@@ -76,6 +76,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     'No frames crossed the wire — an inject rule fired here, and injected frames are delivered synthetically inside the page, invisible to the network capture.',
   'panel.inspector.messages.emptyNone': 'No WebSocket frames exchanged yet.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'This connection was opened before Debug mode was on. Reload the page to see its frames.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} older frame dropped.',
@@ -98,6 +100,8 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     'No events captured. Without debug mode, server-sent streams are only materialized once the request finishes; long-running streams may not populate here until the connection closes.',
   'panel.inspector.sse.emptyNone': 'No events received yet.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'This stream was opened before Debug mode was on. Reload the page to see its events.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} older event dropped.',

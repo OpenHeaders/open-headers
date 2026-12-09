@@ -85,6 +85,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     'Niciun cadru nu a trecut prin rețea — aici s-a declanșat o regulă de injectare, iar cadrele injectate sunt livrate sintetic în interiorul paginii, invizibile pentru captura de rețea.',
   'panel.inspector.messages.emptyNone': 'Niciun cadru WebSocket schimbat încă.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'Această conexiune a fost deschisă înainte de activarea modului Depanare. Reîncărcați pagina pentru a-i vedea cadrele.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} cadru mai vechi eliminat.',
@@ -109,6 +111,8 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     'Niciun eveniment capturat. Fără modul Depanare, fluxurile Server-Sent Events se materializează doar după încheierea cererii; fluxurile de lungă durată pot să nu apară aici până la închiderea conexiunii.',
   'panel.inspector.sse.emptyNone': 'Niciun eveniment primit încă.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'Acest flux a fost deschis înainte de activarea modului Depanare. Reîncărcați pagina pentru a-i vedea evenimentele.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} eveniment mai vechi eliminat.',

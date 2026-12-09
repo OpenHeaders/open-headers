@@ -697,3 +697,29 @@ describe('MessagesView — row view eye', () => {
     expect(screen.getAllByRole('button', { name: 'View decoded — Base64 value' })).toHaveLength(1);
   });
 });
+
+describe('MessagesView — a connection with no frame listed', () => {
+  const mount = (builtBy: 'webrequest-partial' | 'cdp') =>
+    render(
+      <MessagesView
+        lifecycle={makeWsLifecycle([])}
+        har={{ startedDateTime: '2026-04-16T00:00:00.000Z', _ohEntrySource: builtBy }}
+        source="cdp"
+        fires={[]}
+        rulesByUid={new Map()}
+      />,
+    );
+
+  it('opened before the debugger was on its tab, it says so and not that it is silent', () => {
+    const view = mount('webrequest-partial');
+    expect(
+      view.getByText('This connection was opened before Debug mode was on. Reload the page to see its frames.'),
+    ).toBeTruthy();
+    expect(view.queryByText('No WebSocket frames exchanged yet.')).toBeNull();
+  });
+
+  it('watched by the debugger from its opening, it says no frame was exchanged yet', () => {
+    const view = mount('cdp');
+    expect(view.getByText('No WebSocket frames exchanged yet.')).toBeTruthy();
+  });
+});

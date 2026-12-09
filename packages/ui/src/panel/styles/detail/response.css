@@ -59,9 +59,17 @@
   font-weight: 600;
 }
 
-/* The host's way forward under a notice (its Debug mode switch). */
+/* The host's way forward under a notice (its Debug mode switch, or a
+ * reload with its chord under the button). */
 .dt-response-notice-action {
   margin-top: 8px;
+}
+
+.dt-reload-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Response body search highlight. */

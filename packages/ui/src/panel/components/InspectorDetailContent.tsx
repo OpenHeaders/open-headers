@@ -464,12 +464,16 @@ export function InspectorDetailContent({
   // request is de-duped per hop in the client; the body lands as a
   // `body-attached` update and the classifier's `loading` covers the gap.
   const wireJoined = wireJoinedIds?.has(lc.requestId) === true;
+  const bodyOnDemand = source === 'cdp' || source === 'proxy' || wireJoined;
+  // A row the plain capture closed with no body is not the debugger's to
+  // answer for; its notice says so from what holds now.
+  const closedWithoutBody = source === 'cdp' && !wireJoined && har?._ohBodyUnavailable === true;
   useEffect(() => {
-    if (source !== 'cdp' && source !== 'proxy' && !wireJoined) return;
+    if (!bodyOnDemand || closedWithoutBody) return;
     if (section !== 'response' && section !== 'preview') return;
     if (currentResponseBody(lc) !== null) return;
     requestResponseBody(lc.requestId, lc.redirectHopCount);
-  }, [source, section, lc, requestResponseBody, wireJoined]);
+  }, [bodyOnDemand, closedWithoutBody, section, lc, requestResponseBody]);
 
   return (
     <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -588,6 +592,7 @@ export function InspectorDetailContent({
       {section === 'preview' && (
         <PreviewView
           row={row}
+          bodyOnDemand={bodyOnDemand}
           buildOverrideDraft={buildResponseOverrideDraft}
           firedResponseRule={firedResponseRule}
         />
@@ -596,6 +601,7 @@ export function InspectorDetailContent({
       {section === 'response' && (
         <ResponseBodyView
           row={row}
+          bodyOnDemand={bodyOnDemand}
           searchHighlight={searchSection === 'Response' ? searchHighlight : undefined}
           searchLineNumber={searchSection === 'Response' ? searchLineNumber : undefined}
           searchMatchIndex={searchSection === 'Response' ? searchMatchIndex : undefined}

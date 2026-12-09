@@ -71,6 +71,8 @@ export const panelInspectorStreams = {
     "Aucun frame n'a traversé le réseau — une règle d'injection s'est déclenchée ici, et les frames injectés " +
     'sont délivrés synthétiquement dans la page, invisibles pour la capture réseau.',
   'panel.inspector.messages.emptyNone': 'Aucun frame WebSocket échangé pour le moment.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    "Cette connexion a été ouverte avant l'activation du mode débogage. Rechargez la page pour voir ses frames.",
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} frame plus ancien abandonné.',
@@ -97,6 +99,8 @@ export const panelInspectorStreams = {
     "Aucun événement capturé. Sans mode débogage, les flux server-sent ne sont matérialisés qu'à la fin de " +
     "la requête ; les flux au long cours peuvent ne s'afficher ici qu'à la fermeture de la connexion.",
   'panel.inspector.sse.emptyNone': 'Aucun événement reçu pour le moment.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    "Ce flux a été ouvert avant l'activation du mode débogage. Rechargez la page pour voir ses événements.",
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} événement plus ancien abandonné.',

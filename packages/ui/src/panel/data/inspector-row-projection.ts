@@ -187,6 +187,14 @@ function isUnrecordedResourceSize(har: InspectorHarEntry | null, size: number): 
   return size === 0 && har?._ohFeedClosed === true && har.response?.bodySize !== 0;
 }
 
+/**
+ * The row's entry was built by the plain capture: a debugger now on its tab
+ * was not there to watch the request. `false` while the row has no entry.
+ */
+export function builtBeforeDebugger(har: InspectorHarEntry | null): boolean {
+  return har?._ohEntrySource !== undefined && har._ohEntrySource !== 'cdp';
+}
+
 /** Decoded resource bytes to DISPLAY — the running `bytesReceivedSoFar` while
  *  in flight (the browser's live `resourceSize`), the authoritative HAR
  *  `content.size` once finished. `null` when unknown. Sibling of

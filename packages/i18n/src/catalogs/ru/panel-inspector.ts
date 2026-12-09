@@ -142,8 +142,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.host':
     'Этот браузер не передаёт тела ответов расширениям. Они доступны в браузерах Chrome, Edge и Firefox.',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    'Содержимое доступно только при открытых DevTools или при включённом режиме отладки.',
-  'panel.inspector.bodyState.unavailable.feedClosedWindow': 'Содержимое доступно только при включённом режиме отладки.',
+    'Содержимое показывается для запросов, сделанных при открытых DevTools или при включённом режиме отладки.',
+  'panel.inspector.bodyState.unavailable.feedClosedWindow':
+    'Содержимое показывается для запросов, сделанных при включённом режиме отладки.',
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools': 'Этот запрос был сделан до открытия DevTools.',
+  'panel.inspector.bodyState.unavailable.unwatched':
+    'Этот запрос был сделан до последнего включения режима отладки, поэтому его содержимое не сохранено.',
+  'panel.inspector.bodyState.unavailable.released': 'Режим отладки больше не хранит это содержимое.',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Содержимое слишком велико для отображения здесь.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Тело не захвачено. Хост не вернул содержимое — ответ передавался потоком без буферизации или был отдан из кеша.',

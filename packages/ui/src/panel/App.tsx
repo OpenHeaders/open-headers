@@ -359,9 +359,7 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
       {/* Keyed by the inspected tab: its streams, its Debug mode state and
           its open documents are taken at mount, so another tab mounts them
           again. The layout above is the window's own and stays. */}
-      <OwnBodyCaptureProvider key={inspectedTabId ?? 'none'} ownWindow={ownWindow}>
-        <PanelContentReady perTab={perTab} />
-      </OwnBodyCaptureProvider>
+      <PanelContentReady key={inspectedTabId ?? 'none'} perTab={perTab} ownWindow={ownWindow} />
     </PanelResponsiveProvider>
   );
 }
@@ -370,7 +368,13 @@ function reloadInspectedPage(): void {
   hostNavigation.reloadInspectedTab();
 }
 
-function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelViewState> }) {
+function PanelContentReady({
+  perTab,
+  ownWindow,
+}: {
+  perTab: EditingScopeViewStateApi<PanelViewState>;
+  ownWindow?: boolean;
+}) {
   const t = useT();
   // The Inspect window: its title names the tab it is on, and its Network
   // list waits for a tab while it holds none.
@@ -1367,7 +1371,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
 
   // ── Layout ─────────────────────────────────────────────────
 
-  return (
+  const shell = (
     <FilterSyntaxDocsProvider value={openFilterSyntaxDocs}>
       <div className="dt-panel-root" ref={shellRef}>
         <HeldWindowStrip />
@@ -1452,5 +1456,10 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         <HoverNames rootRef={shellRef} />
       </div>
     </FilterSyntaxDocsProvider>
+  );
+  return (
+    <OwnBodyCaptureProvider ownWindow={ownWindow} onReloadPage={reloadPage} reloadPageShortcut={reloadPageShortcut}>
+      {shell}
+    </OwnBodyCaptureProvider>
   );
 }

@@ -80,6 +80,8 @@ export const panelInspectorStreams = {
     'Kein Frame ging über die Leitung — hier hat eine Injektionsregel ausgelöst, und injizierte Frames werden ' +
     'synthetisch innerhalb der Seite zugestellt, unsichtbar für die Netzwerk-Erfassung.',
   'panel.inspector.messages.emptyNone': 'Noch keine WebSocket-Frames ausgetauscht.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'Diese Verbindung wurde geöffnet, bevor der Debug-Modus eingeschaltet war. Lade die Seite neu, um ihre Frames zu sehen.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} älterer Frame verworfen.',
@@ -106,6 +108,8 @@ export const panelInspectorStreams = {
     'abgeschlossen ist; langlaufende Streams erscheinen hier unter Umständen erst, wenn die Verbindung ' +
     'geschlossen wird.',
   'panel.inspector.sse.emptyNone': 'Noch keine Events empfangen.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'Dieser Stream wurde geöffnet, bevor der Debug-Modus eingeschaltet war. Lade die Seite neu, um seine Events zu sehen.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} älteres Event verworfen.',

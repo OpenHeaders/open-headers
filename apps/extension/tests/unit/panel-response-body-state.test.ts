@@ -328,6 +328,64 @@ describe('classifyBodyState — a request that ran with its tab’s DevTools clo
   });
 });
 
+describe('classifyBodyState — a request no debugger holds', () => {
+  const unwatched: InspectorHarBody = { ...makeBody(''), omitted: 'unwatched' };
+  const plainBuilt = makeHar({ _ohEntrySource: 'webrequest-partial' });
+  const debuggerBuilt = makeHar({ _ohEntrySource: 'cdp' });
+
+  it('a request the plain capture built, asked of a debugger attached after it, is unwatched', () => {
+    const lc = makeLifecycle({ har: plainBuilt, body: unwatched, phase: 'headers-received' });
+    expect(classifyBodyState(lc, true)).toEqual({ kind: 'unavailable', reason: 'unwatched' });
+  });
+
+  it('a request with no response yet, asked the same way, is unwatched, not an opaque response', () => {
+    const lc: RequestLifecycle = {
+      ...makeLifecycle({ body: unwatched, phase: 'pending', statusCode: undefined, statusText: undefined }),
+      har: [],
+    };
+    expect(classifyBodyState(lc, true)).toEqual({ kind: 'unavailable', reason: 'unwatched' });
+  });
+
+  it('a request the debugger built and no longer keeps is released', () => {
+    const lc = makeLifecycle({ har: debuggerBuilt, body: unwatched });
+    expect(classifyBodyState(lc, true)).toEqual({ kind: 'unavailable', reason: 'released' });
+  });
+
+  it('a debugger-built request never read is released once its debugger has left the tab, not loading', () => {
+    const lc = makeLifecycle({ har: debuggerBuilt, body: null });
+    expect(classifyBodyState(lc, false)).toEqual({ kind: 'unavailable', reason: 'released' });
+  });
+
+  it('the same request keeps loading while someone can still be asked, and where nobody said', () => {
+    const lc = makeLifecycle({ har: debuggerBuilt, body: null });
+    expect(classifyBodyState(lc, true)).toEqual({ kind: 'loading' });
+    expect(classifyBodyState(lc)).toEqual({ kind: 'loading' });
+  });
+
+  it('a plain-built response still arriving keeps loading with nobody to ask', () => {
+    const lc = makeLifecycle({ har: plainBuilt, body: null, phase: 'headers-received' });
+    expect(classifyBodyState(lc, false)).toEqual({ kind: 'loading' });
+  });
+
+  it('a body declared empty stays empty', () => {
+    const empty = makeHar({
+      _ohEntrySource: 'webrequest-partial',
+      response: {
+        status: 200,
+        statusText: 'OK',
+        headers: [{ name: 'Content-Length', value: '0' }],
+        content: { size: 0, mimeType: 'application/json' },
+      },
+    });
+    expect(classifyBodyState(makeLifecycle({ har: empty, body: unwatched }), true)).toEqual({ kind: 'empty' });
+  });
+
+  it('a body that was read still renders after its debugger has left', () => {
+    const lc = makeLifecycle({ har: debuggerBuilt, body: makeBody('{"ok":true}') });
+    expect(classifyBodyState(lc, false)).toEqual({ kind: 'text', content: '{"ok":true}' });
+  });
+});
+
 describe('unavailableTitle', () => {
   const t: Translate = (key) => key;
 
@@ -337,6 +395,10 @@ describe('unavailableTitle', () => {
 
   it('names it plainly too when nothing was open to read it', () => {
     expect(unavailableTitle(t, 'feed-closed')).toBe('panel.inspector.bodyState.notAvailableTitle');
+  });
+
+  it.each(['unwatched', 'released'] as const)('names it plainly when no debugger holds it: %s', (reason) => {
+    expect(unavailableTitle(t, reason)).toBe('panel.inspector.bodyState.notAvailableTitle');
   });
 
   it.each(['opaque', 'cache', 'redirect', 'unknown'] as const)('%s keeps the failed-to-load title', (reason) => {

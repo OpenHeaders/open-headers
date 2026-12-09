@@ -5,6 +5,7 @@ import { useBodyCaptureControl } from '../../data/body-capture-control';
 import { isTextMime } from '../../data/mime';
 import {
   type BodyState,
+  isUnkeptBody,
   notApplicableMessage,
   unavailableMessage,
   unavailableTitle,
@@ -118,7 +119,7 @@ export default function BodyStateView({
       <ResponseNotice
         title={unavailableTitle(t, state.reason)}
         detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
-        action={feedClosed ? captureOffer?.control : undefined}
+        action={isUnkeptBody(state.reason) ? captureOffer?.control : undefined}
       />,
     );
   }

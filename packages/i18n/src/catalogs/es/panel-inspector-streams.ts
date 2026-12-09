@@ -73,6 +73,8 @@ export const panelInspectorStreams = {
     'Ningún frame cruzó la red — una regla de inyección se disparó aquí, y los frames inyectados se entregan ' +
     'sintéticamente dentro de la página, invisibles para la captura de red.',
   'panel.inspector.messages.emptyNone': 'Aún no se ha intercambiado ningún frame WebSocket.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'Esta conexión se abrió antes de activar el modo de depuración. Recarga la página para ver sus frames.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} frame más antiguo descartado.',
@@ -99,6 +101,8 @@ export const panelInspectorStreams = {
     'No se capturó ningún evento. Sin el modo de depuración, los flujos server-sent solo se materializan cuando ' +
     'la solicitud termina; los flujos de larga duración pueden no aparecer aquí hasta que la conexión se cierre.',
   'panel.inspector.sse.emptyNone': 'Aún no se ha recibido ningún evento.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'Este flujo se abrió antes de activar el modo de depuración. Recarga la página para ver sus eventos.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), {
       one: '{count} evento más antiguo descartado.',

@@ -129,9 +129,14 @@ export const panelInspector = {
     'Este navegador no comparte los cuerpos de respuesta con las extensiones. Están disponibles en Chrome, ' +
     'Edge y Firefox.',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    'El contenido solo está disponible con las DevTools abiertas o con el modo de depuración activado.',
+    'El contenido se muestra para las solicitudes hechas con las DevTools abiertas o con el modo de depuración activado.',
   'panel.inspector.bodyState.unavailable.feedClosedWindow':
-    'El contenido solo está disponible con el modo de depuración activado.',
+    'El contenido se muestra para las solicitudes hechas con el modo de depuración activado.',
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools':
+    'Esta solicitud se hizo antes de que se abrieran las DevTools.',
+  'panel.inspector.bodyState.unavailable.unwatched':
+    'Esta solicitud se hizo antes de la última activación del modo de depuración, por lo que no se conservó su contenido.',
+  'panel.inspector.bodyState.unavailable.released': 'El modo de depuración ya no conserva este contenido.',
   'panel.inspector.bodyState.unavailable.tooLarge': 'El contenido es demasiado grande para mostrarlo aquí.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Cuerpo no capturado. El host no devolvió contenido — la respuesta se transmitió sin almacenarse en búfer ' +

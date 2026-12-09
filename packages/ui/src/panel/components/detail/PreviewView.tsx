@@ -12,6 +12,8 @@ import SplitBodyView from './SplitBodyView';
 
 interface PreviewViewProps {
   row: InspectorRowWithFires;
+  /** Whether anything can still be asked for a body the row does not hold. */
+  bodyOnDemand: boolean;
   /** Build the captured-response draft the create popover seeds from. */
   buildOverrideDraft?: () => ResponseRuleDraft;
   /** Live response rule that fired on this request — flips the CTA
@@ -26,7 +28,7 @@ interface PreviewViewProps {
  * (Modified | Original). The rendering lives in the shared {@link PreviewPane};
  * this component decides single-pane vs split and classifies each side.
  */
-export default function PreviewView({ row, buildOverrideDraft, firedResponseRule }: PreviewViewProps) {
+export default function PreviewView({ row, bodyOnDemand, buildOverrideDraft, firedResponseRule }: PreviewViewProps) {
   const t = useT();
   const labels = useMemo(() => overrideLabels(t), [t]);
   const rulePopover = useRulePopover();
@@ -35,7 +37,7 @@ export default function PreviewView({ row, buildOverrideDraft, firedResponseRule
   const har = currentHarEntry(lc);
   const mime = lifecycleMimeType(lc) ?? har?.response?.content?.mimeType ?? '';
   const size = lifecycleTransferredBytes(lc) ?? har?.response?.content?.size ?? 0;
-  const servedState = useMemo(() => classifyBodyState(lc), [lc]);
+  const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
   // The override CTA is a rule scaffold, not a mirror of the captured response
   // — it shows in every state (even no-body ones). Same dispatch as the
   // Response tab: a fired response rule gets edited in place, otherwise the

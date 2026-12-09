@@ -76,6 +76,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     '전송선을 지난 프레임이 없습니다. 여기서 삽입 규칙이 실행되었고, 삽입된 프레임은 페이지 안에서 합성으로 전달되므로 네트워크 캡처에는 보이지 않습니다.',
   'panel.inspector.messages.emptyNone': '아직 교환된 WebSocket 프레임이 없습니다.',
+  'panel.inspector.messages.emptyOpenedBefore':
+    '이 연결은 디버그 모드가 켜지기 전에 열렸습니다. 프레임을 보려면 페이지를 새로 고치세요.',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '오래된 프레임 {count}개를 버렸습니다.' });
     return `최신 프레임 ${String(shown)}개 표시 중. ${dropped}`;
@@ -95,6 +97,8 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     '캡처된 이벤트가 없습니다. 디버그 모드가 없으면 서버 전송 스트림은 요청이 끝난 뒤에야 구체화됩니다. 오래 실행되는 스트림은 연결이 닫힐 때까지 여기에 채워지지 않을 수 있습니다.',
   'panel.inspector.sse.emptyNone': '아직 받은 이벤트가 없습니다.',
+  'panel.inspector.sse.emptyOpenedBefore':
+    '이 스트림은 디버그 모드가 켜지기 전에 열렸습니다. 이벤트를 보려면 페이지를 새로 고치세요.',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '오래된 이벤트 {count}개를 버렸습니다.' });
     return `최신 이벤트 ${String(shown)}개 표시 중. ${dropped}`;

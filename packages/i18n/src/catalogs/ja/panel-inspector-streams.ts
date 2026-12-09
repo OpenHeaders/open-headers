@@ -77,6 +77,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.emptySynthetic':
     'ワイヤーを通ったフレームはありません。ここでは注入ルールが発火しており、注入されたフレームはページ内で合成的に配信されるため、ネットワークキャプチャからは見えません。',
   'panel.inspector.messages.emptyNone': 'WebSocket フレームはまだ交換されていません。',
+  'panel.inspector.messages.emptyOpenedBefore':
+    'この接続はデバッグモードをオンにする前に開かれました。フレームを表示するにはページを再読み込みしてください。',
   'panel.inspector.messages.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '古いフレーム {count} 件を破棄しました。' });
     return `最新の ${String(shown)} フレームを表示中。${dropped}`;
@@ -96,6 +98,8 @@ export const panelInspectorStreams = {
   'panel.inspector.sse.emptyNoDebug':
     'イベントはキャプチャされていません。デバッグモードなしでは、サーバー送信ストリームはリクエストの完了後にしか実体化されません。長時間実行されるストリームは、接続が閉じるまでここに表示されないことがあります。',
   'panel.inspector.sse.emptyNone': 'イベントはまだ受信していません。',
+  'panel.inspector.sse.emptyOpenedBefore':
+    'このストリームはデバッグモードをオンにする前に開かれました。イベントを表示するにはページを再読み込みしてください。',
   'panel.inspector.sse.truncation': ({ shown, count }, locale) => {
     const dropped = plural(locale, Number(count), { other: '古いイベント {count} 件を破棄しました。' });
     return `最新の ${String(shown)} イベントを表示中。${dropped}`;

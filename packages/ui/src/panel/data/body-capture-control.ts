@@ -1,15 +1,15 @@
 /**
- * What the host offers under the "content is available only with DevTools
- * opened, or with Debug mode on" notice: its Debug mode control for the
- * browser tab the request ran in, and — where the host knows a closer
- * reason than the notice's own sentence — that reason in its place.
+ * What the host offers under the notice of a request whose content nothing
+ * kept: its way to have the next one kept, for the browser tab the request
+ * ran in, and — where the host knows a closer reason than the "no feed was
+ * open" notice's own sentence — that reason in its place.
  *
  * The Response and Preview panes are shared by every host and know neither
  * a tab's identity nor a control plane, so the surface that mounts them
- * provides the offer — the in-browser panel its own switch (or, on a tab
- * the user paused, the pause and its Resume), the workbench the owning
- * browser's. A surface with nothing to offer provides nothing, and the
- * notice stands alone.
+ * provides the offer — the in-browser panel a reload, its own Debug mode
+ * switch or, on a tab the user paused, the pause and its Resume; the
+ * workbench the owning browser's Debug mode control. A surface with
+ * nothing to offer provides nothing, and the notice stands alone.
  */
 
 import { createContext, type ReactNode, useContext } from 'react';
@@ -17,7 +17,7 @@ import { createContext, type ReactNode, useContext } from 'react';
 export interface BodyCaptureOffer {
   /** The control under the notice. */
   readonly control: ReactNode;
-  /** Said in place of the notice's own sentence. */
+  /** Said in place of the "no feed was open" notice's own sentence. */
   readonly detail?: string;
 }
 

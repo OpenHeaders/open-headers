@@ -140,9 +140,14 @@ export const panelInspector = {
     'Dieser Browser gibt Antwort-Bodys nicht an Erweiterungen weiter. Sie sind in Chrome, Edge und Firefox ' +
     'verfügbar.',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    'Der Inhalt ist nur bei geöffneten DevTools oder mit eingeschaltetem Debug-Modus verfügbar.',
+    'Inhalte werden für Anfragen angezeigt, die bei geöffneten DevTools oder mit eingeschaltetem Debug-Modus gestellt wurden.',
   'panel.inspector.bodyState.unavailable.feedClosedWindow':
-    'Der Inhalt ist nur mit eingeschaltetem Debug-Modus verfügbar.',
+    'Inhalte werden für Anfragen angezeigt, die mit eingeschaltetem Debug-Modus gestellt wurden.',
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools':
+    'Diese Anfrage wurde gestellt, bevor die DevTools geöffnet waren.',
+  'panel.inspector.bodyState.unavailable.unwatched':
+    'Diese Anfrage wurde gestellt, bevor der Debug-Modus zuletzt eingeschaltet wurde; ihr Inhalt wurde daher nicht aufbewahrt.',
+  'panel.inspector.bodyState.unavailable.released': 'Der Debug-Modus bewahrt diesen Inhalt nicht mehr auf.',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Der Inhalt ist zu groß, um hier angezeigt zu werden.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Body nicht erfasst. Der Host lieferte keinen Inhalt — die Antwort wurde ohne Pufferung gestreamt oder aus ' +

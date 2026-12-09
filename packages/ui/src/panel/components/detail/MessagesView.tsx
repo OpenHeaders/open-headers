@@ -58,6 +58,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { builtBeforeDebugger } from '../../data/inspector-row-projection';
 import {
   firedWsRules,
   type MessageFireTier,
@@ -312,7 +313,9 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
       <div className="dt-empty" style={{ padding: 24 }}>
         {source !== 'cdp'
           ? t('panel.inspector.messages.emptyNoDebug')
-          : syntheticOnly
+          : builtBeforeDebugger(har)
+            ? t('panel.inspector.messages.emptyOpenedBefore')
+            : syntheticOnly
             ? t('panel.inspector.messages.emptySynthetic')
             : t('panel.inspector.messages.emptyNone')}
       </div>

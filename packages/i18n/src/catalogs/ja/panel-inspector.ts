@@ -149,9 +149,13 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.host':
     'このブラウザーはレスポンスボディを拡張機能に提供しません。Chrome、Edge、Firefox で利用できます。',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    'コンテンツは、DevTools を開いているとき、またはデバッグモードがオンのときにのみ利用できます。',
+    'コンテンツは、DevTools を開いた状態、またはデバッグモードがオンの状態で行われたリクエストについて表示されます。',
   'panel.inspector.bodyState.unavailable.feedClosedWindow':
-    'コンテンツは、デバッグモードがオンのときにのみ利用できます。',
+    'コンテンツは、デバッグモードがオンの状態で行われたリクエストについて表示されます。',
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools': 'このリクエストは DevTools を開く前に行われました。',
+  'panel.inspector.bodyState.unavailable.unwatched':
+    'このリクエストはデバッグモードを最後にオンにする前に行われたため、コンテンツは保持されていません。',
+  'panel.inspector.bodyState.unavailable.released': 'デバッグモードはこのコンテンツをもう保持していません。',
   'panel.inspector.bodyState.unavailable.tooLarge': 'コンテンツが大きすぎるため、ここには表示できません。',
   'panel.inspector.bodyState.unavailable.unknown':
     'ボディはキャプチャされていません。ホストはコンテンツを返しませんでした。レスポンスはバッファリングなしでストリーミングされたか、キャッシュから提供されました。',

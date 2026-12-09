@@ -146,9 +146,14 @@ export const panelInspector = {
   'panel.inspector.bodyState.unavailable.host':
     'Acest browser nu oferă extensiilor corpul răspunsurilor. Este disponibil în browserele Chrome, Edge și Firefox.',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    'Conținutul este disponibil doar cu DevTools deschis sau cu modul Depanare activat.',
+    'Conținutul este afișat pentru cererile făcute cu DevTools deschis sau cu modul Depanare activat.',
   'panel.inspector.bodyState.unavailable.feedClosedWindow':
-    'Conținutul este disponibil doar cu modul Depanare activat.',
+    'Conținutul este afișat pentru cererile făcute cu modul Depanare activat.',
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools':
+    'Această cerere a fost făcută înainte ca DevTools să fie deschis.',
+  'panel.inspector.bodyState.unavailable.unwatched':
+    'Această cerere a fost făcută înainte de ultima activare a modului Depanare, așa că nu i s-a păstrat conținutul.',
+  'panel.inspector.bodyState.unavailable.released': 'Modul Depanare nu mai păstrează acest conținut.',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Conținutul este prea mare pentru a fi afișat aici.',
   'panel.inspector.bodyState.unavailable.unknown':
     'Corp necapturat. Gazda nu a returnat niciun conținut — răspunsul a fost transmis în flux fără memorare sau servit din cache.',

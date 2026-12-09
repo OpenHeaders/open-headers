@@ -126,9 +126,14 @@ export const panelInspector = {
     'Ce navigateur ne partage pas les corps de réponse avec les extensions. Ils sont disponibles dans Chrome, ' +
     'Edge et Firefox.',
   'panel.inspector.bodyState.unavailable.feedClosed':
-    "Le contenu n'est disponible qu'avec les DevTools ouverts ou avec le mode débogage activé.",
+    "Le contenu s'affiche pour les requêtes faites avec les DevTools ouverts ou avec le mode débogage activé.",
   'panel.inspector.bodyState.unavailable.feedClosedWindow':
-    "Le contenu n'est disponible qu'avec le mode débogage activé.",
+    "Le contenu s'affiche pour les requêtes faites avec le mode débogage activé.",
+  'panel.inspector.bodyState.unavailable.madeBeforeDevtools':
+    "Cette requête a été faite avant l'ouverture des DevTools.",
+  'panel.inspector.bodyState.unavailable.unwatched':
+    "Cette requête a été faite avant la dernière activation du mode débogage ; son contenu n'a donc pas été conservé.",
+  'panel.inspector.bodyState.unavailable.released': 'Le mode débogage ne conserve plus ce contenu.',
   'panel.inspector.bodyState.unavailable.tooLarge': 'Le contenu est trop volumineux pour être affiché ici.',
   'panel.inspector.bodyState.unavailable.unknown':
     "Corps non capturé. L'hôte n'a renvoyé aucun contenu — la réponse a été diffusée sans mise en tampon ou " +

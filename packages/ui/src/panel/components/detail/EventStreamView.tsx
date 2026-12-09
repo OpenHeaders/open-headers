@@ -44,7 +44,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { currentResponseBody } from '../../data/inspector-row-projection';
+import { builtBeforeDebugger, currentHarEntry, currentResponseBody } from '../../data/inspector-row-projection';
 import {
   firedSseRules,
   type MessageFireTier,
@@ -280,7 +280,9 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
             ? t('panel.inspector.sse.emptyUnparseable')
             : source !== 'cdp'
               ? t('panel.inspector.sse.emptyNoDebug')
-              : t('panel.inspector.sse.emptyNone')}
+              : builtBeforeDebugger(currentHarEntry(lifecycle))
+                ? t('panel.inspector.sse.emptyOpenedBefore')
+                : t('panel.inspector.sse.emptyNone')}
       </div>
     );
   }

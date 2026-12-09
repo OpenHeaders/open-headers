@@ -151,18 +151,24 @@ describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
     await correlator.requestBody(TAB, STORE_ID, 0);
     const body = bodyAttached(collected);
     expect(body?.kind).toBe('body-attached');
-    if (body?.kind === 'body-attached') expect(body.body.content).toBe('');
+    if (body?.kind === 'body-attached') {
+      expect(body.body.content).toBe('');
+      expect(body.body.omitted).toBeUndefined();
+    }
     correlator.dispose();
   });
 
-  it('emits an empty body for an unknown request id without hitting the seam', async () => {
+  it('answers a request it is not watching as unwatched, without hitting the seam', async () => {
     const { source, correlator, collected } = attachedFinished();
     await correlator.requestBody(TAB, 'session-page::missing', 0);
     expect(source.bodyCalls).toHaveLength(0);
     expect(source.streamCalls).toHaveLength(0);
     const body = bodyAttached(collected);
     expect(body?.kind).toBe('body-attached');
-    if (body?.kind === 'body-attached') expect(body.body.content).toBe('');
+    if (body?.kind === 'body-attached') {
+      expect(body.body.content).toBe('');
+      expect(body.body.omitted).toBe('unwatched');
+    }
     correlator.dispose();
   });
 

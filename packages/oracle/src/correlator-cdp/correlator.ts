@@ -28,7 +28,7 @@ import type {
 } from '@openheaders/core/request-lifecycle';
 import type { InspectorHarBody } from '@openheaders/core/types';
 
-import { cdpBodyToHarBody, emptyCdpHarBody, streamedCdpBodyToHarBody } from './cdp-body-synth';
+import { cdpBodyToHarBody, emptyCdpHarBody, streamedCdpBodyToHarBody, unwatchedCdpHarBody } from './cdp-body-synth';
 import { CdpFrameLoadTracker } from './cdp-frame-load-tracker';
 import { type CdpBodyFetchContext, CdpHarBuilder } from './cdp-har-builder';
 import { cdpEventToUpdates } from './cdp-to-update';
@@ -96,15 +96,17 @@ export class CdpCorrelator implements RequestCorrelator {
    * has exactly one command that can serve it.
    *
    * A tab not attached to this correlator (heuristic-owned, where the body
-   * is already eager) is a no-op. Anything that yields no body — an unknown
-   * or cap-evicted request, or a body the host has dropped — resolves to an
-   * empty body, so the panel leaves its indefinite "loading" state for the
-   * "unavailable" copy rather than spinning forever.
+   * is already eager) is a no-op. A request this correlator is not
+   * watching — it was made before the attach, or has since been let go — is
+   * answered as `unwatched`; a body the host has dropped resolves to an
+   * empty body. Either way the panel leaves its indefinite "loading" state
+   * for the "unavailable" copy rather than spinning forever.
    */
   async requestBody(tabId: number, requestId: string, hopIndex: number): Promise<void> {
     if (!this.attached.has(tabId)) return;
     const context = this.harBuilder.bodyContext(tabId, requestId);
-    const body = context === undefined ? emptyCdpHarBody(UNKNOWN_BODY_SOURCE) : await this.fetchBody(tabId, context);
+    const body =
+      context === undefined ? unwatchedCdpHarBody(UNKNOWN_BODY_SOURCE) : await this.fetchBody(tabId, context);
     this.emit({ kind: 'body-attached', tabId, requestId, hopIndex, body });
   }
 

@@ -61,6 +61,11 @@ export function emptyCdpHarBody(source: CdpBodySourceRequest): InspectorHarBody 
   };
 }
 
+/** The answer for a request the debugger is not watching: no content, and why. */
+export function unwatchedCdpHarBody(source: CdpBodySourceRequest): InspectorHarBody {
+  return { ...emptyCdpHarBody(source), omitted: 'unwatched' };
+}
+
 /**
  * Project a fetched CDP body onto `InspectorHarBody`, applying the size
  * cap. Over-cap text is truncated to the head; over-cap binary is dropped
