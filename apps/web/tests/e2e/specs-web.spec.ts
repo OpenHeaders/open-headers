@@ -3626,6 +3626,19 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   const chipsOf = (outlineKey: string, name: string) => fieldOf(outlineKey, name).getByTestId('spec-visual-member');
   const listedMember = (member: string) =>
     page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${member}"]`);
+  /** Where a fold's keywords stand by their field's line: under its press, and as far as the line's end. */
+  const standing = (keyword: Element) => {
+    const field = keyword.closest('[data-testid="spec-card-field"]');
+    const press = field?.querySelector('[data-testid="spec-visual-field-more-press"]');
+    const list = keyword.parentElement;
+    if (field === null || press === null || press === undefined || list === null) {
+      throw new Error('the keyword stands under no fold');
+    }
+    return {
+      under: keyword.getBoundingClientRect().top >= press.getBoundingClientRect().bottom - 1,
+      across: Math.abs(list.getBoundingClientRect().right - field.getBoundingClientRect().right) <= 1,
+    };
+  };
   const EVENT = 'schema:NoteEvent';
   const CREATED = 'schema:NewSchema';
   const PRESENCE = 'channel:presence';
@@ -3687,14 +3700,7 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   await expect(keywordsOf(EVENT, 'sequence')).toHaveText(OF_NUMBER);
   await expect(event).not.toContainText('What this part can also say');
   await expect(keywordsOf(EVENT, 'change')).toHaveCount(0);
-  const under = await keywordOf(EVENT, 'sequence', 'description').evaluate((keyword) => {
-    const press = keyword
-      .closest('[data-testid="spec-card-field"]')
-      ?.querySelector('[data-testid="spec-visual-field-more-press"]');
-    if (press === null || press === undefined) throw new Error('the keyword stands under no fold');
-    return keyword.getBoundingClientRect().top >= press.getBoundingClientRect().bottom - 1;
-  });
-  expect(under).toBe(true);
+  expect(await keywordOf(EVENT, 'sequence', 'description').evaluate(standing)).toEqual({ under: true, across: true });
 
   // A press writes the keyword as the field's last line, with a value of the field's type. The row stays
   // the open one and reads it on the field's line, the fold stays open with one keyword fewer, and the page
@@ -3802,8 +3808,22 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   expect(whole).toContain('            op:\n              const: ping\n              type: string\n\noperations:\n');
   expect(whole).toContain('    NewSchema:\n      type: integer\n      default: 0\n');
 
-  // Spec Preview reads the schema's fields with what was written, and draws no fold.
+  // What an array's items are is a line of the schema's own, whose words wrap: its fold's keywords stand
+  // under that line too, where they are few enough to stand beside the press.
   await showPage();
+  await open(CREATED);
+  await fieldOf(CREATED, 'type').getByTestId('spec-visual-value').click();
+  await listedMember('array').click();
+  await ownFold.click();
+  await created.locator('[data-testid="spec-visual-field-add"][data-field="items"]').click();
+  await valuesOf(CREATED, 'items').first().click();
+  await listedMember('object').click();
+  await expect(foldOf(CREATED, 'items')).toHaveText('More fields2');
+  await foldOf(CREATED, 'items').click();
+  await expect(keywordsOf(CREATED, 'items')).toHaveText(['description', 'deprecated']);
+  expect((await keywordOf(CREATED, 'items', 'description').evaluate(standing)).under).toBe(true);
+
+  // Spec Preview reads the schema's fields with what was written, and draws no fold.
   await open(EVENT);
   const preview = page.getByTestId('spec-preview').filter({ visible: true });
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
