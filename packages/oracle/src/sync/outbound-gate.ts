@@ -17,10 +17,13 @@
  *      never the identity's own home Org). A consume-only join never
  *      pushes the joiner's own data to the backend; the receiver-side
  *      filter on the backend stays as the security backstop.
- *   3. **Authorization (Phase U2.3)** — the local user must hold
- *      `workspace.write` on the envelope's workspace. The decision is
- *      audited: a denial here is a privilege failure, not a routing
- *      decision, and belongs in the forensic record.
+ *   3. **Authorization** — the host's own person must hold what the
+ *      write asks, by the mapping the door asks: that person is who the
+ *      backend sees sending. A write the host made on its own is asked
+ *      here for the first time; a person's write was judged where it was
+ *      applied and is asked again, since it may have waited in the queue
+ *      while a role was taken. No audit row: a write held home is no
+ *      decision about a person — the door's row is.
  *
  * Ahead of those three are a **host-local floor** — per-surface UI state
  * (the dock layout singleton) never crosses any wire, either direction
@@ -37,17 +40,16 @@
  * loopback classification lives in the host.
  *
  * The layers run cheapest-first (reach + echo need no snapshot; tenancy
- * and authz share one). A drop short-circuits — an envelope withheld by
- * tenancy never reaches the authz check, so no audit entry is minted for
- * a check that never ran.
+ * and authz share one), and a drop short-circuits.
  */
 
 import {
+  actsOfBatch,
   consumedOrgIds,
-  emitAuditEntry,
   getIdentitySnapshot,
-  hasCapability,
   isServerAloneKind,
+  judgeBatchByItsWrites,
+  type PriorOfWrite,
 } from '@openheaders/core/identity';
 import { isHostLocalMutation, isSameDeviceOnlyMutation, type MutationEnvelope } from '@openheaders/core/sync';
 
@@ -94,10 +96,18 @@ export function setOutboundReachGuard(predicate: (orgId: string) => boolean): vo
 }
 
 /**
+ * What the host holds before a write that has already landed: the set
+ * member the write names is held as the write put it, so an add is
+ * judged as a change to what is there.
+ */
+function priorOfLanded({ body }: MutationEnvelope): PriorOfWrite {
+  return { setMember: () => (body.kind === 'addToSet' ? body.item : undefined) };
+}
+
+/**
  * Decide whether `envelope` may be sent to the backend. Pure of
- * transport — the caller sends, enqueues, or ack-drops based on the
- * verdict. The authz layer emits an audit entry as a side effect; the
- * echo + tenancy layers are silent (routing decisions, not denials).
+ * transport and of side effects — the caller sends, enqueues, or
+ * ack-drops based on the verdict.
  */
 export function evaluateOutboundEnvelope(envelope: MutationEnvelope): OutboundVerdict {
   // Host-local floor: per-surface UI state (the dock layout singleton)
@@ -131,13 +141,7 @@ export function evaluateOutboundEnvelope(envelope: MutationEnvelope): OutboundVe
     return { allow: false, layer: 'tenancy', reason: `orgId ${envelope.orgId} is not a consumed Org` };
   }
 
-  const decision = hasCapability(snapshot, 'workspace.write', { workspaceId: envelope.workspaceId });
-  emitAuditEntry({
-    actorUserId: snapshot?.user.id ?? 'unknown',
-    capability: 'workspace.write',
-    workspaceId: envelope.workspaceId,
-    decision,
-  });
+  const { decision } = judgeBatchByItsWrites(snapshot, actsOfBatch([envelope], priorOfLanded(envelope)));
   if (!decision.allow) {
     return { allow: false, layer: 'authz', reason: decision.reason };
   }

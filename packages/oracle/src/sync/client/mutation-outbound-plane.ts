@@ -8,7 +8,7 @@
  * Per committed envelope ({@link OutboundMutationPlane.forward}):
  *
  *   1. The shared outbound transport gate (`evaluateOutboundEnvelope` —
- *      echo guard / consumed-Org tenancy / `workspace.write` authz).
+ *      echo guard / consumed-Org tenancy / the write's own act).
  *      Consume-only join falls out of the tenancy layer: home-Org
  *      envelopes are withheld structurally.
  *   2. The port resolves the envelope's target from its Org — an
@@ -110,8 +110,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
     const verdict = evaluateOutboundEnvelope(event.envelope);
     if (!verdict.allow) {
       // Echo drops are high-frequency and benign — stay silent. Tenancy +
-      // authz drops are rarer and worth a debug line; the gate already
-      // audits the authz decision.
+      // authz drops are rarer and worth a debug line.
       if (verdict.layer !== 'echo') {
         logger.debug(SCOPE, `outbound envelope withheld (${verdict.layer}): ${verdict.reason ?? ''}`);
       }
@@ -160,9 +159,9 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
           const verdict = evaluateOutboundEnvelope(env);
           if (!verdict.allow) {
             // The gate now withholds this envelope — it echoes a frame the
-            // backend already sent, its Org is no longer consumed, or
-            // `workspace.write` was revoked between enqueue and flush. Ack
-            // to drop it from the queue rather than re-flushing forever.
+            // backend already sent, its Org is no longer consumed, or what
+            // it asks was taken from the person between enqueue and flush.
+            // Ack to drop it from the queue rather than re-flushing forever.
             acked.push(env.mutationId);
             continue;
           }

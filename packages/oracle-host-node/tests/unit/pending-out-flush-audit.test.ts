@@ -1,19 +1,11 @@
 /**
- * The audit append reentrancy (the workspace-list scope plan §7) — a
- * replayed join on one SQLite handle.
- *
- * The S0 join flushed 1,167 queued envelopes and logged `audit log
- * append failed` once per row: the SQLite drain yielded off an open
- * better-sqlite3 iterator, the flush ran the outbound gate per row, the
- * gate's authz layer emitted an audit entry, and the sink's `append`
- * ran its transaction on the same connection — refused while a
- * statement iterates. This rig drains a populated `SqlitePendingOutQueue`
- * through the real outbound plane's flush with the real
- * `SqliteAuditLog` sink installed on the same handle, in the exact
- * shape the boot spine installs it, and asserts zero failures, every
- * row sent in order and acked, and one audit row per flushed envelope.
- * A control leg drives the same flush through an open-iterator drain to
- * show the rig detects the hazard.
+ * A replayed join on one SQLite handle: a populated
+ * `SqlitePendingOutQueue` drained through the real outbound plane's
+ * flush, with the real `SqliteAuditLog` sink installed on the same
+ * handle in the shape the boot spine installs it. Every row is sent in
+ * order and acked, a row whose Org re-bound is re-routed while the drain
+ * runs, and the flush writes no audit row — where a write leaves a host
+ * no decision about a person is made.
  */
 
 import {
@@ -30,7 +22,6 @@ import type { MutationEnvelope } from '@openheaders/core/sync';
 import type { BackendConnection, Org } from '@openheaders/core/types';
 import { createOutboundMutationPlane } from '@openheaders/oracle/sync/client/mutation-outbound-plane';
 import { __resetOutboundGateForTests } from '@openheaders/oracle/sync/outbound-gate';
-import type { PendingOutQueue } from '@openheaders/oracle/sync/pending-out-queue';
 import { queryAuditEntries, SqliteAuditLog } from '@openheaders/oracle-host-node/sync/sqlite-audit-log';
 import {
   ensurePendingOutQueueSchema,
@@ -84,25 +75,6 @@ function installSpineAuditSink(auditLog: SqliteAuditLog): void {
   });
 }
 
-/** The pre-fix drain: rows yielded off the open iterator. Everything else delegates. */
-function openIteratorDrain(real: SqlitePendingOutQueue): PendingOutQueue {
-  const drainStmt = db.prepare(
-    `SELECT envelope_json FROM pending_out_queue WHERE remote_id = ? ORDER BY hlc_key ASC, mutation_id ASC`,
-  );
-  return {
-    enqueue: (remoteId, env) => real.enqueue(remoteId, env),
-    async *drain(remoteId) {
-      for (const row of drainStmt.iterate(remoteId) as IterableIterator<{ envelope_json: string }>) {
-        yield JSON.parse(row.envelope_json) as MutationEnvelope;
-      }
-    },
-    ack: (remoteId, mutationId) => real.ack(remoteId, mutationId),
-    ackAll: (remoteId, mutationIds) => real.ackAll(remoteId, mutationIds),
-    has: (remoteId, mutationId) => real.has(remoteId, mutationId),
-    size: (remoteId) => real.size(remoteId),
-  };
-}
-
 beforeEach(async () => {
   auditFailures = [];
   warnings = [];
@@ -119,7 +91,7 @@ beforeEach(async () => {
   queue = new SqlitePendingOutQueue(db);
   // The desktop's identity with the server's Org consumed through a
   // backend record: the gate's tenancy layer passes the envelopes and
-  // its authz layer judges — and audits — every one of them.
+  // its authz layer judges every one of them.
   clearIdentitySnapshot();
   setHostStorage(createHostStorageFake());
   await ensureSyntheticIdentity({ hostKind: 'desktop', now: NOW });
@@ -138,7 +110,7 @@ afterEach(() => {
 });
 
 describe('a replayed join: the pending-out flush with the audit sink on the same handle', () => {
-  it('flushes every queued row in HLC order, acks all, audits each, and never fails an append', async () => {
+  it('flushes every queued row in HLC order, acks all, and writes no audit row', async () => {
     const auditLog = new SqliteAuditLog(db);
     installSpineAuditSink(auditLog);
     const sent: string[] = [];
@@ -159,9 +131,7 @@ describe('a replayed join: the pending-out flush with the audit sink on the same
     expect(sent).toHaveLength(ROWS);
     expect(sent).toEqual([...sent].sort());
     expect(await queue.size(BACKEND_ID)).toBe(0);
-    const audited = queryAuditEntries(db, { capability: 'workspace.write', workspaceId: WS_ID });
-    expect(audited).toHaveLength(ROWS);
-    expect(audited.every((row) => row.decision.allow)).toBe(true);
+    expect(queryAuditEntries(db)).toEqual([]);
   });
 
   it('re-routes rows whose Org re-bound to another backend without failing the drain', async () => {
@@ -180,23 +150,5 @@ describe('a replayed join: the pending-out flush with the audit sink on the same
     expect(warnings.filter((w) => w.includes('flush failed'))).toEqual([]);
     expect(await queue.size(BACKEND_ID)).toBe(0);
     expect(await queue.size(OTHER_BACKEND_ID)).toBe(ROWS);
-  });
-
-  it('control: the same flush over an open-iterator drain fails every audit append (the S0 shape)', async () => {
-    const auditLog = new SqliteAuditLog(db);
-    installSpineAuditSink(auditLog);
-    const plane = createOutboundMutationPlane({
-      resolveBackendId: () => BACKEND_ID,
-      send: () => true,
-      isConnected: () => true,
-    });
-    plane.setPendingOutQueue(openIteratorDrain(queue));
-
-    await plane.flush(BACKEND_ID);
-
-    expect(auditFailures).toHaveLength(ROWS);
-    expect(auditFailures.every((err) => String(err).includes('busy executing a query'))).toBe(true);
-    expect(warnings.filter((w) => w.includes('audit log append failed'))).toHaveLength(ROWS);
-    expect(queryAuditEntries(db, { capability: 'workspace.write' })).toHaveLength(0);
   });
 });

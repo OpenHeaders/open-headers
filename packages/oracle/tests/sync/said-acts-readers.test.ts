@@ -28,9 +28,14 @@ import {
   EXTENSION_WORKSPACE_ID,
   EXTENSION_WORKSPACES_SET_PATH,
   LAYOUT_STATE_ENTITY_TYPE,
+  LIVE_VALUE_ENTITY_TYPE,
+  LIVE_VALUE_ID,
+  LIVE_VALUE_VALUES_PATH,
   type MutationBody,
   type MutationEnvelope,
   RULE_ENTITY_TYPE,
+  VAULT_ENTITY_TYPE,
+  VAULT_ID,
 } from '@openheaders/core/sync';
 import type { Org } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -119,6 +124,28 @@ const theWorkspacesDelete = () =>
     path: EXTENSION_WORKSPACES_SET_PATH,
     itemId: WORKSPACE,
   });
+const theWorkspacesRow = (visibility: string) =>
+  write(EXTENSION_WORKSPACE_GLOBAL_SCOPE, {
+    kind: 'addToSet',
+    type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+    id: EXTENSION_WORKSPACE_ID,
+    path: EXTENSION_WORKSPACES_SET_PATH,
+    itemId: WORKSPACE,
+    item: { id: WORKSPACE, name: 'Team', visibility },
+  });
+/** What a run leaves behind with no press: a write the host makes on its own. */
+const aRefreshedValue = () =>
+  write(WORKSPACE, {
+    kind: 'addToSet',
+    type: LIVE_VALUE_ENTITY_TYPE,
+    id: LIVE_VALUE_ID,
+    path: LIVE_VALUE_VALUES_PATH,
+    itemId: 'value0001',
+    item: { id: 'value0001', value: 'fresh' },
+  });
+const aVaultWrite = () => write(WORKSPACE, { kind: 'delete', type: VAULT_ENTITY_TYPE, id: VAULT_ID });
+
+const HELD_HOME = { allow: false, layer: 'authz', reason: 'insufficient-workspace-role' };
 
 /** The door's answer to a save of the host's own person; no engine is loaded here, so nothing is held before it. */
 const savedAtTheDoor = (...writes: MutationEnvelope[]): WriteRefusal | null =>
@@ -166,21 +193,24 @@ describe('a read-only member on their own host', () => {
     });
   });
 
-  it('has a write of theirs held home at the outbound gate', () => {
-    expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual({
-      allow: false,
-      layer: 'authz',
-      reason: 'insufficient-workspace-role',
-    });
+  it("has a write held home at the outbound gate, their own and the host's alike, with no audit row", () => {
+    expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual(HELD_HOME);
+    expect(evaluateOutboundEnvelope(aRefreshedValue())).toEqual(HELD_HOME);
+    expect(audits).toEqual([]);
+  });
+
+  it('has a write outside the table, the vault, leave toward a same-device back end', () => {
+    expect(evaluateOutboundEnvelope(aVaultWrite())).toEqual({ allow: true });
   });
 });
 
 describe('an editor on their own host', () => {
   beforeEach(() => theServerSays(EDITS));
 
-  it('has a save pass the door and leave the host', () => {
+  it("has a save pass the door and leave the host, the door's audit row the only one", () => {
     expect(savedAtTheDoor(aRuleWrite())).toBeNull();
     expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual({ allow: true });
+    expect(audits).toHaveLength(1);
   });
 
   it("has the Delete of the team's workspace refused at the door", () => {
@@ -189,6 +219,29 @@ describe('an editor on their own host', () => {
     expect(refusal?.detail).toBe(`permission denied: workspace:delete on ${WORKSPACE} (insufficient-workspace-role)`);
     expect(audits.at(-1)).toMatchObject({ act: 'workspace:delete', workspaceId: WORKSPACE });
   });
+
+  it('has that Delete held home at the outbound gate, judged on the workspace its row names', () => {
+    expect(evaluateOutboundEnvelope(theWorkspacesDelete())).toEqual(HELD_HOME);
+  });
+
+  it('has a landed row of the workspace list leave as a change, its visibility asked of nobody', () => {
+    expect(evaluateOutboundEnvelope(theWorkspacesRow('internal'))).toEqual({ allow: true });
+  });
+});
+
+describe('a member whose server said one act that writes', () => {
+  it('has a refreshed value leave on the act a run asks, with no plain edit held', async () => {
+    await theServerSays([...READS, 'workflow:run']);
+
+    expect(evaluateOutboundEnvelope(aRefreshedValue())).toEqual({ allow: true });
+    expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual(HELD_HOME);
+  });
+
+  it("has a rule's write held home with the plain edit held and the rule's own act not", async () => {
+    await theServerSays([...READS, 'workspace:update']);
+
+    expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual(HELD_HOME);
+  });
 });
 
 describe('a host whose server never told', () => {
@@ -196,6 +249,7 @@ describe('a host whose server never told', () => {
     expect(savedAtTheDoor(aRuleWrite())).toBeNull();
     expect(savedAtTheDoor(theWorkspacesDelete())).toBeNull();
     expect(evaluateOutboundEnvelope(aRuleWrite())).toEqual({ allow: true });
+    expect(evaluateOutboundEnvelope(theWorkspacesDelete())).toEqual({ allow: true });
 
     audits.length = 0;
     await receiveFromTheServer();
