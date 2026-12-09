@@ -95,6 +95,13 @@
   grid-column: 4;
 }
 
+/* The reusable part a field stands for: a line of its own, so no
+ * column gives its room to a name of any length. */
+.oh-spec-card-prop-ref {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
 .oh-spec-card-prop-description {
   grid-column: 1 / -1;
   margin-top: 1px;

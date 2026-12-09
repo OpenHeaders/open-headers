@@ -83,10 +83,10 @@ const SPEC_TAB: WorkbenchTab = {
 
 const RULE_TAB: WorkbenchTab = { id: 'edit-rul00001', label: 'A rule', ruleType: 'header', dirty: false, mode: 'edit' };
 
-function sayOutline(behind = false): void {
-  const groups = buildSpecOutlineGroups(NOTES_API, 'openapi-3.1');
+function sayOutline(behind = false, text = NOTES_API): void {
+  const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text: NOTES_API, behind });
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text, behind });
 }
 
 function sayAsyncOutline(text = NOTE_TOPICS): void {
@@ -463,6 +463,29 @@ describe('SpecPreviewPanel', () => {
     expect(screen.getByTestId('spec-card-part-description').querySelector('.oh-markdown-inherit p')?.textContent).toBe(
       'The notes',
     );
+  });
+
+  it('draws the reusable part a parameter stands for on a line of its own, a name that leads to it', () => {
+    const named = NOTES_API.replace(
+      '        - name: limit\n          in: query\n          required: true\n          schema:\n            type: integer\n',
+      "        - $ref: '#/components/parameters/limit'\n",
+    ).replace(
+      'components:\n',
+      'components:\n  parameters:\n    limit:\n      name: limit\n      in: query\n      schema:\n        type: integer\n',
+    );
+    expect(named).toContain("$ref: '#/components/parameters/limit'");
+    expect(named).toContain('  parameters:\n    limit:');
+    sayOutline(false, named);
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    const lead = screen.getByTestId('spec-card-field-ref');
+    expect(lead.textContent).toBe('→ limit');
+    const field = lead.closest('[data-testid="spec-card-field"]');
+    expect(field?.getAttribute('data-field')).toBe('limit');
+    // The type keeps its own column: the lead is no part of it.
+    expect(field?.querySelector('[data-testid="spec-card-field-type"]')?.textContent).toBe('integer');
+    fireEvent.click(within(lead).getByTestId('spec-card-go'));
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'component:parameters:limit' });
   });
 
   it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {

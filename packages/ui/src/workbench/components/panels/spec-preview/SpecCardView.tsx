@@ -37,8 +37,9 @@
  *
  * A section that holds sections — a response, with its headers, its
  * bodies and its links — draws them set in under its heading. A field
- * written as a reference says the reusable part it stands for after its
- * type, as a card and a section do beside their names.
+ * a section lists by its name says the reusable part it stands for on
+ * a line of its own under its first; one that is a label and its value
+ * says it after the value.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -404,15 +405,9 @@ const FieldRow: React.FC<FieldRowProps> = ({
       >
         {field.name}
       </b>
-      {(ticks !== null || field.type.length > 0 || field.ref !== undefined) && (
+      {(ticks !== null || field.type.length > 0) && (
         <span className="oh-spec-card-prop-type" data-testid="spec-card-field-type">
           {ticks ?? <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />}
-          {field.ref !== undefined && (
-            <>
-              {field.type.length > 0 && ' '}
-              <StandsFor part={field.ref} onReveal={onReveal} />
-            </>
-          )}
         </span>
       )}
       {field.facts.length > 0 && (
@@ -422,6 +417,12 @@ const FieldRow: React.FC<FieldRowProps> = ({
       )}
       {mark !== null && <span className="oh-spec-card-prop-mark">{mark}</span>}
       {field.at !== undefined && drawMore?.(field.at)}
+      {field.ref !== undefined && (
+        // A line of its own: a reusable part's name is as long as its author made it, and the columns keep their room.
+        <div className="oh-spec-card-prop-ref" data-testid="spec-card-field-ref">
+          <StandsFor part={field.ref} onReveal={onReveal} />
+        </div>
+      )}
       {description !== null && (
         <div className="oh-spec-card-prop-description" data-testid="spec-card-field-description">
           {description}
