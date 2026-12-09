@@ -175,6 +175,7 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': 'Pretty print',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle': 'Shown as sent: this body cannot be pretty printed',
   'panel.inspector.viewer.revertTitle': 'Revert to declared Content-Type',
   'panel.inspector.viewer.parsedAsRevert': 'Parsed as {format} · revert',
   'panel.inspector.viewer.looksLikeParse': 'Looks like {format} · parse',

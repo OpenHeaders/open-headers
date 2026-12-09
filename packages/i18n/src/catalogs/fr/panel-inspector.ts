@@ -165,6 +165,8 @@ export const panelInspector = {
 
   // Shared body-viewer toolbars.
   'panel.inspector.viewer.prettyPrintTitle': 'Mise en forme',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle':
+    "Affiché tel qu'envoyé : ce corps ne peut pas être mis en forme",
   'panel.inspector.viewer.revertTitle': 'Revenir au Content-Type déclaré',
   'panel.inspector.viewer.parsedAsRevert': 'Interprété comme {format} · revenir',
   'panel.inspector.viewer.looksLikeParse': 'Ressemble à du {format} · interpréter',

@@ -188,6 +188,7 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': '整形',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle': '送信されたまま表示しています。この本文は整形できません',
   'panel.inspector.viewer.revertTitle': '宣言された Content-Type に戻す',
   'panel.inspector.viewer.parsedAsRevert': '{format} として解析 · 戻す',
   'panel.inspector.viewer.looksLikeParse': '{format} のようです · 解析',

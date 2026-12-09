@@ -1,9 +1,14 @@
 import type { ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useState } from 'react';
-import { currentHarEntry, type InspectorRowWithFires, lifecycleMimeType, lifecycleTransferredBytes } from '../../data/inspector-row-projection';
+import { currentHarEntry, type InspectorRowWithFires, lifecycleTransferredBytes } from '../../data/inspector-row-projection';
 import type { PendingResponseOverride } from '../../data/pending-response-override';
-import { classifyBodyState, classifyResponseSnapshot, snapshotMime } from '../../data/response-body-state';
+import {
+  classifyBodyState,
+  classifyResponseSnapshot,
+  responseReadingMime,
+  snapshotMime,
+} from '../../data/response-body-state';
 import { useRulePopover } from '../RulePopoverHost';
 import { SwapSidesButton } from './DualViewControls';
 import OverrideBodyButton from './OverrideBodyButton';
@@ -55,7 +60,7 @@ export default function PreviewView({
   const lc = row.lifecycle;
   const [swapped, setSwapped] = useState(false);
   const har = currentHarEntry(lc);
-  const mime = lifecycleMimeType(lc) ?? har?.response?.content?.mimeType ?? '';
+  const mime = responseReadingMime(lc);
   const size = lifecycleTransferredBytes(lc) ?? har?.response?.content?.size ?? 0;
   const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
   const original = lc.responseOverride?.original;

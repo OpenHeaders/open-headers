@@ -1,4 +1,5 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { formatJsonForReading } from '@openheaders/ui/shared/body-format';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { type BodyState, unavailableTitle } from '../../data/response-body-state';
 import { JsonTree } from '../JsonTree';
@@ -34,14 +35,6 @@ function isSvgMime(mime: string): boolean {
 }
 function isFontMime(mime: string): boolean {
   return /^font\//i.test(mime) || /\b(woff2?|ttf|otf|eot)\b/i.test(mime);
-}
-
-function prettyJson(raw: string): string {
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
-  } catch {
-    return raw;
-  }
 }
 
 function formatFileSize(bytes: number): string {
@@ -247,7 +240,9 @@ export default function PreviewPane({ state, mime, size, action, noticeLinks }: 
         </div>
       );
     } catch {
-      content = <pre className="dt-body-pre">{prettyJson(textContent)}</pre>;
+      // Not one JSON value — a guarded body, a body of records, a body cut
+      // mid-way: laid out as the Response tab lays it out, or shown as sent.
+      content = <pre className="dt-body-pre">{formatJsonForReading(textContent, 'json') ?? textContent}</pre>;
     }
   } else {
     const lang = isCssMime(mime)

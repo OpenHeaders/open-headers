@@ -186,6 +186,8 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': 'Formatare',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle':
+    'Afișat așa cum a fost trimis: acest conținut nu poate fi formatat',
   'panel.inspector.viewer.revertTitle': 'Revenire la Content-Type declarat',
   'panel.inspector.viewer.parsedAsRevert': 'Analizat ca {format} · revenire',
   'panel.inspector.viewer.looksLikeParse': 'Pare a fi {format} · analizare',

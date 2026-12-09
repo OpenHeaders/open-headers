@@ -17,6 +17,7 @@
 import type { InspectorResponseSnapshot, RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { isGenericMime } from './content-sniff';
 import {
   currentHarEntry,
   currentResponseBody,
@@ -293,6 +294,19 @@ export function classifyResponseSnapshot(snapshot: InspectorResponseSnapshot): B
   if (body.content === '') return { kind: 'empty' };
   if (body.encoding === 'base64') return { kind: 'binary', base64: body.content };
   return { kind: 'text', content: body.content };
+}
+
+/**
+ * The type a response body is read as: the browser's own, unless that says
+ * nothing of the format while the response's Content-Type does. A browser
+ * files a feed (RSS, Atom) under plain text, and the server said what it is.
+ */
+export function responseReadingMime(lifecycle: RequestLifecycle): string {
+  const browsers = lifecycleMimeType(lifecycle) ?? '';
+  if (!isGenericMime(browsers)) return browsers;
+  const header = currentHarEntry(lifecycle)?.response?.headers?.find((h) => h.name.toLowerCase() === 'content-type');
+  const declared = (header?.value ?? '').split(';')[0].trim();
+  return isGenericMime(declared) ? browsers : declared;
 }
 
 /** MIME for a captured snapshot — its `Content-Type` header value (sans

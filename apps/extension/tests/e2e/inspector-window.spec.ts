@@ -62,7 +62,8 @@
  *      request to the same path is offered as one whose query differs, and
  *      once the page makes the request itself again the notice opens that
  *      newer one, with its content.
- *  16. "Override Response", saved as the response was captured, sets the
+ *  16. A JSON body opens laid out one member per line, short as it is.
+ *      "Override Response", saved as the response was captured, sets the
  *      rule's body beside the request's own on Response and on Preview,
  *      under a line that says the rule applies from the next request and
  *      offers "Reload page" with its chord; the button under the pane now
@@ -809,6 +810,8 @@ test('a saved Override Response shows what the next request gets, and leads to t
   await openSection('Response');
   await expect(windowPage.locator('.dt-response-view:visible')).toContainText('to-override', { timeout: 10_000 });
   await expect(line).toHaveCount(0);
+  // Laid out for reading: the braces and the two members, each on a line of its own.
+  await expect(windowPage.locator('.dt-response-view:visible .view-line')).toHaveCount(4);
 
   // Saved as captured: the rule's body stands beside the request's own, under the line that offers the reload.
   await cta('Override Response').click();

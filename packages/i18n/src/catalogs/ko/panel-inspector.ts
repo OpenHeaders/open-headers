@@ -181,6 +181,7 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': '정리',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle': '전송된 그대로 표시합니다. 이 본문은 정리할 수 없습니다',
   'panel.inspector.viewer.revertTitle': '선언된 Content-Type 값으로 되돌리기',
   'panel.inspector.viewer.parsedAsRevert': '{format} 형식으로 파싱됨 · 되돌리기',
   'panel.inspector.viewer.looksLikeParse': '{format} 형식으로 보임 · 파싱',

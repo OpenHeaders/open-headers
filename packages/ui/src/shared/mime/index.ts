@@ -7,8 +7,26 @@
 
 export type BodyLanguage = 'json' | 'css' | 'javascript' | 'html';
 
+/** What a body is laid out AS when it is formatted for reading. */
+export type BodyReadingKind = 'json' | 'ndjson' | 'xml' | 'html' | 'css' | 'javascript';
+
+/** The grammar each kind is highlighted with. */
+export const READING_GRAMMAR: Record<BodyReadingKind, 'json' | 'xml' | 'html' | 'css' | 'javascript'> = {
+  json: 'json',
+  ndjson: 'json',
+  xml: 'xml',
+  html: 'html',
+  css: 'css',
+  javascript: 'javascript',
+};
+
 function isJsonMime(mime: string): boolean {
   return /\bjson\b/i.test(mime);
+}
+
+/** One JSON record per line: ndjson, JSON Lines, and RFC 7464 sequences. */
+function isRecordsMime(mime: string): boolean {
+  return /ndjson|jsonl|json-seq/i.test(mime);
 }
 
 function isXmlMime(mime: string): boolean {
@@ -41,7 +59,17 @@ export function detectLanguage(mime: string): BodyLanguage | null {
   return null;
 }
 
-/** Does Prettier know how to format this MIME? */
-export function canPrettyPrint(mime: string): boolean {
-  return isJsonMime(mime) || isCssMime(mime) || isJsMime(mime) || isHtmlMime(mime) || isXmlMime(mime);
+/**
+ * What a body of this MIME is laid out as for reading; `null` for one
+ * with no layout of its own (plain text, a form, a multipart body). XML is
+ * its own kind here — a feed, a SOAP envelope, an SVG — and XHTML is XML.
+ */
+export function readingKindOf(mime: string): BodyReadingKind | null {
+  if (isRecordsMime(mime)) return 'ndjson';
+  if (isJsonMime(mime)) return 'json';
+  if (isCssMime(mime)) return 'css';
+  if (isJsMime(mime)) return 'javascript';
+  if (isHtmlMime(mime)) return 'html';
+  if (isXmlMime(mime)) return 'xml';
+  return null;
 }

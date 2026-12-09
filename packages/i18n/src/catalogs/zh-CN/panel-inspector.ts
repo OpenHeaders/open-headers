@@ -166,6 +166,7 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': '格式化',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle': '按发送时的原样显示：此正文无法格式化',
   'panel.inspector.viewer.revertTitle': '恢复为声明的 Content-Type',
   'panel.inspector.viewer.parsedAsRevert': '已解析为 {format} · 恢复',
   'panel.inspector.viewer.looksLikeParse': '疑似 {format} · 解析',

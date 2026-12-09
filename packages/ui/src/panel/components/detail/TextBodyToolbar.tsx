@@ -12,6 +12,9 @@ import { detectedFormatLabel } from '../../data/content-sniff';
 
 interface TextBodyToolbarProps {
   prettyPrint?: boolean;
+  /** The body was asked to be laid out and is shown as sent: nothing in
+   *  it to format, or it is past the size the formatter is run on. */
+  prettyPrintUnavailable?: boolean;
   onTogglePrettyPrint?: () => void;
   lineInfo?: string;
   suggestedFormat?: DetectedFormat | null;
@@ -28,6 +31,7 @@ interface TextBodyToolbarProps {
 
 export default function TextBodyToolbar({
   prettyPrint,
+  prettyPrintUnavailable,
   onTogglePrettyPrint,
   lineInfo,
   suggestedFormat,
@@ -46,7 +50,12 @@ export default function TextBodyToolbar({
             type="button"
             className={`dt-response-toolbar-btn ${prettyPrint ? 'active' : ''}`}
             onClick={onTogglePrettyPrint}
-            title={t('panel.inspector.viewer.prettyPrintTitle')}
+            disabled={prettyPrintUnavailable}
+            title={t(
+              prettyPrintUnavailable
+                ? 'panel.inspector.viewer.prettyPrintUnavailableTitle'
+                : 'panel.inspector.viewer.prettyPrintTitle',
+            )}
           >
             {'{ }'}
           </button>

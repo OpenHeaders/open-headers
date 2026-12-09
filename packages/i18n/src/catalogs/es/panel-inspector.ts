@@ -169,6 +169,8 @@ export const panelInspector = {
 
   // Shared body-viewer toolbars.
   'panel.inspector.viewer.prettyPrintTitle': 'Formatear',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle':
+    'Se muestra tal como se envió: este cuerpo no se puede formatear',
   'panel.inspector.viewer.revertTitle': 'Volver al Content-Type declarado',
   'panel.inspector.viewer.parsedAsRevert': 'Interpretado como {format} · volver',
   'panel.inspector.viewer.looksLikeParse': 'Parece {format} · interpretar',

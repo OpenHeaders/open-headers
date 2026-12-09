@@ -1,7 +1,11 @@
 import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { InspectorHarBody, InspectorHarEntry } from '@openheaders/core/types';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { classifyBodyState, unavailableTitle } from '@openheaders/ui/panel/data/response-body-state';
+import {
+  classifyBodyState,
+  responseReadingMime,
+  unavailableTitle,
+} from '@openheaders/ui/panel/data/response-body-state';
 import { describe, expect, it } from 'vitest';
 
 function makeHar(overrides: Partial<InspectorHarEntry> = {}): InspectorHarEntry {
@@ -458,5 +462,37 @@ describe('classifyBodyState — precedence', () => {
   it('blocked request with HEAD method prefers head (spec trumps transport)', () => {
     const lc = makeLifecycle({ method: 'HEAD', statusCode: 0, statusText: 'blocked', body: makeBody('') });
     expect(classifyBodyState(lc)).toMatchObject({ kind: 'not-applicable', reason: 'head' });
+  });
+});
+
+describe('responseReadingMime — the type a response body is read as', () => {
+  const answered = (browsers: string, contentType?: string): RequestLifecycle =>
+    makeLifecycle({
+      har: makeHar({
+        response: {
+          status: 200,
+          statusText: 'OK',
+          headers: contentType === undefined ? [] : [{ name: 'Content-Type', value: contentType }],
+          content: { size: 12, mimeType: browsers },
+        },
+      } as Partial<InspectorHarEntry>),
+    });
+
+  it('is the browser’s own where that names a format', () => {
+    expect(responseReadingMime(answered('application/json', 'text/html'))).toBe('application/json');
+    expect(responseReadingMime(answered('image/png'))).toBe('image/png');
+  });
+
+  it('is the response’s own Content-Type where the browser files it under plain text, as it does a feed', () => {
+    expect(responseReadingMime(answered('text/plain', 'application/rss+xml; charset=utf-8'))).toBe(
+      'application/rss+xml',
+    );
+    expect(responseReadingMime(answered('', 'application/atom+xml'))).toBe('application/atom+xml');
+  });
+
+  it('stays the browser’s where the response says nothing more', () => {
+    expect(responseReadingMime(answered('text/plain', 'text/plain; charset=utf-8'))).toBe('text/plain');
+    expect(responseReadingMime(answered('text/plain'))).toBe('text/plain');
+    expect(responseReadingMime(answered(''))).toBe('');
   });
 });

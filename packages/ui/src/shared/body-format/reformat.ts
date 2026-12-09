@@ -13,7 +13,7 @@
  */
 
 import { type BodyProfile, detectBodyProfile } from './profile';
-import { tokenizeJsonish } from './tokenize';
+import { type JsonishToken, tokenizeJsonish } from './tokenize';
 
 /** Can this body carry the formatted-view affordance? */
 export function isFormattableBody(text: string): boolean {
@@ -33,6 +33,11 @@ export function minifyBody(text: string): string {
 export function formatBody(text: string, indent: string = DEFAULT_BODY_INDENT): string {
   const tokens = tokenizeJsonish(text);
   if (!tokens) return text;
+  return formatTokens(tokens, indent);
+}
+
+/** The layout itself, for a caller that already holds the tokens. */
+export function formatTokens(tokens: readonly JsonishToken[], indent: string): string {
   const parts: string[] = [];
   let depth = 0;
   for (let i = 0; i < tokens.length; i++) {

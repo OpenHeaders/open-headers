@@ -8,10 +8,11 @@
  * only changed hunks show) and the caller's override CTA on the left,
  * with the caller's controls (mode buttons + swap) right-aligned.
  *
- * Both sides are pretty-printed first when the language is known, so
- * the diff shows semantic changes rather than formatting noise
- * (servers often ship minified bodies while the override is
- * hand-formatted).
+ * Both sides are laid out for reading first, through the shared
+ * formatter, when the body has a kind it lays out — so the diff shows
+ * semantic changes rather than formatting noise (servers often ship
+ * minified bodies while the override is hand-formatted). A side the
+ * formatter leaves as sent is compared as sent.
  */
 
 import { useEffect, useState } from 'react';
@@ -24,9 +25,9 @@ import {
   type DiffViewerOptions,
   RichDiffEditor,
 } from '@openheaders/ui/workbench/components/diff-viewer';
-import { canPrettyPrint, detectLanguage } from '../../data/mime';
+import { formatForReading } from '@openheaders/ui/shared/body-format';
+import { READING_GRAMMAR, readingKindOf } from '@openheaders/ui/shared/mime';
 import { SwapSidesButton } from './DualViewControls';
-import { prettyPrintCode } from './pretty-print';
 import Skeleton from './Skeleton';
 
 interface DiffBodyViewProps {
@@ -61,28 +62,27 @@ export default function DiffBodyView({
   overrideAction,
 }: DiffBodyViewProps) {
   const t = useT();
-  const lang = detectLanguage(declaredMime);
-  const shouldFormat = lang !== null && canPrettyPrint(declaredMime);
+  const kind = readingKindOf(declaredMime);
   const [pretty, setPretty] = useState<{ original: string; modified: string } | null>(null);
   const [options, setOptions] = useState<DiffViewerOptions>(DEFAULT_DIFF_VIEWER_OPTIONS);
 
   useEffect(() => {
-    if (!shouldFormat || !lang) {
+    if (kind === null) {
       setPretty(null);
       return;
     }
     let cancelled = false;
-    Promise.all([prettyPrintCode(original, lang), prettyPrintCode(modified, lang)]).then(([o, m]) => {
-      if (!cancelled) setPretty({ original: o, modified: m });
+    Promise.all([formatForReading(original, kind), formatForReading(modified, kind)]).then(([o, m]) => {
+      if (!cancelled) setPretty({ original: o ?? original, modified: m ?? modified });
     });
     return () => {
       cancelled = true;
     };
-  }, [shouldFormat, lang, original, modified]);
+  }, [kind, original, modified]);
 
   // Hold the skeleton until both sides are formatted — diffing the raw
   // text first would flash a noise-heavy diff, then reflow.
-  if (shouldFormat && pretty === null) return <Skeleton />;
+  if (kind !== null && pretty === null) return <Skeleton />;
 
   return (
     <>
@@ -90,7 +90,7 @@ export default function DiffBodyView({
         <RichDiffEditor
           original={pretty?.original ?? original}
           modified={pretty?.modified ?? modified}
-          language={lang ?? 'plaintext'}
+          language={kind === null ? 'plaintext' : READING_GRAMMAR[kind]}
           options={options}
           onOptionsChange={setOptions}
           showToolbar={false}

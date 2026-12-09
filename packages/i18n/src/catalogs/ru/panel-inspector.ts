@@ -180,6 +180,7 @@ export const panelInspector = {
   // names, keyboard chords, the { } pretty-print glyph, and the sniffer
   // format nouns (JSON / XML / …) riding through as {format}.
   'panel.inspector.viewer.prettyPrintTitle': 'Форматировать',
+  'panel.inspector.viewer.prettyPrintUnavailableTitle': 'Показано как отправлено: это тело нельзя отформатировать',
   'panel.inspector.viewer.revertTitle': 'Вернуться к объявленному Content-Type',
   'panel.inspector.viewer.parsedAsRevert': 'Разобрано как {format} · вернуть',
   'panel.inspector.viewer.looksLikeParse': 'Похоже на {format} · разобрать',

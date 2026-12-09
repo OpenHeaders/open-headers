@@ -218,6 +218,12 @@
 .dt-response-toolbar-btn:hover {
   background: var(--dt-row-hover);
 }
+/* A toggle with nothing to act on (a body shown as sent). */
+.dt-response-toolbar-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
 /* Selected view toggle (Diff / Full response, Hide unchanged, Base64 /
  * Hex / UTF-8, pretty-print). Tab-pill treatment — tinted background
  * alone marks selection, text stays neutral — so these can't be read

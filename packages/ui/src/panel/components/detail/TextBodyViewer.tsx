@@ -4,18 +4,19 @@
  * for the entire text-rendering pipeline:
  *
  *   - `useSniffedContent` tracks declared-vs-overridden mime
- *   - `detectLanguage` / `canPrettyPrint` drive Monaco + Prettier
- *   - Prettier runs asynchronously when pretty-print is on
+ *   - `readingKindOf` says what the text is laid out as, and with it the
+ *     grammar Monaco highlights
+ *   - `useBodyForReading` lays it out through the shared formatter
  *   - `CodeViewer` (Monaco) handles syntax highlighting, theme, + search
  *   - `TextBodyToolbar` shows pretty-print + sniffer + cursor info
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { type BodyReadingKind, READING_GRAMMAR, readingKindOf } from '@openheaders/ui/shared/mime';
 import { useWholeBufferDecode } from '@openheaders/ui/workbench/components/value-editors/useWholeBufferDecode';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { canPrettyPrint, detectLanguage } from '../../data/mime';
+import { useBodyForReading } from '../../data/use-body-for-reading';
 import { useSniffedContent } from '../../data/use-sniffed-content';
-import { prettyPrintCode } from './pretty-print';
 import Skeleton from './Skeleton';
 import TextBodyToolbar from './TextBodyToolbar';
 
@@ -52,25 +53,16 @@ export default function TextBodyViewer({
 }: TextBodyViewerProps) {
   const t = useT();
   const sniffed = useSniffedContent(text, declaredMime);
-  const lang = detectLanguage(sniffed.effectiveMime);
-  const showPrettyPrint = canPrettyPrint(sniffed.effectiveMime);
+  const kind = readingKindOf(sniffed.effectiveMime);
+  const lang = kind === null ? null : READING_GRAMMAR[kind];
 
-  // Pretty-print defaults ON when we have a language to format, so
-  // users don't have to hunt for the toggle for the common case.
-  const [prettyPrint, setPrettyPrint] = useState(showPrettyPrint);
-  const [formattedText, setFormattedText] = useState<string | null>(null);
-  const [formatting, setFormatting] = useState(false);
+  // Pretty-print is ON for a body that has a kind to lay out, so users
+  // don't have to hunt for the toggle for the common case. Turning it off
+  // holds for the kind it was turned off on: when an override changes the
+  // kind, the newly recognised content is laid out again.
+  const [turnedOffFor, setTurnedOffFor] = useState<BodyReadingKind | null>(null);
+  const prettyPrint = kind !== null && turnedOffFor !== kind;
   const [cursorInfo, setCursorInfo] = useState<string | null>(null);
-
-  // When an override changes the effective mime (and hence language),
-  // re-enable pretty-print so the newly-recognised content gets
-  // formatted. Turning it OFF on "revert" is handled by the same
-  // effect: `showPrettyPrint` flips to false if we drop to a plain
-  // mime, which deactivates the toggle in the toolbar.
-  useEffect(() => {
-    if (showPrettyPrint) setPrettyPrint(true);
-    else setPrettyPrint(false);
-  }, [showPrettyPrint]);
 
   // A search-jump into a body the sniffer already recognises (generic
   // mime carrying JSON/XML/…) auto-applies the suggested parse: the
@@ -83,7 +75,7 @@ export default function TextBodyViewer({
     applyOverride(suggestion);
   }, [searchQuery, lang, suggestion, applyOverride]);
 
-  const togglePrettyPrint = useCallback(() => setPrettyPrint((p) => !p), []);
+  const togglePrettyPrint = useCallback(() => setTurnedOffFor((off) => (off === kind ? null : kind)), [kind]);
   const handleCursorChange = useCallback(
     (line: number, col: number) => setCursorInfo(t('panel.inspector.viewer.cursorInfo', { line, col })),
     [t],
@@ -96,36 +88,29 @@ export default function TextBodyViewer({
   // so a wholly-JWT body rides the chip too.
   const { decodeChip, decodeModal } = useWholeBufferDecode({ value: text, readOnly: true, enabled: !lang, allowJwt: true });
 
-  useEffect(() => {
-    if (!prettyPrint || !lang || !text) {
-      setFormattedText(null);
-      setFormatting(false);
-      return;
-    }
-    let cancelled = false;
-    setFormatting(true);
-    prettyPrintCode(text, lang).then((result) => {
-      if (!cancelled) {
-        setFormattedText(result);
-        setFormatting(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [prettyPrint, lang, text]);
+  const reading = useBodyForReading(text, prettyPrint ? kind : null);
+  // Asked for and not to be had: the body is drawn as sent, and the
+  // toggle says so instead of reading as on.
+  const shownAsSent = prettyPrint && !reading.pending && reading.formatted === null;
+  const toggle =
+    kind === null
+      ? {}
+      : {
+          prettyPrint: prettyPrint && !shownAsSent,
+          prettyPrintUnavailable: shownAsSent,
+          onTogglePrettyPrint: togglePrettyPrint,
+        };
 
   // While Prettier is running on an already-known-language body, show
   // a skeleton — prevents a flash of unformatted content.
-  if (prettyPrint && formatting) {
+  if (reading.pending) {
     return (
       <div className="dt-response-view">
         <div className="dt-response-view-content">
           <Skeleton />
         </div>
         <TextBodyToolbar
-          prettyPrint={showPrettyPrint ? prettyPrint : undefined}
-          onTogglePrettyPrint={showPrettyPrint ? togglePrettyPrint : undefined}
+          {...toggle}
           suggestedFormat={sniffed.suggestion}
           override={sniffed.override}
           onApplyOverride={sniffed.applyOverride}
@@ -137,7 +122,7 @@ export default function TextBodyViewer({
     );
   }
 
-  const displayText = prettyPrint && formattedText ? formattedText : text;
+  const displayText = reading.formatted ?? text;
   const lineInfo = cursorInfo ?? t('panel.inspector.viewer.lineCount', { count: displayText.split('\n').length });
 
   const content = lang ? (
@@ -162,8 +147,7 @@ export default function TextBodyViewer({
     <div className="dt-response-view">
       <div className="dt-response-view-content">{content}</div>
       <TextBodyToolbar
-        prettyPrint={showPrettyPrint ? prettyPrint : undefined}
-        onTogglePrettyPrint={showPrettyPrint ? togglePrettyPrint : undefined}
+        {...toggle}
         lineInfo={lineInfo}
         suggestedFormat={sniffed.suggestion}
         override={sniffed.override}

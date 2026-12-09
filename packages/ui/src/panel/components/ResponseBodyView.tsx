@@ -1,17 +1,13 @@
 import type { ResponseRuleDraft, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { lazy, Suspense, useMemo, useState } from 'react';
-import {
-  currentHarEntry,
-  type InspectorRowWithFires,
-  lifecycleMimeType,
-  lifecycleTransferredBytes,
-} from '../data/inspector-row-projection';
+import { type InspectorRowWithFires, lifecycleTransferredBytes } from '../data/inspector-row-projection';
 import type { PendingResponseOverride } from '../data/pending-response-override';
 import {
   type BodyState,
   classifyBodyState,
   classifyResponseSnapshot,
+  responseReadingMime,
   snapshotMime,
 } from '../data/response-body-state';
 import type { BodyNoticeLinks } from './detail/body-notice';
@@ -98,7 +94,7 @@ export function ResponseBodyView({
   const labels = useMemo(() => overrideLabels(t), [t]);
   const rulePopover = useRulePopover();
   const lc = row.lifecycle;
-  const declaredMime = lifecycleMimeType(lc) ?? currentHarEntry(lc)?.response?.content?.mimeType ?? '';
+  const declaredMime = responseReadingMime(lc);
   const servedState = useMemo(() => classifyBodyState(lc, bodyOnDemand), [lc, bodyOnDemand]);
   const fallbackBytes = lifecycleTransferredBytes(lc) ?? 0;
   const [chosenMode, setChosenMode] = useState<DualMode | null>(null);
