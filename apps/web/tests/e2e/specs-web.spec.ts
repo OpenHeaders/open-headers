@@ -1484,12 +1484,20 @@ test('T15 — Visual gives a row’s name its room on the line: beside a host an
   const short = await line();
   expect(short.placeCut).toBe(false);
 
-  // On an operation's line the address takes its room before the summary: it reads whole, the summary is cut.
+  // On an operation's line the address takes its room before the summary: in a window too narrow for both
+  // it reads whole, the summary is cut.
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to narrow');
   const received = visual.locator('[data-testid="spec-visual-row"][data-part-key="asyncOperation:onNoteEvent"]');
   const isCut = (el: HTMLElement) => el.scrollWidth > el.clientWidth;
   await expect(received.getByTestId('spec-visual-row-place')).toHaveText('/notes/events');
-  expect(await received.getByTestId('spec-visual-row-place').evaluate(isCut)).toBe(false);
-  expect(await received.getByTestId('spec-visual-row-summary').evaluate(isCut)).toBe(true);
+  await page.setViewportSize({ width: 1100, height: size.height });
+  try {
+    await expect.poll(() => received.getByTestId('spec-visual-row-summary').evaluate(isCut)).toBe(true);
+    expect(await received.getByTestId('spec-visual-row-place').evaluate(isCut)).toBe(false);
+  } finally {
+    await page.setViewportSize(size);
+  }
 
   // A host and a pathname longer than the line, written from the open row.
   await server.getByTestId('spec-visual-row-press').click();
@@ -1524,8 +1532,6 @@ test('T15 — Visual gives a row’s name its room on the line: beside a host an
   expect(await line()).toEqual(cutShort);
 
   // In a narrower window the name still keeps its room, open and folded.
-  const size = page.viewportSize();
-  if (size === null) throw new Error('the page has no viewport to narrow');
   await page.setViewportSize({ width: 1100, height: size.height });
   try {
     expect(await line()).toEqual(cutShort);
