@@ -65,7 +65,7 @@ export const MATRIX: readonly MatrixRow[] = [
   { label: 'write to a workspace', gate: syncedWrite.writeToAWorkspace, verdicts: WRITES },
   { label: 'create a workspace', gate: syncedWrite.createAWorkspace, verdicts: CREATES },
   { label: 'rename a workspace', gate: syncedWrite.renameAWorkspace, verdicts: WRITES },
-  { label: 'delete a workspace', gate: syncedWrite.deleteAWorkspace, verdicts: WRITES },
+  { label: 'delete a workspace', gate: syncedWrite.deleteAWorkspace, verdicts: FLIPS },
   { label: 'reorder the workspace list', gate: syncedWrite.reorderTheWorkspaceList, verdicts: WRITES },
   { label: 'change who can see a workspace', gate: syncedWrite.changeWhoCanSeeAWorkspace, verdicts: FLIPS },
   {

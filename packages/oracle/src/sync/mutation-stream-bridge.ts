@@ -146,6 +146,9 @@ export interface InboundMutationActor {
 /** What a client's own person is asked before the host applies a batch its back end sent. */
 const RECEIVED_BY_ITS_OWN_PERSON: WorkspaceAct = 'workspace:read';
 
+/** What a peer is asked before a hub removes a workspace's row from the list. */
+const REMOVED_BY_A_PEER: WorkspaceAct = 'workspace:delete';
+
 /**
  * Per-batch inbound gate (Phase U2.3 / Phase 5 slice 2), audited as
  * `workspace.write` on the envelope's workspaceId. Who is judged decides
@@ -242,8 +245,11 @@ function slotVisibility(item: unknown): string | undefined {
  * resolves to its real subject: a slot write minting an unknown
  * workspace gates on `workspace.create` (there is no WRA to judge yet);
  * a slot write on a known workspace gates on `workspace.write` for that
- * id; subject-less bodies (the `activeId` pointer, unknown global
- * entities) stay operator-only via `daemon.operator` — deliberately not
+ * id; a row's removal is the workspace's delete and asks that act alone
+ * (the Permissions plan, section 2 — an owner's, where every other write
+ * of a held row is an editor's); subject-less bodies (the `activeId`
+ * pointer, unknown global entities) stay operator-only via
+ * `daemon.operator` — deliberately not
  * `daemon.admin`, which became a grantable role in the front-door plan
  * §4.4 / O6 and would have widened this without anyone asking. The
  * batch applies all-or-nothing, so one denied body refuses the batch.
@@ -254,12 +260,16 @@ function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutationActor)
   for (const env of batch.mutations) {
     const subject = globalScopeWriteSubject(env.body);
     const isCreate = subject !== null && isGlobalScopeCreate(env.body, subject);
-    const decision = subject
-      ? hasCapability(actor.snapshot, isCreate ? 'workspace.create' : 'workspace.write', { workspaceId: subject })
-      : hasCapability(actor.snapshot, 'daemon.operator');
+    const isRemoval = env.body.kind === 'removeFromSet';
+    const capability = subject ? (isCreate ? 'workspace.create' : 'workspace.write') : 'daemon.operator';
+    const decision =
+      subject && isRemoval
+        ? hasAct(actor.snapshot, REMOVED_BY_A_PEER, { workspaceId: subject })
+        : hasCapability(actor.snapshot, capability, subject ? { workspaceId: subject } : {});
     emitAuditEntry({
       actorUserId: actor.userId,
-      capability: subject ? (isCreate ? 'workspace.create' : 'workspace.write') : 'daemon.operator',
+      capability,
+      ...(subject && isRemoval ? { act: REMOVED_BY_A_PEER } : {}),
       ...(subject ? { workspaceId: subject } : {}),
       decision,
     });

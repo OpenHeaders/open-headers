@@ -635,6 +635,77 @@ describe('applyInboundMutationBatch', () => {
       }
     });
 
+    const rowRemoval = (ms: number, itemId: string): MutationEnvelope =>
+      globalEnvelope(ms, {
+        kind: 'removeFromSet',
+        type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+        id: EXTENSION_WORKSPACE_ID,
+        path: EXTENSION_WORKSPACES_SET_PATH,
+        itemId,
+      });
+
+    // Later than the rig's own boot writes, so an allowed removal wins its row.
+    const afterBoot = () => Date.now() + 60_000;
+
+    it("an editor's removal of the workspace's row is refused — the delete is the owner's alone", async () => {
+      const audits: ResolvedAuditEntry[] = [];
+      setAuditSink((entry) => audits.push(entry));
+      try {
+        const batch = { batchId: 'b-global-del-1', mutations: [rowRemoval(afterBoot(), wsId)] };
+        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        expect(audits.filter((a) => a.workspaceId === wsId)).toEqual([
+          expect.objectContaining({
+            actorUserId: PEER_USER_ID,
+            capability: 'workspace.write',
+            act: 'workspace:delete',
+            decision: { allow: false, reason: 'insufficient-workspace-role' },
+          }),
+        ]);
+        expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
+        expect(getWorkspace(wsId)).not.toBeNull();
+      } finally {
+        resetAuditSink();
+      }
+    });
+
+    it("an owner's removal applies, judged on the one row that names the act", async () => {
+      const audits: ResolvedAuditEntry[] = [];
+      setAuditSink((entry) => audits.push(entry));
+      try {
+        const batch = { batchId: 'b-global-del-2', mutations: [rowRemoval(afterBoot(), wsId)] };
+        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('owner'), userId: PEER_USER_ID });
+        expect(audits.filter((a) => a.actorUserId === PEER_USER_ID && a.workspaceId === wsId)).toEqual([
+          expect.objectContaining({
+            capability: 'workspace.write',
+            act: 'workspace:delete',
+            decision: { allow: true },
+          }),
+        ]);
+        expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(true);
+        expect(getWorkspace(wsId)).toBeNull();
+      } finally {
+        resetAuditSink();
+      }
+    });
+
+    it("an editor's rename bundled with a removal is dropped whole", async () => {
+      const audits: ResolvedAuditEntry[] = [];
+      setAuditSink((entry) => audits.push(entry));
+      try {
+        const at = afterBoot();
+        const batch = { batchId: 'b-global-del-3', mutations: [slotReplace(at), rowRemoval(at + 1, wsId)] };
+        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        expect(audits.filter((a) => a.workspaceId === wsId).map((a) => [a.act, a.decision.allow])).toEqual([
+          [undefined, true],
+          ['workspace:delete', false],
+        ]);
+        for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
+        expect(getWorkspace(wsId)?.name).toBe(wsId);
+      } finally {
+        resetAuditSink();
+      }
+    });
+
     const workspaceCreate = (ms: number, id: string): MutationEnvelope =>
       globalEnvelope(ms, {
         kind: 'addToSet',
@@ -671,7 +742,7 @@ describe('applyInboundMutationBatch', () => {
       }
     });
 
-    it('a removal of a row this host does not hold is judged as a write on it, never as a create', async () => {
+    it('a removal of a row this host does not hold is judged as a delete of it, never as a create', async () => {
       const audits: ResolvedAuditEntry[] = [];
       setAuditSink((entry) => audits.push(entry));
       try {
@@ -691,6 +762,7 @@ describe('applyInboundMutationBatch', () => {
         );
         expect(audits.some((a) => a.capability === 'workspace.create')).toBe(false);
         const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === 'ws-never-here');
+        expect(gate?.act).toBe('workspace:delete');
         expect(gate?.decision.allow).toBe(false);
         expect(hasRecentlyApplied(removal.mutationId)).toBe(false);
       } finally {
