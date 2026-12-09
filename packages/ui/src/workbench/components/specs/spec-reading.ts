@@ -1,0 +1,273 @@
+/**
+ * The reader of a spec's document — what any text written in YAML or
+ * JSON says once it is read for its parts, whatever its format: a part
+ * by its outline row and by where it is written, a reference inside the
+ * text followed, what refers to a part, and what the text takes at a
+ * place where a page writes by itself. Read off the text and never
+ * stored.
+ *
+ * Which entries of a document are parts, and which part a place is
+ * inside, is its format's to say (`asyncapi-reading`,
+ * `openapi-reading`): a format's reader holds each part it reads, and
+ * a part is one only where the outline of the same text has its row. A
+ * reference to another file is kept as written and never read.
+ */
+
+import type { Document } from 'yaml';
+import { isMap, isScalar, isSeq } from 'yaml';
+import {
+  isLocalRef,
+  type Json,
+  MAX_REFERENCE_HOPS,
+  pointerOf,
+  pointerSegments,
+  refOf,
+  text,
+  valueAt,
+} from './spec-doc-values';
+import type { SpecOutlineNode } from './spec-outline';
+import { yamlListAt } from './yaml-list';
+import { yamlMappingAt } from './yaml-mapping';
+import { type YamlPlainItems, yamlPlainItemsAt, yamlPlainListAt } from './yaml-plain-list';
+import { yamlTextAt } from './yaml-text';
+import { type YamlValueKind, yamlValueAt } from './yaml-value';
+
+export interface SpecPart<Kind extends string = string> {
+  /** What the part is, as its format names its kinds. */
+  kind: Kind;
+  name: string;
+  /** Where the part is written: the names from the document's root down to it. */
+  path: readonly string[];
+  outlineKey: string;
+}
+
+export interface SpecFollowed {
+  /** What is said once every reference inside the text is followed; undefined behind one to another file or to nowhere. */
+  value: unknown;
+  /** Where that value is written. */
+  path: readonly string[];
+  /** The first reference followed, as written. */
+  ref?: string;
+}
+
+/** What refers to a part: a part, or a place that is none, named by the section it is in. */
+export interface SpecUse<Part extends SpecPart = SpecPart> {
+  name: string;
+  part?: Part;
+}
+
+export interface SpecReading<Part extends SpecPart = SpecPart> {
+  root: Json;
+  /** The part an outline key is the row of. */
+  partOf(outlineKey: string): Part | undefined;
+  /** The part written at a place. */
+  partAt(path: readonly string[]): Part | undefined;
+  /** A value written at `path`, its references followed. */
+  follow(value: unknown, path: readonly string[]): SpecFollowed;
+  read(part: Part): SpecFollowed;
+  /** Everything whose text refers to the part, the part itself left out. */
+  usesOf(part: Part): SpecUse<Part>[];
+  /** Everything whose text refers to the part or to anything written under it, the part itself left out. */
+  usesUnder(part: Part): SpecUse<Part>[];
+  /** The lines of the file a value is written in, set against its own margin. */
+  linesAt(path: readonly string[]): string | undefined;
+  /**
+   * What the text writes at a place where it writes a plain value, one
+   * a page can write anew by itself (`yaml-value`); null where it
+   * writes none.
+   */
+  plainKindAt(path: readonly string[]): YamlValueKind | null;
+  /**
+   * Whether the text writes at a place a text a page can write anew by
+   * itself, however it writes it — on its key's line, over lines, as a
+   * block (`yaml-text`).
+   */
+  takesTextAt(path: readonly string[]): boolean;
+  /**
+   * Whether the text writes at a place a list a page can add an item to
+   * and take one from by itself (`yaml-list`): one in block style, or
+   * none yet under a part written in block style.
+   */
+  takesItemsAt(path: readonly string[]): boolean;
+  /**
+   * Whether the text writes at a place a list of plain values a page
+   * can add a word to and take one from by itself, as lines or in flow
+   * style on one line (`yaml-plain-list`), or none yet under a mapping
+   * written in block style.
+   */
+  takesWordsAt(path: readonly string[]): boolean;
+  /**
+   * What the items of such a list say, where the text writes one at a
+   * place that holds an item at least, all of one kind — words,
+   * numbers, or true and false; null where it writes none such.
+   */
+  plainItemsAt(path: readonly string[]): YamlPlainItems | null;
+  /**
+   * Whether the text writes at a place a mapping a page can write a
+   * field under by itself, as its last lines (`yaml-mapping`): one in
+   * block style that holds an entry at least.
+   */
+  takesFieldsAt(path: readonly string[]): boolean;
+}
+
+/** How deep a document is walked for its references. */
+const MAX_WALK_DEPTH = 64;
+
+/** The outline keys of the rows that stand somewhere in the text. */
+export function heldOutlineKeys(groups: readonly SpecOutlineNode[]): Set<string> {
+  const keys = new Set<string>();
+  const pending = [...groups];
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    if (node.offset !== null) keys.add(node.key);
+    pending.push(...node.children);
+  }
+  return keys;
+}
+
+/**
+ * A document read for its parts. A format's reader extends it: it holds
+ * each part its document writes (`hold`) and says which part a place is
+ * inside (`holderOf`).
+ */
+export abstract class SpecDocumentReading<Part extends SpecPart> implements SpecReading<Part> {
+  private readonly byKey = new Map<string, Part>();
+  private readonly byPlace = new Map<string, Part>();
+  private uses: Map<string, SpecUse<Part>[]> | null = null;
+
+  protected constructor(
+    private readonly doc: Document,
+    private readonly content: string,
+    readonly root: Json,
+    private readonly held: ReadonlySet<string>,
+  ) {}
+
+  /** Take a part as one of the document's; false where the outline has no row for it — it is then none. */
+  protected hold(part: Part): boolean {
+    if (!this.held.has(part.outlineKey)) return false;
+    this.byKey.set(part.outlineKey, part);
+    this.byPlace.set(pointerOf(part.path), part);
+    return true;
+  }
+
+  /** The part a place is inside, for what refers from there; a place in none is named by the section it is in. */
+  protected abstract holderOf(path: readonly string[]): SpecUse<Part>;
+
+  partOf(outlineKey: string): Part | undefined {
+    return this.byKey.get(outlineKey);
+  }
+
+  partAt(path: readonly string[]): Part | undefined {
+    return this.byPlace.get(pointerOf(path));
+  }
+
+  follow(value: unknown, path: readonly string[]): SpecFollowed {
+    let at = value;
+    let where = path;
+    let first: string | undefined;
+    for (let hop = 0; hop < MAX_REFERENCE_HOPS; hop++) {
+      const ref = refOf(at);
+      if (ref === undefined) return { value: at, path: where, ...(first !== undefined ? { ref: first } : {}) };
+      first ??= ref;
+      if (!isLocalRef(ref)) break;
+      where = pointerSegments(ref);
+      at = valueAt(this.root, where);
+    }
+    return { value: undefined, path: where, ...(first !== undefined ? { ref: first } : {}) };
+  }
+
+  read(part: Part): SpecFollowed {
+    return this.follow(valueAt(this.root, part.path), part.path);
+  }
+
+  usesOf(part: Part): SpecUse<Part>[] {
+    this.uses ??= this.readUses();
+    return (this.uses.get(pointerOf(part.path)) ?? []).filter((use) => use.part !== part);
+  }
+
+  usesUnder(part: Part): SpecUse<Part>[] {
+    this.uses ??= this.readUses();
+    const place = pointerOf(part.path);
+    const found: SpecUse<Part>[] = [];
+    for (const [named, uses] of this.uses) {
+      if (named !== place && !named.startsWith(`${place}/`)) continue;
+      for (const use of uses) {
+        if (use.part === part || found.some((held) => held.part === use.part && held.name === use.name)) continue;
+        found.push(use);
+      }
+    }
+    return found;
+  }
+
+  /** Every reference inside the text, by the place it names, said once for each part that holds one. */
+  private readUses(): Map<string, SpecUse<Part>[]> {
+    const uses = new Map<string, SpecUse<Part>[]>();
+    const walk = (value: unknown, path: string[], depth: number): void => {
+      if (typeof value !== 'object' || value === null || depth > MAX_WALK_DEPTH) return;
+      if (Array.isArray(value)) {
+        value.forEach((entry, index) => {
+          walk(entry, [...path, String(index)], depth + 1);
+        });
+        return;
+      }
+      const ref = refOf(value);
+      if (ref !== undefined && isLocalRef(ref)) {
+        const named = pointerOf(pointerSegments(ref));
+        const user = this.holderOf(path);
+        const held = uses.get(named) ?? [];
+        if (!held.some((use) => use.part === user.part && use.name === user.name)) held.push(user);
+        uses.set(named, held);
+      }
+      for (const [key, entry] of Object.entries(value)) walk(entry, [...path, key], depth + 1);
+    };
+    walk(this.root, [], 0);
+    return uses;
+  }
+
+  linesAt(path: readonly string[]): string | undefined {
+    let node: unknown = this.doc.contents;
+    for (const segment of path) {
+      if (isMap(node)) {
+        node = node.items.find((item) => isScalar(item.key) && text(item.key.value) === segment)?.value;
+      } else if (isSeq(node)) {
+        node = node.items[Number(segment)];
+      } else {
+        return undefined;
+      }
+    }
+    const range = isMap(node) || isSeq(node) || isScalar(node) ? node.range : undefined;
+    if (range === undefined || range === null) return undefined;
+    const [start, end] = range;
+    // The margin is that of the line the value starts on: a value may start after its key.
+    const before = this.content.slice(this.content.lastIndexOf('\n', start - 1) + 1, start);
+    const margin = before.length - before.trimStart().length;
+    const lines = this.content.slice(start, end).split(/\r?\n/);
+    return lines
+      .map((line, index) => (index === 0 ? line : line.slice(Math.min(margin, line.length - line.trimStart().length))))
+      .join('\n')
+      .trimEnd();
+  }
+
+  plainKindAt(path: readonly string[]): YamlValueKind | null {
+    return yamlValueAt(this.doc.contents, this.content, path)?.kind ?? null;
+  }
+
+  takesTextAt(path: readonly string[]): boolean {
+    return yamlTextAt(this.doc.contents, this.content, path) !== null;
+  }
+
+  takesItemsAt(path: readonly string[]): boolean {
+    return yamlListAt(this.doc.contents, this.content, path) !== null;
+  }
+
+  takesWordsAt(path: readonly string[]): boolean {
+    return yamlPlainListAt(this.doc.contents, this.content, path) !== null;
+  }
+
+  plainItemsAt(path: readonly string[]): YamlPlainItems | null {
+    return yamlPlainItemsAt(this.doc.contents, this.content, path);
+  }
+
+  takesFieldsAt(path: readonly string[]): boolean {
+    return yamlMappingAt(this.doc.contents, path) !== null;
+  }
+}
