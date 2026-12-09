@@ -191,6 +191,12 @@ function sectionSpot(content: string, root: YAMLMap, { path: keyPath, seq: seqEn
       // A sequence's index names its item: the path goes on in the mapping that item is.
       const item = isSeq(value) ? value.items[Number(keyPath[depth + 1])] : undefined;
       if (isMap(item)) {
+        if (depth + 1 === keyPath.length - 1) {
+          // The path ends at the item: an entry lands as the last of the mapping the item is, under the
+          // keys beside it — the last of them may stand on the item's `- `.
+          const spot = seqEntry || item.flow ? null : appendSpot(content, item);
+          return spot === null ? null : { ...spot, firstPrefix: spot.restIndent };
+        }
         map = item;
         depth += 1;
         continue;

@@ -175,6 +175,7 @@
  *       sidebar's sections as tabs, a path a group of its operations, a
  *       sidebar row and a name on a row or in a card leading the page,
  *       an open operation's card; a summary typed is the row's name; a
+ *       field from the fold at its foot is written as its last line; a
  *       row has Rename where its part goes by a name; Add path leaves
  *       the path's name a field at its head, which holds its Add of an
  *       operation and, while the caret stands on it, its Delete; a tag
@@ -4064,6 +4065,18 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await operation.getByTestId('spec-visual-value-input').press('Enter');
   await expect(operation.getByTestId('spec-visual-row-name')).toHaveText('List every note');
   await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // What the operation can also say stands behind the fold at its row's foot: "deprecated" pressed is
+  // written as its last line, and its name is struck.
+  await operation.getByTestId('spec-visual-fields-press').click();
+  await expect(operation.getByTestId('spec-visual-field-add')).toHaveText([
+    'requestBody',
+    'deprecated',
+    'externalDocs',
+  ]);
+  await operation.locator('[data-testid="spec-visual-field-add"][data-field="deprecated"]').click();
+  await expect(operation.getByTestId('spec-visual-field-add')).toHaveText(['requestBody', 'externalDocs']);
+  await expect(operation.getByTestId('spec-visual-row-name')).toHaveCSS('text-decoration-line', 'line-through');
 
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
   // reusable part goes by its key, so its row has Rename.

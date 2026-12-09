@@ -7,10 +7,13 @@
  *
  * An AsyncAPI 3 part is asked of its format's fields (`asyncapi-fields`)
  * through its reader, and so is what is written at a place a card says
- * a field of its is written at. A text no reader reads lists none.
+ * a field of its is written at. An OpenAPI part is asked of its own
+ * format's (`openapi-fields`); a field of one is asked nothing yet. A
+ * text no reader reads lists none.
  */
 
 import { asyncApiLackedFields } from './asyncapi-fields';
+import { openApiLackedFields } from './openapi-fields';
 import type { SpecCardSource } from './spec-card';
 import type { SpecPartField } from './spec-insertion';
 
@@ -25,7 +28,11 @@ export function specFieldsAt(source: SpecCardSource, at: readonly string[]): Spe
 /** The fields the part with this outline key lacks, in the order its format lists them. */
 export function specPartFields(source: SpecCardSource, outlineKey: string): SpecPartField[] {
   const { document } = source;
-  if (document?.format !== 'asyncapi') return [];
+  if (document === null) return [];
+  if (document.format === 'openapi') {
+    const part = document.reading.partOf(outlineKey);
+    return part === undefined ? [] : openApiLackedFields(document.reading, part.path);
+  }
   const part = document.reading.partOf(outlineKey);
   return part === undefined ? [] : asyncApiLackedFields(document.reading, part.path);
 }

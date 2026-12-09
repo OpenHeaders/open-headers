@@ -14,7 +14,7 @@
  * an item goes: its own lines, the list's key with its last. `planSpecField` answers what a part
  * that lacks a field is given to say it, and where: which fields a part
  * has and what each is first written with is its format's to say
- * (`asyncapi-insert`), where the lines land the syntax's
+ * (`asyncapi-insert`, `openapi-insert`), where the lines land the syntax's
  * (`yaml-insert`). `planSpecValue` answers which stretch a plain value
  * a part says is written over to say another text; which values are
  * plain, and how one is written — as a value of the kind the text
@@ -41,6 +41,7 @@
 
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
+import { openApiFieldPlan } from './openapi-insert';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import type {
   SpecInsertion,
@@ -136,10 +137,11 @@ export function planSpecField(
   syntax: SpecTextSyntax,
   field: SpecPartField,
 ): SpecInsertion | null {
-  if (format !== 'asyncapi' || syntax !== 'yaml') return null;
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
-  const plan = root === null ? null : asyncApiFieldPlan(root, field);
-  return root === null || plan === null ? null : placeYamlSnippet(content, root, plan);
+  if (root === null) return null;
+  const plan = format === 'asyncapi' ? asyncApiFieldPlan(root, field) : openApiFieldPlan(root, field);
+  return plan === null ? null : placeYamlSnippet(content, root, plan);
 }
 
 /**

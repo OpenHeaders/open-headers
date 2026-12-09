@@ -4362,6 +4362,40 @@ describe('an OpenAPI text on the page', () => {
     expect(valuePress('tag:account', 'name').textContent).toBe('account');
   });
 
+  it('lists what an open part can also say behind the fold at its row’s foot, and asks the tab for the field pressed', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const row = within(rowOf(LIST_NOTES));
+    expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields3');
+    fireEvent.click(row.getByTestId('spec-visual-fields-press'));
+    expect(row.getAllByTestId('spec-visual-field-add').map((field) => field.textContent)).toEqual([
+      'requestBody',
+      'deprecated',
+      'externalDocs',
+    ]);
+    fireEvent.click(row.getAllByTestId('spec-visual-field-add')[1]);
+    expect(asked.onField.mock.calls).toEqual([[{ path: ['paths', '/notes', 'get'], keyword: 'deprecated' }]]);
+    // A part that says all its kind can has no fold.
+    sayCaret('components', 'components:responses', 'component:responses:NotFound');
+    expect(within(rowOf('component:responses:NotFound')).queryByTestId('spec-visual-fields')).toBeNull();
+  });
+
+  it('draws a value its format takes one of a set as a press that lists the set: the place a parameter is carried in', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('components', 'components:parameters', 'component:parameters:limit');
+    const place = valuePress('component:parameters:limit', 'in');
+    expect(place.textContent).toBe('query');
+    fireEvent.click(place);
+    const listed = screen.getAllByTestId('spec-visual-value-pick-option');
+    expect(listed.map((option) => option.getAttribute('data-value'))).toEqual(['path', 'query', 'header', 'cookie']);
+    fireEvent.click(listed[2]);
+    expect(asked.onValue.mock.calls).toEqual([[{ path: ['components', 'parameters', 'limit', 'in'], text: 'header' }]]);
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

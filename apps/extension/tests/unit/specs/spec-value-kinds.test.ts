@@ -14,7 +14,8 @@
  * its known members (`asyncapi-open-sets`), a keyword of no set, a
  * place that is no field of a part, and every place of a text no
  * reader reads. What the syntax says of a place holds in an OpenAPI
- * text too, where a string is a text as yet. A number refuses a text
+ * text too, where a string is one of a set for a field its format says
+ * so of, and a text otherwise. A number refuses a text
  * the syntax reads as anything else; no other kind refuses a text here.
  */
 
@@ -186,8 +187,11 @@ describe('what a plain value can be written as', () => {
       values: ['true', 'false'],
     });
     expect(kindOf('components', 'schemas', 'Note', 'properties', 'title', 'maxLength')).toEqual(NUMBER);
-    // A set the format takes one of is not said yet: any text is taken.
-    expect(kindOf('components', 'parameters', 'limit', 'in')).toEqual(TEXT);
+    // A set the format takes one of: the place a parameter is carried in.
+    expect(kindOf('components', 'parameters', 'limit', 'in')).toEqual({
+      kind: 'oneOf',
+      values: ['path', 'query', 'header', 'cookie'],
+    });
     expect(kindOf('paths', '/notes', 'get', 'summary')).toEqual(TEXT);
   });
 });

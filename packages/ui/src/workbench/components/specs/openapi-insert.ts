@@ -12,12 +12,17 @@
  * for the page's heads: a top section its own part, a path an operation,
  * and of the kinds of reusable part the two a text is first given — a
  * schema and a security scheme. Webhooks and the other kinds take none.
+ *
+ * A part that is in the text takes what it does not say yet the same
+ * way: the field's text is `openapi-fields`', and it lands as the
+ * part's last lines.
  */
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
+import { openApiFieldSnippet } from './openapi-fields';
 import type { OpenApiComponentKind } from './openapi-part-keys';
-import { type SpecSnippet, uniqueName } from './spec-insertion';
+import { type SpecPartField, type SpecSnippet, uniqueName } from './spec-insertion';
 import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection } from './yaml-insert';
 
 export type OpenApiInsertTarget =
@@ -151,4 +156,14 @@ export function openApiInsertPlan(root: YAMLMap, target: OpenApiInsertTarget): Y
         : { snippet, section: { path: [...SECTIONS.path.path, target.pathKey], seq: false } };
     }
   }
+}
+
+/**
+ * A field a part of the text does not say yet, written as the part's
+ * last: the part's own mapping is the section it lands in. Null
+ * wherever the part takes no such field (`openapi-fields`).
+ */
+export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
+  const snippet = openApiFieldSnippet(root, field);
+  return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
 }
