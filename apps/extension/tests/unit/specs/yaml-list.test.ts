@@ -13,7 +13,11 @@
  * under a mapping with no entry takes no item, by the planner that
  * writes one. A list under an item of a sequence is found and written
  * by the item's index, a key it lacks written under the keys beside it,
- * and says the entry whose sequence that is as the one above it.
+ * and says the entry whose sequence that is as the one above it. An
+ * item is found by where it starts: the list it is of and which of its
+ * items it is, the outer list's where its first key starts with it; a
+ * place that starts no item is none, and an item of a list a page
+ * cannot change says no list.
  */
 
 import {
@@ -21,7 +25,7 @@ import {
   placeYamlSnippet,
   type YamlInsertPlan,
 } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { yamlListAt } from '@openheaders/ui/workbench/components/specs/yaml-list';
+import { yamlItemAt, yamlListAt } from '@openheaders/ui/workbench/components/specs/yaml-list';
 import { planYamlItemRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
 import { describe, expect, it } from 'vitest';
 
@@ -234,5 +238,47 @@ describe('an item written into a list', () => {
   it('has no spot under a mapping in flow style, with an entry or with none', () => {
     expect(added('a:\n  b: {}\n', ['a', 'b', 'names'], '$ref: new')).toBeNull();
     expect(added('a:\n  b: { kind: x }\n', ['a', 'b', 'names'], '$ref: new')).toBeNull();
+  });
+});
+
+describe('an item of a list found by where it starts', () => {
+  const NESTED = [
+    'servers:',
+    '  - url: a',
+    '    tags:',
+    '      - name: x',
+    '      - name: y',
+    '  - url: b',
+    'flow: [{ url: c }]',
+    'plain:',
+    '  - one',
+    '  - two',
+    '',
+  ].join('\n');
+  const itemAt = (text: string) => {
+    const root = parseYamlRoot(NESTED);
+    if (root === null) throw new Error('the text does not parse');
+    return yamlItemAt(root, NESTED, NESTED.indexOf(text));
+  };
+
+  it('is the list it is of and which of its items it is, a mapping or a word', () => {
+    const second = itemAt('url: b');
+    expect(second?.index).toBe(1);
+    expect(second?.list?.items).toHaveLength(2);
+    expect(second?.list?.key).toBe(NESTED.indexOf('servers:'));
+    expect(itemAt('two')?.index).toBe(1);
+  });
+
+  it('is the item of the outer list where its first key starts with it, and the inner list’s under it', () => {
+    const outer = itemAt('url: a');
+    expect([outer?.index, outer?.list?.key]).toEqual([0, NESTED.indexOf('servers:')]);
+    const inner = itemAt('name: y');
+    expect([inner?.index, inner?.list?.key]).toEqual([1, NESTED.indexOf('tags:')]);
+  });
+
+  it('is none for a place that starts no item, and says no list for one a page cannot change by itself', () => {
+    expect(itemAt('tags:')).toBeNull();
+    expect(itemAt('servers:')).toBeNull();
+    expect(itemAt('{ url: c }')).toEqual({ list: null, index: 0 });
   });
 });

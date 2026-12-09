@@ -18,7 +18,9 @@
  * reference, the list's key with it where the part writes none yet;
  * one it is to name no longer loses the lines of the item that is that
  * reference, the key with its last, and the caret is left on the key
- * the list is written under. A word a list of plain values is to hold
+ * the list is written under. A part a list holds — a server, a tag, a
+ * security requirement of an OpenAPI text — is taken out as the item it
+ * is: its own lines, the list's key with its last. A word a list of plain values is to hold
  * — a property's name among those its schema requires — is written as
  * the list's last item in the style the list stands in, its key with it
  * where the text writes none yet, and is taken out as the item that
@@ -28,6 +30,7 @@
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
+import { buildOpenApiOutline } from '@openheaders/ui/workbench/components/specs/openapi-outline';
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
@@ -46,6 +49,7 @@ import { planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml
 import { describe, expect, it } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 const TEXT = ASYNCAPI_30_MQTT_SCAFFOLD;
 
@@ -430,6 +434,102 @@ describe('a part taken out of a spec’s text', () => {
     expect(planSpecRemoval(TEXT, 'asyncapi', 'json', groups, 'server:production')).toBeNull();
     expect(planSpecRemoval(TEXT, 'graphql', 'yaml', groups, 'server:production')).toBeNull();
     expect(planSpecRemoval(TEXT, 'protobuf', 'yaml', groups, 'server:production')).toBeNull();
+  });
+});
+
+describe('a part a list holds taken out of a spec’s text', () => {
+  const httpOutline = (content: string) => {
+    const groups = buildOpenApiOutline(content);
+    if (groups === null) throw new Error('the text does not parse');
+    return groups;
+  };
+  const httpRemoval = (content: string, outlineKey: string) =>
+    planSpecRemoval(content, 'openapi-3.1', 'yaml', httpOutline(content), outlineKey);
+  const httpRemoved = (content: string, outlineKey: string): string | null => {
+    const plan = httpRemoval(content, outlineKey);
+    return plan === null ? null : content.slice(0, plan.offset) + content.slice(plan.end);
+  };
+  const ONE_EACH = [
+    'openapi: 3.1.0',
+    'info:',
+    '  title: T',
+    '  version: 1.0.0',
+    'servers:',
+    '  - url: https://api.openheaders.io',
+    '    description: Production',
+    'tags:',
+    '  - name: notes',
+    'paths:',
+    '  /notes:',
+    '    get:',
+    '      summary: List notes',
+    'security:',
+    '  - bearerAuth: []',
+    '',
+  ].join('\n');
+
+  it('takes the item’s own lines, from the line of its mark to its last, and nothing else', () => {
+    // The last server of two, and the first: one that says lines of its own under it.
+    expect(httpRemoved(NOTES_HTTP, 'server:1')).toBe(
+      NOTES_HTTP.replace('  - url: http://localhost:3000/v2\n    description: Local playground\n', ''),
+    );
+    const first = linesFrom(NOTES_HTTP, '  - url: https://{region}', '  - url: http://localhost');
+    expect(first.split('\n').length).toBeGreaterThan(6);
+    expect(httpRemoved(NOTES_HTTP, 'server:0')).toBe(NOTES_HTTP.replace(first, ''));
+    expect(httpRemoved(NOTES_HTTP, 'tag:account')).toBe(
+      NOTES_HTTP.replace('  - name: account\n    description: The signed-in person\n', ''),
+    );
+    expect(httpRemoved(NOTES_HTTP, 'security:1')).toBe(NOTES_HTTP.replace("  - oauth2: ['notes:read']\n", ''));
+  });
+
+  it('takes the list’s key with its last item, so no key is left with nothing under it', () => {
+    expect(httpRemoved(ONE_EACH, 'server:0')).toBe(
+      ONE_EACH.replace('servers:\n  - url: https://api.openheaders.io\n    description: Production\n', ''),
+    );
+    expect(httpRemoved(ONE_EACH, 'tag:notes')).toBe(ONE_EACH.replace('tags:\n  - name: notes\n', ''));
+    expect(httpRemoved(ONE_EACH, 'security:0')).toBe(ONE_EACH.replace('security:\n  - bearerAuth: []\n', ''));
+  });
+
+  it('leaves a text that parses, with every other part where the outline had it', () => {
+    for (const key of ['server:0', 'server:1', 'tag:notes', 'tag:account', 'security:0', 'security:1']) {
+      const next = httpRemoved(NOTES_HTTP, key);
+      if (next === null) throw new Error(`no plan for ${key}`);
+      const [kind] = key.split(':');
+      const held = (content: string) =>
+        httpOutline(content)
+          .flatMap((group) => group.children)
+          .filter((node) => node.key.startsWith(`${kind}:`)).length;
+      expect(held(next), key).toBe(held(NOTES_HTTP) - 1);
+      expect(httpOutline(next).flatMap((group) => group.children).length).toBe(
+        httpOutline(NOTES_HTTP).flatMap((group) => group.children).length - 1,
+      );
+    }
+  });
+
+  it('says where the caret stands after: on the list’s group while it stands, at the text’s start once it is gone', () => {
+    const chain = (content: string, offset: number) => specOutlinePartAt(httpOutline(content), offset)?.chain ?? [];
+    const kept = httpRemoval(NOTES_HTTP, 'server:1');
+    if (kept === null) throw new Error('no plan for the server');
+    expect(chain(NOTES_HTTP, kept.caret)).toEqual(['servers']);
+    const gone = httpRemoval(ONE_EACH, 'server:0');
+    expect(gone?.caret).toBe(0);
+  });
+
+  it('takes an operation out as the entry it is, and its path with a path’s only operation', () => {
+    const post = linesFrom(NOTES_HTTP, '    post:', '  /notes/{noteId}:');
+    expect(httpRemoved(NOTES_HTTP, 'operation:/notes:post')).toBe(NOTES_HTTP.replace(post, '\n'));
+    expect(httpRemoved(ONE_EACH, 'operation:/notes:get')).toBe(
+      ONE_EACH.replace('paths:\n  /notes:\n    get:\n      summary: List notes\n', ''),
+    );
+  });
+
+  it('has no plan for an item of a list written on one line: the text would have to be written anew', () => {
+    const flow = ONE_EACH.replace(
+      'servers:\n  - url: https://api.openheaders.io\n    description: Production\n',
+      'servers: [{ url: https://api.openheaders.io }]\n',
+    );
+    expect(httpOutline(flow)[0].children.map((node) => node.key)).toEqual(['server:0']);
+    expect(httpRemoval(flow, 'server:0')).toBeNull();
   });
 });
 

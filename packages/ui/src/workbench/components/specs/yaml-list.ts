@@ -14,10 +14,14 @@
  * item. A list in flow style, a value that is no list and a key written
  * as nothing in so many words (`~`, `null`) are none here: the text
  * would have to be written anew, not added to.
+ *
+ * An item of such a list is found by where it starts too — the place an
+ * outline row has for a part a list holds (`yamlItemAt`): the list it
+ * is of, and which of the list's items it is.
  */
 
 import { isMap, isScalar, isSeq } from 'yaml';
-import { findPair, lineStart, nodeRange } from './yaml-insert';
+import { findPair, keyString, lineStart, nodeRange } from './yaml-insert';
 
 export interface YamlList {
   /** Where the list's key is written; null where its mapping holds no such key yet. */
@@ -68,4 +72,40 @@ export function yamlListAt(root: unknown, content: string, path: readonly string
     return start !== undefined && MARKER.test(content.slice(lineStart(content, start), start));
   });
   return marked ? { key, holder, items: value.items } : null;
+}
+
+/** Where the list is written whose item starts at `offset`, looked for under `node`, and which item it is. */
+function itemPlace(node: unknown, offset: number, path: readonly string[]): { path: string[]; index: number } | null {
+  if (isSeq(node)) {
+    for (const [index, item] of node.items.entries()) {
+      const found = itemPlace(item, offset, [...path, String(index)]);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  if (!isMap(node)) return null;
+  for (const pair of node.items) {
+    const name = keyString(pair);
+    if (name === null) continue;
+    const { value } = pair;
+    // An item's first key starts where the item does: the list is asked before what its items hold.
+    const index = isSeq(value) ? value.items.findIndex((item) => nodeRange(item)?.[0] === offset) : -1;
+    if (index !== -1) return { path: [...path, name], index };
+    const found = itemPlace(value, offset, [...path, name]);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+export interface YamlItem {
+  /** The list the item is of; null where it is one a page cannot change by itself. */
+  list: YamlList | null;
+  /** Which of the list's items it is. */
+  index: number;
+}
+
+/** The item of a list that starts at `offset`, under `root` in the text `content`; null where none starts there. */
+export function yamlItemAt(root: unknown, content: string, offset: number): YamlItem | null {
+  const place = itemPlace(root, offset, []);
+  return place === null ? null : { list: yamlListAt(root, content, place.path), index: place.index };
 }

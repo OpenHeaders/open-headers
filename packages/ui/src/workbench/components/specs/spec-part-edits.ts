@@ -9,7 +9,9 @@
  * caret stands after. A part is named by where its outline row says it
  * starts, in the same text; how a name is written, what refers to an
  * entry and which lines are an entry's is the text's syntax's to say
- * (`yaml-rename`, `yaml-remove`). `planSpecField` answers what a part
+ * (`yaml-rename`, `yaml-remove`). A part a list holds — a server of an
+ * OpenAPI text — starts where its item does (`yaml-list`), and goes as
+ * an item goes: its own lines, the list's key with its last. `planSpecField` answers what a part
  * that lacks a field is given to say it, and where: which fields a part
  * has and what each is first written with is its format's to say
  * (`asyncapi-insert`), where the lines land the syntax's
@@ -51,7 +53,7 @@ import type {
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
-import { yamlListAt } from './yaml-list';
+import { yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
@@ -227,7 +229,15 @@ export function planSpecRemoval(
   const part = steps[steps.length - 1]?.node;
   if (part === undefined || part.kind === 'group' || part.offset === null) return null;
   const root = parseYamlRoot(content);
-  const plan = root === null ? null : planYamlRemoval(content, root, part.offset);
+  if (root === null) return null;
+  // A part a list holds starts where its item does; any other where its key does.
+  const item = yamlItemAt(root, content, part.offset);
+  const plan =
+    item === null
+      ? planYamlRemoval(content, root, part.offset)
+      : item.list === null
+        ? null
+        : planYamlItemRemoval(content, root, item.list, item.index);
   if (plan === null) return null;
   const above = steps
     .slice(0, -1)
