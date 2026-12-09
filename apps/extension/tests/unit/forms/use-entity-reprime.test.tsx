@@ -161,6 +161,50 @@ describe('useEntityReprime', () => {
     expect(populate).toHaveBeenCalledTimes(2);
   });
 
+  it('fills an editor that mounted before its entity arrived, though a field of the entity already has the focus', () => {
+    const populate = vi.fn();
+    const focusRef: { setFocus: ReturnType<typeof useSetActiveFieldFocus> | null } = { setFocus: null };
+    function Capture() {
+      focusRef.setFocus = useSetActiveFieldFocus();
+      return null;
+    }
+    const { rerender } = renderHook(
+      ({ entity }: { entity: RuleLike | null }) =>
+        useEntityReprime<RuleLike>({
+          liveEntity: entity,
+          scope: { entityType: 'rule', entityId: 'r1' },
+          isDirty: false,
+          enabled: entity !== null,
+          signature: jsonSignature,
+          populate,
+        }),
+      {
+        wrapper: ({ children }) => (
+          <ActiveFieldFocusProvider>
+            <Capture />
+            {children}
+          </ActiveFieldFocusProvider>
+        ),
+        initialProps: { entity: null as RuleLike | null },
+      },
+    );
+    expect(populate).not.toHaveBeenCalled();
+    // The sidebar's row of the new rule takes the focus for its name before the rule reaches the editor.
+    act(() => {
+      focusRef.setFocus?.({ entityType: 'rule', entityId: 'r1', path: 'name' });
+    });
+    rerender({ entity: baseRule });
+    expect(populate).toHaveBeenCalledTimes(1);
+    expect(populate).toHaveBeenCalledWith(baseRule);
+    // What arrives after it is a re-prime, and waits for the focus to leave.
+    rerender({ entity: { ...baseRule, payload: 1 } });
+    expect(populate).toHaveBeenCalledTimes(1);
+    act(() => {
+      focusRef.setFocus?.(null);
+    });
+    expect(populate).toHaveBeenCalledTimes(2);
+  });
+
   it('does NOT skip when local is focused on a DIFFERENT entity', () => {
     const populate = vi.fn();
     const focusRef: { setFocus: ReturnType<typeof useSetActiveFieldFocus> | null } = { setFocus: null };

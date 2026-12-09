@@ -35,7 +35,11 @@
  *      path: after a local save, the broadcasts that come back
  *      already match the form's values; re-priming would just churn
  *      focus. Reconciliation resumes the next time the signature
- *      changes after blur.
+ *      changes after blur. The gate holds a RE-prime only: an editor
+ *      that mounted before its entity arrived holds nothing of it yet,
+ *      so its first fill passes even while a field of the entity is
+ *      focused elsewhere (a new entity's sidebar row takes the focus
+ *      for its name the moment it is made).
  *
  * The hook returns `markPopulated` so the caller's init pass can
  * seed the signature ref after its own first populate — that prevents
@@ -112,7 +116,7 @@ export function useEntityReprime<T>(opts: UseEntityReprimeOptions<T>): EntityRep
     if (!liveEntity) return;
     if (isDirty) return;
     if (sig !== null && lastSignatureRef.current === sig) return;
-    if (localFocusedOnThisEntity) return;
+    if (localFocusedOnThisEntity && lastSignatureRef.current !== null) return;
     lastSignatureRef.current = sig;
     populateRef.current(liveEntity);
   }, [enabled, liveEntity, isDirty, sig, localFocusedOnThisEntity]);
