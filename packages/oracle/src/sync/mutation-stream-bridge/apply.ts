@@ -16,8 +16,13 @@ import { workspacesToHold } from './arrival';
 import { gateGlobalScopeBatch } from './global-scope-gate';
 import { grantOwnerOnCreatedWorkspaces } from './owner-grant';
 import { capturePriorsForActivity } from './priors';
+import { type InboundApplyOutcome, type InboundRefusal, NOTHING_REFUSED } from './refusal';
 import { holdInFlight, isSeen, releaseInFlight, rememberApplied } from './seen';
-import { isReceiveAllowed } from './workspace-gate';
+import { judgeReceive } from './workspace-gate';
+
+function refusedWhole(batch: MutationBatch, refused: InboundRefusal): InboundApplyOutcome {
+  return { refused, mutationIds: batch.mutations.map((env) => env.mutationId) };
+}
 
 /**
  * Apply a peer-sourced single envelope. Idempotent: a second call
@@ -28,10 +33,10 @@ import { isReceiveAllowed } from './workspace-gate';
 export async function applyInboundMutationEnvelope(
   envelope: MutationEnvelope,
   actor?: InboundMutationActor,
-): Promise<void> {
-  if (isSeen(envelope.mutationId)) return;
+): Promise<InboundApplyOutcome> {
+  if (isSeen(envelope.mutationId)) return NOTHING_REFUSED;
   const batch: MutationBatch = { batchId: `wire-${envelope.mutationId}`, mutations: [envelope] };
-  await applyInboundMutationBatch(batch, actor);
+  return applyInboundMutationBatch(batch, actor);
 }
 
 /**
@@ -54,8 +59,13 @@ export async function applyInboundMutationEnvelope(
  * duplicate on a Coexist "keep both" mode-switch.
  *
  * **Receiver-side gate (Phase U2.3).** After the org filter, the
- * surviving batch is gated for its workspace as {@link isReceiveAllowed}
+ * surviving batch is gated for its workspace as {@link judgeReceive}
  * says: a peer's write on a hub, the own person's read on a client.
+ *
+ * **The answer.** A gate's no comes back as the refusal with every id of
+ * the batch it refused, for the caller to tell or not. Every other end —
+ * applied, already known, nothing left after the filters, an apply the
+ * engine did not take — answers that nothing was refused.
  *
  * The highest inbound HLC folds into the scope's sequencer at the
  * oracle's commit point (`onBatchApplied`, Phase C C12), for the
@@ -63,9 +73,12 @@ export async function applyInboundMutationEnvelope(
  * strictly exceeds every envelope this peer has observed — the bridge
  * adds no fold of its own.
  */
-export async function applyInboundMutationBatch(input: MutationBatch, actor?: InboundMutationActor): Promise<void> {
+export async function applyInboundMutationBatch(
+  input: MutationBatch,
+  actor?: InboundMutationActor,
+): Promise<InboundApplyOutcome> {
   const allKnown = input.mutations.every((e) => isSeen(e.mutationId));
-  if (allKnown) return;
+  if (allKnown) return NOTHING_REFUSED;
 
   const authorized = authorizedOrgIds(getIdentitySnapshot());
   const orgAccepted = [...filterEnvelopesByOrg(input.mutations, authorized)];
@@ -96,7 +109,7 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
       `inbound batch ${input.batchId}: dropped ${wireAccepted.length - accepted.length} envelope(s) of a record the server writes by itself`,
     );
   }
-  if (accepted.length === 0) return;
+  if (accepted.length === 0) return NOTHING_REFUSED;
   // Stamp-at-ingest (the sync-engine design §23.6): when a hub gates a
   // peer, every accepted envelope's `origin.userId` is overwritten from
   // the authenticated actor — attribution comes from the credential,
@@ -118,11 +131,12 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   let visibilityChangedWorkspaceIds: readonly string[] = [];
   if (ws && actor && ws === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
     const gate = gateGlobalScopeBatch(batch, actor);
-    if (!gate.allowed) return;
+    if (gate.refusal !== null) return refusedWhole(batch, gate.refusal);
     createdWorkspaceIds = gate.createdWorkspaceIds;
     visibilityChangedWorkspaceIds = gate.visibilityChangedWorkspaceIds;
-  } else if (ws && !isReceiveAllowed(ws, actor)) {
-    return;
+  } else if (ws) {
+    const refusal = judgeReceive(ws, actor);
+    if (refusal !== null) return refusedWhole(batch, refusal);
   }
 
   // A workspace that arrives is held whole on this device before its row
@@ -139,7 +153,7 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   holdInFlight(batch.mutations);
   try {
     const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
-    if (!response.ok) return;
+    if (!response.ok) return NOTHING_REFUSED;
     for (const env of batch.mutations) rememberApplied(env);
     if (actor && createdWorkspaceIds.length > 0) {
       await grantOwnerOnCreatedWorkspaces(actor, createdWorkspaceIds);
@@ -151,6 +165,7 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
     for (const workspaceId of visibilityChangedWorkspaceIds) {
       getOracleHostHooks().onWorkspaceVisibilityChanged?.(workspaceId, actor?.userId);
     }
+    return NOTHING_REFUSED;
   } finally {
     releaseInFlight(batch.mutations);
   }

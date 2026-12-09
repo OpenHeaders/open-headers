@@ -296,7 +296,7 @@ describe('sync-rpc permission gate', () => {
       }
     });
 
-    it('a peer mutation batch is gated as the peer actor, not skipped', async () => {
+    it('a peer mutation batch is gated as the peer actor, not skipped, and its refusal is the answer', async () => {
       const record = await ensureSyntheticIdentity({ hostKind: 'daemon', now: NOW });
       await ensureWorkspaceRoleAssignments([WS]);
       await refreshIdentitySnapshotFromHostStorage();
@@ -310,10 +310,41 @@ describe('sync-rpc permission gate', () => {
       const result = dispatchSyncRpc({ type: 'oh.sync.mutationBatch', batch }, { userId: created.record.user.id });
       expect(result?.kind).toBe('async');
       if (result?.kind !== 'async') return;
-      await result.promise.catch(() => undefined);
+      expect(await result.promise).toEqual({
+        ok: false,
+        code: 'permission-denied',
+        capability: 'workspace.write',
+        workspaceId: WS,
+        reason: 'no-workspace-role-assignment',
+        mutationIds: [batch.mutations[0]?.mutationId],
+      });
       const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === WS);
       expect(gate?.actorUserId).toBe(created.record.user.id);
       expect(gate?.decision).toEqual({ allow: false, reason: 'no-workspace-role-assignment' });
+    });
+
+    it("a peer's single envelope is refused the same way, naming its one write", async () => {
+      const record = await ensureSyntheticIdentity({ hostKind: 'daemon', now: NOW });
+      await ensureWorkspaceRoleAssignments([WS]);
+      await refreshIdentitySnapshotFromHostStorage();
+      const created = await createDaemonUser({ displayName: 'Alice' });
+      if (!created.ok) throw new Error('setup failed');
+      await grantWorkspaceRole({ principalId: created.record.principal.id, workspaceId: WS, role: 'viewer' });
+
+      const envelope = { ...makeApplyBatch(WS).mutations[0], orgId: record.org.id };
+      const result = dispatchSyncRpc(
+        { type: 'oh.sync.mutation', workspaceId: WS, envelope },
+        { userId: created.record.user.id },
+      );
+      if (result?.kind !== 'async') throw new Error('expected an async result');
+      expect(await result.promise).toEqual({
+        ok: false,
+        code: 'permission-denied',
+        capability: 'workspace.write',
+        workspaceId: WS,
+        reason: 'insufficient-workspace-role',
+        mutationIds: [envelope.mutationId],
+      });
     });
   });
 

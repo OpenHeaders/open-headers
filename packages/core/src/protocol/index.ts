@@ -129,13 +129,17 @@ export {
 export type {
   SyncMutationBatchMessage,
   SyncMutationMessage,
+  SyncMutationRefusal,
+  SyncMutationReply,
   SyncMutationStreamMessage,
 } from './mutation-stream';
 export {
   SYNC_MUTATION_BATCH_TYPE,
+  SYNC_MUTATION_REFUSED_CODE,
   SYNC_MUTATION_TYPE,
   SyncMutationBatchMessageSchema,
   SyncMutationMessageSchema,
+  SyncMutationReplySchema,
   SyncMutationStreamMessageSchema,
 } from './mutation-stream';
 export type {

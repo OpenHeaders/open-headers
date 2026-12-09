@@ -11,6 +11,7 @@ import { logger } from '@openheaders/core/utils';
 
 import { getWorkspace } from '../../workspace/extension-workspace-store';
 import type { InboundMutationActor } from './actor';
+import { type InboundAsk, type InboundRefusal, refusalOf } from './refusal';
 
 /** What a peer is asked before a hub removes a workspace's row from the list. */
 const REMOVED_BY_A_PEER: WorkspaceAct = 'workspace:delete';
@@ -38,13 +39,15 @@ function isGlobalScopeCreate(body: MutationBody, subject: string): boolean {
   return workspaceListed(body) === subject && getWorkspace(subject) === null;
 }
 
-export interface GlobalScopeGateResult {
-  readonly allowed: boolean;
-  /** Workspace ids this batch mints — the post-apply owner-WRA subjects. */
-  readonly createdWorkspaceIds: readonly string[];
-  /** Workspace ids whose visibility this batch flips — the post-apply hook subjects. */
-  readonly visibilityChangedWorkspaceIds: readonly string[];
-}
+export type GlobalScopeGateResult =
+  | { readonly refusal: InboundRefusal }
+  | {
+      readonly refusal: null;
+      /** Workspace ids this batch mints — the post-apply owner-WRA subjects. */
+      readonly createdWorkspaceIds: readonly string[];
+      /** Workspace ids whose visibility this batch flips — the post-apply hook subjects. */
+      readonly visibilityChangedWorkspaceIds: readonly string[];
+    };
 
 /** The `visibility` string a workspace-list slot payload carries, if any. */
 function slotVisibility(item: unknown): string | undefined {
@@ -82,19 +85,18 @@ export function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutatio
       subject && isRemoval
         ? hasAct(actor.snapshot, REMOVED_BY_A_PEER, { workspaceId: subject })
         : hasCapability(actor.snapshot, capability, subject ? { workspaceId: subject } : {});
-    emitAuditEntry({
-      actorUserId: actor.userId,
+    const asked: InboundAsk = {
       capability,
       ...(subject && isRemoval ? { act: REMOVED_BY_A_PEER } : {}),
       ...(subject ? { workspaceId: subject } : {}),
-      decision,
-    });
+    };
+    emitAuditEntry({ actorUserId: actor.userId, ...asked, decision });
     if (!decision.allow) {
       logger.info(
         'MutationStreamBridge',
         `inbound global-scope batch dropped: ${decision.reason ?? 'denied'} (subject=${subject ?? 'operator-only'})`,
       );
-      return { allowed: false, createdWorkspaceIds: [], visibilityChangedWorkspaceIds: [] };
+      return { refusal: refusalOf(asked, decision) };
     }
     // Visibility flips are OWNER-gated on top of the slot's ordinary
     // `workspace.write` (the access-foundation plan §8 F5, "owner-
@@ -108,24 +110,23 @@ export function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutatio
       const prev = resolveWorkspaceVisibility(getWorkspace(subject)?.visibility);
       if (next !== prev) {
         const flip = hasAct(actor.snapshot, 'workspace:visibility', { workspaceId: subject });
-        emitAuditEntry({
-          actorUserId: actor.userId,
+        const askedOfTheFlip: InboundAsk = {
           capability: 'daemon.workspace-visibility',
           act: 'workspace:visibility',
           workspaceId: subject,
-          decision: flip,
-        });
+        };
+        emitAuditEntry({ actorUserId: actor.userId, ...askedOfTheFlip, decision: flip });
         if (!flip.allow) {
           logger.info(
             'MutationStreamBridge',
             `inbound global-scope batch dropped: visibility flip requires owner (subject=${subject})`,
           );
-          return { allowed: false, createdWorkspaceIds: [], visibilityChangedWorkspaceIds: [] };
+          return { refusal: refusalOf(askedOfTheFlip, flip) };
         }
         if (!visibilityChangedWorkspaceIds.includes(subject)) visibilityChangedWorkspaceIds.push(subject);
       }
     }
     if (isCreate && subject && !createdWorkspaceIds.includes(subject)) createdWorkspaceIds.push(subject);
   }
-  return { allowed: true, createdWorkspaceIds, visibilityChangedWorkspaceIds };
+  return { refusal: null, createdWorkspaceIds, visibilityChangedWorkspaceIds };
 }

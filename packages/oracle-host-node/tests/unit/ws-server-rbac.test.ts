@@ -7,8 +7,8 @@
  *   - The EDITOR's `oh.sync.mutationBatch` applies end-to-end — the
  *     entity materializes in the workspace oracle and the write-gate
  *     audit names the editor as the actor.
- *   - The VIEWER's identical batch is silently dropped + audited; the
- *     socket stays up (deny never tears the connection down).
+ *   - The VIEWER's identical batch is refused + audited, and its reply
+ *     says so; the socket stays up (deny never tears the connection down).
  *   - A no-grant peer's STATE_VECTOR catch-up is answered with an EMPTY
  *     SYNCED — the scope loop proceeds, the log is never read.
  *   - `broadcastFrame`'s `filterPeer` (fed by `makeWorkspaceReadFilter`)
@@ -203,16 +203,16 @@ function makeBatch(uid: string, ms: number): MutationBatch {
   return seedRule(makeRule(uid), ctx);
 }
 
-/** Send a batch and await its RPC response frame. */
-async function sendBatch(client: WebSocket, batch: MutationBatch): Promise<void> {
-  const responded = new Promise<void>((resolve) => {
+/** Send a batch and await its RPC response frame's payload. */
+async function sendBatch(client: WebSocket, batch: MutationBatch): Promise<unknown> {
+  const responded = new Promise<unknown>((resolve) => {
     client.on('message', (raw) => {
       const msg = JSON.parse(raw.toString());
-      if (msg.type === `${SYNC_MUTATION_BATCH_TYPE}:response`) resolve();
+      if (msg.type === `${SYNC_MUTATION_BATCH_TYPE}:response`) resolve(msg.payload);
     });
   });
   client.send(JSON.stringify({ type: SYNC_MUTATION_BATCH_TYPE, workspaceId: WS_ID, batch }));
-  await responded;
+  return responded;
 }
 
 beforeAll(() => {
@@ -261,7 +261,7 @@ afterEach(async () => {
 });
 
 describe('RBAC at the gate — two users over real sockets', () => {
-  it("an editor's batch applies end-to-end; a viewer's identical write is silently dropped + audited", async () => {
+  it("an editor's batch applies end-to-end; a viewer's identical write is refused in its reply + audited", async () => {
     const editor = await addUserWithGrant('Alice', 'editor');
     const viewer = await addUserWithGrant('Bob', 'viewer');
     const port = await freePort();
@@ -271,14 +271,22 @@ describe('RBAC at the gate — two users over real sockets', () => {
     const viewerClient = await connectAs(port, viewer, 'ext-viewer');
 
     const editorRuleUid = 'aaaaaaaa';
-    await sendBatch(editorClient, makeBatch(editorRuleUid, 1_000));
+    expect(await sendBatch(editorClient, makeBatch(editorRuleUid, 1_000))).toEqual({ ok: true });
     const oracle = getOracleForCurrentWorkspace();
     expect(oracle?.materializeOne(RULE_ENTITY_TYPE, editorRuleUid)).toBeDefined();
     const editorGate = audits.find((a) => a.capability === 'workspace.write' && a.actorUserId === editor.user.id);
     expect(editorGate?.decision.allow).toBe(true);
 
     const viewerRuleUid = 'bbbbbbbb';
-    await sendBatch(viewerClient, makeBatch(viewerRuleUid, 2_000));
+    const viewerBatch = makeBatch(viewerRuleUid, 2_000);
+    expect(await sendBatch(viewerClient, viewerBatch)).toEqual({
+      ok: false,
+      code: 'permission-denied',
+      capability: 'workspace.write',
+      workspaceId: WS_ID,
+      reason: 'insufficient-workspace-role',
+      mutationIds: viewerBatch.mutations.map((env) => env.mutationId),
+    });
     expect(oracle?.materializeOne(RULE_ENTITY_TYPE, viewerRuleUid)).toBeFalsy();
     const viewerGate = audits.find((a) => a.capability === 'workspace.write' && a.actorUserId === viewer.user.id);
     expect(viewerGate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });

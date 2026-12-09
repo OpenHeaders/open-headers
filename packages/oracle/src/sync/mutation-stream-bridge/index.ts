@@ -52,6 +52,7 @@
 
 export type { InboundMutationActor } from './actor';
 export { applyInboundMutationBatch, applyInboundMutationEnvelope } from './apply';
+export type { InboundApplyOutcome, InboundRefusal } from './refusal';
 export {
   __resetMutationStreamBridgeForTests,
   __seenMutationStreamCountForTests,

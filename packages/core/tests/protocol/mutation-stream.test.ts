@@ -6,6 +6,7 @@ import {
   SYNC_MUTATION_TYPE,
   SyncMutationBatchMessageSchema,
   SyncMutationMessageSchema,
+  SyncMutationReplySchema,
   SyncMutationStreamMessageSchema,
 } from '../../src/protocol';
 import type { MutationEnvelope } from '../../src/sync';
@@ -86,5 +87,46 @@ describe('SyncMutationStreamMessageSchema (union)', () => {
     expect(() =>
       v.parse(SyncMutationStreamMessageSchema, { type: 'oh.sync.elsewhere', workspaceId: 'w' }),
     ).toThrow();
+  });
+});
+
+describe('SyncMutationReplySchema', () => {
+  const refusal = {
+    ok: false,
+    code: 'permission-denied',
+    capability: 'workspace.write',
+    workspaceId: 'w',
+    reason: 'insufficient-workspace-role',
+    mutationIds: ['m-1'],
+  };
+
+  it('round-trips a yes', () => {
+    expect(v.parse(SyncMutationReplySchema, { ok: true })).toEqual({ ok: true });
+  });
+
+  it('round-trips a refusal asked by capability alone', () => {
+    expect(v.parse(SyncMutationReplySchema, refusal)).toEqual(refusal);
+  });
+
+  it('round-trips a refusal that names its act, and one that names no workspace', () => {
+    const byAct = { ...refusal, act: 'workspace:delete' };
+    const operatorOnly = {
+      ok: false,
+      code: 'permission-denied',
+      capability: 'daemon.operator',
+      reason: 'not-daemon-operator',
+      mutationIds: ['m-1'],
+    };
+    expect(v.parse(SyncMutationReplySchema, byAct)).toEqual(byAct);
+    expect(v.parse(SyncMutationReplySchema, operatorOnly)).toEqual(operatorOnly);
+  });
+
+  it('drops a field it does not know, so a newer hub may say more', () => {
+    expect(v.parse(SyncMutationReplySchema, { ...refusal, detail: 'later' })).toEqual(refusal);
+  });
+
+  it('rejects a refusal that names no write, and a code it does not know', () => {
+    expect(() => v.parse(SyncMutationReplySchema, { ...refusal, mutationIds: [] })).toThrow();
+    expect(() => v.parse(SyncMutationReplySchema, { ...refusal, code: 'elsewhere' })).toThrow();
   });
 });

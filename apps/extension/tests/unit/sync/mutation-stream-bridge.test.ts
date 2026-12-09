@@ -163,7 +163,7 @@ describe('applyInboundMutationEnvelope', () => {
     const r = makeRule(generateUid());
     const envelope = seedRule(r, ctx(1_000)).mutations[0]!;
 
-    await applyInboundMutationEnvelope(envelope);
+    expect(await applyInboundMutationEnvelope(envelope)).toEqual({ refused: null });
     expect(hasRecentlyApplied(envelope.mutationId)).toBe(true);
   });
 
@@ -173,7 +173,7 @@ describe('applyInboundMutationEnvelope', () => {
 
     await applyInboundMutationEnvelope(envelope);
     const after = __seenMutationStreamCountForTests();
-    await applyInboundMutationEnvelope(envelope);
+    expect(await applyInboundMutationEnvelope(envelope)).toEqual({ refused: null });
     expect(__seenMutationStreamCountForTests()).toBe(after);
   });
 });
@@ -302,7 +302,7 @@ describe('applyInboundMutationBatch', () => {
       },
     };
 
-    await applyInboundMutationEnvelope(layoutEnvelope);
+    expect(await applyInboundMutationEnvelope(layoutEnvelope)).toEqual({ refused: null });
     expect(hasRecentlyApplied(layoutEnvelope.mutationId)).toBe(false);
     const oracle = getOracleForCurrentWorkspace();
     expect(oracle?.materializeOne(LAYOUT_STATE_ENTITY_TYPE, LAYOUT_STATE_ID)).toBeFalsy();
@@ -334,13 +334,17 @@ describe('applyInboundMutationBatch', () => {
     const john = { id: '01900000-0000-7000-8000-0000000000e1', name: 'John Doe', kind: 'user' };
     const aRow = (ms: number) => setPerson(ctx(ms), { person: john }).batch;
 
-    it("drops a peer's write of it at ingest — an editor's and the operator's alike", async () => {
-      await applyInboundMutationBatch(aRow(8_200), { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
-      await applyInboundMutationBatch(aRow(8_300), {
+    it("drops a peer's write of it at ingest, with no refusal to tell — an editor's and the operator's alike", async () => {
+      const editors = await applyInboundMutationBatch(aRow(8_200), {
+        snapshot: makePeerSnapshot('editor'),
+        userId: PEER_USER_ID,
+      });
+      const operators = await applyInboundMutationBatch(aRow(8_300), {
         snapshot: makePeerSnapshot(null, { localAdmin: true }),
         userId: PEER_USER_ID,
       });
 
+      expect([editors, operators]).toEqual([{ refused: null }, { refused: null }]);
       expect(snapshotPeoplePostStates(wsId)).toEqual([]);
       expect(__seenMutationStreamCountForTests()).toBe(0);
     });
@@ -369,8 +373,12 @@ describe('applyInboundMutationBatch', () => {
     try {
       const r = makeRule(generateUid());
       const batch = seedRule(r, ctx(9_000));
-      await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+      const answer = await applyInboundMutationBatch(batch, {
+        snapshot: makePeerSnapshot('editor'),
+        userId: PEER_USER_ID,
+      });
 
+      expect(answer).toEqual({ refused: null });
       const writeGate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
       expect(writeGate?.decision.allow).toBe(true);
       expect(writeGate?.actorUserId).toBe(PEER_USER_ID);
@@ -429,14 +437,21 @@ describe('applyInboundMutationBatch', () => {
     }
   });
 
-  it('silently drops + audits a viewer actor batch — the daemon LocalAdmin never substitutes', async () => {
+  it('refuses + audits a viewer actor batch, answering what was asked — the daemon LocalAdmin never substitutes', async () => {
     const audits: ResolvedAuditEntry[] = [];
     setAuditSink((entry) => audits.push(entry));
     try {
       const r = makeRule(generateUid());
       const batch = seedRule(r, ctx(10_000));
-      await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('viewer'), userId: PEER_USER_ID });
+      const answer = await applyInboundMutationBatch(batch, {
+        snapshot: makePeerSnapshot('viewer'),
+        userId: PEER_USER_ID,
+      });
 
+      expect(answer).toEqual({
+        refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+        mutationIds: batch.mutations.map((env) => env.mutationId),
+      });
       const writeGate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
       expect(writeGate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
       expect(writeGate?.actorUserId).toBe(PEER_USER_ID);
@@ -454,8 +469,12 @@ describe('applyInboundMutationBatch', () => {
     try {
       const r = makeRule(generateUid());
       const batch = seedRule(r, ctx(11_000));
-      await applyInboundMutationBatch(batch, { snapshot: null, userId: PEER_USER_ID });
+      const answer = await applyInboundMutationBatch(batch, { snapshot: null, userId: PEER_USER_ID });
 
+      expect(answer).toEqual({
+        refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'no-current-user' },
+        mutationIds: batch.mutations.map((env) => env.mutationId),
+      });
       const writeGate = audits.find((a) => a.capability === 'workspace.write');
       expect(writeGate?.decision).toEqual({ allow: false, reason: 'no-current-user' });
       for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
@@ -581,7 +600,14 @@ describe('applyInboundMutationBatch', () => {
       setAuditSink((entry) => audits.push(entry));
       try {
         const batch = { batchId: 'b-global-2', mutations: [slotReplace(13_000)] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('viewer'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('viewer'),
+          userId: PEER_USER_ID,
+        });
+        expect(answer).toEqual({
+          refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+          mutationIds: [batch.mutations[0]!.mutationId],
+        });
         const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
         expect(gate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
         expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
@@ -595,7 +621,15 @@ describe('applyInboundMutationBatch', () => {
       setAuditSink((entry) => audits.push(entry));
       try {
         const batch = { batchId: 'b-global-3', mutations: [activeFlip(14_000)] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('editor'),
+          userId: PEER_USER_ID,
+        });
+        // The write names no workspace, and neither does the refusal.
+        expect(answer).toEqual({
+          refused: { capability: 'daemon.operator', reason: 'not-daemon-operator' },
+          mutationIds: [batch.mutations[0]!.mutationId],
+        });
         // `daemon.operator`, not `daemon.admin` — the latter became a
         // grantable role and must not carry this (the front-door plan §4.4 / O6).
         const gate = audits.find((a) => a.capability === 'daemon.operator');
@@ -628,7 +662,15 @@ describe('applyInboundMutationBatch', () => {
       setAuditSink((entry) => audits.push(entry));
       try {
         const batch = { batchId: 'b-global-4', mutations: [slotReplace(15_000), activeFlip(16_000)] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('editor'),
+          userId: PEER_USER_ID,
+        });
+        // The refusal is the denied body's; the ids are the whole batch's.
+        expect(answer).toEqual({
+          refused: { capability: 'daemon.operator', reason: 'not-daemon-operator' },
+          mutationIds: batch.mutations.map((env) => env.mutationId),
+        });
         for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
       } finally {
         resetAuditSink();
@@ -652,7 +694,19 @@ describe('applyInboundMutationBatch', () => {
       setAuditSink((entry) => audits.push(entry));
       try {
         const batch = { batchId: 'b-global-del-1', mutations: [rowRemoval(afterBoot(), wsId)] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('editor'),
+          userId: PEER_USER_ID,
+        });
+        expect(answer).toEqual({
+          refused: {
+            capability: 'workspace.write',
+            act: 'workspace:delete',
+            workspaceId: wsId,
+            reason: 'insufficient-workspace-role',
+          },
+          mutationIds: [batch.mutations[0]!.mutationId],
+        });
         expect(audits.filter((a) => a.workspaceId === wsId)).toEqual([
           expect.objectContaining({
             actorUserId: PEER_USER_ID,
@@ -673,7 +727,11 @@ describe('applyInboundMutationBatch', () => {
       setAuditSink((entry) => audits.push(entry));
       try {
         const batch = { batchId: 'b-global-del-2', mutations: [rowRemoval(afterBoot(), wsId)] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('owner'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('owner'),
+          userId: PEER_USER_ID,
+        });
+        expect(answer).toEqual({ refused: null });
         expect(audits.filter((a) => a.actorUserId === PEER_USER_ID && a.workspaceId === wsId)).toEqual([
           expect.objectContaining({
             capability: 'workspace.write',
@@ -731,7 +789,18 @@ describe('applyInboundMutationBatch', () => {
         // The editor WRA on wsId is irrelevant: the created id has no
         // WRA to judge, so the create verb is the only admission path.
         const batch = { batchId: 'b-global-5', mutations: [workspaceCreate(17_000, 'ws-created-a')] };
-        await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+        const answer = await applyInboundMutationBatch(batch, {
+          snapshot: makePeerSnapshot('editor'),
+          userId: PEER_USER_ID,
+        });
+        expect(answer).toEqual({
+          refused: {
+            capability: 'workspace.create',
+            workspaceId: 'ws-created-a',
+            reason: 'workspace-create-not-granted',
+          },
+          mutationIds: [batch.mutations[0]!.mutationId],
+        });
         const gate = audits.find((a) => a.capability === 'workspace.create');
         expect(gate?.decision).toEqual({ allow: false, reason: 'workspace-create-not-granted' });
         expect(gate?.workspaceId).toBe('ws-created-a');
@@ -832,7 +901,19 @@ describe('applyInboundMutationBatch', () => {
         setOracleHostHooks({ onWorkspaceVisibilityChanged: (id) => flipped.push(id) });
         try {
           const batch = { batchId: 'b-vis-1', mutations: [slotFlip(20_000, 'internal')] };
-          await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+          const answer = await applyInboundMutationBatch(batch, {
+            snapshot: makePeerSnapshot('editor'),
+            userId: PEER_USER_ID,
+          });
+          expect(answer).toEqual({
+            refused: {
+              capability: 'daemon.workspace-visibility',
+              act: 'workspace:visibility',
+              workspaceId: wsId,
+              reason: 'insufficient-workspace-role',
+            },
+            mutationIds: [batch.mutations[0]!.mutationId],
+          });
           const gate = audits.find((a) => a.capability === 'daemon.workspace-visibility');
           expect(gate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
           expect(gate?.act).toBe('workspace:visibility');

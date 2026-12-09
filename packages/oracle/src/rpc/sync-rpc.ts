@@ -114,6 +114,7 @@ import {
 import { getOracleForWorkspace, nextSwMutatorContextForWorkspace } from '../sync/service/accessors';
 import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
 import { madeFor, type PersonWriteSource } from '../sync/write-source';
+import { mutationReplyOf } from './mutation-reply';
 import { applyPageWrite, withoutArrivalWord } from './page-write';
 import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
 import { SYNC_GATE_RULES } from './sync-gate-rules';
@@ -289,7 +290,8 @@ function ownsSyncRpcChannel(type: string): boolean {
  * per frame (the operator resolves to the real snapshot, LocalAdmin
  * intact — the solo tier is unchanged by construction). Peer-driven
  * mutation channels thread the actor into the inbound bridge, whose
- * per-batch gate + audit run as that user; a denied awareness frame is
+ * per-batch gate + audit run as that user and whose refusal is the
+ * frame's answer ({@link mutationReplyOf}); a denied awareness frame is
  * dropped silently (presence is best-effort), a denied renderer-shaped
  * channel throws the same refusal of {@link gateSyncDispatch} the local
  * gate does, so the host surfaces a uniform error frame.
@@ -335,13 +337,11 @@ async function dispatchSyncRpcAsPeer(message: Record<string, unknown>, peer: Syn
   const actor: InboundMutationActor = { snapshot, userId: peer.userId };
   if (type === SYNC_MUTATION_TYPE) {
     const msg = message as unknown as SyncMutationMessage;
-    await applyInboundMutationEnvelope(msg.envelope, actor);
-    return { ok: true };
+    return mutationReplyOf(await applyInboundMutationEnvelope(msg.envelope, actor));
   }
   if (type === SYNC_MUTATION_BATCH_TYPE) {
     const msg = message as unknown as SyncMutationBatchMessage;
-    await applyInboundMutationBatch(msg.batch, actor);
-    return { ok: true };
+    return mutationReplyOf(await applyInboundMutationBatch(msg.batch, actor));
   }
 
   gateSyncDispatch(message, { snapshot, actorUserId: peer.userId, peer: true });

@@ -53,6 +53,35 @@ export interface SyncMutationBatchMessage {
 
 export type SyncMutationStreamMessage = SyncMutationMessage | SyncMutationBatchMessage;
 
+/** The code of a reply that refuses a write because of who sent it. */
+export const SYNC_MUTATION_REFUSED_CODE = 'permission-denied' as const;
+
+/**
+ * A hub's no to a peer's mutation frame: a gate on the sending person
+ * refused the write. It says what the gate asked, in its audit row's own
+ * words, and every write refused — a batch is refused whole.
+ */
+export interface SyncMutationRefusal {
+  ok: false;
+  code: typeof SYNC_MUTATION_REFUSED_CODE;
+  capability: string;
+  /** Present where the gate asked an act. */
+  act?: string;
+  /** Present where the write names a workspace. */
+  workspaceId?: string;
+  reason: string;
+  mutationIds: string[];
+}
+
+/**
+ * What a hub answers a peer's mutation frame with, on `<type>:response`.
+ * `ok: true` covers a write applied, one already held, and one dropped by
+ * a rule that is not about the person (another Org's, host-local, a
+ * record the server writes by itself). Additive: an older host drops the
+ * reply unread and an older hub answers `ok: true` for all.
+ */
+export type SyncMutationReply = { ok: true } | SyncMutationRefusal;
+
 // ── Schemas ───────────────────────────────────────────────────────────
 //
 // The envelope payload is opaque at the transport boundary — per-entity
@@ -101,4 +130,17 @@ export const SyncMutationBatchMessageSchema = v.object({
 export const SyncMutationStreamMessageSchema = v.variant('type', [
   SyncMutationMessageSchema,
   SyncMutationBatchMessageSchema,
+]);
+
+export const SyncMutationReplySchema = v.variant('ok', [
+  v.object({ ok: v.literal(true) }),
+  v.object({
+    ok: v.literal(false),
+    code: v.literal(SYNC_MUTATION_REFUSED_CODE),
+    capability: v.pipe(v.string(), v.minLength(1)),
+    act: v.optional(v.string()),
+    workspaceId: v.optional(v.string()),
+    reason: v.pipe(v.string(), v.minLength(1)),
+    mutationIds: v.pipe(v.array(v.pipe(v.string(), v.minLength(1))), v.minLength(1)),
+  }),
 ]);

@@ -1,6 +1,6 @@
 /**
  * A synced write from a peer that keeps its own copy — the hub's receive
- * gate. It refuses in silence, so the verdict is the audit row.
+ * gate. Its verdict is read off the audit row.
  */
 
 import { SYNC_MUTATION_BATCH_TYPE } from '@openheaders/core/protocol';
