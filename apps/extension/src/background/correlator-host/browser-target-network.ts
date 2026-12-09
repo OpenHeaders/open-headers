@@ -117,20 +117,32 @@ export function startBrowserTargetNetwork(options: BrowserTargetNetworkOptions):
     subscribeFetch() {
       return () => {};
     },
-    async fetchResponseBody(_tabId, sessionId, rawRequestId): Promise<CdpResponseBody> {
-      const result = await source.sendOnTarget(targetIdOfSessionKey(sessionId), 'Network.getResponseBody', {
-        requestId: rawRequestId,
-      });
+    // A command the browser refuses resolves `null` — it does not hold what
+    // was asked for; a malformed answer rejects (see `CdpEventSource`).
+    async fetchResponseBody(_tabId, sessionId, rawRequestId): Promise<CdpResponseBody | null> {
+      let result: unknown;
+      try {
+        result = await source.sendOnTarget(targetIdOfSessionKey(sessionId), 'Network.getResponseBody', {
+          requestId: rawRequestId,
+        });
+      } catch {
+        return null;
+      }
       const raw = result as RawGetResponseBody | undefined;
       if (typeof raw?.body !== 'string' || typeof raw.base64Encoded !== 'boolean') {
         throw new Error('Network.getResponseBody returned an unexpected shape');
       }
       return { body: raw.body, base64Encoded: raw.base64Encoded };
     },
-    async streamResponseBody(_tabId, sessionId, rawRequestId): Promise<CdpBufferedResponseBody> {
-      const result = await source.sendOnTarget(targetIdOfSessionKey(sessionId), 'Network.streamResourceContent', {
-        requestId: rawRequestId,
-      });
+    async streamResponseBody(_tabId, sessionId, rawRequestId): Promise<CdpBufferedResponseBody | null> {
+      let result: unknown;
+      try {
+        result = await source.sendOnTarget(targetIdOfSessionKey(sessionId), 'Network.streamResourceContent', {
+          requestId: rawRequestId,
+        });
+      } catch {
+        return null;
+      }
       const raw = result as RawStreamResourceContent | undefined;
       if (typeof raw?.bufferedData !== 'string') {
         throw new Error('Network.streamResourceContent returned an unexpected shape');

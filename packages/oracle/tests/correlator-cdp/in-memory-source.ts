@@ -28,13 +28,14 @@ export class InMemoryCdpSource implements CdpEventSource {
   /** Every `streamResponseBody` call, in order — assert the in-flight routing. */
   readonly streamCalls: BodyFetchCall[] = [];
   /**
-   * Programmable body responder. Defaults to rejecting (the "host has no
-   * body" path the correlator turns into an empty body); tests override it
-   * to resolve a specific `{ body, base64Encoded }`.
+   * Programmable body responder. Defaults to rejecting (an ask that itself
+   * failed, which the correlator turns into an empty body); tests override
+   * it to resolve a specific `{ body, base64Encoded }`, or `null` for a
+   * body the browser refuses.
    */
-  bodyResponder: (call: BodyFetchCall) => Promise<CdpResponseBody> = () => Promise.reject(new Error('no body'));
+  bodyResponder: (call: BodyFetchCall) => Promise<CdpResponseBody | null> = () => Promise.reject(new Error('no body'));
   /** As {@link bodyResponder}, for the in-flight streamed-body seam. */
-  streamResponder: (call: BodyFetchCall) => Promise<CdpBufferedResponseBody> = () =>
+  streamResponder: (call: BodyFetchCall) => Promise<CdpBufferedResponseBody | null> = () =>
     Promise.reject(new Error('no body'));
 
   subscribe(listener: (event: CdpNetworkEvent) => void): () => void {
@@ -58,13 +59,13 @@ export class InMemoryCdpSource implements CdpEventSource {
     };
   }
 
-  fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody> {
+  fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody | null> {
     const call: BodyFetchCall = { tabId, sessionId, rawRequestId };
     this.bodyCalls.push(call);
     return this.bodyResponder(call);
   }
 
-  streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody> {
+  streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody | null> {
     const call: BodyFetchCall = { tabId, sessionId, rawRequestId };
     this.streamCalls.push(call);
     return this.streamResponder(call);

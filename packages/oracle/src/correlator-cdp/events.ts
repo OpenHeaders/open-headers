@@ -575,10 +575,16 @@ export interface CdpBufferedResponseBody {
  * in-flight one only via the second). Both take
  * `(tabId, sessionId, rawRequestId)` because a CDP `requestId` is unique
  * only within a session and the adapter routes the command on the matching
- * `chrome.debugger` session (root page target vs a flattened child). They
- * reject when the body is unavailable — the host evicted it, or the host
- * has no CDP transport at all (Firefox / Safari) — and the correlator
- * surfaces that as an empty body rather than a thrown error.
+ * `chrome.debugger` session (root page target vs a flattened child).
+ *
+ * Each has three outcomes, and they are told apart:
+ *   - the body;
+ *   - `null` — the browser was asked and refused: it does not hold what
+ *     was asked for. It lets go of a page's bodies when the tab loads
+ *     another page, and of a body it evicted for room; a request it calls
+ *     finished has no stream to read. Nothing failed;
+ *   - a rejection — the ask itself failed: the host has no CDP transport
+ *     (Firefox / Safari), or the answer was not the shape asked for.
  */
 export interface CdpEventSource {
   subscribe(listener: (event: CdpNetworkEvent) => void): () => void;
@@ -591,6 +597,6 @@ export interface CdpEventSource {
    * `Network.*` observation stream.
    */
   subscribeFetch(listener: (event: CdpFetchEvent) => void): () => void;
-  fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody>;
-  streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody>;
+  fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody | null>;
+  streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody | null>;
 }

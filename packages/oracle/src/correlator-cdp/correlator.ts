@@ -92,32 +92,42 @@ export class CdpCorrelator implements RequestCorrelator {
    * Response tab: a finished request's body lives behind `getResponseBody`;
    * an in-flight one — including a request canceled mid-stream, which never
    * gets a terminal event — only behind `streamResourceContent`, whose
-   * buffered bytes-so-far become the body. No cross-fallbacks: each state
-   * has exactly one command that can serve it.
+   * buffered bytes-so-far become the body. Each state has exactly one
+   * command that can serve it; a stream the browser refuses because the
+   * request finished meanwhile is that state changing, and is read as the
+   * finished request it now is.
    *
    * A tab not attached to this correlator (heuristic-owned, where the body
    * is already eager) is a no-op. A request this correlator is not
-   * watching — it was made before the attach, or has since been let go — is
-   * answered as `unwatched`; a body the host has dropped resolves to an
-   * empty body. Either way the panel leaves its indefinite "loading" state
-   * for the "unavailable" copy rather than spinning forever.
+   * watching — it was made before the attach, or has since been let go —
+   * is answered as `unwatched`, and so is a body the browser refuses: it
+   * let go of it when the tab loaded another page, or evicted it. Only an
+   * ask that itself failed resolves to an empty body. Either way the panel
+   * leaves its indefinite "loading" state rather than spinning forever.
    */
   async requestBody(tabId: number, requestId: string, hopIndex: number): Promise<void> {
     if (!this.attached.has(tabId)) return;
     const context = this.harBuilder.bodyContext(tabId, requestId);
     const body =
-      context === undefined ? unwatchedCdpHarBody(UNKNOWN_BODY_SOURCE) : await this.fetchBody(tabId, context);
+      context === undefined
+        ? unwatchedCdpHarBody(UNKNOWN_BODY_SOURCE)
+        : await this.fetchBody(tabId, requestId, context);
     this.emit({ kind: 'body-attached', tabId, requestId, hopIndex, body });
   }
 
-  private async fetchBody(tabId: number, context: CdpBodyFetchContext): Promise<InspectorHarBody> {
+  private async fetchBody(tabId: number, requestId: string, context: CdpBodyFetchContext): Promise<InspectorHarBody> {
     try {
       if (context.inFlight) {
-        const raw = await this.source.streamResponseBody(tabId, context.sessionId, context.rawRequestId);
-        return streamedCdpBodyToHarBody(context, raw.bufferedData, context.mimeType, context.charset);
+        const streamed = await this.source.streamResponseBody(tabId, context.sessionId, context.rawRequestId);
+        if (streamed !== null) {
+          return streamedCdpBodyToHarBody(context, streamed.bufferedData, context.mimeType, context.charset);
+        }
+        // Refused as a stream. Still in flight here, it is a request the
+        // browser no longer holds; finished meanwhile, it is read as finished.
+        if (this.harBuilder.bodyContext(tabId, requestId)?.inFlight !== false) return unwatchedCdpHarBody(context);
       }
       const raw = await this.source.fetchResponseBody(tabId, context.sessionId, context.rawRequestId);
-      return cdpBodyToHarBody(context, raw);
+      return raw === null ? unwatchedCdpHarBody(context) : cdpBodyToHarBody(context, raw);
     } catch {
       return emptyCdpHarBody(context);
     }

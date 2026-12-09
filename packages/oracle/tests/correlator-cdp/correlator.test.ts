@@ -145,9 +145,24 @@ describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
     correlator.dispose();
   });
 
-  it('emits an empty body when the seam rejects (host evicted the body)', async () => {
+  it('answers a body the browser refuses as unwatched — it let go of it, nothing failed', async () => {
     const { source, correlator, collected } = attachedFinished();
-    source.bodyResponder = () => Promise.reject(new Error('No resource with given identifier found'));
+    source.bodyResponder = () => Promise.resolve(null);
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(source.bodyCalls).toHaveLength(1);
+    const body = bodyAttached(collected);
+    expect(body?.kind).toBe('body-attached');
+    if (body?.kind === 'body-attached') {
+      expect(body.body.content).toBe('');
+      expect(body.body.omitted).toBe('unwatched');
+      expect(body.body.url).toBe('https://api.openheaders.io/x');
+    }
+    correlator.dispose();
+  });
+
+  it('emits an empty body, with no reason, when the ask itself fails', async () => {
+    const { source, correlator, collected } = attachedFinished();
+    source.bodyResponder = () => Promise.reject(new Error('Network.getResponseBody returned an unexpected shape'));
     await correlator.requestBody(TAB, STORE_ID, 0);
     const body = bodyAttached(collected);
     expect(body?.kind).toBe('body-attached');
@@ -243,13 +258,48 @@ describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
     correlator.dispose();
   });
 
-  it('emits an empty body when the streamed seam rejects', async () => {
+  it('emits an empty body, with no reason, when the streamed ask itself fails', async () => {
     const { source, correlator, collected } = attachedWith();
-    source.streamResponder = () => Promise.reject(new Error('Unable to stream'));
+    source.streamResponder = () =>
+      Promise.reject(new Error('Network.streamResourceContent returned an unexpected shape'));
     await correlator.requestBody(TAB, STORE_ID, 0);
     const body = bodyAttached(collected);
     expect(body?.kind).toBe('body-attached');
-    if (body?.kind === 'body-attached') expect(body.body.content).toBe('');
+    if (body?.kind === 'body-attached') {
+      expect(body.body.content).toBe('');
+      expect(body.body.omitted).toBeUndefined();
+    }
+    correlator.dispose();
+  });
+
+  it('answers a stream the browser refuses, the request still in flight, as unwatched', async () => {
+    const { source, correlator, collected } = attachedWith(responseEvent);
+    source.streamResponder = () => Promise.resolve(null);
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(source.streamCalls).toHaveLength(1);
+    expect(source.bodyCalls).toHaveLength(0);
+    const body = bodyAttached(collected);
+    expect(body?.kind).toBe('body-attached');
+    if (body?.kind === 'body-attached') expect(body.body.omitted).toBe('unwatched');
+    correlator.dispose();
+  });
+
+  it('reads a request that finished while its stream was asked for as the finished request it now is', async () => {
+    const { source, correlator, collected } = attachedWith(responseEvent);
+    source.streamResponder = () => {
+      source.emit(finishedEvent);
+      return Promise.resolve(null);
+    };
+    source.bodyResponder = () => Promise.resolve({ body: '{"name":"John Doe"}', base64Encoded: false });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(source.streamCalls).toHaveLength(1);
+    expect(source.bodyCalls).toEqual([{ tabId: TAB, sessionId: 'session-page', rawRequestId: 'r-1' }]);
+    const body = bodyAttached(collected);
+    expect(body?.kind).toBe('body-attached');
+    if (body?.kind === 'body-attached') {
+      expect(body.body.content).toBe('{"name":"John Doe"}');
+      expect(body.body.omitted).toBeUndefined();
+    }
     correlator.dispose();
   });
 });

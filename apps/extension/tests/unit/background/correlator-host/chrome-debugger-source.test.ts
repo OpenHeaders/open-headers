@@ -810,12 +810,12 @@ describe('ChromeDebuggerEventSource — fetchResponseBody (on-demand pull seam)'
     expect(getBodyCall()?.[0]).toEqual({ tabId: TAB, sessionId: CHILD_SESSION });
   });
 
-  it('rejects when the host has evicted the body', async () => {
+  it('resolves null when the browser refuses: it no longer holds the body', async () => {
     source = new ChromeDebuggerEventSource();
     await source.attach(TAB);
     chromeMock.debugger.sendCommand.mockRejectedValueOnce(new Error('No resource with given identifier found'));
 
-    await expect(source.fetchResponseBody(TAB, 'page', 'r-gone')).rejects.toThrow();
+    await expect(source.fetchResponseBody(TAB, 'page', 'r-gone')).resolves.toBeNull();
   });
 
   it('rejects on a malformed result so the empty-body slot is never poisoned', async () => {
@@ -867,12 +867,14 @@ describe('ChromeDebuggerEventSource — streamResponseBody (in-flight pull seam)
     expect(getStreamCall()?.[0]).toEqual({ tabId: TAB, sessionId: CHILD_SESSION });
   });
 
-  it('rejects when the request cannot be streamed (already finished)', async () => {
+  it('resolves null when the browser refuses the stream: the request has finished, or is gone', async () => {
     source = new ChromeDebuggerEventSource();
     await source.attach(TAB);
-    chromeMock.debugger.sendCommand.mockRejectedValueOnce(new Error('Unable to stream'));
+    chromeMock.debugger.sendCommand.mockRejectedValueOnce(
+      new Error('Request with the provided ID has already finished loading'),
+    );
 
-    await expect(source.streamResponseBody(TAB, 'page', 'r-done')).rejects.toThrow();
+    await expect(source.streamResponseBody(TAB, 'page', 'r-done')).resolves.toBeNull();
   });
 
   it('rejects on a malformed result so the empty-body slot is never poisoned', async () => {

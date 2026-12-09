@@ -281,17 +281,22 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
    * (Slice 8). Routes `Network.getResponseBody` on the matching session:
    * the root page target carries the synthetic {@link ROOT_SESSION_ID}, so
    * it maps to a bare `{tabId}` debuggee; a flattened child carries its
-   * real session id. Rejects on an absent transport (Firefox / Safari), a
-   * malformed result, or the host having dropped the body ("no resource
-   * with given identifier" once the renderer evicts it) — the correlator
-   * turns any rejection into an empty body, so the panel shows the
-   * "unavailable" copy rather than spinning.
+   * real session id. Resolves `null` when the browser refuses the command:
+   * it does not hold the body ("No resource with given identifier found"
+   * once the tab has loaded another page, or the body was evicted), or the
+   * debugger has left the tab. Rejects on an absent transport (Firefox /
+   * Safari) or a malformed result — an ask that itself failed.
    */
-  async fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody> {
+  async fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody | null> {
     const api = this.api();
     if (!api) throw new Error('CDP transport unavailable');
     const session = this.sessionFor(tabId, sessionId);
-    const result = await api.sendCommand(session, 'Network.getResponseBody', { requestId: rawRequestId });
+    let result: unknown;
+    try {
+      result = await api.sendCommand(session, 'Network.getResponseBody', { requestId: rawRequestId });
+    } catch {
+      return null;
+    }
     const raw = result as RawGetResponseBody | undefined;
     if (typeof raw?.body !== 'string' || typeof raw.base64Encoded !== 'boolean') {
       throw new Error('Network.getResponseBody returned an unexpected shape');
@@ -304,15 +309,24 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
    * {@link fetchResponseBody}. `Network.streamResourceContent` returns the
    * bytes received so far for a request with no terminal event (base64 of
    * raw bytes), the only command that serves one — including a request
-   * canceled mid-stream, which never gets a terminal. Rejects on an absent
-   * transport, an already-finished request, or a malformed result; the
-   * correlator turns any rejection into an empty body.
+   * canceled mid-stream, which never gets a terminal. Resolves `null` when
+   * the browser refuses the command: the request has finished, or it no
+   * longer holds it. Rejects on an absent transport or a malformed result.
    */
-  async streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody> {
+  async streamResponseBody(
+    tabId: number,
+    sessionId: string,
+    rawRequestId: string,
+  ): Promise<CdpBufferedResponseBody | null> {
     const api = this.api();
     if (!api) throw new Error('CDP transport unavailable');
     const session = this.sessionFor(tabId, sessionId);
-    const result = await api.sendCommand(session, 'Network.streamResourceContent', { requestId: rawRequestId });
+    let result: unknown;
+    try {
+      result = await api.sendCommand(session, 'Network.streamResourceContent', { requestId: rawRequestId });
+    } catch {
+      return null;
+    }
     const raw = result as RawStreamResourceContent | undefined;
     if (typeof raw?.bufferedData !== 'string') {
       throw new Error('Network.streamResourceContent returned an unexpected shape');

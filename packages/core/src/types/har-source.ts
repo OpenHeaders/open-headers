@@ -320,8 +320,10 @@ export interface InspectorHarBody {
    * Set when `content` is empty because the body is not there to give:
    * `too-large` — left out on the way to this consumer, the body alone
    * is over the frame limit of the wire that carried the row;
-   * `unwatched` — asked of a debugger that is not watching the request
-   * (it attached after the request was made, or has since let it go).
+   * `unwatched` — asked of a debugger that has no body to give for the
+   * request: it attached after the request was made, it has since let the
+   * request go, or the browser no longer holds the body (it lets go of a
+   * page's bodies when the tab loads another page).
    * Absent on a body delivered whole.
    */
   omitted?: 'too-large' | 'unwatched';

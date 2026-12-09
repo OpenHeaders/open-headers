@@ -69,6 +69,10 @@
  *      offers "Reload page" with its chord; the button under the pane now
  *      edits that rule. Once the page makes the request again the line
  *      leads to that newer one, which the rule answered.
+ *  17. A request made before a reload and opened only after it says its
+ *      content is no longer kept — nothing failed: the browser lets go of
+ *      a page's content when the tab loads again — and leads on as the
+ *      other notices do.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -842,4 +846,27 @@ test('a saved Override Response shows what the next request gets, and leads to t
   await line.getByRole('button', { name: 'Open the newer request' }).click();
   await expect(line).toHaveCount(0);
   await expect(cta('Edit override')).toBeVisible();
+});
+
+test('a request from before a reload, opened after it, says its content is no longer kept', async () => {
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage) throw new Error('the tab the window is on has no page');
+  const notice = windowPage.locator('.dt-response-notice:visible');
+
+  // Made with the debugger on the tab, and never opened before the page loads again.
+  await heldPage.evaluate(() => window.ohRequest('before-reload'));
+  await expect(rowsOf('before-reload')).toHaveCount(1);
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+
+  await openRow('before-reload');
+  await openSection('Response');
+  await expect(notice).toContainText('Response body not available');
+  await expect(notice).toContainText('The page has loaded again since, without making this request.');
+  await expect(notice).not.toContainText('Failed to load response data');
+
+  // The page makes it again: the notice leads to the one that has its content.
+  await heldPage.evaluate(() => window.ohRequest('before-reload'));
+  await expect(notice).toContainText('A newer request to this address is listed with its content.');
+  await expect(notice.getByRole('button', { name: 'Open the newer request' })).toBeVisible();
 });

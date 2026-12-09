@@ -19,8 +19,9 @@
  *     "unavailable" copy than a corrupt download.
  * An empty `content` is the universal "no body to show" signal the
  * classifier resolves to its unavailable copy; {@link emptyCdpHarBody}
- * mints one directly for the failure path (host evicted the body, unknown
- * request).
+ * mints one directly for an ask that failed, and {@link unwatchedCdpHarBody}
+ * for a body that is not there to give (a request the debugger is not
+ * watching, or one the browser has let go of).
  *
  * No state, no chrome; every function is total and table-testable.
  */
@@ -61,7 +62,10 @@ export function emptyCdpHarBody(source: CdpBodySourceRequest): InspectorHarBody 
   };
 }
 
-/** The answer for a request the debugger is not watching: no content, and why. */
+/**
+ * The answer for a body that is not there to give — the debugger is not
+ * watching the request, or the browser refused it: no content, and why.
+ */
 export function unwatchedCdpHarBody(source: CdpBodySourceRequest): InspectorHarBody {
   return { ...emptyCdpHarBody(source), omitted: 'unwatched' };
 }
