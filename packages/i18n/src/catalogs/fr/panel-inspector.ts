@@ -163,6 +163,11 @@ export const panelInspector = {
     "La page qui a fait cette requête n'est plus là ; elle ne peut donc pas être renvoyée.",
   'panel.inspector.sendAgain.pageRefused': "La page n'a pas pu envoyer cette requête.",
   'panel.inspector.sendAgain.notSent': "Cette requête n'a pas pu être renvoyée.",
+  'panel.inspector.sendAgain.bodyNotKept':
+    "Le corps de cette requête n'a pas été conservé, elle ne peut donc pas être renvoyée.",
+  'panel.inspector.sendAgain.ask.title': 'Renvoyer cette requête ?',
+  'panel.inspector.sendAgain.ask.body':
+    "La page refait cette requête {method}. Ce qu'elle a fait la première fois se produit une seconde fois.",
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Aperçu indisponible pour ce type de contenu.',

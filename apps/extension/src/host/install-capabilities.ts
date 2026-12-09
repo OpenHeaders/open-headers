@@ -61,10 +61,10 @@ if (getBrowserAPI().debugger !== undefined) {
 // document; elsewhere the capability stays absent and no "Send again" is
 // drawn. The tab is the one this page inspects.
 if (getBrowserAPI().debugger !== undefined) {
-  registerCapability('sendRequestAgain', async (requestId) => {
+  registerCapability('sendRequestAgain', async (requestId, confirmed) => {
     const tabId = inspectedTabId();
     if (tabId === null) return { ok: false, reason: 'unavailable' };
-    return hostBridge.call('sendRequestAgain', { tabId, requestId });
+    return hostBridge.call('sendRequestAgain', { tabId, requestId, confirmed });
   });
 }
 

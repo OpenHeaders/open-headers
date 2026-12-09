@@ -172,6 +172,7 @@ describe("a request row's menu, by whether the person may make a rule", () => {
         allRows={[row]}
         pages={[]}
         onClose={() => {}}
+        onAskSendAgain={() => {}}
         onCopyAsHar={() => {}}
         onSaveAsHar={() => {}}
         onSaveAllAsHar={() => {}}

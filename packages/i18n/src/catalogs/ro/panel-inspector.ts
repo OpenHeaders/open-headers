@@ -182,6 +182,11 @@ export const panelInspector = {
     'Pagina care a făcut această cerere nu mai există, așa că nu poate fi trimisă din nou.',
   'panel.inspector.sendAgain.pageRefused': 'Pagina nu a putut trimite această cerere.',
   'panel.inspector.sendAgain.notSent': 'Această cerere nu a putut fi trimisă din nou.',
+  'panel.inspector.sendAgain.bodyNotKept':
+    'Corpul acestei cereri nu a fost păstrat, așa că nu poate fi trimisă din nou.',
+  'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',
+  'panel.inspector.sendAgain.ask.body':
+    'Pagina face din nou această cerere {method}. Ce a făcut prima dată se întâmplă a doua oară.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Previzualizarea nu este disponibilă pentru acest tip de conținut.',

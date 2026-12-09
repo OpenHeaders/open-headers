@@ -4,7 +4,8 @@
  * Mirrors the native network row menu pattern:
  *
  *   - Send again — on a host that can have the page make the request
- *     again; greyed for a request that cannot be sent again
+ *     again; greyed for a request that cannot be sent again. One that may
+ *     change something asks first, in the menu's place
  *   - Open in new tab
  *   - Copy > ... (per-row and bulk variants)
  *   - Block request URL (creates a block-rule draft) — a road to a new
@@ -18,15 +19,15 @@
  */
 
 import type { Page } from '@openheaders/core/page-stream';
-import { App } from 'antd';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { handOffApiRequestSeed } from '../../data/api-request-handoff';
 import { currentResponseBody, type InspectorRowWithFires } from '../../data/inspector-row-projection';
 import { formatCurl, formatFetch, formatRequestHeaders, formatResponseHeaders } from '../../data/request-formatters';
 import { handOffRuleDraft } from '../../data/rule-create/rule-draft-bridge';
-import { cannotSendAgainMessage, hostSendsAgain, sendRequestAgain, useSendAgainOffer } from '../../data/send-again';
+import { hostSendsAgain, useSendAgainOffer } from '../../data/send-again';
 import { usePanelOffers } from '../../offers/PanelOffersContext';
+import { type RowSendAgainAskState, useRowSendAgain } from './row-send-again';
 
 export interface RequestContextMenuState {
   x: number;
@@ -41,6 +42,8 @@ interface RequestContextMenuProps {
   /** The tab's navigations: whether the row's page is the one shown. */
   pages: readonly Page[];
   onClose: () => void;
+  /** "Send again" was pressed for a request that asks first: the question opens where the menu stood. */
+  onAskSendAgain: (ask: RowSendAgainAskState) => void;
   onCopyAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAllAsHar: (sanitize?: boolean) => void;
@@ -126,15 +129,16 @@ export function RequestContextMenu({
   allRows,
   pages,
   onClose,
+  onAskSendAgain,
   onCopyAsHar,
   onSaveAsHar,
   onSaveAllAsHar,
   onCopyAllAsHar,
 }: RequestContextMenuProps) {
   const t = useT();
-  const { message } = App.useApp();
   const { createRule: mayCreate } = usePanelOffers();
   const sendAgain = useSendAgainOffer(row, pages);
+  const rowSendAgain = useRowSendAgain();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -175,12 +179,13 @@ export function RequestContextMenu({
     }
   };
 
-  // The menu closes at the press; a send that the host refuses says so in a message.
   const sendAgainFromMenu = () => {
     if (!sendAgain) return;
-    void sendRequestAgain(sendAgain.requestId).then((answer) => {
-      if (!answer.ok) message.error(cannotSendAgainMessage(t, answer.reason));
-    });
+    if (sendAgain.ask) {
+      onAskSendAgain({ x: state.x, y: state.y, requestId: sendAgain.requestId, question: sendAgain.ask });
+    } else {
+      rowSendAgain(sendAgain.requestId, false);
+    }
   };
 
   const responseBody = currentResponseBody(lc)?.content ?? '';

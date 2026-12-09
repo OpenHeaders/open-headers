@@ -22,8 +22,10 @@ export type SendAgainRefusal =
   /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
   | 'not-page-code'
   | 'in-flight'
-  /** The record lacks what a faithful copy needs: the request itself, or its body. */
-  | 'not-kept';
+  /** The record does not hold the request itself. */
+  | 'not-kept'
+  /** The record does not hold, whole, the body the page produced. */
+  | 'body-not-kept';
 
 export interface SendAgainRequest {
   readonly url: string;
@@ -164,7 +166,7 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   const method = request.method.toUpperCase();
   const safeMethod = method === 'GET' || method === 'HEAD';
   const body = safeMethod ? null : pageBody(lifecycle, request, first._ohHeaderCapture?.request === 'effective');
-  if (body === undefined) return { kind: 'refuse', reason: 'not-kept' };
+  if (body === undefined) return { kind: 'refuse', reason: 'body-not-kept' };
 
   const headers: (readonly [string, string])[] = [];
   for (const header of request.headers) {

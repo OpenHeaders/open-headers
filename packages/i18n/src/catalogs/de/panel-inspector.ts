@@ -177,6 +177,11 @@ export const panelInspector = {
     'Die Seite, die diese Anfrage gestellt hat, ist nicht mehr da; sie lässt sich daher nicht erneut senden.',
   'panel.inspector.sendAgain.pageRefused': 'Die Seite konnte diese Anfrage nicht senden.',
   'panel.inspector.sendAgain.notSent': 'Diese Anfrage konnte nicht erneut gesendet werden.',
+  'panel.inspector.sendAgain.bodyNotKept':
+    'Der Body dieser Anfrage wurde nicht aufbewahrt, daher kann sie nicht erneut gesendet werden.',
+  'panel.inspector.sendAgain.ask.title': 'Diese Anfrage erneut senden?',
+  'panel.inspector.sendAgain.ask.body':
+    'Die Seite stellt diese {method}-Anfrage erneut. Was sie beim ersten Mal bewirkt hat, geschieht ein zweites Mal.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Für diesen Inhaltstyp gibt es keine Vorschau.',

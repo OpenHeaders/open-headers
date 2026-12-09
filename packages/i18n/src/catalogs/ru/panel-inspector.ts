@@ -176,6 +176,10 @@ export const panelInspector = {
     'Страницы, которая сделала этот запрос, больше нет, поэтому отправить его снова нельзя.',
   'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',
   'panel.inspector.sendAgain.notSent': 'Не удалось отправить этот запрос снова.',
+  'panel.inspector.sendAgain.bodyNotKept': 'Тело этого запроса не сохранено, поэтому его нельзя отправить снова.',
+  'panel.inspector.sendAgain.ask.title': 'Отправить этот запрос снова?',
+  'panel.inspector.sendAgain.ask.body':
+    'Страница снова выполнит этот запрос {method}. То, что он сделал в первый раз, произойдёт ещё раз.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Предпросмотр для этого типа содержимого недоступен.',

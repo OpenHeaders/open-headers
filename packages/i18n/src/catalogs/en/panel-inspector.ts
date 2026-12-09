@@ -170,6 +170,10 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageGone': 'The page that made this request is gone, so it cannot be sent again.',
   'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',
   'panel.inspector.sendAgain.notSent': 'This request could not be sent again.',
+  'panel.inspector.sendAgain.bodyNotKept': 'The body of this request was not kept, so it cannot be sent again.',
+  'panel.inspector.sendAgain.ask.title': 'Send this request again?',
+  'panel.inspector.sendAgain.ask.body':
+    'The page makes this {method} request again. What it did the first time happens a second time.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Preview not available for this content type.',

@@ -256,7 +256,7 @@
   font-size: 11px;
 }
 
-/* ── The panel's question before a destructive act ─────────────
+/* ── The panel's question before an act that cannot be taken back ──
  * A small popover hung from the control that asked (a cookie's bin, a
  * Storage section's Clear), in the panel's own text size rather than
  * the library's. */
@@ -293,4 +293,13 @@
   height: 20px;
   padding: 0 7px;
   font-size: 11px;
+}
+/* Where a question stands for a control that is gone by the time it is
+ * asked — a menu that closed at the press: a point the popover hangs from.
+ * One pixel, not none: a popover is placed only against something with a size. */
+.dt-point-anchor {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
 }

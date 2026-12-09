@@ -215,7 +215,7 @@ describe('judgeSendAgain', () => {
       headers: [{ name: 'Content-Length', value: '4096' }],
       postData: { mimeType: 'application/octet-stream', text: 'PK??' },
     });
-    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
+    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
   });
 
   it('takes a recorded text where no length was captured', () => {
@@ -249,7 +249,7 @@ describe('judgeSendAgain', () => {
         original: { body: { content: 'AAEC', encoding: 'base64' } },
       },
     };
-    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
+    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
   });
 
   it('refuses an upload', () => {
@@ -257,7 +257,7 @@ describe('judgeSendAgain', () => {
       headers: [{ name: 'Content-Type', value: 'multipart/form-data; boundary=----x' }],
       postData: { mimeType: 'multipart/form-data', text: '------x--' },
     });
-    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
+    expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
   });
 
   describe('a request that is not a GET, with no body recorded', () => {
@@ -271,16 +271,19 @@ describe('judgeSendAgain', () => {
     it('is refused where the wire declared a body', () => {
       expect(judgeSendAgain(post({ headers: [{ name: 'Content-Length', value: '120' }] }), NO_RULE)).toEqual({
         kind: 'refuse',
-        reason: 'not-kept',
+        reason: 'body-not-kept',
       });
       expect(judgeSendAgain(post({ headers: [{ name: 'Transfer-Encoding', value: 'chunked' }] }), NO_RULE)).toEqual({
         kind: 'refuse',
-        reason: 'not-kept',
+        reason: 'body-not-kept',
       });
     });
 
     it('is refused where the headers are not the wire’s own: they cannot say there was none', () => {
-      expect(judgeSendAgain(post({ headers: [] }, 'raw'), NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
+      expect(judgeSendAgain(post({ headers: [] }, 'raw'), NO_RULE)).toEqual({
+        kind: 'refuse',
+        reason: 'body-not-kept',
+      });
     });
   });
 

@@ -38,6 +38,7 @@ import { AnnotationRailHeader, FireRailHeader } from './traffic/RailHeaders';
 import { derivePreflightPairs } from './traffic/preflight-pairs';
 import { buildCellMessages, type CellContext } from './traffic/render-cell';
 import { RequestContextMenu, type RequestContextMenuState } from './traffic/RequestContextMenu';
+import { RowSendAgainAsk, type RowSendAgainAskState } from './traffic/row-send-again';
 import { NetworkColumnInfo } from './traffic/NetworkColumnInfo';
 import { sortIndicator } from './traffic/sort';
 import { TrafficRow } from './traffic/TrafficRow';
@@ -169,6 +170,7 @@ export function TrafficList({
   );
 
   const [rowMenu, setRowMenu] = useState<RequestContextMenuState | null>(null);
+  const [sendAgainAsk, setSendAgainAsk] = useState<RowSendAgainAskState | null>(null);
   const [colMenu, setColMenu] = useState<ColumnHeaderContextMenuState | null>(null);
 
   // Measured Waterfall column geometry — width drives the in/out/hidden
@@ -701,12 +703,15 @@ export function TrafficList({
           allRows={rows}
           pages={pages}
           onClose={() => setRowMenu(null)}
+          onAskSendAgain={setSendAgainAsk}
           onCopyAsHar={onCopyAsHar}
           onSaveAsHar={onSaveAsHar}
           onSaveAllAsHar={onSaveAllAsHar}
           onCopyAllAsHar={onCopyAllAsHar}
         />
       )}
+
+      {sendAgainAsk && <RowSendAgainAsk state={sendAgainAsk} onClose={() => setSendAgainAsk(null)} />}
 
       {colMenu && (
         <ColumnHeaderContextMenu

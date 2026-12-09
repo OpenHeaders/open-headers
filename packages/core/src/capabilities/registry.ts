@@ -797,9 +797,11 @@ export interface Capabilities {
    * the page that made it, named by its row. Present only on a page of a
    * host that can run it in the document that made it (the Chromium-family
    * extension surfaces); absent elsewhere, where shared UI offers no
-   * "Send again". `ok: false` carries why nothing was sent.
+   * "Send again". `confirmed` is the person's yes, asked for one request:
+   * anything but a GET or a HEAD is sent only with it. `ok: false` carries
+   * why nothing was sent.
    */
-  sendRequestAgain?: (requestId: string) => Promise<SendAgainAnswer>;
+  sendRequestAgain?: (requestId: string, confirmed: boolean) => Promise<SendAgainAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

@@ -85,6 +85,11 @@
  *      page make that one request again without loading: the rule answers
  *      it, and the line leads to the newer request. The row's menu sends it
  *      again too.
+ *  21. A request that may change something asks first: "Send again" in a
+ *      POST's row menu closes the menu and opens the panel's small question
+ *      in its place. Cancel sends nothing; the yes has the page make it
+ *      once — with the debugger on the tab, and with it off. An upload's
+ *      body is not kept, and its item is greyed.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -936,7 +941,7 @@ test('a listed request is made again by its page, on an ask that names the row a
     const requestId = await rowsOf(marker).first().getAttribute('data-row-id');
     for (let attempt = 0; ; attempt++) {
       const answer = await workbench.rpc<Answer>('sendRequestAgain', { tabId, requestId, confirmed });
-      const notReady = answer.reason === 'in-flight' || answer.reason === 'not-kept';
+      const notReady = ['in-flight', 'not-kept', 'body-not-kept'].includes(answer.reason ?? '');
       if (!notReady || attempt >= 25) return answer;
       await windowPage.waitForTimeout(200);
     }
@@ -1025,4 +1030,75 @@ test('"Send again" on the line over a comparison has the page make the request a
   await line.getByRole('button', { name: 'Open the newer request' }).click();
   await expect(line).toHaveCount(0);
   await expect(windowPage.locator('.dt-body-override-cta:visible').filter({ hasText: 'Edit override' })).toBeVisible();
+});
+
+test('"Send again" asks first for a request that may change something, where its row’s menu stood', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const sendAgain = menu.locator('> button').first();
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const post = (marker: string) =>
+    heldPage.evaluate(
+      // The answer is read, as a page does: one never read stays in flight for the browser, and is not offered.
+      (name) =>
+        fetch(`/api/user?oh-case=${name}`, { method: 'POST', body: '{"name":"John Doe"}' }).then((answer) =>
+          answer.text(),
+        ),
+      marker,
+    );
+  const openMenu = async (marker: string) => {
+    await rowsOf(marker).first().locator('.dt-col-name-text').click({ button: 'right' });
+    await expect(sendAgain).toHaveText('Send again');
+  };
+
+  const ask = async (marker: string) => {
+    await openMenu(marker);
+    await sendAgain.click();
+    await expect(menu).toHaveCount(0);
+    await expect(question).toContainText('Send this request again?');
+    await expect(question).toContainText('The page makes this POST request again.');
+  };
+  // Cancel sends nothing; the yes has the page make the request once.
+  const askedTwice = async (marker: string) => {
+    await post(marker);
+    await expect(rowsOf(marker)).toHaveCount(1);
+    await ask(marker);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toHaveCount(0);
+    await windowPage.waitForTimeout(500);
+    await expect(rowsOf(marker)).toHaveCount(1);
+
+    await ask(marker);
+    await question.getByRole('button', { name: 'Send again' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(rowsOf(marker)).toHaveCount(2);
+    await windowPage.waitForTimeout(500);
+    await expect(rowsOf(marker)).toHaveCount(2);
+  };
+
+  // With the debugger on the tab, as the leg before left it, a POST's body is kept: its menu item asks.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await askedTwice('ask-post');
+
+  // An upload's body is not kept: nothing to ask about.
+  await heldPage.evaluate(() => {
+    const form = new FormData();
+    form.append('file', new Blob(['hello'], { type: 'text/plain' }), 'note.txt');
+    return fetch('/api/user?oh-case=ask-upload', { method: 'POST', body: form }).then((answer) => answer.text());
+  });
+  await expect(rowsOf('ask-upload')).toHaveCount(1);
+  // The row has ended by now: a request still in flight is greyed too.
+  await windowPage.waitForTimeout(500);
+  await openMenu('ask-upload');
+  await expect(sendAgain).toBeDisabled();
+  await windowPage.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // With the debugger off, a POST's text is kept too, and it asks the same.
+  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
+  await expect.poll(debuggedTabs).toEqual([]);
+  await askedTwice('ask-plain');
 });

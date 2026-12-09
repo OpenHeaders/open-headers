@@ -161,6 +161,9 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageGone': '发出此请求的页面已不存在，因此无法再次发送。',
   'panel.inspector.sendAgain.pageRefused': '页面未能发送此请求。',
   'panel.inspector.sendAgain.notSent': '未能再次发送此请求。',
+  'panel.inspector.sendAgain.bodyNotKept': '此请求的请求体未保留，因此无法再次发送。',
+  'panel.inspector.sendAgain.ask.title': '再次发送此请求？',
+  'panel.inspector.sendAgain.ask.body': '页面会再次发出这个 {method} 请求。它第一次所做的事会再发生一次。',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': '此内容类型没有可用的预览。',

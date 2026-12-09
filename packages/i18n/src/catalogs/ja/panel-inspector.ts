@@ -183,6 +183,10 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageGone': 'このリクエストを行ったページはもうないため、再送信できません。',
   'panel.inspector.sendAgain.pageRefused': 'ページはこのリクエストを送信できませんでした。',
   'panel.inspector.sendAgain.notSent': 'このリクエストを再送信できませんでした。',
+  'panel.inspector.sendAgain.bodyNotKept': 'このリクエストのボディは保持されていないため、再送信できません。',
+  'panel.inspector.sendAgain.ask.title': 'このリクエストを再送信しますか？',
+  'panel.inspector.sendAgain.ask.body':
+    'ページがこの {method} リクエストをもう一度行います。最初に起きたことが、もう一度起こります。',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'このコンテンツタイプのプレビューはありません。',

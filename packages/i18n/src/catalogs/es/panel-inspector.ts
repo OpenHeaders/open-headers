@@ -167,6 +167,11 @@ export const panelInspector = {
     'La página que hizo esta solicitud ya no está, por lo que no se puede enviar de nuevo.',
   'panel.inspector.sendAgain.pageRefused': 'La página no pudo enviar esta solicitud.',
   'panel.inspector.sendAgain.notSent': 'Esta solicitud no se pudo enviar de nuevo.',
+  'panel.inspector.sendAgain.bodyNotKept':
+    'El cuerpo de esta solicitud no se conservó, así que no se puede enviar de nuevo.',
+  'panel.inspector.sendAgain.ask.title': '¿Enviar esta solicitud de nuevo?',
+  'panel.inspector.sendAgain.ask.body':
+    'La página vuelve a hacer esta solicitud {method}. Lo que hizo la primera vez ocurre una segunda vez.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': 'Vista previa no disponible para este tipo de contenido.',

@@ -4,8 +4,9 @@
  * the whole page.
  *
  *   - A request that can be sent again: "Send again" is the filled button
- *     and the reload stands plain beside it. A press that sent nothing puts
- *     the button back with the reason beside it.
+ *     and the reload stands plain beside it. One that may change something
+ *     asks first, from the button. A press that sent nothing puts the
+ *     button back with the reason beside it.
  *   - One that cannot — as the panel reads it, or as the host answered a
  *     press: a sentence says why in the button's place, and the reload is
  *     the way.
@@ -16,6 +17,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { PageReloadOffer } from '../../data/page-reload-offer';
 import { cannotSendAgainMessage, type SendAgainOffer, useSendAgainPress } from '../../data/send-again';
 import { ReloadPageOffer } from '../ReloadPageOffer';
+import { SendAgainAsk } from '../SendAgainAsk';
 
 interface RequestAgainActionsProps {
   sendAgain?: SendAgainOffer | null;
@@ -33,19 +35,27 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
   const { sending, refusal, settled, send } = useSendAgainPress(offer.requestId);
   const reason = offer.cannot ?? refusal;
   const canSend = offer.cannot === undefined && !settled;
+  const button = (
+    <button
+      type="button"
+      className="dt-btn dt-btn-primary"
+      data-testid="send-again"
+      disabled={sending}
+      onClick={offer.ask ? undefined : () => send(false)}
+    >
+      {t('panel.inspector.sendAgain.action')}
+    </button>
+  );
   return (
     <div className="dt-again-actions">
-      {canSend && (
-        <button
-          type="button"
-          className="dt-btn dt-btn-primary"
-          data-testid="send-again"
-          disabled={sending}
-          onClick={send}
-        >
-          {t('panel.inspector.sendAgain.action')}
-        </button>
-      )}
+      {canSend &&
+        (offer.ask ? (
+          <SendAgainAsk question={offer.ask} onConfirm={() => send(true)}>
+            {button}
+          </SendAgainAsk>
+        ) : (
+          button
+        ))}
       {reason != null && (
         <span className="dt-again-cannot dt-col-muted" data-testid="send-again-cannot">
           {cannotSendAgainMessage(t, reason)}

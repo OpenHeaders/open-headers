@@ -176,6 +176,10 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageGone': '이 요청을 보낸 페이지가 더 이상 없어 다시 보낼 수 없습니다.',
   'panel.inspector.sendAgain.pageRefused': '페이지가 이 요청을 보내지 못했습니다.',
   'panel.inspector.sendAgain.notSent': '이 요청을 다시 보내지 못했습니다.',
+  'panel.inspector.sendAgain.bodyNotKept': '이 요청의 본문이 보관되지 않아 다시 보낼 수 없습니다.',
+  'panel.inspector.sendAgain.ask.title': '이 요청을 다시 보내시겠습니까?',
+  'panel.inspector.sendAgain.ask.body':
+    '페이지가 이 {method} 요청을 다시 보냅니다. 처음에 일어난 일이 한 번 더 일어납니다.',
 
   // Preview tab's own chrome.
   'panel.inspector.preview.notAvailableForType': '이 콘텐츠 유형은 미리보기를 사용할 수 없습니다.',

@@ -10,8 +10,12 @@
  * developer tools nor the debugger is on the tab — so a request they cannot
  * place is still offered where it names its document, and the host, which
  * reads the tab live, settles whose it is at the press. One that names no
- * document — a worker's — is not offered, nor is a request that may change
- * something.
+ * document — a worker's — is not offered.
+ *
+ * A request that may change something — anything but a GET or a HEAD — is
+ * offered with a question: it is sent only with the person's yes, asked for
+ * that one request. Where the record does not hold its body whole, it says
+ * so and is not offered.
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
@@ -30,10 +34,17 @@ import { latestPageBinding, type SupersessionAnchor, supersessionAnchorFromPages
 
 export type SendAgainRefusalReason = Extract<SendAgainAnswer, { ok: false }>['reason'];
 
+/** What is asked before a request that may change something is sent again. */
+export interface SendAgainQuestion {
+  readonly method: string;
+}
+
 export interface SendAgainOffer {
   readonly requestId: string;
   /** Why the request cannot be sent again, said in the button's place; absent where it can. */
   readonly cannot?: SendAgainRefusalReason;
+  /** The request may change something: it is sent only after this is asked and answered with a yes. */
+  readonly ask?: SendAgainQuestion;
 }
 
 /** The request names the document that made it: the host can hold it against the one the tab shows. */
@@ -47,15 +58,21 @@ const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-
 /** The offer for a row; `null` where "Send again" is not this row's way. */
 export function readSendAgain(row: InspectorRowWithFires, anchor: SupersessionAnchor): SendAgainOffer | null {
   const lifecycle = row.lifecycle;
+  const requestId = lifecycle.requestId;
   const verdict = judgeSendAgain(lifecycle, requestHeadersWrittenBy(row.fires.map((fire) => fire.ruleSnapshot)));
-  if (verdict.kind !== 'send' || !verdict.safeMethod) return null;
+  if (verdict.kind === 'refuse') {
+    return verdict.reason === 'body-not-kept' ? { requestId, cannot: 'body-not-kept' } : null;
+  }
+  const offer: SendAgainOffer = verdict.safeMethod
+    ? { requestId }
+    : { requestId, ask: { method: verdict.request.method } };
   switch (latestPageBinding(lifecycle, anchor)) {
     case 'current':
-      return { requestId: lifecycle.requestId };
+      return offer;
     case 'superseded':
-      return { requestId: lifecycle.requestId, cannot: 'page-gone' };
+      return { requestId, cannot: 'page-gone' };
     case 'unbound':
-      return namesItsDocument(lifecycle) ? { requestId: lifecycle.requestId } : null;
+      return namesItsDocument(lifecycle) ? offer : null;
   }
 }
 
@@ -72,14 +89,16 @@ export function useSendAgainOffer(row: InspectorRowWithFires, pages: readonly Pa
   );
 }
 
-export function sendRequestAgain(requestId: string): Promise<SendAgainAnswer> {
+/** `confirmed` is the person's yes to the request's own question; a request that asks none is sent without it. */
+export function sendRequestAgain(requestId: string, confirmed: boolean): Promise<SendAgainAnswer> {
   const send = getCapability('sendRequestAgain');
   if (!send) return Promise.resolve({ ok: false, reason: 'unavailable' });
-  return send(requestId).catch((): SendAgainAnswer => ({ ok: false, reason: 'unavailable' }));
+  return send(requestId, confirmed).catch((): SendAgainAnswer => ({ ok: false, reason: 'unavailable' }));
 }
 
 const CANNOT_MESSAGE: Partial<Record<SendAgainRefusalReason, MessageKey>> = {
   'page-gone': 'panel.inspector.sendAgain.pageGone',
+  'body-not-kept': 'panel.inspector.sendAgain.bodyNotKept',
   'page-refused': 'panel.inspector.sendAgain.pageRefused',
 };
 
@@ -94,20 +113,23 @@ export interface SendAgainPress {
   readonly refusal: SendAgainRefusalReason | null;
   /** That refusal stands for the request: no later press can send it. */
   readonly settled: boolean;
-  readonly send: () => void;
+  readonly send: (confirmed: boolean) => void;
 }
 
 /** One request's "Send again" press: it waits while its request is in flight. */
 export function useSendAgainPress(requestId: string): SendAgainPress {
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<SendAgainRefusalReason | null>(null);
-  const send = useCallback(() => {
-    setSending(true);
-    setRefusal(null);
-    void sendRequestAgain(requestId).then((answer) => {
-      setSending(false);
-      setRefusal(answer.ok ? null : answer.reason);
-    });
-  }, [requestId]);
+  const send = useCallback(
+    (confirmed: boolean) => {
+      setSending(true);
+      setRefusal(null);
+      void sendRequestAgain(requestId, confirmed).then((answer) => {
+        setSending(false);
+        setRefusal(answer.ok ? null : answer.reason);
+      });
+    },
+    [requestId],
+  );
   return { sending, refusal, settled: refusal !== null && SETTLED.has(refusal), send };
 }
