@@ -47,6 +47,8 @@
  *  11. A line typed in the Console and not run stays with its tab: the tab
  *      the window moves to has a line of its own, the tab it comes back to
  *      shows the line it left, and Enter runs it in that tab.
+ *  12. "Reload page", offered by the empty list, loads the window's tab
+ *      again: the tab's page is a new document and the list fills.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -595,4 +597,23 @@ test('a line typed in the Console stays with its tab, and runs there alone', asy
   await bringBack(away);
   await expectMovedInPlace(away);
   await expect(prompt).toHaveValue('location.pathname');
+});
+
+test('Reload page, on the empty list, loads the window’s tab again', async () => {
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage) throw new Error('the tab the window is on has no page');
+  expect(await workbench.tabIdForUrl(`${origin}/typed`)).toBe(held?.tabId);
+  const loaded = await heldPage.evaluate(() => performance.timeOrigin);
+
+  const reload = windowPage.getByRole('button', { name: 'Reload page' });
+  await windowPage.getByTitle('Clear network log', { exact: true }).click();
+  await expect(windowPage.locator('.dt-row')).toHaveCount(0);
+  await reload.click();
+
+  await expect(async () => {
+    expect(await heldPage.evaluate(() => performance.timeOrigin)).not.toBe(loaded);
+  }).toPass({ timeout: 10_000 });
+  await expect(windowPage.locator('.dt-row').first()).toBeVisible({ timeout: 10_000 });
+  await expect(reload).toHaveCount(0);
 });

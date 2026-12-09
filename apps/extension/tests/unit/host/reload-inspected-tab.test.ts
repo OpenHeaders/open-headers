@@ -47,7 +47,13 @@ describe('reloadInspectedTab', () => {
     expect(inspectedReload).not.toHaveBeenCalled();
   });
 
-  it('does nothing outside a DevTools context', () => {
+  it('asks the background to reload the named tab from a panel page in a window of its own (no DevTools there)', () => {
+    setPanelSearch(`?${INSPECTED_TAB_PARAM}=612`);
+    reloadInspectedTab();
+    expect(call).toHaveBeenCalledExactlyOnceWith('reloadTab', { tabId: 612 });
+  });
+
+  it('does nothing outside DevTools on a page that names no tab', () => {
     reloadInspectedTab();
     expect(call).not.toHaveBeenCalled();
   });
