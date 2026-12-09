@@ -1,8 +1,8 @@
 /**
- * SpecVisualStrip — the page's sections in the row under a spec tab's
- * header, where the text's face holds its buttons: a name and how many
- * parts the section holds. A press moves the focus to the section, as
- * its sidebar row does; the section the focus is in is marked.
+ * SpecVisualStrip — the sections of a spec's page as tabs over them: a
+ * name and how many parts the section holds. A press asks for the
+ * section, as its sidebar row does, and the page brings it to its top;
+ * the section the page's view starts in is marked.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -13,21 +13,18 @@ import type { SpecPageSection } from '../spec-page';
 
 interface SpecVisualStripProps {
   sections: readonly SpecPageSection[];
-  /** The outline key of the section the focus is in. */
-  focused: string | null;
+  /** The outline key of the section the page's view starts in. */
+  inView: string | null;
   onReveal: (outlineKey: string) => void;
 }
 
-const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, focused, onReveal }) => {
+const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, inView, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
   return (
-    <div
-      style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, marginInlineStart: 'auto' }}
-      data-testid="spec-visual-strip"
-    >
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }} data-testid="spec-visual-strip">
       {sections.map((section) => {
-        const marked = section.outlineKey === focused;
+        const marked = section.outlineKey === inView;
         return (
           <Button
             key={section.outlineKey}

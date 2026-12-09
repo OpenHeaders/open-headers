@@ -40,6 +40,9 @@
  * as a page (`visual/`). The editor stays mounted under Visual, so the
  * caret, the undo history and the rows' commands are the text's own in
  * either face; the page follows the caret and holds no copy of the text.
+ * The row under the header is the text's and stands over Code alone;
+ * the page holds its sections' tabs itself, and is told each part a
+ * reveal asked for, so a section asked for again is brought to its top.
  * What the page changes it asks as the rows do: an Add is the rows' own
  * insert, and the part it wrote is said to the page once its text has
  * been read, so the page can mark its row and take its name
@@ -131,8 +134,7 @@ import UpdateCollectionModal from './UpdateCollectionModal';
 import { useHistoryCarets } from './use-history-carets';
 import { useSpecSourceHash } from './use-spec-drift';
 import { useTextWrap } from './use-text-wrap';
-import SpecVisualPage, { type SpecVisualAdded } from './visual/SpecVisualPage';
-import SpecVisualStrip from './visual/SpecVisualStrip';
+import SpecVisualPage, { type SpecVisualAdded, type SpecVisualRevealed } from './visual/SpecVisualPage';
 import { useSpecVisual } from './visual/use-spec-visual';
 import { buildWsCollectionPlan } from './ws-collection-plan';
 
@@ -651,6 +653,13 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   // against the outline of THIS text, so a tab that has just opened
   // lands on the part once its text is in. A key the text no longer
   // holds reveals nothing; the tab is open, which is what was asked.
+  // Under the tab's Visual face the part a reveal asked for is said to
+  // the page, a new one with every ask: the caret may already stand in
+  // it and say nothing anew.
+  const face = useSpecFace(specUid, specFormat);
+  const faceRef = useRef(face);
+  faceRef.current = face;
+  const [revealed, setRevealed] = useState<SpecVisualRevealed | null>(null);
   const analysisRan = readProblems !== null;
   useEffect(() => {
     if (!editorMounted || !analysisRan) return;
@@ -690,7 +699,9 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         return;
       }
       const span = findSpecOutlineSpan(outlineRef.current, command.outlineKey);
-      if (span !== null) handleNavigate(span.offset, span.end);
+      if (span === null) return;
+      handleNavigate(span.offset, span.end);
+      if (faceRef.current === 'visual') setRevealed({ outlineKey: command.outlineKey });
     };
     run();
     return subscribeSpecEditorCommands(specUid, run);
@@ -752,12 +763,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   }, [specUid, editorMounted, outline]);
   useEffect(() => () => retractSpecLiveCaret(specUid), [specUid]);
 
-  // The tab's face. Under Visual the page reads what this tab says of
-  // itself, and a press there is the rows' own command: a name moves
-  // the caret, which the page follows, an Add writes its part, Delete
-  // takes one out, and the undo keys step the text's history. "Show in
-  // code" is the part's reveal, then the text's face.
-  const face = useSpecFace(specUid, specFormat);
+  // Under Visual the page reads what this tab says of itself, and a
+  // press there is the rows' own command: a name moves the caret, which
+  // the page follows, an Add writes its part, Delete takes one out, and
+  // the undo keys step the text's history. "Show in code" is the part's
+  // reveal, then the text's face.
   const visual = useSpecVisual(specUid, face === 'visual');
   const handleReveal = useCallback(
     (outlineKey: string) => postSpecEditorCommand(specUid, { kind: 'reveal', outlineKey }),
@@ -802,9 +812,13 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     },
     [specUid],
   );
-  // A part is the new one on the face its Add was pressed on.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the other face has no new part
-  useEffect(() => setAdded(null), [face]);
+  // A part is the new one, and the one asked for, on the face it was
+  // pressed on.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the other face has no new part and was asked for none
+  useEffect(() => {
+    setAdded(null);
+    setRevealed(null);
+  }, [face]);
   // Back on the text from the page, the editor is laid out again and
   // its caret, which kept moving under the page, is brought into view.
   const shownFaceRef = useRef(face);
@@ -1017,32 +1031,26 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: token.colorBgContainer }}>
         <EditorHeader title={headerTitle} actions={headerActions} shell={shell.headerProps} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
-          <SpecEditorToolbar
-            format={spec.format}
-            syntaxLabel={syntaxLabel}
-            syntax={textSyntax}
-            onConvert={handleConvert}
-            language={language}
-            actionsTarget={actionsRef}
-            wrap={wrap}
-            onWrapChange={setWrap}
-            getText={getText}
-            onGoToSymbol={handleGoToSymbol}
-            strip={
-              face === 'visual' ? (
-                <SpecVisualStrip
-                  sections={visual?.page?.sections ?? []}
-                  focused={visual?.chain[0] ?? null}
-                  onReveal={handleReveal}
-                />
-              ) : undefined
-            }
-          />
+          {face !== 'visual' && (
+            <SpecEditorToolbar
+              format={spec.format}
+              syntaxLabel={syntaxLabel}
+              syntax={textSyntax}
+              onConvert={handleConvert}
+              language={language}
+              actionsTarget={actionsRef}
+              wrap={wrap}
+              onWrapChange={setWrap}
+              getText={getText}
+              onGoToSymbol={handleGoToSymbol}
+            />
+          )}
           {face === 'visual' && visual !== null && (
             <SpecVisualPage
               visual={visual}
               fallbackTitle={spec.name}
               added={added}
+              revealed={revealed}
               onReveal={handleReveal}
               onInsert={handlePageInsert}
               onRename={handlePageRename}

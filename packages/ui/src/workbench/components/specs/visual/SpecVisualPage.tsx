@@ -13,6 +13,13 @@
  * text; a row's own press moves the caret to its part, or folds the row
  * it is in.
  *
+ * The sections' tabs stand under the head and stay at the page's top
+ * once the head has scrolled away (`SpecVisualStrip`). A section or a
+ * group asked for by its own name — its tab, its sidebar row — is
+ * brought to the page's top at every ask, the caret already in it or
+ * not. The tab marked is the section the view starts in
+ * (`use-spec-section-in-view`), whatever part the caret is in.
+ *
  * Where the text takes a new part, a section's and a group's head hold
  * the Add that writes one under it, and what the text lacks stands
  * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
@@ -115,17 +122,14 @@ import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualRow from './SpecVisualRow';
+import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
+import { bringToTop, partsTop, shows } from './spec-page-view';
+import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
-
-/** Whether any of an element stands in the view. */
-function shows(view: DOMRect, element: Element): boolean {
-  const box = element.getBoundingClientRect();
-  return box.bottom > view.top && box.top < view.bottom;
-}
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -147,8 +151,22 @@ function deepest<T>(chain: readonly string[], held: (key: string) => T | undefin
   return undefined;
 }
 
+/** What the page draws for each part, by the part's outline key: a row, a section's or a group's heading. */
+function drawnParts(container: Element): Map<string, Element> {
+  const drawn = new Map<string, Element>();
+  for (const element of container.querySelectorAll('[data-part-key]')) {
+    drawn.set(element.getAttribute('data-part-key') ?? '', element);
+  }
+  return drawn;
+}
+
 /** The part an Add has just written, for as long as the caret stays in it — a new one with every Add. */
 export interface SpecVisualAdded {
+  outlineKey: string;
+}
+
+/** The part the tab was last asked to reveal — a new one with every ask. */
+export interface SpecVisualRevealed {
   outlineKey: string;
 }
 
@@ -157,6 +175,7 @@ interface SpecVisualPageProps {
   /** The name a document with no title goes by: the spec's. */
   fallbackTitle: string;
   added: SpecVisualAdded | null;
+  revealed: SpecVisualRevealed | null;
   /** Moves the caret of the spec's tab to the part with this outline key. */
   onReveal: (outlineKey: string) => void;
   /** Adds a part to the text of the spec's tab. */
@@ -185,6 +204,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   visual,
   fallbackTitle,
   added,
+  revealed,
   onReveal,
   onInsert,
   onRename,
@@ -201,6 +221,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const { source, page, chain, behind, takesParts } = visual;
   const containerRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const inView = useSpecSectionInView(containerRef, tabsRef, page);
   const drawValue = useMemo<DrawValue | undefined>(
     () =>
       takesParts
@@ -379,20 +401,42 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     const view = container.getBoundingClientRect();
     if (chain.length === 0) {
       const head = headRef.current;
-      if (head === null || !shows(view, head)) container.scrollTop = 0;
+      if (head === null || !shows(view.top, view.bottom, head)) container.scrollTop = 0;
       return;
     }
-    const drawn = new Map<string, Element>();
-    for (const element of container.querySelectorAll('[data-part-key]')) {
-      drawn.set(element.getAttribute('data-part-key') ?? '', element);
-    }
+    const drawn = drawnParts(container);
     const target = deepest(chain, (key) => drawn.get(key));
     if (target === undefined) return;
     broughtRef.current = target;
-    if (target === was && shows(view, target)) return;
+    const top = partsTop(container, tabsRef.current);
+    if (target === was && shows(top, view.bottom, target)) return;
     const box = target.getBoundingClientRect();
-    if (box.top < view.top || box.bottom > view.bottom) target.scrollIntoView({ block: 'start' });
+    if (box.top < top || box.bottom > view.bottom) bringToTop(container, tabsRef.current, target);
   }, [chain, page]);
+
+  // A section or a group asked for by its own name is brought to the top at every ask, in view or not,
+  // and its section is the one its tab then marks. A part's row is the caret's to bring, above. An ask
+  // that came before the page had read its text waits for it.
+  const headings = useMemo(() => {
+    const sectionOf = new Map<string, string>();
+    for (const section of page?.sections ?? []) {
+      sectionOf.set(section.outlineKey, section.outlineKey);
+      for (const group of section.groups) sectionOf.set(group.outlineKey, section.outlineKey);
+    }
+    return sectionOf;
+  }, [page]);
+  const answeredRef = useRef<SpecVisualRevealed | null>(null);
+  const { hold } = inView;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (revealed === null || revealed === answeredRef.current || page === null || container === null) return;
+    answeredRef.current = revealed;
+    const section = headings.get(revealed.outlineKey);
+    const heading = drawnParts(container).get(revealed.outlineKey);
+    if (section === undefined || heading === undefined) return;
+    bringToTop(container, tabsRef.current, heading);
+    hold(section);
+  }, [revealed, page, headings, hold]);
 
   const rowsOf = (rows: readonly SpecPageRow[]) =>
     rows.map((item) => (
@@ -446,17 +490,23 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         minHeight: 0,
         overflowY: 'auto',
         overscrollBehavior: 'none',
-        padding: '4px 12px 24px',
+        // The room over the page is its content's: the tabs stay at the top of what the scroller pads, and
+        // rows scrolled behind them would show in a padding above.
+        padding: '0 12px 24px',
         outline: 'none',
       }}
       data-testid="spec-visual"
     >
       {page === null ? (
-        <Typography.Text type="secondary" style={{ fontSize: 11 }} data-testid="spec-visual-none">
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', paddingTop: 4, fontSize: 11 }}
+          data-testid="spec-visual-none"
+        >
           {t('workbench.editors.spec.visual.none')}
         </Typography.Text>
       ) : (
-        <div style={{ maxWidth: 1000, fontSize: 12 }}>
+        <div style={{ maxWidth: 1000, paddingTop: 4, fontSize: 12 }}>
           {behind && (
             <div
               style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }}
@@ -467,7 +517,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )}
           <div
             ref={headRef}
-            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 28px' }}
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 28px', marginBottom: 12 }}
             data-testid="spec-visual-head"
           >
             <div style={{ flex: '1 1 360px', minWidth: 0 }}>
@@ -504,16 +554,18 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               </div>
             )}
           </div>
+          {page.sections.length > 0 && (
+            <div
+              ref={tabsRef}
+              style={{ position: 'sticky', top: 0, zIndex: 1, padding: '6px 0', background: token.colorBgContainer }}
+            >
+              <SpecVisualStrip sections={page.sections} inView={inView.section} onReveal={onReveal} />
+            </div>
+          )}
           {page.sections.map((section) => (
             <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
               <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  gap: 8,
-                  margin: '24px 0 8px',
-                  scrollMarginTop: 8,
-                }}
+                style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '24px 0 8px' }}
                 data-part-key={section.outlineKey}
               >
                 <span style={{ fontSize: 14, fontWeight: 600 }}>
@@ -526,13 +578,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               {section.groups.map((group) => (
                 <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
                   <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      gap: 8,
-                      margin: '14px 0 6px',
-                      scrollMarginTop: 8,
-                    }}
+                    style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 0 6px' }}
                     data-part-key={group.outlineKey}
                   >
                     <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>

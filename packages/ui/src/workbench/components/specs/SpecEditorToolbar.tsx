@@ -4,8 +4,8 @@
  * then the buttons every text's row holds (`TextToolbarButtons`: the
  * shared Find / Replace / Format cluster, the Editor menu and Copy),
  * each an icon and a name (the Response body row's shape). Nothing here
- * floats over the text. While the tab shows its Visual face the right
- * holds the page's section strip in their place.
+ * floats over the text. The row is the text's: a tab that shows its
+ * Visual face draws none.
  *
  * On a text that says its own syntax (YAML or JSON) the syntax mark is
  * the compose bars' picker: it shows what the text is, and picking the
@@ -48,8 +48,6 @@ interface SpecEditorToolbarProps {
   getText: () => string;
   /** Opens the list of the spec's parts over the text. */
   onGoToSymbol: () => void;
-  /** What the row holds in place of the text's buttons while the tab shows no text: the page's section strip. */
-  strip?: React.ReactNode;
 }
 
 const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
@@ -63,7 +61,6 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
   onWrapChange,
   getText,
   onGoToSymbol,
-  strip,
 }) => {
   const t = useT();
 
@@ -89,19 +86,17 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
           testId="spec-syntax"
         />
       )}
-      {strip ?? (
-        <TextToolbarButtons
-          language={language}
-          actionsTarget={actionsTarget}
-          wrap={wrap}
-          onWrapChange={onWrapChange}
-          getText={getText}
-        >
-          <Button size="small" type="text" icon={<GoToIcon />} onClick={onGoToSymbol} data-testid="spec-go-to-symbol">
-            {t('workbench.editors.spec.toolbar.goToSymbol')}
-          </Button>
-        </TextToolbarButtons>
-      )}
+      <TextToolbarButtons
+        language={language}
+        actionsTarget={actionsTarget}
+        wrap={wrap}
+        onWrapChange={onWrapChange}
+        getText={getText}
+      >
+        <Button size="small" type="text" icon={<GoToIcon />} onClick={onGoToSymbol} data-testid="spec-go-to-symbol">
+          {t('workbench.editors.spec.toolbar.goToSymbol')}
+        </Button>
+      </TextToolbarButtons>
     </div>
   );
 };

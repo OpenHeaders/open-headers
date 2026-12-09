@@ -216,7 +216,6 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
         border: `1px solid ${token.colorSplit}`,
         borderRadius: 6,
         marginBottom: 6,
-        scrollMarginTop: 8,
       }}
       data-testid="spec-visual-row"
       data-part-key={row.outlineKey}

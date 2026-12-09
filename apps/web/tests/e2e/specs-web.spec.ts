@@ -705,36 +705,78 @@ test('T7 — Spec Preview reads an AsyncAPI part from the document: an operation
 
 // ── T8: an AsyncAPI spec's Visual face ──────────────────────────────
 
-test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the strip under the header, a sidebar row and a name leading the page as they lead the caret, Spec Preview following, the face kept by spec, and Code back on the same part', async () => {
+test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of its row of marks and buttons: the sections’ tabs in the page, a sidebar row and a name leading the page as they lead the caret, a section’s tab bringing it to the top and the tab marked following the view, Spec Preview following, the face kept by spec, and Code back on the same part', async () => {
   const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Page');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
-  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true });
+  const strip = visual.getByTestId('spec-visual-strip');
   const stripSection = (section: string) =>
-    toolbar.locator(`[data-testid="spec-visual-strip-section"][data-section="${section}"]`);
+    strip.locator(`[data-testid="spec-visual-strip-section"][data-section="${section}"]`);
+  const heading = (outlineKey: string) => visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid])`);
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
   const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
   // A spec's tab in the tab strip: its sidebar row would fold the outline under it.
   const specTab = (name: RegExp) => page.getByRole('tab', { name }).filter({ visible: true }).first();
+  /** How far a heading stands under the tabs: the room a part brought to the top keeps over it. */
+  const underTabs = async (outlineKey: string) => {
+    const tabs = await strip.boundingBox();
+    const head = await heading(outlineKey).boundingBox();
+    if (tabs === null || head === null) throw new Error(`the page draws no tabs or no heading ${outlineKey}`);
+    return head.y - (tabs.y + tabs.height);
+  };
 
-  // The switch leads the header's buttons. Visual takes the text's place: the page, and the strip where
-  // the text's buttons were, the marks kept.
+  // The switch leads the header's buttons. Visual takes the text's place and that of the row over it: the
+  // page alone, its sections' tabs under its head. The view starts in the first section.
   await expect(editor).toHaveCount(1);
+  await expect(toolbar).toHaveCount(1);
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await expect(visual).toHaveCount(1);
   await expect(editor).toHaveCount(0);
-  await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(0);
-  await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 3.0');
-  await expect(toolbar.getByTestId('spec-visual-strip-section')).toHaveText([
+  await expect(toolbar).toHaveCount(0);
+  await expect(strip.getByTestId('spec-visual-strip-section')).toHaveText([
     'Servers2',
     'Channels2',
     'Operations3',
     'Components4',
   ]);
+  await expect(stripSection('servers')).toHaveAttribute('aria-current', 'true');
+  expect(await underTabs('servers')).toBeGreaterThan(0);
   // The caret is in the document's head: no row is open.
   await expect(visual.getByTestId('spec-visual-title')).not.toHaveText('');
   await expect(openRows).toHaveCount(0);
+
+  // In a view shorter than the page, a section's tab brings its heading to the top, under the tabs, which
+  // stay there with the head scrolled away; pressed again it stays; the tab marked follows a scroll by
+  // hand, and the same press brings the heading back; no part is opened by any of it.
+  const size = page.viewportSize();
+  if (size === null) throw new Error('the page has no viewport to shorten');
+  await page.setViewportSize({ width: size.width, height: 420 });
+  try {
+    await stripSection('channels').click();
+    await expect(stripSection('channels')).toHaveAttribute('aria-current', 'true');
+    await expect.poll(() => underTabs('channels')).toBeLessThan(16);
+    expect(await underTabs('channels')).toBeGreaterThanOrEqual(0);
+    await expect(visual.getByTestId('spec-visual-title')).not.toBeInViewport();
+    await expect(strip).toBeInViewport();
+    await stripSection('channels').click();
+    expect(await underTabs('channels')).toBeGreaterThanOrEqual(0);
+    expect(await underTabs('channels')).toBeLessThan(16);
+    await visual.hover();
+    await page.mouse.wheel(0, -4000);
+    await expect(stripSection('servers')).toHaveAttribute('aria-current', 'true');
+    await expect(stripSection('channels')).not.toHaveAttribute('aria-current', 'true');
+    await expect(visual.getByTestId('spec-visual-title')).toBeInViewport();
+    await stripSection('channels').click();
+    await expect(stripSection('channels')).toHaveAttribute('aria-current', 'true');
+    await expect.poll(() => underTabs('channels')).toBeLessThan(16);
+    await expect(openRows).toHaveCount(0);
+    await page.mouse.wheel(0, -4000);
+    await expect(stripSection('servers')).toHaveAttribute('aria-current', 'true');
+  } finally {
+    await page.setViewportSize(size);
+  }
 
   // A sidebar row leads the page as it leads the caret: the operation's row opens, in view, on its card.
   await row('operations').click();
@@ -747,7 +789,6 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the s
     'No message is listed, so every message of the channel applies.',
   );
   await expect(operation.getByTestId('spec-visual-row-press')).toBeInViewport();
-  await expect(stripSection('operations')).toHaveAttribute('aria-current', 'true');
 
   // A name in the open card leads to its part: the channel's row opens and the operation's folds. The
   // channel says the operations on it before it is opened.
@@ -757,7 +798,7 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the s
   await expect(channel).toHaveAttribute('data-open', 'true');
   await expect(channel.getByTestId('spec-visual-row-relation')).toHaveText(['↑sendSubscribe', '↓onNoteEvent']);
 
-  // The open row's own press folds it; the strip leads to a section; a folded row's press opens it.
+  // The open row's own press folds it; a section's tab leads to it; a folded row's press opens it.
   await channel.getByTestId('spec-visual-row-press').click();
   await expect(openRows).toHaveCount(0);
   await stripSection('components').click();
@@ -792,6 +833,7 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text: the s
   await page.getByTestId('spec-face-code').filter({ visible: true }).click();
   await expect(visual).toHaveCount(0);
   await expect(editor).toHaveCount(1);
+  await expect(toolbar.getByTestId('spec-format')).toHaveText('AsyncAPI 3.0');
   await expect(toolbar.getByTestId('spec-toolbar-buttons')).toHaveCount(1);
   await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible();
   await expect(editor.locator('.view-lines')).toContainText('Subscribe:');
@@ -805,7 +847,6 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   const { row, add } = await createSpec(/AsyncAPI 3\.0$/, 'Note Adds');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
-  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
   const headAdd = (outlineKey: string) =>
@@ -836,7 +877,7 @@ test('T9 — Visual adds a part where its kind stands: at a section’s head, at
   // Add channel at the section's head: the channel is written under the last one and its row is the open one.
   await headAdd('channels').click();
   await expectNew('channel:newChannel', 'newChannel');
-  await expect(toolbar.locator('[data-testid="spec-visual-strip-section"][data-section="channels"]')).toHaveText(
+  await expect(visual.locator('[data-testid="spec-visual-strip-section"][data-section="channels"]')).toHaveText(
     'Channels3',
   );
   await expect(visualRow('channel:newChannel').getByTestId('spec-visual-row-place')).toHaveText('/new-channel');
@@ -902,7 +943,6 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   await createSpec(/AsyncAPI 3\.0$/, 'Note Deletes');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
-  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
   const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
@@ -912,7 +952,7 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   };
   const remove = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-delete');
   const stripSection = (outlineKey: string) =>
-    toolbar.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
+    visual.locator(`[data-testid="spec-visual-strip-section"][data-section="${outlineKey}"]`);
   const fold = visual.getByTestId('spec-visual-more-press');
   const asking = page.locator('.ant-popconfirm').filter({ visible: true });
 

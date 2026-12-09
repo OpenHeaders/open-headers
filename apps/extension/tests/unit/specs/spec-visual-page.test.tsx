@@ -4,8 +4,10 @@
  * tab says of itself: the head and the sections with their rows, the
  * row of the caret's part open and no other, a row's press and a name
  * on it asking for the caret, a fold that holds until the caret reaches
- * another part, the strip's sections, one quiet sentence for a text no
- * page reads, and nothing read while the face does not show. Then what
+ * another part, the sections' tabs in the page — pinned under its head,
+ * the one the view starts in marked, a section asked for by its name
+ * brought under them — one quiet sentence for a text no page reads, and
+ * nothing read while the face does not show. Then what
  * the page asks of the text: the Add at a head, the fold of the kinds
  * the text lacks, the name of the part an Add has just written, what an
  * open row does with its part, its Rename making its name a field, a
@@ -52,8 +54,10 @@ import { buildSpecPage } from '@openheaders/ui/workbench/components/specs/spec-p
 import * as specPartFields from '@openheaders/ui/workbench/components/specs/spec-part-fields';
 import type { SpecTextSyntax } from '@openheaders/ui/workbench/components/specs/spec-text-syntax';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
-import SpecVisualPage, { type SpecVisualAdded } from '@openheaders/ui/workbench/components/specs/visual/SpecVisualPage';
-import SpecVisualStrip from '@openheaders/ui/workbench/components/specs/visual/SpecVisualStrip';
+import SpecVisualPage, {
+  type SpecVisualAdded,
+  type SpecVisualRevealed,
+} from '@openheaders/ui/workbench/components/specs/visual/SpecVisualPage';
 import { useSpecVisual } from '@openheaders/ui/workbench/components/specs/visual/use-spec-visual';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { theme } from 'antd';
@@ -86,10 +90,13 @@ interface Asks {
   onHistory: (step: SpecHistoryStep) => void;
 }
 
-/** The face as the spec's tab mounts it: the strip and the page over one reading. */
-const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }> = ({
+/** The face as the spec's tab mounts it: the page over the tab's own reading. */
+const Face: React.FC<
+  Asks & { shown?: boolean; added?: SpecVisualAdded | null; revealed?: SpecVisualRevealed | null }
+> = ({
   shown = true,
   added = null,
+  revealed = null,
   onReveal,
   onInsert,
   onRename,
@@ -104,26 +111,49 @@ const Face: React.FC<Asks & { shown?: boolean; added?: SpecVisualAdded | null }>
   const visual = useSpecVisual(SPEC, shown);
   if (visual === null) return null;
   return (
-    <>
-      <SpecVisualStrip sections={visual.page?.sections ?? []} focused={visual.chain[0] ?? null} onReveal={onReveal} />
-      <SpecVisualPage
-        visual={visual}
-        fallbackTitle="Notes"
-        added={added}
-        onReveal={onReveal}
-        onInsert={onInsert}
-        onRename={onRename}
-        onRemove={onRemove}
-        onField={onField}
-        onValue={onValue}
-        onListed={onListed}
-        onMember={onMember}
-        onShowCode={onShowCode}
-        onHistory={onHistory}
-      />
-    </>
+    <SpecVisualPage
+      visual={visual}
+      fallbackTitle="Notes"
+      added={added}
+      revealed={revealed}
+      onReveal={onReveal}
+      onInsert={onInsert}
+      onRename={onRename}
+      onRemove={onRemove}
+      onField={onField}
+      onValue={onValue}
+      onListed={onListed}
+      onMember={onMember}
+      onShowCode={onShowCode}
+      onHistory={onHistory}
+    />
   );
 };
+
+/** A box of the page as a browser would lay it out: the unit runner lays nothing out. */
+const box = (top: number, bottom: number): DOMRect => ({
+  top,
+  bottom,
+  left: 0,
+  right: 800,
+  width: 800,
+  height: bottom - top,
+  x: 0,
+  y: top,
+  toJSON: () => ({}),
+});
+
+beforeAll(() => {
+  class ResizeObserverStub implements ResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  const scope = globalThis as unknown as { ResizeObserver?: typeof ResizeObserver };
+  if (typeof scope.ResizeObserver === 'undefined') {
+    scope.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  }
+});
 
 function asks() {
   return {
@@ -1538,17 +1568,6 @@ describe('a plain value of the document’s head', () => {
     renderHead();
     const container = screen.getByTestId('spec-visual');
     const head = screen.getByTestId('spec-visual-head');
-    const box = (top: number, bottom: number): DOMRect => ({
-      top,
-      bottom,
-      left: 0,
-      right: 800,
-      width: 800,
-      height: bottom - top,
-      x: 0,
-      y: top,
-      toJSON: () => ({}),
-    });
     vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(box(0, 400));
     const headBox = vi.spyOn(head, 'getBoundingClientRect').mockReturnValue(box(-120, 60));
     // A fact written low in a head taller than the view: the text is read anew and the page stays.
@@ -3885,31 +3904,140 @@ describe('what an open tab’s readers read from', () => {
   });
 });
 
-describe('SpecVisualStrip', () => {
-  const sections = () => screen.getAllByTestId('spec-visual-strip-section');
+describe('the sections’ tabs on the page', () => {
+  const tabs = () => screen.getAllByTestId('spec-visual-strip-section');
+  const marked = () =>
+    tabs()
+      .filter((tab) => tab.getAttribute('aria-current') === 'true')
+      .map((tab) => tab.getAttribute('data-section'));
+  /** What stays at the page's top: the tabs with the room around them. */
+  const pinned = (): HTMLElement => {
+    const held = screen.getByTestId('spec-visual-strip').parentElement;
+    if (held === null) throw new Error('the tabs stand in nothing');
+    return held;
+  };
+  const heading = (outlineKey: string): Element => {
+    const found = screen.getByTestId('spec-visual').querySelector(`[data-part-key="${outlineKey}"]:not([data-testid])`);
+    if (found === null) throw new Error(`the page has no heading ${outlineKey}`);
+    return found;
+  };
+  /**
+   * The page laid out: its room 400 tall, its tabs 30 tall from `tabsTop`, each heading named at its
+   * top. A part brought to the top then stands 38 under the room's: the tabs, and 8 over it.
+   */
+  function layOut(tops: Record<string, number>, tabsTop = 0): HTMLElement {
+    const container = screen.getByTestId('spec-visual');
+    vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(box(0, 400));
+    vi.spyOn(pinned(), 'getBoundingClientRect').mockReturnValue(box(tabsTop, tabsTop + 30));
+    for (const [outlineKey, top] of Object.entries(tops)) {
+      vi.spyOn(heading(outlineKey), 'getBoundingClientRect').mockReturnValue(box(top, top + 20));
+    }
+    return container;
+  }
+  const AT_ITS_TOP = { servers: 120, channels: 300, operations: 520, components: 760 };
 
-  it('lists the page’s sections, each with how many parts it holds', () => {
+  it('stand in the page, under its head and over its sections, each with how many parts it holds', () => {
     sayOutline();
     renderFace();
-    expect(sections().map((section) => section.textContent)).toEqual([
-      'Servers2',
-      'Channels3',
-      'Operations2',
-      'Components9',
-    ]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Servers2', 'Channels3', 'Operations2', 'Components9']);
+    const strip = screen.getByTestId('spec-visual-strip');
+    expect(screen.getByTestId('spec-visual').contains(strip)).toBe(true);
+    const follows = (first: Element, second: Element) =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(screen.getByTestId('spec-visual-head'), strip)).toBe(true);
+    expect(follows(strip, screen.getAllByTestId('spec-visual-section')[0])).toBe(true);
+    // They stay at the page's top once the head has scrolled away.
+    expect(pinned().style.position).toBe('sticky');
+    expect(pinned().style.top).toBe('0px');
   });
 
-  it('asks for the caret on a section at its press, and marks the section the caret is in', () => {
+  it('ask for the section at a press, as its sidebar row does', () => {
     sayOutline();
     const onReveal = renderFace();
-    expect(sections().filter((section) => section.getAttribute('aria-current') === 'true')).toEqual([]);
-    fireEvent.click(sections()[1]);
+    fireEvent.click(tabs()[1]);
     expect(onReveal.mock.calls).toEqual([['channels']]);
-    sayCaret('channels', 'channel:noteEvents');
-    expect(
-      sections()
-        .filter((section) => section.getAttribute('aria-current') === 'true')
-        .map((section) => section.getAttribute('data-section')),
-    ).toEqual(['channels']);
+  });
+
+  it('mark the section the view starts in — the first before any heading has reached the top — whatever part the caret is in', () => {
+    sayOutline();
+    renderFace();
+    const container = layOut(AT_ITS_TOP, 80);
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['servers']);
+    // Scrolled until the second heading stands under the tabs.
+    layOut({ servers: -142, channels: 38, operations: 258, components: 498 });
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['channels']);
+    vi.spyOn(rowOf('server:production'), 'getBoundingClientRect').mockReturnValue(box(100, 140));
+    sayCaret('servers', 'server:production');
+    expect(openRows()).toEqual(['server:production']);
+    expect(marked()).toEqual(['channels']);
+    // One step short of the third.
+    layOut({ servers: -360, channels: -180, operations: 40, components: 280 });
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['channels']);
+  });
+
+  it('mark the last section once the page is at its end, its heading with no room to reach the top', () => {
+    sayOutline();
+    renderFace();
+    const container = layOut({ servers: -600, channels: -400, operations: 60, components: 200 });
+    Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(container, 'scrollHeight', { value: 1200, configurable: true });
+    container.scrollTop = 700;
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['channels']);
+    container.scrollTop = 800;
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['components']);
+  });
+
+  it('bring a section asked for by its name under them at every ask, the caret moving or not, and mark it until the page is scrolled', () => {
+    sayOutline();
+    const asked = asks();
+    const view = render(<Face {...asked} />);
+    const ask = (outlineKey: string) => view.rerender(<Face {...asked} revealed={{ outlineKey }} />);
+    const container = layOut(AT_ITS_TOP, 80);
+    // In view already: it is brought to the top all the same.
+    ask('channels');
+    expect(container.scrollTop).toBe(262);
+    // The headings stand where they stood, so by its place the first section is still the one in view.
+    expect(marked()).toEqual(['channels']);
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['channels']);
+    // Scrolled away by hand: the mark is the view's again.
+    container.scrollTop = 0;
+    fireEvent.scroll(container);
+    expect(marked()).toEqual(['servers']);
+    // Asked again with the caret where it was.
+    ask('channels');
+    expect(container.scrollTop).toBe(262);
+    expect(marked()).toEqual(['channels']);
+  });
+
+  it('bring a group’s heading the same way and mark its section, and leave a part’s row to the caret', () => {
+    sayOutline();
+    const asked = asks();
+    const view = render(<Face {...asked} />);
+    const ask = (outlineKey: string) => view.rerender(<Face {...asked} revealed={{ outlineKey }} />);
+    const container = layOut({ ...AT_ITS_TOP, 'components:messages': 900 }, 80);
+    ask('components:messages');
+    expect(container.scrollTop).toBe(862);
+    expect(marked()).toEqual(['components']);
+    ask('server:production');
+    expect(container.scrollTop).toBe(862);
+  });
+
+  it('cover what stands behind them: the caret’s row is brought under them, and one that shows under them stays', () => {
+    sayOutline();
+    renderFace();
+    const container = layOut({});
+    container.scrollTop = 500;
+    vi.spyOn(rowOf('server:production'), 'getBoundingClientRect').mockReturnValue(box(5, 28));
+    sayCaret('servers', 'server:production');
+    expect(container.scrollTop).toBe(467);
+    vi.spyOn(rowOf('server:development'), 'getBoundingClientRect').mockReturnValue(box(31, 60));
+    sayCaret('servers', 'server:development');
+    expect(container.scrollTop).toBe(467);
   });
 });
