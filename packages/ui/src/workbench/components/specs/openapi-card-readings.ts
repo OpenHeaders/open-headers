@@ -98,9 +98,9 @@ export function authorizationSection(reader: OpenApiCardReader, security: unknow
   return linksIfAny({ kind: 'label', label: 'authorization' }, schemeLinks(reader, security));
 }
 
-/** The tags a part names, as one field of their names: one the document lists leads to it and says its description. */
-export function tagsField({ reading }: OpenApiCardReader, read: OpenApiFollowed): SpecCardField[] {
-  const type = list(own(read.value, 'tags')).flatMap((entry): SpecCardTypePart[] => {
+/** The tags a part names, each by its name: one the document lists leads to it and says its description. */
+export function tagNames(reading: OpenApiReading, read: OpenApiFollowed): SpecCardTypePart[] {
+  return list(own(read.value, 'tags')).flatMap((entry): SpecCardTypePart[] => {
     const name = text(entry);
     if (name === undefined) return [];
     const tag = reading.tags.find((held) => held.name === name);
@@ -113,6 +113,11 @@ export function tagsField({ reading }: OpenApiCardReader, read: OpenApiFollowed)
       },
     ];
   });
+}
+
+/** The tags a part names, as one field of their names. */
+export function tagsField({ reading }: OpenApiCardReader, read: OpenApiFollowed): SpecCardField[] {
+  const type = tagNames(reading, read);
   return type.length > 0 ? [plainField('tags', { type, marks: true })] : [];
 }
 

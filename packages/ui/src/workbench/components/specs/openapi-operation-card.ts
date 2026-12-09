@@ -192,7 +192,8 @@ export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
     deprecated: own(value, 'deprecated') === true,
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(called !== undefined ? { url: called } : {}),
-    ...lineFields(reading, read, ['operationId']),
+    // Its name is its summary, where it says one: a value of its own as its id is.
+    ...lineFields(reading, read, ['summary', 'operationId']),
     ...describedAt(reading, read),
     sections: operationSections(reader, read, pathItem, OPERATION_CARD_READ),
   };

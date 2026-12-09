@@ -1,7 +1,10 @@
 /**
  * SpecVisualPage — a spec tab's Visual face: the text read as one page.
  * The document's head, then each section the text holds with its parts
- * as rows; Components lists a group for each kind of reusable part.
+ * as rows; Components lists a group for each kind of reusable part, and
+ * a section of paths a group for each path, its operations the rows. A
+ * text no page reads says one quiet sentence: which document its
+ * format's page reads, or that it cannot read this one.
  * The head reads in two: the document's name and its description, and
  * beside them, in a box of their own, what else the document says of
  * itself; the box stands under them where the tab is too narrow for
@@ -272,7 +275,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // A row whose Rename was pressed has its name typed the same way, for the caret's part as it stood at
   // the press: the chain is a new one once the caret reaches another part.
   const [renaming, setRenaming] = useState<{ outlineKey: string; chain: readonly string[] } | null>(null);
-  const addedKey = added !== null && added !== named ? added.outlineKey : null;
+  // A page that writes no text names no part: the row of one the sidebar's Add wrote is marked, and read as any other.
+  const addedKey = takesParts && added !== null && added !== named ? added.outlineKey : null;
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
   const drawList = useMemo<DrawList | undefined>(
@@ -503,7 +507,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           style={{ display: 'block', paddingTop: 4, fontSize: 11 }}
           data-testid="spec-visual-none"
         >
-          {t('workbench.editors.spec.visual.none')}
+          {t(
+            source.format === 'asyncapi'
+              ? 'workbench.editors.spec.visual.none'
+              : 'workbench.editors.spec.visual.unread',
+          )}
         </Typography.Text>
       ) : (
         <div style={{ maxWidth: 1000, paddingTop: 4, fontSize: 12 }}>

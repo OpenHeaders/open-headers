@@ -41,11 +41,11 @@ describe('a spec tab’s face', () => {
 
   it('is Code for a format with no page, whatever was picked', () => {
     act(() => setSpecFace('spc00001', 'visual'));
-    expect(faceOf('spc00001', 'openapi-3.1').result.current).toBe('code');
+    expect(faceOf('spc00001', 'graphql').result.current).toBe('code');
   });
 
-  it('has a page for AsyncAPI alone', () => {
+  it('has a page for OpenAPI and for AsyncAPI, and for no other format', () => {
     const formats: SpecFormat[] = ['openapi-3.0', 'openapi-3.1', 'asyncapi', 'protobuf', 'graphql'];
-    expect(formats.filter(specFormatHasVisual)).toEqual(['asyncapi']);
+    expect(formats.filter(specFormatHasVisual)).toEqual(['openapi-3.0', 'openapi-3.1', 'asyncapi']);
   });
 });

@@ -26,9 +26,11 @@
  * a field its schema can require, a tick with the word beside it, a
  * field's own description, read as markdown under its line with the
  * same press, what a field can also say, behind a fold at the end of
- * its line, and the undo keys.
+ * its line, and the undo keys. Last, an OpenAPI text on the same page:
+ * its sections, a group a path, a row an operation, read alone.
  */
 
+import type { SpecFormat } from '@openheaders/core/types';
 import { isMac } from '@openheaders/ui/shared/platform';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
@@ -65,14 +67,20 @@ import type React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 const SPEC = 'spc00001';
 const OLD_TEXT = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
 
-function sayOutline(text = NOTE_TOPICS, behind = false, syntax: SpecTextSyntax = 'yaml'): void {
-  const groups = buildSpecOutlineGroups(text, 'asyncapi');
+function sayOutline(
+  text = NOTE_TOPICS,
+  behind = false,
+  syntax: SpecTextSyntax = 'yaml',
+  format: SpecFormat = 'asyncapi',
+): void {
+  const groups = buildSpecOutlineGroups(text, format);
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline(SPEC, { groups, syntax, format: 'asyncapi', text, behind });
+  publishSpecLiveOutline(SPEC, { groups, syntax, format, text, behind });
 }
 
 const sayCaret = (...chain: string[]) => act(() => publishSpecLiveCaret(SPEC, chain));
@@ -4039,5 +4047,151 @@ describe('the sections’ tabs on the page', () => {
     vi.spyOn(rowOf('server:development'), 'getBoundingClientRect').mockReturnValue(box(31, 60));
     sayCaret('servers', 'server:development');
     expect(container.scrollTop).toBe(467);
+  });
+});
+
+describe('an OpenAPI text on the page', () => {
+  const sayNotes = (syntax: SpecTextSyntax = 'yaml') => sayOutline(NOTES_HTTP, false, syntax, 'openapi-3.1');
+  const LIST_NOTES = 'operation:/notes:get';
+  const headingOf = (outlineKey: string) =>
+    document.querySelector(`[data-group="${outlineKey}"] > [data-part-key="${outlineKey}"]`)?.textContent;
+
+  it('draws the sections the sidebar lists, each tab with what its section counts, and a row a part', () => {
+    sayNotes();
+    renderFace();
+    expect(screen.getByTestId('spec-visual-title').textContent).toBe('Notes API');
+    expect(screen.getByTestId('spec-visual-version').textContent).toBe('2.0.0');
+    expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
+      'Servers2',
+      'Tags2',
+      'Paths3',
+      'Webhooks1',
+      'Components18',
+      'Security2',
+    ]);
+    expect(screen.getAllByTestId('spec-visual-section').map((section) => section.getAttribute('data-section'))).toEqual(
+      ['servers', 'tags', 'paths', 'webhooks', 'components', 'security'],
+    );
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
+  });
+
+  it('draws a group for each path and each webhook, headed by its name and how many operations it lists', () => {
+    sayNotes();
+    renderFace();
+    const groups = screen.getAllByTestId('spec-visual-group').map((group) => group.getAttribute('data-group'));
+    expect(groups.slice(0, 4)).toEqual(['path:/notes', 'path:/notes/{noteId}', 'path:/me', 'webhook:noteChanged']);
+    expect(groups.slice(4, 6)).toEqual(['components:schemas', 'components:securitySchemes']);
+    expect(groups).toHaveLength(14);
+    expect(headingOf('path:/notes')).toBe('/notes2');
+    expect(headingOf('path:/me')).toBe('/me1');
+    expect(headingOf('webhook:noteChanged')).toBe('noteChanged1');
+    expect(headingOf('components:pathItems')).toBe('Path Items1');
+  });
+
+  it('says on an operation’s row its method, its name, one line of what it is for and the tags it names', () => {
+    sayNotes();
+    renderFace();
+    const operation = within(rowOf(LIST_NOTES));
+    expect(operation.getByTestId('spec-visual-row-method').textContent).toBe('GET');
+    expect(operation.getByTestId('spec-visual-row-name').textContent).toBe('List notes');
+    expect(operation.getByTestId('spec-visual-row-summary').textContent).toBe('Returns the notes, newest first.');
+    expect(operation.getAllByTestId('spec-visual-row-relation').map((relation) => relation.textContent)).toEqual([
+      'notes',
+    ]);
+    expect(operation.queryByTestId('spec-visual-row-action')).toBeNull();
+    // The method leads the line, before the name, as a direction does.
+    const press = operation.getByTestId('spec-visual-row-press');
+    expect(press.children[0].contains(operation.getByTestId('spec-visual-row-method'))).toBe(true);
+    expect(within(rowOf('operation:/notes/{noteId}:delete')).getByTestId('spec-visual-row-method').textContent).toBe(
+      'DEL',
+    );
+    expect(within(rowOf('server:0')).queryByTestId('spec-visual-row-method')).toBeNull();
+  });
+
+  it('strikes the name of an operation the document says is no longer to be used, and no other', () => {
+    sayNotes();
+    renderFace();
+    const nameOf = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-visual-row-name');
+    expect(nameOf('operation:/notes/{noteId}:get').style.textDecoration).toBe('line-through');
+    expect(nameOf(LIST_NOTES).style.textDecoration).toBe('');
+  });
+
+  it('says on any other row its name, one line of what it is for and its mark', () => {
+    sayNotes();
+    renderFace();
+    const parameter = within(rowOf('component:parameters:limit'));
+    expect(parameter.getByTestId('spec-visual-row-name').textContent).toBe('limit');
+    expect(parameter.getByTestId('spec-visual-row-summary').textContent).toBe('How many notes a page holds');
+    expect(parameter.getByTestId('spec-visual-row-chip').textContent).toBe('query');
+    expect(within(rowOf('schema:Note')).getByTestId('spec-visual-row-chip').textContent).toBe('object');
+    expect(within(rowOf('tag:notes')).getByTestId('spec-visual-row-summary').textContent).toBe(
+      'Notes and their content',
+    );
+  });
+
+  it('opens the row of the caret’s operation, under a path or a webhook, and none for a caret on a path', () => {
+    sayNotes();
+    renderFace();
+    expect(openRows()).toEqual([]);
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    expect(openRows()).toEqual([LIST_NOTES]);
+    // Its body is its card: what its line draws first — a keyword the page knows worded — then what a call carries
+    // and what comes back.
+    expect(fieldsOf(LIST_NOTES).slice(0, 2)).toEqual(['SummaryList notes', 'operationIdlistNotes']);
+    const body = within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-body');
+    expect(body.textContent).toContain('One page of notes');
+    sayCaret('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+    expect(openRows()).toEqual(['webhook:noteChanged:operation:post']);
+    sayCaret('paths', 'path:/notes');
+    expect(openRows()).toEqual([]);
+  });
+
+  it('asks for the caret at a folded row’s press, and leads to a tag an operation’s row names', () => {
+    sayNotes();
+    const onReveal = renderFace();
+    press(LIST_NOTES);
+    expect(onReveal.mock.calls).toEqual([[LIST_NOTES]]);
+    fireEvent.click(within(rowOf(LIST_NOTES)).getByText('notes'));
+    expect(onReveal.mock.calls[1]).toEqual(['tag:notes']);
+  });
+
+  it('is read alone: an open row shows its part in the text, and nothing on the page writes', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const row = within(rowOf(LIST_NOTES));
+    expect(row.queryByTestId('spec-visual-row-rename')).toBeNull();
+    expect(row.queryByTestId('spec-visual-row-delete')).toBeNull();
+    expect(row.queryByTestId('spec-visual-fields')).toBeNull();
+    expect(rowValues()).toEqual([]);
+    expect(headValues()).toEqual([]);
+    expect(screen.queryAllByTestId('spec-visual-add')).toEqual([]);
+    expect(screen.queryByTestId('spec-visual-more')).toBeNull();
+    fireEvent.click(row.getByTestId('spec-visual-row-code'));
+    expect(asked.onShowCode.mock.calls).toEqual([[LIST_NOTES]]);
+  });
+
+  it('marks once the row of a part the sidebar’s Add wrote, and makes its name no field', () => {
+    sayNotes();
+    renderAdded('tag:account', 'tags');
+    expect(rowOf('tag:account').getAttribute('data-fresh')).toBe('true');
+    expect(openRows()).toEqual(['tag:account']);
+    expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
+    expect(within(rowOf('tag:account')).getByTestId('spec-visual-row-name').textContent).toBe('account');
+  });
+
+  it('says that it cannot read a text whose document no reader reads', () => {
+    // More names stand for other values than a reader writes out.
+    const names = (anchor: string) => `[${Array.from({ length: 12 }, () => `*${anchor}`).join(', ')}]`;
+    sayOutline(
+      `openapi: 3.1.0\nx-a: &a [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\nx-b: &b ${names('a')}\nx-c: ${names('b')}\n`,
+      false,
+      'yaml',
+      'openapi-3.1',
+    );
+    renderFace();
+    expect(screen.getByTestId('spec-visual-none').textContent).toBe('Visual cannot read this document.');
+    expect(screen.queryByTestId('spec-visual-row')).toBeNull();
   });
 });

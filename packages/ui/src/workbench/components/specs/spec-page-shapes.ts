@@ -3,7 +3,8 @@
  *
  * The page is the document's head, then its sections in the document's
  * own order of meaning; a section lists its parts as rows, or as groups
- * of rows where it holds parts of several kinds. A row says what its
+ * of rows where it holds parts of several kinds, or parts that each
+ * hold parts of their own — a path its operations. A row says what its
  * part is before it is opened: its name, where it is reached, and the
  * parts it names. An open row's body is the part's card. A head says
  * what an Add there writes, and the page lists the kinds of part the
@@ -19,8 +20,12 @@ export interface SpecPageRow {
   /** The outline key of the part the row is of. */
   outlineKey: string;
   name: string;
-  /** An operation's direction. */
+  /** An operation's method. */
+  method?: string;
+  /** An operation's direction, where it has one in place of a method. */
   action?: AsyncApiOperationAction;
+  /** The document says the part is no longer to be used. */
+  deprecated?: true;
   /** Where the part is reached, as the document wrote it: an address, a host. */
   place?: string;
   chip?: string;
@@ -33,9 +38,9 @@ export interface SpecPageRow {
 }
 
 export interface SpecPageGroup {
-  /** The outline key of the group — worded as the sidebar words it. */
+  /** The outline key of the group — worded as the sidebar words it — or of the part whose parts the rows are. */
   outlineKey: string;
-  /** The group's keyword, where it has no wording. */
+  /** The group's keyword, where it has no wording; a part's name. */
   text: string;
   rows: SpecPageRow[];
   /** What an Add at the group's head writes. */
@@ -46,7 +51,11 @@ export interface SpecPageSection {
   /** The outline key of the section's group — worded as the sidebar words it. */
   outlineKey: string;
   text: string;
-  /** How many parts the section holds, its groups' among them. */
+  /**
+   * How many of what the section is named for it holds: its rows and
+   * its groups' rows, or its groups where each is itself such a part —
+   * a section of paths counts its paths.
+   */
   count: number;
   rows: SpecPageRow[];
   groups: SpecPageGroup[];

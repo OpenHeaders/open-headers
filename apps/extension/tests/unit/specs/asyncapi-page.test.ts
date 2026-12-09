@@ -237,8 +237,8 @@ describe('a text with no page', () => {
     expect(pageOf('asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n')).toBeNull();
   });
 
-  it('is a text of another format', () => {
-    expect(pageOf('openapi: 3.1.0\ninfo:\n  title: Notes\n  version: 1.0.0\npaths: {}\n', 'openapi-3.1')).toBeNull();
+  it('is a text of a format with no page', () => {
+    expect(pageOf('type Query {\n  note: String\n}\n', 'graphql')).toBeNull();
   });
 });
 

@@ -199,6 +199,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.face.code': '코드',
   'workbench.editors.spec.face.visual': '비주얼',
   'workbench.editors.spec.visual.none': '비주얼은 AsyncAPI 3 문서를 읽습니다.',
+  'workbench.editors.spec.visual.unread': '비주얼은 이 문서를 읽을 수 없습니다.',
   'workbench.editors.spec.visual.behind':
     '이 텍스트는 구문 분석할 수 없습니다. 페이지는 마지막으로 구문 분석된 텍스트의 것입니다.',
   'workbench.editors.spec.visual.add': '추가',

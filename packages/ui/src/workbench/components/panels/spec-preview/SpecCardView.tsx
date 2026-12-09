@@ -135,7 +135,7 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
-const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
+export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
 
 function headingText(heading: SpecCardHeading, t: Translate): string {
   if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
@@ -211,7 +211,7 @@ export const PartLink: React.FC<{
 );
 
 /** An operation's method in a row of links: the request tree's tint, set from the row's left edge. */
-const MethodMark: React.FC<{ method: string }> = ({ method }) => (
+export const MethodMark: React.FC<{ method: string }> = ({ method }) => (
   <span
     style={{
       display: 'inline-block',

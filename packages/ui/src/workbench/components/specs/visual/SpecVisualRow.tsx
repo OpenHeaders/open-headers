@@ -1,7 +1,9 @@
 /**
  * SpecVisualRow — one part of a spec's page, a box of its own. Folded
- * it is one line: an operation's direction, the part's name, where it
- * is reached, its summary, then the parts it names and its mark. An
+ * it is one line: an operation's method or its direction, the part's
+ * name — struck where the document says the part is no longer to be
+ * used — where it is reached, its summary, then the parts it names and
+ * its mark. An
  * open row has no mark of being open: its body under its line says so.
  * Open, its body is the
  * part's card, read when the row opens and drawn as the Spec Preview
@@ -49,8 +51,10 @@ import {
   type DrawMore,
   type DrawText,
   type DrawValue,
+  MethodMark,
   PartLink,
   SpecCardSections,
+  STRUCK,
   StandsFor,
 } from '../../panels/spec-preview/SpecCardView';
 import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
@@ -168,6 +172,11 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   const lead = (
     <>
       <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
+      {row.method !== undefined && (
+        <span data-testid="spec-visual-row-method">
+          <MethodMark method={row.method} />
+        </span>
+      )}
       {action !== null && (
         <span
           style={{
@@ -247,7 +256,10 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             data-testid="spec-visual-row-press"
           >
             <span style={LEAD_STYLE}>{lead}</span>
-            <b style={{ overflowWrap: 'anywhere' }} data-testid="spec-visual-row-name">
+            <b
+              style={{ overflowWrap: 'anywhere', ...(row.deprecated === true ? STRUCK : {}) }}
+              data-testid="spec-visual-row-name"
+            >
               {row.name}
             </b>
             <span style={FACTS_STYLE}>{facts}</span>

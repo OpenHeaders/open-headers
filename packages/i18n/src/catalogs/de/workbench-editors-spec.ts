@@ -209,6 +209,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.face.code': 'Code',
   'workbench.editors.spec.face.visual': 'Visuell',
   'workbench.editors.spec.visual.none': 'Visuell liest ein AsyncAPI-3-Dokument.',
+  'workbench.editors.spec.visual.unread': 'Visuell kann dieses Dokument nicht lesen.',
   'workbench.editors.spec.visual.behind':
     'Dieser Text lässt sich nicht parsen. Die Seite zeigt den letzten Text, der sich parsen ließ.',
   'workbench.editors.spec.visual.add': 'Hinzufügen',

@@ -171,6 +171,12 @@
  *       schema's fields in columns, every type, mark and fold starting
  *       where the one above it does; the document's contact and license
  *       a name that leads to its address, its tags marks.
+ *   T29 Visual reads an OpenAPI text as a page, read alone: the
+ *       sidebar's sections as tabs, a path a group of its operations, a
+ *       sidebar row and a name on a row or in a card leading the page,
+ *       an open operation's card, and nothing that writes — no Add, no
+ *       Rename, no Delete, no value to press; "Show in code" leads to
+ *       the part in the text.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -3982,4 +3988,82 @@ test('T28 — Visual lays a part out to be read down: what the document says of 
   } finally {
     await page.setViewportSize(size);
   }
+});
+
+// ── T29: an OpenAPI spec's Visual face ──────────────────────────────
+
+test('T29 — Visual reads an OpenAPI text as a page, read alone: the sidebar’s sections as tabs, a path a group of its operations, a sidebar row and a name on a row or in a card leading the page, an open operation’s card, nothing that writes, and “Show in code” leading to the part in the text', async () => {
+  const { row } = await createSpec(/OpenAPI 3\.1$/, 'Notes Page');
+  const visual = page.getByTestId('spec-visual').filter({ visible: true });
+  const editor = page.locator('.monaco-editor').filter({ visible: true });
+  const strip = visual.getByTestId('spec-visual-strip');
+  const group = (outlineKey: string) => visual.locator(`[data-testid="spec-visual-group"][data-group="${outlineKey}"]`);
+  const visualRow = (outlineKey: string) =>
+    visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
+  const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
+  const LIST_NOTES = 'operation:/notes:get';
+
+  // The switch stands in an OpenAPI spec's header. The page's tabs are the sidebar's sections, each with
+  // what it counts: two paths hold four operations.
+  await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
+  await expect(visual).toHaveCount(1);
+  await expect(editor).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-title')).toHaveText('Notes API');
+  await expect(strip.getByTestId('spec-visual-strip-section')).toHaveText([
+    'Servers1',
+    'Tags1',
+    'Paths2',
+    'Components5',
+    'Security1',
+  ]);
+  await expect(openRows).toHaveCount(0);
+
+  // A path is a group headed by its own name; its operations are its rows, each led by its method.
+  await expect(group('path:/notes').locator('[data-part-key="path:/notes"]:not([data-testid])')).toHaveText('/notes2');
+  await expect(group('path:/notes').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
+  await expect(group('path:/notes').getByTestId('spec-visual-row-name')).toHaveText(['List notes', 'Create a note']);
+  await expect(group('path:/notes/{noteId}').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'DEL']);
+
+  // A sidebar row leads the page as it leads the caret: the operation's row opens, in view, on its card.
+  await row('paths').click();
+  await row('path:/notes').click();
+  await row(LIST_NOTES).click();
+  const operation = visualRow(LIST_NOTES);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(openRows).toHaveCount(1);
+  await expect(operation.getByTestId('spec-visual-row-press')).toBeInViewport();
+  await expect(operation.getByTestId('spec-visual-row-summary')).toHaveText(
+    'Returns the notes, newest first. A tag narrows the list.',
+  );
+  await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes']);
+  await expect(operation.locator('[data-testid="spec-card-field"][data-field="operationId"]')).toHaveText(
+    'operationIdlistNotes',
+  );
+  await expect(operation.getByTestId('spec-visual-row-body')).toContainText('The notes, newest first');
+
+  // The page is read alone: the open row shows its part in the text, and nothing on the page writes.
+  await expect(operation.getByTestId('spec-visual-row-code')).toHaveText('Show in code');
+  await expect(operation.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await expect(operation.getByTestId('spec-visual-row-delete')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-add')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
+
+  // A name in the open card leads to its part: the schema's row opens and the operation's folds.
+  await operation.locator('[data-testid="spec-card-go"][data-outline-key="schema:Note"]').first().click();
+  await expect(visualRow('schema:Note')).toHaveAttribute('data-open', 'true');
+  await expect(openRows).toHaveCount(1);
+
+  // So does a tag an operation's row names, before the row is opened.
+  await visualRow('operation:/notes:post').getByTestId('spec-visual-row-relation').getByRole('link').click();
+  const tag = visualRow('tag:notes');
+  await expect(tag).toHaveAttribute('data-open', 'true');
+  await expect(tag.getByTestId('spec-visual-row-summary')).toHaveText('Notes and their tags');
+
+  // "Show in code" leads to the part in the text; the text was never changed.
+  await tag.getByTestId('spec-visual-row-code').click();
+  await expect(visual).toHaveCount(0);
+  await expect(editor).toHaveCount(1);
+  await expect(editor.locator('.view-lines')).toContainText('name: notes');
+  await expect(cleanStrip()).toHaveText('No problems found');
 });

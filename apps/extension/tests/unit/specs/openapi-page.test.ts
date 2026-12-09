@@ -1,0 +1,354 @@
+/**
+ * An OpenAPI text read as a page — the head with no list of its own,
+ * the sections the text holds in the sidebar's order with what each
+ * counts, a path and a webhook each a group of its operations, a group
+ * for each kind of reusable part, a row's folded facts by the kind of
+ * its part, no Add and no lack while the page is read alone, and the
+ * card an open row's body draws.
+ */
+
+import type { SpecFormat } from '@openheaders/core/types';
+import { buildSpecCardOf, readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
+import {
+  buildSpecPage,
+  buildSpecRowCard,
+  type SpecPage,
+  type SpecPageRow,
+  specPageWrites,
+} from '@openheaders/ui/workbench/components/specs/spec-page';
+import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
+import { describe, expect, it } from 'vitest';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
+
+const BARE =
+  'openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\npaths:\n  /only:\n    description: No operation yet\n';
+
+function sourceOf(text: string, format: SpecFormat = 'openapi-3.1') {
+  const groups = buildSpecOutlineGroups(text, format);
+  if (groups === null) throw new Error('the fixture does not parse');
+  return readSpecCardSource(text, format, groups);
+}
+
+function pageOf(text = NOTES_HTTP, format: SpecFormat = 'openapi-3.1'): SpecPage {
+  const read = buildSpecPage(sourceOf(text, format));
+  if (read === null) throw new Error('the fixture has no page');
+  return read;
+}
+
+function rowOf(outlineKey: string, text = NOTES_HTTP): SpecPageRow {
+  const rows = pageOf(text).sections.flatMap((section) => [
+    ...section.rows,
+    ...section.groups.flatMap((group) => group.rows),
+  ]);
+  const row = rows.find((candidate) => candidate.outlineKey === outlineKey);
+  if (row === undefined) throw new Error(`the page has no row ${outlineKey}`);
+  return row;
+}
+
+describe('the head of an OpenAPI page', () => {
+  it('says the document’s name, version and description, and where the text writes the first two', () => {
+    const { head } = pageOf();
+    expect(head.title).toBe('Notes API');
+    expect(head.subtitle).toBe('2.0.0');
+    expect(head.description).toContain('Notes over **HTTP**.');
+    expect(head.titleAt).toEqual(['info', 'title']);
+    expect(head.subtitleAt).toEqual(['info', 'version']);
+    expect(head.chip).toBe('OpenAPI 3.1');
+    expect(head.where).toEqual([]);
+    expect(head.external).toBe(false);
+  });
+
+  it('keeps the head’s own facts, and leaves the servers and the schemes every call must carry to the sections', () => {
+    const { head } = pageOf();
+    expect(head.sections).toHaveLength(1);
+    const [facts] = head.sections;
+    if (facts.kind !== 'fields') throw new Error('the head’s first section lists no fields');
+    expect(facts.heading).toBeNull();
+    expect(facts.fields.map((field) => field.name)).toEqual([
+      'summary',
+      'termsOfService',
+      'x-owner',
+      'contact',
+      'license',
+      'externalDocs',
+    ]);
+  });
+});
+
+describe('the sections of an OpenAPI page', () => {
+  it('lists the sections the text holds in the sidebar’s order, each with how many of what it is named for', () => {
+    // Three paths hold five operations: Paths counts its paths. Components counts its parts, whatever their kind.
+    expect(pageOf().sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([
+      ['servers', 2],
+      ['tags', 2],
+      ['paths', 3],
+      ['webhooks', 1],
+      ['components', 18],
+      ['security', 2],
+    ]);
+  });
+
+  it('lists a server, a tag and a requirement as rows of their section', () => {
+    const [servers, tags, , , , security] = pageOf().sections;
+    expect(servers.rows.map((row) => row.outlineKey)).toEqual(['server:0', 'server:1']);
+    expect(tags.rows.map((row) => row.outlineKey)).toEqual(['tag:notes', 'tag:account']);
+    expect(security.rows.map((row) => row.name)).toEqual(['bearerAuth', 'oauth2']);
+    for (const section of [servers, tags, security]) expect(section.groups).toEqual([]);
+  });
+
+  it('lists a group for each path and each webhook, named as the text names it, its operations the rows', () => {
+    const [, , paths, webhooks] = pageOf().sections;
+    expect(paths.rows).toEqual([]);
+    expect(
+      paths.groups.map((group) => [group.outlineKey, group.text, group.rows.map((row) => row.outlineKey)]),
+    ).toEqual([
+      ['path:/notes', '/notes', ['operation:/notes:get', 'operation:/notes:post']],
+      [
+        'path:/notes/{noteId}',
+        '/notes/{noteId}',
+        ['operation:/notes/{noteId}:get', 'operation:/notes/{noteId}:delete'],
+      ],
+      // A path written as a reference lists the operations the reusable path item writes.
+      ['path:/me', '/me', ['operation:/me:get']],
+    ]);
+    expect(
+      webhooks.groups.map((group) => [group.outlineKey, group.text, group.rows.map((row) => row.outlineKey)]),
+    ).toEqual([['webhook:noteChanged', 'noteChanged', ['webhook:noteChanged:operation:post']]]);
+  });
+
+  it('lists Components as a group for each kind the text holds, in the kinds’ own order', () => {
+    const components = pageOf().sections[4];
+    expect(components.rows).toEqual([]);
+    expect(components.groups.map((group) => [group.outlineKey, group.rows.map((row) => row.name)])).toEqual([
+      ['components:schemas', ['NoteId', 'Note', 'NoteInput', 'NotePage', 'Problem', 'Unused']],
+      ['components:securitySchemes', ['bearerAuth', 'oauth2']],
+      ['components:responses', ['Unauthorized', 'NotFound']],
+      ['components:parameters', ['noteId', 'limit']],
+      ['components:examples', ['notePage']],
+      ['components:requestBodies', ['NoteInput']],
+      ['components:headers', ['RateLimitRemaining']],
+      ['components:links', ['readNote']],
+      ['components:callbacks', ['noteCreated']],
+      ['components:pathItems', ['me']],
+    ]);
+  });
+
+  it('leaves out a section the text holds no part of, and keeps a path that lists no operation', () => {
+    const { sections } = pageOf(BARE);
+    expect(sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([['paths', 1]]);
+    expect(sections[0].groups).toEqual([{ outlineKey: 'path:/only', text: '/only', rows: [] }]);
+  });
+
+  it('reads an OpenAPI 3.0 text the same way', () => {
+    const text =
+      'openapi: 3.0.3\ninfo:\n  title: Old\n  version: 1.0.0\npaths:\n  /a:\n    get:\n      summary: Read a\n';
+    const read = pageOf(text, 'openapi-3.0');
+    expect(read.head.chip).toBe('OpenAPI 3.0');
+    expect(read.sections[0].groups[0].rows.map((row) => [row.method, row.name])).toEqual([['GET', 'Read a']]);
+  });
+});
+
+describe('a page that is read alone', () => {
+  it('says no Add at a head and lists no lack', () => {
+    const { sections, lacks } = pageOf();
+    expect(lacks).toEqual([]);
+    for (const section of sections) {
+      expect(section.insert, section.outlineKey).toBeUndefined();
+      for (const group of section.groups) expect(group.insert, group.outlineKey).toBeUndefined();
+    }
+  });
+
+  it('is OpenAPI’s: its page writes no text, AsyncAPI’s does', () => {
+    const formats: SpecFormat[] = ['openapi-3.0', 'openapi-3.1', 'asyncapi', 'protobuf', 'graphql'];
+    expect(formats.filter(specPageWrites)).toEqual(['asyncapi']);
+  });
+});
+
+describe('a row of an OpenAPI page', () => {
+  it('says an operation’s method, its summary as its name, the first line of its description and the tags it names', () => {
+    expect(rowOf('operation:/notes:get')).toEqual({
+      outlineKey: 'operation:/notes:get',
+      name: 'List notes',
+      method: 'GET',
+      summary: 'Returns the notes, newest first.',
+      relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
+    });
+  });
+
+  it('names an operation that says no summary by the path it is listed under, and says no line where it says no description', () => {
+    expect(rowOf('operation:/notes/{noteId}:delete')).toEqual({
+      outlineKey: 'operation:/notes/{noteId}:delete',
+      name: '/notes/{noteId}',
+      method: 'DELETE',
+      relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
+    });
+  });
+
+  it('says that an operation is no longer to be used', () => {
+    expect(rowOf('operation:/notes/{noteId}:get').deprecated).toBe(true);
+    expect(rowOf('operation:/notes:get').deprecated).toBeUndefined();
+  });
+
+  it('reads the operation of a path written as a reference, and of a webhook', () => {
+    expect(rowOf('operation:/me:get')).toEqual({
+      outlineKey: 'operation:/me:get',
+      name: 'Read the signed-in person',
+      method: 'GET',
+      relations: [{ label: 'account', outlineKey: 'tag:account' }],
+    });
+    expect(rowOf('webhook:noteChanged:operation:post')).toEqual({
+      outlineKey: 'webhook:noteChanged:operation:post',
+      name: 'A note changed',
+      method: 'POST',
+      relations: [{ label: 'notes', outlineKey: 'tag:notes' }],
+    });
+  });
+
+  it('names a tag the document does not list, with nowhere to lead', () => {
+    const text = [
+      'openapi: 3.1.0',
+      'info:',
+      '  title: T',
+      '  version: 1.0.0',
+      'paths:',
+      '  /a:',
+      '    get:',
+      '      tags: [loose]',
+      '',
+    ].join('\n');
+    expect(rowOf('operation:/a:get', text).relations).toEqual([{ label: 'loose' }]);
+  });
+
+  it('says a server and a tag by its name and the first line of its description', () => {
+    expect(rowOf('server:0')).toEqual({
+      outlineKey: 'server:0',
+      name: 'https://{region}.api.openheaders.io/v2',
+      summary: 'Production, one a region',
+      relations: [],
+    });
+    expect(rowOf('tag:notes')).toEqual({
+      outlineKey: 'tag:notes',
+      name: 'notes',
+      summary: 'Notes and their content',
+      relations: [],
+    });
+  });
+
+  it('marks a parameter with the place it is carried in, and any other part with the type it says', () => {
+    expect(rowOf('component:parameters:limit')).toEqual({
+      outlineKey: 'component:parameters:limit',
+      name: 'limit',
+      summary: 'How many notes a page holds',
+      chip: 'query',
+      relations: [],
+    });
+    expect(rowOf('schema:Note')).toEqual({
+      outlineKey: 'schema:Note',
+      name: 'Note',
+      summary: 'One note',
+      chip: 'object',
+      relations: [],
+    });
+    expect(rowOf('securityScheme:oauth2')).toEqual({
+      outlineKey: 'securityScheme:oauth2',
+      name: 'oauth2',
+      chip: 'oauth2',
+      relations: [],
+    });
+  });
+
+  it('says a part’s summary before its description, and one line of a description of many', () => {
+    expect(rowOf('component:examples:notePage').summary).toBe('A first page');
+    const text = [
+      'openapi: 3.1.0',
+      'info:',
+      '  title: T',
+      '  version: 1.0.0',
+      'tags:',
+      '  - name: long',
+      '    description: |',
+      '',
+      '      The first line.',
+      '',
+      '      A second paragraph.',
+      '',
+    ].join('\n');
+    expect(rowOf('tag:long', text).summary).toBe('The first line.');
+  });
+
+  it('says a name alone for a part that says nothing of itself', () => {
+    expect(rowOf('component:callbacks:noteCreated')).toEqual({
+      outlineKey: 'component:callbacks:noteCreated',
+      name: 'noteCreated',
+      relations: [],
+    });
+    expect(rowOf('security:0')).toEqual({ outlineKey: 'security:0', name: 'bearerAuth', relations: [] });
+  });
+
+  it('reads a reusable part written as a reference through it, and names the part it stands for', () => {
+    const text = [
+      'openapi: 3.1.0',
+      'info:',
+      '  title: T',
+      '  version: 1.0.0',
+      'components:',
+      '  schemas:',
+      '    Id:',
+      '      type: string',
+      '      description: An identifier',
+      '    NoteId:',
+      "      $ref: '#/components/schemas/Id'",
+      '',
+    ].join('\n');
+    expect(rowOf('schema:NoteId', text)).toEqual({
+      outlineKey: 'schema:NoteId',
+      name: 'NoteId',
+      summary: 'An identifier',
+      chip: 'string',
+      ref: { text: 'Id', outlineKey: 'schema:Id' },
+      relations: [],
+    });
+  });
+});
+
+describe('the card of an open row of an OpenAPI page', () => {
+  const names = (outlineKey: string) => {
+    const [first] = buildSpecRowCard(sourceOf(NOTES_HTTP), outlineKey)?.sections ?? [];
+    return first?.kind === 'fields' && first.heading === null ? first.fields.map((field) => field.name) : null;
+  };
+
+  it('leads an operation’s fields with its summary, which its line draws as its name, then its id', () => {
+    expect(names('operation:/notes:get')).toEqual(['summary', 'operationId', 'tags']);
+    expect(names('operation:/notes/{noteId}:delete')).toEqual(['operationId', 'tags']);
+  });
+
+  it('says where the text writes them, and leaves the card of the Spec Preview window as it was', () => {
+    const source = sourceOf(NOTES_HTTP);
+    const card = buildSpecCardOf(source, 'operation:/notes:get');
+    const row = buildSpecRowCard(source, 'operation:/notes:get');
+    expect(card?.lineFields?.map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
+      ['summary', [['paths', '/notes', 'get', 'summary']]],
+      ['operationId', [['paths', '/notes', 'get', 'operationId']]],
+    ]);
+    expect(card?.title).toBe('List notes');
+    expect(card?.subtitle).toBe('listNotes');
+    expect(row?.sections.slice(1)).toEqual(card?.sections.slice(1));
+  });
+
+  it('leads a parameter’s fields with the place it is carried in, and a scheme’s with its type', () => {
+    expect(names('component:parameters:limit')?.[0]).toBe('in');
+    expect(names('securityScheme:bearerAuth')?.[0]).toBe('type');
+  });
+
+  it('is none for a key the outline does not hold', () => {
+    expect(buildSpecRowCard(sourceOf(NOTES_HTTP), 'operation:/gone:get')).toBeNull();
+  });
+});
+
+describe('an OpenAPI text that says almost nothing', () => {
+  it('still has a page: a head with no name and no section', () => {
+    const read = pageOf('openapi: 3.1.0\n');
+    expect(read.sections).toEqual([]);
+    expect(read.head.title).toBe('');
+  });
+});

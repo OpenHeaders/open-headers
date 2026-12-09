@@ -214,6 +214,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.face.code': 'Code',
   'workbench.editors.spec.face.visual': 'Visuel',
   'workbench.editors.spec.visual.none': 'Visuel lit un document AsyncAPI 3.',
+  'workbench.editors.spec.visual.unread': 'Visuel ne peut pas lire ce document.',
   'workbench.editors.spec.visual.behind':
     'Ce texte ne peut pas être analysé. La page est celle du dernier texte qui a pu être analysé.',
   'workbench.editors.spec.visual.add': 'Ajouter',

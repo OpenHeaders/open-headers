@@ -202,6 +202,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.face.code': 'コード',
   'workbench.editors.spec.face.visual': 'ビジュアル',
   'workbench.editors.spec.visual.none': 'ビジュアルは AsyncAPI 3 のドキュメントを読みます。',
+  'workbench.editors.spec.visual.unread': 'ビジュアルはこのドキュメントを読めません。',
   'workbench.editors.spec.visual.behind': 'このテキストは解析できません。ページは最後に解析できたテキストのものです。',
   'workbench.editors.spec.visual.add': '追加',
   'workbench.editors.spec.visual.showInCode': 'コードで表示',

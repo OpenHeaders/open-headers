@@ -187,6 +187,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.face.code': '代码',
   'workbench.editors.spec.face.visual': '可视化',
   'workbench.editors.spec.visual.none': '可视化视图读取 AsyncAPI 3 文档。',
+  'workbench.editors.spec.visual.unread': '可视化视图无法读取此文档。',
   'workbench.editors.spec.visual.behind': '此文本无法解析。页面来自上一次可解析的文本。',
   'workbench.editors.spec.visual.add': '添加',
   'workbench.editors.spec.visual.showInCode': '在代码中显示',

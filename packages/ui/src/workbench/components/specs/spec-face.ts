@@ -12,9 +12,9 @@ import { useSyncExternalStore } from 'react';
 
 export type SpecFace = 'code' | 'visual';
 
-/** Whether a format's text has a page to read. */
+/** Whether a format's text has a page to read: AsyncAPI's and OpenAPI's have. */
 export function specFormatHasVisual(format: SpecFormat): boolean {
-  return format === 'asyncapi';
+  return format === 'asyncapi' || format === 'openapi-3.0' || format === 'openapi-3.1';
 }
 
 let faces: ReadonlyMap<string, SpecFace> = new Map();

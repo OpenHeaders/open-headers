@@ -163,13 +163,17 @@ const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {
   pathItems: pathItemCard,
 };
 
+/** What the document's head says of itself (`headFacts`). */
+export function openApiHeadFacts(reading: OpenApiReading, format: SpecFormat): SpecCardBody {
+  return headFacts(reading, format, { info: INFO_READ, root: HEAD_READ });
+}
+
 /**
- * The head's card: what the document says of itself (`headFacts`), then
- * its servers as names that lead to them and the schemes every call
- * must carry.
+ * The head's card: what the document says of itself, then its servers
+ * as names that lead to them and the schemes every call must carry.
  */
 export function openApiHeadCard(reading: OpenApiReading, format: SpecFormat): SpecCardBody {
-  const facts = headFacts(reading, format, { info: INFO_READ, root: HEAD_READ });
+  const facts = openApiHeadFacts(reading, format);
   return {
     ...facts,
     sections: [
