@@ -176,7 +176,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': '디버그 모드',
   'workbench.docs.body.systemStatus.debugModeSubtitle': '디버거 연결 상태',
   'workbench.docs.body.systemStatus.debugMode1':
-    '디버그 모드가 요청을 정확히 대응시키려고 탭에 연결하는 디버거를 비춥니다. 꺼짐은 초록을 보고합니다. 스위치가 꺼진 동안 결함은 의미가 없습니다. 켜짐이면 행이 연결된 탭을 셉니다. 브라우저가 연결을 거부한 탭은 빨강으로, 휴리스틱 경로로 되돌아간 탭은 노랑으로 바꿉니다.',
+    '디버그 모드가 요청을 정확히 대응시키려고 탭에 연결하는 디버거를 비춥니다. 꺼짐은 초록을 보고합니다. 스위치가 꺼진 동안 결함은 의미가 없습니다. 켜짐이면 행이 연결된 탭과, 브라우저의 디버그 배너에서 취소해 일시 중지된 탭을 셉니다. 브라우저가 연결을 거부한 탭은 빨강으로 바꿉니다.',
   'workbench.docs.body.systemStatus.debugMode2':
     '디버거 API 지원이 없는 브라우저는 이 리포터를 설치하지 않으므로 거기서는 행이 회색으로 남고 휴리스틱 경로만 있습니다.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': '꺼짐',
@@ -184,9 +184,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': '켜짐 · 탭 N개',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— 스위치가 꺼져 있거나, 켜져 있고 연결된 탭이 모두 정상입니다.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': '탭 N이 휴리스틱으로 되돌아감',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— 디버거가 그 탭에서 떨어졌고(예: 배너 취소) 다시 연결될 때까지 탭은 휴리스틱 경로로 대응됩니다.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': '탭 N 연결 실패',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— 브라우저가 연결을 거부했습니다. 보통 다른 디버거가 이미 그 탭을 잡고 있기 때문입니다.',

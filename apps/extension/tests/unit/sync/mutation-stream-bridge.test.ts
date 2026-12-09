@@ -29,6 +29,7 @@ import {
   type MutationEnvelope,
   type MutatorContext,
   RULE_ENTITY_TYPE,
+  setPerson,
 } from '@openheaders/core/sync';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import type { Rule } from '@openheaders/core/types';
@@ -55,6 +56,7 @@ import {
   getOracleForCurrentWorkspace,
   getOrCreateWorkspaceService,
   releaseWorkspaceService,
+  snapshotPeoplePostStates,
 } from '@openheaders/oracle/sync/service';
 import {
   bootstrap as bootstrapWorkspaces,
@@ -328,6 +330,39 @@ describe('applyInboundMutationBatch', () => {
     expect(__seenMutationStreamCountForTests()).toBe(0);
   });
 
+  describe('a record the server writes by itself (the people record)', () => {
+    const john = { id: '01900000-0000-7000-8000-0000000000e1', name: 'John Doe', kind: 'user' };
+    const aRow = (ms: number) => setPerson(ctx(ms), { person: john }).batch;
+
+    it("drops a peer's write of it at ingest — an editor's and the operator's alike", async () => {
+      await applyInboundMutationBatch(aRow(8_200), { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+      await applyInboundMutationBatch(aRow(8_300), {
+        snapshot: makePeerSnapshot(null, { localAdmin: true }),
+        userId: PEER_USER_ID,
+      });
+
+      expect(snapshotPeoplePostStates(wsId)).toEqual([]);
+      expect(__seenMutationStreamCountForTests()).toBe(0);
+    });
+
+    it('drops it alone from a batch that carries other writes, and applies those', async () => {
+      const r = makeRule(generateUid());
+      const rule = seedRule(r, ctx(8_400));
+      const mixed = { batchId: rule.batchId, mutations: [...rule.mutations, ...aRow(8_500).mutations] };
+
+      await applyInboundMutationBatch(mixed, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
+
+      expect(getOracleForCurrentWorkspace()?.materializeOne(RULE_ENTITY_TYPE, r.uid)).toBeTruthy();
+      expect(snapshotPeoplePostStates(wsId)).toEqual([]);
+    });
+
+    it('takes it as sent on a client host, which is handed no actor', async () => {
+      await applyInboundMutationBatch(aRow(8_600));
+
+      expect(snapshotPeoplePostStates(wsId).map((entry) => entry.people.rows)).toEqual([[john]]);
+    });
+  });
+
   it('applies as the PEER actor when one is threaded — an editor grant admits the batch', async () => {
     const audits: ResolvedAuditEntry[] = [];
     setAuditSink((entry) => audits.push(entry));
@@ -512,11 +547,13 @@ describe('applyInboundMutationBatch', () => {
         path: ACTIVE_WORKSPACE_PATH,
         value: wsId,
       });
-      const response = await applySyncRequest({
-        type: 'oh.sync.apply',
-        batch: { batchId: 'b-global-bundle', mutations: [remove, flip] },
-        applyOrigin: 'local',
-      });
+      const response = await applySyncRequest(
+        {
+          type: 'oh.sync.apply',
+          batch: { batchId: 'b-global-bundle', mutations: [remove, flip] },
+        },
+        'person',
+      );
       expect(response.ok).toBe(true);
       const pointer = getGlobalOracle()?.materializeOne(ACTIVE_WORKSPACE_ENTITY_TYPE, ACTIVE_WORKSPACE_ID);
       expect(pointer?.data).toMatchObject({ [ACTIVE_WORKSPACE_PATH]: wsId });
@@ -634,6 +671,33 @@ describe('applyInboundMutationBatch', () => {
       }
     });
 
+    it('a removal of a row this host does not hold is judged as a write on it, never as a create', async () => {
+      const audits: ResolvedAuditEntry[] = [];
+      setAuditSink((entry) => audits.push(entry));
+      try {
+        const removal = globalEnvelope(17_500, {
+          kind: 'removeFromSet',
+          type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+          id: EXTENSION_WORKSPACE_ID,
+          path: EXTENSION_WORKSPACES_SET_PATH,
+          itemId: 'ws-never-here',
+        });
+        await applyInboundMutationBatch(
+          { batchId: 'b-global-5b', mutations: [removal] },
+          {
+            snapshot: makePeerSnapshot(null, { functionalRoles: [WORKSPACE_CREATE_FUNCTIONAL_ROLE] }),
+            userId: PEER_USER_ID,
+          },
+        );
+        expect(audits.some((a) => a.capability === 'workspace.create')).toBe(false);
+        const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === 'ws-never-here');
+        expect(gate?.decision.allow).toBe(false);
+        expect(hasRecentlyApplied(removal.mutationId)).toBe(false);
+      } finally {
+        resetAuditSink();
+      }
+    });
+
     it('the workspace.create grant admits the mint and the creator lands an owner WRA', async () => {
       const audits: ResolvedAuditEntry[] = [];
       setAuditSink((entry) => audits.push(entry));
@@ -699,8 +763,10 @@ describe('applyInboundMutationBatch', () => {
           await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
           const gate = audits.find((a) => a.capability === 'daemon.workspace-visibility');
           expect(gate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
+          expect(gate?.act).toBe('workspace:visibility');
           expect(gate?.workspaceId).toBe(wsId);
           expect(gate?.actorUserId).toBe(PEER_USER_ID);
+          expect(audits.find((a) => a.capability === 'workspace.write')?.act).toBeUndefined();
           expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
           expect(flipped).toEqual([]);
         } finally {

@@ -93,50 +93,12 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'ポップアップ：ショートカットのヘルプを切り替え',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'ポップアップのキーボードショートカットのチートシートを表示または非表示にします。',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'ポップアップ：オプションメニューを切り替え',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'フッターのオプションドロップダウンを開閉します。',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'ポップアップ：検索にフォーカス',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'キーボードフォーカスをアクティブなタブの検索入力に移します。',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'ポップアップ：前のページ',
-  'workbench.settings.def.keyboard.popup.prevPage.description': 'アクティブなタブでルールの前のページに移動します。',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'ポップアップ：次のページ',
-  'workbench.settings.def.keyboard.popup.nextPage.description': 'アクティブなタブでルールの次のページに移動します。',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'ポップアップ：下へ移動',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'フォーカスされた行を進めます。ArrowDown は常にエイリアスとして使えます。',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'ポップアップ：上へ移動',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'フォーカスを前の行に移します。ArrowUp は常にエイリアスとして使えます。',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'ポップアップ：展開 / サブ行に入る',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'フォーカスされた行を展開します。ArrowRight と Enter は常にエイリアスとして使えます。',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'ポップアップ：折りたたみ / サブ行から出る',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'フォーカスされた行を折りたたみます。ArrowLeft は常にエイリアスとして使えます。',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'ポップアップ：行を切り替え',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'フォーカスされたルールのオン / オフを切り替えます。デフォルトはスペースキーです。',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'ポップアップ：行を編集',
-  'workbench.settings.def.keyboard.popup.editRow.description':
-    'フォーカスされたルールをワークスペースエディターで開きます。',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'ポップアップ：値をコピー',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'フォーカスされた行の主要な値をクリップボードにコピーします。',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'ポップアップ：行を削除',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'フォーカスされた行を削除待ちにします。もう一度押す（または Enter）と確定します。',
   'workbench.settings.def.keyboard.popup.addRule.label': 'ポップアップ：ルールを追加',
   'workbench.settings.def.keyboard.popup.addRule.description': 'ポップアップから新しいルールを作成します。',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label':
     'ポップアップ：ルールの一時停止を切り替え（グローバル）',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'すべてのコレクションのすべてのルールを一時停止または再開します。',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'ポップアップ：一時停止を切り替え（フォーカスされたコレクション / フォルダー）',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    '「コレクション」タブでフォーカスされたコレクションまたはフォルダーを一時停止または再開します。個々のルール行には効果がありません。ルールは代わりに有効化の切り替え（Space）を使います。',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'ポップアップ：テーマを順に切り替え',
   'workbench.settings.def.keyboard.popup.cycleTheme.description': 'ライト、ダーク、自動のテーマを順に切り替えます。',
   'workbench.settings.def.keyboard.popup.toggleCompactMode.label': 'ポップアップ：コンパクトモードを切り替え',
@@ -144,15 +106,14 @@ export const workbenchSettingsDefsKeyboard = {
     'ポップアップの密度をコンパクトと快適の間で切り替えます。',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'ポップアップ：ワークスペースを開く',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': 'フルのワークスペースタブを開きます。',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'ポップアップ：ブラウザーインターセプターを開く',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    'ワークスペースでブラウザーインターセプターを開きます。',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'ポップアップ：API リクエストを開く',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': 'ワークスペースで API リクエストを開きます。',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'ポップアップ：設定を開く',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     '新しいワークスペースタブで設定ページを開きます。ワークスペースのバインディングと一致します。',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'ポップアップ：「このページ」タブ',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': '「このページ」のルールタブをアクティブにします。',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'ポップアップ：「すべてのルール」タブ',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': '「すべてのルール」タブをアクティブにします。',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'ポップアップ：「コレクション」タブ',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': '「コレクション」タブをアクティブにします。',
   'workbench.settings.def.keyboard.popup.toggleSurface.label':
     'ポップアップ：面を切り替え（ポップアップ ↔ サイドパネル）',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
@@ -160,4 +121,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'ポップアップ：ツアーガイドを開く',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'どのポップアップタブからでもウェルカムツアーを再生します。',
+  'workbench.settings.def.keyboard.filter.matchCase.label': '大文字と小文字を区別',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'フィルター入力にフォーカスがある間、この一致トグルを切り替えます。',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': '単語単位で一致',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'フィルター入力にフォーカスがある間、この一致トグルを切り替えます。',
+  'workbench.settings.def.keyboard.filter.regex.label': '正規表現を使用',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'フィルター入力にフォーカスがある間、この一致トグルを切り替えます。',
 } as const satisfies Catalog;

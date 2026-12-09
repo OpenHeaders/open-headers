@@ -17,6 +17,7 @@ import type {
   SessionHookInput,
   WsConnectSnapshot,
 } from '@openheaders/core/scripts';
+import { holdByTimer } from '@openheaders/core/scripts/run-deadline';
 import { endScriptSession, executeScript } from '@openheaders/core/scripts/runner';
 import { describe, expect, it } from 'vitest';
 
@@ -81,6 +82,7 @@ async function runHook(
         value: request.op === 'session.send' || request.op === 'session.publish' ? { success: true } : null,
       };
     },
+    holdToTime: holdByTimer,
   });
   if (options.sessionId === undefined) endScriptSession(req.sessionId);
   return result;
@@ -195,6 +197,7 @@ describe('ws-on-message', () => {
           ok: true,
           value: { success: false, error: 'The session is not open.' },
         }),
+        holdToTime: holdByTimer,
       },
     );
     endScriptSession('session-refused');
@@ -445,6 +448,7 @@ describe('mqtt-on-message', () => {
           ok: true,
           value: { success: false, error: 'The session is not open.' },
         }),
+        holdToTime: holdByTimer,
       },
     );
     endScriptSession('session-refused-mqtt');

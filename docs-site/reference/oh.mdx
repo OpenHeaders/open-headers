@@ -23,6 +23,7 @@ the daemon's active workspace. The server-side control binary is
 | `oh upgrade [--channel <line>]` | Download and install the newest release of this binary |
 | `oh autoupdate [on\|off]` | Show or set background self-update (binary installs only; default on) |
 | `oh changelog` | Show this release's notes (embedded at build; works offline) |
+| `oh spec lint <file>` | Check an OpenAPI, AsyncAPI, Protobuf or GraphQL file; the first two also against their workspace's rules file, else the built-in rules (on this machine; no daemon) |
 | `oh completion bash\|zsh` | Print a shell completion script (source it from your profile) |
 | `oh tui` | Open the terminal dashboard (early preview) |
 
@@ -49,6 +50,9 @@ the daemon's active workspace. The server-side control binary is
 | `oh env switch <name-or-uid>` | Switch the active environment by uid or name |
 | `oh vars set <name> <value>` | Upsert a variable in workspace scope (or a collection scope) |
 | `oh workspace switch <id>` | Make a workspace the active one on the daemon host |
+| `oh workflow pause <name-or-uid>` | Pause a workflow's schedule on every device (a going run is not cut) |
+| `oh workflow resume <name-or-uid>` | Resume a workflow's paused schedule |
+| `oh workflow stop <name-or-uid>` | Stop a workflow's going runs on the daemon host, whatever started them |
 
 ## Execute commands
 
@@ -82,9 +86,10 @@ Sends and runs are real network egress, gated behind the daemon's
 | `--none` | env switch only: select "No environment" |
 | `--collection <uid>` | vars set only: target that collection's variable scope |
 | `--secret` | vars set only: store the value as a masked secret |
-| `--env <name-or-uid>` | request send / workflow run / run: environment to resolve variables under |
-| `--reporter <format>` | run only: human (default), json, or junit |
-| `--output <file>` | run only: write the report to a file (summary stays on stderr) |
+| `--env <name-or-uid>` | request send / workflow run / run: resolve variables under it; workflow stop: its runs alone |
+| `--reporter <format>` | run / spec lint: human (default), json, or junit |
+| `--output <file>` | run / spec lint: write the report to a file (summary stays on stderr) |
+| `--ruleset <file>` | spec lint only: the rules file to check an OpenAPI or AsyncAPI file against (default: .spectral.yaml beside the nearest workspace.yaml above the file) |
 | `--bail` | run only: stop at the first failure; the rest report skipped |
 | `--channel <stable\|beta>` | upgrade only: release line to install from (persists like oh channel) |
 | `--no-color` | tui only: disable color output (NO_COLOR is honored too) |

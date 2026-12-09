@@ -5,12 +5,13 @@
  * and only for that reason.
  */
 
+import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/inspection';
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import BodyStateView from '@openheaders/ui/panel/components/detail/BodyStateView';
 import PreviewPane from '@openheaders/ui/panel/components/detail/PreviewPane';
-import { BodyCaptureControlContext } from '@openheaders/ui/panel/data/body-capture-control';
+import { BodyCaptureControlContext, type BodyCaptureOffer } from '@openheaders/ui/panel/data/body-capture-control';
 import type { BodyState } from '@openheaders/ui/panel/data/response-body-state';
 import { OwnDebugModeSwitch } from '@openheaders/ui/shared/debug-mode';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
@@ -21,13 +22,16 @@ import {
   get as getSetting,
   initSettingsStore,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { findAskCard } from '../helpers/debug-mode-ask';
 
 const HINT = /available in Chrome and Edge/i;
 const NOTICE = 'Content is available only with DevTools opened, or with Debug mode on.';
 const FEED_CLOSED: BodyState = { kind: 'unavailable', reason: 'feed-closed' };
-const CONTROL = <span data-testid="host-control">host control</span>;
+const CONTROL: BodyCaptureOffer = { control: <span data-testid="host-control">host control</span> };
+const CLOSER_REASON = 'Debug mode is paused on this tab.';
+const WITH_REASON: BodyCaptureOffer = { ...CONTROL, detail: CLOSER_REASON };
 
 class NoopDictStorage implements DictStorage {
   async load(_scope: SettingScope): Promise<Record<string, unknown>> {
@@ -82,6 +86,28 @@ describe('the Response pane', () => {
     },
   );
 
+  it('says the host’s closer reason in place of the notice’s own sentence', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={WITH_REASON}>
+        <BodyStateView state={FEED_CLOSED} declaredMime="application/json" />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByText('Response body not available')).toBeTruthy();
+    expect(screen.getByText(CLOSER_REASON)).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.getByTestId('host-control')).toBeTruthy();
+  });
+
+  it('keeps another notice’s own sentence, whatever the host offers', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={WITH_REASON}>
+        <BodyStateView state={{ kind: 'unavailable', reason: 'host' }} declaredMime="application/json" />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.queryByText(CLOSER_REASON)).toBeNull();
+    expect(screen.queryByTestId('host-control')).toBeNull();
+  });
+
   it('offers no control while the response is still loading', () => {
     render(
       <BodyCaptureControlContext.Provider value={CONTROL}>
@@ -106,16 +132,28 @@ describe('the Preview pane', () => {
 
   it('offers no control under another notice', () => {
     render(
-      <BodyCaptureControlContext.Provider value={CONTROL}>
+      <BodyCaptureControlContext.Provider value={WITH_REASON}>
         <PreviewPane state={{ kind: 'unavailable', reason: 'host' }} mime="application/json" size={0} />
       </BodyCaptureControlContext.Provider>,
     );
     expect(screen.queryByTestId('host-control')).toBeNull();
+    expect(screen.queryByText(CLOSER_REASON)).toBeNull();
+  });
+
+  it('says the host’s closer reason in place of the notice’s own sentence', () => {
+    render(
+      <BodyCaptureControlContext.Provider value={WITH_REASON}>
+        <PreviewPane state={FEED_CLOSED} mime="application/json" size={0} />
+      </BodyCaptureControlContext.Provider>,
+    );
+    expect(screen.getByText(CLOSER_REASON)).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.getByTestId('host-control')).toBeTruthy();
   });
 });
 
 describe('OwnDebugModeSwitch — the in-browser panel’s control', () => {
-  it('drives this browser’s own Debug mode', async () => {
+  it('drives this browser’s own Debug mode, asking before it turns it on', async () => {
     registerCapability('cdpInspection', () => true);
     render(<OwnDebugModeSwitch />);
     const toggle = screen.getByRole('switch') as HTMLButtonElement;
@@ -123,8 +161,21 @@ describe('OwnDebugModeSwitch — the in-browser panel’s control', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
 
     fireEvent.click(toggle);
+    const asked = await findAskCard();
+    expect(getSetting('inspection.cdpEnabled')).toBe(false);
+    // The switch's hint steps aside for the question: Escape must reach the card, not a hint over it.
+    fireEvent.mouseEnter(toggle);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(document.querySelector('.ant-tooltip:not(.ant-tooltip-hidden)')).toBeNull();
+
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
     expect(getSetting('inspection.cdpEnabled')).toBe(true);
+
+    // Off again is one press.
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(getSetting('inspection.cdpEnabled')).toBe(false);
   });
 
   it('is disabled with the Chrome / Edge hint where the browser cannot drive its debugger', () => {

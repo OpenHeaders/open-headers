@@ -104,6 +104,7 @@ export async function emitPlanAsLocalMutations(args: EmitPlanArgs): Promise<bool
         ...(target.workspaceVars ? { workspaceVars: target.workspaceVars } : {}),
         ...(target.vault ? { vault: target.vault } : {}),
         ...(target.trustedRoots ? { trustedRoots: target.trustedRoots } : {}),
+        ...(target.specRules ? { specRules: target.specRules } : {}),
       },
       {
         nextCtx: (): MutatorContext => svc.context.next({ surfaceId: 'sw' }),
@@ -129,7 +130,7 @@ function treeSlice<T extends { path: string }>(
 
 async function applyAll(oracle: WorkspaceServiceState['oracle'], batches: EmissionBatch[]): Promise<void> {
   for (const { label, batch } of batches) {
-    const result = await oracle.apply(batch);
+    const result = await oracle.apply(batch, 'person');
     if (!result.ok) {
       logger.warn(
         'WorkspaceImportOrchestrator',

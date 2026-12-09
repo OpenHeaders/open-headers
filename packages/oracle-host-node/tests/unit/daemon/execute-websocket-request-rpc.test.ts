@@ -65,6 +65,10 @@ vi.mock('@openheaders/oracle/workspace/extension-workspace-store', () => ({
   getActiveWorkspaceId: () => 'ws-active',
   peekActiveWorkspaceId: () => 'ws-active',
 }));
+// Trust at arrival: nothing is held here (the oracle's `held-session.test.ts` has the held sessions).
+vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('@openheaders/oracle/storage', () => ({
   wsKeys: (ws: string) => ({
     websocketRequests: { key: `oh.ws.${ws}.websocketRequests` },
@@ -76,7 +80,20 @@ vi.mock('@openheaders/oracle/storage', () => ({
 
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { closeActiveWsSession, sendActiveWsSessionMessage } from '@openheaders/oracle/live/ws-exec/session-plane';
-import { handleExecuteWebSocketRequestRpc } from '../../../src/daemon/execute-websocket-request-rpc';
+import { handleExecuteWebSocketRequestRpc as wsRequestThroughDoor } from '../../../src/daemon/execute-websocket-request-rpc';
+import type { NodeSessionDoor } from '../../../src/daemon/session-route-host';
+
+/** Every case of this suite speaks through one door: this host's own window. */
+const handleExecuteWebSocketRequestRpc = (
+  message: Record<string, unknown>,
+  transport: WsTransport,
+  emitWsStreamEvent?: NonNullable<NodeSessionDoor['emitWsStreamEvent']>,
+) =>
+  wsRequestThroughDoor(message, {
+    asker: 'own-window',
+    wsTransport: transport,
+    ...(emitWsStreamEvent ? { emitWsStreamEvent } : {}),
+  });
 
 function makeWsRequest(overrides: Partial<WebSocketRequest> = {}): WebSocketRequest {
   return {

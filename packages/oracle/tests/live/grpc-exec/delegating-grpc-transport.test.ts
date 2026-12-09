@@ -14,7 +14,7 @@
  * drops the held riders.
  */
 
-import type { DelegatedSocketEvent } from '@openheaders/core/protocol';
+import { type DelegatedSocketEvent, LOCAL_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { type DelegatedGrpcWire, encodeDelegatedGrpcResponse } from '../../../src/live/grpc-exec/delegated-wire';
 import { createDelegatingGrpcTransport } from '../../../src/live/grpc-exec/delegating-grpc-transport';
@@ -155,6 +155,17 @@ describe('createDelegatingGrpcTransport — a unary call', () => {
     expect(failure).toBeInstanceOf(GrpcTransportError);
     expect(failure).toMatchObject({ message: 'TLS certificate error', canonicalStatus: 14, hint });
     expect(transport.executedOn()).toEqual(EXECUTED_ON);
+  });
+
+  it('throws a refusal a wire relays as an answer with its own sentence, with no host stamped', async () => {
+    const transport = createDelegatingGrpcTransport({
+      wire: fakeWire(async () => ({ success: false, error: LOCAL_PEER_EXECUTE_DISABLED_MESSAGE })),
+      workspaceId: 'ws-1',
+    });
+    const failure = await transport.invoke(REQUEST).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(GrpcTransportError);
+    expect(failure).toMatchObject({ message: LOCAL_PEER_EXECUTE_DISABLED_MESSAGE });
+    expect(transport.executedOn()).toBeNull();
   });
 
   it('throws a dead wire, a missing answer and a reply that does not decode as the seam error', async () => {

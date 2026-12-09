@@ -32,17 +32,21 @@ function setAuthHeader(headers: Array<{ key: string; value: string }>, key: stri
 }
 
 /** What `applyAuth` hands back beyond the folded headers / params:
- *  the DPoP proof material when the oauth2 bundle is key-bound — twin
- *  of the oracle resolver's `AppliedAuth`. */
+ *  the DPoP proof material when the oauth2 bundle is key-bound, and
+ *  the word that a held send's token was not read — twin of the oracle
+ *  resolver's `AppliedAuth`. */
 export interface AppliedAuth {
   dpop?: OAuth2DpopProofMaterial;
+  oauthTokenHeld?: true;
 }
 
+/** `held` is a send this device holds back: its OAuth token is not read. */
 export async function applyAuth(
   auth: AuthConfig,
   headers: Array<{ key: string; value: string }>,
   params: Array<{ key: string; value: string }>,
   resolveStr: (s: string) => string,
+  held = false,
 ): Promise<AppliedAuth> {
   // `disabled` suspends the contribution without discarding the config
   // (the Headers table's auth-row checkbox drives it) — twin of the
@@ -136,7 +140,9 @@ export async function applyAuth(
     // a missing/expired token surfaces in the response panel as a
     // 401 from the target API, which is more actionable for the
     // user than an extension-generated error. The Status pill +
-    // observability log capture the detail either way.
+    // observability log capture the detail either way. A held send
+    // reads no bundle at all and goes with no token.
+    if (held) return { oauthTokenHeld: true };
     let bundle = await getOAuthTokenBundle(auth.credentialRef);
     if (bundle && isOAuthTokenExpired(bundle) && canRenewSilently(auth, Boolean(bundle.refreshToken))) {
       try {

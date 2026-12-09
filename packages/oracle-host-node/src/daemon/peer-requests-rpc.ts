@@ -7,8 +7,9 @@
  * peers, with
  * the per-frame gating law the peer admin plane established: the PEER's
  * identity snapshot resolves fresh on every call (a revocation bites
- * the next frame), the decision gates on a workspace CAPABILITY as the
- * authenticated user, and every capability decision is audited.
+ * the next frame), the decision gates on a workspace ACT as the
+ * authenticated user, and every decision is audited under the act's
+ * capability (`peer-act-gate.ts`).
  *
  * Tiering mirrors the MCP execute precedent, in order:
  *
@@ -17,24 +18,24 @@
  *      loopback fact, read fresh per frame, the refusal naming the
  *      tier), shared with the DELEGATED family's plane
  *      (`delegated-requests-rpc.ts`).
- *   2. Capability as the peer's user on the TARGET workspace —
- *      `workspace.write` for a send (the MCP execute mapping) and for
- *      the destructive jar clear and per-entry delete;
- *      `workspace.read` for the value-free jar summary. The jar channels carry no opt-in: they ride
- *      authenticated admission + this per-workspace RBAC.
+ *   2. The act as the peer's user on the TARGET workspace —
+ *      `request:run` for a send, `cookie:clear` for the destructive jar
+ *      clear and per-entry delete, `cookie:read` for the value-free jar
+ *      summary, `workspace:read` for the script fact. The jar channels
+ *      carry no opt-in: they ride authenticated admission + this
+ *      per-workspace RBAC.
  *
  * The gates live HERE, beside the channel table — the in-process
  * `dispatchRpc` reaches the same handlers ungated because its caller
  * is the operator by construction.
+ *
+ * This plane is the door for other hosts, and says so on every send it
+ * hands on (`OTHER_HOST`): a peer's script runs in the Safe room or
+ * not at all, whichever workspace its frame names — this host's active
+ * one, another, or none — and whatever script mode a person chose here.
  */
 
 import type { GrpcStreamEventWire, RequestStreamEventWire } from '@openheaders/core/bridge';
-import {
-  type Capability,
-  emitAuditEntry,
-  hasCapability,
-  resolveDaemonPeerIdentitySnapshot,
-} from '@openheaders/core/identity';
 import { LOCAL_PEER_EXECUTE_DISABLED_MESSAGE, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE } from '@openheaders/core/protocol';
 import {
   endActiveGrpcClientStream,
@@ -49,31 +50,36 @@ import { handleExecuteGraphqlRequestRpc } from './execute-graphql-request-rpc';
 import { type ExecuteGrpcRequestRpcResult, handleExecuteGrpcRequestRpc } from './execute-grpc-request-rpc';
 import { type ExecuteRequestRpcResult, handleExecuteRequestRpc } from './execute-request-rpc';
 import { daemonExecutedOn } from './executed-on';
+import { assertPeerAct, type PeerActGate, RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { peerGrpcStreamFrameSink, peerStreamFrameSink } from './peer-stream-sinks';
-import { getHostScriptCapability } from './script-capability';
+import { type ExecuteAsker, getHostScriptCapability } from './script-capability';
+
+/** Who asks through this plane — never anyone else. */
+const OTHER_HOST: ExecuteAsker = 'other-host';
 
 /** Honest opt-in refusals — canonical strings live in the protocol
  *  vocabulary (browser surfaces match them to render host-aware
  *  guidance); re-exported here for this plane's callers and tests. */
 export { LOCAL_PEER_EXECUTE_DISABLED_MESSAGE, REMOTE_PEER_EXECUTE_DISABLED_MESSAGE };
 
-const CAPABILITY_BY_CHANNEL: Record<string, Capability> = {
-  executeRequest: 'workspace.write',
+const CLEARS_COOKIES: PeerActGate = { act: 'cookie:clear', capability: 'workspace.write' };
+
+const GATE_BY_CHANNEL: Record<string, PeerActGate> = {
+  executeRequest: RUNS_A_REQUEST,
   // The GraphqlRequest entity's Query compiles to an HTTP send — the
-  // same egress, the same tier.
-  executeGraphqlRequest: 'workspace.write',
-  // The GrpcRequest entity's Invoke — same tier as the HTTP send: it
-  // is network egress on a peer's behalf, so it shares the opt-in AND
-  // the write capability.
-  executeGrpcRequest: 'workspace.write',
-  getCookieJarSummary: 'workspace.read',
-  clearCookieJar: 'workspace.write',
-  deleteCookieJarEntry: 'workspace.write',
+  // same egress, the same act.
+  executeGraphqlRequest: RUNS_A_REQUEST,
+  // The GrpcRequest entity's Invoke — network egress on a peer's
+  // behalf like the HTTP send, so it shares the opt-in AND the act.
+  executeGrpcRequest: RUNS_A_REQUEST,
+  getCookieJarSummary: { act: 'cookie:read', capability: 'workspace.read' },
+  clearCookieJar: CLEARS_COOKIES,
+  deleteCookieJarEntry: CLEARS_COOKIES,
   // Value-free host fact (does a forwarded send run scripts, and in
-  // which mode) — read-tier like the jar summary: authenticated
-  // admission + per-workspace RBAC, no opt-in.
-  getScriptRuntimeInfo: 'workspace.read',
+  // which mode) — a read of the workspace: authenticated admission +
+  // per-workspace RBAC, no opt-in.
+  getScriptRuntimeInfo: { act: 'workspace:read', capability: 'workspace.read' },
 };
 
 export interface PeerRequestsRpcOptions {
@@ -109,15 +115,15 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
   const executeRequest =
     options.executeRequest ??
     ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void) =>
-      handleExecuteRequestRpc(message, undefined, emitStreamFrame));
+      handleExecuteRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent: emitStreamFrame }));
   const executeGraphqlRequest =
     options.executeGraphqlRequest ??
     ((message: Record<string, unknown>, emitStreamFrame: (event: RequestStreamEventWire) => void) =>
-      handleExecuteGraphqlRequestRpc(message, undefined, emitStreamFrame));
+      handleExecuteGraphqlRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent: emitStreamFrame }));
   const executeGrpcRequest =
     options.executeGrpcRequest ??
     ((message: Record<string, unknown>, emitStreamEvent: (event: GrpcStreamEventWire) => void) =>
-      handleExecuteGrpcRequestRpc(message, undefined, emitStreamEvent));
+      handleExecuteGrpcRequestRpc(message, { asker: OTHER_HOST, emitStreamEvent }));
 
   return {
     owns(type: string): boolean {
@@ -126,13 +132,13 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         type === 'sendGrpcStreamMessage' ||
         type === 'endGrpcClientStream' ||
         type === 'getCliStatusSummary' ||
-        type in CAPABILITY_BY_CHANNEL
+        type in GATE_BY_CHANNEL
       );
     },
     async dispatch(message: Record<string, unknown>, peer: WsPeerRpcContext): Promise<unknown> {
       const type = message.type as string;
 
-      // Stop rides ahead of the capability tier: the frame carries no
+      // Stop rides ahead of the act tier: the frame carries no
       // workspace to gate on, and the caller-minted `sendId` (an
       // unguessable UUID handed out by this host's own executeRequest
       // admission) IS the authorization — the action only cancels the
@@ -180,18 +186,12 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         await peerExecute.assert(peer);
       }
 
-      // Capability tier — the target workspace is the one the frame
-      // names; an unstated one resolves to this host's active workspace,
-      // matching the handlers' own fallback.
+      // Act tier — the target workspace is the one the frame names; an
+      // unstated one resolves to this host's active workspace, matching
+      // the handlers' own fallback.
       const workspaceId =
         typeof message.workspaceId === 'string' ? message.workspaceId : (getActiveWorkspaceId() ?? 'default');
-      const capability = CAPABILITY_BY_CHANNEL[type];
-      const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
-      const decision = hasCapability(snapshot, capability, { workspaceId });
-      emitAuditEntry({ actorUserId: peer.userId, capability, workspaceId, decision });
-      if (!decision.allow) {
-        throw new Error(`permission denied: ${capability} on ${workspaceId} (${decision.reason ?? 'denied'})`);
-      }
+      await assertPeerAct(peer, GATE_BY_CHANNEL[type], workspaceId);
 
       // A context send from a peer is answered HERE — a place the frame
       // names would make this host hop onward, which no surface asks
@@ -228,8 +228,8 @@ export function createPeerRequestsRpc(options: PeerRequestsRpcOptions = {}): WsP
         case 'getCookieJarSummary':
           return { cookies: peekCookieJar(workspaceId)?.list() ?? [] };
         case 'getScriptRuntimeInfo':
-          // Forwarded sends only ever ride Safe — the answer is the
-          // Safe capability's presence, never the mode slot.
+          // Another host's send only ever rides Safe — the answer is
+          // the Safe capability's presence, never the mode slot.
           return { scriptRuntime: getHostScriptCapability('safe') !== null ? 'safe' : null };
         case 'clearCookieJar':
           peekCookieJar(workspaceId)?.clear();

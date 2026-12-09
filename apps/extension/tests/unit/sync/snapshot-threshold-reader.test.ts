@@ -67,11 +67,11 @@ describe('computeSnapshotThresholdInputsForWorkspace', () => {
     await applySyncRequest({
       type: 'oh.sync.apply',
       batch: seedRule(makeRule(generateUid()), ctx(1_000)),
-    });
+    }, 'person');
     await applySyncRequest({
       type: 'oh.sync.apply',
       batch: seedRule(makeRule(generateUid()), ctx(2_000)),
-    });
+    }, 'person');
 
     // Each rule's seedRule produces a `create` + N `addToSet` (per the rule's
     // set-modeled paths). Exact count is implementation-dependent, but it
@@ -84,7 +84,7 @@ describe('computeSnapshotThresholdInputsForWorkspace', () => {
     await applySyncRequest({
       type: 'oh.sync.apply',
       batch: seedRule(makeRule(generateUid()), ctx(1_000)),
-    });
+    }, 'person');
     const local: StateVector = await readWorkspaceStateVector(wsId);
     const inputs = await computeSnapshotThresholdInputsForWorkspace(wsId, local);
     expect(inputs.estimatedDeltaCount).toBe(0);
@@ -94,7 +94,7 @@ describe('computeSnapshotThresholdInputsForWorkspace', () => {
     await applySyncRequest({
       type: 'oh.sync.apply',
       batch: seedRule(makeRule(generateUid()), ctx(1_000)),
-    });
+    }, 'person');
 
     const without = await computeSnapshotThresholdInputsForWorkspace(wsId, {});
     expect(without.estimatedDeltaBytes).toBeUndefined();

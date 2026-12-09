@@ -37,9 +37,10 @@ import {
 import { createReadToolDefinitions } from '../../src/mcp/tools/read-tools';
 import { createWriteToolDefinitions, placeRequest, resolveRequestParentPath } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-execute';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 // ── Loopback echo server ─────────────────────────────────────────────
 
@@ -163,9 +164,10 @@ async function saveRequest(request: Record<string, unknown>): Promise<string> {
   return result.request.uid;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });
@@ -281,6 +283,7 @@ describe('requests_send', () => {
         issuedAt: Date.now() - 3_600_000,
         scope: '',
       },
+      'person',
       oauthConfig,
       wsId,
     );
@@ -319,7 +322,7 @@ describe('requests_send', () => {
   // compile into the HTTP send, the operation pick applied, no new
   // tool shape.
   it('runs a GraphQL request through the compile: one POST of the envelope, listed with its kind', async () => {
-    const parentPath = await resolveRequestParentPath(wsId, undefined);
+    const parentPath = await resolveRequestParentPath(wsId, undefined, CTX, false);
     const uid = 'gqlmcp01';
     const graphql: GraphqlRequest = {
       schemaVersion: 5,
@@ -333,7 +336,10 @@ describe('requests_send', () => {
       headers: [{ uid: 'hdrgql01', key: 'X-Kind', value: 'graphql' }],
       auth: { type: 'none' },
     };
-    await applyMcpMutation(buildGraphqlAddBatch(graphql, mintMcpContext(wsId), placeRequest(wsId, graphql.path)));
+    await applyMcpMutation(
+      buildGraphqlAddBatch(graphql, mintMcpContext(wsId, CTX), placeRequest(wsId, graphql.path)),
+      CTX,
+    );
 
     const listed = (await call('requests_list', {})) as { requests: Array<Record<string, unknown>> };
     expect(listed.requests.find((r) => r.uid === uid)).toMatchObject({
@@ -557,6 +563,7 @@ describe('requests_authorize', () => {
     await putTokenBundle(
       'cred-authorize',
       { accessToken: 'at-1', refreshToken: 'rt-1', tokenType: 'Bearer', expiresAt: 10, issuedAt: 1, scope: 'read' },
+      'person',
       config,
       wsId,
     );
@@ -619,7 +626,7 @@ describe('workflows_run', () => {
     expect(result.message).toBe('boom');
   });
 
-  it('answers a run a person stopped from the app at its head: stopped, the step, a sentence — no failure', async () => {
+  it('answers a stopped run at its head: stopped, the step, a sentence true whoever stopped it — no failure', async () => {
     const { workflowUid } = await saveWorkflow();
     const stopped = createExecuteToolDefinitions({
       transport: createNodeRequestTransport(),
@@ -634,7 +641,7 @@ describe('workflows_run', () => {
       ok: false,
       stopped: true,
       stoppedStepId: 's1',
-      message: 'A person stopped the run in the app at step s1. Nothing was written.',
+      message: 'The run was stopped at step s1. Nothing was written.',
     });
   });
 

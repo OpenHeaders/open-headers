@@ -2,8 +2,8 @@
  * The page's scopes for a workflow run that lives in this page (the
  * workflow runs plan, Laws — "The run lives with its session"): the
  * saved workflows and MQTT requests, the scopes of a session a run
- * opens, the place that session opens on, and a run's resolver for a
- * template outside a request. The
+ * opens, the one place a run opens its connections at, and a run's
+ * resolver for a template outside a request. The
  * engine's own stores are empty in a page realm, so a run here resolves
  * from the renderer scopes, as a page session an editor connects does.
  *
@@ -14,6 +14,14 @@
  * and keeps that snapshot to its end.
  */
 
+import {
+  type ExecutionPlaceFacts,
+  type ExecutionPlacePreference,
+  resolveExecutionPlacePreference,
+  resolveWorkflowRunPlaceFromFacts,
+  type WorkflowRunPlace,
+  workflowStepNeeds,
+} from '@openheaders/core/execution-place';
 import type { ScriptPackageModule } from '@openheaders/core/scripts';
 import type { ExecutionPlaceRole, LiveWorkflow, MqttRequest } from '@openheaders/core/types';
 import type { ResolutionError } from '@openheaders/core/variables';
@@ -22,30 +30,25 @@ import {
   type RendererResolverInputs,
 } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import {
-  type ExecutionPlaceFacts,
-  type ResolvedExecutionPlace,
-  resolveExecutionPlaceFromFacts,
-} from '@openheaders/ui/workbench/execution-place/execution-place-facts';
-import {
-  type ExecutionPlacePreference,
-  mqttTransportOf,
-} from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
-import { resolveExecutionPlacePreference } from '@openheaders/ui/workbench/execution-place/resolve-preference';
-import {
   type MqttPageSessionScope,
   makeMqttPageResolutionFactory,
   type PageSessionRun,
 } from '../mqtt-request-editor/mqtt-page-session';
 import type { RequestAncestryInputs } from '../request-container/ancestry';
+import type { PageLeafHeld } from '../shared/page-session-hold';
 
 export interface WorkflowRunScope {
   workspaceId: string;
   workflows: readonly LiveWorkflow[];
   mqttRequests: readonly MqttRequest[];
-  /** The scopes of a session `run` opens on `request`. */
-  mqttSession(request: MqttRequest, run: PageSessionRun): Promise<MqttPageSessionScope>;
-  /** Where a session on `request` opens on this device — the rule its editor's Connect follows. */
-  mqttPlace(request: MqttRequest): ResolvedExecutionPlace;
+  /** The scopes of a session `run` opens on `request`; `leafHeld` is the host's read of trust at arrival. */
+  mqttSession(request: MqttRequest, leafHeld: PageLeafHeld, run: PageSessionRun): Promise<MqttPageSessionScope>;
+  /**
+   * Where a run of `workflow` opens its connections on this device — one
+   * place for every step, by the workflow's own pick over the global
+   * row. A step's request's saved place is not read in a run.
+   */
+  workflowPlace(workflow: Pick<LiveWorkflow, 'uid' | 'steps'>): WorkflowRunPlace;
   /**
    * A run's resolver for a template outside a request — an `expect`'s
    * address, a criterion's value. A workflow lives in no collection, so
@@ -62,10 +65,10 @@ export interface WorkflowRunScopeInputs {
   mqttRequests: readonly MqttRequest[];
   /** The workspace's Package Library — a session hook's `oh.require`. */
   packages: readonly ScriptPackageModule[];
-  /** What the place reader takes: the device's facts, each request's saved place, the global row. */
+  /** What the place reader takes: the device's facts, the place saved on this device by uid, the global row. */
   places: {
     facts: ExecutionPlaceFacts;
-    placeOf(requestUid: string): ExecutionPlaceRole | undefined;
+    placeOf(uid: string): ExecutionPlaceRole | undefined;
     global: ExecutionPlacePreference;
   };
 }
@@ -78,11 +81,10 @@ export function makeWorkflowRunScope(inputs: WorkflowRunScopeInputs): WorkflowRu
     workflows,
     mqttRequests,
     mqttSession,
-    mqttPlace: (request) =>
-      resolveExecutionPlaceFromFacts(places.facts, {
-        kind: 'mqtt',
-        mqttTransport: mqttTransportOf(request.url),
-        preference: resolveExecutionPlacePreference(places.placeOf(request.uid), places.global),
+    workflowPlace: (workflow) =>
+      resolveWorkflowRunPlaceFromFacts(places.facts, {
+        needs: workflowStepNeeds(workflow, (uid) => mqttRequests.find((request) => request.uid === uid)?.url),
+        preference: resolveExecutionPlacePreference(places.placeOf(workflow.uid), places.global),
       }),
     templates: (run) => {
       const resolver = buildRendererResolver({ ...inputs.resolver, activeEnvironmentId: run.environmentId });

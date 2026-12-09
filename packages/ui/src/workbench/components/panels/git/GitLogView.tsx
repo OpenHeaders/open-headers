@@ -68,7 +68,7 @@ import {
 } from './git-log-recent-filters';
 import { getGitLogViewPrefs, patchGitLogViewPrefs, subscribeGitLogViewPrefs } from './git-log-view-prefs';
 import { GIT_LOG_SCOPE_HEAD, type GitLogTabState, gitPanelTabKey } from './git-panel-view-store';
-import GitWorkingLine from './GitWorkingLine';
+import { WorkingLine } from '@openheaders/ui/shared/working-line';
 import { ALL_LOG_FOLDS, canFoldAll, canUnfoldAll, NO_LOG_FOLDS, toggleLogFold } from './log-folds';
 import { buildLogRowMenu, type LogRowMenuHandlers } from './log-row-menu';
 import { logRowMenuTarget } from './log-row-menu-target';
@@ -609,7 +609,7 @@ const GitLogView: React.FC<GitLogViewProps> = ({
             onExpandLinear={() => patchTab({ folds: NO_LOG_FOLDS })}
             textInvalid={matcher.kind === 'invalid' || patternTimedOut}
           />
-          <GitWorkingLine active={atHost || pending || rows.asked} />
+          <WorkingLine active={atHost || pending || rows.asked} />
           <LogRowList
             held={held}
             listing={drawnListing}

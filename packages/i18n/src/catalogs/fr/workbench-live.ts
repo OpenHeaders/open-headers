@@ -18,8 +18,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'au repos',
   'workbench.editors.live.circuit.idleHint': 'Aucun cache pour le moment — exécutez le workflow pour alimenter.',
-  'workbench.editors.live.circuit.pausedLabel': 'suspendu',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'en backoff',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one:
         'Le circuit est ouvert après {count} échec consécutif. Le nouvel essai automatique est différé. ' +
@@ -354,6 +354,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': "L'exécution en surbrillance est celle dessinée sur le graphe.",
   'workbench.editors.live.history.shownRun': 'Exécution affichée : celle de {when}',
   'workbench.editors.live.history.backToLatest': 'Revenir à la dernière',
+  'workbench.editors.live.history.clearView': 'Vider la vue',
+  'workbench.editors.live.history.noRunShown': 'Aucune exécution affichée',
   'workbench.editors.live.workflow.run': 'Exécuter',
   'workbench.editors.live.workflow.stop': 'Arrêter',
   'workbench.editors.live.workflow.stopInStatus': 'Arrêter dans Statut des workflows',
@@ -366,6 +368,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Toutes les {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': "Avant l'expiration",
   'workbench.editors.live.workflow.disabledTag': 'Désactivé',
+  'workbench.editors.live.workflow.pausedTag': 'Suspendu',
+  'workbench.editors.live.workflow.pauseSchedule': 'Suspendre la planification',
+  'workbench.editors.live.workflow.resumeSchedule': 'Reprendre la planification',
   'workbench.editors.live.workflow.notFound': 'Workflow introuvable.',
   'workbench.editors.live.workflow.needsUpdate':
     "Ce workflow contient des étapes qui nécessitent une version plus récente d'OpenHeaders. Mettez à jour pour le modifier ou l'exécuter.",
@@ -381,7 +386,7 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': 'Nouveau workflow',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': 'Étape',
+  'workbench.editors.live.form.addStepButton': 'Ajouter une étape',
   'workbench.editors.live.form.enabledAria': 'Workflow activé',
   'workbench.editors.live.form.enabled': 'Activé',
   'workbench.editors.live.form.disabled': 'Désactivé',
@@ -389,10 +394,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     "Séquentiel uniquement en v1. L'exécution parallèle arrivera dans une prochaine version.",
   'workbench.editors.live.form.runsSection': 'Exécution',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    "Un workflow avec des étapes de session s'exécute quand vous appuyez sur Exécuter.",
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Un workflow avec des étapes de session rend un verdict ; ses captures ne sont pas exposées comme variables live.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    "Un workflow avec des étapes de session s'exécute selon sa planification dans l'application de bureau ou sur un serveur.",
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': "Cette étape nécessite une version plus récente d'OpenHeaders.",
@@ -545,23 +548,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': 'Annuler',
   'workbench.editors.live.graph.redo': 'Rétablir',
   'workbench.editors.live.graph.autoArrange': 'Disposition automatique',
-  'workbench.editors.live.graph.legendGroupSteps': 'Étapes',
-  'workbench.editors.live.graph.legendGroupView': 'Vue',
-  'workbench.editors.live.graph.legendGroupHistory': 'Historique',
-  'workbench.editors.live.graph.legendOpen': 'Ouvrir une étape',
-  'workbench.editors.live.graph.legendOpenHow': 'Cliquez dessus',
-  'workbench.editors.live.graph.legendActions': "Actions de l'étape",
-  'workbench.editors.live.graph.legendActionsHow': 'Clic droit dessus',
-  'workbench.editors.live.graph.legendConnect': 'Relier deux étapes',
-  'workbench.editors.live.graph.legendConnectHow': "Glissez depuis l'anneau sous une étape",
-  'workbench.editors.live.graph.legendMove': 'Déplacer une étape',
-  'workbench.editors.live.graph.legendMoveHow': 'Glissez-la',
-  'workbench.editors.live.graph.legendDelete': 'Supprimer une étape ou un lien',
-  'workbench.editors.live.graph.legendPan': 'Déplacer la vue',
-  'workbench.editors.live.graph.legendPanHow': 'Glissez le fond',
-  'workbench.editors.live.graph.legendPanHowMap': 'Glissez le fond ou la carte',
-  'workbench.editors.live.graph.legendZoom': 'Zoom',
-  'workbench.editors.live.graph.legendZoomHow': 'Faites défiler ou pincez',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': 'Une étape',
+  'workbench.editors.live.graph.legendCardConnection': 'Un lien',
+  'workbench.editors.live.graph.legendCardView': 'La vue',
+  'workbench.editors.live.graph.legendClick': 'Clic',
+  'workbench.editors.live.graph.legendRightClick': 'Clic droit',
+  'workbench.editors.live.graph.legendDrag': 'Glisser',
+  'workbench.editors.live.graph.legendScroll': 'Défilement',
+  'workbench.editors.live.graph.legendPinch': 'Pincement',
+  'workbench.editors.live.graph.legendOr': 'ou',
+  'workbench.editors.live.graph.legendOpens': "l'ouvre",
+  'workbench.editors.live.graph.legendShowsActions': 'ses actions',
+  'workbench.editors.live.graph.legendMoves': 'la déplace',
+  'workbench.editors.live.graph.legendConnects': "l'anneau : relie",
+  'workbench.editors.live.graph.legendDeletes': 'supprime la sélection',
+  'workbench.editors.live.graph.legendPans': 'le fond : déplace la vue',
+  'workbench.editors.live.graph.legendPansMap': 'le fond ou la carte : déplace la vue',
+  'workbench.editors.live.graph.legendZooms': 'zoome',
   'workbench.editors.live.graph.requestNotFound': 'Requête introuvable',
   'workbench.editors.live.graph.noRequestSelected': 'Aucune requête sélectionnée',
   'workbench.editors.live.graph.capturesPrefix': 'capture',
@@ -579,6 +583,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Env inconnu',
   'workbench.editors.live.status.activeSuffix': '(actif)',
   'workbench.editors.live.status.pillPaused': 'SUSPENDU',
+  'workbench.editors.live.status.pillBackingOff': 'EN BACKOFF',
+  'workbench.editors.live.status.pausedSince': 'suspendu · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'suspendu par {name} · {when}',
+  'workbench.editors.live.status.pauseFailed': "La planification n'a pas pu être suspendue.",
+  'workbench.editors.live.status.resumeFailed': "La planification n'a pas pu être reprise.",
   'workbench.editors.live.status.pillProbing': 'SONDAGE',
   'workbench.editors.live.status.pillRetrying': 'NOUVEL ESSAI',
   'workbench.editors.live.status.pillHealthy': 'SAIN',
@@ -586,6 +595,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} en nouvel essai',
   'workbench.editors.live.status.summaryProbing': '{count} en sondage',
   'workbench.editors.live.status.summaryPaused': '{count} suspendus',
+  'workbench.editors.live.status.summaryBackingOff': '{count} en backoff',
   'workbench.editors.live.status.loading': 'Chargement…',
   'workbench.editors.live.status.empty':
     'Aucune exécution de workflow pour le moment. Créez un workflow et appuyez sur Exécuter.',
@@ -597,6 +607,16 @@ export const workbenchLive = {
     'installée, décrémenté de un après une récupération récente.',
   'workbench.editors.live.status.nextAttempt': 'prochaine tentative {countdown}',
   'workbench.editors.live.status.serverWait': 'Le serveur a demandé un délai · prochaine tentative {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'EN ATTENTE',
+  'workbench.editors.live.status.summaryWaiting': '{count} en attente',
+  'workbench.editors.live.status.waitDesktopApp':
+    'En attente de l’application de bureau depuis {duration} · non connectée',
+  'workbench.editors.live.status.waitServer': 'En attente du serveur depuis {duration} · non connecté',
+  'workbench.editors.live.status.waitNoServer':
+    'En attente d’un serveur depuis {duration} · cet espace de travail n’en a pas',
+  'workbench.editors.live.status.waitServerOff':
+    'En attente du serveur depuis {duration} · désactivé dans les paramètres',
+  'workbench.editors.live.status.waitPlace': 'En attente depuis {duration} d’un emplacement capable de l’exécuter',
   'workbench.editors.live.status.nextAttemptTooltip':
     "Heure à laquelle la prochaine sonde automatique s'exécutera. Cliquez sur Exécuter maintenant pour la " +
     'court-circuiter.',
@@ -617,10 +637,28 @@ export const workbenchLive = {
     "Le workflow ou une entrée qu'il résout a changé depuis l'extraction de cette valeur — exécutez-le à " +
     'nouveau pour ré-extraire.',
   'workbench.editors.live.status.neverRunForEnv': 'jamais exécuté pour cet env — appuyez sur Exécuter pour alimenter',
-  'workbench.editors.live.status.notRunYet': 'pas encore exécuté — appuyez sur Exécuter',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Créer un workflow depuis « {name} »',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': "Ce workflow n'a encore aucune étape",
+  'workbench.editors.live.start.addStepDesc': "Un type d'étape ou une requête enregistrée",
+  'workbench.editors.live.start.addStepDescNoRequests': "Un type d'étape",
+  'workbench.editors.live.start.fromCollection': "À partir d'une collection",
+  'workbench.editors.live.start.fromCollectionDesc': 'Chaque requête cochée devient une étape',
+  'workbench.editors.live.start.fromCollectionNone': 'Aucune requête enregistrée pour le moment',
+  'workbench.editors.live.start.example': 'Exemple : {name}',
+  'workbench.editors.live.start.exampleDesc': 'Étapes sur la collection d’exemple « {collection} »',
+  'workbench.editors.live.start.exampleDescAdds': 'Ajoute la collection d’exemple, puis ses étapes',
+  'workbench.editors.live.overview.stepsNone': 'Aucune étape pour le moment.',
+  'workbench.editors.live.workflow.noSteps': "Ajoutez une étape avant d'enregistrer.",
+  'workbench.editors.live.picker.kindSoon': '{kind} — bientôt disponible',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Ajouter {count} étape',
+      many: 'Ajouter {count} étapes',
+      other: 'Ajouter {count} étapes',
+    }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Créer le workflow ({count} étape)',

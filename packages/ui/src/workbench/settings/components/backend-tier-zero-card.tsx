@@ -18,7 +18,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import { Button, Dropdown, Typography, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useOptionalInspectorNav } from '../../hooks/useInspectorNav';
+import { useOptionalWorkbenchDocs } from '../../hooks/useWorkbenchDocs';
 import type { Host } from '../../../shared/host-vocabulary';
 import { tierZeroMode } from '../schema/backend';
 import { BackendIcon, backendModeIcon } from './backend-icons';
@@ -115,13 +115,13 @@ export const BackendTierZeroCard: React.FC<{ host: Host; administer: (() => void
 
 /**
  * "Learn more" — the docs paradigm section, where the topology diagrams
- * live. When the inspector-nav provider isn't mounted (settings opened
+ * live. When the Docs navigation isn't mounted (settings opened
  * from a surface that doesn't host the docs panel), the link silently
  * hides. A modal host is dismissed on click — the docs open behind it.
  */
 const DocsLink: React.FC = () => {
   const t = useT();
-  const nav = useOptionalInspectorNav();
+  const nav = useOptionalWorkbenchDocs();
   const host = useOptionalSettingsHost();
   if (!nav) return null;
   return (

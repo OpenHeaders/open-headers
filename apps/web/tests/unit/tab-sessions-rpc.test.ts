@@ -19,8 +19,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   transports: [] as unknown[],
   routed: [] as { route: string; message: unknown; host: unknown }[],
+  doorSeams: new Map<string, { resolveScriptRunner: () => Promise<null>; resolveScriptHost: () => Promise<null> }>(),
+  /** The gate's seams as one door is handed them — one pair an asker, so a seam says whose it is. */
+  seamsOf(asker: string) {
+    const built = h.doorSeams.get(asker) ?? {
+      resolveScriptRunner: async () => null,
+      resolveScriptHost: async () => null,
+    };
+    h.doorSeams.set(asker, built);
+    return built;
+  },
 }));
 
+vi.mock('@openheaders/oracle/live/script-host/capability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/oracle/live/script-host/capability')>()),
+  scriptSeamsOf: (asker: string) => h.seamsOf(asker),
+}));
 vi.mock('@openheaders/oracle/live/request-exec/delegating-transport', () => ({
   createDelegatingRequestTransport: (options: unknown) => {
     h.transports.push(options);
@@ -45,7 +59,6 @@ vi.mock('@openheaders/oracle/live/session-route/mqtt-route', () => ({
 }));
 
 import { cookieJarFor } from '@openheaders/oracle/live/request-exec/cookie-jar';
-import { resolveSessionScriptHost } from '@openheaders/oracle/live/script-host/capability';
 import { webDelegatedWire } from '@/host/delegated-wire';
 import { dispatchTabSessionsRpc, isTabSessionsChannel, webSessionRouteHost } from '@/host/tab-sessions-rpc';
 import { subscribeLocal } from '@/host/web-broadcast';
@@ -106,7 +119,8 @@ describe('tab-sessions-rpc', () => {
     expect(webSessionRouteHost.refreshTransportFor).toBeDefined();
     webSessionRouteHost.refreshTransportFor?.('ws-tab');
     expect(h.transports[0]).toEqual({ wire: webDelegatedWire, workspaceId: 'ws-tab', jars: cookieJarFor });
-    expect(webSessionRouteHost.resolveScriptHost).toBe(resolveSessionScriptHost);
+    // A session is a person's, from the tab's own page — the door says so to the gate.
+    expect(webSessionRouteHost.resolveScriptHost).toBe(h.seamsOf('own-window').resolveScriptHost);
   });
 
   it('fans the live frames out on the in-tab broadcast', () => {

@@ -6,6 +6,7 @@
  * (later spread wins), so keep each handler's type owned by one module.
  */
 
+import { arrivalTrustHandlers } from './handlers/arrival-trust';
 import { connectionHandlers } from './handlers/connection';
 import { cookieJarHandlers } from './handlers/cookie-jar';
 import { delegatedSocketHandlers } from './handlers/delegated-sockets';
@@ -18,6 +19,7 @@ import { importReportHandlers } from './handlers/import-reports';
 import { liveHandlers } from './handlers/live';
 import { migrationHandlers } from './handlers/migration';
 import { miscHandlers } from './handlers/misc';
+import { mockHandlers } from './handlers/mocks';
 import { navigationHandlers } from './handlers/navigation';
 import { oauthHandlers } from './handlers/oauth';
 import { observabilityHandlers } from './handlers/observability';
@@ -37,6 +39,7 @@ export const registry: HandlerMap = {
   ...connectionHandlers,
   ...workspaceHandlers,
   ...exportImportHandlers,
+  ...arrivalTrustHandlers,
   ...navigationHandlers,
   ...environmentHandlers,
   ...requestHandlers,
@@ -56,6 +59,7 @@ export const registry: HandlerMap = {
   ...oauthHandlers,
   ...serverSignInHandlers,
   ...liveHandlers,
+  ...mockHandlers,
   ...storageInspectorHandlers,
   ...cookieJarHandlers,
   ...miscHandlers,

@@ -30,6 +30,10 @@
  * The "Get New Access Token" action closes the form. The grant-type
  * table lives in `oauth2-grant-types.ts`; every row's (i) opens its
  * leg of the four-leg OAuth 2.0 card (AuthRowInfo).
+ *
+ * The presses that end in a write of the token's record — a token got,
+ * refreshed, removed — are drawn only where the person holds them
+ * (`useTokenOffers`), in every place the editor is mounted.
  */
 
 import { CopyOutlined } from '@ant-design/icons';
@@ -65,6 +69,7 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { useTokenOffers } from '../../offers/TokenOffersContext';
 import AuthFormGroup from './AuthFormGroup';
 import {
   AUTH_FIELD_DEFAULT_MAX_WIDTH as FIELD_DEFAULT_MAX_WIDTH,
@@ -150,6 +155,7 @@ const OAuth2AuthEditor: React.FC<OAuth2AuthEditorProps> = ({ auth, onChange, kin
     refresh,
     revoke,
   } = useOAuthBundlesContext();
+  const tokenOffers = useTokenOffers();
   const [busy, setBusy] = useState<null | 'authorize' | 'refresh' | 'revoke' | 'discover'>(null);
 
   const bundle = tokens[auth.credentialRef] ?? null;
@@ -498,14 +504,16 @@ const OAuth2AuthEditor: React.FC<OAuth2AuthEditorProps> = ({ auth, onChange, kin
             info={info('oauth2Status')}
           >
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              {bundle.refreshToken && (
+              {tokenOffers.refresh && bundle.refreshToken && (
                 <Button size="small" onClick={() => void handleRefresh()} disabled={busy !== null}>
                   {t('workbench.editors.request.oauth.refreshNow')}
                 </Button>
               )}
-              <Button size="small" danger onClick={() => void handleRevoke()} disabled={busy !== null}>
-                {t('workbench.editors.request.oauth.disconnect')}
-              </Button>
+              {tokenOffers.disconnect && (
+                <Button size="small" danger onClick={() => void handleRevoke()} disabled={busy !== null}>
+                  {t('workbench.editors.request.oauth.disconnect')}
+                </Button>
+              )}
             </div>
           </LabeledRow>
         )}
@@ -1002,23 +1010,27 @@ const OAuth2AuthEditor: React.FC<OAuth2AuthEditorProps> = ({ auth, onChange, kin
         />
       </AuthFormGroup>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-        <Button
-          type="primary"
-          size="middle"
-          onClick={() => void handleGetNewToken()}
-          loading={busy === 'authorize'}
-          disabled={devicePending !== null}
-          style={{ background: token.colorWarning, borderColor: token.colorWarning }}
-        >
-          {t('workbench.editors.request.oauth.getNewToken')}
-        </Button>
-        {bundle && (
-          <Button size="middle" onClick={() => void handleRevoke()} disabled={busy !== null}>
-            {t('workbench.editors.request.oauth.clearCookies')}
-          </Button>
-        )}
-      </div>
+      {(tokenOffers.getNew || (tokenOffers.disconnect && bundle !== null)) && (
+        <div data-testid="oh-oauth2-token-actions" style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+          {tokenOffers.getNew && (
+            <Button
+              type="primary"
+              size="middle"
+              onClick={() => void handleGetNewToken()}
+              loading={busy === 'authorize'}
+              disabled={devicePending !== null}
+              style={{ background: token.colorWarning, borderColor: token.colorWarning }}
+            >
+              {t('workbench.editors.request.oauth.getNewToken')}
+            </Button>
+          )}
+          {tokenOffers.disconnect && bundle && (
+            <Button size="middle" onClick={() => void handleRevoke()} disabled={busy !== null}>
+              {t('workbench.editors.request.oauth.clearCookies')}
+            </Button>
+          )}
+        </div>
+      )}
 
       <Text type="secondary" style={{ fontSize: 11 }}>
         {t('workbench.editors.request.oauth.storedFootnoteBefore')} <code>{auth.credentialRef}</code>

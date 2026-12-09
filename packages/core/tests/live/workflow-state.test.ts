@@ -3,6 +3,8 @@ import {
   isWorkflowComplete,
   isWorkflowDraft,
   isWorkflowEffective,
+  isWorkflowSchedulePaused,
+  withoutSchedulePause,
   workflowStepsResolvable,
 } from '../../src/live/workflow-state';
 import type { LiveWorkflow, WorkflowStep } from '../../src/types/live';
@@ -104,6 +106,45 @@ describe('isWorkflowEffective', () => {
 
   it('returns false when incomplete, even if published + enabled', () => {
     expect(isWorkflowEffective(wf({ steps: [] }))).toBe(false);
+  });
+
+  it('stays true while a person paused the schedule — the last value keeps feeding rules', () => {
+    expect(isWorkflowEffective(wf({ schedulePausedAt: 1_764_500_000_000 }))).toBe(true);
+  });
+
+  it('is true for one that holds a session step: its run feeds live variables like any other', () => {
+    const listen: WorkflowStep = {
+      uid: 'stplistn',
+      id: 'probe',
+      action: 'listen',
+      sessionRequestUid: 'mqttxxxx',
+      timeoutMs: 5_000,
+      captures: [],
+    };
+    expect(isWorkflowEffective(wf({ steps: [listen, step('step1', 'reqxxxxx')] }))).toBe(true);
+  });
+});
+
+describe('isWorkflowSchedulePaused', () => {
+  it('is false for a workflow without the field', () => {
+    expect(isWorkflowSchedulePaused(wf())).toBe(false);
+  });
+
+  it('is true while the field is there, whatever it holds', () => {
+    expect(isWorkflowSchedulePaused(wf({ schedulePausedAt: 1_764_500_000_000 }))).toBe(true);
+    expect(isWorkflowSchedulePaused(wf({ schedulePausedAt: 0 }))).toBe(true);
+  });
+});
+
+describe('withoutSchedulePause', () => {
+  it('drops the pause and keeps every other field', () => {
+    const paused = wf({ schedulePausedAt: 1_764_500_000_000, waitBetweenCallsMs: 250 });
+    expect(withoutSchedulePause(paused)).toEqual(wf({ waitBetweenCallsMs: 250 }));
+    expect('schedulePausedAt' in withoutSchedulePause(paused)).toBe(false);
+  });
+
+  it('answers a workflow that is not paused as it is', () => {
+    expect(withoutSchedulePause(wf())).toEqual(wf());
   });
 });
 

@@ -38,6 +38,15 @@ export const IntentRuleTypeSchema = v.picklist([
  */
 export const DocsSectionIdSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[a-z0-9][a-z0-9-]*$/));
 
+/**
+ * The tool windows a surface outside the workbench opens by id — the
+ * workbench's own ids for them. The windows with a kind of their own
+ * (`open-notifications`, `open-docs`) are not listed.
+ */
+export const IntentToolWindowIdSchema = v.picklist(['http-rules', 'api-requests', 'workflows']);
+
+export type IntentToolWindowId = v.InferOutput<typeof IntentToolWindowIdSchema>;
+
 /** Non-empty string with a sane upper bound — for hosted URLs and similar. */
 const BoundedStringSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(2048));
 
@@ -55,6 +64,15 @@ export const OpenDocsIntentSchema = v.object({
 /** Open (or focus) the workbench and activate the Notifications tool window. */
 export const OpenNotificationsIntentSchema = v.object({
   kind: v.literal('open-notifications'),
+});
+
+/**
+ * Open (or focus) the workbench and front one of its tool windows — a
+ * hidden one is restored first. Nothing is opened in the editor.
+ */
+export const OpenToolWindowIntentSchema = v.object({
+  kind: v.literal('open-tool-window'),
+  window: IntentToolWindowIdSchema,
 });
 
 /** Open (or focus) the workbench and show the What's New window. */
@@ -217,6 +235,15 @@ export const CreateLiveVariableIntentSchema = v.object({
 });
 
 /**
+ * `create-live-workflow` — open a new workflow's draft tab. Carries no
+ * payload: the workbench names the draft on receipt, as it does for a
+ * draft made inside it.
+ */
+export const CreateLiveWorkflowIntentSchema = v.object({
+  kind: v.literal('create-live-workflow'),
+});
+
+/**
  * `create-api-request` — open a scratch API-request tab in the
  * workbench, optionally pre-filled from a stashed `RequestSeed`
  * (devpanel "Create API request" CTA). Same nonce handoff as
@@ -235,6 +262,7 @@ export const WorkspaceIntentSchema = v.variant('kind', [
   OpenWorkspaceIntentSchema,
   OpenDocsIntentSchema,
   OpenNotificationsIntentSchema,
+  OpenToolWindowIntentSchema,
   OpenWhatsNewIntentSchema,
   OpenReportIssueIntentSchema,
   EditRuleIntentSchema,
@@ -253,6 +281,7 @@ export const WorkspaceIntentSchema = v.variant('kind', [
   EditLiveVariableIntentSchema,
   EditLiveWorkflowIntentSchema,
   CreateLiveVariableIntentSchema,
+  CreateLiveWorkflowIntentSchema,
   OpenExportModalIntentSchema,
   OpenImportModalIntentSchema,
   OpenMigrateModalIntentSchema,
@@ -270,6 +299,7 @@ export const WORKSPACE_INTENT_KINDS = [
   'open-workspace',
   'open-docs',
   'open-notifications',
+  'open-tool-window',
   'open-whats-new',
   'open-report-issue',
   'edit-rule',
@@ -288,6 +318,7 @@ export const WORKSPACE_INTENT_KINDS = [
   'edit-live-variable',
   'edit-live-workflow',
   'create-live-variable',
+  'create-live-workflow',
   'open-export-modal',
   'open-import-modal',
   'open-migrate-modal',

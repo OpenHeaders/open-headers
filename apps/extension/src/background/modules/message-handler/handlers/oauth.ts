@@ -41,21 +41,21 @@ export const oauthHandlers: HandlerMap = {
   },
 
   oauthClientCredentials: ({ message, respond }) => {
-    performClientCredentialsFlow(message.config as OAuth2Auth, workspaceIdOf(message))
+    performClientCredentialsFlow(message.config as OAuth2Auth, 'person', workspaceIdOf(message))
       .then((bundle) => respond({ success: true, bundle }))
       .catch((err: Error) => respond({ success: false, error: flowError(err) }));
     return true;
   },
 
   oauthPasswordCredentials: ({ message, respond }) => {
-    performPasswordCredentialsFlow(message.config as OAuth2Auth, workspaceIdOf(message))
+    performPasswordCredentialsFlow(message.config as OAuth2Auth, 'person', workspaceIdOf(message))
       .then((bundle) => respond({ success: true, bundle }))
       .catch((err: Error) => respond({ success: false, error: flowError(err) }));
     return true;
   },
 
   oauthJwtBearer: ({ message, respond }) => {
-    performJwtBearerFlow(message.config as OAuth2Auth, workspaceIdOf(message))
+    performJwtBearerFlow(message.config as OAuth2Auth, 'person', workspaceIdOf(message))
       .then((bundle) => respond({ success: true, bundle }))
       .catch((err: Error) => respond({ success: false, error: flowError(err) }));
     return true;
@@ -66,7 +66,7 @@ export const oauthHandlers: HandlerMap = {
   // live in the SW, the transitions reach the surfaces on the
   // `oauthDeviceState` broadcast the bootstrap wires.
   oauthDeviceStart: ({ message, respond }) => {
-    startDeviceFlow(message.config as OAuth2Auth, workspaceIdOf(message), browserRequestTransport)
+    startDeviceFlow(message.config as OAuth2Auth, workspaceIdOf(message), browserRequestTransport, 'person')
       .then((state) => respond({ success: true, state }))
       .catch((err: Error) => respond({ success: false, error: flowError(err) }));
     return true;
@@ -89,7 +89,7 @@ export const oauthHandlers: HandlerMap = {
   },
 
   oauthRefresh: ({ message, respond }) => {
-    performRefresh(message.config as OAuth2Auth, workspaceIdOf(message))
+    performRefresh(message.config as OAuth2Auth, 'person', workspaceIdOf(message))
       .then((bundle) => respond({ success: true, bundle }))
       .catch((err: Error) => respond({ success: false, error: flowError(err) }));
     return true;

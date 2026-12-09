@@ -83,8 +83,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': 'Окружение · {name}',
   'shared.templateInput.scope.collectionNamed': 'Коллекция · {name}',
   'shared.templateInput.scope.workspace': 'Рабочее пространство',
-  'shared.templateInput.scope.live': 'Live',
-  'shared.templateInput.scope.liveOverride': 'Live · переопределение',
   'shared.templateInput.scope.stepNamed': 'Шаг · {capture}',
   'shared.templateInput.scope.fileNamed': 'Файл · {name}',
   'shared.templateInput.scope.dynamic': 'Динамическая',
@@ -105,8 +103,24 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': 'Разрешается только во время выполнения цепочки рабочего процесса Live.',
   'shared.templateInput.unresolved.envNotSet': 'Не задана в окружении «{name}».',
   'shared.templateInput.unresolved.noActiveEnv': 'Активное окружение не выбрано.',
-  'shared.templateInput.unresolved.live': 'Переменной Live с таким именем нет (или значение ещё не закешировано).',
   'shared.templateInput.unresolved.notDefined': 'Не определена ни в одной области.',
+  'shared.templateInput.live.filledBy': 'Заполняет:',
+  'shared.templateInput.live.step': 'шаг {id}',
+  'shared.templateInput.live.noVariable': 'Пока ни один рабочий процесс её не заполняет.',
+  'shared.templateInput.live.notRun': 'Ещё не запускался.',
+  'shared.templateInput.live.notRunInEnvironment': 'В окружении {name} ещё не запускался.',
+  'shared.templateInput.live.notRunNoEnvironment': 'Без окружения ещё не запускался.',
+  'shared.templateInput.live.running': 'Выполняется.',
+  'shared.templateInput.live.failed': 'Последний запуск завершился сбоем.',
+  'shared.templateInput.live.noValue': 'Последний запуск не нашёл значения для этого захвата.',
+  'shared.templateInput.live.variableOff': 'Переменная выключена.',
+  'shared.templateInput.live.workflowOff': 'Рабочий процесс выключен.',
+  'shared.templateInput.live.workflowUnfinished': 'Рабочий процесс пока нельзя запустить.',
+  'shared.templateInput.live.workflowMissing': 'Рабочего процесса, который её заполнял, больше нет.',
+  'shared.templateInput.live.overridden': 'Переопределена вручную. Значение рабочего процесса не используется.',
+  'shared.templateInput.live.override': 'Переопределить…',
+  'shared.templateInput.live.clearOverride': 'Снять переопределение',
+  'shared.templateInput.live.runAgain': 'Запустить снова',
   'shared.templateInput.call.filledByCall': 'Заполняется каждым вызовом, на который отвечает мок.',
   'shared.templateInput.call.noMember': 'Не называет ни одного значения вызова, поэтому остаётся как написано.',
 
@@ -424,6 +438,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Войти в комнату',
   'shared.sampleCollection.noteTopics.name': 'События заметок по темам',
   'shared.sampleCollection.noteUpdated.name': 'Заметка изменена',
+  'shared.sampleCollection.folder.workflow': 'Заметки в рабочем процессе',
+  'shared.sampleCollection.createNoteStep.name': 'Создать заметку для повторного чтения',
+  'shared.sampleCollection.readCreatedNote.name': 'Прочитать созданную заметку',
+  'shared.sampleCollection.inWorkflow.description':
+    'Читает то, что захватили предыдущие шаги, поэтому отправляется как шаг рабочего процесса, а не отдельно.',
+  'shared.sampleCollection.example.name': 'Создать заметку, затем прочитать её',
   'shared.sampleCollection.workflow.name': 'Поддерживать токен актуальным',
   'shared.sampleCollection.add': 'Добавить пример коллекции',
   'shared.sampleCollection.menu': 'Пример коллекции',
@@ -460,19 +480,23 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Документация',
-  'shared.docs.contents': 'Оглавление',
-  'shared.docs.ariaOpenToc': 'Открыть оглавление',
-  'shared.docs.ariaCloseToc': 'Закрыть оглавление',
-  'shared.docs.filterPlaceholder': 'Фильтр разделов',
-  'shared.docs.noMatches': 'Нет совпадений',
-  'shared.docs.hint.navigate': 'переход',
-  'shared.docs.hint.open': 'открыть',
-  'shared.docs.hint.back': 'назад',
-  'shared.docs.hint.contents': 'оглавление',
+  'shared.docs.back': 'Назад',
+  'shared.docs.searchPlaceholder': 'Поиск по документации',
+  'shared.docs.noAnswers': 'Ничего не совпадает с «{term}».',
+  'shared.docs.insideAPage': 'Внутри страницы',
+  'shared.docs.partIn': 'в «{page}»',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} страница',
+      few: '{count} страницы',
+      many: '{count} страниц',
+      other: '{count} страницы',
+    }),
+  'shared.docs.newArea': 'новое',
   'shared.docs.previous': 'Назад',
   'shared.docs.next': 'Далее',
-  'shared.docs.previousTooltip': 'Назад: {title}',
-  'shared.docs.nextTooltip': 'Далее: {title}',
+  'shared.docs.previousPage': 'Назад: {title}',
+  'shared.docs.nextPage': 'Далее: {title}',
 
   // ── Docs section primitives (shared: workbench + devtools panel).
   //    Callout kind labels, the Example block's structural labels, the
@@ -596,6 +620,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Не установлено',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Подключение…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Не подключено',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Обновите, чтобы запускать моки',
   'shared.executionPlace.roster.reason.noServer': 'Доступно в рабочем пространстве на сервере',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Не подключён',
   'shared.executionPlace.roster.reason.notForwarded': 'Здесь пока недоступно',
@@ -616,6 +641,42 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'Выполнение запросов на сервере выключено в настройках этого устройства.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Для этого запроса задано место выполнения: {place}. Отсюда оно пока недоступно.',
+  'shared.executionPlace.mock.picker.title': 'Запускать мок на',
+  'shared.executionPlace.mock.tip.needsPlace': 'Здесь запустить нельзя: нужно настольное приложение',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Подключите настольное приложение, чтобы запустить этот мок — редактирование и сохранение работают здесь.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Обновите настольное приложение, чтобы запустить этот мок — редактирование и сохранение работают здесь.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Выполняется в настольном приложении. Этот браузер передаёт ему мок и значения, которые тот называет, и настольное приложение на этом компьютере отвечает на вызовы.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Мок нельзя запустить в браузере',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Мок нельзя запустить в браузере. Запустите его в настольном приложении.',
+  'shared.executionPlace.workflow.picker.title': 'Выполнять рабочий процесс на',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Один из шагов этого рабочего процесса нельзя выполнить в браузере',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'В этом рабочем процессе есть шаг, который нельзя выполнить в браузере. Выполните его в настольном приложении или на сервере.',
+  'shared.executionPlace.workflow.hint.setTo': 'Этот рабочий процесс настроен на выполнение: {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Для этого рабочего процесса задано место выполнения: {place}. Отсюда оно пока недоступно.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Выполняется в настольном приложении. Этот браузер сначала заполняет каждый шаг, затем передаёт его настольному приложению на этом компьютере, которое открывает соединение.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты, затем отправляется на {place}, где открывается соединение.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значение из менеджера секретов, — затем отправляется на {place}, где открывается соединение.',
+        few: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значения из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+        many: 'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значений из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+        other:
+          'Выполняется на {place}. Каждый шаг сначала заполняется здесь, включая переменные и секреты — среди них {count} значения из менеджеров секретов, — затем отправляется на {place}, где открывается соединение.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Шаг «Прослушивание» этого рабочего процесса открывает «сырой» сокет TCP (mqtt:// или mqtts://), что браузеру недоступно. Подключите настольное приложение или сервер, чтобы выполнить его.',
   'shared.desktopTeaser.cta': 'Скачать настольное приложение',
   'shared.desktopTeaser.openApp': 'Открыть в настольном приложении',
   'shared.desktopTeaser.launchApp': 'Открыть настольное приложение',

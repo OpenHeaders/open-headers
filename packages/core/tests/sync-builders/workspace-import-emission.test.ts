@@ -18,6 +18,7 @@ import {
   type MutationBody,
   type MutatorContext,
   RULE_ENTITY_TYPE,
+  setLiveWorkflowField,
   WORKSPACE_ROOTS_ENTITY_TYPE,
   WORKSPACE_ROOTS_ID,
   WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH,
@@ -28,7 +29,7 @@ import {
   type ImportEmissionPrev,
   synthesizeImportEmission,
 } from '../../src/sync-builders/mutations/workspace-import-emission';
-import type { Collection, Environment, HeaderRule, Mock, Rule, Spec } from '../../src/types';
+import type { Collection, Environment, HeaderRule, LiveWorkflow, Mock, Rule, Spec } from '../../src/types';
 import type { ImportPlan, LocalFolder, PlanEntry } from '../../src/workspace-export';
 import { makeAnswer, makeListRoute, makeMock, makeRoute } from '../mock/fixtures';
 
@@ -68,6 +69,7 @@ function emptyPlan(overrides: Partial<ImportPlan> = {}): ImportPlan {
     workspaceVars: { action: 'skip', variables: [] },
     vault: { action: 'skip', secrets: [] },
     trustedRoots: { action: 'skip', roots: [] },
+    specRules: { action: 'skip' },
     uidRemap: {},
     ...overrides,
   };
@@ -583,6 +585,48 @@ describe('synthesizeImportEmission — environments + singletons', () => {
     }
   });
 
+  it('a rules file is set whole in one write, removed in one, and left alone by a skip or the same text', () => {
+    const house = { text: 'rules:\n  house-owner: warn\n' };
+    const deps = { nextCtx, liveSetEntries: () => [] };
+    const bodiesOf = (batches: EmissionBatch[]) => batches.map((b) => [b.label, b.batch.mutations.map((m) => m.body)]);
+
+    const set = synthesizeImportEmission(
+      slicesFor(emptyPlan({ specRules: { action: 'replace', text: house.text } })),
+      emptyPrev(),
+      deps,
+    );
+    expect(bodiesOf(set)).toEqual([
+      [
+        'spec-rules (set)',
+        [{ kind: 'setField', type: 'spec-rules', id: 'spec-rules', path: 'text', value: house.text }],
+      ],
+    ]);
+
+    const removed = synthesizeImportEmission(
+      slicesFor(emptyPlan({ specRules: { action: 'replace', text: null } })),
+      emptyPrev({ specRules: house }),
+      deps,
+    );
+    expect(bodiesOf(removed)).toEqual([
+      ['spec-rules (remove)', [{ kind: 'unsetField', type: 'spec-rules', id: 'spec-rules', path: 'text' }]],
+    ]);
+
+    const untouched = [
+      synthesizeImportEmission(slicesFor(emptyPlan()), emptyPrev({ specRules: house }), deps),
+      synthesizeImportEmission(
+        slicesFor(emptyPlan({ specRules: { action: 'replace', text: house.text } })),
+        emptyPrev({ specRules: house }),
+        deps,
+      ),
+      synthesizeImportEmission(
+        slicesFor(emptyPlan({ specRules: { action: 'replace', text: null } })),
+        emptyPrev(),
+        deps,
+      ),
+    ];
+    expect(untouched).toEqual([[], [], []]);
+  });
+
   it('a skipped vault emits nothing', () => {
     const batches = synthesizeImportEmission(
       slicesFor(emptyPlan({ vault: { action: 'skip', secrets: [] } })),
@@ -779,5 +823,71 @@ describe('synthesizeImportEmission — mocks', () => {
       { nextCtx, liveSetEntries: liveReaderFor(client) },
     );
     expect(batches).toHaveLength(0);
+  });
+});
+
+describe('synthesizeImportEmission — a workflow’s schedule pause', () => {
+  const PAUSED_AT = 1_764_500_000_000;
+  const workflow: LiveWorkflow = {
+    schemaVersion: 5,
+    uid: 'wflow001',
+    path: 'live-workflows/token-wflow001',
+    name: 'Token',
+    enabled: true,
+    published: true,
+    refresh: { kind: 'interval', seconds: 300 },
+    steps: [{ uid: 'step0001', id: 'login', requestUid: 'reqlogin', captures: [] }],
+  };
+  const paused: LiveWorkflow = { ...workflow, schedulePausedAt: PAUSED_AT };
+
+  const emit = (store: InMemoryDocumentStore, entry: PlanEntry<LiveWorkflow>, prev: LiveWorkflow[]): EmissionBatch[] =>
+    synthesizeImportEmission(slicesFor(emptyPlan({ liveWorkflows: [entry] })), emptyPrev({ liveWorkflows: prev }), {
+      nextCtx,
+      liveSetEntries: liveReaderFor(store),
+    });
+  const pathsOf = (batches: EmissionBatch[]): string[] =>
+    batches.flatMap(({ batch }) =>
+      batch.mutations.map((env) => ('path' in env.body ? `${env.body.kind}:${env.body.path}` : env.body.kind)),
+    );
+  const stored = (store: InMemoryDocumentStore): unknown => store.materializeOne('live-workflow', 'wflow001')?.data;
+
+  /** A store that holds the workflow, paused by a write of its own. */
+  const pausedStore = (): InMemoryDocumentStore => {
+    const store = new InMemoryDocumentStore();
+    applyTo(store, emit(store, { action: 'create', entity: workflow }, []));
+    const { batch } = setLiveWorkflowField(nextCtx(), {
+      workflowUid: 'wflow001',
+      path: 'schedulePausedAt',
+      value: PAUSED_AT,
+    });
+    for (const env of batch.mutations) store.apply(env);
+    return store;
+  };
+
+  it('a file that changes a paused workflow does not lift its pause: the file holds none to compare', () => {
+    const store = pausedStore();
+    const batches = emit(
+      store,
+      { action: 'update', targetUid: 'wflow001', entity: { ...workflow, name: 'Token v2' } },
+      [paused],
+    );
+    expect(pathsOf(batches)).toEqual(['setField:name']);
+    applyTo(store, batches);
+    expect(stored(store)).toEqual({ ...paused, name: 'Token v2' });
+  });
+
+  it('an incoming workflow that holds a pause pauses nothing on an update', () => {
+    const store = new InMemoryDocumentStore();
+    applyTo(store, emit(store, { action: 'create', entity: workflow }, []));
+    const batches = emit(store, { action: 'update', targetUid: 'wflow001', entity: { ...paused, name: 'Token v2' } }, [
+      workflow,
+    ]);
+    expect(pathsOf(batches)).toEqual(['setField:name']);
+  });
+
+  it('a workflow an import creates is never paused', () => {
+    const store = new InMemoryDocumentStore();
+    applyTo(store, emit(store, { action: 'create', entity: paused }, []));
+    expect(stored(store)).toEqual(workflow);
   });
 });

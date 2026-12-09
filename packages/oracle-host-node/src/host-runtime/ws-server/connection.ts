@@ -90,6 +90,8 @@ export interface ConnectionDeps {
   maxFrameBytes: number;
   /** Whether this host runs mocks a peer hands it — stated to each peer on its WELCOME. */
   runsMocks: boolean;
+  /** Whether this host tells each peer what its person may do — stated to each peer on its WELCOME. */
+  tellsActs: boolean;
   classifyLoopback: (remoteAddress: string | undefined) => boolean;
   /** Optional Phase-3 admission seam — see {@link WsAdmissionHooks}. */
   admission?: WsAdmissionHooks;
@@ -113,6 +115,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
     reach,
     maxFrameBytes,
     runsMocks,
+    tellsActs,
     classifyLoopback,
     admission,
     peerRpc,
@@ -233,6 +236,7 @@ export function handleConnection(socket: WebSocket, request: IncomingMessage, de
             reach,
             maxFrameBytes,
             runsMocks,
+            tellsActs,
           });
         } catch (err) {
           // The HELLO gate awaits a token-store read; a storage fault

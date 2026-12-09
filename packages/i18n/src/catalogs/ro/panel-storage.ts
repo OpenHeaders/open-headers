@@ -51,10 +51,8 @@ export const panelStorage = {
   'panel.storage.add.item': 'Adăugare element',
   'panel.storage.refreshTitle': 'Reîmprospătare',
   'panel.storage.refreshAria': 'Reîmprospătare stocare',
-  'panel.storage.originAria': 'Originea stocării',
   'panel.storage.partitionedChip': 'partiționat',
-  'panel.storage.partitionedTitle':
-    'Stocare partiționată — datele acestei origini sunt indexate aici sub {site}.\nCheie de stocare: {raw}',
+  'panel.storage.partitionedTitle': 'Stocare partiționată — datele acestei origini sunt indexate aici sub {site}.',
   'panel.storage.partitionFallback': 'o partiție',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -145,22 +143,40 @@ export const panelStorage = {
     'Cadrul pentru {origin} nu poate fi citit în acest moment — este posibil să fi navigat în altă parte.',
   'panel.storage.thisOrigin': 'această origine',
   'panel.storage.empty.noItems': 'Niciun element în {area} pentru {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'Niciun element în {area} pentru originile listate.',
   'panel.storage.empty.noItemsMatch': 'Niciun element nu corespunde filtrului dvs.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Cookie-urile nu sunt disponibile aici',
   'panel.storage.empty.cookiesUnavailableSub': 'Această gazdă nu expune depozitul de cookie-uri al browserului.',
   'panel.storage.empty.noCookies': 'Niciun cookie pentru {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'Niciun cookie pentru gazdele listate.',
   'panel.storage.empty.noCookiesMatch': 'Niciun cookie nu corespunde filtrului dvs.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Evidențiate: {count}',
+  'panel.storage.cookies.notInJar': 'Nu este în depozit',
   'panel.storage.cookies.clearHighlight': 'Eliminare evidențiere',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Gazdele ale căror cookie-uri sunt listate',
+  'panel.storage.cookies.hosts.all': 'Toate gazdele',
+  'panel.storage.cookies.hosts.some': 'Gazde',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Originile a căror stocare este listată',
+  'panel.storage.origins.all': 'Toate originile',
+  'panel.storage.origins.some': 'Origini',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Această pagină',
+  'panel.storage.scope.frames': 'Cadre',
+  'panel.storage.scope.site': 'Același site',
+  'panel.storage.scope.other': 'Alte site-uri',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Origine',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Intrări de stocare',
@@ -171,6 +187,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Ștergere {key}',
   'panel.storage.grid.newKeyAria': 'Cheia noii intrări',
   'panel.storage.grid.newValueAria': 'Valoarea noii intrări',
+  'panel.storage.grid.newOriginAria': 'Originea noii intrări',
   'panel.storage.grid.keyAria': 'Cheia intrării',
   'panel.storage.grid.valueAria': 'Valoarea intrării',
   'panel.storage.grid.addSaveHint': 'Scrie noua intrare în stocare',
@@ -185,8 +202,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Salvare',
   'panel.storage.save.noChanges': 'Nicio modificare de salvat',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Nu se trimite acestei pagini — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie-ul {name} nu se trimite acestei pagini: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'Nu se trimite către {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie-ul {name} nu se trimite către {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Partiționat sub {key}',
   'panel.storage.cookieRow.editTitle': 'Editare cookie în depozitul browserului',
   'panel.storage.cookieRow.editAria': 'Editare cookie {name}',
@@ -197,6 +214,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Acest cadru nu își expune bazele de date în acest moment — este posibil să fi navigat în altă parte.',
   'panel.storage.idb.noDatabases': 'Nicio bază de date IndexedDB pentru această origine.',
+  'panel.storage.idb.noDatabasesOrigins': 'Nicio bază de date IndexedDB pentru originile listate.',
   'panel.storage.idb.versionTitle': 'Versiunea bazei de date: {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), {
@@ -246,6 +264,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'Interfața API există doar în contexte securizate (https) — sau acest cadru nu poate fi citit în acest moment.',
   'panel.storage.cache.noCaches': 'Niciun cache pentru această origine.',
+  'panel.storage.cache.noCachesOrigins': 'Niciun cache pentru originile listate.',
   'panel.storage.cache.noCachesMatch': 'Niciun cache nu corespunde filtrului dvs.',
   'panel.storage.cache.openTitle': 'Deschidere cache {name}',
   'panel.storage.cache.deleteTitle': 'Ștergere cache {name}',
@@ -268,16 +287,24 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'Interfața API există doar în contexte securizate (https) — sau acest cadru nu poate fi citit în acest moment.',
   'panel.storage.quota.used': '{size} utilizat',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'de {count} origine',
+      few: 'de {count} origini',
+      other: 'de {count} de origini',
+    }),
   'panel.storage.quota.ofTotal': 'din {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service workeri',
   'panel.storage.quota.type.fileSystems': 'Sisteme de fișiere',
   'panel.storage.quota.type.other': 'Altele',
   'panel.storage.quota.noBreakdown': 'Nicio utilizare pe tip raportată pentru această origine.',
   'panel.storage.quota.debugHint': 'Activați modul Depanare pentru a vedea defalcarea pe tip.',
+  'panel.storage.quota.partitionedHint':
+    'Browserul nu oferă defalcare și nici cotă simulată pentru stocarea partiționată.',
   'panel.storage.quota.sessionNote': 'Stocarea de sesiune este per filă — aceasta golește cadrul filei inspectate',
   'panel.storage.quota.targetsCaption': 'Țintele acțiunii „Golire totală”',
   'panel.storage.quota.targetsTitle':
-    '„Golire totală” (dreapta sus) șterge exact tipurile de date bifate pentru această origine',
+    '„Golire totală” (dreapta sus) șterge exact tipurile de date bifate pentru originile listate',
   'panel.storage.quota.simulateLabel': 'Simulare cotă personalizată',
   'panel.storage.quota.simulateTitle':
     'Face browserul să raporteze și să impună o cotă mai mică pentru această origine — pentru a testa cum se comportă pagina când stocarea se epuizează',
@@ -288,8 +315,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'introduceți 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'simularea a eșuat',
   'panel.storage.quota.clearEverything': 'Golire totală',
-  'panel.storage.quota.clearArmedTitle': 'Șterge tipurile de date bifate pentru această origine',
-  'panel.storage.quota.clearTitle': 'Golește tipurile de date bifate pentru această origine',
+  'panel.storage.quota.clearArmedTitle': 'Șterge tipurile de date bifate pentru originile listate',
+  'panel.storage.quota.clearTitle': 'Golește tipurile de date bifate pentru originile listate',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Exemplu de scriere',
@@ -301,6 +328,9 @@ export const panelStorage = {
     'Conținutul util stocat — întotdeauna un șir; paginile păstrează datele structurate serializate, de obicei ca JSON.',
   'panel.storage.domCol.value.description':
     'Grila afișează o previzualizare pe o linie și trunchiază valorile foarte lungi — deschiderea sau editarea unei intrări preia textul complet. Apăsați un rând pentru a-l deschide ca filă de editor; dublu clic (sau creionul) editează pe loc.',
+  'panel.storage.domCol.origin.summary': 'Originea al cărei {area} conține intrarea.',
+  'panel.storage.domCol.origin.description':
+    'Un cadru încorporat de alt site are propria stocare, separată de cea a originii sale — marcată „partiționat”.',
   'panel.storage.cookieCol.name.summary':
     'Identificatorul cookie-ului. Browserele indexează după (name, domain, path) — același nume cu o altă sferă este un cookie separat.',
   'panel.storage.cookieCol.name.description':
@@ -313,6 +343,10 @@ export const panelStorage = {
     'Unde atașează browserul acest cookie — atributul său Domain plus, când este mai restrâns decât /, atributul Path.',
   'panel.storage.cookieCol.scope.description':
     'Un cookie pentru întregul domeniu (stocat cu un punct inițial) ajunge și la subdomenii; un cookie doar pentru gazdă este fixat exact pe gazda sa. Calea este un prefix — /api înseamnă că doar cererile de sub /api îl poartă.',
+  'panel.storage.cookieCol.partition.summary':
+    'Site-ul de nivel superior sub care este păstrat acest cookie — gol pentru un cookie obișnuit.',
+  'panel.storage.cookieCol.partition.description':
+    'Un cookie setat cu Partitioned este stocat o dată pentru fiecare site de nivel superior (cel din bara de adrese): aceeași gazdă încorporată într-un alt site primește un cookie separat.',
   'panel.storage.cookieCol.expires.summary':
     'Când șterge browserul cookie-ul, afișat relativ la momentul curent — treceți cursorul pentru data absolută.',
   'panel.storage.cookieCol.expires.description':

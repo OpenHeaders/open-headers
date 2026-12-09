@@ -2,10 +2,14 @@
  * Whether this surface can run a workflow on a press, and the (i) that
  * says where one runs when it cannot (the workflow runs plan, Decisions
  * log, S5 and S16). Every Run of a workflow reads the one answer.
+ *
+ * And whose schedule fires it (S86): when a workflow runs is set on
+ * every surface, and a surface whose host fires no schedule of a
+ * workflow with session steps names the hosts that do.
  */
 
 import { hasCapability } from '@openheaders/core/capabilities';
-import { isChainWorkflow, workflowHoldsSession } from '@openheaders/core/live';
+import { type DraftWorkflow, isChainWorkflow, isSessionStep, workflowHoldsSession } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
@@ -34,6 +38,30 @@ export function canRunWorkflowHere(workflow: LiveWorkflow): boolean {
   if (!isChainWorkflow(workflow)) return false;
   return !sessionRunsElsewhere(workflow);
 }
+
+/**
+ * Whether a workflow's schedule is another host's to fire: it has one,
+ * it holds a session step, and this surface's host fires no schedule of
+ * such a workflow. A run is whole at one place, so that host fires none
+ * of its steps.
+ */
+export function scheduleFiresElsewhere(workflow: Pick<DraftWorkflow, 'steps' | 'refresh'>): boolean {
+  if (workflow.refresh.kind === 'manual') return false;
+  return workflow.steps.some(isSessionStep) && !hasCapability('workflowSessionSchedule');
+}
+
+/** The (i) beside a schedule this surface's host does not fire. */
+export const ScheduleFiresElsewhereInfo: React.FC = () => {
+  const t = useT();
+  return (
+    <InfoTrigger
+      content={{
+        title: t('workbench.editors.live.form.runsSection'),
+        summary: t('workbench.editors.live.form.sessionScheduleElsewhere'),
+      }}
+    />
+  );
+};
 
 /** The (i) beside a Run that is off because this surface runs no workflow. */
 export const RunUnavailableInfo: React.FC = () => {

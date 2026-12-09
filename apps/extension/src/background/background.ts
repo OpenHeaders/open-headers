@@ -29,6 +29,7 @@ import './sync-status-aggregate';
 import {
   getBackends,
   refreshBackendsFromHostStorage,
+  resetBackendMockPlaces,
   resetBackendReach,
   watchBackendsInHostStorage,
 } from '@openheaders/core/backends';
@@ -58,7 +59,7 @@ import { bootstrapSettings } from '@utils/settings-bootstrap';
 import { selfHostLabel } from '../utils/self-host-label';
 import { installActivityBroadcasts } from './bootstrap/activity-broadcasts';
 import { installAlarmDispatch } from './bootstrap/alarm-dispatch';
-import { resolveBackgroundReady } from './bootstrap/background-ready';
+import { backgroundReady, resolveBackgroundReady } from './bootstrap/background-ready';
 import { debouncedUpdateBadge } from './bootstrap/badge-update';
 import { installCdpMasterSwitch } from './bootstrap/cdp-master-switch';
 import { installCdpScopeMode } from './bootstrap/cdp-scope-mode';
@@ -80,8 +81,10 @@ import { installStatusReporters } from './bootstrap/status-reporters';
 import { installStorageListeners } from './bootstrap/storage-listeners';
 import { installStoreBroadcasts } from './bootstrap/store-broadcasts';
 import { installWsFrameRouting } from './bootstrap/ws-frame-routing';
+import { installDelegatedMockRelay } from './delegated-mock-relay';
 import { installDelegatedSocketRelay } from './delegated-socket-relay';
 import { setRulesPaused } from './dnr-manager';
+import { keepEarlyPorts } from './early-ports';
 import { setupInjectListener } from './inject-manager';
 import { updateExtensionBadge } from './modules/badge-manager';
 import { initErrorReports, installServiceWorkerErrorListeners } from './modules/error-reports';
@@ -94,6 +97,7 @@ import {
   setFallbackPriorityProbe,
   startLiveScheduler,
 } from './modules/live-refresh-scheduler';
+import { installWorkflowRunPlaces } from './modules/live-workflow-run-places';
 import { resumeOrphanedMigrationPull } from './modules/migration-run/orphan-resume';
 import { rehydrateCacheBypassFromSessionRules } from './modules/net/cache-bypass';
 import { rehydrateNetworkConditionsFromSession } from './modules/net/network-conditions';
@@ -111,7 +115,12 @@ import { rehydrateFromStorage as rehydrateObserverFromStorage } from './modules/
 import { installCompileSecretManagerLifecycle } from './modules/secret-manager/compile-secret-scope';
 import { installDesktopWireWatch } from './modules/secret-manager/loopback-broker';
 import { hydrateSyncInstallId } from './modules/sync-install-id';
-import { registerCdpTabPinControls } from './modules/tabs/cdp-tab-pin';
+import { registerCdpTabControls } from './modules/tabs/cdp-tab-controls';
+import {
+  registerInspectorWindowFollow,
+  registerInspectorWindowOpen,
+  registerInspectorWindowUnsaved,
+} from './modules/tabs/inspector-window-open';
 import { initializeActiveTabTracking, setupPeriodicCleanup, setupTabListeners } from './modules/tabs/tab-listeners';
 import { rehydrateTabOverridesFromSession } from './modules/tabs/tab-overrides';
 import { buildToolbarMenu, installToolbarMenuClicks } from './modules/toolbar-menu';
@@ -125,6 +134,9 @@ import { startUpdateDeferral } from './update-deferral';
 
 // ── Eval-time wiring ──────────────────────────────────────────────
 
+// Early ports: eval-time so the port that woke the worker is kept too, for
+// the hosts that only start in initializeExtension.
+keepEarlyPorts(backgroundReady);
 installHostAdapters();
 installOracleHostHooks();
 const syncWiring = installWsFrameRouting();
@@ -140,6 +152,10 @@ installServiceWorkerErrorListeners(self);
 // Delegated sessions and gRPC calls: the place's delegatedSocketEvent frames come back
 // down the backend wire — relay them to the page realm that opened them.
 installDelegatedSocketRelay();
+// A place that runs a mock for this device tells what changed there — relay it to the open pages.
+installDelegatedMockRelay();
+// A workflow this worker runs opens its connections at the workflow's place.
+installWorkflowRunPlaces();
 // Dev seams for the playground's probes/runners — inert unless the
 // driver sets the parity-hook flag (see the module docs).
 installParityRuleImport();
@@ -231,11 +247,24 @@ async function initializeExtension(): Promise<void> {
     configuredRuleCount: 0,
   });
 
-  const { lifecycleStore, setCdpEnabled, setCdpScopeMode, cdpAttach, pinCdpTab, unpinCdpTab } =
-    startLifecyclePipeline();
+  const {
+    lifecycleStore,
+    setCdpEnabled,
+    setCdpScopeMode,
+    cdpAttach,
+    pinCdpTab,
+    unpinCdpTab,
+    resumeCdpTab,
+    openInspectorWindow,
+    setInspectorWindowFollow,
+    setInspectorWindowUnsaved,
+  } = startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
-  registerCdpTabPinControls({ pin: pinCdpTab, unpin: unpinCdpTab });
+  registerCdpTabControls({ pin: pinCdpTab, unpin: unpinCdpTab, resume: resumeCdpTab });
+  registerInspectorWindowOpen(openInspectorWindow);
+  registerInspectorWindowFollow(setInspectorWindowFollow);
+  registerInspectorWindowUnsaved(setInspectorWindowUnsaved);
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);
 
@@ -410,6 +439,10 @@ async function initializeExtension(): Promise<void> {
   // prior SW lifetime so a stale tier never outlives its socket. Each
   // WELCOME repopulates its own entry; no socket correctly leaves none.
   void resetBackendReach().catch(() => {
+    /* best-effort */
+  });
+  // The backends that run mocks are live connection state too.
+  void resetBackendMockPlaces().catch(() => {
     /* best-effort */
   });
 

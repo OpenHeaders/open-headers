@@ -22,10 +22,11 @@ import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createMockDoor, desktopMockPolicy, type MockDoor } from '../../src/mock';
 import { createHostStorageFake } from './_host-storage-fake';
 import { makeAnswer, makeListRoute, makeMock, makeRoute, send } from './_mock-fixtures';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mocks';
 const MOCK = 'mock0001';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 const BODY = '{"host":"{{host}}","stage":"{{env.stage}}","id":"{{call.path.id}}","kept":"{{nothing}}"}';
 
@@ -48,7 +49,7 @@ function notesMock(overrides: Partial<Mock> = {}): Mock {
 }
 
 async function seedMock(mock: Mock = notesMock()): Promise<void> {
-  await applyMcpMutation(buildAddMockBatch(mock, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddMockBatch(mock, mintMcpContext(wsId, CTX)), CTX);
 }
 
 async function seedStaging(): Promise<string> {
@@ -78,9 +79,10 @@ async function task(port: number): Promise<Record<string, string>> {
   return JSON.parse((await send(port, 'GET /tasks/7')).body);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   changed = 0;
   ticks = [];
@@ -216,7 +218,7 @@ describe('the mock route over the node host’s door', () => {
     expect((await task(port)).host).toBe('staging.openheaders.io');
     expect(await rpc('compareMock', { environmentId: null })).toEqual({ success: true, mock: 'same', values: 'same' });
 
-    await applyMcpMutation(buildUpdateMockBatch(MOCK, { name: 'Notes v2' }, mintMcpContext(wsId)));
+    await applyMcpMutation(buildUpdateMockBatch(MOCK, { name: 'Notes v2' }, mintMcpContext(wsId, CTX)), CTX);
     expect(await rpc('compareMock', { environmentId: null })).toEqual({
       success: true,
       mock: 'different',

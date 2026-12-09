@@ -101,10 +101,9 @@ describe('workflow delete + definition-edit (LF3)', () => {
     expect(purged).toEqual(['wflowBBB', 'wflowCCC']);
   });
 
-  it('flags + refreshes the active env when a step extractor changes', async () => {
-    type RefreshArgs = { workspaceId: string; workflow: LiveWorkflow; environmentId: string | null };
-    const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+  it('flags every env row when a step extractor changes, and starts no run', async () => {
+    const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     activeSwitchState.activeEnvId = 'env-dev';
     await startPrimedRunnable(makeWorkflow({ uid: 'wflowAAA', steps: [step('stp00001', 'fetch', 'reqfetch1')] }));
 
@@ -120,13 +119,13 @@ describe('workflow delete + definition-edit (LF3)', () => {
 
     expect(markWorkflowDefinitionallyStaleMock).toHaveBeenCalledWith('wflowAAA', 'ws-live');
     expect(clearWorkflowRunCacheMock).not.toHaveBeenCalled();
-    expect(refreshSpy).toHaveBeenCalledOnce();
-    expect(refreshSpy.mock.calls[0]?.[0]).toMatchObject({ environmentId: 'env-dev' });
+    // An edit never starts a run: the next one is the schedule's, or a person's.
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 
   it('detects a step re-pointed at a different request', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimedRunnable(makeWorkflow({ uid: 'wflowAAA', steps: [step('stp00001', 'fetch', 'reqfetch1')] }));
 
     storeState.workflows = [makeWorkflow({ uid: 'wflowAAA', steps: [step('stp00001', 'fetch', 'reqother1')] })];
@@ -134,12 +133,12 @@ describe('workflow delete + definition-edit (LF3)', () => {
     await flushAsync();
 
     expect(markWorkflowDefinitionallyStaleMock).toHaveBeenCalledWith('wflowAAA', 'ws-live');
-    expect(refreshSpy).toHaveBeenCalledOnce();
+    expect(refreshSpy).not.toHaveBeenCalled();
   });
 
   it('detects a step added to the workflow', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimedRunnable(makeWorkflow({ uid: 'wflowAAA', steps: [step('stp00001', 'fetch', 'reqfetch1')] }));
 
     storeState.workflows = [
@@ -156,7 +155,7 @@ describe('workflow delete + definition-edit (LF3)', () => {
 
   it('ignores a cosmetic edit (rename) — definition fingerprint unchanged', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimedRunnable(makeWorkflow({ uid: 'wflowAAA', steps: [step('stp00001', 'fetch', 'reqfetch1')] }));
 
     storeState.workflows = [
@@ -194,7 +193,7 @@ describe('workflow delete + definition-edit (LF3)', () => {
 
   it('flags a manual-trigger workflow definitionally stale instead of auto-running it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimedRunnable(
       makeWorkflow({ uid: 'wflowAAA', refresh: { kind: 'manual' }, steps: [step('stp00001', 'fetch', 'reqfetch1')] }),
     );
@@ -211,7 +210,7 @@ describe('workflow delete + definition-edit (LF3)', () => {
 
   it('flags a disabled non-manual workflow without refreshing it', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     await startPrimedRunnable(
       makeWorkflow({ uid: 'wflowAAA', enabled: false, steps: [step('stp00001', 'fetch', 'reqfetch1')] }),
     );
@@ -282,7 +281,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('cascade-refreshes a downstream workflow when its upstream live value is refreshed', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -309,7 +308,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('flags a non-active env row of a downstream workflow definitionally stale (never drops it)', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-prod';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -344,7 +343,7 @@ describe('chained-workflow cascade (LF4)', () => {
     // definitionally stale so it re-warms once it becomes schedulable —
     // the flag precedes the `canScheduleWorkflow` gate.
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -371,7 +370,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('flags a manual downstream workflow definitionally stale instead of refreshing', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -398,7 +397,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('does not cascade when extractedAt did not advance (a failed refresh)', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -426,7 +425,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('does not cascade on the first (priming) cache event', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     storeState.requests.set('reqA00001', makeRequest({ uid: 'reqA00001' }));
@@ -448,7 +447,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('does not cascade to a workflow that does not consume the upstream live value', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     // B's request embeds no `{{live.X}}` reference — no downstream edge.
@@ -472,7 +471,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('walks a chain hop-by-hop — refreshing B then cascading to C', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     // A → B → C: B embeds {{live.authToken}} (A's LV); C embeds {{live.bToken}} (B's LV).
@@ -508,7 +507,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('skips a dependency cycle without looping', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     // A ↔ B cycle: A embeds {{live.bToken}}, B embeds {{live.authToken}}.
@@ -537,7 +536,7 @@ describe('chained-workflow cascade (LF4)', () => {
 
   it('coalesces — a downstream of two refreshed upstreams refreshes once', async () => {
     const refreshSpy = vi.fn<(args: RefreshArgs) => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.__setLiveCascadeRefreshDebounceMs(0);
     activeSwitchState.activeEnvId = 'env-dev';
     // A1 + A2 both upstream of B (B embeds both LVs).

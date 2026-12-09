@@ -199,7 +199,7 @@ async function applyFilesMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `FilesStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

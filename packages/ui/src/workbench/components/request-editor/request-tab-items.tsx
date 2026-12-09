@@ -108,7 +108,7 @@ export function toneDot(unresolved: boolean, unsaved: boolean, hasContent: boole
  *  Counters are body-aware (auto-gen header count sheds Content-Type +
  *  Content-Length when the body is `none`, matching `HeadersTab`).
  *  `scriptsExtra` renders inline in the Scripts label between the text
- *  and the has-content dot — the script-mode tag's slot, threaded from
+ *  and the has-content dot — the Scripts tab tag's slot, threaded from
  *  the editor so this catalog stays a pure builder. */
 export function buildRequestTabItems(
   draft: Draft,
@@ -223,7 +223,8 @@ export function buildRequestTabItems(
       key: 'scripts',
       label: (
         <span>
-          {t('workbench.editors.request.tab.scripts')} {scriptsExtra}{' '}
+          {t('workbench.editors.request.tab.scripts')}
+          {scriptsExtra}{' '}
           {toneDot(false, unsaved.preRequestScript || unsaved.postResponseScript, scriptsMark > 0)}
         </span>
       ),

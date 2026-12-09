@@ -17,6 +17,22 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.notFound': 'Spécification introuvable.',
   'workbench.editors.spec.deletedElsewhere': 'Cette spécification a été supprimée dans une autre session.',
   'workbench.editors.spec.saveFailed': "Impossible d'enregistrer la spécification.",
+  'workbench.editors.spec.toolbar.goToSymbol': 'Aller au symbole',
+  'workbench.editors.spec.convert.refused': 'Impossible de convertir le texte : {reason}',
+  'workbench.editors.spec.convert.confirmTitle': 'Convertir en JSON ?',
+  'workbench.editors.spec.convert.confirmBody': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: "Ce YAML contient {count} commentaire. JSON n'accepte pas les commentaires : il ne sera pas conservé. Annuler rétablit le YAML.",
+      many: "Ce YAML contient {count} commentaires. JSON n'accepte pas les commentaires : ils ne seront pas conservés. Annuler rétablit le YAML.",
+      other:
+        "Ce YAML contient {count} commentaires. JSON n'accepte pas les commentaires : ils ne seront pas conservés. Annuler rétablit le YAML.",
+    }),
+  'workbench.editors.spec.convert.confirmOk': 'Convertir',
+  'workbench.editors.spec.nameKept':
+    'Le fichier garde le nom {name} : cette spécification contient déjà un fichier nommé {taken}.',
+  'workbench.editors.spec.outline.renameHoldsYaml':
+    'Ce fichier contient du YAML : son nom ne peut pas se terminer par .json.',
+  'workbench.editors.spec.outline.renameHoldsJson': 'Ce fichier contient du JSON : son nom se termine par .json.',
   'workbench.editors.spec.validation.clean': 'Aucun problème détecté',
   'workbench.editors.spec.validation.errors': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} erreur', many: '{count} erreurs', other: '{count} erreurs' }),
@@ -26,13 +42,94 @@ export const workbenchEditorsSpec = {
       many: '{count} avertissements',
       other: '{count} avertissements',
     }),
-  'workbench.editors.spec.outline.title': "Vue d'ensemble",
-  'workbench.editors.spec.outline.show': "Afficher la vue d'ensemble",
-  'workbench.editors.spec.outline.hide': "Masquer la vue d'ensemble",
-  'workbench.editors.spec.outline.empty': 'Le plan apparaît une fois le document analysé.',
+  'workbench.editors.spec.validation.hints': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} suggestion',
+      many: '{count} suggestions',
+      other: '{count} suggestions',
+    }),
+  'workbench.editors.spec.problems.line': 'Ligne {line}',
+  'workbench.editors.spec.rules.builtIn': 'Règles {format}, intégrées',
+  'workbench.editors.spec.rules.fromRulesFile': 'Règles {format}, du fichier de règles',
+  'workbench.editors.spec.rules.rulesFileNotUsed':
+    'Règles {format}, intégrées : le fichier de règles n’a pas été utilisé',
+  'workbench.editors.spec.rules.leftOut': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} autre constat non listé',
+      many: '{count} autres constats non listés',
+      other: '{count} autres constats non listés',
+    }),
+  'workbench.editors.spec.rules.elsewhere': 'Les règles {format} s’exécutent dans Chrome et Edge',
+  'workbench.editors.spec.rules.gaveUp': 'Les règles n’ont pas abouti sur ce texte',
+  'workbench.editors.spec.rules.failed': 'Les règles n’ont pas pu s’exécuter : {reason}',
+  'workbench.editors.spec.rules.checking': 'Vérification des règles…',
+  'workbench.editors.spec.rules.again': 'Réessayer',
+  'workbench.editors.spec.lint.button': 'Lint',
+  'workbench.editors.spec.lint.tab.here': 'Dans cet éditeur',
+  'workbench.editors.spec.lint.tab.command': 'Commande',
+  'workbench.editors.spec.lint.tab.ci': 'CI',
+  'workbench.editors.spec.lint.showCommand': 'Afficher la commande',
+  'workbench.editors.spec.lint.ci.provider': 'Fournisseur',
+  'workbench.editors.spec.lint.command.run': 'Exécuter dans le terminal',
+  'workbench.editors.spec.lint.command.noFolder': "Cet espace de travail n'a pas de dossier sur le disque.",
+  'workbench.editors.spec.lint.command.installBody':
+    "Cette ligne est exécutée par l'outil en ligne de commande oh, qui n'est pas encore installé sur cette " +
+    "machine. Exécutez ceci dans n'importe quel terminal pour l'installer, puis appuyez de nouveau sur " +
+    '« Exécuter dans le terminal » :',
+  'workbench.editors.spec.lint.notCheckedHere':
+    'Les règles {format} n’ont pas vérifié ce texte ici ; la commande {command} le fait.',
+  'workbench.editors.spec.lint.formatHasNoRules':
+    'Ce format n’a pas de règles : on vérifie seulement que le texte peut être analysé.',
+  'workbench.editors.spec.lint.command.how':
+    'Exécutez-la depuis la racine du dossier de l’espace de travail pour vérifier le fichier enregistré.',
+  'workbench.editors.spec.lint.command.pathHeld':
+    'Le chemin de cette spécification contient des caractères qu’un shell lit à sa façon : saisissez-le à la place de {placeholder}.',
+  'workbench.editors.spec.rulesFile.empty': 'Cet espace de travail n’a pas de fichier de règles.',
+  'workbench.editors.spec.rulesFile.start': 'Commencer un fichier de règles',
+  'workbench.editors.spec.rulesFile.reads': 'Le fichier de règles est valide',
+  'workbench.editors.spec.rulesFile.elsewhere': 'Un fichier de règles est vérifié dans Chrome et Edge',
+  'workbench.editors.spec.rulesFile.tooLong':
+    'Le fichier de règles est trop long pour être enregistré : {max} caractères au maximum.',
+  'workbench.editors.spec.rulesFile.saveFailed': 'Impossible d’enregistrer le fichier de règles.',
+  'workbench.editors.spec.rulesFile.refusal.tooLarge': 'Le texte dépasse la taille permise pour un fichier de règles',
+  'workbench.editors.spec.rulesFile.refusal.unreadable': 'Le texte ne se lit ni comme du YAML ni comme du JSON',
+  'workbench.editors.spec.rulesFile.refusal.notARulesFile':
+    'Ce n’est pas un fichier de règles : il ne contient ni rules ni extends',
+  'workbench.editors.spec.rulesFile.refusal.unknownKey':
+    '« {name} » n’est pas une clé permise ici dans un fichier de règles',
+  'workbench.editors.spec.rulesFile.refusal.unknownSet': '« {name} » n’est pas un ensemble intégré',
+  'workbench.editors.spec.rulesFile.refusal.unknownSetUnnamed': 'Ce n’est pas le nom d’un ensemble intégré',
+  'workbench.editors.spec.rulesFile.refusal.ruleName': '« {name} » n’est pas un nom permis pour une règle',
+  'workbench.editors.spec.rulesFile.refusal.unknownRule':
+    'Aucun ensemble étendu par ce fichier ne contient de règle nommée « {name} »',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunction': '« {name} » n’est pas une des fonctions des règles',
+  'workbench.editors.spec.rulesFile.refusal.unknownFunctionUnnamed': 'Cette règle ne nomme aucune fonction',
+  'workbench.editors.spec.rulesFile.refusal.evaluatedText':
+    'Un fichier de règles ne peut pas contenir {mark} dans un texte',
+  'workbench.editors.spec.rulesFile.refusal.fieldAsPath': 'Ici, field est un nom, pas un chemin commençant par $',
+  'workbench.editors.spec.rulesFile.refusal.given.other':
+    'Ce given n’est pas de ceux qu’un fichier de règles peut écrire',
+  'workbench.editors.spec.rulesFile.refusal.given.noRoot': 'Un given commence à la racine du document, $',
+  'workbench.editors.spec.rulesFile.refusal.given.tooLong': 'Ce given dépasse la longueur permise',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownStep':
+    'Ce given emprunte une étape qu’un fichier de règles ne peut pas écrire',
+  'workbench.editors.spec.rulesFile.refusal.given.openName':
+    'Un nom entre guillemets de ce given n’est pas fermé, ou contient une barre oblique inverse ou un saut de ligne',
+  'workbench.editors.spec.rulesFile.refusal.given.unclosed':
+    'Un filtre de ce given n’est pas fermé, ou du texte suit la fin du chemin',
+  'workbench.editors.spec.rulesFile.refusal.given.call':
+    'Un filtre de ce given appelle quelque chose, ce qu’un fichier de règles ne peut pas faire',
+  'workbench.editors.spec.rulesFile.refusal.given.computedMember':
+    'Un filtre de ce given atteint un membre autrement que par un nom ou un indice',
+  'workbench.editors.spec.rulesFile.refusal.given.refusedName':
+    'Ce given emploie un nom qu’un fichier de règles ne peut pas utiliser',
+  'workbench.editors.spec.rulesFile.refusal.given.unknownWord':
+    'Un filtre de ce given contient un mot ou un signe qu’un fichier de règles ne connaît pas',
+  'workbench.editors.spec.rulesFile.refusal.given.tooDeep': 'Les filtres de ce given sont imbriqués trop profondément',
+  'workbench.editors.spec.rulesFile.refusal.engine': 'Le moteur de règles a refusé ce fichier',
+  'workbench.editors.spec.rulesFile.refusal.unnamed': 'Un fichier de règles ne peut pas contenir ceci',
   'workbench.editors.spec.outline.rootBadge': 'RACINE',
   'workbench.editors.spec.outline.makeRoot': 'Marquer comme fichier racine',
-  'workbench.editors.spec.outline.fileMenuAria': 'Actions sur le fichier',
   'workbench.editors.spec.outline.groups.servers': 'Servers',
   'workbench.editors.spec.outline.groups.tags': 'Tags',
   'workbench.editors.spec.outline.groups.paths': 'Paths',
@@ -56,6 +153,18 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.groups.inputs': 'Entrées',
   'workbench.editors.spec.outline.groups.scalars': 'Scalaires',
   'workbench.editors.spec.outline.groups.directives': 'Directives',
+  'workbench.editors.spec.outline.groups.serverVariables': 'Server Variables',
+  'workbench.editors.spec.outline.groups.replies': 'Replies',
+  'workbench.editors.spec.outline.groups.replyAddresses': 'Reply Addresses',
+  'workbench.editors.spec.outline.groups.parameters': 'Parameters',
+  'workbench.editors.spec.outline.groups.correlationIds': 'Correlation IDs',
+  'workbench.editors.spec.outline.groups.operationTraits': 'Operation Traits',
+  'workbench.editors.spec.outline.groups.messageTraits': 'Message Traits',
+  'workbench.editors.spec.outline.groups.externalDocs': 'External Docs',
+  'workbench.editors.spec.outline.groups.serverBindings': 'Server Bindings',
+  'workbench.editors.spec.outline.groups.channelBindings': 'Channel Bindings',
+  'workbench.editors.spec.outline.groups.operationBindings': 'Operation Bindings',
+  'workbench.editors.spec.outline.groups.messageBindings': 'Message Bindings',
   'workbench.editors.spec.outline.groups.files': 'Fichiers',
   'workbench.editors.spec.outline.streaming.unary': 'Unaire',
   'workbench.editors.spec.outline.streaming.server': 'Streaming serveur',
@@ -70,14 +179,138 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.outline.add.schema': 'Ajouter un schéma',
   'workbench.editors.spec.outline.add.securityScheme': 'Ajouter un schéma de sécurité',
   'workbench.editors.spec.outline.add.securityRequirement': 'Ajouter une exigence de sécurité',
+  'workbench.editors.spec.outline.add.channel': 'Ajouter un canal',
+  'workbench.editors.spec.outline.add.message': 'Ajouter un message',
+  'workbench.editors.spec.outline.add.field': 'Ajouter un champ',
+  'workbench.editors.spec.outline.add.type': 'Ajouter un type',
+  'workbench.editors.spec.outline.add.interface': 'Ajouter une interface',
+  'workbench.editors.spec.outline.add.union': 'Ajouter une union',
+  'workbench.editors.spec.outline.add.enum': 'Ajouter un enum',
+  'workbench.editors.spec.outline.add.input': 'Ajouter un input',
+  'workbench.editors.spec.outline.add.scalar': 'Ajouter un scalaire',
+  'workbench.editors.spec.outline.add.directive': 'Ajouter une directive',
+  'workbench.editors.spec.outline.add.service': 'Ajouter un service',
+  'workbench.editors.spec.outline.add.rpc': 'Ajouter un rpc',
+  'workbench.editors.spec.outline.add.serverVariable': 'Ajouter une variable de serveur',
+  'workbench.editors.spec.outline.add.reply': 'Ajouter une réponse',
+  'workbench.editors.spec.outline.add.replyAddress': 'Ajouter une adresse de réponse',
+  'workbench.editors.spec.outline.add.parameter': 'Ajouter un paramètre',
+  'workbench.editors.spec.outline.add.correlationId': 'Ajouter un ID de corrélation',
+  'workbench.editors.spec.outline.add.operationTrait': "Ajouter un trait d'opération",
+  'workbench.editors.spec.outline.add.messageTrait': 'Ajouter un trait de message',
+  'workbench.editors.spec.outline.add.externalDocs': 'Ajouter une documentation externe',
+  'workbench.editors.spec.outline.add.serverBinding': 'Ajouter un binding de serveur',
+  'workbench.editors.spec.outline.add.channelBinding': 'Ajouter un binding de canal',
+  'workbench.editors.spec.outline.add.operationBinding': "Ajouter un binding d'opération",
+  'workbench.editors.spec.outline.add.messageBinding': 'Ajouter un binding de message',
+  'workbench.editors.spec.face.code': 'Code',
+  'workbench.editors.spec.face.visual': 'Visuel',
+  'workbench.editors.spec.visual.none': 'Visuel lit un document AsyncAPI 3.',
+  'workbench.editors.spec.visual.behind':
+    'Ce texte ne peut pas être analysé. La page est celle du dernier texte qui a pu être analysé.',
+  'workbench.editors.spec.visual.add': 'Ajouter',
+  'workbench.editors.spec.visual.showInCode': 'Afficher dans le code',
+  'workbench.editors.spec.visual.rename': 'Renommer',
+  'workbench.editors.spec.visual.delete': 'Supprimer',
+  'workbench.editors.spec.visual.deleteTitle': 'Supprimer {name} ?',
+  'workbench.editors.spec.visual.deleteUsedBy': 'Les références à cette partie dans {names} restent telles quelles.',
+  'workbench.editors.spec.visual.removeMember': 'Retirer {value}',
+  'workbench.editors.spec.visual.more.kinds': 'Autres types',
+  'workbench.editors.spec.visual.more.kindsNote': 'absents de ce texte',
+  'workbench.editors.spec.visual.more.fields': 'Autres champs',
+  'workbench.editors.spec.visual.more.fieldsNote': 'Ce que cette partie peut aussi dire et ne dit pas encore.',
+  'workbench.editors.spec.visual.lack.servers': "Où l'application est jointe : un hôte et son protocole.",
+  'workbench.editors.spec.visual.lack.channels': 'Une adresse sur laquelle circulent les messages.',
+  'workbench.editors.spec.visual.lack.operations': "Ce que l'application envoie ou reçoit sur un canal.",
+  'workbench.editors.spec.visual.lack.components.schemas':
+    'Une forme de données à laquelle renvoient les payloads et les en-têtes.',
+  'workbench.editors.spec.visual.lack.components.messages':
+    'Un message écrit une fois, pour les canaux qui le portent.',
+  'workbench.editors.spec.visual.lack.components.securitySchemes': 'Comment un client prouve qui il est à un serveur.',
+  'workbench.editors.spec.visual.lack.components.servers': 'Un serveur écrit une fois et utilisé par référence.',
+  'workbench.editors.spec.visual.lack.components.serverVariables':
+    "Une partie d'un hôte qui change, avec ses valeurs permises.",
+  'workbench.editors.spec.visual.lack.components.channels': 'Un canal écrit une fois et utilisé par référence.',
+  'workbench.editors.spec.visual.lack.components.operations':
+    'Une opération écrite une fois et utilisée par référence.',
+  'workbench.editors.spec.visual.lack.components.replies': 'Où revient une réponse, et avec quels messages.',
+  'workbench.editors.spec.visual.lack.components.replyAddresses':
+    "Où, dans un message, se lit l'adresse de sa réponse.",
+  'workbench.editors.spec.visual.lack.components.parameters': "Une partie de l'adresse d'un canal qui change.",
+  'workbench.editors.spec.visual.lack.components.correlationIds':
+    "Où, dans un message, se lit l'ID qui relie une réponse à sa question.",
+  'workbench.editors.spec.visual.lack.components.operationTraits': 'Des champs que plusieurs opérations partagent.',
+  'workbench.editors.spec.visual.lack.components.messageTraits': 'Des champs que plusieurs messages partagent.',
+  'workbench.editors.spec.visual.lack.components.tags': 'Un tag avec sa description, utilisé par son nom.',
+  'workbench.editors.spec.visual.lack.components.externalDocs':
+    'Un lien vers une documentation tenue hors du document.',
+  'workbench.editors.spec.visual.lack.components.serverBindings': "Ce qu'un serveur fixe pour son protocole.",
+  'workbench.editors.spec.visual.lack.components.channelBindings': "Ce qu'un canal fixe pour son protocole.",
+  'workbench.editors.spec.visual.lack.components.operationBindings': "Ce qu'une opération fixe pour son protocole.",
+  'workbench.editors.spec.visual.lack.components.messageBindings': "Ce qu'un message fixe pour son protocole.",
+  'workbench.editors.spec.preview.empty': 'Ouvrez une spécification pour lire ici la partie sous son curseur.',
+  'workbench.editors.spec.preview.unread': "Ce texte ne peut pas être analysé : il n'y a aucune partie à lire.",
+  'workbench.editors.spec.preview.button': 'Aperçu',
+  'workbench.editors.spec.preview.behind':
+    'Ce texte ne peut pas être analysé. La fiche est celle du dernier texte qui a pu être analysé.',
+  'workbench.editors.spec.preview.external':
+    "Une référence à un autre fichier est nommée telle qu'elle est écrite ; elle n'est pas lue.",
+  'workbench.editors.spec.preview.required': 'Obligatoire',
+  'workbench.editors.spec.preview.fact.termsOfService': 'Conditions d’utilisation',
+  'workbench.editors.spec.preview.fact.contact': 'Contact',
+  'workbench.editors.spec.preview.fact.license': 'Licence',
+  'workbench.editors.spec.preview.fact.externalDocs': 'Documentation',
+  'workbench.editors.spec.preview.fact.id': 'ID',
+  'workbench.editors.spec.preview.fact.defaultContentType': 'Type de contenu',
+  'workbench.editors.spec.preview.fact.contentType': 'Type de contenu',
+  'workbench.editors.spec.preview.fact.tags': 'Tags',
+  'workbench.editors.spec.preview.fact.title': 'Titre',
+  'workbench.editors.spec.preview.fact.summary': 'Résumé',
+  'workbench.editors.spec.preview.fact.host': 'Hôte',
+  'workbench.editors.spec.preview.fact.pathname': 'Chemin',
+  'workbench.editors.spec.preview.fact.protocol': 'Protocole',
+  'workbench.editors.spec.preview.fact.protocolVersion': 'Version du protocole',
+  'workbench.editors.spec.preview.fact.address': 'Adresse',
+  'workbench.editors.spec.preview.fact.action': 'Action',
+  'workbench.editors.spec.preview.fact.channel': 'Channel',
+  'workbench.editors.spec.preview.fact.messages': 'Messages',
+  'workbench.editors.spec.preview.fact.name': 'Nom',
+  'workbench.editors.spec.preview.fact.location': 'Emplacement',
+  'workbench.editors.spec.preview.fact.type': 'Type',
+  'workbench.editors.spec.preview.fact.scheme': 'Schéma',
+  'workbench.editors.spec.preview.fact.bearerFormat': 'Format Bearer',
+  'workbench.editors.spec.preview.fact.openIdConnectUrl': 'URL OpenID Connect',
+  'workbench.editors.spec.preview.fact.url': 'URL',
+  'workbench.editors.spec.preview.fact.correlationId': 'ID de corrélation',
+  'workbench.editors.spec.preview.fact.scopes': 'Portées',
+  'workbench.editors.spec.preview.fact.format': 'Format',
+  'workbench.editors.spec.preview.fact.const': 'Constante',
+  'workbench.editors.spec.preview.fact.default': 'Par défaut',
+  'workbench.editors.spec.preview.fact.enum': 'Valeurs autorisées',
+  'workbench.editors.spec.preview.fact.minimum': 'Minimum',
+  'workbench.editors.spec.preview.fact.maximum': 'Maximum',
+  'workbench.editors.spec.preview.fact.minLength': 'Longueur min.',
+  'workbench.editors.spec.preview.fact.maxLength': 'Longueur max.',
+  'workbench.editors.spec.preview.fact.pattern': 'Motif',
+  'workbench.editors.spec.preview.fact.examples': 'Exemples',
+  'workbench.editors.spec.preview.fact.deprecated': 'Obsolète',
+  'workbench.editors.spec.preview.fact.items': 'Éléments',
+  'workbench.editors.spec.preview.heading.cookies': 'Cookies',
+  'workbench.editors.spec.preview.heading.responses': 'Réponses',
+  'workbench.editors.spec.preview.heading.variables': 'Variables',
+  'workbench.editors.spec.preview.heading.usedBy': 'Utilisé par',
+  'workbench.editors.spec.preview.usedByNone': 'Rien n’y fait référence.',
+  'workbench.editors.spec.preview.heading.payload': 'Charge utile',
+  'workbench.editors.spec.preview.heading.example': 'Exemple',
+  'workbench.editors.spec.preview.heading.reply': 'Réponse',
+  'workbench.editors.spec.preview.note.everyServer': 'Sur tous les serveurs du document.',
+  'workbench.editors.spec.preview.note.everyMessage':
+    'Aucun message n’est indiqué : tous les messages du canal s’appliquent.',
+  'workbench.editors.spec.preview.note.madeFromSchema': 'Généré à partir du schéma.',
   'workbench.editors.spec.generate.button': 'Générer la collection',
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Collections générées',
   'workbench.editors.spec.generate.modalTitle': 'GÉNÉRER LA COLLECTION',
-  'workbench.editors.spec.generate.blurb':
-    'Générez une collection à partir de cette spécification. Les opérations deviennent des requêtes sous une ' +
-    'variable de collection baseUrl, les tags deviennent des dossiers et les schémas de sécurité se transposent ' +
-    'en authentification. La collection reste liée à cette spécification.',
   'workbench.editors.spec.generate.namePlaceholder': 'Nom de la collection',
   'workbench.editors.spec.generate.nameRequired': 'La collection doit avoir un nom',
   'workbench.editors.spec.generate.dirtyHint':
@@ -100,6 +333,30 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generate.linkFailed':
     "La collection a été générée, mais l'enregistrement de son lien vers la spécification a échoué — elle " +
     "n'apparaîtra pas dans cette liste.",
+  'workbench.editors.spec.generate.field.name': 'Nom',
+  'workbench.editors.spec.generate.field.requestNames': 'Noms des requêtes',
+  'workbench.editors.spec.generate.field.requestNamesHelp':
+    "Le résumé ; si une opération n'en a pas, son id, puis sa méthode et son chemin.",
+  'workbench.editors.spec.generate.field.folders': 'Dossiers',
+  'workbench.editors.spec.generate.field.foldersHelp':
+    'Un dossier par tag, un dossier pour chaque étape du chemin, ou aucun.',
+  'workbench.editors.spec.generate.field.optionalParameters': 'Paramètres facultatifs',
+  'workbench.editors.spec.generate.field.optionalParametersHelp': 'Désactivés dans chaque requête, ou activés.',
+  'workbench.editors.spec.generate.field.deprecatedOperations': 'Opérations obsolètes',
+  'workbench.editors.spec.generate.field.deprecatedOperationsHelp': 'Incluses et marquées, ou laissées de côté.',
+  'workbench.editors.spec.generate.field.authorizationHelp':
+    'Sur la collection et héritée, ou écrite dans chaque requête.',
+  'workbench.editors.spec.generate.option.summary': 'Résumé',
+  'workbench.editors.spec.generate.option.path': 'Chemin',
+  'workbench.editors.spec.generate.option.none': 'Aucun',
+  'workbench.editors.spec.generate.option.off': 'Désactivés',
+  'workbench.editors.spec.generate.option.on': 'Activés',
+  'workbench.editors.spec.generate.option.included': 'Incluses',
+  'workbench.editors.spec.generate.option.leftOut': 'Exclues',
+  'workbench.editors.spec.generate.option.inherited': 'Héritée',
+  'workbench.editors.spec.generate.option.eachRequest': 'Chaque requête',
+  'workbench.editors.spec.generate.more': 'Plus',
+  'workbench.editors.spec.generate.treeCaption': 'Ce que vous obtenez',
   'workbench.editors.spec.generateProto.blurb':
     'Générez une collection à partir de cette spécification. Les méthodes de service deviennent des requêtes ' +
     "gRPC avec leurs messages d'exemple pré-remplis, groupées dans un dossier par service. La collection reste " +
@@ -110,8 +367,6 @@ export const workbenchEditorsSpec = {
       many: '{count} requêtes gRPC',
       other: '{count} requêtes gRPC',
     }),
-  'workbench.editors.spec.generateProto.servicesCount': ({ count }, locale) =>
-    plural(locale, Number(count), { one: '{count} service', many: '{count} services', other: '{count} services' }),
   'workbench.editors.spec.generateProto.empty':
     'Le document ne déclare aucune méthode de service à partir de laquelle générer.',
   'workbench.editors.spec.generateProto.partial': 'Génération incomplète — {created} créées, {failed} en échec.',
@@ -135,7 +390,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.generateWs.noServer':
     'Le document ne déclare aucun serveur ws, wss ou mqtt auquel se connecter.',
   'workbench.editors.spec.generateWs.partial': 'Génération incomplète — {created} créées, {failed} en échec.',
-  'workbench.editors.spec.generateWs.skipped': '{operation} ignorée : {reason}.',
+  'workbench.editors.spec.generateWs.skippedUnknownChannel': ({ count, operations }, locale) =>
+    `${plural(locale, Number(count), {
+      one: '{count} opération laissée de côté',
+      many: '{count} opérations laissées de côté',
+      other: '{count} opérations laissées de côté',
+    })} (${operations}) — le document ne contient pas ce canal.`,
   'workbench.editors.spec.generateGraphql.blurb':
     'Générez une collection à partir de ce schéma. Les champs racine Query et Mutation deviennent des requêtes GraphQL ' +
     'avec leur document et des variables d’exemple pré-remplis, regroupées dans un dossier par type racine lorsque les ' +

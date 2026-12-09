@@ -92,6 +92,27 @@ describe('startDevtoolsSessionCoordinator', () => {
     expect(pageForgetTab).not.toHaveBeenCalled();
   });
 
+  it('a session named by something other than a DevTools page starts the tab over the same way', () => {
+    const { hub, relay, pageHub, startSession, forgetTab, pageForgetTab } = makeDeps(true);
+    const coordinator = startDevtoolsSessionCoordinator({ hub, relay, pageHub });
+
+    coordinator.noteSession(5, 'window-1', 3000);
+
+    expect(startSession).toHaveBeenCalledWith(5, 'window-1', 3000);
+    expect(forgetTab).toHaveBeenCalledWith(5);
+    expect(pageForgetTab).toHaveBeenCalledWith(5);
+  });
+
+  it('such a session named again resets nothing', () => {
+    const { hub, relay, pageHub, forgetTab, pageForgetTab } = makeDeps(false);
+    const coordinator = startDevtoolsSessionCoordinator({ hub, relay, pageHub });
+
+    coordinator.noteSession(5, 'window-1', 3000);
+
+    expect(forgetTab).not.toHaveBeenCalled();
+    expect(pageForgetTab).not.toHaveBeenCalled();
+  });
+
   it('ignores non-session frames on the source port', () => {
     const { hub, relay, pageHub, startSession } = makeDeps(true);
     startDevtoolsSessionCoordinator({ hub, relay, pageHub });

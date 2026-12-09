@@ -1,14 +1,17 @@
 /**
  * What the workflow view's step picker offers and hands over: the kinds
  * by the authoring switch, the requests a step can act on, a row's pick,
- * and how a search reads a row.
+ * how a search reads a row, and the request kinds each kind of step acts
+ * on — today's and the ones to come.
  */
 
+import { STEP_ACTIONS } from '@openheaders/ui/workbench/components/live/step-action';
 import {
   matchesStepSearch,
   offeredStepActions,
   offeredStepRequests,
   pickOfRequest,
+  STEP_ACTION_REQUEST_KINDS,
   type StepPickerChoices,
 } from '@openheaders/ui/workbench/components/live/step-picker';
 import type { StepRequestChoice } from '@openheaders/ui/workbench/components/live/workflow-step-request-options';
@@ -67,5 +70,24 @@ describe('the step picker’s rows', () => {
     expect(matchesStepSearch('Devices > POST Reboot dev-1', 'status')).toBe(false);
     expect(matchesStepSearch('Call', '')).toBe(true);
     expect(matchesStepSearch('Call', '   ')).toBe(true);
+  });
+});
+
+describe('what a kind of step acts on', () => {
+  it('takes today the request kinds the picker makes a step from: a call’s two, a session’s one', () => {
+    expect(STEP_ACTION_REQUEST_KINDS.call.now).toEqual(['http', 'graphql']);
+    expect(STEP_ACTION_REQUEST_KINDS.listen.now).toEqual(['mqtt']);
+    expect(STEP_ACTION_REQUEST_KINDS.send.now).toEqual(['mqtt']);
+    expect(STEP_ACTION_REQUEST_KINDS.expect.now).toEqual(['mqtt']);
+  });
+
+  it('names the kinds to come once each beside a kind of step, and never one it already takes', () => {
+    for (const action of STEP_ACTIONS) {
+      const { now, soon } = STEP_ACTION_REQUEST_KINDS[action];
+      expect(new Set(soon).size).toBe(soon.length);
+      expect(soon.filter((kind) => now.includes(kind))).toEqual([]);
+    }
+    // A send writes to a stream a person opened: a GraphQL subscription takes none.
+    expect(STEP_ACTION_REQUEST_KINDS.send.soon).not.toContain('graphql');
   });
 });

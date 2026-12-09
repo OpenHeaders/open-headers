@@ -27,8 +27,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'アイドル',
   'workbench.editors.live.circuit.idleHint': 'キャッシュはまだありません。ワークフローを実行して値を用意してください。',
-  'workbench.editors.live.circuit.pausedLabel': '一時停止中',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'バックオフ中',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       other:
         '{count} 回の連続失敗の後、サーキットは開放されています。自動再試行は先送りされています。バックオフをバイパスするには「今すぐ再試行」をクリックしてください。',
@@ -329,6 +329,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'ハイライトされた実行がグラフに表示されています。',
   'workbench.editors.live.history.shownRun': '{when} の実行を表示中',
   'workbench.editors.live.history.backToLatest': '最新に戻る',
+  'workbench.editors.live.history.clearView': '表示をクリア',
+  'workbench.editors.live.history.noRunShown': '実行は表示されていません',
   'workbench.editors.live.workflow.run': '実行',
   'workbench.editors.live.workflow.stop': '停止',
   'workbench.editors.live.workflow.stopInStatus': 'ワークフローステータスで停止',
@@ -341,6 +343,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': '{interval} ごと',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': '期限切れ前',
   'workbench.editors.live.workflow.disabledTag': '無効',
+  'workbench.editors.live.workflow.pausedTag': '一時停止中',
+  'workbench.editors.live.workflow.pauseSchedule': 'スケジュールを一時停止',
+  'workbench.editors.live.workflow.resumeSchedule': 'スケジュールを再開',
   'workbench.editors.live.workflow.notFound': 'ワークフローが見つかりません。',
   'workbench.editors.live.workflow.needsUpdate':
     'このワークフローには、より新しいバージョンの OpenHeaders が必要なステップがあります。編集または実行するには更新してください。',
@@ -356,17 +361,15 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': '新しいワークフロー',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': 'ステップ',
+  'workbench.editors.live.form.addStepButton': 'ステップを追加',
   'workbench.editors.live.form.enabledAria': 'ワークフローが有効',
   'workbench.editors.live.form.enabled': '有効',
   'workbench.editors.live.form.disabled': '無効',
   'workbench.editors.live.form.parallelLabel': '独立したステップを並列に実行',
   'workbench.editors.live.form.parallelTooltip': 'v1 では逐次実行のみです。並列実行は今後のリリースで提供予定です。',
   'workbench.editors.live.form.runsSection': '実行',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    'セッションステップのあるワークフローは、「実行」を押したときに実行されます。',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'セッションステップのあるワークフローは判定を返します。キャプチャはライブ変数として公開されません。',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'セッションステップのあるワークフローは、デスクトップアプリまたはサーバーでスケジュールどおりに実行されます。',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'このステップには、より新しいバージョンの OpenHeaders が必要です。',
@@ -508,23 +511,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': '元に戻す',
   'workbench.editors.live.graph.redo': 'やり直す',
   'workbench.editors.live.graph.autoArrange': '自動整列',
-  'workbench.editors.live.graph.legendGroupSteps': 'ステップ',
-  'workbench.editors.live.graph.legendGroupView': '表示',
-  'workbench.editors.live.graph.legendGroupHistory': '履歴',
-  'workbench.editors.live.graph.legendOpen': 'ステップを開く',
-  'workbench.editors.live.graph.legendOpenHow': 'クリック',
-  'workbench.editors.live.graph.legendActions': 'ステップの操作',
-  'workbench.editors.live.graph.legendActionsHow': '右クリック',
-  'workbench.editors.live.graph.legendConnect': '2 つのステップを接続',
-  'workbench.editors.live.graph.legendConnectHow': 'ステップ下のリングからドラッグ',
-  'workbench.editors.live.graph.legendMove': 'ステップを移動',
-  'workbench.editors.live.graph.legendMoveHow': 'ドラッグ',
-  'workbench.editors.live.graph.legendDelete': 'ステップまたは線を削除',
-  'workbench.editors.live.graph.legendPan': 'パン',
-  'workbench.editors.live.graph.legendPanHow': '背景をドラッグ',
-  'workbench.editors.live.graph.legendPanHowMap': '背景またはマップをドラッグ',
-  'workbench.editors.live.graph.legendZoom': 'ズーム',
-  'workbench.editors.live.graph.legendZoomHow': 'スクロールまたはピンチ',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': 'ステップ',
+  'workbench.editors.live.graph.legendCardConnection': '接続',
+  'workbench.editors.live.graph.legendCardView': '表示',
+  'workbench.editors.live.graph.legendClick': 'クリック',
+  'workbench.editors.live.graph.legendRightClick': '右クリック',
+  'workbench.editors.live.graph.legendDrag': 'ドラッグ',
+  'workbench.editors.live.graph.legendScroll': 'スクロール',
+  'workbench.editors.live.graph.legendPinch': 'ピンチ',
+  'workbench.editors.live.graph.legendOr': 'または',
+  'workbench.editors.live.graph.legendOpens': '開く',
+  'workbench.editors.live.graph.legendShowsActions': '操作を表示',
+  'workbench.editors.live.graph.legendMoves': '移動',
+  'workbench.editors.live.graph.legendConnects': 'リング: 接続',
+  'workbench.editors.live.graph.legendDeletes': '選択したものを削除',
+  'workbench.editors.live.graph.legendPans': '背景: パン',
+  'workbench.editors.live.graph.legendPansMap': '背景またはマップ: パン',
+  'workbench.editors.live.graph.legendZooms': 'ズーム',
   'workbench.editors.live.graph.requestNotFound': 'リクエストが見つかりません',
   'workbench.editors.live.graph.noRequestSelected': 'リクエストが選択されていません',
   'workbench.editors.live.graph.capturesPrefix': 'キャプチャ',
@@ -541,6 +545,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': '不明な環境',
   'workbench.editors.live.status.activeSuffix': '（アクティブ）',
   'workbench.editors.live.status.pillPaused': '一時停止中',
+  'workbench.editors.live.status.pillBackingOff': 'バックオフ中',
+  'workbench.editors.live.status.pausedSince': '一時停止 · {when}',
+  'workbench.editors.live.status.pausedSinceBy': '{name} が一時停止 · {when}',
+  'workbench.editors.live.status.pauseFailed': 'スケジュールを一時停止できませんでした。',
+  'workbench.editors.live.status.resumeFailed': 'スケジュールを再開できませんでした。',
   'workbench.editors.live.status.pillProbing': 'プローブ中',
   'workbench.editors.live.status.pillRetrying': '再試行中',
   'workbench.editors.live.status.pillHealthy': '正常',
@@ -548,6 +557,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} 件再試行中',
   'workbench.editors.live.status.summaryProbing': '{count} 件プローブ中',
   'workbench.editors.live.status.summaryPaused': '{count} 件一時停止中',
+  'workbench.editors.live.status.summaryBackingOff': '{count} 件バックオフ中',
   'workbench.editors.live.status.loading': '読み込み中…',
   'workbench.editors.live.status.empty':
     'ワークフローの実行はまだありません。ワークフローを作成し、「実行」を押してください。',
@@ -558,6 +568,14 @@ export const workbenchLive = {
     '現在のサイクルでサーキットが OPEN に遷移した回数です。十分に時間の経った回復で半減し、最近の回復で 1 減ります。',
   'workbench.editors.live.status.nextAttempt': '次回試行 {countdown}',
   'workbench.editors.live.status.serverWait': 'サーバーが待機を要求 · 次回試行 {countdown}',
+  'workbench.editors.live.status.pillWaiting': '待機中',
+  'workbench.editors.live.status.summaryWaiting': '{count} 件待機中',
+  'workbench.editors.live.status.waitDesktopApp': 'デスクトップアプリを {duration} 待機中 · 未接続',
+  'workbench.editors.live.status.waitServer': 'サーバーを {duration} 待機中 · 未接続',
+  'workbench.editors.live.status.waitNoServer':
+    'サーバーを {duration} 待機中 · このワークスペースにはサーバーがありません',
+  'workbench.editors.live.status.waitServerOff': 'サーバーを {duration} 待機中 · 設定でオフ',
+  'workbench.editors.live.status.waitPlace': '実行できる場所を {duration} 待機中',
   'workbench.editors.live.status.nextAttemptTooltip':
     '次の自動プローブが実行される実時刻です。バイパスするには「今すぐ実行」をクリックしてください。',
   'workbench.editors.live.status.runNow': '今すぐ実行',
@@ -573,10 +591,24 @@ export const workbenchLive = {
     'この値を抽出した後にワークフローまたはそれが解決する入力が変わりました。再抽出するにはもう一度実行してください。',
   'workbench.editors.live.status.neverRunForEnv':
     'この環境ではまだ実行されていません。「実行」を押して値を用意してください',
-  'workbench.editors.live.status.notRunYet': 'まだ実行されていません。「実行」を押してください',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': '「{name}」からワークフローを作成',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': 'このワークフローにはまだステップがありません',
+  'workbench.editors.live.start.addStepDesc': 'ステップの種類、または保存済みのリクエスト',
+  'workbench.editors.live.start.addStepDescNoRequests': 'ステップの種類',
+  'workbench.editors.live.start.fromCollection': 'コレクションから',
+  'workbench.editors.live.start.fromCollectionDesc': 'チェックした各リクエストがステップになります',
+  'workbench.editors.live.start.fromCollectionNone': '保存済みのリクエストはまだありません',
+  'workbench.editors.live.start.example': '例: {name}',
+  'workbench.editors.live.start.exampleDesc': 'サンプルコレクション「{collection}」を使うステップ',
+  'workbench.editors.live.start.exampleDescAdds': 'サンプルコレクションを追加し、そのステップを作成',
+  'workbench.editors.live.overview.stepsNone': 'ステップはまだありません。',
+  'workbench.editors.live.workflow.noSteps': '保存する前にステップを追加してください。',
+  'workbench.editors.live.picker.kindSoon': '{kind} — 近日対応',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} ステップを追加' }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), { other: 'ワークフローを作成（{count} ステップ）' }),
   'workbench.editors.live.fromRequests.empty': 'このコンテナーにはワークフローの元になるリクエストがありません。',

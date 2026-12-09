@@ -12,8 +12,11 @@ import type { RefreshPolicy } from '@openheaders/core/types';
 import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
 import {
   classifyStepRun,
+  describeCircuit,
+  describePlaceWait,
   describeRunSchedule,
   describeSchedule,
+  describeSchedulePause,
   formatCountdown,
   formatRelativeMs,
   isScheduleDue,
@@ -40,6 +43,79 @@ function makeRun(overrides: Partial<LiveWorkflowRunSnapshot> = {}): LiveWorkflow
     ...overrides,
   };
 }
+
+describe('a person’s pause and a circuit’s backoff are two words', () => {
+  const NOW = 1_700_050_000_000;
+
+  it('a pause says the word and when', () => {
+    expect(describeSchedulePause({ at: NOW - 2 * 3_600_000 }, t, NOW)).toBe('paused · 2h ago');
+    expect(describeSchedulePause({ at: NOW - 45_000 }, t, NOW)).toBe('paused · 45s ago');
+  });
+
+  it('a pause that names a person says who, before when', () => {
+    expect(describeSchedulePause({ at: NOW - 2 * 3_600_000, by: 'John Doe' }, t, NOW)).toBe(
+      'paused by John Doe · 2h ago',
+    );
+  });
+
+  it('a pause that names nobody says no name, and no empty place for one', () => {
+    expect(describeSchedulePause({ at: NOW - 45_000, by: undefined }, t, NOW)).toBe('paused · 45s ago');
+  });
+
+  it('a pause stamped by a device whose clock is ahead reads as just now, never as a time to come', () => {
+    expect(describeSchedulePause({ at: NOW + 90_000 }, t, NOW)).toBe('paused · 1s ago');
+    expect(describeSchedulePause({ at: NOW + 90_000, by: 'John Doe' }, t, NOW)).toBe('paused by John Doe · 1s ago');
+  });
+
+  it('an open circuit is said to back off, not to be paused', () => {
+    const open = makeRun({
+      consecutiveFailures: 3,
+      circuit: { ...initialCircuitSnapshot(), state: 'open', consecutiveFailures: 3, nextAttemptAt: NOW + 60_000 },
+    });
+
+    expect(describeCircuit(open, t)).toMatchObject({ label: 'backing off', level: 'red', nextAttemptAt: NOW + 60_000 });
+  });
+});
+
+describe('describePlaceWait', () => {
+  const NOW = 1_700_050_000_000;
+  const MINUTE = 60_000;
+  /** John Doe closed the desktop app 13 hours and 50 minutes ago. */
+  const SINCE = NOW - (13 * 60 + 50) * MINUTE;
+
+  it('says nothing for a row that does not wait, and nothing with no row', () => {
+    expect(describePlaceWait(makeRun(), true, t, NOW)).toBeNull();
+    expect(describePlaceWait(null, true, t, NOW)).toBeNull();
+  });
+
+  it('says how long the row has waited for the desktop app', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'desktop-app', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for the desktop app · not connected');
+    expect(describePlaceWait(run, false, t, SINCE + 2 * MINUTE)).toBe('Waiting 2m for the desktop app · not connected');
+  });
+
+  it('tells a server that is not connected from a workspace that has none by the page’s own fact', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'workspace-server', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for the server · not connected');
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for a server · this workspace has none');
+  });
+
+  it('says the setting that keeps requests off a server, whether the workspace has one or not', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'workspace-server', reason: 'server-off' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for the server · turned off in Settings');
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 13h 50m for the server · turned off in Settings');
+  });
+
+  it('names no place where none of this device’s can run the workflow', () => {
+    const run = makeRun({ placeWait: { since: SINCE, place: 'here', reason: 'no-runtime' } });
+    expect(describePlaceWait(run, true, t, NOW)).toBe('Waiting 13h 50m for a place that can run it');
+  });
+
+  it('never counts backwards: a mark a moment ahead of the page’s clock reads as a second', () => {
+    const run = makeRun({ placeWait: { since: NOW + 500, place: 'desktop-app', reason: 'preference-unavailable' } });
+    expect(describePlaceWait(run, false, t, NOW)).toBe('Waiting 1s for the desktop app · not connected');
+  });
+});
 
 describe('pickActiveRun', () => {
   it('returns the row strictly matching the active env', () => {
@@ -205,6 +281,23 @@ describe('describeRunSchedule', () => {
     const expiresChunk = chunks.find((c) => c.text.startsWith('expires'));
     expect(expiresChunk).toBeDefined();
     expect(expiresChunk?.tone).toBe('warning');
+  });
+
+  it('a schedule a person paused promises no next run: the row keeps when it ran and when its value expires', () => {
+    const every5m: RefreshPolicy = { kind: 'interval', seconds: 300 };
+    const fresh = makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 240_000 });
+    expect(describeRunSchedule(fresh, every5m, t, NOW, true).map((c) => c.text)).toEqual(['last 1m ago']);
+
+    const expiring: RefreshPolicy = { kind: 'expires-in', stepId: 'step1', captureName: 'expires_in', leadSeconds: 60 };
+    const token = makeRun({ extractedAt: NOW - 60_000, expiresAt: NOW + 600_000 });
+    const labels = describeRunSchedule(token, expiring, t, NOW, true).map((c) => c.text);
+    expect(labels.some((l) => l.startsWith('expires'))).toBe(true);
+    expect(labels.some((l) => l.startsWith('runs again'))).toBe(false);
+
+    // A server's wait counts down to an attempt that is not coming.
+    const asked = makeRun({ extractedAt: NOW - 320_000, expiresAt: NOW - 20_000, serverWaitUntil: NOW + 120_000 });
+    expect(describeRunSchedule(asked, every5m, t, NOW).length).toBe(2);
+    expect(describeRunSchedule(asked, every5m, t, NOW, true).map((c) => c.text)).toEqual(['last 5m ago']);
   });
 
   it('says no time for a run whose time has passed — the row is being run, or about to be', () => {

@@ -191,6 +191,28 @@ describe('module-load side effect', () => {
   });
 });
 
+// ── 1b. What this runner runs whole ──────────────────────────────
+
+describe('what the worker’s runner runs whole', () => {
+  it('runs a workflow of calls whole', () => {
+    expect(adapterModule.liveChainAdapter.runsWhole(makeWorkflow())).toBe(true);
+  });
+
+  it('runs none that holds a session step — not its calls either: a session lives with a page', () => {
+    const listen: LiveWorkflow['steps'][number] = {
+      uid: 'stplistn',
+      id: 'probe',
+      action: 'listen',
+      sessionRequestUid: 'mqttprob',
+      timeoutMs: 5_000,
+      captures: [],
+    };
+    expect(adapterModule.liveChainAdapter.runsWhole(makeWorkflow({ steps: [listen, ...makeWorkflow().steps] }))).toBe(
+      false,
+    );
+  });
+});
+
 // ── 2. Happy path — single-step chain ────────────────────────────
 
 describe('single-step workflow', () => {

@@ -238,9 +238,9 @@ export const TelemetrySyncKindSchema = v.picklist(['local', 'server', 'git']);
 /**
  * The UI surfaces whose size `viewport_seen` reports (S35) — the
  * shared UI's own surface vocabulary (`SurfaceMode`) plus the
- * workbench window. The popup is a fixed 800×600 by design; the side
- * panel, the devtools panel and the workbench window are the variable
- * ones.
+ * workbench window. The popup is 800 wide and as tall as its home by
+ * design (under the first height floor); the side panel, the devtools
+ * panel and the workbench window are the variable ones.
  */
 export const TelemetryViewportSurfaceSchema = v.picklist(['popup', 'sidepanel', 'devpanel', 'workbench']);
 

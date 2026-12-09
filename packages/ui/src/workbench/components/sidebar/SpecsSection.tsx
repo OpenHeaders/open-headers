@@ -4,9 +4,11 @@
  * with one row per request kind a spec feeds — the kind's badge, then
  * the format that feeds it (AsyncAPI 3.0 twice: WebSocket and MQTT) —
  * and creates a new spec from that kind's blank scaffold; the body
- * lists the spec nodes. Owns only
- * its own `theme.useToken()` read; the node list, the create action,
- * and the expansion state arrive as props.
+ * lists the workspace's rules file first, then the spec nodes. While that
+ * row shows, the section draws no empty state: the header's `+` is the
+ * road to a first spec, as under System Templates.
+ * Owns only its own `theme.useToken()` read; the node lists, the create
+ * action, and the expansion state arrive as props.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -29,8 +31,11 @@ const CREATE_KINDS: readonly SpecCreateKind[] = ['http', 'grpc', 'websocket', 'm
 interface SpecsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  createNewSpec: (kind?: SpecCreateKind) => Promise<void>;
+  createNewSpec?: (kind?: SpecCreateKind) => Promise<void>;
+  /** The rules file's row; null where it is not shown (no workspace, or a filter that leaves it out). */
+  rulesFileNode: TreeNode | null;
   specNodes: TreeNode[];
+  renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
 
@@ -38,7 +43,9 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
   sectionsExpanded,
   toggleSection,
   createNewSpec,
+  rulesFileNode,
   specNodes,
+  renderTreeNodeRow,
   renderNodes,
 }) => {
   const { token } = theme.useToken();
@@ -51,6 +58,7 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
         expanded={sectionsExpanded.specs}
         onToggle={() => toggleSection('specs')}
         actions={
+          createNewSpec && (
           <Dropdown
             trigger={['click']}
             onOpenChange={setCreateMenuOpen}
@@ -77,11 +85,14 @@ const SpecsSection: React.FC<SpecsSectionProps> = ({
               />
             </Tooltip>
           </Dropdown>
+          )
         }
       />
       {sectionsExpanded.specs && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(specNodes, () => void createNewSpec())}
+          {rulesFileNode === null
+            ? renderNodes(specNodes, createNewSpec && (() => void createNewSpec()))
+            : [rulesFileNode, ...specNodes].map(renderTreeNodeRow)}
         </div>
       )}
     </>

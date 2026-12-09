@@ -42,6 +42,7 @@ import type {
   ExecutedGrpcMessageFrame,
   ExecutedGrpcSnapshot,
   ExecutedProxyRoute,
+  LiveHeldBack,
   ProxyMode,
   TlsVersion,
 } from '@openheaders/core/types';
@@ -95,6 +96,9 @@ export interface GrpcStreamExecuteParams {
   /** The keys among `metadata` whose values came from a secret manager
    *  — stamped on the sent frame and the snapshot (L3). */
   secretMetadataKeys?: readonly string[];
+  /** What a call this device holds back went without — said on the
+   *  sent frame, so the streaming strip need not wait for the end. */
+  held?: LiveHeldBack;
   timeoutMs?: number;
   /** See {@link GrpcTransportRequest.keepaliveIntervalMs}. */
   keepaliveIntervalMs?: number;
@@ -137,7 +141,7 @@ export function executeGrpcStream(params: GrpcStreamExecuteParams): Promise<Exec
         : null;
     // The dispatched metadata truth, live — the sent row's expansion
     // needs no settle to be honest.
-    emitter?.sent(params.metadata, params.secretMetadataKeys);
+    emitter?.sent(params.metadata, params.secretMetadataKeys, params.held);
     const scripts = params.scripts ?? null;
     // The marks recorded before the wire (Before invoke's) replay onto
     // the live feed first; every later mark emits as it lands.

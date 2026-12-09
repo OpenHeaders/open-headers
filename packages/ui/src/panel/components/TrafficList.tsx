@@ -69,8 +69,6 @@ interface TrafficListProps {
   urlFilter: string;
   onUrlFilterChange: (v: string) => void;
   filterError: boolean;
-  onToggleDocs: () => void;
-  docsActive: boolean;
   /** Mirrors the filter-toggle icon in the top toolbar — when false,
    *  the panel header collapses to a plain "Network" title. */
   showFilter: boolean;
@@ -122,8 +120,6 @@ export function TrafficList({
   urlFilter,
   onUrlFilterChange,
   filterError,
-  onToggleDocs,
-  docsActive,
   showFilter,
   recording,
   onStartRecording,
@@ -529,8 +525,6 @@ export function TrafficList({
     filterConfig,
     onFilterConfigChange,
     filterError,
-    docsActive,
-    onToggleDocs,
     filter,
     onFilterChange,
     showFilter,

@@ -97,6 +97,15 @@ function suite(label: string, factory: () => AuditLog) {
       });
       expect(denied.decision).toEqual({ allow: false, reason: 'no-workspace-role-assignment' });
     });
+
+    it('keeps the act judged, and none on a decision made by capability', async () => {
+      const log = factory();
+      const byAct = await log.append({ ...appendInput(ORG_A, '2026-05-19T00:00:00.000Z'), act: 'request:run' });
+      const byCapability = await log.append(appendInput(ORG_A, '2026-05-19T00:00:01.000Z'));
+      expect(byAct.act).toBe('request:run');
+      expect('act' in byCapability).toBe(false);
+      expect(await log.list(ORG_A)).toEqual([byCapability, byAct]);
+    });
   });
 }
 

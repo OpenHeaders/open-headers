@@ -1,9 +1,11 @@
 /**
- * The Storage tool window's IndexedDB section. Two levels: the scope's
- * databases with their object stores, then a selected store's
- * cursor-paged records grid of in-page-serialized previews (StorageGrid
- * idiom), readable through the store's primary cursor or any of its
- * indexes. Clicking a record opens it as a full editor-tab document —
+ * The Storage tool window's IndexedDB section. Two levels: the listed
+ * stores' databases with their object stores — each database saying its
+ * origin once more than one store is listed, as two stores may hold a
+ * database of one name — then a selected object store's cursor-paged
+ * records grid of in-page-serialized previews (StorageGrid idiom),
+ * readable through the store's primary cursor or any of its indexes.
+ * Clicking a record opens it as a full editor-tab document —
  * the same gesture that opens a request from the Network list; the
  * narrow grid keeps only the one-line previews, and the row of the
  * ACTIVE editor tab's record renders highlighted. Deletes are in scope — record
@@ -18,16 +20,20 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { idbRecordMatches, idbStoreMatches } from '../../data/storage/storage-filter';
 import type { IdbDatabase, IdbRecord } from '../../data/storage/storage-inspector-host';
-import type { IdbBrowserState } from '../../data/storage/use-idb-browser';
+import type { StorageStore } from '../../data/storage/storage-stores';
+import { type IdbBrowserState, idbDatabaseRowId } from '../../data/storage/use-idb-browser';
 import type { TextPredicate } from '../../data/text-match';
 import { walkListSelection } from '../walk-list-selection';
 import { ArmedIconButton } from './ArmedIconButton';
 import { IdbRecordColumnInfo } from './IdbRecordColumnInfo';
 import { StorageColumnHeaderCell } from './StorageColumnHeaderCell';
+import { IDB_GRID } from './storage-grid-columns';
+import { useStorageGridColumns } from './use-storage-grid-columns';
 import { DatabaseIcon, TableIcon } from './StorageNavIcons';
+import { buildStoreOriginLabels, StoreOrigin } from './StoreOrigin';
 
-/** What an editor-tab open needs from a record row (plus the scope's
- *  frame, which the panel shell adds). */
+/** What an editor-tab open needs from a record row (plus the frame of
+ *  the store it lives in, which the panel shell adds). */
 export interface OpenIdbRecordRequest {
   database: string;
   store: string;
@@ -37,6 +43,9 @@ export interface OpenIdbRecordRequest {
 
 interface IndexedDbSectionProps {
   idb: IdbBrowserState;
+  /** The listed stores — the ones the databases come from. More than
+   *  one makes every database, and the records crumb, say its origin. */
+  stores: ReadonlyArray<StorageStore>;
   filter: TextPredicate;
   onOpenRecord: (request: OpenIdbRecordRequest) => void;
   /** Whether a record is the ACTIVE editor tab's document — exactly
@@ -69,6 +78,7 @@ function buildIdbRowLabels(t: Translate) {
     keyCellTitle: (key: string, primaryKey: string) => t('panel.storage.idb.keyCellTitle', { key, primaryKey }),
     deleteRecordTitle: t('panel.storage.idb.deleteRecordTitle'),
     deleteRecordAria: (key: string) => t('panel.storage.idb.deleteRecordAria', { key }),
+    origin: buildStoreOriginLabels(t),
   };
 }
 type IdbRowLabels = ReturnType<typeof buildIdbRowLabels>;
@@ -82,16 +92,26 @@ function storeMeta(labels: IdbRowLabels, store: IdbDatabase['objectStores'][numb
   return store.indexNames.length > 0 ? `${key} · ${labels.indexCount(store.indexNames.length)}` : key;
 }
 
-export function IndexedDbSection({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSectionProps) {
+export function IndexedDbSection({ idb, stores, filter, onOpenRecord, isRecordActive }: IndexedDbSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildIdbRowLabels(t), [t]);
+  const showOrigin = stores.length > 1;
   if (idb.selection) {
-    return <RecordsView idb={idb} filter={filter} onOpenRecord={onOpenRecord} isRecordActive={isRecordActive} />;
+    return (
+      <RecordsView
+        idb={idb}
+        stores={stores}
+        filter={filter}
+        onOpenRecord={onOpenRecord}
+        isRecordActive={isRecordActive}
+      />
+    );
   }
   if (idb.databases === null) {
-    return idb.loading ? (
-      <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
-    ) : (
+    return <div className="dt-empty">{t('panel.storage.empty.loading')}</div>;
+  }
+  if (idb.unreadable) {
+    return (
       <div className="dt-empty-hero">
         <strong>{t('panel.storage.idb.cantReadTitle')}</strong>
         <span className="dt-empty-hero-sub">{t('panel.storage.idb.cantReadSub')}</span>
@@ -99,16 +119,22 @@ export function IndexedDbSection({ idb, filter, onOpenRecord, isRecordActive }: 
     );
   }
   if (idb.databases.length === 0) {
-    return <div className="dt-empty">{t('panel.storage.idb.noDatabases')}</div>;
+    return (
+      <div className="dt-empty">
+        {stores.length === 1 ? t('panel.storage.idb.noDatabases') : t('panel.storage.idb.noDatabasesOrigins')}
+      </div>
+    );
   }
 
   return (
     <div className="dt-storage-idb-list">
       {idb.databases.map((db) => {
-        const stores = filter.empty ? db.objectStores : db.objectStores.filter((s) => idbStoreMatches(db, s, filter));
-        if (!filter.empty && stores.length === 0) return null;
+        const objectStores = filter.empty
+          ? db.objectStores
+          : db.objectStores.filter((s) => idbStoreMatches(db, s, filter));
+        if (!filter.empty && objectStores.length === 0) return null;
         return (
-          <div key={db.name} className="dt-storage-idb-db">
+          <div key={idbDatabaseRowId(db)} className="dt-storage-idb-db">
             <div className="dt-storage-idb-db-header">
               <span className="dt-storage-idb-icon">
                 <DatabaseIcon />
@@ -120,20 +146,21 @@ export function IndexedDbSection({ idb, filter, onOpenRecord, isRecordActive }: 
                 v{db.version}
               </span>
               <span className="dt-storage-meta">{rowLabels.storeCount(db.objectStores.length)}</span>
+              {showOrigin && <StoreOrigin store={db.store} labels={rowLabels.origin} />}
               <ArmedIconButton
                 icon={<DeleteOutlined />}
                 title={rowLabels.deleteDbTitle(db.name)}
                 confirmTitle={rowLabels.deleteDbConfirmTitle(db.name)}
                 ariaLabel={rowLabels.deleteDbAria(db.name)}
-                onConfirm={() => idb.deleteDatabase(db.name)}
+                onConfirm={() => idb.deleteDatabase(db)}
               />
             </div>
-            {stores.map((s) => (
+            {objectStores.map((s) => (
               <div key={s.name} className="dt-storage-idb-store-row">
                 <button
                   type="button"
                   className="dt-storage-idb-store"
-                  onClick={() => idb.selectStore(db.name, s.name)}
+                  onClick={() => idb.selectStore(db.store.key, db.name, s.name)}
                   title={rowLabels.openStoreTitle(db.name, s.name)}
                 >
                   <span className="dt-storage-idb-icon">
@@ -148,7 +175,7 @@ export function IndexedDbSection({ idb, filter, onOpenRecord, isRecordActive }: 
                   confirmTitle={rowLabels.clearStoreConfirmTitle(db.name, s.name)}
                   confirmLabel={rowLabels.confirmClear}
                   ariaLabel={rowLabels.clearStoreAria(s.name)}
-                  onConfirm={() => idb.clearStore(db.name, s.name)}
+                  onConfirm={() => idb.clearStore(db, s.name)}
                 />
               </div>
             ))}
@@ -162,21 +189,23 @@ export function IndexedDbSection({ idb, filter, onOpenRecord, isRecordActive }: 
   );
 }
 
-function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSectionProps) {
+function RecordsView({ idb, stores, filter, onOpenRecord, isRecordActive }: IndexedDbSectionProps) {
   const t = useT();
   const rowLabels = useMemo(() => buildIdbRowLabels(t), [t]);
+  const columns = useStorageGridColumns(IDB_GRID);
+  const keyHead = t('panel.storage.idb.col.key');
   const selection = idb.selection;
   if (!selection) return null;
   const storeShape = idb.databases
-    ?.find((d) => d.name === selection.database)
-    ?.objectStores.find((s) => s.name === selection.store);
+    ?.find((d) => d.store.key === selection.store.key && d.name === selection.database)
+    ?.objectStores.find((s) => s.name === selection.objectStore);
   const pageData = idb.recordsPage;
 
   const openRecord = (r: IdbRecord) => {
     if (r.primaryKeyWire === undefined) return;
     onOpenRecord({
       database: selection.database,
-      store: selection.store,
+      store: selection.objectStore,
       primaryKeyWire: r.primaryKeyWire,
       keyPreview: r.primaryKeyPreview,
     });
@@ -189,7 +218,7 @@ function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSec
 
   const recordActive = (r: IdbRecord): boolean =>
     r.primaryKeyWire !== undefined && isRecordActive !== undefined
-      ? isRecordActive(selection.database, selection.store, r.primaryKeyWire)
+      ? isRecordActive(selection.database, selection.objectStore, r.primaryKeyWire)
       : false;
 
   // Keyboard row navigation — StorageGrid's selection model on a
@@ -230,9 +259,10 @@ function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSec
         >
           <LeftOutlined />
         </button>
-        <span className="dt-storage-crumb-path" title={`${selection.database} › ${selection.store}`}>
-          {selection.database} › {selection.store}
+        <span className="dt-storage-crumb-path" title={`${selection.database} › ${selection.objectStore}`}>
+          {selection.database} › {selection.objectStore}
         </span>
+        {stores.length > 1 && <StoreOrigin store={selection.store} labels={rowLabels.origin} />}
         {storeShape !== undefined && storeShape.indexNames.length > 0 && (
           <select
             className="dt-storage-scope-select dt-storage-idb-index-select"
@@ -278,8 +308,8 @@ function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSec
       ) : pageData.records.length === 0 ? (
         <div className="dt-empty">
           {idb.page > 0
-            ? t('panel.storage.idb.noRecordsPage', { store: selection.store })
-            : t('panel.storage.idb.noRecords', { store: selection.store })}
+            ? t('panel.storage.idb.noRecordsPage', { store: selection.objectStore })
+            : t('panel.storage.idb.noRecords', { store: selection.objectStore })}
         </div>
       ) : records.length === 0 ? (
         <div className="dt-empty">{t('panel.storage.idb.noRecordsMatch')}</div>
@@ -293,14 +323,20 @@ function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSec
           className="dt-storage-grid dt-storage-grid--idb"
           role="grid"
           aria-label={t('panel.storage.idb.gridAria')}
+          style={columns.gridStyle}
           tabIndex={0}
           onKeyDown={handleGridKeyDown}
         >
           <div className="dt-storage-grid-header" role="row">
-            <StorageColumnHeaderCell label={t('panel.storage.idb.col.key')} info={<IdbRecordColumnInfo infoKey="key" />} />
+            <StorageColumnHeaderCell
+              label={keyHead}
+              info={<IdbRecordColumnInfo infoKey="key" />}
+              resize={columns.resizeFor('key', keyHead)}
+            />
             <StorageColumnHeaderCell
               label={t('panel.storage.idb.col.value')}
               info={<IdbRecordColumnInfo infoKey="value" />}
+              cellRef={columns.stretchRef}
             />
           </div>
           {records.map((r, i) => {
@@ -332,11 +368,11 @@ function RecordsView({ idb, filter, onOpenRecord, isRecordActive }: IndexedDbSec
                     <button
                       type="button"
                       className="dt-storage-action"
-                      title={rowLabels.deleteRecordTitle}
+                      data-hover-name={rowLabels.deleteRecordTitle}
                       aria-label={rowLabels.deleteRecordAria(r.primaryKeyPreview)}
                       onClick={(e) => {
                         e.stopPropagation();
-                        idb.deleteRecord(wireKey);
+                        void idb.deleteRecord(wireKey);
                       }}
                     >
                       <DeleteOutlined />

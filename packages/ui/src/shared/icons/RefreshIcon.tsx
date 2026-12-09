@@ -4,9 +4,10 @@
  * Refresh): read the state again. Drawn on a 16x16 grid with 1.5px
  * strokes and wrapped in antd's Icon so it inherits `.anticon` sizing
  * and currentColor like every stock icon. It stands in for every
- * refresh affordance on the git surfaces. It does not turn: a surface
- * that reads again says so with its own sign of work (the Git window's
- * pulse), one sign at a time.
+ * refresh affordance on the git surfaces and in the DevTools panel's
+ * Storage window and editor documents. It does not turn: a surface that
+ * reads again says so with its own sign of work (`WorkingLine`'s pulse),
+ * one sign at a time.
  */
 
 import Icon from '@ant-design/icons';

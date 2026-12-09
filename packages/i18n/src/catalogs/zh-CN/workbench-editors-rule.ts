@@ -173,29 +173,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.messageFilterInvalidRegex': '消息筛选器不是有效的正则表达式。',
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter': '在匹配消息之后注入需要一个消息筛选器。',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      other: '此规则中有 {count} 个未解析的变量',
-    }),
-  'workbench.editors.rule.resolution.reason.unresolved': '未解析',
-  'workbench.editors.rule.resolution.reason.unsetInScope': '不在作用域内',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': '未知命名空间',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': '步骤引用超出作用域',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': '调用引用超出作用域',
-  'workbench.editors.rule.resolution.reason.empty': '为空',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': '值无效',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '需要授权',
-  'workbench.editors.rule.resolution.reason.secretNotFound': '未找到机密',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': '管理器不可用',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': '桌面应用未连接',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    '环境“{envName}”还没有缓存的运行——打开工作流并在该环境下点击“运行”来填充',
-  'workbench.editors.rule.resolution.hint.disabledLv': 'Live 变量已被禁用——请在 Live 变量编辑器中启用它',
-  'workbench.editors.rule.resolution.hint.draftLv': 'Live 变量还是草稿——打开它并点击“保存”来发布',
-  'workbench.editors.rule.resolution.noEnvironment': '无环境',
-  'workbench.editors.rule.resolution.activeEnvFallback': '活动环境',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': '操作',
   'workbench.editors.rule.fields.addAction': '添加操作',

@@ -18,6 +18,7 @@ import type {
   ExecutedWsSnapshot,
   GraphqlRequest,
   GrpcRequest,
+  LiveHeldBack,
   MqttMessageProperties,
   MqttPayloadFormat,
   MqttRequest,
@@ -152,6 +153,10 @@ export type GrpcStreamEventWire =
       /** The keys among `metadata` whose values came from a secret
        *  manager — the sent row masks them (the snapshot's stamp). */
       secretMetadataKeys?: string[];
+      /** What the call went without because this device holds it back
+       *  — the streaming strip says it WHILE the call is open. Present
+       *  on a held call alone; absent from hosts that predate it. */
+      held?: LiveHeldBack;
     }
   | { sendId: string; seq: number; kind: 'messages'; items: GrpcStreamMessageWire[] }
   /** One script hook ran — the executor's mark (`atIndex` counts the
@@ -255,6 +260,11 @@ export type WsStreamEventWire =
        *  it — attribution from the record's live twin, so the session
        *  strip is honest WHILE the session is open. Absent = direct. */
       proxyRoute?: ExecutedProxyRoute;
+      /** What the session went without because this device holds it
+       *  back — the session strip says it WHILE the session is open.
+       *  Present on a held session alone; absent from hosts that
+       *  predate it. */
+      held?: LiveHeldBack;
       /** The executing host's handshake-settled wall-clock — the item
        *  frames' `atMs` law extended to the lifecycle frames (SESSION-
        *  ONLY display data, never persisted). Optional for wire
@@ -356,6 +366,9 @@ export type MqttStreamEventWire =
       /** The session's effective proxy route as the transport decided
        *  it (ws-scheme dials only — tcp dials are direct in v1). */
       proxyRoute?: ExecutedProxyRoute;
+      /** What the session went without because this device holds it
+       *  back (the WebSocket open frame's twin). */
+      held?: LiveHeldBack;
       /** The executing host's CONNACK-accepted wall-clock — the item
        *  frames' `atMs` law extended to the lifecycle frames (SESSION-
        *  ONLY display data, never persisted). Optional for wire

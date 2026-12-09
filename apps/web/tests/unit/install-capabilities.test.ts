@@ -4,8 +4,8 @@
  * steps included, and stops a run a person started (S45), and declares
  * both; the anonymous public view has no wire a step could go out
  * through and declares that it runs none.
- * A signed-in tab authors session steps only in a build that opts in
- * (Decisions log, S16).
+ * A signed-in tab authors session steps unless the build opts out
+ * (Decisions log, S16 and S88).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ async function installed() {
 }
 
 describe('install-capabilities — workflows', () => {
-  // The build's opt-in is a constant the bundler writes in; a test run
+  // The build's answer is a constant the bundler writes in; a test run
   // has no bundler, so each case states it.
   beforeEach(() => {
     vi.resetModules();
@@ -41,6 +41,12 @@ describe('install-capabilities — workflows', () => {
     expect(hasCapability('workflowRunStop')).toBe(true);
   });
 
+  it('the serving host fires a session workflow’s schedule, for a signed-in tab and the public view alike', async () => {
+    expect((await installed()).hasCapability('workflowSessionSchedule')).toBe(true);
+    h.publicView = true;
+    expect((await installed()).hasCapability('workflowSessionSchedule')).toBe(true);
+  });
+
   it('the public view runs no workflow, so it stops none', async () => {
     h.publicView = true;
     const { hasCapability } = await installed();
@@ -49,17 +55,34 @@ describe('install-capabilities — workflows', () => {
     expect(hasCapability('workflowRunStop')).toBe(false);
   });
 
-  it('a build that did not opt in authors no session step', async () => {
+  it('a build that opted out authors no session step', async () => {
     const { hasCapability } = await installed();
     expect(hasCapability('workflowSessionAuthoring')).toBe(false);
   });
 
-  it('a build that opted in authors them in a signed-in tab, and never in the public view', async () => {
+  it('a build that did not opt out authors them in a signed-in tab, and never in the public view', async () => {
     vi.stubGlobal('__WORKFLOW_SESSION_AUTHORING__', true);
     expect((await installed()).hasCapability('workflowSessionAuthoring')).toBe(true);
 
     vi.resetModules();
     h.publicView = true;
     expect((await installed()).hasCapability('workflowSessionAuthoring')).toBe(false);
+  });
+});
+
+// The tab's page shares its host's realm: the host's start hands the
+// identity mirror its workspace list, so the page declares no realm of
+// its own — signed in or not.
+describe('install-capabilities — the identity realm', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('__WORKFLOW_SESSION_AUTHORING__', false);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([false, true])('declares no realm of its own (public view: %s)', async (publicView) => {
+    h.publicView = publicView;
+    expect((await installed()).hasCapability('pageIdentityRealm')).toBe(false);
   });
 });

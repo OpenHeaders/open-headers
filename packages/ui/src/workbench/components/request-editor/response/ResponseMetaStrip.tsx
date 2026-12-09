@@ -27,6 +27,7 @@ import AuthAttributionTag, { authAttributionHasBadge } from './AuthAttributionTa
 import ExecutedOnTag from './ExecutedOnTag';
 import { GraphqlErrorsTag, GraphqlExtensionsTag } from './GraphqlResponseTags';
 import type { GraphqlResponseFacts } from './graphql-response';
+import HeldBackTag, { heldBackHasBadge } from './HeldBackTag';
 import InheritedSettingsTag, { inheritedSettingsHasBadge } from './InheritedSettingsTag';
 import ProxyRouteTag, { proxyRouteHasBadge } from './ProxyRouteTag';
 import ScriptChainTag, { scriptChainHasBadge } from './ScriptChainTag';
@@ -902,6 +903,12 @@ const ResponseMetaStrip: React.FC<ResponseMetaStripProps> = ({ response, graphql
         <>
           <MetaDot />
           <SentAsWrittenTag references={response.sentAsWritten} />
+        </>
+      )}
+      {heldBackHasBadge(response.heldBack, response.sentAsWritten) && (
+        <>
+          <MetaDot />
+          <HeldBackTag heldBack={response.heldBack} sentAsWritten={response.sentAsWritten} />
         </>
       )}
       {scriptChainHasBadge(response.scripts) && (

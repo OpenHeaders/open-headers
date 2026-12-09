@@ -180,7 +180,16 @@ describe('SessionResilienceGroup — on the session Settings tabs', () => {
   it('the WebSocket tab seats the block after Connection and merges its value into the draft', () => {
     const setDraft = vi.fn();
     const draft = draftFromWebSocketRequest(websocketRequest);
-    render(scoped(<WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={false} />));
+    render(
+      scoped(
+        <WebSocketSettingsTab
+          draft={draft}
+          setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
+          socketioFlavor={false}
+        />,
+      ),
+    );
     expect(screen.getByText('Session resilience')).toBeTruthy();
     expect(rowLabels()).toEqual([...RECONNECT_LABELS, ...LIVENESS_LABELS]);
     expect(screen.getByText('Connection').compareDocumentPosition(screen.getByText('Session resilience'))).toBe(
@@ -200,6 +209,7 @@ describe('SessionResilienceGroup — on the session Settings tabs', () => {
         <WebSocketSettingsTab
           draft={draftFromWebSocketRequest({ ...websocketRequest, flavor: 'socketio' })}
           setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
           socketioFlavor
         />,
       ),
@@ -210,7 +220,16 @@ describe('SessionResilienceGroup — on the session Settings tabs', () => {
   });
 
   it('the MQTT tab moves its reconnect rows onto the block under its own test ids, no liveness rows', () => {
-    render(scoped(<MqttSettingsTab draft={draftFromMqttRequest(mqttRequest)} setDraft={() => {}} v5 />));
+    render(
+      scoped(
+        <MqttSettingsTab
+          draft={draftFromMqttRequest(mqttRequest)}
+          setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
+          v5
+        />,
+      ),
+    );
     expect(rowLabels()).toEqual(RECONNECT_LABELS);
     expect(screen.getByTestId('mqtt-auto-reconnect')).toBeTruthy();
     expect(screen.getByTestId('mqtt-reconnect-backoff')).toBeTruthy();

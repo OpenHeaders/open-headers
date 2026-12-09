@@ -9,21 +9,16 @@
  * snapshot; the response surface renders it as one.
  */
 
-import type { RequestStreamEventWire } from '@openheaders/core/bridge';
-import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import { executeGraphqlRequestRoute } from '@openheaders/oracle/live/request-route/route';
-import { createNodeRequestRouteHost, type ExecuteRequestRpcResult } from './execute-request-rpc';
+import { createNodeRequestRouteHost, type ExecuteRequestRpcResult, type NodeRequestDoor } from './execute-request-rpc';
 
-/** Handle one `executeGraphqlRequest` bridge message. `graphqlRequestUid`
- *  takes precedence over `draft`; `operationName` overrides the stored
- *  pick for this send (the channel contract). */
+/** Handle one `executeGraphqlRequest` bridge message, as the door it
+ *  came through. `graphqlRequestUid` takes precedence over `draft`;
+ *  `operationName` overrides the stored pick for this send (the channel
+ *  contract). */
 export function handleExecuteGraphqlRequestRpc(
   message: Record<string, unknown>,
-  transport?: RequestTransport,
-  emitStreamFrame?: (event: RequestStreamEventWire) => void,
+  door: NodeRequestDoor,
 ): Promise<ExecuteRequestRpcResult> {
-  return executeGraphqlRequestRoute(
-    message,
-    createNodeRequestRouteHost({ ownTransport: transport, emitStreamEvent: emitStreamFrame }),
-  );
+  return executeGraphqlRequestRoute(message, createNodeRequestRouteHost(door));
 }

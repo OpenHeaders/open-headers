@@ -53,10 +53,13 @@ import {
   ensureSyntheticIdentity,
   ensureWorkspaceRoleAssignments,
   getIdentitySnapshot,
+  notifyWorkspaceVisibilityChanged,
   refreshIdentitySnapshotFromHostStorage,
   resetAuditSink,
   resolveDaemonUserGitAttribution,
+  resolveDaemonUserPerson,
   setAuditSink,
+  setWorkspaceOrgsProvider,
   setWorkspaceVisibilityProvider,
 } from '@openheaders/core/identity';
 import { setLicenseSnapshotProvider, setPersonalSeatRedemptionProvider } from '@openheaders/core/licensing';
@@ -83,10 +86,6 @@ import {
 import { setLockRuntime } from '@openheaders/oracle/coordination';
 import { loadDeviceTrust } from '@openheaders/oracle/entity/device-trust-store';
 import { createRequestDraft, takeRequestDraft } from '@openheaders/oracle/entity/request-draft-store';
-import {
-  clearPendingScriptsReview,
-  getPendingScriptsReview,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import { createRuleDraft, takeRuleDraft } from '@openheaders/oracle/entity/rule-draft-store';
 import { getRules } from '@openheaders/oracle/entity/rule-store';
 import { loadSecretManagerConnections } from '@openheaders/oracle/entity/secret-manager-connections-store';
@@ -104,7 +103,7 @@ import { handleResolveRequestWireRpc } from '@openheaders/oracle/live/request-ex
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { dispatchSessionRider, isSessionRiderChannel } from '@openheaders/oracle/live/session-route/riders';
 import { setWorkflowRunEventSink } from '@openheaders/oracle/live/workflow-run-feed';
-import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
+import { answerArrivalTrustRpc, dispatchSyncRpc, isArrivalTrustRpc } from '@openheaders/oracle/rpc';
 import { hostStorage, OH, wsKeys } from '@openheaders/oracle/storage';
 import {
   type OracleAwarenessBroadcast,
@@ -120,6 +119,7 @@ import {
   bootstrap as bootstrapWorkspaces,
   getActiveWorkspaceId,
   getWorkspace,
+  listWorkspaceOrgs,
   listWorkspaces,
   onWorkspaceStoreChange,
   peekActiveWorkspaceId,
@@ -168,6 +168,7 @@ import {
   subscribeActivityEntries,
 } from './activity-installer';
 import { installActivityPruneScheduler } from './activity-prune-scheduler';
+import { createActsTeller } from './acts-teller';
 import { createAdminChannelHandlers } from './admin-channels';
 import { createAdmissionControl } from './admission-control';
 import { type DaemonAuditForwardingConfig, installAuditForwarder } from './audit-forwarder';
@@ -225,6 +226,7 @@ import { createProxyTrustService } from './proxy/proxy-trust';
 import { createProxyRoutingControl } from './proxy/routing-push';
 import { createPublicWorkspaceHttpHandler } from './public-workspace-http';
 import { listRunningServices } from './running-services';
+import type { ExecuteAsker } from './script-capability';
 import { createSecretManagerPeerRpc, handleSecretManagerRpc, isSecretManagerRpc } from './secret-manager-rpc';
 import { DEFAULT_SESSION_TTL_DAYS, sessionTtlMsFromDays } from './session-ttl';
 import { createDaemonSetupClaimService } from './setup/setup-claim-service';
@@ -241,6 +243,12 @@ const SCOPE = 'boot-spine';
 // Egress for the resolve-wire path's OAuth refresh leg — the same
 // transport seam every send rides, so the system plane covers it.
 const nodeTransport = createNodeRequestTransport();
+
+// Who asks through the in-process dispatch (`dispatchRpc`): this host's
+// own window, over its bridge. Every send and session that dispatch
+// starts says so to the script gate; the door for other hosts
+// (`peer-requests-rpc.ts`) says otherwise.
+const OWN_WINDOW_DOOR: { asker: ExecuteAsker } = { asker: 'own-window' };
 
 // Pairing service's global unknown-code budget when a trusted proxy
 // fronts the daemon (S30 finding d) — sized so it only trips on a
@@ -481,6 +489,16 @@ export interface DaemonSpineConfig {
    * build-time opt-in; absent = off, the tool authors calls alone.
    */
   workflowSessionAuthoring?: boolean;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a person is at it to trust what
+   * arrives, so the doors of this spine that bring content in with no
+   * window of the person's — the tools, a folder opened as a workspace,
+   * what a bound folder's tree brings — hold what they make, and a
+   * workspace a wire brings is held whole. The desktop app says so.
+   * Absent = off: a server by itself keeps no trust and marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 export interface DaemonSpineHandle {
@@ -659,6 +677,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   setOracleHostHooks({
     getActiveWorkspaceId,
     peekActiveWorkspaceId,
+    // This host holds the directory of the people it admits, so it is
+    // the one that names them in the people record of its workspaces.
+    resolvePerson: resolveDaemonUserPerson,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     broadcastSyncEvent: (event) => {
       // Local surfaces keep the legacy `syncBroadcast` channel — they
       // consume the full `OracleSyncBroadcastEvent` (envelope +
@@ -763,11 +785,16 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   //    access epic's grant floor rests on ("nothing to give them" is
   //    never the reason a user has nothing).
   await bootstrapWorkspaces({ seedOnEmpty: true });
-  // U1.8 — every workspace owns an owner-role WRA for the synthetic
-  // principal. Reconcile once after `bootstrapWorkspaces` resolves
-  // the list; the subscription below covers creates / deletes during
-  // the process lifetime. Errors are logged but non-fatal — the next
-  // mutation re-fires the reconcile.
+  // The identity layer's window onto the live workspace list and each
+  // one's Org (the Permissions plan, section 2: one record a workspace)
+  // — ahead of the first reconcile and refresh, which both read it to
+  // know where a back end this host joined speaks.
+  setWorkspaceOrgsProvider(listWorkspaceOrgs);
+  // U1.8 — every workspace this host speaks for owns an owner-role WRA
+  // for the synthetic principal. Reconcile once after
+  // `bootstrapWorkspaces` resolves the list; the subscription below
+  // covers creates / deletes during the process lifetime. Errors are
+  // logged but non-fatal — the next mutation re-fires the reconcile.
   await ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id)).catch((err: unknown) => {
     hostLogger.warn(SCOPE, 'ensureWorkspaceRoleAssignments failed', err);
   });
@@ -794,6 +821,10 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   // from this live read (no cache; consulted per snapshot build, and
   // the store walk is in-memory).
   setWorkspaceVisibilityProvider(() => new Map(listWorkspaces().map((ws) => [ws.id, ws.visibility])));
+  // Each connected host is told what its person may do, and again when
+  // that moves (the Permissions plan, section 2). The operator's fact is
+  // judged over this host's own workspaces.
+  const actsTeller = createActsTeller({ listWorkspaceIds: () => listWorkspaces().map((ws) => ws.id) });
   const unsubscribeWorkspaceStore = onWorkspaceStoreChange(() => {
     void ensureWorkspaceRoleAssignments(listWorkspaces().map((ws) => ws.id))
       .then(() => refreshIdentitySnapshotFromHostStorage())
@@ -801,6 +832,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         hostLogger.warn(SCOPE, 'ensureWorkspaceRoleAssignments reconcile failed', err);
       });
     invalidateAllWorkspaceOrgCache();
+    // The visibility provider answers from this store; say that it moved.
+    notifyWorkspaceVisibilityChanged();
   });
   await hydrateActiveWorkspaceStores();
   await bootSyncEngine();
@@ -863,6 +896,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   };
   workspaceTreeRuntime = createWorkspaceTreeRuntime({
     hostId: config.handshakeIdentity.nodeId,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     onGitStatus: onWorkspaceTreeGitStatus,
     onGitConsole: (workspaceId, seq) => broadcastLocal('workspaceTreeGitConsole', { workspaceId, seq }),
     onLogHistory: (workspaceId) => broadcastLocal('workspaceTreeLogHistory', { workspaceId }),
@@ -1186,6 +1220,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
   const mcpInstall = await installMcpServer({
     serverVersion: config.appVersion,
     workflowSessionAuthoring: config.workflowSessionAuthoring,
+    keepsArrivalTrust: config.keepsArrivalTrust,
     resolvePeer: admission.resolvePeer,
     // Agent-traffic tap (S3) — the observe-tier traffic_* tools' read
     // seam; redaction and absence semantics live below it.
@@ -1452,12 +1487,12 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // answered in-process where the transport (and its cookie jar)
     // lives. Same channel contract the extension SW handles.
     if (type === 'executeRequest') {
-      return await handleExecuteRequestRpc(message);
+      return await handleExecuteRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench GraphQL Query — the GraphqlRequest entity compiled ONCE
     // into its HTTP send, then the same run leg as executeRequest.
     if (type === 'executeGraphqlRequest') {
-      return await handleExecuteGraphqlRequestRpc(message);
+      return await handleExecuteGraphqlRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Device trust — this machine's pinned certificates and the
     // presented-chain probe behind the response surface's trust gesture.
@@ -1481,7 +1516,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // Workbench gRPC Invoke — the GrpcRequest entity's executor plane,
     // same in-process answer posture as executeRequest above.
     if (type === 'executeGrpcRequest') {
-      return await handleExecuteGrpcRequestRpc(message);
+      return await handleExecuteGrpcRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Stop an in-flight interactive send by its caller-minted id — the
     // host-neutral active-send registry the executor registered into.
@@ -1504,18 +1539,18 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     // executor plane, same in-process answer posture; the RPC resolves
     // when the session settles.
     if (type === 'executeWebSocketRequest') {
-      return await handleExecuteWebSocketRequestRpc(message);
+      return await handleExecuteWebSocketRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench GraphQL subscription — the GraphqlRequest entity
     // compiled into the WebSocket session it rides, same plane.
     if (type === 'executeGraphqlSubscription') {
-      return await handleExecuteGraphqlSubscriptionRpc(message);
+      return await handleExecuteGraphqlSubscriptionRpc(message, OWN_WINDOW_DOOR);
     }
     // Workbench MQTT Connect — the MqttRequest entity's executor
     // plane, same in-process answer posture; the RPC resolves when the
     // session settles.
     if (type === 'executeMqttRequest') {
-      return await handleExecuteMqttRequestRpc(message);
+      return await handleExecuteMqttRequestRpc(message, OWN_WINDOW_DOOR);
     }
     // Live workflows — a run on a person's press, the cache read, the
     // circuit reset and a run step's product, answered where the chain
@@ -1646,22 +1681,12 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         return { exportIdSameTarget: [], exportIdOtherTargets: [], workspaceUidMatches: [] };
       }
     }
-    // Imported-scripts review badge — reads/acks the active workspace's
-    // pending set (hydrated by `hydrateActiveWorkspaceStores`).
-    if (type === 'getRequestScriptsReviewPending') {
-      try {
-        return { uids: Array.from(getPendingScriptsReview()) };
-      } catch {
-        return { uids: [] };
-      }
-    }
-    if (type === 'clearRequestScriptsReviewPending') {
-      try {
-        await clearPendingScriptsReview(message.uid as string);
-        return { success: true };
-      } catch {
-        return { success: false };
-      }
+    // Trust at arrival — the person at this device changes what it
+    // holds back of a workspace. Answered here alone, for the host's own
+    // window: a peer's frame comes through the WS server, never this way.
+    // The answerer refuses on a spine that keeps no trust.
+    if (isArrivalTrustRpc(type)) {
+      return await answerArrivalTrustRpc(type, message);
     }
     // Draft handoff + workspace intents — on this host the calling
     // surface IS the workspace, so the stash rides the shared in-memory
@@ -1776,16 +1801,18 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       scopeGitHead: (workspaceId) => workspaceTreeRuntime?.headStamp(workspaceId) ?? null,
       // A host with a door says so on its WELCOME; one without says nothing.
       runsMocks: mockDoor !== null,
+      // Every host this spine boots tells acts; the teller is wired below.
+      tellsActs: true,
       httpRequestHandler: admission.wrapHttpHandler(
         (req, res) =>
           healthzHandler(req, res) ||
           metricsHttpHandler(req, res) ||
           oauthHttp.handler(req, res) ||
           pairingHttpHandler(req, res) ||
-          (nmBootstrapHttpHandler !== null && nmBootstrapHttpHandler(req, res)) ||
+          nmBootstrapHttpHandler?.(req, res) ||
           mcpInstall.handler(req, res) ||
-          (oidcHttpHandler !== null && oidcHttpHandler(req, res)) ||
-          (passwordHttpHandler !== null && passwordHttpHandler(req, res)) ||
+          oidcHttpHandler?.(req, res) ||
+          passwordHttpHandler?.(req, res) ||
           setupHttpHandler(req, res) ||
           oauthCallback.handler(req, res) ||
           publicWorkspaceHttpHandler(req, res) ||
@@ -1798,6 +1825,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
         browserLiveRelay.setWsServer(next);
         proxyRoutingControl.setWsServer(next);
         captureFeedbackPush.setWsServer(next);
+        actsTeller.setWsServer(next);
         attachPeerUsageServer(next);
         if (next) syncStatusReporter.attachServer(next);
         else syncStatusReporter.detachServer();
@@ -1830,6 +1858,7 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
     await mockDoor?.dispose();
     unsubscribeTrafficStatus();
     captureFeedbackPush.dispose();
+    actsTeller.dispose();
     trafficTap.dispose();
     trafficMirror.dispose();
     uninstallTrafficMirrorInterposer();

@@ -31,7 +31,7 @@ export function ArmedIconButton({
     <button
       type="button"
       className={`dt-storage-action${armed ? ' dt-storage-action--armed' : ''}`}
-      title={armed ? confirmTitle : title}
+      data-hover-name={armed ? confirmTitle : title}
       aria-label={armed ? t('panel.storage.confirmSuffixAria', { action: ariaLabel }) : ariaLabel}
       onClick={() => {
         if (!armed) {

@@ -38,6 +38,7 @@ import { LIVE_BYPASS_HEADER, liveBypassHeaderValue } from '@/background/modules/
 import { computeRuleLiveBypass, __resetForTests as resetResolver } from '@openheaders/oracle/rule-engine/variables-resolver';
 import * as workspaceStore from '@/background/modules/workspace/workspace-store';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
+import { clearTestIdentitySnapshot, installTestIdentitySnapshot } from '../helpers/identity-snapshot';
 
 const LV_A: LiveVariable = {
   schemaVersion: 5,
@@ -136,6 +137,7 @@ describe('attachLiveBypassExclusion', () => {
 
 describe('computeRuleLiveBypass', () => {
   beforeEach(async () => {
+    installTestIdentitySnapshot();
     liveVarStore.__resetForTests();
     // Prime the store so assertLoaded() inside mutators doesn't throw;
     // here we only need reads, but hydrate ties the internal workspaceId
@@ -153,6 +155,7 @@ describe('computeRuleLiveBypass', () => {
     vi.restoreAllMocks();
     const { setOracleHostHooks } = await import('@openheaders/oracle/sync');
     setOracleHostHooks({});
+    clearTestIdentitySnapshot();
   });
 
   it('returns the workflow uid for a rule referencing an effective LV (published + enabled)', async () => {

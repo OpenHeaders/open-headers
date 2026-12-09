@@ -1,16 +1,13 @@
 import { callStepsOf, requestExecutableFingerprint } from '@openheaders/core/live';
 import { canonicalJson } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
-import { getActiveEnvironmentId } from '../../entity/environment-store';
 import { getRequest } from '../../entity/request-store';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { markWorkflowDefinitionallyStale } from '../live-cache-store';
-import { getLiveVariablesForWorkflow } from '../live-variable-store';
 import { getLiveWorkflows } from '../live-workflow-store';
 import { resolveRequestAuth, resolveRequestSettings } from '../request-exec/ancestor-chain';
 import { collectAncestorScripts } from '../request-exec/script-chain';
-import { canScheduleWorkflow } from '../scheduling-gate';
-import { LOG, refreshNow } from './shared';
+import { LOG } from './shared';
 
 // ── LF1 — material request-edit detector ──────────────────────────
 //
@@ -85,7 +82,7 @@ export function onRequestStoreChangeForRefresh(): void {
   }, requestEditRefreshDebounceMs);
 }
 
-/** Diff fingerprints against the active workspace's baseline; refresh workflows whose embedded request materially changed. */
+/** Diff fingerprints against the active workspace's baseline; flag workflows whose embedded request materially changed. */
 async function settleRequestEditRefresh(): Promise<void> {
   let workspaceId: string;
   try {
@@ -105,42 +102,30 @@ async function settleRequestEditRefresh(): Promise<void> {
     if (prev !== undefined && prev !== fingerprint) changed.add(uid);
   }
   if (changed.size === 0) return;
-  await refreshWorkflowsForChangedRequests(changed);
+  await flagWorkflowsForChangedRequests(changed);
 }
 
-/** Flag every embedding workflow definitionally stale; refresh the active env of those runnable now. */
-async function refreshWorkflowsForChangedRequests(changedRequestUids: ReadonlySet<string>): Promise<void> {
+/**
+ * Flag every embedding workflow definitionally stale. The flag is the
+ * whole treatment, whatever the workflow's schedule: an edit never
+ * starts a run (the workflow runs plan, Decisions log, S86). Each env's
+ * row says it needs a re-run until its next run — on the schedule, or a
+ * person's — takes the change.
+ */
+async function flagWorkflowsForChangedRequests(changedRequestUids: ReadonlySet<string>): Promise<void> {
   let workspaceId: string;
   try {
     workspaceId = getActiveWorkspaceId();
   } catch {
     return; // bootstrap race — workspace pointer not hydrated yet
   }
-  const activeEnvironmentId = getActiveEnvironmentId();
   for (const workflow of getLiveWorkflows()) {
     if (!callStepsOf(workflow).some((step) => changedRequestUids.has(step.requestUid))) continue;
-    // Flag every env cache row definitionally stale. This surfaces the
-    // "needs re-run" badge AND — via `computeNextFireAt` — makes each
-    // row due now, so the reconcile + cadence path refreshes it even
-    // for a workflow that can't run at this instant (disabled,
-    // unpublished) but becomes schedulable later.
     try {
       await markWorkflowDefinitionallyStale(workflow.uid, workspaceId);
     } catch (err) {
       logger.info(LOG, `definitional-stale flag failed for ${workflow.uid}: ${(err as Error).message}`);
     }
-    // Manual workflows never auto-run — the flag is the whole treatment
-    // (`computeNextFireAt` returns null for a manual policy).
-    if (workflow.refresh.kind === 'manual') continue;
-    // Non-manual + runnable now: refresh the ACTIVE env immediately so
-    // the value the user is actually resolving has no wrong-recipe
-    // window. Non-active envs — and a workflow not schedulable right
-    // now — re-warm via the due-now alarm the flag drives.
-    const boundVariables = getLiveVariablesForWorkflow(workflow.uid);
-    if (!canScheduleWorkflow(workflow, boundVariables)) continue;
-    void refreshNow?.(workspaceId, workflow.uid, activeEnvironmentId).catch((err) => {
-      logger.info(LOG, `request-edit refresh failed for ${workflow.uid}: ${(err as Error).message}`);
-    });
   }
 }
 

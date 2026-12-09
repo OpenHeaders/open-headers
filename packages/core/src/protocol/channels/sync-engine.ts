@@ -24,6 +24,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -32,6 +33,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -119,6 +121,15 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotTrustedRoots': {
     req: { workspaceId?: string };
     res: { entries: SyncTrustedRootsPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the workspace's singleton spec-rules oracle state — its
+   * rules file. Singleton `entries` carries 0 or 1 element, whose text
+   * is null where the file was removed.
+   */
+  'oh.sync.snapshotSpecRules': {
+    req: { workspaceId?: string };
+    res: { entries: SyncSpecRulesPostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the workspace's singleton workspace-roots oracle state —
@@ -341,6 +352,16 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotPauseMarkers': {
     req: { workspaceId?: string };
     res: { entries: SyncPauseMarkersPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the workspace's singleton people oracle state — a name
+   * and a kind for each person a write of the workspace names. Same
+   * semantics as `oh.sync.snapshotPauseMarkers` — singleton `entries`
+   * carries 0 or 1 element. Not sensitive.
+   */
+  'oh.sync.snapshotPeople': {
+    req: { workspaceId?: string };
+    res: { entries: SyncPeoplePostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the active workspace's singleton layout-state oracle

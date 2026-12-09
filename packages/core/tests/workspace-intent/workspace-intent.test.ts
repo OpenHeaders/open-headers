@@ -33,6 +33,9 @@ describe('WorkspaceIntentSchema — accepts every kind', () => {
     ['open-workspace', { kind: 'open-workspace' }],
     ['open-docs', { kind: 'open-docs', section: 'doc-system-status' }],
     ['open-notifications', { kind: 'open-notifications' }],
+    ['open-tool-window (http-rules)', { kind: 'open-tool-window', window: 'http-rules' }],
+    ['open-tool-window (api-requests)', { kind: 'open-tool-window', window: 'api-requests' }],
+    ['open-tool-window (workflows)', { kind: 'open-tool-window', window: 'workflows' }],
     ['open-whats-new', { kind: 'open-whats-new' }],
     ['open-report-issue', { kind: 'open-report-issue' }],
     ['edit-rule', { kind: 'edit-rule', uid: UID_A }],
@@ -62,6 +65,7 @@ describe('WorkspaceIntentSchema — accepts every kind', () => {
     ['open-export-modal', { kind: 'open-export-modal' }],
     ['open-import-modal', { kind: 'open-import-modal' }],
     ['open-migrate-modal', { kind: 'open-migrate-modal' }],
+    ['create-live-workflow', { kind: 'create-live-workflow' }],
     ['create-api-request (bare)', { kind: 'create-api-request' }],
     ['create-api-request (draft)', { kind: 'create-api-request', draftNonce: 'xyz-123' }],
   ];
@@ -102,6 +106,11 @@ describe('WorkspaceIntentSchema — rejects malformed payloads', () => {
     expect(v.safeParse(WorkspaceIntentSchema, { kind: 'create-rule', ruleType: 'webrequest' }).success).toBe(false);
   });
 
+  it('rejects open-tool-window with a window outside its list', () => {
+    expect(v.safeParse(WorkspaceIntentSchema, { kind: 'open-tool-window', window: 'terminal' }).success).toBe(false);
+    expect(v.safeParse(WorkspaceIntentSchema, { kind: 'open-tool-window' }).success).toBe(false);
+  });
+
   it('rejects missing kind', () => {
     expect(v.safeParse(WorkspaceIntentSchema, { section: 'doc-system-status' }).success).toBe(false);
   });
@@ -118,6 +127,7 @@ describe('WORKSPACE_INTENT_KINDS', () => {
       'open-workspace': { kind: 'open-workspace' },
       'open-docs': { kind: 'open-docs', section: 'x' },
       'open-notifications': { kind: 'open-notifications' },
+      'open-tool-window': { kind: 'open-tool-window', window: 'workflows' },
       'open-whats-new': { kind: 'open-whats-new' },
       'open-report-issue': { kind: 'open-report-issue' },
       'edit-rule': { kind: 'edit-rule', uid: UID_A },
@@ -136,6 +146,7 @@ describe('WORKSPACE_INTENT_KINDS', () => {
       'edit-live-variable': { kind: 'edit-live-variable', uid: UID_A },
       'edit-live-workflow': { kind: 'edit-live-workflow', uid: UID_A },
       'create-live-variable': { kind: 'create-live-variable' },
+      'create-live-workflow': { kind: 'create-live-workflow' },
       'open-export-modal': { kind: 'open-export-modal' },
       'open-import-modal': { kind: 'open-import-modal' },
       'open-migrate-modal': { kind: 'open-migrate-modal' },
@@ -162,6 +173,9 @@ describe('intentToHash / hashToIntent — round-trip', () => {
     { kind: 'open-docs', section: 'doc-system-status' },
     { kind: 'open-docs', section: 'keyboard-shortcuts' },
     { kind: 'open-notifications' },
+    { kind: 'open-tool-window', window: 'http-rules' },
+    { kind: 'open-tool-window', window: 'api-requests' },
+    { kind: 'open-tool-window', window: 'workflows' },
     { kind: 'open-whats-new' },
     { kind: 'open-report-issue' },
     { kind: 'edit-rule', uid: UID_A },
@@ -188,6 +202,7 @@ describe('intentToHash / hashToIntent — round-trip', () => {
     { kind: 'edit-live-workflow', uid: UID_B },
     { kind: 'create-live-variable' },
     { kind: 'create-live-variable', seedRequestUid: UID_A },
+    { kind: 'create-live-workflow' },
     { kind: 'create-api-request' },
     { kind: 'create-api-request', draftNonce: 'nonce-xyz' },
   ];
@@ -229,6 +244,17 @@ describe('intentToHash / hashToIntent — round-trip', () => {
     expect(hashToIntent('#/not-a-route')).toBeNull();
     expect(hashToIntent('#/docs')).toBeNull(); // missing section
     expect(hashToIntent('#/edit')).toBeNull(); // missing uid
+    expect(hashToIntent('#/tool-window')).toBeNull(); // missing id
+  });
+
+  it('the two addresses a launch surface writes are these, to the byte', () => {
+    expect(intentToHash({ kind: 'open-tool-window', window: 'api-requests' })).toBe('#/tool-window/api-requests');
+    expect(intentToHash({ kind: 'create-live-workflow' })).toBe('#/create-live-workflow');
+  });
+
+  it('a tool window outside the list has no address', () => {
+    expect(hashToIntent('#/tool-window/terminal')).toBeNull();
+    expect(hashToIntent('#/tool-window/notifications')).toBeNull();
   });
 
   it('schema-invalid payload → null', () => {

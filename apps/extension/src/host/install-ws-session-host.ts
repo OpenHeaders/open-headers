@@ -42,6 +42,7 @@ import { registerCapability } from '@openheaders/core/capabilities';
 import { compileGraphqlSubscription, type GraphqlWsSubscriptionPlan } from '@openheaders/core/graphql';
 import type { WebSocketRequest } from '@openheaders/core/types';
 import { createDelegatingWsTransport } from '@openheaders/oracle/live/delegated-socket/delegating-ws-transport';
+import { readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { dispatchSessionRider, isWsSessionRiderChannel } from '@openheaders/oracle/live/session-route/riders';
 import { errorWsSnapshot, executeWsSession } from '@openheaders/oracle/live/ws-exec/execute';
@@ -50,6 +51,7 @@ import { createBrowserWsTransport } from '@openheaders/oracle-host-browser/live/
 import { getWsPageResolutionFactory } from '@openheaders/ui/workbench/components/websocket-request-editor/ws-page-session';
 import { pageDelegatedSocketWireFor } from '@/host/delegated-socket-wire';
 import { getPageScriptHost, setPageScriptScope } from '@/host/page-script-host';
+import { injectedSessionHalves } from '@/host/page-session-halves';
 import { chromeBridge } from '@/utils/bridge';
 
 // Stateless — one socket per session (the node handler's symmetry).
@@ -88,7 +90,9 @@ async function runPageWsSession(
     };
   }
   try {
-    const scope = await factory(draft);
+    // The device's word on the leaf is this host's to read; the scope
+    // is built under it (`page-session-hold.ts`).
+    const scope = await factory(draft, readLeafHeld);
     // The session's hooks answer their `oh.*` calls against this
     // Connect's renderer scope.
     setPageScriptScope(scope.scripts);
@@ -112,13 +116,8 @@ async function runPageWsSession(
       transport,
       sendId,
       emitStreamEvent: deliverWsStreamEventLocally,
-      resolution: scope.resolve,
-      prepareResolution: scope.prepare,
-      referencesSecret: scope.referencesSecret,
-      totp: scope.totp,
-      authChain: scope.authChain,
-      scriptChain: scope.scriptChain,
-      settingsChain: scope.settingsChain,
+      ...injectedSessionHalves(scope),
+      takeWorkspaceVariable: scope.takeWorkspaceVariable,
       ...(pageScriptHost !== null ? { scriptHost: pageScriptHost } : {}),
       ...(graphql !== undefined ? { graphql } : {}),
     });

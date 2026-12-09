@@ -29,7 +29,7 @@
  */
 
 import type { EntityType } from '../envelope';
-import { compareHlc } from '../hlc';
+import { compareHlc, type HLC } from '../hlc';
 import { type Leaf, unflattenLeaves } from '../mutators';
 import { currentSetPaths, isCurrentWrite, isEntityDeleted, liveOrderedItemsAt } from '../mutators/state';
 import type { EntityState, FieldOrigin } from '../mutators/types';
@@ -51,26 +51,67 @@ export interface MaterializedEntity {
    * live leaf paths exist.
    */
   fieldOrigins: Record<string, FieldOrigin>;
+  /**
+   * The user id behind each live field whose winning write names one.
+   * Sparse: a path whose write names nobody is not in it, and the map
+   * itself is absent when no live field has an author — an entity no
+   * person-stamped write reached materializes as it always did.
+   */
+  fieldAuthors?: Record<string, string>;
+}
+
+/**
+ * Whether the entity shows at all. Unobservable until created: the
+ * store mints implicit state for any mutation kind, so a non-create
+ * replayed ahead of its entity's `create` (a peer's log interleaving)
+ * would otherwise materialize a half-shaped entity into every
+ * projection. The state converges the moment the create lands.
+ * Well-known singletons opt out — their empty state exists a priori
+ * (see EntitySchema.observableWithoutCreate).
+ */
+function isObservable(state: EntityState, schema?: EntitySchema): boolean {
+  if (isEntityDeleted(state)) return false;
+  return state.createHlc !== null || schema?.observableWithoutCreate === true;
+}
+
+/** Whether a field's winning write shows: written since the last restore, and no later unset covers it. */
+function isLiveField(state: EntityState, path: string, hlc: HLC): boolean {
+  if (!isCurrentWrite(state, hlc)) return false;
+  const tombstoneHlc = state.fieldTombstones.get(path);
+  return !(tombstoneHlc && compareHlc(tombstoneHlc, hlc) >= 0);
+}
+
+/**
+ * Add to `authors` the user id behind each field the entity shows —
+ * what {@link MaterializedEntity.fieldAuthors} would hold, read with no
+ * entity built. A scan over a whole store asks this of every state.
+ */
+export function collectLiveFieldAuthors(
+  state: EntityState,
+  schema: EntitySchema | undefined,
+  authors: Set<string>,
+): void {
+  if (!isObservable(state, schema)) return;
+  for (const [path, entry] of state.fieldValues) {
+    if (entry.author === undefined || !isLiveField(state, path, entry.hlc)) continue;
+    authors.add(entry.author);
+  }
 }
 
 export function materializeEntity(state: EntityState, schema?: EntitySchema): MaterializedEntity | null {
-  if (isEntityDeleted(state)) return null;
-  // Unobservable until created: the store mints implicit state for any
-  // mutation kind, so a non-create replayed ahead of its entity's
-  // `create` (a peer's log interleaving) would otherwise materialize a
-  // half-shaped entity into every projection. The state converges the
-  // moment the create lands. Well-known singletons opt out — their
-  // empty state exists a priori (see EntitySchema.observableWithoutCreate).
-  if (!state.createHlc && !schema?.observableWithoutCreate) return null;
+  if (!isObservable(state, schema)) return null;
 
   const fieldLeaves: Leaf[] = [];
   const fieldOrigins: Record<string, FieldOrigin> = {};
+  let fieldAuthors: Record<string, string> | undefined;
   for (const [path, entry] of state.fieldValues) {
-    if (!isCurrentWrite(state, entry.hlc)) continue;
-    const tombstoneHlc = state.fieldTombstones.get(path);
-    if (tombstoneHlc && compareHlc(tombstoneHlc, entry.hlc) >= 0) continue;
+    if (!isLiveField(state, path, entry.hlc)) continue;
     fieldLeaves.push({ path, value: entry.value });
     fieldOrigins[path] = entry.origin;
+    if (entry.author !== undefined) {
+      fieldAuthors ??= {};
+      fieldAuthors[path] = entry.author;
+    }
   }
 
   // Resolve schema-declared set paths. Function form gets the
@@ -98,7 +139,10 @@ export function materializeEntity(state: EntityState, schema?: EntitySchema): Ma
     leaves.push({ path: setPath, value: live.map((l) => l.item) });
   }
 
-  return { type: state.type, id: state.id, data: unflattenLeaves(sortedLeaves(leaves)), fieldOrigins };
+  const data = unflattenLeaves(sortedLeaves(leaves));
+  return fieldAuthors
+    ? { type: state.type, id: state.id, data, fieldOrigins, fieldAuthors }
+    : { type: state.type, id: state.id, data, fieldOrigins };
 }
 
 // Sort leaves by path so unflattenLeaves builds containers in a

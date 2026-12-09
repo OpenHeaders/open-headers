@@ -89,6 +89,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': '변수 편집',
   'workbench.sidebar.menu.createWorkflow': '워크플로 만들기…',
   'workbench.sidebar.menu.export': '내보내기…',
+  'workbench.sidebar.menu.stopTrusting': '이 기기에서 신뢰 중지',
   'workbench.sidebar.menu.delete': '삭제',
   'workbench.sidebar.menu.duplicate': '복제',
   'workbench.sidebar.menu.copyAs': '다른 형식으로 복사',
@@ -112,10 +113,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': '업데이트 필요',
   'workbench.sidebar.badge.duplicateKey': '키 중복',
   'workbench.sidebar.badge.scratch': '스크래치',
-  'workbench.sidebar.badge.scripts': '스크립트',
+  'workbench.sidebar.badge.notTrusted': '신뢰되지 않음',
   'workbench.sidebar.badge.specDrift': '변경됨',
-  'workbench.sidebar.badge.scriptsTooltip':
-    '이 가져온 요청은 실행할 때 JavaScript 코드를 실행합니다. 열어서 스크립트를 검토하세요.',
   'workbench.sidebar.badge.dirtyAria': '저장하지 않은 변경',
   'workbench.sidebar.rule.enable': '규칙 활성화',
   'workbench.sidebar.rule.disable': '규칙 비활성화',
@@ -162,6 +161,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': '워크스페이스 변수',
   'workbench.sidebar.singleton.liveVariables': '라이브 변수',
   'workbench.sidebar.singleton.packageLibrary': '패키지 라이브러리',
+  'workbench.sidebar.singleton.rulesFile': '규칙 파일',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -183,6 +183,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '사양을 만들지 못했습니다',
   'workbench.sidebar.toast.renameSpecFailed': '사양 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.deleteSpecFailed': '사양을 삭제하지 못했습니다',
+  'workbench.sidebar.toast.deleteRulesFileFailed': '규칙 파일을 삭제하지 못했습니다',
   'workbench.sidebar.toast.createMockFailed': 'Mock을 만들지 못했습니다',
   'workbench.sidebar.toast.renameMockFailed': 'Mock 이름을 바꾸지 못했습니다',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock을 복제하지 못했습니다',

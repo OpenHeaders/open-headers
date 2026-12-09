@@ -538,6 +538,17 @@ describe('arbitrated RPC surface — CDP transport (attached)', () => {
     expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
   });
 
+  it('uses injection for a frame embedded by another site — its caches are not the origin’s own', async () => {
+    (chrome.cookies.getPartitionKey as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      partitionKey: { topLevelSite: 'https://openheaders.io', hasCrossSiteAncestor: true },
+    });
+    installCdp(() => Promise.reject(new Error('must not be called')));
+    executeScriptSpy().mockResolvedValue([{ result: { caches: [{ name: 'oh-embedded-v1' }] } }]);
+
+    expect((await listCacheStorageCaches(1, 8)).caches).toEqual([{ name: 'oh-embedded-v1' }]);
+    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
+  });
+
   it('uses injection when the frame origin cannot be derived', async () => {
     getFrameSpy().mockResolvedValue(null);
     installCdp(() => Promise.reject(new Error('must not be called')));

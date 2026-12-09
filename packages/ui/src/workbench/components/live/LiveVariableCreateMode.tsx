@@ -6,7 +6,7 @@
  */
 
 import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
-import { callStepsOf } from '@openheaders/core/live';
+import { capturingStepsOf } from '@openheaders/core/live';
 import { LIVE_VARIABLE_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { LiveVariable } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -33,6 +33,8 @@ export interface CreateProps {
   /** Opens a fresh workflow-create tab — surfaced as an empty-state CTA
    *  when no workflows exist yet to bind to. */
   onCreateWorkflow?: () => void;
+  /** That CTA is drawn only for who may make a workflow. */
+  mayCreateWorkflow: boolean;
 }
 
 const LiveVariableCreateMode: React.FC<CreateProps> = ({
@@ -40,6 +42,7 @@ const LiveVariableCreateMode: React.FC<CreateProps> = ({
   registerSaveRef,
   onCreated,
   onCreateWorkflow,
+  mayCreateWorkflow,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -96,7 +99,7 @@ const LiveVariableCreateMode: React.FC<CreateProps> = ({
   });
 
   const selectedWorkflow = workflows.find((w) => w.uid === draft.workflowUid) ?? null;
-  const selectedSteps = selectedWorkflow ? callStepsOf(selectedWorkflow) : [];
+  const selectedSteps = selectedWorkflow ? capturingStepsOf(selectedWorkflow) : [];
   const selectedStep = selectedSteps.find((s) => s.id === draft.stepId) ?? null;
   const selectedCaptures = selectedStep?.captures ?? [];
 
@@ -129,7 +132,7 @@ const LiveVariableCreateMode: React.FC<CreateProps> = ({
 
             <Section title={t('workbench.editors.live.variable.bindingSection')}>
               <FieldRow label={t('workbench.editors.live.variable.workflowLabel')}>
-                {workflows.length === 0 && onCreateWorkflow ? (
+                {workflows.length === 0 && mayCreateWorkflow && onCreateWorkflow ? (
                   // No workflow to bind to yet — make the empty state
                   // actionable instead of pointing at the sidebar. A live
                   // var captures from a workflow step, so creating one is

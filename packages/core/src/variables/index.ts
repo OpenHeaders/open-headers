@@ -61,7 +61,6 @@ export {
 export type {
   CollectionEntry,
   EnvironmentEntry,
-  LiveSuggestionEntry,
   SuggestionContext,
   SuggestionPreview,
   SuggestionRegistries,

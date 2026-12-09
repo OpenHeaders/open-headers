@@ -4,7 +4,8 @@
  * first. A row says when the run began and in which environment, how it
  * ended, how its steps ended, how long it took and what started it. A
  * press of a row draws that run on the whole view; the run the view
- * draws is the highlighted one.
+ * draws is the highlighted one. Clear view, at the head's right, has
+ * the view draw none.
  *
  * Built from the page's kept runs alone: a run this page did not see is
  * not listed, and a reload empties the list.
@@ -12,6 +13,7 @@
 
 import { runVerdict } from '@openheaders/core/live';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
+import { Button } from 'antd';
 import type React from 'react';
 import type { KeptWorkflowRun } from '../../data/workflow-run-store';
 import { formatDurationRolled } from '../request-editor/response/response-meta';
@@ -30,12 +32,20 @@ interface Props {
   /** The run the view draws, by its id. */
   shownRunId: string | null;
   onPick: (runId: string) => void;
+  /** Has the view draw no run — `null` while it draws none that has ended. */
+  onClear: (() => void) | null;
 }
 
-const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
+const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick, onClear }) => {
   const { locale, t } = useLocale();
   const environmentName = useEnvironmentName();
   const info = workflowSectionInfo(t, 'runs');
+  // What the view draws is no edit: the action stays on where the workflow is read-only.
+  const clearView = onClear !== null && (
+    <Button type="link" disabled={false} data-testid="wf-history-clear" onClick={onClear}>
+      {t('workbench.editors.live.history.clearView')}
+    </Button>
+  );
 
   if (runs.length === 0) {
     return (
@@ -43,6 +53,7 @@ const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
         testId="wf-history"
         title={info.title}
         info={info}
+        extra={clearView}
         line={
           <span data-testid="wf-history-empty">
             {t('workbench.editors.live.run.empty', { button: t('workbench.editors.live.workflow.run') })}
@@ -58,6 +69,7 @@ const WorkflowHistoryCard: React.FC<Props> = ({ runs, shownRunId, onPick }) => {
       testId="wf-history"
       title={info.title}
       info={info}
+      extra={clearView}
       footer={t('workbench.editors.live.history.shownNote')}
     >
       <div className="oh-wf-card-columns oh-wf-history-grid">

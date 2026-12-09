@@ -137,13 +137,19 @@ const WorkflowStepsCard: React.FC<Props> = ({ steps, readOnly, onOpen, onMove, s
         )
       }
     >
-      <div className="oh-wf-card-columns oh-wf-steps-grid oh-wf-steps-head">
-        <span>{t('workbench.editors.live.overview.colStep')}</span>
-        <span>{t('workbench.editors.live.overview.colType')}</span>
-        <span>
-          {showResult ? t('workbench.editors.live.panel.lastRun') : t('workbench.editors.live.overview.colDoes')}
-        </span>
-      </div>
+      {steps.length === 0 ? (
+        <div className="oh-wf-card-note" data-testid="wf-steps-none">
+          {t('workbench.editors.live.overview.stepsNone')}
+        </div>
+      ) : (
+        <div className="oh-wf-card-columns oh-wf-steps-grid oh-wf-steps-head">
+          <span>{t('workbench.editors.live.overview.colStep')}</span>
+          <span>{t('workbench.editors.live.overview.colType')}</span>
+          <span>
+            {showResult ? t('workbench.editors.live.panel.lastRun') : t('workbench.editors.live.overview.colDoes')}
+          </span>
+        </div>
+      )}
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}

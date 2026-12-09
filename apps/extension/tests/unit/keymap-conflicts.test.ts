@@ -10,6 +10,7 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import {
   buildKeymapConflicts,
@@ -36,11 +37,37 @@ function reader(values: Record<string, string>): (key: SettingKey) => unknown {
 describe('scopesOf', () => {
   it('splits workbench and popup keys into separate scopes', () => {
     expect(scopesOf(def('keyboard.save'))).toEqual(['workbench']);
-    expect(scopesOf(def('keyboard.popup.editRow'))).toEqual(['popup']);
+    expect(scopesOf(def('keyboard.popup.addRule'))).toEqual(['popup']);
   });
 
   it('counts global-subcategory bindings in both scopes', () => {
     expect(scopesOf(def('keyboard.toggleDebugMode'))).toEqual(['workbench', 'popup']);
+  });
+
+  it('gives a filter box’s chords a scope of their own', () => {
+    expect(scopesOf(def('keyboard.filter.wholeWord'))).toEqual(['filter']);
+  });
+});
+
+describe('a filter box’s chords', () => {
+  it('share a chord with a workbench or a popup binding without colliding: the focused box takes the press', () => {
+    const defs = [def('keyboard.closeTab'), def('keyboard.popup.addRule'), def('keyboard.filter.wholeWord')];
+    const values = {
+      'keyboard.closeTab': 'alt+w',
+      'keyboard.popup.addRule': 'alt+w',
+      'keyboard.filter.wholeWord': 'alt+w',
+    };
+    expect(buildKeymapConflicts(defs, reader(values)).size).toBe(0);
+    expect(findChordOwners(defs, def('keyboard.filter.wholeWord'), 'alt+w', reader(values))).toEqual([]);
+  });
+
+  it('collide with each other', () => {
+    const defs = [def('keyboard.filter.matchCase'), def('keyboard.filter.wholeWord')];
+    const values = { 'keyboard.filter.matchCase': 'alt+w', 'keyboard.filter.wholeWord': 'alt+w' };
+    expect([...buildKeymapConflicts(defs, reader(values)).keys()].sort()).toEqual([
+      'keyboard.filter.matchCase',
+      'keyboard.filter.wholeWord',
+    ]);
   });
 });
 
@@ -75,7 +102,7 @@ describe('buildKeymapConflicts', () => {
   it('does not cross the workbench/popup scope boundary', () => {
     const conflicts = buildKeymapConflicts(
       KEYBOARD_DEFS,
-      reader({ 'keyboard.save': 'mod+e', 'keyboard.popup.editRow': 'mod+e' }),
+      reader({ 'keyboard.save': 'mod+e', 'keyboard.popup.addRule': 'mod+e' }),
     );
     expect(conflicts.size).toBe(0);
   });
@@ -83,10 +110,10 @@ describe('buildKeymapConflicts', () => {
   it('collides a global binding with either scope', () => {
     const conflicts = buildKeymapConflicts(
       KEYBOARD_DEFS,
-      reader({ 'keyboard.toggleDebugMode': 'shift+d', 'keyboard.popup.deleteRow': 'shift+d' }),
+      reader({ 'keyboard.toggleDebugMode': 'shift+d', 'keyboard.popup.cycleTheme': 'shift+d' }),
     );
-    expect(conflicts.get('keyboard.toggleDebugMode')?.map((d) => d.key)).toEqual(['keyboard.popup.deleteRow']);
-    expect(conflicts.get('keyboard.popup.deleteRow')?.map((d) => d.key)).toEqual(['keyboard.toggleDebugMode']);
+    expect(conflicts.get('keyboard.toggleDebugMode')?.map((d) => d.key)).toEqual(['keyboard.popup.cycleTheme']);
+    expect(conflicts.get('keyboard.popup.cycleTheme')?.map((d) => d.key)).toEqual(['keyboard.toggleDebugMode']);
   });
 
   it('never conflicts unbound (empty-chord) actions', () => {
@@ -116,14 +143,14 @@ describe('findChordOwners', () => {
   });
 
   it('ignores owners in the other scope', () => {
-    const owners = findChordOwners(KEYBOARD_DEFS, def('keyboard.save'), 'e', reader({ 'keyboard.popup.editRow': 'e' }));
+    const owners = findChordOwners(KEYBOARD_DEFS, def('keyboard.save'), 'e', reader({ 'keyboard.popup.addRule': 'e' }));
     expect(owners).toEqual([]);
   });
 
   it('sees popup and global owners from a popup action', () => {
     const owners = findChordOwners(
       KEYBOARD_DEFS,
-      def('keyboard.popup.moveUp'),
+      def('keyboard.popup.openWorkspace'),
       'shift+d',
       reader({ 'keyboard.toggleDebugMode': 'shift+d' }),
     );

@@ -64,13 +64,14 @@ import {
   listImportReports,
   recordImportReport,
 } from '@openheaders/oracle/entity/import-reports-store';
+import { readStoredPlaceSettings } from '@openheaders/oracle/live/workflow-run-place';
 import { forwardAwarenessToBackend } from '@openheaders/oracle/sync/client/awareness-forwarder';
 import { forwardMutationToBackend } from '@openheaders/oracle/sync/client/mutation-forwarder';
 import {
   getBackendSyncStatusSnapshot,
   reportBaselineSyncStatus,
 } from '@openheaders/oracle/sync/client/sync-status-aggregate';
-import { bootDaemonSpine, registerPeerRpcPlane } from '@openheaders/oracle-host-node/daemon';
+import { bootDaemonSpine, installWorkflowRunPlaces, registerPeerRpcPlane } from '@openheaders/oracle-host-node/daemon';
 import { registerH3HelperLocator } from '@openheaders/oracle-host-node/live/h3-helper/helper-binary';
 import {
   broadcastMigrationPullToPeers,
@@ -138,6 +139,7 @@ import { safeOsHostname } from './os-hostname';
 import { createPackageSwitchRpc } from './package-switch-rpc';
 import { createPackageSwitchUpdate } from './package-switch-update';
 import { loadPackageUpdateAddon } from './package-update-addon';
+import { DESKTOP_PLACE_MARKERS } from './place-markers';
 import { buildEnvelopeFacts, installProductTelemetry, type ProductTelemetryHostDeps } from './product-telemetry';
 import { installProductTelemetryMcpBeacons } from './product-telemetry-mcp-beacons';
 import { installProductTelemetryPairingBeacon } from './product-telemetry-pairing-beacon';
@@ -597,6 +599,9 @@ export async function installRpcHost(): Promise<void> {
     revealApp: () => revealAppSurface('workbench'),
     staticWeb: webRootPresent ? { rootDir: webRoot, enabled: () => serveWebApp } : undefined,
     workflowSessionAuthoring: WORKFLOW_SESSION_AUTHORING,
+    // A person is at this app to trust what arrives: what the tools and
+    // a bound folder bring in is held until they do.
+    keepsArrivalTrust: true,
     // Mocks run here, a port each on this computer: the rule for who may
     // call one is this app's to hand.
     mocks: { policy: desktopMockPolicy },
@@ -648,6 +653,16 @@ export async function installRpcHost(): Promise<void> {
     trackProductTelemetry: (event) => productTelemetry.track(event),
   });
   installProductTelemetrySyncBeacons(syncWiring, (event) => productTelemetry.track(event));
+  // "Run workflow on": a run this process starts — a press, a scheduled
+  // fire, an agent's call — opens its connections at the workflow's
+  // place, read from the pick saved on this device and the two Settings
+  // rows. Installed with the client plane, which is what reaches a
+  // server; a headless server has one place and installs nothing.
+  installWorkflowRunPlaces({
+    host: 'desktop',
+    markers: DESKTOP_PLACE_MARKERS,
+    readSettings: readStoredPlaceSettings,
+  });
   // Embedded MCP surface (MCP visibility slice): the `/mcp` module's
   // policy-free usage observer, mapped to typed events here — the
   // standalone daemon never installs one and stays silent.

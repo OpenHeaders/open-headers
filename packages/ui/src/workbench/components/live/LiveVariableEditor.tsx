@@ -19,6 +19,10 @@
  * LWW oracle (sync engine §6.3). On external commit while the editor
  * is clean, the draft re-primes from the new persisted state; while
  * dirty the user's typing is preserved and LWW resolves at save time.
+ *
+ * Refresh runs the variable's workflow and an override is written at
+ * once, outside Save: each is drawn only for who may, by the answers the
+ * tab's opener hands in. An override in force is read by anyone.
  */
 
 import { EyeInvisibleOutlined, EyeOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -26,7 +30,7 @@ import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnviron
 import { useLiveWorkflowCache } from '@openheaders/ui/shared/hooks/readers/useLiveCache';
 import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
 import { useLiveWorkflows } from '@openheaders/ui/shared/hooks/readers/useLiveWorkflows';
-import { callStepsOf } from '@openheaders/core/live';
+import { capturingStepsOf } from '@openheaders/core/live';
 import { LIVE_VARIABLE_ENTITY_TYPE } from '@openheaders/core/sync';
 import { EntityScopeProvider, LIVE_VARIABLE_FIELD, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
@@ -58,6 +62,10 @@ const { Text, Title } = Typography;
 interface EditProps {
   mode: 'edit';
   variableUid: string;
+  /** Refresh, which runs the variable's workflow, is drawn only for who may run one. */
+  mayRefresh: boolean;
+  /** An override is set, applied and cleared only by who may write one; anyone reads the one in force. */
+  mayOverride: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** For the "Open workflow" link. */
@@ -77,7 +85,14 @@ export default LiveVariableEditor;
 
 // ── Edit mode ───────────────────────────────────────────────────────
 
-const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSaveRef, openWorkflowTab }) => {
+const EditMode: React.FC<EditProps> = ({
+  variableUid,
+  mayRefresh,
+  mayOverride,
+  onDirtyChange,
+  registerSaveRef,
+  openWorkflowTab,
+}) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
@@ -203,7 +218,7 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
   });
 
   const handleRefreshNow = useCallback(async () => {
-    if (!lv) return;
+    if (!lv || !mayRefresh) return;
     setRefreshing(true);
     const resp = await refreshNow(lv.workflowUid, activeEnvironmentId);
     setRefreshing(false);
@@ -213,11 +228,11 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
     } else if ('error' in resp) {
       message.error(t('workbench.editors.live.variable.refreshFailed', { error: resp.error ?? 'unknown error' }));
     }
-  }, [lv, refreshNow, activeEnvironmentId, message, t]);
+  }, [lv, mayRefresh, refreshNow, activeEnvironmentId, message, t]);
 
   const handleSetOverride = useCallback(
     async (override: { value: string; until: number | null } | null) => {
-      if (!lv) return;
+      if (!lv || !mayOverride) return;
       const payload = override ? { value: override.value, until: override.until ?? undefined } : null;
       const resp = await setOverride(lv.uid, payload);
       if (!resp.success) {
@@ -230,7 +245,7 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
           : t('workbench.editors.live.variable.overrideCleared'),
       );
     },
-    [lv, setOverride, message, t],
+    [lv, mayOverride, setOverride, message, t],
   );
 
   if (!lv) {
@@ -243,7 +258,7 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
   if (!draft) return null;
 
   const selectedWorkflow = workflows.find((w) => w.uid === draft.workflowUid) ?? null;
-  const selectedSteps = selectedWorkflow ? callStepsOf(selectedWorkflow) : [];
+  const selectedSteps = selectedWorkflow ? capturingStepsOf(selectedWorkflow) : [];
   const selectedStep = selectedSteps.find((s) => s.id === draft.stepId) ?? null;
   const selectedCaptures = selectedStep?.captures ?? [];
 
@@ -278,7 +293,7 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
   );
 
   const runsHere = workflowRunsHere();
-  const editHeaderActions = (
+  const editHeaderActions = mayRefresh && (
     <>
       <Button
         size="small"
@@ -459,75 +474,81 @@ const EditMode: React.FC<EditProps> = ({ variableUid, onDirtyChange, registerSav
               </FieldRow>
             </Section>
 
-            <Section title={t('workbench.editors.live.variable.overrideSection')}>
-              {draft.manualOverride ? (
-                <>
-                  <FieldRow
-                    label={t('workbench.editors.live.variable.valueLabel')}
-                    fieldPath={LIVE_VARIABLE_FIELD.manualOverrideValue}
-                  >
-                    <Input
-                      size="small"
-                      value={draft.manualOverride.value}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          manualOverride: { ...draft.manualOverride!, value: e.target.value },
-                        })
-                      }
-                      placeholder={t('workbench.editors.live.variable.overrideValuePlaceholder')}
-                    />
-                  </FieldRow>
-                  <FieldRow
-                    label={t('workbench.editors.live.variable.overrideExpiresLabel')}
-                    fieldPath={LIVE_VARIABLE_FIELD.manualOverrideUntil}
-                    hint={t('workbench.editors.live.variable.overrideExpiresHint')}
-                  >
-                    <InputNumber
-                      size="small"
-                      style={{ width: 220 }}
-                      value={draft.manualOverride.until ?? null}
-                      onChange={(until) =>
-                        setDraft({
-                          ...draft,
-                          manualOverride: {
-                            ...draft.manualOverride!,
-                            until: typeof until === 'number' ? until : null,
-                          },
-                        })
-                      }
-                    />
-                  </FieldRow>
-                  <div style={{ paddingLeft: LIVE_ROW_LABEL_WIDTH + LIVE_ROW_GAP, display: 'flex', gap: 8 }}>
-                    <Button size="small" onClick={() => void handleSetOverride(draft.manualOverride)}>
-                      {t('workbench.editors.live.variable.applyOverride')}
-                    </Button>
+            {(mayOverride || draft.manualOverride) && (
+              <Section title={t('workbench.editors.live.variable.overrideSection')}>
+                {draft.manualOverride ? (
+                  <>
+                    <FieldRow
+                      label={t('workbench.editors.live.variable.valueLabel')}
+                      fieldPath={LIVE_VARIABLE_FIELD.manualOverrideValue}
+                    >
+                      <Input
+                        size="small"
+                        disabled={!mayOverride}
+                        value={draft.manualOverride.value}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            manualOverride: { ...draft.manualOverride!, value: e.target.value },
+                          })
+                        }
+                        placeholder={t('workbench.editors.live.variable.overrideValuePlaceholder')}
+                      />
+                    </FieldRow>
+                    <FieldRow
+                      label={t('workbench.editors.live.variable.overrideExpiresLabel')}
+                      fieldPath={LIVE_VARIABLE_FIELD.manualOverrideUntil}
+                      hint={t('workbench.editors.live.variable.overrideExpiresHint')}
+                    >
+                      <InputNumber
+                        size="small"
+                        style={{ width: 220 }}
+                        disabled={!mayOverride}
+                        value={draft.manualOverride.until ?? null}
+                        onChange={(until) =>
+                          setDraft({
+                            ...draft,
+                            manualOverride: {
+                              ...draft.manualOverride!,
+                              until: typeof until === 'number' ? until : null,
+                            },
+                          })
+                        }
+                      />
+                    </FieldRow>
+                    {mayOverride && (
+                      <div style={{ paddingLeft: LIVE_ROW_LABEL_WIDTH + LIVE_ROW_GAP, display: 'flex', gap: 8 }}>
+                        <Button size="small" onClick={() => void handleSetOverride(draft.manualOverride)}>
+                          {t('workbench.editors.live.variable.applyOverride')}
+                        </Button>
+                        <Button
+                          size="small"
+                          danger
+                          onClick={() => {
+                            setDraft({ ...draft, manualOverride: null });
+                            void handleSetOverride(null);
+                          }}
+                        >
+                          {t('workbench.editors.live.variable.clearOverride')}
+                        </Button>
+                        <Text type="secondary" style={{ fontSize: 11, alignSelf: 'center' }}>
+                          {t('workbench.editors.live.variable.overrideNote')}
+                        </Text>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div style={{ paddingLeft: LIVE_ROW_LABEL_WIDTH + LIVE_ROW_GAP }}>
                     <Button
                       size="small"
-                      danger
-                      onClick={() => {
-                        setDraft({ ...draft, manualOverride: null });
-                        void handleSetOverride(null);
-                      }}
+                      onClick={() => setDraft({ ...draft, manualOverride: { value: '', until: null } })}
                     >
-                      {t('workbench.editors.live.variable.clearOverride')}
+                      {t('workbench.editors.live.variable.setOverride')}
                     </Button>
-                    <Text type="secondary" style={{ fontSize: 11, alignSelf: 'center' }}>
-                      {t('workbench.editors.live.variable.overrideNote')}
-                    </Text>
                   </div>
-                </>
-              ) : (
-                <div style={{ paddingLeft: LIVE_ROW_LABEL_WIDTH + LIVE_ROW_GAP }}>
-                  <Button
-                    size="small"
-                    onClick={() => setDraft({ ...draft, manualOverride: { value: '', until: null } })}
-                  >
-                    {t('workbench.editors.live.variable.setOverride')}
-                  </Button>
-                </div>
-              )}
-            </Section>
+                )}
+              </Section>
+            )}
 
             <LiveVariableToggles
               enabled={draft.enabled}

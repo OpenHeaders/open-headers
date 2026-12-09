@@ -20,7 +20,7 @@ import { CheckOutlined, CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined 
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
 import { useState } from 'react';
-import { deleteKeyForRow, editCanonicalForRow } from '../../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, deleteKeyForRow, editCanonicalForRow } from '../../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry, urlDecodeSafe } from '../../../data/cookies/cookie-format';
 import { cookieRowIndicator } from '../../../data/cookies/cookie-indicators';
 import type { JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
@@ -29,6 +29,7 @@ import type { CookieRole } from '../../../data/cookies/cookie-role';
 import { introspectionDetected, introspectionHint, type ValueIntrospection } from '../../../data/value-introspect';
 import { useOpenValueViewDocument } from '../../../data/value-view-intent';
 import { CookieChips } from './CookieChips';
+import { CookieDeleteConfirm } from './CookieDeleteConfirm';
 import { CookieEditPopover } from './CookieEditPopover';
 import { CookieValueExpander } from './CookieValueExpander';
 import { SecurityGlyphs } from './SecurityGlyphs';
@@ -55,8 +56,9 @@ interface Props {
    *  fixed slot count (Name/Value/Scope/Expires/Size/Sec = 6). */
   columnSpan: number;
   /** Receives the Override button so the caller can anchor the in-panel
-   *  create popover to it. */
-  onMakeRule: (anchorEl: HTMLElement) => void;
+   *  create popover to it. Handed in only where the person may make a
+   *  rule: with none the button is not drawn. */
+  onMakeRule?: (anchorEl: HTMLElement) => void;
   /** A rule that fired on this request modifies this row's cookie header. */
   ruleTouched: boolean;
   /** Jar-backed rows get Edit / Delete affordances — request rows joined
@@ -67,10 +69,12 @@ interface Props {
    *  reads through it. */
   scopeUrl: string;
   /** Open this cookie as an editor-tab document (the popover footer's
-   *  "Open in new tab" link). */
-  onOpenDocument?: (cookieKey: JarCookieKey) => void;
+   *  "Open in new tab" link) — with the popover's unsaved fields when it
+   *  holds any: the host's tabs take the hand-off. */
+  onOpenDocument?: (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => void;
   /** Persists an edit from the row's popover; resolves `true` on success. */
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  /** Runs once the bin's own question is answered. */
   onDelete: () => void;
 }
 
@@ -238,7 +242,7 @@ export function CookieRow({
                 <button
                   type="button"
                   className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                  title={viewProps.viewTooltip}
+                  data-hover-name={viewProps.viewTooltip}
                   aria-label={viewProps.viewTooltip}
                 >
                   <EyeOutlined />
@@ -247,24 +251,26 @@ export function CookieRow({
             <button
               type="button"
               className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-              title={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
+              data-hover-name={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
               aria-label={copied ? t('panel.inspector.cookies.row.copied') : t('panel.inspector.cookies.row.copyValue')}
               onClick={handleCopy}
             >
               {copied ? <CheckOutlined /> : <CopyOutlined />}
             </button>
-            <button
-              type="button"
-              className="dt-btn dt-btn--oh dt-cookie-action"
-              title={
-                row.direction === 'response'
-                  ? t('panel.inspector.cookies.row.overrideSetCookieTitle')
-                  : t('panel.inspector.cookies.row.overrideCookieTitle')
-              }
-              onClick={(e) => onMakeRule(e.currentTarget)}
-            >
-              {t('panel.inspector.cookies.row.override')}
-            </button>
+            {onMakeRule && (
+              <button
+                type="button"
+                className="dt-btn dt-btn--oh dt-cookie-action"
+                data-hover-name={
+                  row.direction === 'response'
+                    ? t('panel.inspector.cookies.row.overrideSetCookieTitle')
+                    : t('panel.inspector.cookies.row.overrideCookieTitle')
+                }
+                onClick={(e) => onMakeRule(e.currentTarget)}
+              >
+                {t('panel.inspector.cookies.row.override')}
+              </button>
+            )}
             {canEdit && editCanonical && jarKey && (
               <>
                 <CookieEditPopover
@@ -274,31 +280,34 @@ export function CookieRow({
                   document={{
                     scopeUrl,
                     cookieKey: jarKey,
-                    ...(onOpenDocument ? { onOpen: () => onOpenDocument(jarKey) } : {}),
+                    ...(onOpenDocument
+                      ? {
+                          onOpen: () => onOpenDocument(jarKey),
+                          onOpenWithEdits: (form) => onOpenDocument(jarKey, form),
+                        }
+                      : {}),
                   }}
                   onSubmit={onApplyEdit}
                 >
                   <button
                     type="button"
                     className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                    title={t('panel.inspector.cookies.row.editCookieTitle')}
+                    data-hover-name={t('panel.inspector.cookies.row.editCookieTitle')}
                     aria-label={t('panel.inspector.cookies.row.editCookieAria')}
                   >
                     <EditOutlined />
                   </button>
                 </CookieEditPopover>
-                <button
-                  type="button"
-                  className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
-                  title={t('panel.inspector.cookies.row.deleteCookieTitle')}
-                  aria-label={t('panel.inspector.cookies.row.deleteCookieAria')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete();
-                  }}
-                >
-                  <DeleteOutlined />
-                </button>
+                <CookieDeleteConfirm name={row.name} onConfirm={onDelete}>
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-primary dt-cookie-action dt-cookie-action--icon"
+                    data-hover-name={t('panel.inspector.cookies.row.deleteCookieTitle')}
+                    aria-label={t('panel.inspector.cookies.row.deleteCookieAria')}
+                  >
+                    <DeleteOutlined />
+                  </button>
+                </CookieDeleteConfirm>
               </>
             )}
           </span>

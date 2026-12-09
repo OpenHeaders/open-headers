@@ -54,10 +54,13 @@ async function boot(guarded: GuardedRead<Vault>): Promise<void> {
   __initSyncServiceForTests(wsId);
   // An empty apply awaits the service's hydration gate, so the vault
   // cache has settled (seeded or locked) before any assertion reads it.
-  await applySyncRequest({
-    type: 'oh.sync.apply',
-    batch: { batchId: 'hydration-gate', mutations: [] },
-  });
+  await applySyncRequest(
+    {
+      type: 'oh.sync.apply',
+      batch: { batchId: 'hydration-gate', mutations: [] },
+    },
+    'person',
+  );
 }
 
 afterEach(() => {

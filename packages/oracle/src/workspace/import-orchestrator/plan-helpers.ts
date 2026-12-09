@@ -4,7 +4,8 @@
  * path-prefix tree demux.
  */
 
-import type { ImportPlan, PlanEntry } from '@openheaders/core/workspace-export';
+import type { SpecRules } from '@openheaders/core/types';
+import type { ImportPlan, PlanEntry, PlanSpecRules } from '@openheaders/core/workspace-export';
 
 /**
  * Conservative storage quota signal, derived from the tightest host
@@ -32,6 +33,15 @@ export function applyPlanArray<T extends { uid: string }>(target: T[], plan: Pla
   return Array.from(byUid.values());
 }
 
+/**
+ * The stored rules file a plan leaves: the record to write, `null` to
+ * clear the key (a workspace with none), `undefined` to leave it alone.
+ */
+export function plannedSpecRules(plan: PlanSpecRules): SpecRules | null | undefined {
+  if (plan.action === 'skip') return undefined;
+  return plan.text === null ? null : { text: plan.text };
+}
+
 // ── Quota pre-check ──────────────────────────────────────────────
 
 export function estimatePlanBytes(plan: ImportPlan): number {
@@ -48,6 +58,7 @@ export function estimatePlanBytes(plan: ImportPlan): number {
     plan.workspaceVars.variables,
     plan.vault.secrets,
     plan.trustedRoots.roots,
+    plannedSpecRules(plan.specRules) ?? null,
   ];
   let total = 0;
   for (const b of buckets) {
@@ -65,4 +76,17 @@ export function isInTree(path: string, tree: 'rules' | 'requests' | 'templates')
   if (tree === 'templates') return path.startsWith('templates/');
   // rules tree is the catch-all (legacy paths without prefix also count).
   return !path.startsWith('requests/') && !path.startsWith('templates/');
+}
+
+/**
+ * The request collections a plan makes: those it lands that do not
+ * stand in the target — a create, and an update whose target is gone.
+ * An entry that lands on a collection that stands makes none.
+ */
+export function requestCollectionsPlanMakes(plan: ImportPlan, standing: readonly { uid: string }[]): string[] {
+  const stands = new Set(standing.map((collection) => collection.uid));
+  return plan.collections
+    .filter((entry) => entry.action !== 'skip' && isInTree(entry.entity.path, 'requests'))
+    .map((entry) => entry.entity.uid)
+    .filter((uid) => !stands.has(uid));
 }

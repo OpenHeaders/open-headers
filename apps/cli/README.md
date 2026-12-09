@@ -51,6 +51,9 @@ oh rules toggle <uid> off
 oh env switch staging
 oh request send login --env staging
 oh workflow run health-probe
+oh workflow pause health-probe
+oh workflow resume health-probe
+oh workflow stop health-probe
 oh workspace diff <other-workspace>
 ```
 

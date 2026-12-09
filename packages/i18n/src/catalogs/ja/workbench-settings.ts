@@ -214,10 +214,9 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': 'ワークベンチ · タブ',
   'workbench.settings.category.keyboard.sub.workbench-focus': 'ワークベンチ · フォーカス',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'ワークベンチ · エディター',
+  'workbench.settings.category.keyboard.sub.filter-box': 'フィルター入力',
   'workbench.settings.category.keyboard.sub.popup-general': 'ポップアップとサイドパネル',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'ポップアップとサイドパネル · ナビゲーション',
-  'workbench.settings.category.keyboard.sub.popup-rows': 'ポップアップとサイドパネル · 行の操作',
-  'workbench.settings.category.keyboard.sub.popup-tabs': 'ポップアップとサイドパネル · タブ',
   'workbench.settings.category.diffViewer.label': '差分ビューアー',
   'workbench.settings.category.diffViewer.description':
     'アプリが 2 つのバージョンを比較するあらゆる場所での差分の描画。レイアウト、空白、ガター。',

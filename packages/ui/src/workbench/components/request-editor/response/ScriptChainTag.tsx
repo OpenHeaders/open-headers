@@ -36,7 +36,8 @@ export function scriptChainHasBadge(scripts: Scripts | null | undefined): boolea
   return pre.length + post.length > 0;
 }
 
-function stepLabel(step: ExecutedScriptChainStep, t: Translate): string {
+/** A chain level as the strip names it — the request itself, or the collection or folder by its name. */
+export function scriptLevelLabel(step: Pick<ExecutedScriptChainStep, 'level' | 'name'>, t: Translate): string {
   return step.level === 'request'
     ? t('workbench.editors.request.response.meta.scriptsLevelRequest')
     : inheritSourceLabel(t, { kind: step.level, name: step.name });
@@ -66,7 +67,7 @@ const ChainPhase: React.FC<{ heading: string; steps: readonly ExecutedScriptChai
             ) : (
               <CloseOutlined style={{ color: token.colorError, fontSize: 11 }} />
             )}
-            <span style={{ flex: 1, minWidth: 0 }}>{stepLabel(step, t)}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>{scriptLevelLabel(step, t)}</span>
             <span style={{ color: token.colorTextSecondary, fontVariantNumeric: 'tabular-nums' }}>
               {t('workbench.editors.request.response.meta.scriptsDuration', { ms: Math.round(step.durationMs) })}
             </span>

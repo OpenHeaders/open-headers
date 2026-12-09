@@ -91,6 +91,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Variablen bearbeiten',
   'workbench.sidebar.menu.createWorkflow': 'Workflow erstellen…',
   'workbench.sidebar.menu.export': 'Exportieren…',
+  'workbench.sidebar.menu.stopTrusting': 'Auf diesem Gerät nicht mehr vertrauen',
   'workbench.sidebar.menu.delete': 'Löschen',
   'workbench.sidebar.menu.duplicate': 'Duplizieren',
   'workbench.sidebar.menu.copyAs': 'Kopieren als',
@@ -114,10 +115,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'Update nötig',
   'workbench.sidebar.badge.duplicateKey': 'doppelter Schlüssel',
   'workbench.sidebar.badge.scratch': 'Skizze',
-  'workbench.sidebar.badge.scripts': 'Scripts',
+  'workbench.sidebar.badge.notTrusted': 'nicht vertraut',
   'workbench.sidebar.badge.specDrift': 'geändert',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Diese importierte Anfrage führt beim Ausführen JavaScript aus. Öffne sie, um die Scripts zu prüfen.',
   'workbench.sidebar.badge.dirtyAria': 'ungespeicherte Änderungen',
   'workbench.sidebar.rule.enable': 'Regel aktivieren',
   'workbench.sidebar.rule.disable': 'Regel deaktivieren',
@@ -170,6 +169,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Arbeitsbereich-Variablen',
   'workbench.sidebar.singleton.liveVariables': 'Live-Variablen',
   'workbench.sidebar.singleton.packageLibrary': 'Paketbibliothek',
+  'workbench.sidebar.singleton.rulesFile': 'Regeldatei',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': 'Neuer Ordner',
@@ -188,6 +188,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Spezifikation konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameSpecFailed': 'Spezifikation konnte nicht umbenannt werden',
   'workbench.sidebar.toast.deleteSpecFailed': 'Spezifikation konnte nicht gelöscht werden',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Regeldatei konnte nicht gelöscht werden',
   'workbench.sidebar.toast.createMockFailed': 'Mock konnte nicht erstellt werden',
   'workbench.sidebar.toast.renameMockFailed': 'Mock konnte nicht umbenannt werden',
   'workbench.sidebar.toast.duplicateMockFailed': 'Mock konnte nicht dupliziert werden',

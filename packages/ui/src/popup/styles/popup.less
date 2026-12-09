@@ -31,6 +31,16 @@
   src: url('../../assets/fonts/PressStart2P-Regular.woff2') format('woff2');
 }
 
+/* The popup's window. The browser's popup follows the document's size,
+ * so the document is as tall as the home (header 50, 4, the home 264,
+ * 12, footer 48) and as tall as a dialog while one is open
+ * (`PopupRoom` sets `data-popup-room`) — the tour of a first open
+ * among them, which the host's pre-mount script marks before the first
+ * frame (`data-oh-first-open`), so that window opens at its height. A
+ * kept spec holds the first number to the home. */
+@popup-home-height: 378px;
+@popup-dialog-height: 600px;
+
 /* Global styles */
 html {
   background-color: transparent;
@@ -39,10 +49,17 @@ html {
    * dispatches `resize` whenever the document's scrollable overflow
    * moves — a portaled tooltip or dropdown mounting past the edge was
    * enough. Every mounted trigger realigns on `resize`, so a stable
-   * document size is what keeps hover cheap on this surface. */
+   * document size is what keeps hover cheap on this surface: the one
+   * change of size is a dialog's opening and its leaving. */
+  --oh-popup-room: @popup-home-height;
   width: 800px;
-  height: 600px;
+  height: var(--oh-popup-room);
   overflow: hidden;
+}
+
+html[data-popup-room='dialog'],
+html[data-oh-first-open] {
+  --oh-popup-room: @popup-dialog-height;
 }
 
 /* Rule-type code badge tokens — neutral gradient shared by `ruleTypeBadge()`.
@@ -68,7 +85,7 @@ body {
   margin: 0;
   padding: 0;
   width: 800px;
-  height: 600px;
+  height: var(--oh-popup-room);
   overflow: hidden !important;
   box-sizing: border-box;
   background-color: transparent;
@@ -108,43 +125,14 @@ body {
   overflow: hidden !important;
 }
 
-/* ── Responsive collapse system ────────────────────────────────────
+/* ── Responsive collapse ───────────────────────────────────────────
  *
- * Container-query driven. Every responsive rule queries
- * `.app-container`'s inline-size — popup gets 800px (full layout),
- * sidepanel adapts as the user drags it.
- *
- * Tiers (named after their max-width, max → min):
- *   xl:  ≥ 720px  — popup, very wide sidepanel — show everything
- *   lg:  560–720  — wide sidepanel — drop pure decoration (version)
- *   md:  400–560  — typical sidepanel — drop secondary labels &
- *                   nice-to-have toolbar buttons
- *   sm:  300–400  — narrow sidepanel — only essentials: per-tab
- *                   header name + per-row action buttons
- *   xs:  < 300    — extreme narrow — same as sm (Chrome's hard floor
- *                   is ~250px, no further shrink possible)
- *
- * Semantic class hooks (consumers add these in JSX, CSS decides when
- * they vanish):
- *   .oh-decorative           hide at md   GitHub star, website button
- *   .oh-help-shortcut        hide at md   "?" keyboard shortcut chip
- *   .oh-version              hide at lg   "v5.0.0" footer text
- *   .oh-collapse-label       hide at md   button text labels (icon stays)
- *   .oh-monitoring-text      hide at md   "Live — monitoring requests"
- *   .oh-status-detail        hide at md   "X firing · Y silent" breakdown
- *   .oh-toolbar-secondary    hide at sm   sort/filter/test-all/exec-flow
- *   .oh-toolbar-status       hide at sm   the whole counts row
- *   .oh-tab-label            hide at sm   tab text labels (icon stays)
- *   .oh-language-label       hide at sm   footer language native name (icon stays)
- *   .oh-search               shrink/hide  260 → 140 → none
+ * Container-query driven: every rule queries the `oh-shell` container,
+ * which the side panel alone declares. The home lays itself out by its
+ * surface, not by a width.
  */
 
-/* lg tier currently has nothing to drop — `?` and the GitHub star
- * stay visible at every width above sm. The version drops at sm; see
- * the rule inside the 400px @container block below. */
-
 @container oh-shell (max-width: 560px) {
-  /* md: typical sidepanel */
   .header {
     padding: 8px 10px;
   }
@@ -152,122 +140,18 @@ body {
     gap: 4px !important;
   }
   .content {
-    padding: 8px 8px 24px 8px;
+    padding: 4px 8px 24px 8px;
   }
 
   /* Brand wordmark — keep the logo */
   .popup-header-title.ant-typography {
     display: none;
   }
-
-  /* Decorative footer buttons (currently only the website globe — the
-   * GitHub star opted out by request to stay visible at every width). */
-  .footer .oh-decorative {
-    display: none;
-  }
-
-  /* Button text labels collapse — icons remain */
-  .oh-collapse-label {
-    display: none;
-  }
-  /* Restore button padding when label vanishes so it doesn't look hollow */
-  .footer .ant-btn:has(> .oh-collapse-label),
-  .header-rules-tabs .ant-tabs-extra-content .ant-btn:has(> .oh-collapse-label) {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-  }
-
-  /* "Live — monitoring requests" text — keep the dot, drop the text */
-  .oh-monitoring-text {
-    display: none;
-  }
-  /* Status count breakdown — keep the lead "X of Y active" line */
-  .oh-status-detail {
-    display: none;
-  }
-
-  /* Search input shrinks */
-  .oh-search.ant-input-search {
-    width: 140px !important;
-    min-width: 0 !important;
-  }
 }
 
 @container oh-shell (max-width: 400px) {
-  /* sm: narrow sidepanel — only essentials per the user's spec
-   * "header name + action buttons". Secondary chrome disappears so
-   * the table itself dominates the viewport. */
-
-  /* Header: keep the workbench-execution toggle (it's a critical action —
-   * pausing/resuming rules globally) but shrink it: drop the "Rules"
-   * label and the divider so just the icon + switch remain. The switch
-   * keeps its Active/Paused children since they fit in ~70px. */
-  .header-rules-toggle {
-    padding: 0 4px !important;
-    gap: 4px !important;
-    border-left: none !important;
-  }
-  .header-rules-toggle .ant-typography {
-    display: none;
-  }
-
-  /* Tab bar: icons only on the tabs themselves, but keep the Workspace
-   * extra button visible — it's the primary escape to the full editor. */
-  .oh-tab-label {
-    display: none;
-  }
-  .header-rules-tabs .ant-tabs-tab .ant-tabs-tab-icon {
-    margin-inline-end: 0 !important;
-  }
-  /* Tighten the Workspace button so it doesn't crowd the icon-only tabs */
-  .header-rules-tabs .ant-tabs-extra-content .ant-btn {
-    padding: 0 8px !important;
-    font-size: 12px !important;
-  }
-
-  /* Per-tab toolbar: keep title (header name), drop everything else */
-  .oh-toolbar-secondary {
-    display: none !important;
-  }
-  .oh-toolbar-status {
-    display: none;
-  }
-  .oh-search {
-    display: none !important;
-  }
-
-  /* "Add Rule" stays but shrinks */
-  .add-rule-button {
-    padding: 0 10px !important;
-  }
-
-  /* Drop the version text — at sm every footer pixel matters and the
-   * version is the lowest-value glyph there (?, GitHub star stay). */
-  .footer .oh-version {
-    display: none;
-  }
-
   /* Language switcher collapses to its glyph icon */
   .oh-language-label {
-    display: none;
-  }
-
-  /* Table padding tighter */
-  .header-rules-section .header-rules-title {
-    padding: 8px 10px !important;
-  }
-  .header-rules-section .table-toolbar {
-    height: auto !important;
-  }
-
-}
-
-@container oh-shell (max-width: 320px) {
-  /* xs: extreme narrow — drop the workbench-toggle icon too, keep only
-   * the switch. Below ~320px every pixel matters; users can identify
-   * the standalone switch by its position next to the view-mode and
-   * settings icons. */
-  .header-rules-toggle .anticon-node-expand {
     display: none;
   }
 }
@@ -279,17 +163,9 @@ body {
  * query instead — for sidepanels the viewport === panel width, so
  * narrow sidepanels get a narrower menu. The popup at 800px keeps
  * the full 280px.
- *
- * Without this rule, the "Add Rule" menu (min-width: 280) overflows
- * the sidepanel on narrow widths and shows broken truncation behind
- * the menu instead of cleanly overlapping the visible content.
  */
 @media (max-width: 480px) {
-  /* Cap menu width to viewport (with 12px gutter each side) and shrink
-   * padding for both leaf items AND cascading submenu titles. The
-   * submenu-title selector matters: cascading items (`menu.items[].children`)
-   * render as .ant-dropdown-menu-submenu-title, NOT .ant-dropdown-menu-item,
-   * so a single-selector rule misses every item in the Add Rule menu. */
+  /* Cap menu width to viewport (with 12px gutter each side). */
   .ant-dropdown-menu.ant-dropdown-menu-root {
     min-width: 180px !important;
     max-width: calc(100vw - 24px) !important;
@@ -299,36 +175,6 @@ body {
     padding: 6px 10px !important;
     font-size: 12px !important;
   }
-  /* Sort-menu items have an inline minWidth: 220 on their label div for
-   * spacing on wide layouts. Strip it so the menu can shrink to the cap. */
-  .ant-dropdown-menu.ant-dropdown-menu-root .ant-dropdown-menu-item > div[style*='min-width'],
-  .ant-dropdown-menu.ant-dropdown-menu-root .ant-dropdown-menu-submenu-title > div[style*='min-width'] {
-    min-width: 0 !important;
-  }
-
-  /* Inline-mode menu (used by Add Rule at narrow widths) — submenus
-   * expand DOWN inside the panel instead of opening sideways. The
-   * popup container needs an explicit width or the inline menu has
-   * nothing to fill. Cap so the dropdown stays inside the panel. */
-  .ant-dropdown-menu.ant-menu-inline {
-    width: calc(100vw - 24px) !important;
-    max-width: 280px !important;
-    min-width: 200px !important;
-    border-inline-end: none !important;
-  }
-  .ant-dropdown-menu.ant-menu-inline .ant-menu-submenu .ant-menu-sub.ant-menu-inline {
-    background: transparent !important;
-  }
-  .ant-dropdown-menu.ant-menu-inline .ant-menu-item,
-  .ant-dropdown-menu.ant-menu-inline .ant-menu-submenu-title {
-    height: 32px !important;
-    line-height: 32px !important;
-    padding-inline: 12px !important;
-    font-size: 12px !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-  }
-
   /* Debug Network modal: the per-step illustrative glyphs (DevTools menu
    * mock, DevTools tab strip mock) are fixed-width SVGs with
    * flex-shrink: 0 that crush the adjacent instructions to one letter
@@ -401,224 +247,353 @@ body {
 
 .content {
   flex: 1 1 auto;
-  padding: 16px 16px 30px 16px;
+  padding: 4px 16px 12px 16px;
   overflow: hidden;
   min-height: 0;
   position: relative;
 }
 
-
-/* Ensure tab content panes fill available height. Ant Design 6 DOM:
-   `.ant-tabs-body-holder` → `.ant-tabs-body` → one `.ant-tabs-content`
-   per tab (`-active` / `-hidden`) — see the workbench's
-   `.rules-response-tabs` block in `editor.less` for the rationale. */
-.header-rules-tabs {
-  .ant-tabs-body-holder {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  .ant-tabs-body {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-  /* Stays a block (unlike the workbench variant) — the popup panes'
-     children lay out against a plain full-height block, as they did
-     against the v5 tabpane. */
-  .ant-tabs-content-active {
-    flex: 1;
-    min-height: 0;
-  }
-  .ant-tabs-content:focus,
-  .ant-tabs-content:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-}
-
-/* Header Rules Section */
-.header-rules-section {
-  border-radius: 6px;
-  overflow: hidden;
+/* ── The home ──────────────────────────────────────────────────────
+ *
+ * The main actions, then the two pillars: side by side in the popup,
+ * stacked in the side panel (`data-layout`).
+ */
+.oh-home {
   display: flex;
   flex-direction: column;
-  height: 100%;
-
-  &:focus,
-  &:focus-visible {
-    outline: none;
-    box-shadow: none;
-  }
-
-  .table-toolbar {
-    height: 70px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-
-  .header-rules-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 16px;
-    gap: 8px;
-
-    /* Title block (left side) — must shrink gracefully and never wrap
-     * the title char-by-char when the right side claims most of the
-     * width. min-width:0 lets flex actually shrink it; the title text
-     * itself ellipsizes if there isn't room for the full word.
-     */
-    > div:first-child {
-      min-width: 0;
-
-      > .ant-typography:first-child {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        display: block;
-      }
-    }
-  }
-
-  /* Add Rule button styling */
-  .add-rule-button {
-    height: 36px;
-    padding: 0 20px;
-    font-weight: 500;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    
-    &:hover {
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-    }
-    
-    .anticon-plus {
-      font-size: 14px;
-    }
-    
-    .anticon-down {
-      margin-left: 4px;
-      opacity: 0.6;
-    }
-  }
-
-  .header-rules-table {
-    .ant-table {
-      border-radius: 0;
-    }
-
-    /* Remove browser focus outline — keyboard nav uses row highlights instead */
-    .ant-table-body:focus-visible,
-    .ant-table-content:focus-visible {
-      outline: none;
-    }
-
-    .ant-table-cell-fix-left,
-    .ant-table-cell-fix-right,
-    .ant-table-cell-fix-left-last,
-    .ant-table-cell-fix-right-first {
-      transition: none !important;
-      * {
-        transition: none !important;
-      }
-    }
-
-    .ant-table-ping-right .ant-table-cell-fix-right-first::after,
-    .ant-table-ping-left .ant-table-cell-fix-left-last::after {
-      transition: none !important;
-    }
-
-    .ant-table-thead > tr > th {
-      font-weight: 500;
-    }
-
-    .ant-table-tbody > tr > td {
-      overflow: hidden;
-      padding: 8px;
-      vertical-align: middle;
-    }
-
-    .ant-table-tbody > tr.row-not-injecting > td:first-child {
-      box-shadow: inset 3px 0 0 0 #faad14;
-    }
-
-    .ant-table-tbody > tr.row-draft > td:first-child {
-      box-shadow: inset 3px 0 0 0 #8c8c8c;
-    }
-
-    .ant-table-tbody > tr.row-group-paused > td:first-child {
-      box-shadow: inset 3px 0 0 0 #faad14;
-    }
-
-    // Dim non-active rows without using opacity on tr (which breaks fixed column z-index)
-    .ant-table-tbody > tr.row-group-paused > td,
-    .ant-table-tbody > tr.row-draft > td,
-    .ant-table-tbody > tr.row-disabled > td {
-      color: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.25));
-
-      .ant-typography {
-        color: inherit !important;
-      }
-      .ant-tag, .ant-switch, .ant-btn {
-        opacity: 0.45;
-      }
-    }
-    // Fixed columns in dimmed rows need background to cover Source column behind them
-    .ant-table-tbody > tr.row-group-paused > td.ant-table-cell-fix-end,
-    .ant-table-tbody > tr.row-group-paused > td.ant-table-cell-fix-start,
-    .ant-table-tbody > tr.row-draft > td.ant-table-cell-fix-end,
-    .ant-table-tbody > tr.row-draft > td.ant-table-cell-fix-start,
-    .ant-table-tbody > tr.row-disabled > td.ant-table-cell-fix-end,
-    .ant-table-tbody > tr.row-disabled > td.ant-table-cell-fix-start {
-      background: var(--ant-color-bg-container, #fff);
-    }
-
-    /* Ensure the column headers don't wrap unnecessarily */
-    .ant-table-thead > tr > th {
-      white-space: nowrap;
-      font-size: 13px;
-    }
-
-    /* Fix for tag display in the Tags column */
-    .ant-tag {
-      display: inline-block;
-      margin-bottom: 2px !important;
-      white-space: nowrap;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-
-      &:last-child {
-        margin-bottom: 0 !important;
-      }
-    }
-
-    /* Prevent cell content from overflowing, but exclude fixed columns (they use position: sticky) */
-    .ant-table-cell:not(.ant-table-cell-fix-left):not(.ant-table-cell-fix-right) {
-      overflow: hidden;
-    }
-  }
-}
-
-/* Show copy icon on value cell hover (shared across all tables) */
-.value-cell .value-copy-icon {
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.value-cell:hover .value-copy-icon {
-  opacity: 1 !important;
-}
-
-.entries-list {
-  margin-top: 6px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  gap: 10px;
   min-height: 0;
+}
+
+/* An area's mark on its tile, on the home and in the tour's drawings. */
+.oh-home,
+.oh-tour {
+  --oh-home-tile-bg: var(--ant-color-primary-bg, #e6f4ff);
+  --oh-home-tile-fg: var(--ant-color-primary, #1677ff);
+}
+
+/* The dark theme draws an area's mark as the toolbar does: the text's
+ * own grey, on a neutral tile. */
+[data-theme='dark'] .oh-home,
+[data-theme='dark'] .oh-tour {
+  --oh-home-tile-bg: rgba(255, 255, 255, 0.08);
+  --oh-home-tile-fg: var(--ant-color-text, rgba(255, 255, 255, 0.85));
+}
+
+/* The home's main actions — the workspace and, where the host opens one,
+ * this tab in a window of its own: tiles of the cards' own surface, each a
+ * mark and a name over its line. */
+.oh-home-actions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+}
+
+.oh-home-action {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 10px;
+  background: var(--ant-color-bg-container, #fff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: ~'color-mix(in srgb, var(--ant-color-text, #000) 3%, var(--ant-color-bg-container, #fff))';
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary-border, #91caff);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* The first of them carries a faint wash of the app's own colour. */
+.oh-home-open-workspace {
+  border-color: ~'color-mix(in srgb, var(--ant-color-primary-border, #91caff) 55%, var(--ant-color-border-secondary, #f0f0f0))';
+  background: ~'color-mix(in srgb, var(--ant-color-primary-bg, #e6f4ff) 50%, var(--ant-color-bg-container, #fff))';
+
+  &:hover:not(:disabled) {
+    background: ~'color-mix(in srgb, var(--ant-color-primary-bg, #e6f4ff) 80%, var(--ant-color-bg-container, #fff))';
+  }
+}
+
+.oh-home-action-mark {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+}
+
+.oh-home-action-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.oh-home-action-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-home-action-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-home-action-key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 4px;
+  background: var(--ant-color-bg-container, #fff);
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.oh-home-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.oh-home-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 10px;
+  background: var(--ant-color-bg-container, #fff);
+}
+
+/* One button lies under the whole face of a card or a row; what is
+ * drawn on it lets a press through, but for its own controls. */
+.oh-home-card-face,
+.oh-home-companion {
+  position: relative;
+
+  > :not(.oh-home-press) {
+    position: relative;
+    pointer-events: none;
+  }
+  .ant-btn,
+  .ant-switch,
+  .oh-home-switch {
+    pointer-events: auto;
+  }
+}
+
+.oh-home-press {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ant-color-primary-border, #91caff);
+    outline-offset: -2px;
+  }
+}
+
+.oh-home-card-face {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+
+.oh-home-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-home-spacer {
+  flex: 1;
+}
+
+.oh-home-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--oh-home-tile-bg);
+  color: var(--oh-home-tile-fg);
+  font-size: 20px;
+}
+
+.oh-home-tile-big {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 24px;
+}
+
+.oh-home-tile-small {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.oh-home-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.oh-home-card-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-home-companion-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-home-fact {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.oh-home-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-home-open-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+  font-size: 12px;
+}
+
+/* The home's small buttons read at the size of its "Open" mark. */
+.oh-home .ant-btn-sm {
+  font-size: 12px;
+}
+
+.oh-home-chevron {
+  flex: none;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-home-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+}
+
+.oh-home-switch-compact {
+  min-width: 28px;
+}
+
+.oh-home-companion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+.oh-home[data-layout='row'] {
+  .oh-home-cards {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .oh-home-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .oh-home-action {
+    flex: none;
+  }
+  .oh-home-card-face {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .oh-home-card-name {
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+/* What opens over the home without a dialog's room stays inside the
+ * popup's window: a popover's body scrolls under its title, and the
+ * workspace list's rows give way to the list's own last lines. */
+.oh-surface-popup {
+  --oh-workspace-list-room: calc(var(--oh-popup-room) - 212px);
+
+  .ant-popover-container {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--oh-popup-room) - 48px);
+  }
+  .ant-popover-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: none;
+  }
 }
 
 .footer {
@@ -654,37 +629,6 @@ body {
   border-radius: 50%;
   display: inline-block;
 }
-
-/* Tag hover effects */
-.domain-tag {
-  position: relative;
-  max-width: 100%;
-  display: inline-block;
-  margin-right: 4px;
-  margin-bottom: 2px !important;
-  cursor: pointer;
-  vertical-align: middle;
-
-  .pattern-text {
-    display: inline-block;
-    max-width: calc(100% - 24px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: bottom;
-  }
-
-  &:hover {
-    opacity: 0.8;
-  }
-
-  &:last-child {
-    margin-bottom: 0 !important;
-  }
-}
-
-
-/* No outer scrollbar — only the table scrolls internally */
 
 /* Form item spacing adjustments */
 .ant-form-item {
@@ -832,19 +776,6 @@ body {
   z-index: 1000;
 }
 
-/* Fix for domain tag styling with status colors */
-.domain-tag {
-  &.inactive-domain {
-    opacity: 0.5;
-  }
-  
-  &.error-domain {
-    .ant-tag {
-      border-color: #ff4d4f;
-    }
-  }
-}
-
 /* Header count styling */
 .header-count {
   font-size: 12px;
@@ -932,143 +863,6 @@ body {
   transition: all 0.2s ease;
 }
 
-/* Keyboard-focused row highlight */
-.keyboard-focused-row > td {
-  background: #e6f4ff !important;
-  outline: none;
-}
-
-/* Fixed/sticky columns need the same opaque background to cover scrolled content */
-.keyboard-focused-row > td.ant-table-cell-fix-left,
-.keyboard-focused-row > td.ant-table-cell-fix-right {
-  background: #e6f4ff !important;
-}
-
-[data-theme='dark'] .keyboard-focused-row > td {
-  background: #112a45 !important;
-}
-
-[data-theme='dark'] .keyboard-focused-row > td.ant-table-cell-fix-left,
-[data-theme='dark'] .keyboard-focused-row > td.ant-table-cell-fix-right {
-  background: #112a45 !important;
-}
-
-/* Pending delete row — inline confirmation overlay */
-.keyboard-pending-delete-row {
-  position: relative;
-}
-
-/* Hide all cell content and disable interactions */
-.keyboard-pending-delete-row > td {
-  background: #fff1f0 !important;
-}
-
-.keyboard-pending-delete-row > td > * {
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-.keyboard-pending-delete-row > td.ant-table-cell-fix-left,
-.keyboard-pending-delete-row > td.ant-table-cell-fix-right {
-  background: #fff1f0 !important;
-}
-
-[data-theme='dark'] .keyboard-pending-delete-row > td {
-  background: #2a1215 !important;
-}
-
-[data-theme='dark'] .keyboard-pending-delete-row > td.ant-table-cell-fix-left,
-[data-theme='dark'] .keyboard-pending-delete-row > td.ant-table-cell-fix-right {
-  background: #2a1215 !important;
-}
-
-/* Delete confirmation overlay (React-rendered) */
-.delete-confirm-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: #fff1f0;
-  pointer-events: none;
-  animation: delete-confirm-in 0.12s ease-out;
-}
-
-[data-theme='dark'] .delete-confirm-overlay {
-  background: #2a1215;
-}
-
-@keyframes delete-confirm-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.delete-confirm-overlay .delete-confirm-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: #ff4d4f;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-theme='dark'] .delete-confirm-overlay .delete-confirm-name {
-  color: #ff7875;
-}
-
-.delete-confirm-overlay .delete-confirm-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.delete-confirm-overlay .delete-confirm-action {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ant-color-text-secondary, #8c8c8c);
-}
-
-.delete-confirm-overlay .delete-confirm-action.delete-action {
-  color: #ff4d4f;
-}
-
-[data-theme='dark'] .delete-confirm-overlay .delete-confirm-action.delete-action {
-  color: #ff7875;
-}
-
-.delete-confirm-overlay .delete-confirm-divider {
-  width: 1px;
-  height: 14px;
-  background: var(--ant-color-border, #d9d9d9);
-  opacity: 0.5;
-}
-
-/* Nested (expanded sub-table) focused row */
-.keyboard-focused-nested-row > td,
-.keyboard-focused-nested-row > .ant-table-cell {
-  background: #e6f4ff !important;
-  transition: none !important;
-}
-
-[data-theme='dark'] .keyboard-focused-nested-row > td,
-[data-theme='dark'] .keyboard-focused-nested-row > .ant-table-cell {
-  background: #112a45 !important;
-  transition: none !important;
-}
-
-/* Prevent flicker on virtual table row recycling */
-.ant-table-virtual .ant-table-row {
-  transition: none !important;
-}
-.ant-table-virtual .ant-table-row > .ant-table-cell {
-  transition: none !important;
-}
-
 /* Keyboard shortcuts overlay */
 .keyboard-shortcuts-backdrop {
   position: fixed;
@@ -1101,7 +895,7 @@ body {
 }
 
 /* At sidepanel widths the side-by-side columns get squeezed so tight
- * that even short labels like "This Page tab" wrap mid-phrase. Stack
+ * that even short labels wrap mid-phrase. Stack
  * the columns vertically and drop the divider — the overlay gets
  * taller but every row stays readable. */
 @media (max-width: 600px) {
@@ -1263,7 +1057,571 @@ body {
   background: var(--ant-color-bg-text-hover, rgba(0, 0, 0, 0.06));
 }
 
-/* Add Rule dropdown menu styling */
+/* ── The tour's steps ──────────────────────────────────────────────
+ *
+ * Each step draws its feature as the app does: a rule switched on for a
+ * page, the DevTools panel's rows, a request with its answer, a
+ * workflow's chain, the workspace in its tab. They are pictures —
+ * nothing in them is pressed.
+ */
+@tour-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
+/* The Tour is placed by its own box, which is 520 wide at most unless
+ * told: a wider card inside it would stand off-centre. The box is as
+ * wide as its step's card (its `max-width` is the card's own). */
+.oh-tour.ant-tour {
+  width: calc(100vw - 16px);
+}
+
+.oh-tour-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-tour-logo {
+  width: 20px;
+  height: 20px;
+}
+
+.oh-tour-key {
+  height: 16px;
+  min-width: 16px;
+  padding: 0 3px;
+  font-size: 9px;
+  vertical-align: middle;
+}
+
+.oh-tour-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The foot: the step's count, and on the welcome the way to Migrate
+ * before it. Where a step's buttons leave the count no room, they take
+ * a line of their own under it. */
+.oh-tour .ant-tour-footer {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.oh-tour .ant-tour-footer .ant-tour-indicators {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+
+.oh-tour-foot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-inline-end: 12px;
+}
+
+.oh-tour-count {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour .ant-tour-footer .ant-tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  row-gap: 6px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.oh-tour-migrate.ant-btn {
+  padding: 0;
+  font-size: 12px;
+}
+
+.oh-tour-lead {
+  margin: 2px 0 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-lead-time {
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour-text {
+  margin: 2px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.oh-tour-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  border-radius: 10px;
+
+  .oh-tour-example {
+    margin: auto 0 0;
+  }
+}
+
+.oh-tour-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.oh-tour-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-says {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour-example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--ant-color-border, #d9d9d9);
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+  font-family: @tour-mono;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour-still {
+  flex: none;
+  pointer-events: none;
+}
+
+.oh-tour-address {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 12px;
+  background: var(--ant-color-bg-container, #fff);
+}
+
+.oh-tour-address-globe {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.25));
+  border-radius: 50%;
+}
+
+.oh-tour-address-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oh-tour-address-note {
+  flex: none;
+  margin-inline-start: auto;
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.oh-tour-rule-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 12px;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-said {
+  padding: 0 2px;
+  font-family: var(--oh-ui-font-family, sans-serif);
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-rides {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 12px;
+}
+
+.oh-tour-rides-name {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-rides-fact {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-live {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--ant-color-success, #52c41a);
+}
+
+.oh-tour-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oh-tour-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ant-color-bg-container, #fff);
+  font-size: 11px;
+}
+
+.oh-tour-ok {
+  flex: none;
+  color: var(--ant-color-success-text, #389e0d);
+}
+
+.oh-tour-method {
+  flex: none;
+  font-weight: 700;
+  color: var(--ant-color-primary, #1677ff);
+}
+
+.oh-tour-row-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-row-time {
+  flex: none;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-request {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 3px 0 8px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+}
+
+.oh-tour-request-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-send {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 4px;
+  background: var(--ant-color-primary, #1677ff);
+  color: #fff;
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.oh-tour-line {
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oh-tour-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.oh-tour-chain-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-tour-chain-arrow {
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px 0 5px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+  font-family: var(--oh-ui-font-family, sans-serif);
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-node-number {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+
+.oh-tour-try.ant-btn {
+  font-size: 12px;
+}
+
+.oh-tour-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.oh-tour-workspace {
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container, #fff);
+}
+
+.oh-tour-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--ant-color-fill-secondary, rgba(0, 0, 0, 0.06));
+}
+
+.oh-tour-tabs-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-self: center;
+  margin-inline-end: 4px;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ant-color-text-quaternary, rgba(0, 0, 0, 0.25));
+  }
+}
+
+.oh-tour-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px 6px 0 0;
+  background: var(--ant-color-bg-container, #fff);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+
+  img {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.oh-tour-tab-other {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-areas {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 8px;
+}
+
+.oh-tour-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 2px 8px 2px 32px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+
+  .oh-tour-method {
+    font-family: @tour-mono;
+    font-size: 10px;
+  }
+}
+
+.oh-tour-item-shown {
+  background: var(--ant-color-primary-bg, #e6f4ff);
+  color: var(--ant-color-text, rgba(0, 0, 0, 0.88));
+}
+
+.oh-tour-item-name {
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.oh-tour-also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 7px 10px 8px;
+  border-top: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+  background: var(--ant-color-fill-quaternary, rgba(0, 0, 0, 0.02));
+}
+
+.oh-tour-also-label {
+  flex-basis: 100%;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+}
+
+.oh-tour-also-area {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+
+  .anticon {
+    font-size: 14px;
+    color: var(--ant-color-text-tertiary, rgba(0, 0, 0, 0.45));
+  }
+}
+
+/* A surface narrower than the welcome's two tiles side by side — the
+ * side panel — stacks them without their drawings, and its foot's
+ * buttons drop their key hints to stay inside the card. */
+@media (max-width: 560px) {
+  .oh-tour-pair {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .oh-tour-tile .oh-tour-example {
+    display: none;
+  }
+  .oh-tour .ant-tour-footer .oh-tour-key {
+    display: none;
+  }
+  .oh-tour-tab-other {
+    display: none;
+  }
+}
+
+/* A side panel that is short as well gives up, in a pillar's step, the
+ * drawing of what rides with it — the step's sentence still names it —
+ * so the step's buttons stay inside the panel. */
+@media (max-width: 560px) and (max-height: 800px) {
+  .oh-tour-example[data-example='panel'],
+  .oh-tour-example[data-example='workflow'] {
+    display: none;
+  }
+}
+
+/* Dropdown menu styling */
 .ant-dropdown-menu {
   &.ant-dropdown-menu-root {
     min-width: 280px;
@@ -1294,8 +1652,7 @@ body {
 
 /* ── Add Rule palette ─────────────────────────────────────────────
  *
- * Command-palette style picker that replaces the cascading dropdown.
- * One column, searchable, fits any width. Modal is sized via JSX
+ * Command-palette style picker. One column, searchable, fits any width. Modal is sized via JSX
  * (width: 480) but the @media block at the top of this file caps
  * Antd modals to viewport-32px so it adapts on narrow sidepanels.
  */

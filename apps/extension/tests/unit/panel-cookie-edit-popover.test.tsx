@@ -6,8 +6,15 @@
  * fields keep their drafts), surfaces genuine both-sides divergence
  * through the shared conflict tier (chips), notes a cookie deleted
  * underneath (Save writes it back), and escalates to the full
- * editor-tab document via the footer's "Open in new tab" link —
- * disabled while dirty so drafts are never silently lost.
+ * editor-tab document via the footer's "Open in new tab" link. The
+ * link moves the form into a tab: on a host whose tabs take a hand-off
+ * it carries an edit's unsaved fields and a new cookie's whole form; on
+ * a host without one it waits for a clean form, so drafts are never
+ * silently lost.
+ *
+ * A form that holds changes is kept when its popover closes: it is as
+ * it was left when opened again, ends with its Save or the footer's
+ * Discard, and claims the save chord only while it is shown.
  */
 
 import {
@@ -132,7 +139,7 @@ describe('Open in new tab link', () => {
     await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
   });
 
-  it('disables while the form is dirty — drafts are never silently lost', async () => {
+  it('waits for a clean form on a host that takes no hand-off — drafts are never silently lost', async () => {
     renderEditPopover(bindingFor(vi.fn()));
 
     const link = await screen.findByRole('button', { name: 'Open in new tab →' });
@@ -143,6 +150,63 @@ describe('Open in new tab link', () => {
 
     fireEvent.change(valueInput(), { target: { value: 'abc' } });
     expect(link.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('carries an edit’s unsaved fields on a host that takes the hand-off, and the popover’s form ends there', async () => {
+    const onOpen = vi.fn();
+    const onOpenWithEdits = vi.fn();
+    renderEditPopover({ ...bindingFor(onOpen), onOpenWithEdits });
+
+    const link = await screen.findByRole('button', { name: 'Open in new tab →' });
+    fireEvent.change(valueInput(), { target: { value: 'draft' } });
+    expect(link.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(link);
+
+    expect(onOpenWithEdits).toHaveBeenCalledTimes(1);
+    expect(onOpenWithEdits.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'draft' });
+    expect(onOpen).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    // The tab holds the edits now: the popover opens on the jar's value again.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+  });
+
+  it('opens a clean form from the jar even where edits could be carried', async () => {
+    const onOpen = vi.fn();
+    const onOpenWithEdits = vi.fn();
+    renderEditPopover({ ...bindingFor(onOpen), onOpenWithEdits });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open in new tab →' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpenWithEdits).not.toHaveBeenCalled();
+  });
+
+  it('moves a new cookie’s form into a draft tab, and the next new cookie starts empty', async () => {
+    const onOpenDraft = vi.fn();
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          onOpenDraft={onOpenDraft}
+          onSubmit={vi.fn().mockResolvedValue(true)}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const link = await screen.findByRole('button', { name: 'Open in new tab →' });
+    const name = screen.getByLabelText('cookie name') as HTMLInputElement;
+    fireEvent.change(name, { target: { value: 'fresh' } });
+    fireEvent.change(valueInput(), { target: { value: 'typed' } });
+    fireEvent.click(link);
+
+    expect(onOpenDraft).toHaveBeenCalledTimes(1);
+    expect(onOpenDraft.mock.calls[0][0]).toMatchObject({ name: 'fresh', value: 'typed', domain: 'openheaders.io' });
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe(''));
   });
 
   it('absent without an onOpen escalation, and absent in add mode', async () => {
@@ -165,7 +229,7 @@ describe('Open in new tab link', () => {
 });
 
 describe('paste row (add mode)', () => {
-  const PASTE_LABEL = 'Paste a cookie header';
+  const PASTE_LABEL = 'Paste a cookie header or code';
 
   function renderAddPopover(onSubmit = vi.fn().mockResolvedValue(true)) {
     render(
@@ -220,7 +284,7 @@ describe('paste row (add mode)', () => {
     expect(flag(/HttpOnly/)).toBe('true');
     expect(flag(/Secure/)).toBe('false');
     expect(flag(/Host-only/)).toBe('false');
-    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
     expect((screen.getByLabelText(PASTE_LABEL) as HTMLInputElement).value).toBe('');
 
     fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
@@ -262,7 +326,7 @@ describe('paste row (add mode)', () => {
     expect(nameInput().value).toBe('draft');
     expect(valueInput().value).toBe('');
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/');
-    expect(screen.queryByText('Filled from a Set-Cookie header')).toBeNull();
+    expect(screen.queryByText('Filled the whole cookie')).toBeNull();
   });
 
   it('Undo all keeps a field edited since the paste', async () => {
@@ -317,7 +381,7 @@ describe('paste row (add mode)', () => {
     expect(nameInput().value).toBe('draft');
     expect(valueInput().value).toBe('abc123');
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
-    expect(screen.getByText('Filled from a Set-Cookie header')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
     expect(screen.getAllByTitle(CHIP_TITLE)).toHaveLength(2);
   });
 
@@ -379,7 +443,101 @@ describe('paste row (add mode)', () => {
 
     paste('session=abc123; Max-Age=0; Priority=High');
 
-    expect(screen.getByText('Filled from a Set-Cookie header · ignored: Priority=High · already expired')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie · ignored: Priority=High · already expired')).toBeTruthy();
+  });
+
+  it('fills every field from pasted console code, as the browser would take it', async () => {
+    const onSubmit = renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('document.cookie = "session=abc123; path=/account; SameSite=Strict; theme=dark";');
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+    expect(flag(/Secure/)).toBe('false');
+    expect(flag(/Host-only/)).toBe('true');
+    expect(screen.getByText('Filled the whole cookie · ignored: theme=dark')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'session',
+      value: 'abc123',
+      domain: 'openheaders.io',
+      path: '/account',
+      hostOnly: true,
+      sameSite: 'strict',
+    });
+  });
+
+  it('fills from the string a console printed, its quotes off', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste("document.cookie\n'session=abc123'");
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('fills what it read of a paste and says how much it did not', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('document.cookie = "sid=" + token;\ncookieStore.set("session", "abc123");');
+
+    expect(nameInput().value).toBe('session');
+    expect(flag(/Secure/)).toBe('true');
+    expect(screen.getByText('Filled the whole cookie · not read: 1')).toBeTruthy();
+
+    paste('token=def456');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('leaves the fields alone on code it cannot read, and never fills them with the code', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    for (const code of [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: pasted code that interpolates, read as text
+      'document.cookie = `sid=${token}; path=/`',
+      "curl 'https://openheaders.io/?a=1&b=2' -H 'accept: */*' -b cookies.txt",
+      'xhr.setRequestHeader("Cookie", token)',
+      'if (document.cookie == "a=1") {}',
+    ]) {
+      paste(code);
+      expect(nameInput().value).toBe('');
+      expect(valueInput().value).toBe('');
+      expect(screen.getByText('No cookie could be read from this text.')).toBeTruthy();
+    }
+  });
+
+  it('fills Name and Value from the one cookie a copied request sends', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste("curl 'https://openheaders.io/?a=1' \\\n  -H 'accept: */*' \\\n  -b 'session=abc123' \\\n  --compressed");
+
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+    expect(flag(/Secure/)).toBe('true');
+    expect(screen.getByText('Filled Name and Value')).toBeTruthy();
+  });
+
+  it('fills from the Set-Cookie of a whole pasted response, and none of its other headers', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'HTTP/1.1 200 OK\nCache-Control: max-age=0\nSet-Cookie: session=abc123; Path=/account; HttpOnly\nVary: Cookie',
+    );
+
+    expect(nameInput().value).toBe('session');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+    expect(flag(/HttpOnly/)).toBe('true');
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
   });
 
   it('leaves the fields alone on a Cookie header of several cookies and says how many', async () => {
@@ -410,6 +568,70 @@ describe('paste row (add mode)', () => {
     fireEvent.keyDown(screen.getByLabelText(PASTE_LABEL), { key: 'Enter', code: 'Enter', keyCode: 13 });
     expect(nameInput().value).toBe('session');
     expect(valueInput().value).toBe('abc123');
+  });
+
+  describe('a refused paste of several lines', () => {
+    const TWO = 'Set-Cookie: a=1; Path=/\r\nSet-Cookie: b=2; Path=/account';
+    const SHOWN = 'Set-Cookie: a=1; Path=/↵Set-Cookie: b=2; Path=/account';
+
+    function pasteField(): HTMLInputElement {
+      return screen.getByLabelText(PASTE_LABEL) as HTMLInputElement;
+    }
+
+    function pressEnter(): void {
+      fireEvent.keyDown(pasteField(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+      fireEvent.keyUp(pasteField(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    }
+
+    it('stays in the one line with a mark where each line broke', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+
+      paste(TWO);
+
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+      expect(pasteField().value).toBe(SHOWN);
+    });
+
+    it('is still its lines after an edit — Enter reads the same two cookies, not the lines run together', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste(TWO);
+
+      fireEvent.change(pasteField(), { target: { value: SHOWN.replace('a=1', 'a=9') } });
+      expect(pasteField().value).toBe(SHOWN.replace('a=1', 'a=9'));
+      pressEnter();
+
+      expect(nameInput().value).toBe('');
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+    });
+
+    it('reads the one line left once the other is cut away, as the cookie that line states', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste(TWO);
+
+      fireEvent.change(pasteField(), { target: { value: SHOWN.slice(SHOWN.indexOf('↵') + 1) } });
+      pressEnter();
+
+      expect(nameInput().value).toBe('b');
+      expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+      expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
+      expect(pasteField().value).toBe('');
+    });
+
+    it('joins two lines only when their mark is taken out by hand', async () => {
+      renderAddPopover();
+      await screen.findByText('Add cookie');
+      paste('user=john.doe\ntz=Europe%2FMadrid');
+      expect(pasteField().value).toBe('user=john.doe↵tz=Europe%2FMadrid');
+
+      fireEvent.change(pasteField(), { target: { value: 'user=john.doe; tz=Europe%2FMadrid' } });
+      pressEnter();
+
+      expect(screen.getByText('Several cookies in this text (2) — paste one at a time.')).toBeTruthy();
+      expect(pasteField().value).toBe('user=john.doe; tz=Europe%2FMadrid');
+    });
   });
 
   it('says it is optional and what it does before anything is pasted', async () => {
@@ -457,7 +679,7 @@ describe('paste row (add mode)', () => {
 });
 
 describe('paste checklist (add mode, several cookies)', () => {
-  const PASTE_LABEL = 'Paste a cookie header';
+  const PASTE_LABEL = 'Paste a cookie header or code';
   type BatchSubmit = CookiePasteBatchHost['onSubmit'];
 
   const saveAll: BatchSubmit = async (edits) => edits.map((edit) => ({ cookie: makeJarCookie({ name: edit.name }) }));
@@ -497,6 +719,111 @@ describe('paste checklist (add mode, several cookies)', () => {
     expect(screen.queryByLabelText('cookie name')).toBeNull();
     expect(screen.queryByLabelText('value or {{variable}}')).toBeNull();
     expect(screen.getByRole('button', { name: /Save \(3\)$/ })).toBeTruthy();
+  });
+
+  it('offers no tab for a checklist — several cookies are not one document', async () => {
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn(saveAll) }}
+          onOpenDraft={vi.fn()}
+          onSubmit={vi.fn().mockResolvedValue(true)}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByRole('button', { name: 'Open in new tab →' })).toBeTruthy();
+
+    paste('sid=rotated; user=john.doe; tz=Europe%2FMadrid');
+    expect(await screen.findByText('Cookies read: 3')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open in new tab →' })).toBeNull();
+  });
+
+  it('lists the cookies of pasted code and says how many statements it did not read', async () => {
+    const submit = renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'document.cookie = "user=john.doe; path=/account";\ndocument.cookie = token;\ncookieStore.set("tz", "Europe%2FMadrid");',
+    );
+
+    expect(await screen.findByText('Cookies read: 2 · not read: 1')).toBeTruthy();
+    expect(await screen.findAllByText('New')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save \(2\)$/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const [user, tz] = submit.mock.calls[0][0];
+    expect(user).toMatchObject({ name: 'user', value: 'john.doe', path: '/account', secure: false, hostOnly: true });
+    expect(tz).toMatchObject({ name: 'tz', value: 'Europe%2FMadrid', path: '/', secure: true, sameSite: 'strict' });
+  });
+
+  it('lists the cookies a console printed as a list', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste("(3) ['sid=rotated', 'user=john.doe', 'tz=Europe%2FMadrid']");
+
+    expect(await screen.findByText('Replaces')).toBeTruthy();
+    expect(screen.getByText('Cookies read: 3')).toBeTruthy();
+  });
+
+  it('lists the cookies a copied request sends, and none of its other headers', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      'fetch("https://openheaders.io/", {\n  "headers": {\n    "cache-control": "max-age=0",\n    "cookie": "sid=rotated; user=john.doe"\n  }\n});',
+    );
+
+    expect(await screen.findByText('Replaces')).toBeTruthy();
+    expect(screen.getByText('Cookies read: 2')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'user' })).toBeTruthy();
+  });
+
+  it('lists the cookies of a saved state and writes each as it states itself', async () => {
+    const submit = renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      JSON.stringify({
+        cookies: [
+          {
+            name: 'user',
+            value: 'john.doe',
+            domain: '.openheaders.io',
+            path: '/account',
+            httpOnly: true,
+            secure: true,
+          },
+          { name: 'tz', value: 'Europe%2FMadrid' },
+        ],
+        origins: [{ origin: 'https://openheaders.io', localStorage: [{ name: 'token', value: 'x' }] }],
+      }),
+    );
+
+    expect(await screen.findByText('Cookies read: 2')).toBeTruthy();
+    expect(await screen.findAllByText('New')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /Save \(2\)$/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const [user, tz] = submit.mock.calls[0][0];
+    expect(user).toMatchObject({ name: 'user', path: '/account', hostOnly: false, httpOnly: true, secure: true });
+    expect(tz).toMatchObject({ name: 'tz', value: 'Europe%2FMadrid', path: '/', hostOnly: true, secure: true });
+  });
+
+  it('lists the cookies of a cookie file', async () => {
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste(
+      '# Netscape HTTP Cookie File\n.openheaders.io\tTRUE\t/\tTRUE\t1924992000\tuser\tjohn.doe\n#HttpOnly_openheaders.io\tFALSE\t/\tFALSE\t0\ttz\tEurope%2FMadrid\nnot a cookie',
+    );
+
+    expect(await screen.findByText('Cookies read: 2 · not read: 1')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'tz' })).toBeTruthy();
   });
 
   it('saves the batch — a held cookie keeps its own attributes, a new one takes the shared fields', async () => {
@@ -699,5 +1026,92 @@ describe('live jar sync', () => {
     invalidateJarCache();
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(valueInput().value).toBe('abc');
+  });
+});
+
+describe('a form that holds changes', () => {
+  function renderAdd(onSubmit = vi.fn().mockResolvedValue(true)) {
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          onSubmit={onSubmit}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return onSubmit;
+  }
+
+  function nameInput(): HTMLInputElement {
+    return screen.getByLabelText('cookie name') as HTMLInputElement;
+  }
+
+  async function closed(): Promise<void> {
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+  }
+
+  it('offers Discard only while it holds changes, and Discard puts an edit’s fields back', async () => {
+    renderEditPopover(bindingFor());
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+
+    fireEvent.change(valueInput(), { target: { value: 'draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+  });
+
+  it('is as it was left when a new cookie’s popover is opened again, and empty after Discard', async () => {
+    renderAdd();
+    await screen.findByText('Add cookie');
+    fireEvent.change(nameInput(), { target: { value: 'session' } });
+    fireEvent.change(valueInput(), { target: { value: 'abc123' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await closed();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(nameInput().value).toBe('session');
+    expect(valueInput().value).toBe('abc123');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(nameInput().value).toBe(''));
+    expect(valueInput().value).toBe('');
+  });
+
+  it('ends with its Save — the next new cookie starts from an empty form', async () => {
+    const onSubmit = renderAdd();
+    await screen.findByText('Add cookie');
+    fireEvent.change(nameInput(), { target: { value: 'session' } });
+    fireEvent.change(valueInput(), { target: { value: 'abc123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await closed();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(nameInput().value).toBe(''));
+    expect(valueInput().value).toBe('');
+  });
+
+  it('claims the save chord only while it is shown', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    renderEditPopover(bindingFor(), onSubmit);
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'rotated' } });
+
+    // Closed with its changes kept: the chord is not this form's.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await closed();
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(valueInput().value).toBe('rotated');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'rotated' });
   });
 });

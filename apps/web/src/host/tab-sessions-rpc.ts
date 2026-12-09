@@ -19,15 +19,15 @@
  * the session hooks read, and the session's hooks run through the
  * tab's Safe script runtime — the sandbox iframe
  * `install-script-sandbox.ts` registers, resolved through the one
- * host-neutral capability gate every session host uses (a forwarded
- * session runs Safe or not at all). The riders answer from the host-neutral
+ * host-neutral capability gate every session host uses, asked as the
+ * tab's own page. The riders answer from the host-neutral
  * active-session registries; a Stop rides `abortRequestSend`, which
  * `tab-requests-rpc.ts` answers from the shared active-send registry.
  */
 
 import { cookieJarFor } from '@openheaders/oracle/live/request-exec/cookie-jar';
 import { createDelegatingRequestTransport } from '@openheaders/oracle/live/request-exec/delegating-transport';
-import { resolveSessionScriptHost } from '@openheaders/oracle/live/script-host/capability';
+import { scriptSeamsOf } from '@openheaders/oracle/live/script-host/capability';
 import {
   delegatedMqttTransportLease,
   delegatedWsTransportLease,
@@ -59,7 +59,7 @@ export function isTabSessionsChannel(type: unknown): type is TabSessionsChannel 
 export const webSessionRouteHost: SessionRouteHost = {
   wsTransportFor: (_placeBackendId, workspaceId) => delegatedWsTransportLease(webDelegatedSocketWire, workspaceId),
   mqttTransportFor: (_placeBackendId, workspaceId) => delegatedMqttTransportLease(webDelegatedSocketWire, workspaceId),
-  resolveScriptHost: resolveSessionScriptHost,
+  resolveScriptHost: scriptSeamsOf('own-window').resolveScriptHost,
   refreshTransportFor: (workspaceId) =>
     createDelegatingRequestTransport({ wire: webDelegatedWire, workspaceId, jars: cookieJarFor }),
   emitWsStreamEvent: (event) => broadcastLocal('wsStreamEvent', event),

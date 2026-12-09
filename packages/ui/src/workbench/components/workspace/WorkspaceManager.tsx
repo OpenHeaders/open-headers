@@ -7,46 +7,50 @@
  *   - List every workspace with name, color, created timestamp
  *   - Create / rename / delete / duplicate (via the bridge RPCs
  *     exposed on `UseWorkspacesApi`)
- *   - Drag-to-reorder via @dnd-kit — writes `sortIndex` back through
- *     `reorderWorkspaces`
+ *   - Drag-to-reorder via @dnd-kit — the one workspace dropped is
+ *     moved through `moveWorkspace`
  *   - Color picker per workspace (neutral + 8 presets)
  *
  * Business logic lives in the hook; this component renders + delegates.
  * Delete of the last remaining workspace is disabled at the UI level in
  * addition to being rejected by the orchestrator.
+ *
+ * Each row asks its OWN workspace what the person may do to it, never
+ * the workspace the tab is in: a control that writes a workspace is
+ * drawn only on a row whose press is held. What makes a new workspace —
+ * New workspace, Duplicate, Publish — is offered where some place takes
+ * one, and lists only those places.
+ *
+ * Taking a trust back writes the device's own record and nothing of the
+ * workspace: it is on every row whose workspace is trusted, whatever the
+ * person may do to the workspace itself.
  */
 
-import {
-  CloudUploadOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  HolderOutlined,
-  LogoutOutlined,
-  PlusOutlined,
-  TeamOutlined,
-} from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { getCapability } from '@openheaders/core/capabilities';
 import { isLastWorkspaceInOrg, type OrgDescriptor, orgCatalogue } from '@openheaders/core/identity';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { usePublishTargets } from '@openheaders/ui/shared/backend';
 import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
 import type { UseWorkspacesApi } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
-import { orgChoiceCatalogue } from '@openheaders/ui/shared/workspace-org/org-choice';
-import { useOrgPlace } from '@openheaders/ui/shared/workspace-org/use-org-place';
-import { OrgIcon } from '@openheaders/ui/shared/workspace-org/OrgIcon';
-import { App as AntApp, Button, Checkbox, Form, Input, Modal, Select, Space, Tooltip, Typography, theme } from 'antd';
+import { useHeldActsByWorkspace } from '@openheaders/ui/shared/permissions/useHeldActsByWorkspace';
+import { useNewWorkspacePlaces } from '@openheaders/ui/shared/workspace-org/use-new-workspace-places';
+import { workspaceRowOffers } from '@openheaders/ui/workbench/offers/workspace-offers';
+import { App as AntApp, Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useStopTrusting } from '../arrival-trust/useStopTrusting';
+import DuplicateWorkspaceModal from './DuplicateWorkspaceModal';
 import HomeOrgIdentityCard from './HomeOrgIdentityCard';
+import OrgGroupHeader from './OrgGroupHeader';
 import PublishWorkspaceModal from './PublishWorkspaceModal';
-import WorkspaceIdentityPicker, { type WorkspaceIdentity } from './WorkspaceIdentityPicker';
+import WorkspaceFormModal from './WorkspaceFormModal';
 import WorkspaceMembersModal from './WorkspaceMembersModal';
-import { DEFAULT_WORKSPACE_ICON } from './workspace-colors';
+import WorkspaceRow from './WorkspaceRow';
+import { dropOnTheList } from './workspace-drop';
 import { renderWorkspacePrefix } from './workspace-prefix';
 
 const { Title, Text } = Typography;
@@ -81,20 +85,28 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
 
   const snapshot = useIdentitySnapshot();
   const catalogue = useMemo(() => orgCatalogue(snapshot), [snapshot]);
-  // Org-choice surfaces (Duplicate-into; the new-workspace placement
-  // row lives on Backup and Sync › Sync) offer the clamped set — server
-  // Orgs only on the joined web host; the grouped LIST below keeps the
-  // full catalogue, since a workspace that exists still needs its Org
-  // section rendered.
-  const orgChoices = useMemo(() => orgChoiceCatalogue(catalogue), [catalogue]);
+  // Where a new workspace can be made (Duplicate-into's picker; the
+  // new-workspace placement row lives on Backup and Sync › Sync). The
+  // grouped LIST below keeps the full catalogue, since a workspace that
+  // exists still needs its Org section rendered.
+  const { places, defaultOrgId, isReady: placesReady } = useNewWorkspacePlaces();
+  // Where New workspace lands; `null` while the person's preference is
+  // not read yet and where no place takes one.
+  const newWorkspaceOrgId = placesReady ? defaultOrgId : null;
+
+  const workspaceIds = useMemo(() => api.workspaces.map((w) => w.id), [api.workspaces]);
+  const heldByWorkspace = useHeldActsByWorkspace(workspaceIds);
+  const stopTrusting = useStopTrusting();
 
   // Publish = Duplicate-into pointed at a joined Org. A workspace's own
   // Org is not a target (that's plain Duplicate); with no joined Orgs
-  // there is no publish surface at all.
+  // there is no publish surface at all. A joined Org that takes no new
+  // workspace from the person is no target either.
   const publishTargets = usePublishTargets();
   const publishTargetsFor = useCallback(
-    (workspace: ExtensionWorkspace) => publishTargets.filter((t) => t.orgId !== workspace.orgId),
-    [publishTargets],
+    (workspace: ExtensionWorkspace) =>
+      publishTargets.filter((t) => t.orgId !== workspace.orgId && places.some((place) => place.id === t.orgId)),
+    [publishTargets, places],
   );
 
   // Org is the top-level container — group the workspace list by Org so a
@@ -119,22 +131,22 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
     return ordered;
   }, [catalogue, api.workspaces]);
 
-  // The SortableContext id order must match render order.
-  const orderedIds = useMemo(
-    () => (groups ? groups.flatMap((g) => g.items.map((w) => w.id)) : api.workspaces.map((w) => w.id)),
+  // The ids as drawn, a group a place. The SortableContext id order
+  // must match render order.
+  const drawnIds = useMemo(
+    () => (groups ? groups.map((g) => g.items.map((w) => w.id)) : [api.workspaces.map((w) => w.id)]),
     [groups, api.workspaces],
   );
+  const orderedIds = useMemo(() => drawnIds.flat(), [drawnIds]);
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIndex = orderedIds.indexOf(String(active.id));
-      const newIndex = orderedIds.indexOf(String(over.id));
-      if (oldIndex < 0 || newIndex < 0) return;
-      void api.reorderWorkspaces(arrayMove(orderedIds, oldIndex, newIndex));
+      if (!over) return;
+      const drop = dropOnTheList(drawnIds, String(active.id), String(over.id));
+      if (drop) void api.moveWorkspace(drop);
     },
-    [api, orderedIds],
+    [api, drawnIds],
   );
 
   const handleDelete = useCallback(
@@ -186,29 +198,38 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
     [leaveWorkspace, modal, message, t],
   );
 
-  const renderRow = (w: ExtensionWorkspace): React.ReactNode => (
-    <SortableRow
-      key={w.id}
-      workspace={w}
-      isActive={w.id === activeWorkspaceId}
-      canDelete={!isLastWorkspaceInOrg(api.workspaces, w.id)}
-      onEdit={() => setEditTarget(w)}
-      onDelete={() => handleDelete(w)}
-      onDuplicate={() => handleDuplicate(w)}
-      onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
-      onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
-      onLeave={leaveWorkspace ? () => handleLeave(w) : null}
-      onSwitch={() => onSwitch(w.id)}
-      onIdentityChange={(identity) => {
-        // Coerce undefined icon → null so the backend's "clear" path
-        // runs instead of "leave unchanged".
-        void api.updateWorkspace(w.id, { color: identity.color, icon: identity.icon ?? null });
-      }}
-      tokenColorBorder={token.colorBorderSecondary}
-      tokenColorBg={token.colorBgContainer}
-      tokenColorPrimary={token.colorPrimary}
-    />
-  );
+  const renderRow = (w: ExtensionWorkspace): React.ReactNode => {
+    const offers = workspaceRowOffers(heldByWorkspace.of(w.id));
+    return (
+      <WorkspaceRow
+        key={w.id}
+        workspace={w}
+        isActive={w.id === activeWorkspaceId}
+        mayMove={offers.move}
+        canDelete={!isLastWorkspaceInOrg(api.workspaces, w.id)}
+        onEdit={offers.edit ? () => setEditTarget(w) : null}
+        onDelete={offers.remove ? () => handleDelete(w) : null}
+        onDuplicate={places.length > 0 ? () => handleDuplicate(w) : null}
+        onPublish={publishTargetsFor(w).length > 0 ? () => setPublishSource(w) : null}
+        onMembers={workspaceMembers ? () => setMembersTarget(w) : null}
+        onLeave={leaveWorkspace ? () => handleLeave(w) : null}
+        onStopTrusting={() => stopTrusting({ kind: 'workspace', workspaceId: w.id })}
+        onSwitch={() => onSwitch(w.id)}
+        onIdentityChange={
+          offers.colorAndIcon
+            ? (identity) => {
+                // Coerce undefined icon → null so the backend's "clear" path
+                // runs instead of "leave unchanged".
+                void api.updateWorkspace(w.id, { color: identity.color, icon: identity.icon ?? null });
+              }
+            : null
+        }
+        tokenColorBorder={token.colorBorderSecondary}
+        tokenColorBg={token.colorBgContainer}
+        tokenColorPrimary={token.colorPrimary}
+      />
+    );
+  };
 
   return (
     <div style={{ padding: 24, maxWidth: 920, margin: '0 auto', height: '100%', overflow: 'auto' }}>
@@ -216,9 +237,11 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         <Title level={4} style={{ margin: 0 }}>
           {t('workbench.workspace.title')}
         </Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-          {t('workbench.workspace.newWorkspace')}
-        </Button>
+        {newWorkspaceOrgId !== null && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+            {t('workbench.workspace.newWorkspace')}
+          </Button>
+        )}
       </div>
 
       <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
@@ -250,7 +273,8 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         okText={t('workbench.workspace.createOk')}
         onCancel={() => setCreateOpen(false)}
         onSubmit={async (values) => {
-          const ws = await api.createWorkspace(values);
+          if (newWorkspaceOrgId === null) return false;
+          const ws = await api.createWorkspace({ ...values, orgId: newWorkspaceOrgId });
           if (!ws) {
             message.error(t('workbench.workspace.createFailed'));
             return false;
@@ -268,7 +292,7 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
 
       <DuplicateWorkspaceModal
         source={duplicateTarget}
-        catalogue={orgChoices}
+        places={places}
         onCancel={() => setDuplicateTarget(null)}
         onSubmit={async (values) => {
           if (!duplicateTarget) return false;
@@ -348,444 +372,6 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
         }}
       />
     </div>
-  );
-};
-
-// ── Org section header ──────────────────────────────────────────────
-
-const OrgGroupHeader: React.FC<{ descriptor: OrgDescriptor | null }> = ({ descriptor }) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  const placeOf = useOrgPlace();
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 4px 2px' }}>
-      {descriptor && <OrgIcon descriptor={descriptor} size={14} style={{ color: token.colorTextTertiary }} />}
-      <Text
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: 0.3,
-          textTransform: 'uppercase',
-          color: token.colorTextTertiary,
-        }}
-      >
-        {descriptor ? placeOf(descriptor) : t('workbench.workspace.otherWorkspaces')}
-      </Text>
-    </div>
-  );
-};
-
-// ── Sortable row ─────────────────────────────────────────────────────
-
-interface SortableRowProps {
-  workspace: ExtensionWorkspace;
-  isActive: boolean;
-  canDelete: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
-  /** Null when no publishable target exists — the button doesn't render. */
-  onPublish: (() => void) | null;
-  /** Null when the host has no members plane — the button doesn't render. */
-  onMembers: (() => void) | null;
-  /** Null when the host has no leave verb — the button doesn't render. */
-  onLeave: (() => void) | null;
-  onSwitch: () => void;
-  onIdentityChange: (next: WorkspaceIdentity) => void;
-  tokenColorBorder: string;
-  tokenColorBg: string;
-  tokenColorPrimary: string;
-}
-
-const SortableRow: React.FC<SortableRowProps> = ({
-  workspace,
-  isActive,
-  canDelete,
-  onEdit,
-  onDelete,
-  onDuplicate,
-  onPublish,
-  onMembers,
-  onLeave,
-  onSwitch,
-  onIdentityChange,
-  tokenColorBorder,
-  tokenColorBg,
-  tokenColorPrimary,
-}) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: workspace.id });
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.6 : 1,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={{
-        ...style,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '10px 12px',
-        border: `1px solid ${isActive ? tokenColorPrimary : tokenColorBorder}`,
-        background: tokenColorBg,
-        borderRadius: 6,
-      }}
-    >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label={t('workbench.workspace.dragToReorder')}
-        style={{
-          cursor: 'grab',
-          color: token.colorTextTertiary,
-          display: 'inline-flex',
-          alignItems: 'center',
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-        }}
-      >
-        <HolderOutlined />
-      </button>
-
-      {/* Combined identity picker — clicking the icon opens the same
-          popover as the create/edit modal, letting the user change
-          icon + color inline. */}
-      <WorkspaceIdentityPicker
-        value={{ icon: workspace.icon, color: workspace.color ?? 'neutral' }}
-        onChange={onIdentityChange}
-        size={28}
-      />
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Text
-            strong
-            style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}
-            title={workspace.name}
-          >
-            {workspace.name}
-          </Text>
-          {isActive && (
-            <Text
-              type="secondary"
-              style={{
-                fontSize: 11,
-                padding: '1px 6px',
-                border: `1px solid ${tokenColorPrimary}`,
-                borderRadius: 4,
-                color: tokenColorPrimary,
-              }}
-            >
-              {t('workbench.workspace.activePill')}
-            </Text>
-          )}
-        </div>
-        {workspace.description ? (
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {workspace.description}
-          </Text>
-        ) : null}
-      </div>
-
-      <Space>
-        {!isActive && (
-          <Button size="small" onClick={onSwitch}>
-            {t('workbench.workspace.switch')}
-          </Button>
-        )}
-        <Tooltip title={t('workbench.workspace.renameAria')}>
-          <Button
-            size="small"
-            icon={<EditOutlined />}
-            onClick={onEdit}
-            aria-label={t('workbench.workspace.renameAria')}
-          />
-        </Tooltip>
-        <Tooltip title={t('workbench.workspace.duplicateAria')}>
-          <Button
-            size="small"
-            icon={<CopyOutlined />}
-            onClick={onDuplicate}
-            aria-label={t('workbench.workspace.duplicateAria')}
-          />
-        </Tooltip>
-        {onPublish && (
-          <Tooltip title={t('workbench.workspace.publishAria')}>
-            <Button
-              size="small"
-              icon={<CloudUploadOutlined />}
-              onClick={onPublish}
-              aria-label={t('workbench.workspace.publishAria')}
-            />
-          </Tooltip>
-        )}
-        {onMembers && (
-          <Tooltip title={t('workbench.workspace.members.openAria')}>
-            <Button
-              size="small"
-              icon={<TeamOutlined />}
-              onClick={onMembers}
-              data-testid={`workspace-members-open-${workspace.id}`}
-              aria-label={t('workbench.workspace.members.openAria')}
-            />
-          </Tooltip>
-        )}
-        {onLeave && (
-          <Tooltip title={t('workbench.workspace.leaveAria')}>
-            <Button
-              size="small"
-              icon={<LogoutOutlined />}
-              danger
-              onClick={onLeave}
-              aria-label={t('workbench.workspace.leaveAria')}
-            />
-          </Tooltip>
-        )}
-        {/* A disabled button fires no pointer events, so the tooltip hangs
-            off a wrapper to still explain the grey state. */}
-        <Tooltip title={t(canDelete ? 'workbench.workspace.deleteAria' : 'workbench.workspace.deleteLastInPlace')}>
-          <span style={{ display: 'inline-flex' }}>
-            <Button
-              size="small"
-              icon={<DeleteOutlined />}
-              danger
-              onClick={onDelete}
-              disabled={!canDelete}
-              aria-label={t('workbench.workspace.deleteAria')}
-            />
-          </span>
-        </Tooltip>
-      </Space>
-    </div>
-  );
-};
-
-// ── Create / edit modal ─────────────────────────────────────────────
-
-interface WorkspaceFormValues {
-  name: string;
-  description?: string;
-  color?: string;
-  icon?: string;
-}
-
-interface WorkspaceFormModalProps {
-  open: boolean;
-  title: string;
-  okText: string;
-  initial?: ExtensionWorkspace;
-  onCancel: () => void;
-  onSubmit: (values: WorkspaceFormValues) => Promise<boolean>;
-}
-
-const WorkspaceFormModal: React.FC<WorkspaceFormModalProps> = ({
-  open,
-  title,
-  okText,
-  initial,
-  onCancel,
-  onSubmit,
-}) => {
-  const t = useT();
-  const [form] = Form.useForm<WorkspaceFormValues>();
-
-  const handleOk = useCallback(async () => {
-    try {
-      const values = await form.validateFields();
-      const ok = await onSubmit(values);
-      if (ok) {
-        form.resetFields();
-        onCancel();
-      }
-    } catch {
-      // validation error — keep modal open
-    }
-  }, [form, onSubmit, onCancel]);
-
-  return (
-    <Modal
-      open={open}
-      title={title}
-      okText={okText}
-      onCancel={() => {
-        form.resetFields();
-        onCancel();
-      }}
-      onOk={handleOk}
-      destroyOnHidden
-    >
-      <Form
-        form={form}
-        layout="vertical"
-        preserve={false}
-        initialValues={
-          initial
-            ? {
-                name: initial.name,
-                description: initial.description,
-                color: initial.color ?? 'neutral',
-                // Preserve the absence of an icon (color-only mode)
-                // on edit — only new workspaces inherit the default
-                // icon.
-                icon: initial.icon,
-              }
-            : { color: 'neutral', icon: DEFAULT_WORKSPACE_ICON }
-        }
-      >
-        {/* Single prefix picker — user picks either a color (square)
-            or a color + icon (tinted icon). Never both. The form
-            keeps `icon` and `color` as separate fields so the backend
-            patch contract stays unchanged. */}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginBottom: 16 }}>
-          <Form.Item label={t('workbench.workspace.prefixLabel')} style={{ marginBottom: 0 }} shouldUpdate>
-            {({ getFieldValue, setFieldsValue }) => (
-              <WorkspaceIdentityPicker
-                value={{
-                  icon: getFieldValue('icon') as string | undefined,
-                  color: (getFieldValue('color') as string | undefined) ?? 'neutral',
-                }}
-                onChange={(next) => setFieldsValue(next)}
-              />
-            )}
-          </Form.Item>
-          <Form.Item
-            name="name"
-            label={t('workbench.workspace.nameLabel')}
-            rules={[
-              { required: true, message: t('workbench.workspace.nameRequired') },
-              { max: 60, message: t('workbench.workspace.nameTooLong') },
-            ]}
-            style={{ flex: 1, marginBottom: 0 }}
-          >
-            <Input autoFocus placeholder={t('workbench.workspace.namePlaceholder')} />
-          </Form.Item>
-        </div>
-
-        {/* Hidden fields — the picker writes both through setFieldsValue. */}
-        <Form.Item name="icon" hidden>
-          <Input />
-        </Form.Item>
-        <Form.Item name="color" hidden>
-          <Input />
-        </Form.Item>
-
-        <Form.Item name="description" label={t('workbench.workspace.descriptionLabel')}>
-          <Input.TextArea rows={2} maxLength={240} />
-        </Form.Item>
-      </Form>
-    </Modal>
-  );
-};
-
-// ── Duplicate-into modal ─────────────────────────────────────────────
-//
-// Always-open dialog from the row's Duplicate button. Three controls:
-// Name (pre-filled `Copy of {source}`), target Org (Select over the
-// snapshot's catalogue; default = source's Org), and Include-vault
-// checkbox (off by default — secrets re-entered in the duplicate).
-
-interface DuplicateFormValues {
-  name: string;
-  targetOrgId: string;
-  includeSecrets: boolean;
-}
-
-interface DuplicateWorkspaceModalProps {
-  source: ExtensionWorkspace | null;
-  catalogue: OrgDescriptor[];
-  onCancel: () => void;
-  onSubmit: (values: DuplicateFormValues) => Promise<boolean>;
-}
-
-const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({ source, catalogue, onCancel, onSubmit }) => {
-  const t = useT();
-  const placeOf = useOrgPlace();
-  const [form] = Form.useForm<DuplicateFormValues>();
-
-  const handleOk = useCallback(async () => {
-    try {
-      const values = await form.validateFields();
-      const ok = await onSubmit(values);
-      if (ok) {
-        form.resetFields();
-        onCancel();
-      }
-    } catch {
-      // validation error — keep modal open
-    }
-  }, [form, onSubmit, onCancel]);
-
-  return (
-    <Modal
-      open={source !== null}
-      title={
-        source
-          ? t('workbench.workspace.duplicateTitle', { name: source.name })
-          : t('workbench.workspace.duplicateTitleFallback')
-      }
-      okText={t('workbench.workspace.duplicateOk')}
-      onCancel={() => {
-        form.resetFields();
-        onCancel();
-      }}
-      onOk={handleOk}
-      destroyOnHidden
-    >
-      {source && (
-        <Form
-          form={form}
-          layout="vertical"
-          preserve={false}
-          initialValues={{
-            name: t('workbench.workspace.copyOfName', { name: source.name }),
-            // The source's own Org unless the choice clamp excludes it
-            // (a local workspace duplicated on a joined web tab).
-            targetOrgId: catalogue.some((d) => d.id === source.orgId) ? source.orgId : catalogue[0]?.id,
-            includeSecrets: false,
-          }}
-          onFinish={handleOk}
-        >
-          <Form.Item
-            name="name"
-            label={t('workbench.workspace.nameLabel')}
-            rules={[
-              { required: true, message: t('workbench.workspace.nameRequired') },
-              { max: 60, message: t('workbench.workspace.nameTooLong') },
-            ]}
-          >
-            <Input autoFocus placeholder={t('workbench.workspace.copyOfPlaceholder')} />
-          </Form.Item>
-
-          <Form.Item name="targetOrgId" label={t('workbench.workspace.intoOrg')} rules={[{ required: true }]}>
-            <Select
-              options={catalogue.map((descriptor) => ({
-                value: descriptor.id,
-                label: (
-                  <Space size={6}>
-                    <OrgIcon descriptor={descriptor} size={13} />
-                    {placeOf(descriptor)}
-                  </Space>
-                ),
-              }))}
-            />
-          </Form.Item>
-
-          <Form.Item name="includeSecrets" valuePropName="checked" style={{ marginBottom: 4 }}>
-            <Checkbox>{t('workbench.workspace.includeSecrets')}</Checkbox>
-          </Form.Item>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {t('workbench.workspace.includeSecretsHint')}
-          </Text>
-        </Form>
-      )}
-    </Modal>
   );
 };
 

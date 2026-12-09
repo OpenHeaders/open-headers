@@ -54,8 +54,6 @@ const keyboardCategory: CategoryDef = {
     { id: 'workbench-focus', label: 'Workbench · Focus', order: 40 },
     { id: 'popup-general', label: 'Popup', order: 110 },
     { id: 'popup-navigation', label: 'Popup · Navigation', order: 120 },
-    { id: 'popup-rows', label: 'Popup · Rows', order: 130 },
-    { id: 'popup-tabs', label: 'Popup · Tabs', order: 140 },
   ],
 };
 
@@ -98,10 +96,10 @@ describe('KeymapPane conflicts', () => {
 
   it('does not badge identical chords across the workbench/popup scope boundary', async () => {
     const { container } = await setup();
-    act(() => storeSet('keyboard.save', 'e')); // popup editRow default
+    act(() => storeSet('keyboard.save', 'a')); // popup addRule default
 
     expect(conflictBadges(container, 'keyboard.save')).toBe(0);
-    expect(conflictBadges(container, 'keyboard.popup.editRow')).toBe(0);
+    expect(conflictBadges(container, 'keyboard.popup.addRule')).toBe(0);
     expect(screen.queryByText(/conflicting assignment/)).toBeNull();
   });
 

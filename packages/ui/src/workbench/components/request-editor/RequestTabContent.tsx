@@ -7,6 +7,7 @@
 import type { Collection } from '@openheaders/core/types';
 import type { RequestRuntimeKind } from '@openheaders/core/capabilities';
 import type React from 'react';
+import type { OwnExecutionPlace } from '../../execution-place/local-place';
 import type { AncestorScriptLevels, RequestAncestry } from '../request-container/ancestry';
 import { scriptSlotFlagsOf, scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import type { InheritedSettingsView } from '../shared/inherited-settings/inherited-settings';
@@ -29,6 +30,10 @@ interface RequestTabContentProps {
   tab: TabKey;
   draft: Draft;
   setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  /** The request's own place on this device — the Settings tab's Runs
+   *  on row; kept at once, no part of the draft. Absent on a surface
+   *  that shows no Settings tab (a saved example's request). */
+  place?: OwnExecutionPlace;
   headerConflictBridge?: KeyValueRowConflictBridge;
   paramConflictBridge?: KeyValueRowConflictBridge;
   pathParamConflictBridge?: KeyValueRowConflictBridge;
@@ -79,6 +84,7 @@ const RequestTabContent: React.FC<RequestTabContentProps> = ({
   tab,
   draft,
   setDraft,
+  place,
   headerConflictBridge,
   paramConflictBridge,
   pathParamConflictBridge,
@@ -171,6 +177,7 @@ const RequestTabContent: React.FC<RequestTabContentProps> = ({
           unsaved={unsavedSettings}
           inherited={inheritedSettings}
           value={settingsSlice(draft)}
+          {...(place !== undefined ? { place } : {})}
           onChange={(next) =>
             setDraft((d) => ({
               ...d,
@@ -194,7 +201,6 @@ const RequestTabContent: React.FC<RequestTabContentProps> = ({
               maxRedirects: next.maxRedirects,
               followOriginalHttpMethod: next.followOriginalHttpMethod,
               followAuthorizationHeader: next.followAuthorizationHeader,
-              executionPlace: next.executionPlace,
             }))
           }
           {...(knobsRuntime !== undefined ? { knobsRuntime } : {})}

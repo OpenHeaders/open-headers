@@ -10,7 +10,7 @@
  * shared contract is here.
  */
 
-import type { FieldOrigin, MutationBatch, MutationEnvelope, MutatorOutcome } from '../sync';
+import type { FieldOrigin, MutationBatch, MutationEnvelope, MutatorOutcome, RowAuthors } from '../sync';
 import type {
   Collection,
   Environment,
@@ -27,11 +27,13 @@ import type {
   Mock,
   MqttRequest,
   MqttResponseExample,
+  People,
   Request,
   ResponseExample,
   Rule,
   ScriptPackage,
   Spec,
+  SpecRules,
   Template,
   TrustedRoots,
   Vault,
@@ -44,20 +46,21 @@ import type {
  * Surface → oracle: apply this batch all-or-nothing under the per-entity
  * lock. The request carries envelopes only — the oracle derives the
  * side-effect intents from the envelopes it commits, so no caller
- * ships intents the commit point would have to trust.
+ * ships intents the commit point would have to trust. Where the batch
+ * comes from is not part of it: the host that applies it says so.
  */
 export interface SyncApplyRequest {
   type: 'oh.sync.apply';
   batch: MutationBatch;
   /**
-   * Per-write provenance tag stamped on every {@link EntityState.fieldValues}
-   * entry the batch writes. Defaults to `'local'` so user-gesture
-   * dispatch paths can omit it; the inbound mutation bridge and
-   * hydration / snapshot replay paths pass `'inbound'` so a peer-driven
-   * write doesn't masquerade as a fresh local edit (F2.h supersede-
-   * local-edit signal).
+   * The page's word that a door brought this batch in (an import, a
+   * collection generated from a spec) and the person did not type it:
+   * the host holds the request collections the batch makes before it
+   * applies it (`@openheaders/core/arrival-trust`). It is heard from the
+   * host's own window alone — a peer's frame has it dropped — and it
+   * rides no envelope: the trust is a device's fact, never a change.
    */
-  applyOrigin?: FieldOrigin;
+  arrival?: true;
 }
 
 export interface SyncApplyAckOk {
@@ -75,6 +78,17 @@ export interface SyncApplyAckErr {
 export type SyncApplyResponse = SyncApplyAckOk | SyncApplyAckErr;
 
 /**
+ * What every kind's row carries beside the entity it shows: who its
+ * fields are by. One shape for the row a page is handed and for the row
+ * a snapshot holds. Absent where no field of the row names a person,
+ * and on a row from a build that predates it — a reader that does not
+ * know it reads the row as before.
+ */
+export interface SyncAuthoredPostState {
+  authors?: RowAuthors;
+}
+
+/**
  * Post-commit projection for a Rule envelope. Carries the materialized
  * Rule and the live itemIds the oracle holds at each set-modeled
  * path, so renderer-side mirrors can:
@@ -90,7 +104,7 @@ export type SyncApplyResponse = SyncApplyAckOk | SyncApplyAckErr;
  * grows per-entity payload variants or wraps in a discriminated union.
  * Defer that decision until a second entity actually needs it.
  */
-export interface SyncRulePostState {
+export interface SyncRulePostState extends SyncAuthoredPostState {
   rule: Rule;
   /** Map keyed by set path (e.g. `conditions`, `action.requestHeaders`). */
   setItemIds: Record<string, string[]>;
@@ -113,7 +127,7 @@ export interface SyncRulePostState {
  * mirrors fold this in lockstep with the SW oracle so they can read
  * post-commit state without a round-trip.
  */
-export interface SyncEnvironmentPostState {
+export interface SyncEnvironmentPostState extends SyncAuthoredPostState {
   environment: Environment;
   /** Live variable uids — the set-member identity (uid) for env vars. */
   varUids: string[];
@@ -133,7 +147,7 @@ export interface SyncEnvironmentPostState {
  * mirrors fold this so collection-vars editing surfaces can read
  * post-commit state without a round-trip.
  */
-export interface SyncCollectionPostState {
+export interface SyncCollectionPostState extends SyncAuthoredPostState {
   collection: Collection;
   /** Live variable uids — the set-member identity (uid) for collection vars. */
   varUids: string[];
@@ -156,7 +170,7 @@ export interface SyncCollectionPostState {
  * mirrors fold this so the workspace-vars editing surface reads
  * post-commit state without a round-trip.
  */
-export interface SyncWorkspaceVariablesPostState {
+export interface SyncWorkspaceVariablesPostState extends SyncAuthoredPostState {
   workspaceVariables: WorkspaceVariables;
   /** Live variable uids — the set-member identity (uid) for workspace vars. */
   varUids: string[];
@@ -184,7 +198,7 @@ export interface SyncWorkspaceVariablesPostState {
  * `fieldFocus` (§14.4); the post-state itself is data the local
  * editor needs.
  */
-export interface SyncVaultPostState {
+export interface SyncVaultPostState extends SyncAuthoredPostState {
   vault: Vault;
   /** Live secret uids — the set-member identity (uid) for vault entries. */
   secretUids: string[];
@@ -207,12 +221,24 @@ export interface SyncVaultPostState {
  * Trust material, not a secret — broadcast + every sync transport carry
  * it freely; the same posture as workspace variables' non-secret rows.
  */
-export interface SyncTrustedRootsPostState {
+export interface SyncTrustedRootsPostState extends SyncAuthoredPostState {
   trustedRoots: TrustedRoots;
   /** Live root uids — the set-member identity (uid) for trusted roots. */
   rootUids: string[];
   /** Live `(itemId, orderKey)` pairs at the roots set (§23.5). */
   setOrderKeys: Record<string, Array<{ itemId: string; orderKey: string }>>;
+}
+
+/**
+ * Post-commit projection for a spec-rules envelope. Singleton entity
+ * per workspace — the workspace's rules file, its text as written.
+ * `specRules` is null where the workspace has none: a removal is said
+ * here, so every reader of the last text learns it is gone.
+ *
+ * Not a secret — broadcast and every sync transport carry it.
+ */
+export interface SyncSpecRulesPostState extends SyncAuthoredPostState {
+  specRules: SpecRules | null;
 }
 
 /**
@@ -222,7 +248,7 @@ export interface SyncTrustedRootsPostState {
  * tree) plus the per-uid order keys of the three collection sets, so a
  * renderer collection create appends strictly after the live tail.
  */
-export interface SyncWorkspaceRootsPostState {
+export interface SyncWorkspaceRootsPostState extends SyncAuthoredPostState {
   workspaceRoots: WorkspaceRoots;
   /** Live `(itemId, orderKey)` pairs at the three collection sets (§23.5). */
   setOrderKeys: Record<string, Array<{ itemId: string; orderKey: string }>>;
@@ -237,7 +263,7 @@ export interface SyncWorkspaceRootsPostState {
  * enumerate `removeFromSet` itemIds without round-tripping back to the
  * SW (§19.4 synchronous-render discipline).
  */
-export interface SyncRequestPostState {
+export interface SyncRequestPostState extends SyncAuthoredPostState {
   request: Request;
   /** Map keyed by set path (`headers`, `params`). */
   setItemIds: Record<string, string[]>;
@@ -259,7 +285,7 @@ export interface SyncRequestPostState {
  * {@link GrpcRequest} and the live itemIds the oracle holds at the
  * set-modeled `metadata` path.
  */
-export interface SyncGrpcRequestPostState {
+export interface SyncGrpcRequestPostState extends SyncAuthoredPostState {
   grpcRequest: GrpcRequest;
   /** Map keyed by set path (`metadata`). */
   setItemIds: Record<string, string[]>;
@@ -274,7 +300,7 @@ export interface SyncGrpcRequestPostState {
  * {@link WebSocketRequest} and the live itemIds the oracle holds at
  * the set-modeled `headers` / `params` / `events` paths.
  */
-export interface SyncWebSocketRequestPostState {
+export interface SyncWebSocketRequestPostState extends SyncAuthoredPostState {
   websocketRequest: WebSocketRequest;
   /** Map keyed by set path (`headers`, `params`, `events`). */
   setItemIds: Record<string, string[]>;
@@ -289,7 +315,7 @@ export interface SyncWebSocketRequestPostState {
  * {@link MqttRequest} and the live itemIds the oracle holds at the
  * set-modeled `topics` / `savedMessages` / `userProperties` paths.
  */
-export interface SyncMqttRequestPostState {
+export interface SyncMqttRequestPostState extends SyncAuthoredPostState {
   mqttRequest: MqttRequest;
   /** Map keyed by set path (`topics`, `savedMessages`, `userProperties`). */
   setItemIds: Record<string, string[]>;
@@ -304,7 +330,7 @@ export interface SyncMqttRequestPostState {
  * {@link GraphqlRequest} and the live itemIds the oracle holds at the
  * set-modeled `headers` path.
  */
-export interface SyncGraphqlRequestPostState {
+export interface SyncGraphqlRequestPostState extends SyncAuthoredPostState {
   graphqlRequest: GraphqlRequest;
   /** Map keyed by set path (`headers`). */
   setItemIds: Record<string, string[]>;
@@ -320,7 +346,7 @@ export interface SyncGraphqlRequestPostState {
  * {@link SyncGrpcResponseExamplePostState} sibling for the
  * WebSocketRequest family.
  */
-export interface SyncWsResponseExamplePostState {
+export interface SyncWsResponseExamplePostState extends SyncAuthoredPostState {
   wsResponseExample: WsResponseExample;
 }
 
@@ -331,7 +357,7 @@ export interface SyncWsResponseExamplePostState {
  * {@link SyncWsResponseExamplePostState} sibling for the MqttRequest
  * family.
  */
-export interface SyncMqttResponseExamplePostState {
+export interface SyncMqttResponseExamplePostState extends SyncAuthoredPostState {
   mqttResponseExample: MqttResponseExample;
 }
 
@@ -348,7 +374,7 @@ export interface SyncMqttResponseExamplePostState {
  * drag-reorder gesture lands, the parent's post-state will be the
  * source for `keyBetween` lookups.
  */
-export interface SyncFolderPostState {
+export interface SyncFolderPostState extends SyncAuthoredPostState {
   folder: Folder;
   /**
    * Live `(itemId, orderKey)` pairs at the folder's own `folders` set
@@ -366,7 +392,7 @@ export interface SyncFolderPostState {
  * name, same as env + rule-collection vars) and the parent-owned
  * `folders` order keys.
  */
-export interface SyncRequestCollectionPostState {
+export interface SyncRequestCollectionPostState extends SyncAuthoredPostState {
   collection: Collection;
   /** Live variable uids — the set-member identity (uid) for request-collection vars. */
   varUids: string[];
@@ -381,7 +407,7 @@ export interface SyncRequestCollectionPostState {
  * (§23.5) and the path is reconstructed from the parent walk
  * (request-collection root → request-folder chain).
  */
-export interface SyncRequestFolderPostState {
+export interface SyncRequestFolderPostState extends SyncAuthoredPostState {
   folder: Folder;
   /** Live `(itemId, orderKey)` pairs at the folder's own `folders` set
    *  (§23.5). Same shape as {@link SyncFolderPostState.setOrderKeys}. */
@@ -397,7 +423,7 @@ export interface SyncRequestFolderPostState {
  * `removeFromSet` itemIds without round-tripping back to the SW
  * (§19.4 synchronous-render discipline).
  */
-export interface SyncTemplatePostState {
+export interface SyncTemplatePostState extends SyncAuthoredPostState {
   template: Template;
   /** Map keyed by set path (`conditions`). */
   setItemIds: Record<string, string[]>;
@@ -419,7 +445,7 @@ export interface SyncTemplatePostState {
  * {@link Collection} plus live variable uids and the parent-owned
  * `folders` order keys.
  */
-export interface SyncTemplateCollectionPostState {
+export interface SyncTemplateCollectionPostState extends SyncAuthoredPostState {
   collection: Collection;
   /** Live variable uids — the set-member identity (uid) for template-collection vars. */
   varUids: string[];
@@ -434,7 +460,7 @@ export interface SyncTemplateCollectionPostState {
  * parent (§23.5) and the path is reconstructed from the parent walk
  * (template-collection root → template-folder chain).
  */
-export interface SyncTemplateFolderPostState {
+export interface SyncTemplateFolderPostState extends SyncAuthoredPostState {
   folder: Folder;
   /** Live `(itemId, orderKey)` pairs at the folder's own `folders` set
    *  (§23.5). Same shape as {@link SyncFolderPostState.setOrderKeys}. */
@@ -448,7 +474,7 @@ export interface SyncTemplateFolderPostState {
  * cache so partial-update emit paths can read the canonical shape
  * without round-tripping back to the SW (§19.4).
  */
-export interface SyncLiveVariablePostState {
+export interface SyncLiveVariablePostState extends SyncAuthoredPostState {
   liveVariable: LiveVariable;
 }
 
@@ -457,7 +483,7 @@ export interface SyncLiveVariablePostState {
  * set-modeled paths — `steps` is a whole-array scalar — so the payload
  * carries only the projected entity.
  */
-export interface SyncLiveWorkflowPostState {
+export interface SyncLiveWorkflowPostState extends SyncAuthoredPostState {
   workflow: LiveWorkflow;
 }
 
@@ -465,7 +491,7 @@ export interface SyncLiveWorkflowPostState {
  * Post-commit projection for a script-package envelope. Fully
  * flat-scalar, so the payload carries only the projected entity.
  */
-export interface SyncScriptPackagePostState {
+export interface SyncScriptPackagePostState extends SyncAuthoredPostState {
   scriptPackage: ScriptPackage;
 }
 
@@ -474,7 +500,7 @@ export interface SyncScriptPackagePostState {
  * record (no set-modeled paths), so the payload carries only the
  * projected entity.
  */
-export interface SyncResponseExamplePostState {
+export interface SyncResponseExamplePostState extends SyncAuthoredPostState {
   responseExample: ResponseExample;
 }
 
@@ -484,7 +510,7 @@ export interface SyncResponseExamplePostState {
  * projected entity — the {@link SyncResponseExamplePostState} sibling
  * for the GrpcRequest family.
  */
-export interface SyncGrpcResponseExamplePostState {
+export interface SyncGrpcResponseExamplePostState extends SyncAuthoredPostState {
   grpcResponseExample: GrpcResponseExample;
 }
 
@@ -494,7 +520,7 @@ export interface SyncGrpcResponseExamplePostState {
  * (`files`, identity = file uid) so renderer-side mirrors can emit
  * position-preserving upserts (§23.5) without a round-trip.
  */
-export interface SyncSpecPostState {
+export interface SyncSpecPostState extends SyncAuthoredPostState {
   spec: Spec;
   /** Live file uids per set path — the set-member identity view. */
   setItemIds: Record<string, string[]>;
@@ -509,7 +535,7 @@ export interface SyncSpecPostState {
  * carry the order key it holds, so a renderer-side mirror reads that
  * key here to replace a route at its place (§23.5) without a round-trip.
  */
-export interface SyncMockPostState {
+export interface SyncMockPostState extends SyncAuthoredPostState {
   mock: Mock;
   /** Live route uids per set path — the set-member identity view. */
   setItemIds: Record<string, string[]>;
@@ -528,7 +554,7 @@ export interface SyncMockPostState {
  * stripped from snapshots crossing a trust-zone boundary (§12.3). It
  * still converges across same-machine paired-loopback surfaces.
  */
-export interface SyncLiveValuePostState {
+export interface SyncLiveValuePostState extends SyncAuthoredPostState {
   /** Per-run-key value-subset record map. */
   values: Record<string, LiveValueRecord>;
   /** Sorted run-keys — convenient for consumers iterating deterministically. */
@@ -546,7 +572,7 @@ export interface SyncLiveValuePostState {
  * Not sensitive — members carry only `Principal.id`s, no secret; the
  * list rides the normal trust-zone-wide forwarder.
  */
-export interface SyncLiveFallbackPriorityPostState {
+export interface SyncLiveFallbackPriorityPostState extends SyncAuthoredPostState {
   /** Ranked-host members keyed by `principalId`. */
   members: Record<string, LiveFallbackPriorityMember>;
   /** Derived ranking — `Principal.id`s sorted `(order, principalId)`. */
@@ -569,7 +595,7 @@ export interface SyncLiveFallbackPriorityPostState {
  * type carry no `fieldFocus` (§14.4); the post-state itself is data
  * the local scheduler / executor consume.
  */
-export interface SyncOAuthBundlePostState {
+export interface SyncOAuthBundlePostState extends SyncAuthoredPostState {
   /** Per-credentialRef token bundle map. */
   tokens: Record<string, unknown>;
   /** Per-credentialRef captured config sidecar. */
@@ -601,11 +627,23 @@ export interface SyncPauseMarkerEntry {
   path?: string;
 }
 
-export interface SyncPauseMarkersPostState {
+export interface SyncPauseMarkersPostState extends SyncAuthoredPostState {
   /** Container uid → 'paused' | 'unpaused'. */
   markers: Record<string, 'paused' | 'unpaused'>;
   /** Every live marker, sorted by container uid. */
   entries: SyncPauseMarkerEntry[];
+}
+
+/**
+ * Post-commit projection for a people envelope. Singleton entity per
+ * workspace — one materialized record at the fixed id `people`. Carries
+ * the folded {@link People}, its rows ordered by the person's id.
+ *
+ * Not sensitive — a name and a kind for an id the workspace's work
+ * already carries. The server alone writes it; a host only reads.
+ */
+export interface SyncPeoplePostState extends SyncAuthoredPostState {
+  people: People;
 }
 
 /**
@@ -618,7 +656,7 @@ export interface SyncPauseMarkersPostState {
  *
  * Not sensitive — layout is pure UX state.
  */
-export interface SyncLayoutStatePostState {
+export interface SyncLayoutStatePostState extends SyncAuthoredPostState {
   /** Opaque layout blob — shape lives in the renderer hooks. `null`
    *  when the singleton hasn't been seeded yet. */
   layout: unknown;
@@ -641,7 +679,7 @@ export interface SyncLayoutStatePostState {
  * Not sensitive — file metadata is user-visible. Same broadcast posture
  * as pause-markers.
  */
-export interface SyncFilesPostState {
+export interface SyncFilesPostState extends SyncAuthoredPostState {
   /** All currently-known FileRefs, in fileId order. */
   refs: FileRef[];
   /** Sorted live set of fileIds — convenient for consumers iterating
@@ -664,7 +702,7 @@ export interface SyncFilesPostState {
  * Not sensitive — workspace names + colors are user-visible. Same
  * broadcast posture as files.
  */
-export interface SyncExtensionWorkspacePostState {
+export interface SyncExtensionWorkspacePostState extends SyncAuthoredPostState {
   /** All currently-known workspaces, sorted by orderKey ascending then id. */
   workspaces: ExtensionWorkspace[];
   /**
@@ -691,8 +729,8 @@ export interface SyncBroadcastEvent {
   outcome: MutatorOutcome;
   batchId?: string;
   /**
-   * Provenance of the apply that committed this envelope — mirrors
-   * {@link SyncApplyRequest.applyOrigin}. `'inbound'` marks peer-sourced
+   * Provenance of the apply that committed this envelope, as the store
+   * stamped it on the fields written. `'inbound'` marks peer-sourced
    * content (mutation-stream bridge, snapshot bootstrap re-seed); host
    * forwarders route by it (clients never send inbound content back up
    * the wire, the hub relays it to its other peers).
@@ -735,6 +773,11 @@ export interface SyncBroadcastEvent {
    * a production gesture) and rolled-back batches leave it `undefined`.
    */
   trustedRootsPostState?: SyncTrustedRootsPostState;
+  /**
+   * Populated for spec-rules envelopes — a save of the rules file's
+   * text, and its removal (the text then null).
+   */
+  specRulesPostState?: SyncSpecRulesPostState;
   /**
    * Populated for workspace-roots envelopes — every collection create,
    * delete and reorder touches one of the roots' collection sets.
@@ -779,8 +822,6 @@ export interface SyncBroadcastEvent {
    * rolled-back batches leave it `undefined`.
    */
   graphqlRequestPostState?: SyncGraphqlRequestPostState;
-  /**
-   * Populated for WebSocket response-example envelopes whose batch left  mqttRequestPostState?: SyncMqttRequestPostState;
   /**
    * Populated for WebSocket response-example envelopes whose batch left
    * a materialized example in place. Tombstoned examples and
@@ -892,6 +933,11 @@ export interface SyncBroadcastEvent {
    * leave it `undefined`.
    */
   pauseMarkersPostState?: SyncPauseMarkersPostState;
+  /**
+   * Populated for people envelopes whose batch left a materialized
+   * record in place. Rolled-back batches leave it `undefined`.
+   */
+  peoplePostState?: SyncPeoplePostState;
   /**
    * Populated for layout-state envelopes whose batch left a materialized
    * record in place. Tombstoned (singleton deletion is a workspace-level

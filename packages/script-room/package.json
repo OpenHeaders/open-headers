@@ -1,0 +1,107 @@
+{
+  "name": "@openheaders/script-room",
+  "version": "2026.8.3",
+  "private": true,
+  "description": "The room a request's script runs in — a JavaScript engine compiled to WebAssembly and built by this repo, a fresh one for every run, with text across its wall and limits the host owns",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./browser/blob-workers": {
+      "import": "./src/browser/blob-workers.ts",
+      "default": "./dist/browser/blob-workers.js"
+    },
+    "./browser/frame-link": {
+      "import": "./src/browser/frame-link.ts",
+      "default": "./dist/browser/frame-link.js"
+    },
+    "./browser/frame-threads": {
+      "import": "./src/browser/frame-threads.ts",
+      "default": "./dist/browser/frame-threads.js"
+    },
+    "./browser/room-worker-entry": {
+      "import": "./src/browser/room-worker-entry.ts",
+      "default": "./dist/browser/room-worker-entry.js"
+    },
+    "./browser/sandbox-page": {
+      "import": "./src/browser/sandbox-page.ts",
+      "default": "./dist/browser/sandbox-page.js"
+    },
+    "./browser/thread-relay": {
+      "import": "./src/browser/thread-relay.ts",
+      "default": "./dist/browser/thread-relay.js"
+    },
+    "./host-calls": {
+      "import": "./src/host-calls.ts",
+      "default": "./dist/host-calls.js"
+    },
+    "./limits": {
+      "import": "./src/limits.ts",
+      "default": "./dist/limits.js"
+    },
+    "./no-room": {
+      "import": "./src/no-room.ts",
+      "default": "./dist/no-room.js"
+    },
+    "./node/room-thread-entry": {
+      "import": "./src/node/room-thread-entry.ts",
+      "default": "./dist/node/room-thread-entry.js"
+    },
+    "./node/worker-threads": {
+      "import": "./src/node/worker-threads.ts",
+      "default": "./dist/node/worker-threads.js"
+    },
+    "./one-shot-run": {
+      "import": "./src/one-shot-run.ts",
+      "default": "./dist/one-shot-run.js"
+    },
+    "./protocol": {
+      "import": "./src/protocol.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./received-result": {
+      "import": "./src/received-result.ts",
+      "default": "./dist/received-result.js"
+    },
+    "./room": {
+      "import": "./src/engine/room.ts",
+      "default": "./dist/engine/room.js"
+    },
+    "./run-result": {
+      "import": "./src/run-result.ts",
+      "default": "./dist/run-result.js"
+    },
+    "./session-runs": {
+      "import": "./src/session-runs.ts",
+      "default": "./dist/session-runs.js"
+    },
+    "./stack-ran-out": {
+      "import": "./src/engine/stack-ran-out.ts",
+      "default": "./dist/engine/stack-ran-out.js"
+    },
+    "./threaded-runs": {
+      "import": "./src/threads/threaded-runs.ts",
+      "default": "./dist/threads/threaded-runs.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:inside": "node build/write-inside-text.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@jitl/quickjs-ffi-types": "0.32.0",
+    "@openheaders/core": "workspace:*",
+    "quickjs-emscripten-core": "0.32.0",
+    "valibot": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.15",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7",
+    "vitest": "^4.1.12"
+  }
+}

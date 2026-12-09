@@ -347,6 +347,11 @@ export const workbenchSettingsDefs = {
     '브라우저 내장 개발자 도구와 같은 깊이로 요청을 검사하고 수정합니다. 페이지 수준 fetch 호출만이 아니라 페이지 로드, 워커, iframe까지입니다. 켜져 있는 동안 브라우저는 연결된 각 탭에 디버깅 배너를 표시합니다. 기본값은 꺼짐이며 언제든 켤 수 있습니다.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     '디버그 모드는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': '디버그 모드를 켜기 전에 확인',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    '디버그 모드를 켤 때마다 브라우저의 디버깅 배너를 보여 주고 먼저 확인합니다.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    '디버그 모드는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
   'workbench.settings.def.inspection.cdpScope.label': '연결할 탭',
   'workbench.settings.def.inspection.cdpScope.description':
     '디버그 모드가 켜져 있는 동안 연결하는 탭입니다. “DevTools 창이 열린 곳”은 개발자 도구가 열린 브라우저 탭에 연결합니다. “포커스된 탭”은 개발자 도구를 열 필요 없이 활성 브라우저 탭을 따릅니다. 새 탭이나 내부 페이지로 전환하면 이전 탭을 연결된 채로 두어 뒤흔들지 않습니다. “둘 다”는 둘을 합칩니다. 이 선택과 무관하게 개별 브라우저 탭을 푸터에서 고정할 수도 있습니다.',
@@ -456,7 +461,7 @@ export const workbenchSettingsDefs = {
     '실행기가 표시용으로 유지하는 응답 본문의 양입니다. 더 큰 본문은 이 제한에서 잘리지만 전체 크기는 계속 측정되고 보고됩니다. 제한을 높이면 열린 요청 탭당 메모리 사용이 늘어납니다.',
   'workbench.settings.def.requests.executionPlace.label': '실행 위치',
   'workbench.settings.def.requests.executionPlace.description':
-    '요청이 직접 설정하지 않는 한 이 기기에서 API 요청이 연결을 여는 곳입니다.',
+    '요청이나 워크플로가 직접 설정하지 않는 한 이 기기에서 API 요청과 워크플로가 연결을 여는 곳입니다.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': '자동',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     '이 기기에서 가능하면 여기에서, 아니면 가능한 유일한 곳에서 실행합니다.',
@@ -467,7 +472,7 @@ export const workbenchSettingsDefs = {
     '워크스페이스를 제공하는 서버에서 연결을 엽니다. 확인된 값이 그곳으로 전송됩니다.',
   'workbench.settings.def.requests.allowServerExecution.label': '서버에서 요청 실행',
   'workbench.settings.def.requests.allowServerExecution.description':
-    '서버를 선택했거나 다른 곳에서 실행할 수 없을 때 이 기기의 요청을 워크스페이스의 서버에서 실행하도록 허용합니다. 요청은 먼저 여기에서 변수와 시크릿을 포함해 채워진 뒤 서버로 전송됩니다. 끄면 이 기기의 요청은 어떤 서버로도 가지 않으며, 실행 위치의 서버 항목은 “설정에서 꺼짐”으로 표시됩니다.',
+    '서버를 선택했거나 다른 곳에서 실행할 수 없을 때 이 기기의 요청이나 워크플로 단계를 워크스페이스의 서버에서 실행하도록 허용합니다. 먼저 여기에서 변수와 시크릿을 포함해 채워진 뒤 서버로 전송됩니다. 끄면 이 기기의 요청과 워크플로 단계는 어떤 서버로도 가지 않으며, 실행 위치의 서버 항목은 “설정에서 꺼짐”으로 표시됩니다.',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': '최신순',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Server-Sent Events 목록의 순서입니다. 최신 이벤트가 위에 옵니다. 오래된 것부터 읽으려면 끄세요. 목록 도구 모음이 이 설정을 바꿉니다.',

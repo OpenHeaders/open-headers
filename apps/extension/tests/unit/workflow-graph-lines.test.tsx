@@ -2,9 +2,9 @@
  * The lines of a workflow's graph in its view (the workflows redesign,
  * Connections): each dependency's label and capture chips, the capsule
  * of a step with a run condition over two parents, what a run makes of
- * each line as its frames arrive, the selected step's lines, and the
- * remove gesture — on a workflow where `reboot` waits on `login` and
- * `lookup`, and `verify` follows it.
+ * each line as its frames arrive, the selected step's lines, the path
+ * of the step under the pointer, and the remove gesture — on a workflow
+ * where `reboot` waits on `login` and `lookup`, and `verify` follows it.
  */
 
 import type { LiveWorkflowRunEventWire } from '@openheaders/core/bridge';
@@ -64,6 +64,7 @@ vi.mock('@openheaders/ui/shared/hooks/readers/useRequests', () => ({
   }),
 }));
 
+import { PATH_LINGER_MS } from '@openheaders/ui/workbench/components/live/graph-path';
 import {
   __resetWorkflowRunStoreForTests,
   installWorkflowRunStore,
@@ -180,6 +181,12 @@ const lineTruth = (from: string, to: string): string | null =>
 const labelTruth = (from: string, to: string): string | null => label(from, to).getAttribute('data-truth');
 const capsuleArrowTruth = (stepId: string): string | null =>
   screen.getByTestId(`wf-graph-capsule-arrow-${stepId}`).getAttribute('data-truth');
+const node = (stepId: string): HTMLElement => screen.getByTestId(`wf-graph-node-${stepId}`);
+const lit = (from: string, to: string): string | null =>
+  screen.getByTestId(`wf-graph-edge-${from}-${to}`).getAttribute('data-highlight');
+const lineFaded = (from: string, to: string): string | null =>
+  screen.getByTestId(`wf-graph-edge-${from}-${to}`).getAttribute('data-faded');
+const nodeFaded = (stepId: string): string | null => node(stepId).getAttribute('data-faded');
 
 beforeEach(() => {
   seq = 0;
@@ -256,17 +263,71 @@ describe('the lines of a workflow’s graph', () => {
     expect(capsuleArrowTruth('reboot')).toBe('not-taken');
   });
 
-  it('the selected step’s lines, in and out, wear the accent', () => {
+  it('the selected step’s lines, in and out, are highlighted, and nothing fades', () => {
     render(<SavedWorkflowView workflow={workflow} />);
-    const lit = (from: string, to: string): string | null =>
-      screen.getByTestId(`wf-graph-edge-${from}-${to}`).getAttribute('data-highlight');
     expect(lit('login', 'reboot')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('wf-graph-node-reboot'));
+    fireEvent.click(node('reboot'));
 
     expect(lit('login', 'reboot')).toBe('true');
     expect(lit('lookup', 'reboot')).toBe('true');
     expect(lit('reboot', 'verify')).toBe('true');
+    expect(lineFaded('login', 'reboot')).toBeNull();
+    expect(nodeFaded('lookup')).toBeNull();
+  });
+
+  it('the pointer over a step keeps its path and fades what is off it', () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+
+    fireEvent.pointerEnter(node('login'));
+
+    expect(lit('login', 'reboot')).toBe('true');
+    expect(lit('reboot', 'verify')).toBe('true');
+    // `lookup` shares a child with `login`: it is on no path of its.
+    expect(lit('lookup', 'reboot')).toBeNull();
+    expect(lineFaded('lookup', 'reboot')).toBe('true');
+    expect(nodeFaded('lookup')).toBe('true');
+    expect(['login', 'reboot', 'verify'].map(nodeFaded)).toEqual([null, null, null]);
+    expect(lineFaded('login', 'reboot')).toBeNull();
+  });
+
+  it('while a path is shown it alone is highlighted: the selected step’s line off it fades', () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+    fireEvent.click(node('reboot'));
+    expect(lit('lookup', 'reboot')).toBe('true');
+
+    fireEvent.pointerEnter(node('login'));
+
+    expect(lit('lookup', 'reboot')).toBeNull();
+    expect(lineFaded('lookup', 'reboot')).toBe('true');
+    expect(lit('login', 'reboot')).toBe('true');
+  });
+
+  it('the path stays a moment after the pointer leaves its step, and a move to another step changes it at once', () => {
+    vi.useFakeTimers();
+    try {
+      render(<SavedWorkflowView workflow={workflow} />);
+      fireEvent.pointerEnter(node('login'));
+      fireEvent.pointerLeave(node('login'));
+      expect(nodeFaded('lookup')).toBe('true');
+
+      fireEvent.pointerEnter(node('lookup'));
+      expect(nodeFaded('lookup')).toBeNull();
+      expect(nodeFaded('login')).toBe('true');
+
+      fireEvent.pointerLeave(node('lookup'));
+      act(() => {
+        vi.advanceTimersByTime(PATH_LINGER_MS - 1);
+      });
+      expect(nodeFaded('login')).toBe('true');
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(nodeFaded('login')).toBeNull();
+      expect(lit('lookup', 'reboot')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a press on a line’s label selects it, and the × beside it removes the dependency', () => {

@@ -14,6 +14,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TrustedRoots,
   Vault,
@@ -104,6 +105,7 @@ export interface ReadTargetResult {
     liveWorkflows?: LiveWorkflow[];
     liveVariables?: LiveVariable[];
     specs?: Spec[];
+    specRules?: SpecRules;
     mocks?: Mock[];
   };
   targetState: TargetWorkspaceState;
@@ -131,6 +133,7 @@ export async function readTargetWorkspaceState(workspaceId: string): Promise<Rea
     liveWorkflows: k.liveWorkflows,
     liveVariables: k.liveVariables,
     specs: k.specs,
+    specRules: k.specRules,
     mocks: k.mocks,
   });
   const targetState: TargetWorkspaceState = {
@@ -155,6 +158,7 @@ export async function readTargetWorkspaceState(workspaceId: string): Promise<Rea
     ...(target.workspaceVars ? { workspaceVars: target.workspaceVars } : {}),
     ...(target.vault ? { vault: target.vault } : {}),
     ...(target.trustedRoots ? { trustedRoots: target.trustedRoots } : {}),
+    ...(target.specRules ? { specRules: target.specRules } : {}),
   };
   return { target, targetState };
 }

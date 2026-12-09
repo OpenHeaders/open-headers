@@ -11,16 +11,23 @@
  * variables pre-filled by the example synthesis so every generated
  * request is runnable at once; the field's description lands as the
  * request's docs; specLink bound ids-only. Requests group per root
- * type; the landing loop folders them only when both roots hold
- * fields (a query-only schema lands flat — no pointless wrapper).
+ * type; the plan folders them only when both roots hold fields (a
+ * query-only schema lands flat — no pointless wrapper), and the
+ * landing loop and the tree a dialog draws both read that from the
+ * plan.
  * Subscription fields are recorded, never generated — subscriptions
  * are outside the epic. Schema problems surface on the plan, never
  * thrown — what resolved still generates.
  */
 
-import { type GraphqlSchema, rootTypeName, synthesizeOperation } from '@openheaders/core/graphql';
+import {
+  type GraphqlSchema,
+  readGraphqlSchemaSource,
+  rootTypeName,
+  synthesizeOperation,
+} from '@openheaders/core/graphql';
 import type { GraphqlRequest, Spec } from '@openheaders/core/types';
-import { readGraphqlSchemaSource } from './graphql-schema-source';
+import { type PlannedCollectionTree, plannedGroupsTree } from '../import/planned-collection-tree';
 
 export interface GraphqlRequestPlan {
   /** Request name — the root field's own name (`createNote`). */
@@ -37,6 +44,8 @@ export interface GraphqlRootPlan {
 
 export interface GraphqlCollectionPlan {
   roots: GraphqlRootPlan[];
+  /** A root type lands in a folder of its own — both Query and Mutation hold fields. */
+  foldered: boolean;
   requestCount: number;
   /** Subscription root fields left out, by name. */
   subscriptions: string[];
@@ -82,10 +91,10 @@ export function buildGraphqlCollectionPlan(
   options: GraphqlCollectionPlanOptions = {},
 ): GraphqlCollectionPlan {
   const root = spec.files.find((f) => f.uid === spec.rootFileUid) ?? spec.files[0];
-  if (root === undefined) return { roots: [], requestCount: 0, subscriptions: [], problems: [] };
+  if (root === undefined) return { roots: [], foldered: false, requestCount: 0, subscriptions: [], problems: [] };
   const { result } = readGraphqlSchemaSource(root.content);
   const problems = result.errors.map((error) => error.message);
-  if (result.schema === null) return { roots: [], requestCount: 0, subscriptions: [], problems };
+  if (result.schema === null) return { roots: [], foldered: false, requestCount: 0, subscriptions: [], problems };
   const schema = result.schema;
   const url = options.url?.trim() ?? '';
   const roots = GENERATED_ROOTS.flatMap((operation) => {
@@ -98,8 +107,20 @@ export function buildGraphqlCollectionPlan(
     subscription !== undefined && subscription.kind === 'OBJECT' ? subscription.fields.map((field) => field.name) : [];
   return {
     roots,
+    foldered: roots.length > 1,
     requestCount: roots.reduce((n, plan) => n + plan.requests.length, 0),
     subscriptions,
     problems,
   };
+}
+
+/** The collection the plan lands as: a folder a root type where it folders, a GraphQL request a root field. */
+export function plannedGraphqlTree(plan: GraphqlCollectionPlan): PlannedCollectionTree {
+  return plannedGroupsTree(
+    plan.roots.map((root) => ({
+      folder: plan.foldered ? root.typeName : null,
+      lead: { kind: 'graphql' },
+      requests: root.requests,
+    })),
+  );
 }

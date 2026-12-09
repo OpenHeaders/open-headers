@@ -85,6 +85,18 @@
   }
 }
 
+// The read-only line the header draws beside itself. It keeps its
+// height in the editor's flex column and follows a bottom-docked
+// header to the foot of the editor, where it comes first in the
+// markup so it still sits between the header and the body.
+.rules-editor-header-line {
+  flex-shrink: 0;
+}
+
+.rules-editor-header-line--bottom {
+  order: 1;
+}
+
 .rules-editor-header-title {
   flex: 1;
   min-width: 0;
@@ -611,7 +623,9 @@
 
 // ── Workflow view ──────────────────────────────────────────────────
 // The graph and its docked panel on one grid. Side by side the panel's
-// track is `--oh-workflow-panel-width`; in an editor pane too narrow for
+// track is `--oh-workflow-panel-width` — four tenths of the pane until a
+// drag sets it, which is the panel's least width (360px) in the narrowest
+// pane that shows the two side by side; in an editor pane too narrow for
 // that the two stack — the graph above, the panel under it — and the
 // track is `--oh-workflow-panel-height`. A divider's drag writes its one
 // property and nothing else; each is capped so the graph keeps room.
@@ -622,7 +636,9 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) min(var(--oh-workflow-panel-height, 58%), 85%);
+  // Stacked, the panel rests at three tenths of the pane — its least
+  // height (160px) in a short one — and a drag takes it to 85% at most.
+  grid-template-rows: minmax(0, 1fr) min(var(--oh-workflow-panel-height, max(160px, 30%)), 85%);
 }
 
 .oh-workflow-view-graph {
@@ -656,16 +672,298 @@
   }
 }
 
-// The bar of the selected step rests dim over the graph, and is whole under the pointer, under the keys, and while
-// its step picker is open.
-.oh-wf-graph-bar {
+// A step kind's row: its word, and at its right what the kind acts on —
+// the request kinds it takes today in their own tint, the ones to come
+// greyed.
+.oh-wf-picker-row--kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-wf-picker-kinds {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'SF Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.oh-wf-picker-kind--soon {
+  color: var(--ant-color-text-quaternary);
+}
+
+// A workflow with no step: the ways to begin, in the middle of the graph.
+// The graph under it keeps its own gestures everywhere but on the rows.
+.oh-wf-start {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.oh-wf-start-lead {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--oh-wf-text-secondary);
+}
+
+// What stands over the graph rests dim, so the graph is what the eye
+// meets: the bar of the selected step, and the graph's own controls — the
+// groups along the pane's foot, the map in its corner, the button that
+// adds a step. Each is whole under the pointer, under the keys, and while
+// what it opened is open.
+.oh-wf-graph-bar,
+.oh-wf-graph-chrome {
   opacity: 0.5;
   transition: opacity 0.15s ease;
 
   &:hover,
   &:focus-within,
-  &[data-picker-open='true'] {
+  &:focus-visible,
+  &[data-picker-open='true'],
+  &[data-open='true'] {
     opacity: 1;
+  }
+}
+
+// The graph's legend: three small cards side by side, each a drawing of
+// its subject over the gestures that act on it. A card is as wide as its
+// longest row, within bounds; past them a row's words wrap under its cap.
+.oh-wf-legend {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ant-color-text);
+}
+
+.oh-wf-legend-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.oh-wf-legend-cards {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.oh-wf-legend-card {
+  flex: none;
+  min-width: 150px;
+  max-width: 210px;
+}
+
+.oh-wf-legend-subject {
+  margin: 8px 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-wf-legend-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+  font-size: 11.5px;
+
+  > kbd,
+  > .oh-wf-legend-or {
+    flex: none;
+  }
+}
+
+.oh-wf-legend-or {
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-wf-legend-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  color: var(--ant-color-text-secondary);
+
+  > span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+}
+
+// A card's drawing: a piece of the graph's own ground, with its marks small.
+.oh-wf-legend-scene {
+  position: relative;
+  height: 74px;
+  overflow: hidden;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
+  background-color: var(--oh-wf-bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--oh-wf-ground-dot) 1px, transparent 1.5px);
+  background-size: 13px 13px;
+}
+
+.oh-wf-legend-node {
+  position: absolute;
+  left: 50%;
+  width: 118px;
+  height: 46px;
+  margin-left: -59px;
+  border-radius: 7px;
+  background: var(--oh-wf-surface);
+  box-shadow: var(--oh-wf-node-shadow);
+
+  &[data-selected='true'] {
+    box-shadow: 0 0 0 2px var(--oh-wf-accent);
+  }
+}
+
+// Cut by the node's own corners, so the start bar follows its top edge.
+.oh-wf-legend-node-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.oh-wf-legend-node-start {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--oh-wf-accent);
+}
+
+.oh-wf-legend-node-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 14px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--oh-wf-card-border);
+  background: var(--oh-wf-card-head);
+}
+
+.oh-wf-legend-node-code,
+.oh-wf-legend-node-name {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.oh-wf-legend-node-code {
+  width: 14px;
+}
+
+.oh-wf-legend-node-name {
+  width: 30px;
+  background: var(--oh-wf-quiet);
+}
+
+.oh-wf-legend-node-kind {
+  width: 16px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 2px;
+  background: var(--oh-wf-tag-bg);
+}
+
+.oh-wf-legend-node-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 7px;
+}
+
+.oh-wf-legend-node-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.2px solid var(--oh-wf-idle);
+  border-radius: 50%;
+}
+
+.oh-wf-legend-node-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  > span {
+    height: 3.5px;
+    border-radius: 2px;
+    background: var(--oh-wf-idle);
+  }
+}
+
+// The line runs from the ring under the upper node down to the lower one.
+.oh-wf-legend-line {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  margin-left: -5px;
+  fill: var(--oh-wf-line);
+  stroke: var(--oh-wf-line);
+}
+
+.oh-wf-legend-ring {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border: 2px solid var(--oh-wf-accent);
+  border-radius: 50%;
+  background: var(--oh-wf-surface);
+}
+
+.oh-wf-legend-map {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 40px;
+  height: 27px;
+  border-radius: 4px;
+  background: var(--oh-wf-surface);
+  box-shadow: var(--oh-wf-node-shadow);
+
+  &::before,
+  &::after {
+    position: absolute;
+    width: 12px;
+    height: 5px;
+    border-radius: 1px;
+    background: var(--oh-wf-idle);
+    content: '';
+  }
+
+  &::before {
+    top: 6px;
+    left: 8px;
+  }
+
+  &::after {
+    top: 15px;
+    left: 18px;
   }
 }
 
@@ -744,7 +1042,9 @@
 
 @container editor (min-width: 900px) {
   .oh-workflow-view {
-    grid-template-columns: minmax(0, 1fr) min(var(--oh-workflow-panel-width, 620px), 55%);
+    // At rest the graph has six tenths of the pane and the panel four —
+    // 620px at most on a wide pane; a drag takes the panel to 55% at most.
+    grid-template-columns: minmax(0, 1fr) min(var(--oh-workflow-panel-width, min(620px, 40%)), 55%);
     grid-template-rows: minmax(0, 1fr);
   }
 
@@ -963,6 +1263,14 @@
   font-size: 0.9167em;
   line-height: 1.3;
   color: var(--oh-wf-text-secondary);
+}
+
+// A sentence with a tag after it: a wrapping row, the tag dropping to the left edge where it does not fit.
+.oh-wf-card-line-tagged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
 }
 
 .oh-wf-card-state {
@@ -1892,6 +2200,63 @@ button.oh-wf-steps-grip {
 // panes. The rows of a "when" are the workflow criteria card's
 // (`.oh-wf-criteria-grid`), the grips its steps card's.
 
+// A mock's reference in its header: its text gives way before it wraps,
+// its copy mark stays.
+.oh-mock-reference {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+
+  > :first-child {
+    min-width: 0;
+  }
+
+  > :last-child {
+    flex: none;
+  }
+}
+
+// A running mock's address after its reference: the dot, then the whole
+// address — the port alone once the editor's pane is narrow.
+.oh-mock-address {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+
+  > .oh-mock-address-port {
+    display: none;
+  }
+}
+
+@container editor (max-width: 640px) {
+  .oh-mock-address > .oh-mock-address-whole {
+    display: none;
+  }
+
+  .oh-mock-address > .oh-mock-address-port {
+    display: inline;
+  }
+}
+
+// What the tab says of its run under the header: plain, never a warning.
+.oh-mock-run-line {
+  flex: none;
+  padding: 4px 16px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
+
+  // What a line offers, after its sentence: Refresh on the values line.
+  > .ant-btn-link {
+    height: auto;
+    margin-left: 8px;
+    padding: 0;
+    font-size: inherit;
+  }
+}
+
 .oh-mock-tabs.ant-tabs {
   flex: none;
   padding: 0 16px;
@@ -2106,5 +2471,226 @@ button.oh-wf-steps-grip {
   > :first-child {
     flex: 1;
     min-width: 0;
+  }
+}
+
+// The Log tab: the calls, the newest first; a call opened sits beside
+// them, and the foot says what a log keeps. The rows are a workflow's
+// History rows (`.oh-wf-history-row`) on the log's own columns.
+.oh-mock-log {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oh-wf-text);
+
+  &[data-opened='true'] {
+    grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+
+    > .oh-mock-log-list {
+      border-right: 1px solid var(--oh-wf-card-border);
+    }
+  }
+}
+
+.oh-mock-log-list {
+  min-width: 0;
+  overflow-y: auto;
+}
+
+// When, the method, the path, what answered, the status.
+.oh-mock-log-grid {
+  display: grid;
+  grid-template-columns: 84px 30px minmax(0, 1fr) minmax(0, 150px) 34px;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.oh-mock-log-head,
+.oh-mock-log-row {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.oh-mock-log-head {
+  padding-top: 6px;
+}
+
+.oh-mock-log-status {
+  text-align: right;
+}
+
+// A call nothing of the mock answered.
+.oh-mock-log-row[data-missed='true'] > .oh-mock-log-answer {
+  color: var(--ant-color-warning-text);
+}
+
+.oh-mock-log-foot {
+  // The longhands: the stylesheet's compiler would divide a `1 / -1`.
+  grid-column-start: 1;
+  grid-column-end: -1;
+  padding: 6px 16px;
+  border-top: 1px solid var(--oh-wf-card-border);
+}
+
+// One call opened: its line, then its two halves.
+.oh-mock-call-pane {
+  min-width: 0;
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+}
+
+.oh-mock-call-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  > .oh-mock-route-path {
+    flex: 0 1 auto;
+  }
+
+  > .oh-mock-call-answer {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  > .ant-btn-link {
+    flex: none;
+    height: auto;
+    padding: 0;
+  }
+
+  // The close mark, at the line's end.
+  > .ant-btn-text {
+    flex: none;
+    margin-left: auto;
+  }
+}
+
+.oh-mock-call-halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 20px;
+}
+
+.oh-mock-call-half {
+  min-width: 0;
+}
+
+.oh-mock-call-title {
+  margin: 10px 0 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+// A half's headers, and the call's query: a name, then its value whole.
+.oh-mock-call-pairs {
+  display: grid;
+  grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
+  gap: 2px 10px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+// The State tab: the line that says what Clear does, with Clear at its
+// end, then one section a list — its route, how many rows, the rows.
+.oh-mock-state {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--oh-wf-text);
+}
+
+.oh-mock-state-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 2px;
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > .ant-btn {
+    flex: none;
+  }
+}
+
+.oh-mock-state-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 0 4px;
+
+  > .oh-mock-route-path {
+    flex: 0 1 auto;
+  }
+
+  > .oh-wf-quiet {
+    flex: none;
+  }
+}
+
+// Between the two widths the list gives up its Answer column, and a
+// call nothing answered keeps its tone on the path.
+@container editor (max-width: 900px) and (min-width: 701px) {
+  .oh-mock-log[data-opened='true'] {
+    .oh-mock-log-grid {
+      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
+    }
+
+    .oh-mock-log-answer {
+      display: none;
+    }
+
+    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
+      color: var(--ant-color-warning-text);
+    }
+  }
+}
+
+// A pane too narrow for five columns: the same, whether a call is opened or not.
+@container editor (max-width: 480px) {
+  .oh-mock-log {
+    .oh-mock-log-grid {
+      grid-template-columns: 84px 30px minmax(0, 1fr) 34px;
+    }
+
+    .oh-mock-log-answer {
+      display: none;
+    }
+
+    .oh-mock-log-row[data-missed='true'] > .oh-mock-route-path {
+      color: var(--ant-color-warning-text);
+    }
+  }
+}
+
+// A narrow pane: the opened call under the list, its halves one under the other.
+@container editor (max-width: 700px) {
+  .oh-mock-log[data-opened='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(150px) minmax(0, 1fr) auto;
+
+    > .oh-mock-log-list {
+      border-right: 0;
+      border-bottom: 1px solid var(--oh-wf-card-border);
+    }
+  }
+
+  .oh-mock-call-halves {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

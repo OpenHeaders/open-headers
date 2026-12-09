@@ -14,15 +14,24 @@
 
 export type DomStorageArea = 'local' | 'session';
 
-/** One inspectable origin of the inspected tab (main frame first). */
+/** Where the browser puts a frame's stores: the page's site, and
+ *  whether the frame — or a frame above it — is of another site. */
+export interface StoragePartition {
+  topLevelSite: string;
+  crossSite: boolean;
+}
+
+/** One store of the inspected tab (the page's own first): an origin,
+ *  and whether its frame is embedded by another site. `frameId` is the
+ *  frame the store is read through. */
 export interface StorageScope {
   frameId: number;
   origin: string;
   url: string;
   isMainFrame: boolean;
-  /** Serialized storage key — present only while the host's CDP tier can
-   *  observe it (attached tab). Display-only partition evidence. */
-  storageKey?: string;
+  /** Absent on a host that does not say — frames of one origin then
+   *  count as one store. */
+  partition?: StoragePartition;
 }
 
 /** One DOM storage entry; `clipped` marks a preview-capped value. */
@@ -218,9 +227,10 @@ export interface StorageQuota {
   overrideActive?: boolean;
 }
 
-/** The site-data types the clear gesture can remove. All but one are
- *  origin-scoped; `sessionStorage` is per-tab by nature and clears the
- *  INSPECTED tab's frame through the DOM-storage plane. */
+/** The site-data types the clear gesture can remove. All but
+ *  `cookies` live in a store and are cleared in the store's own frame;
+ *  `sessionStorage` is per-tab by nature and reaches the INSPECTED tab
+ *  alone. Cookies live with hosts: their leg clears the store's host. */
 export type SiteDataType =
   | 'cacheStorage'
   | 'cookies'
@@ -324,13 +334,15 @@ export interface StorageInspectorHost {
   /** Read the scope's storage usage against its origin quota; `null`
    *  when neither transport can answer (non-secure context, frame gone). */
   readQuota(tabId: number, frameId: number): Promise<StorageQuota | null>;
-  /** Clear the scope origin's site data (cookies, DOM storage,
-   *  IndexedDB, Cache Storage, service workers); `types` narrows the
-   *  clear to a subset, absent means all five. `false` on any failure. */
+  /** Clear one store's site data (DOM storage, IndexedDB, Cache
+   *  Storage, service workers — that store's alone) and its host's
+   *  cookies; `types` narrows the clear to a subset, absent means all
+   *  six. `false` on any failure. */
   clearSiteData(tabId: number, frameId: number, types?: ReadonlyArray<SiteDataType>): Promise<boolean>;
   /** Simulate a custom storage quota for the scope's origin (attached
    *  tabs only); `null` clears the simulation. `false` on any failure —
-   *  including a detached tab, which has no override control. */
+   *  including a detached tab and a store embedded by another site,
+   *  which have no override control. */
   setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null): Promise<boolean>;
   /** Delete a whole named cache; `false` on any failure. */
   deleteCache(tabId: number, frameId: number, cache: string): Promise<boolean>;

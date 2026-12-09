@@ -142,7 +142,7 @@ describe('the snapshot watermark', () => {
     const hubLog = new InMemoryMutationLog();
     __initSyncServiceForTests(wsId, { log: hubLog });
     for (const name of ['a', 'b', 'c', 'd']) {
-      await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(name), ctx('hub')) });
+      await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(name), ctx('hub')) }, 'person');
     }
     const hubVector = await readWorkspaceStateVector(wsId);
     expect(Object.keys(hubVector)).toEqual(['hub']);
@@ -197,7 +197,7 @@ describe('the snapshot watermark', () => {
     const hubLog = new InMemoryMutationLog();
     __initSyncServiceForTests(wsId, { log: hubLog });
     for (const name of ['a', 'b', 'c', 'd']) {
-      await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(name), ctx('hub')) });
+      await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(name), ctx('hub')) }, 'person');
     }
     const first = await join(hubLog, {});
     const snapshotFrame = first.reply.frames.find((f): f is SyncSnapshotMessage => f.type === SYNC_SNAPSHOT_TYPE);
@@ -210,7 +210,7 @@ describe('the snapshot watermark', () => {
     // The hub writes on after the snapshot was taken.
     __initSyncServiceForTests(wsId, { log: hubLog });
     const later = seedRule(makeRule('later'), ctx('hub'));
-    await applySyncRequest({ type: 'oh.sync.apply', batch: later });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: later }, 'person');
 
     const third = await join(hubLog, receiverVector);
     expect(third.result.sentSnapshot).toBe(false);
@@ -223,11 +223,13 @@ describe('the snapshot watermark', () => {
     // ids; its vector now covers the hub's clock from the rows
     // themselves, above the watermark.
     __initSyncServiceForTests(wsId, { log: receiverLog });
-    await applySyncRequest({
-      type: 'oh.sync.apply',
-      batch: { batchId: later.batchId, mutations: streamed },
-      applyOrigin: 'inbound',
-    });
+    await applySyncRequest(
+      {
+        type: 'oh.sync.apply',
+        batch: { batchId: later.batchId, mutations: streamed },
+      },
+      'inbound',
+    );
     expect((await rows(receiverLog)).length).toBe(rowsBefore + streamed.length);
     const after = await readWorkspaceStateVector(wsId);
     expect(after.hub).toEqual(later.mutations[later.mutations.length - 1].hlc);

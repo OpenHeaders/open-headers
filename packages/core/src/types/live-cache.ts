@@ -7,7 +7,9 @@
  * bridge RPC. The pure shape lives here as the single source of truth.
  */
 
+import type { ExecutionPlaceReason } from '../execution-place';
 import type { CircuitSnapshot } from '../live';
+import type { ExecutionPlaceRole } from './request';
 
 /**
  * How the *producing* host's last refresh of a live value fared, as a
@@ -38,6 +40,19 @@ export type RefreshHealth = 'ok' | 'source-failing' | 'auth-failing';
  * refresh), so the failure point lives on the row-level `lastErrorStepId`.
  */
 export type WorkflowStepOutcome = 'completed' | 'skipped';
+
+/**
+ * A schedule's fire that found its workflow's place not ready and waits
+ * for it: nothing was sent and nothing was counted.
+ */
+export interface WorkflowPlaceWait {
+  /** Wall-clock ms of the first fire that found the place not ready. */
+  since: number;
+  /** The place the run is set to open its connections at. */
+  place: ExecutionPlaceRole;
+  /** Why that place is not ready, in the place reader's own word. */
+  reason: ExecutionPlaceReason['kind'];
+}
 
 /**
  * One workflow's last-extraction snapshot for one environment.
@@ -108,11 +123,11 @@ export interface WorkflowRunCache {
    * the embedded request's executable surface, the workflow definition,
    * or a variable it resolves — but the value has NOT been re-extracted
    * since. Distinct from time-staleness (`expiresAt`): a definitionally-
-   * stale value is wrong-recipe, not merely old. Set on a *manual*-
-   * trigger workflow's rows when a material edit lands (the workflow
-   * must not auto-run), so the LV picker / inspector can badge "needs
-   * re-run." A successful `putWorkflowRunCache` writes a row without
-   * this flag, clearing it.
+   * stale value is wrong-recipe, not merely old. Set on a workflow's
+   * rows when a material edit lands, whatever its schedule — an edit
+   * never starts a run — so every surface that shows the value says
+   * "needs re-run." A successful `putWorkflowRunCache` writes a row
+   * without this flag, clearing it.
    */
   definitionallyStale?: boolean;
   /**
@@ -126,7 +141,7 @@ export interface WorkflowRunCache {
    * The flag's only other clear path is a successful local
    * `putWorkflowRunCache`, which a pure consumer never reaches — so without
    * this timestamp the flag would stick forever on a connected peer (a
-   * permanent wrong-"needs re-run" badge + a 30s alarm hot-loop). The merge
+   * permanent wrong-"needs re-run" badge). The merge
    * (`applySyncedLiveValues`) clears the flag when a synced value with
    * `extractedAt ≥ definitionallyStaleSince` lands — that value provably
    * post-dates the recipe change, so it is the corrected value. Comparing a
@@ -164,6 +179,15 @@ export interface WorkflowRunCache {
    */
   exclusiveDegradedSince?: number;
   /**
+   * Set while this host's scheduled fires wait for the workflow's place.
+   * A fire that finds the place not ready keeps it — `since` from the
+   * first such fire — and the next fire that finds the place ready lifts
+   * it; a run that passes writes a row without it, a run that fails keeps
+   * it. Host-local runner bookkeeping — never enters
+   * {@link LiveValueRecord}, never syncs.
+   */
+  placeWait?: WorkflowPlaceWait;
+  /**
    * The producing host's last-refresh health for this row (WS-C C7).
    * Unlike the host-local bookkeeping above, this is part of the synced
    * value subset — it rides §4 in {@link LiveValueRecord} so a deferring
@@ -184,7 +208,7 @@ export interface WorkflowRunCache {
  * (`circuit`, `consecutiveFailures`, `lastError*`, `lastExtractorOk`,
  * `serverWaitUntil`, `stepResponseBytes`, `stepOutcomes`, `definitionallyStale`,
  * `definitionallyStaleSince`,
- * `lastSyncedValueAt`, `exclusiveDegradedSince`) is per-host *runner*
+ * `lastSyncedValueAt`, `exclusiveDegradedSince`, `placeWait`) is per-host *runner*
  * bookkeeping that each host derives for itself and never syncs.
  *
  * `workflowUid` + `environmentId` are carried explicitly (not only in

@@ -60,6 +60,45 @@ export interface AsyncApiSchema {
   end: number | null;
 }
 
+/**
+ * The sections of `components` the census reads for their names alone —
+ * every kind of reusable part but a message and a schema, which it
+ * reads whole. In the order their groups are listed.
+ */
+export const ASYNCAPI_NAMED_COMPONENT_KINDS = [
+  'securitySchemes',
+  'servers',
+  'serverVariables',
+  'channels',
+  'operations',
+  'replies',
+  'replyAddresses',
+  'parameters',
+  'correlationIds',
+  'operationTraits',
+  'messageTraits',
+  'tags',
+  'externalDocs',
+  'serverBindings',
+  'channelBindings',
+  'operationBindings',
+  'messageBindings',
+] as const;
+
+export type AsyncApiNamedComponentKind = (typeof ASYNCAPI_NAMED_COMPONENT_KINDS)[number];
+
+export interface AsyncApiNamedComponent {
+  /** Map key under its section of `components`. */
+  name: string;
+  offset: number;
+  end: number | null;
+}
+
+export interface AsyncApiComponentSection {
+  kind: AsyncApiNamedComponentKind;
+  parts: AsyncApiNamedComponent[];
+}
+
 export interface AsyncApiChannel {
   /** Channel id — the map key under `channels`. */
   name: string;
@@ -109,6 +148,13 @@ export interface AsyncApiCensus {
   componentMessages: AsyncApiMessage[];
   /** Reusable schemas under `components.schemas`. */
   componentSchemas: AsyncApiSchema[];
+  /** Every other section of `components` that holds a part, in the
+   *  kinds' own order. */
+  componentSections: AsyncApiComponentSection[];
+  /** Where each section the text writes as a mapping is declared, by its
+   *  path from the document's root: `servers`, `channels`, `operations`,
+   *  `components`, and `components.<kind>` for a kind of reusable part. */
+  sectionOffsets: Record<string, number>;
   issues: AsyncApiIssue[];
 }
 
@@ -116,10 +162,12 @@ export interface AsyncApiCensus {
  *  a non-mapping root, or no `asyncapi` version declaration. Position
  *  formatted into the message where the AST carries one. */
 export class AsyncApiParseError extends Error {
-  /** Character offset of the offending spot. */
-  readonly offset: number;
+  /** Where reading stopped, as a character offset, when the text is not
+   *  valid YAML or JSON; null when the text reads but is not an AsyncAPI
+   *  document. */
+  readonly offset: number | null;
 
-  constructor(message: string, offset: number) {
+  constructor(message: string, offset: number | null) {
     super(message);
     this.name = 'AsyncApiParseError';
     this.offset = offset;

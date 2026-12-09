@@ -11,6 +11,10 @@
  * mounted claimant receives the chord. It owns the chord outright —
  * an unsaveable top layer swallows the keystroke rather than letting
  * it fall through and save a layer the user isn't looking at.
+ *
+ * A surface that stays mounted while it is not shown (a form kept for
+ * its unsaved fields) passes `active`: it claims the chord only while
+ * it is on screen.
  */
 
 import { buildChordsFromEvent, useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
@@ -25,17 +29,18 @@ export interface SaveShortcutApi {
   handleSaveRef: RefObject<(() => void) | null>;
 }
 
-export function useSaveShortcut(): SaveShortcutApi {
+export function useSaveShortcut(active = true): SaveShortcutApi {
   const saveLabel = useShortcutLabel('save');
   const saveChord = useSettingValue('keyboard.save');
   const handleSaveRef = useRef<(() => void) | null>(null);
   useEffect(() => {
+    if (!active) return;
     claimants.push(handleSaveRef);
     return () => {
       const i = claimants.indexOf(handleSaveRef);
       if (i !== -1) claimants.splice(i, 1);
     };
-  }, []);
+  }, [active]);
   useEffect(() => {
     if (typeof saveChord !== 'string' || !saveChord) return;
     const onKey = (e: KeyboardEvent) => {

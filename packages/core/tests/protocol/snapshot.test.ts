@@ -7,14 +7,17 @@ import {
   redactHostLocalSnapshotKeys,
   redactSameDeviceOnlySnapshotKeys,
   redactSensitiveSnapshotKeys,
+  redactServerAloneSnapshotKeys,
   SAME_DEVICE_ONLY_SNAPSHOT_KEYS,
   SENSITIVE_SNAPSHOT_KEYS,
+  SERVER_ALONE_SNAPSHOT_KEYS,
   SNAPSHOT_SCHEMA_VERSION,
   SYNC_SNAPSHOT_TYPE,
   SyncSnapshotMessageSchema,
   type WorkspaceSnapshot,
   WorkspaceSnapshotSchema,
 } from '../../src/protocol';
+import { MIN_SCHEMA_VERSION } from '../../src/schemas';
 
 function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnapshot {
   return {
@@ -27,7 +30,9 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     workspaceVariables: [],
     vault: [],
     trustedRoots: [],
+    specRules: [],
     workspaceRoots: [],
+    people: [],
     folders: [],
     requests: [],
     requestCollections: [],
@@ -106,10 +111,14 @@ describe('WorkspaceSnapshotSchema', () => {
       'scriptPackages',
       'specs',
       'mocks',
+      'people',
+      'specRules',
     ] as const) {
       delete (snap as Partial<WorkspaceSnapshot>)[key];
     }
     const parsed = v.parse(WorkspaceSnapshotSchema, snap);
+    expect(parsed.people).toEqual([]);
+    expect(parsed.specRules).toEqual([]);
     expect(parsed.grpcRequests).toEqual([]);
     expect(parsed.specs).toEqual([]);
     expect(parsed.websocketRequests).toEqual([]);
@@ -243,6 +252,48 @@ describe('redactHostLocalSnapshotKeys', () => {
     });
     const before = JSON.parse(JSON.stringify(snap));
     redactHostLocalSnapshotKeys(snap);
+    expect(snap).toEqual(before);
+  });
+});
+
+describe('redactServerAloneSnapshotKeys', () => {
+  const people: WorkspaceSnapshot['people'] = [
+    {
+      people: {
+        schemaVersion: MIN_SCHEMA_VERSION,
+        rows: [{ id: '0190a000-0000-7000-8000-00000000000a', name: 'John Doe', kind: 'user' }],
+      },
+    },
+  ];
+
+  it("only lists the people record as the server's alone, a key none of the other three lists hold", () => {
+    expect(SERVER_ALONE_SNAPSHOT_KEYS).toEqual(['people']);
+    const others: readonly string[] = [
+      ...SENSITIVE_SNAPSHOT_KEYS,
+      ...SAME_DEVICE_ONLY_SNAPSHOT_KEYS,
+      ...HOST_LOCAL_SNAPSHOT_KEYS,
+    ];
+    for (const key of SERVER_ALONE_SNAPSHOT_KEYS) expect(others).not.toContain(key);
+  });
+
+  it('blanks the people record but keeps synced entities flowing', () => {
+    const rules = [{ uid: 'r-1' }] as unknown as WorkspaceSnapshot['rules'];
+    const redacted = redactServerAloneSnapshotKeys(makeSnapshot({ people, rules }));
+    expect(redacted.people).toEqual([]);
+    expect(redacted.rules).toBe(rules);
+  });
+
+  it('is not what a wire path applies: the three wire emptiers leave the record as written', () => {
+    const snap = makeSnapshot({ people });
+    expect(redactSensitiveSnapshotKeys(snap).people).toBe(people);
+    expect(redactSameDeviceOnlySnapshotKeys(snap).people).toBe(people);
+    expect(redactHostLocalSnapshotKeys(snap).people).toBe(people);
+  });
+
+  it('does not mutate the input', () => {
+    const snap = makeSnapshot({ people });
+    const before = JSON.parse(JSON.stringify(snap));
+    redactServerAloneSnapshotKeys(snap);
     expect(snap).toEqual(before);
   });
 });

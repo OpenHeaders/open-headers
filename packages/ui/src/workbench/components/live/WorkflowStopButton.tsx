@@ -10,9 +10,16 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, ConfigProvider, theme } from 'antd';
 import type React from 'react';
 
-/** What a two-faced button's word wears to hold the width of its other face's word. */
-export function heldLabel(face: 'run' | 'stop', other: string): { className: string; 'data-other': string } {
-  return { className: `oh-wf-held-label oh-wf-held-label--${face}`, 'data-other': other };
+/**
+ * What a two-faced button's word wears to hold the width of its other
+ * face's word. A Run and its Stop carry marks of two widths, so each
+ * names its face; two faces whose marks are one width are `even`.
+ */
+export function heldLabel(face: 'run' | 'stop' | 'even', other: string): { className: string; 'data-other': string } {
+  return {
+    className: face === 'even' ? 'oh-wf-held-label' : `oh-wf-held-label oh-wf-held-label--${face}`,
+    'data-other': other,
+  };
 }
 
 interface Props {

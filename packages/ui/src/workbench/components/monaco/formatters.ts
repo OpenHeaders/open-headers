@@ -1,7 +1,7 @@
 /**
  * Register Monaco `DocumentFormattingEditProvider`s for languages Monaco
- * has no built-in formatter for: Prettier for JavaScript and XML, the
- * core GraphQL printer for `graphql`.
+ * has no built-in formatter for: Prettier for JavaScript, XML and
+ * YAML, the core GraphQL printer for `graphql`.
  *
  * Monaco's language-service dispatch model:
  *   • `editor.action.formatDocument` (the action our Format button +
@@ -11,7 +11,7 @@
  *     their LSP contributions (`language/json/monaco.contribution`
  *     etc.). We do NOT override them — Monaco's built-ins are good,
  *     use zero extra bundle, and already ship via the LSP workers.
- *   • JS / TS / XML have no built-in formatter in Monaco. We register
+ *   • JS / TS / XML / YAML have no built-in formatter in Monaco. We register
  *     our own Prettier-backed provider here so the same action works
  *     everywhere.
  *
@@ -27,7 +27,7 @@ import type { LanguageId } from '../../languages/registry';
 
 /** Languages that get a Prettier-backed provider. Must be Monaco
  *  language ids — `text` maps to Monaco's `plaintext` and gets none. */
-const REGISTER_FOR: LanguageId[] = ['javascript', 'xml'];
+const REGISTER_FOR: LanguageId[] = ['javascript', 'xml', 'yaml'];
 
 export function registerPrettierFormatters(m: typeof monaco): void {
   for (const language of REGISTER_FOR) {

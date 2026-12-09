@@ -47,8 +47,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'inactiv',
   'workbench.editors.live.circuit.idleHint': 'Niciun cache încă — rulați fluxul de lucru pentru a-l popula.',
-  'workbench.editors.live.circuit.pausedLabel': 'în pauză',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'în backoff',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Circuitul este deschis după {count} eșec consecutiv. Reîncercarea automată este amânată. Apăsați „Reîncercare acum” pentru a ocoli backoff-ul.',
       few: 'Circuitul este deschis după {count} eșecuri consecutive. Reîncercarea automată este amânată. Apăsați „Reîncercare acum” pentru a ocoli backoff-ul.',
@@ -371,6 +371,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'Rularea evidențiată este cea desenată pe graf.',
   'workbench.editors.live.history.shownRun': 'Se afișează rularea de la {when}',
   'workbench.editors.live.history.backToLatest': 'Înapoi la cea mai recentă',
+  'workbench.editors.live.history.clearView': 'Golește vizualizarea',
+  'workbench.editors.live.history.noRunShown': 'Nicio rulare afișată',
   'workbench.editors.live.workflow.run': 'Rulare',
   'workbench.editors.live.workflow.stop': 'Oprire',
   'workbench.editors.live.workflow.stopInStatus': 'Oprire în Starea fluxurilor de lucru',
@@ -383,6 +385,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'La fiecare {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Înainte de expirare',
   'workbench.editors.live.workflow.disabledTag': 'Dezactivat',
+  'workbench.editors.live.workflow.pausedTag': 'În pauză',
+  'workbench.editors.live.workflow.pauseSchedule': 'Pune programarea în pauză',
+  'workbench.editors.live.workflow.resumeSchedule': 'Reia programarea',
   'workbench.editors.live.workflow.notFound': 'Fluxul de lucru nu a fost găsit.',
   'workbench.editors.live.workflow.needsUpdate':
     'Acest flux de lucru are pași care necesită o versiune mai nouă de OpenHeaders. Actualizați pentru a-l edita sau rula.',
@@ -398,7 +403,7 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': 'Flux de lucru nou',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': 'Pas',
+  'workbench.editors.live.form.addStepButton': 'Adăugare pas',
   'workbench.editors.live.form.enabledAria': 'Flux de lucru activat',
   'workbench.editors.live.form.enabled': 'Activat',
   'workbench.editors.live.form.disabled': 'Dezactivat',
@@ -406,9 +411,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'Doar secvențial în v1. Execuția paralelă va veni într-o versiune viitoare.',
   'workbench.editors.live.form.runsSection': 'Rulare',
-  'workbench.editors.live.form.sessionPolicyInfo': 'Un flux de lucru cu pași de sesiune rulează când apăsați Rulare.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Un flux de lucru cu pași de sesiune dă un verdict; capturile sale nu sunt expuse ca variabile Live.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'Un flux de lucru cu pași de sesiune rulează după programarea sa în aplicația desktop sau pe un server.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'Acest pas necesită o versiune mai nouă de OpenHeaders.',
@@ -551,23 +555,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': 'Anulare',
   'workbench.editors.live.graph.redo': 'Refacere',
   'workbench.editors.live.graph.autoArrange': 'Aranjare automată',
-  'workbench.editors.live.graph.legendGroupSteps': 'Pași',
-  'workbench.editors.live.graph.legendGroupView': 'Vizualizare',
-  'workbench.editors.live.graph.legendGroupHistory': 'Istoric',
-  'workbench.editors.live.graph.legendOpen': 'Deschiderea unui pas',
-  'workbench.editors.live.graph.legendOpenHow': 'Faceți clic pe el',
-  'workbench.editors.live.graph.legendActions': 'Acțiunile pasului',
-  'workbench.editors.live.graph.legendActionsHow': 'Faceți clic dreapta pe el',
-  'workbench.editors.live.graph.legendConnect': 'Conectarea a doi pași',
-  'workbench.editors.live.graph.legendConnectHow': 'Trageți de la inelul de sub un pas',
-  'workbench.editors.live.graph.legendMove': 'Mutarea unui pas',
-  'workbench.editors.live.graph.legendMoveHow': 'Trageți-l',
-  'workbench.editors.live.graph.legendDelete': 'Ștergerea unui pas sau a unei linii',
-  'workbench.editors.live.graph.legendPan': 'Panoramare',
-  'workbench.editors.live.graph.legendPanHow': 'Trageți fundalul',
-  'workbench.editors.live.graph.legendPanHowMap': 'Trageți fundalul sau harta',
-  'workbench.editors.live.graph.legendZoom': 'Zoom',
-  'workbench.editors.live.graph.legendZoomHow': 'Derulați sau ciupiți',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': 'Un pas',
+  'workbench.editors.live.graph.legendCardConnection': 'O conexiune',
+  'workbench.editors.live.graph.legendCardView': 'Vizualizarea',
+  'workbench.editors.live.graph.legendClick': 'Clic',
+  'workbench.editors.live.graph.legendRightClick': 'Clic dreapta',
+  'workbench.editors.live.graph.legendDrag': 'Tragere',
+  'workbench.editors.live.graph.legendScroll': 'Derulare',
+  'workbench.editors.live.graph.legendPinch': 'Ciupire',
+  'workbench.editors.live.graph.legendOr': 'sau',
+  'workbench.editors.live.graph.legendOpens': 'îl deschide',
+  'workbench.editors.live.graph.legendShowsActions': 'acțiunile lui',
+  'workbench.editors.live.graph.legendMoves': 'îl mută',
+  'workbench.editors.live.graph.legendConnects': 'inelul: conectează',
+  'workbench.editors.live.graph.legendDeletes': 'șterge selecția',
+  'workbench.editors.live.graph.legendPans': 'fundalul: panoramează',
+  'workbench.editors.live.graph.legendPansMap': 'fundalul sau harta: panoramează',
+  'workbench.editors.live.graph.legendZooms': 'zoom',
   'workbench.editors.live.graph.requestNotFound': 'Cererea nu a fost găsită',
   'workbench.editors.live.graph.noRequestSelected': 'Nicio cerere selectată',
   'workbench.editors.live.graph.capturesPrefix': 'capturează',
@@ -584,6 +589,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Mediu necunoscut',
   'workbench.editors.live.status.activeSuffix': '(activ)',
   'workbench.editors.live.status.pillPaused': 'ÎN PAUZĂ',
+  'workbench.editors.live.status.pillBackingOff': 'ÎN BACKOFF',
+  'workbench.editors.live.status.pausedSince': 'în pauză · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'pus în pauză de {name} · {when}',
+  'workbench.editors.live.status.pauseFailed': 'Programarea nu a putut fi pusă în pauză.',
+  'workbench.editors.live.status.resumeFailed': 'Programarea nu a putut fi reluată.',
   'workbench.editors.live.status.pillProbing': 'VERIFICARE',
   'workbench.editors.live.status.pillRetrying': 'REÎNCERCARE',
   'workbench.editors.live.status.pillHealthy': 'SĂNĂTOS',
@@ -591,6 +601,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} cu reîncercare',
   'workbench.editors.live.status.summaryProbing': '{count} în verificare',
   'workbench.editors.live.status.summaryPaused': '{count} în pauză',
+  'workbench.editors.live.status.summaryBackingOff': '{count} în backoff',
   'workbench.editors.live.status.loading': 'Se încarcă…',
   'workbench.editors.live.status.empty':
     'Nicio rulare de flux de lucru încă. Creați un flux de lucru și apăsați „Rulare”.',
@@ -601,6 +612,14 @@ export const workbenchLive = {
     'De câte ori a trecut circuitul în starea DESCHIS în ciclul curent. Se înjumătățește la o recuperare bine așezată în timp și scade cu unu la o recuperare recentă.',
   'workbench.editors.live.status.nextAttempt': 'următoarea încercare {countdown}',
   'workbench.editors.live.status.serverWait': 'Serverul a cerut o așteptare · următoarea încercare {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'ÎN AȘTEPTARE',
+  'workbench.editors.live.status.summaryWaiting': '{count} în așteptare',
+  'workbench.editors.live.status.waitDesktopApp': 'Așteaptă de {duration} aplicația desktop · neconectată',
+  'workbench.editors.live.status.waitServer': 'Așteaptă de {duration} serverul · neconectat',
+  'workbench.editors.live.status.waitNoServer':
+    'Așteaptă de {duration} un server · acest spațiu de lucru nu are niciunul',
+  'workbench.editors.live.status.waitServerOff': 'Așteaptă de {duration} serverul · dezactivat în Setări',
+  'workbench.editors.live.status.waitPlace': 'Așteaptă de {duration} un loc care îl poate rula',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Ora reală la care va rula următoarea verificare automată. Apăsați „Rulare acum” pentru a o ocoli.',
   'workbench.editors.live.status.runNow': 'Rulare acum',
@@ -619,10 +638,28 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     'Fluxul de lucru sau o intrare pe care o rezolvă s-a schimbat de când a fost extrasă această valoare — rulați-l din nou pentru a extrage din nou.',
   'workbench.editors.live.status.neverRunForEnv': 'nicio rulare pentru acest mediu — apăsați „Rulare” pentru a popula',
-  'workbench.editors.live.status.notRunYet': 'încă nerulat — apăsați „Rulare”',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Creare flux de lucru din „{name}”',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': 'Acest flux de lucru nu are încă niciun pas',
+  'workbench.editors.live.start.addStepDesc': 'Un tip de pas sau o cerere salvată',
+  'workbench.editors.live.start.addStepDescNoRequests': 'Un tip de pas',
+  'workbench.editors.live.start.fromCollection': 'Dintr-o colecție',
+  'workbench.editors.live.start.fromCollectionDesc': 'Fiecare cerere bifată devine un pas',
+  'workbench.editors.live.start.fromCollectionNone': 'Nicio cerere salvată încă',
+  'workbench.editors.live.start.example': 'Exemplu: {name}',
+  'workbench.editors.live.start.exampleDesc': 'Pași pe colecția exemplu „{collection}”',
+  'workbench.editors.live.start.exampleDescAdds': 'Adaugă colecția exemplu, apoi pașii ei',
+  'workbench.editors.live.overview.stepsNone': 'Niciun pas încă.',
+  'workbench.editors.live.workflow.noSteps': 'Adăugați un pas înainte de a salva.',
+  'workbench.editors.live.picker.kindSoon': '{kind} — în curând',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Adăugare {count} pas',
+      few: 'Adăugare {count} pași',
+      other: 'Adăugare {count} de pași',
+    }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Creare flux de lucru ({count} pas)',

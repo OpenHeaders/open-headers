@@ -9,15 +9,20 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'Filter Syntax',
-  'panel.docs.nav.filterSyntax.summary':
-    'Text tokens, property filters, and the match toggles — every card filters one shared example capture.',
+  'panel.docs.nav.filterSyntax.summary': 'What a filter box reads.',
+  'panel.docs.nav.filterText.summary':
+    'Bare words, a leading minus to leave requests out, and quotes for an exact phrase.',
+  'panel.docs.nav.filterProperties.summary':
+    'key:value tokens that check one attribute of a request — domain, status, method, type, header, size, cache.',
+  'panel.docs.nav.filterToggles.summary':
+    'Match case, whole word and regex — the three buttons inside every filter input, and their keys.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'The property keys of the Headers, Cookies and Initiator filters, and what the plain inputs match.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   // Filter grammar (`api users`, `-term`, `domain:`, `is:from-cache`,
-  // `larger-than:100k`, …), the toggle glyphs (Aa / ab / .*), the Alt+C /
-  // Alt+W / Alt+R chords, the × clear glyph, and everything inside the
+  // `larger-than:100k`, …), the × clear glyph, and everything inside the
   // FilterExample device (mock input text, the example-capture rows, its
   // kicker, ✓/✗ glyphs, per-row failure reasons) ride raw — S18 diagram
   // boundary. DiagramFrame captions, card prose, titles and headings key.
@@ -38,7 +43,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'The example capture',
   'panel.docs.filterSyntax.headingProperty': 'Property filters',
   'panel.docs.filterSyntax.headingToggles': 'Match toggles',
-  'panel.docs.filterSyntax.headingElsewhere': 'Everywhere else',
 
   'panel.docs.filterSyntax.textTitle': 'Text',
   'panel.docs.filterSyntax.text1':
@@ -115,14 +119,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1And': 'and',
   'panel.docs.filterSyntax.matchCase1Suffix': "are the same filter. On, the term must match the URL's exact casing.",
   'panel.docs.filterSyntax.matchCaseCaption':
-    'With Aa on, “Users” matches nothing — every URL in the capture is lowercase.',
+    'With {glyph} on, “Users” matches nothing — every URL in the capture is lowercase.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Whole Word',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'The term only matches at word boundaries —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'and friends count as boundaries. Use it when a short term is buried inside longer words.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '“user” no longer matches inside “users” — with ab off, request #7 would match.',
+    '“user” no longer matches inside “users” — with {glyph} off, request #7 would match.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

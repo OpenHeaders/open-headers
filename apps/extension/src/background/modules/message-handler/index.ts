@@ -5,7 +5,7 @@
  * The dispatch is a table lookup (`registry`): each `message.type` resolves
  * to one handler module under `handlers/`. This router owns only what can't
  * be a plain table entry:
- *   - the `target: 'background'` script-host RPC from the offscreen doc,
+ *   - the `target: 'background'` script traffic from the offscreen doc's rooms,
  *   - the host-neutral sync/awareness passthrough (`dispatchSyncRpc`), which
  *     must run before the table since its types aren't registered,
  *   - the `proxy-*` / unknown fallthrough,
@@ -19,8 +19,9 @@ import type { ScriptHostRequest } from '@openheaders/core/scripts';
 import { dispatchSyncRpc } from '@openheaders/oracle/rpc';
 import { runtime } from '@utils/browser-runtime';
 import { logger } from '@utils/logger';
+import type { RoomCallAnswer } from '@/shared/script-rooms-wire';
 import type { MessageHandlerContext, SendResponse } from '@/types/browser';
-import { handleScriptHostRequest } from '../offscreen-host';
+import { answerRoomCall, noteRoomFault } from '../offscreen-host';
 import { registry } from './registry';
 
 function createSafeResponse(sendResponse: SendResponse): SendResponse {
@@ -86,17 +87,21 @@ export function handleGeneralMessage(
       return false;
     }
 
-    // Script sandbox host RPC (from offscreen doc). Tagged with
-    // `target: 'background'` so we route it here instead of letting the
-    // offscreen doc's broker handle its own messages.
+    // A script's `oh.*` call, from the offscreen document's rooms
+    // (`@/shared/script-rooms-wire`). Tagged with `target: 'background'`
+    // so it is routed here and the document ignores its own traffic. A
+    // call this host failed under is answered as not answered: none of
+    // the failure's words go back to a script.
     if (message.target === 'background' && message.type === 'script.host-request') {
-      const request = message.request as ScriptHostRequest;
-      handleScriptHostRequest(request)
-        .then((response) => respond(response))
-        .catch((err: Error) =>
-          respond({ executionId: request.executionId, rpcId: request.rpcId, ok: false, error: err.message }),
-        );
+      answerRoomCall(message.request as ScriptHostRequest).then(
+        (response) => respond({ answered: true, response } satisfies RoomCallAnswer),
+        () => respond({ answered: false } satisfies RoomCallAnswer),
+      );
       return true;
+    }
+    if (message.target === 'background' && message.type === 'script.fault') {
+      noteRoomFault(String(message.detail));
+      return false;
     }
 
     // Sync + awareness wire channels — host-neutral dispatcher in

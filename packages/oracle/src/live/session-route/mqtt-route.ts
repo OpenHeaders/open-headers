@@ -47,7 +47,7 @@ export async function executeMqttRequestRoute(
   try {
     const pinned = pinExecuteScope(scope);
     if (pinned === null) return { success: true, snapshot: errorMqttSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
-    const { workspaceId, readWorkspaceId, forwarded } = pinned;
+    const { workspaceId, readWorkspaceId } = pinned;
 
     let request: MqttRequest | undefined;
     if (mqttRequestUid) {
@@ -64,9 +64,7 @@ export async function executeMqttRequestRoute(
 
     const lease = host.mqttTransportFor(scope.placeBackendId, readWorkspaceId);
     const scriptHost =
-      host.resolveScriptHost !== undefined
-        ? await host.resolveScriptHost({ workspaceId: readWorkspaceId, forwarded })
-        : null;
+      host.resolveScriptHost !== undefined ? await host.resolveScriptHost({ workspaceId: readWorkspaceId }) : null;
     const snapshot = await executeMqttSession(request, {
       workspaceId,
       environmentId: scope.environmentId,

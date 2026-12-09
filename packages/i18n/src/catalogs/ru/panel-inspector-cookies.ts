@@ -201,6 +201,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Сначала сохраните или отмените правки — документ открывается из хранилища браузера',
   'panel.inspector.cookies.edit.openTitle': 'Открыть этот cookie как вкладку документа',
+  'panel.inspector.cookies.edit.discard': 'Отменить',
   'panel.inspector.cookies.edit.save': 'Сохранить',
   'panel.inspector.cookies.edit.unresolved': 'Не разрешается — создайте переменную или исправьте ссылку.',
   'panel.inspector.cookies.edit.writes': 'Запишет: {value}',
@@ -209,12 +210,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'имя cookie',
   'panel.inspector.cookies.edit.valuePlaceholder': 'значение или {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': 'Вставьте заголовок cookie',
+  'panel.inspector.cookies.edit.paste.placeholder': 'Вставьте заголовок cookie или код',
   'panel.inspector.cookies.edit.paste.hint': 'Необязательно — заполняет поля ниже',
   'panel.inspector.cookies.edit.paste.filledMark': 'Заполнено из вставки',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Заполнено из заголовка Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Заполнен весь cookie',
   'panel.inspector.cookies.edit.paste.filledPair': 'Заполнены Name и Value',
   'panel.inspector.cookies.edit.paste.ignored': 'пропущено: {list}',
+  'panel.inspector.cookies.edit.paste.unread': 'не прочитано: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'срок уже истёк',
   'panel.inspector.cookies.edit.paste.undo': 'Отменить',
   'panel.inspector.cookies.edit.paste.undoAll': 'Отменить всё',
@@ -266,12 +268,17 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Флаг Cookie',
   'panel.inspector.cookies.fieldInfo.paste.title': 'Вставка cookie',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    'Вставьте скопированный заголовок, и форма заполнится сама. До сохранения в браузер ничего не попадает.',
+    'Вставьте скопированный заголовок или код из консоли, и форма заполнится сама. До сохранения в браузер ничего не попадает.',
   'panel.inspector.cookies.fieldInfo.paste.heading': 'Что можно вставить',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': 'Один cookie с атрибутами — заполняет все поля.',
   'panel.inspector.cookies.fieldInfo.paste.cookie':
     'Несколько имён и значений — становятся списком, который сохраняется разом.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Одно имя и значение — заполняет только Name и Value.',
+  'panel.inspector.cookies.fieldInfo.paste.code': 'Код из консоли или его результат — читается, но не выполняется.',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'Скопированный запрос — его cookie читаются, ничего не отправляется.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'Список cookie, HAR или cookies.txt — все cookie, которые в нём есть.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Принимает ссылки {{variable}}, разрешаемые один раз при сохранении — хранилище сохраняет разрешённый текст.',
   'panel.inspector.cookies.fieldInfo.name.summary':
@@ -384,8 +391,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Цвет',
   'panel.inspector.cookies.columnInfo.sec.green': 'зелёный',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Включено / strict — надёжно защищён.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'обычный',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — отправляется при межсайтовых GET верхнего уровня.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'жёлтый',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — отправляется при межсайтовых GET верхнего уровня.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — отправляется с каждым межсайтовым запросом.',
   'panel.inspector.cookies.columnInfo.sec.red': 'красный',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Отсутствует там, где требуется (SameSite=None без Secure, __Host- без Secure, …) — браузер отклонит.',

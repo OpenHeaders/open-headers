@@ -316,6 +316,35 @@ describe('gatherWorkspaceExport — mocks', () => {
   });
 });
 
+describe('gatherWorkspaceExport — the rules file', () => {
+  const rulesFile = { text: 'extends: spectral:oas\nrules:\n  info-contact: off\n' };
+
+  it('a whole workspace ships its rules file as written', async () => {
+    seedWorkspace({ rules: [makeHeaderRule()] });
+    blobs.set('oh.ws.ws-test.specRules', rulesFile);
+    const res = await gatherer.gatherWorkspaceExport('ws-test', { kind: 'workspace' }, OPTS);
+    expect(res!.input.entities.specRules).toEqual(rulesFile);
+  });
+
+  it('a workspace that has none ships no key', async () => {
+    seedWorkspace({ rules: [makeHeaderRule()] });
+    const res = await gatherer.gatherWorkspaceExport('ws-test', { kind: 'workspace' }, OPTS);
+    expect(res!.input.entities).not.toHaveProperty('specRules');
+  });
+
+  it('a selection ships none, as it ships no spec', async () => {
+    seedWorkspace({ rules: [makeHeaderRule()] });
+    blobs.set('oh.ws.ws-test.specRules', rulesFile);
+    const res = await gatherer.gatherWorkspaceExport(
+      'ws-test',
+      { kind: 'selection', selection: { rules: ['rul00001'] } },
+      OPTS,
+    );
+    expect(res!.input.entities.rules.map((r) => r.uid)).toEqual(['rul00001']);
+    expect(res!.input.entities).not.toHaveProperty('specRules');
+  });
+});
+
 describe('gatherWorkspaceExport — child order', () => {
   const collection: Collection = {
     schemaVersion: 5,

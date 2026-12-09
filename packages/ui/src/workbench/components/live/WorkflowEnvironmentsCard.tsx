@@ -18,10 +18,13 @@ import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnviron
 import { Tooltip } from 'antd';
 import type React from 'react';
 import { Fragment, useEffect, useState } from 'react';
+import { useWorkspaceServer } from '../../execution-place/useWorkspaceServer';
 import {
   classifyRun,
   describeCircuit,
+  describePlaceWait,
   describeRunSchedule,
+  describeSchedulePause,
   formatCountdown,
   type PerEnvRunSummary,
   serverWaitFireAt,
@@ -34,6 +37,7 @@ import { workflowSectionInfo } from './workflow-section-info';
 
 const WARNING_INK = 'var(--oh-wf-blocked)';
 const DANGER_INK = 'var(--oh-wf-failure)';
+const PLAIN_INK = 'var(--oh-wf-text)';
 
 interface Fact {
   key: string;
@@ -44,48 +48,89 @@ interface RowProps {
   entry: PerEnvRunSummary;
   name: string;
   refresh: RefreshPolicy;
-  /** The workflow gives a verdict and publishes no live variable. */
-  verdictOnly: boolean;
+  /** A person paused the workflow's schedule: the row promises no next run. */
+  schedulePaused: boolean;
+  /** When — the row says "paused · 2h ago" where the next run's promise stood. */
+  schedulePausedAt: number | undefined;
+  /** Who, by name — the row says "paused by John Doe · 2h ago" where the pause names a person. */
+  schedulePausedBy: string | undefined;
+  /** Whether the workspace has a server — what a row that waits for one says. */
+  workspaceHasServer: boolean;
 }
 
-const EnvironmentRow: React.FC<RowProps> = ({ entry, name, refresh, verdictOnly }) => {
+const EnvironmentRow: React.FC<RowProps> = ({
+  entry,
+  name,
+  refresh,
+  schedulePaused,
+  schedulePausedAt,
+  schedulePausedBy,
+  workspaceHasServer,
+}) => {
   const t = useT();
   const { run } = entry;
   const circuit = describeCircuit(run, t);
   // The schedule's own line counts down a server's wait, to the later of it and the circuit's.
   const waitsOnServer = serverWaitFireAt(run, refresh) !== null;
-  // A paused circuit and a server's wait count down to the next attempt; nothing else ticks.
+  // The row's scheduled fires wait for the workflow's place: the card says the row's own sentence.
+  // A paused schedule has no fire coming, so none waits.
+  const placeWaitLine = schedulePaused ? null : describePlaceWait(run, workspaceHasServer, t);
+  // A circuit that backs off and a server's wait count down to the next attempt, a wait for the
+  // place counts up; nothing else ticks — and no countdown ticks for a schedule a person paused:
+  // no attempt is coming.
   const [, setNow] = useState(Date.now());
-  const counting = waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now());
+  const counting =
+    placeWaitLine !== null ||
+    (!schedulePaused && (waitsOnServer || (circuit.nextAttemptAt !== null && circuit.nextAttemptAt > Date.now())));
   useEffect(() => {
     if (!counting) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [counting]);
 
+  const pauseFact: Fact | null =
+    schedulePausedAt === undefined
+      ? null
+      : {
+          key: 'paused',
+          node: (
+            <span data-testid="wf-env-paused" style={{ color: PLAIN_INK }}>
+              {describeSchedulePause({ at: schedulePausedAt, by: schedulePausedBy }, t)}
+            </span>
+          ),
+        };
+
   const facts: Fact[] = [];
   if (run === null) {
     facts.push({
       key: 'never',
-      node: (
-        <span style={{ color: WARNING_INK }}>
-          {t(
-            verdictOnly ? 'workbench.editors.live.status.notRunYet' : 'workbench.editors.live.status.neverRunForEnv',
-          )}
-        </span>
-      ),
+      node: <span style={{ color: WARNING_INK }}>{t('workbench.editors.live.status.neverRunForEnv')}</span>,
     });
+    if (pauseFact !== null) facts.push(pauseFact);
   } else {
-    for (const chunk of describeRunSchedule(run, refresh, t)) {
+    const scheduleFacts: Fact[] = describeRunSchedule(run, refresh, t, Date.now(), schedulePaused).map((chunk) => ({
+      key: chunk.text,
+      node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
+    }));
+    // The pause stands where the next run's promise stood: after when the run was.
+    if (pauseFact !== null) scheduleFacts.splice(run.extractedAt > 0 ? 1 : 0, 0, pauseFact);
+    facts.push(...scheduleFacts);
+    if (placeWaitLine !== null) {
       facts.push({
-        key: chunk.text,
-        node: <span style={chunk.tone === 'warning' ? { color: WARNING_INK } : undefined}>{chunk.text}</span>,
+        key: 'place-wait',
+        node: (
+          <span data-testid="wf-env-wait" style={{ color: PLAIN_INK }}>
+            {placeWaitLine}
+          </span>
+        ),
       });
     }
     // A healthy circuit says nothing: the row's dot already does.
     if (circuit.level === 'red' || circuit.level === 'yellow') {
       const countdown =
-        circuit.nextAttemptAt !== null && !waitsOnServer ? formatCountdown(circuit.nextAttemptAt) : '';
+        circuit.nextAttemptAt !== null && !waitsOnServer && !schedulePaused
+          ? formatCountdown(circuit.nextAttemptAt)
+          : '';
       facts.push({
         key: 'circuit',
         node: (
@@ -152,14 +197,26 @@ interface Props {
   refresh: RefreshPolicy;
   /** How many live variables read the workflow. */
   boundCount: number;
-  /** The workflow gives a verdict and publishes no live variable: the card says nothing of bindings. */
-  verdictOnly: boolean;
+  /** A person paused the workflow's schedule. */
+  schedulePaused?: boolean;
+  /** When they did: each row says it. */
+  schedulePausedAt?: number;
+  /** Who did, by name, where the pause names a person: each row says it. */
+  schedulePausedBy?: string;
 }
 
-const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, verdictOnly }) => {
+const WorkflowEnvironmentsCard: React.FC<Props> = ({
+  runs,
+  refresh,
+  boundCount,
+  schedulePaused = false,
+  schedulePausedAt,
+  schedulePausedBy,
+}) => {
   const t = useT();
   const { activeEnvironmentId } = useEnvironments();
   const nameOf = useEnvironmentName();
+  const workspaceHasServer = useWorkspaceServer() !== null;
   const entries = summarizeRunsByEnv(runs, activeEnvironmentId ?? null);
 
   return (
@@ -170,11 +227,9 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, 
       // The active environment stands first, there before its first run.
       fold={{ id: 'environments', summary: entries.length > 0 ? nameOf(entries[0].environmentId) : undefined }}
       extra={
-        !verdictOnly && (
-          <span className="oh-wf-label" data-testid="wf-env-bound">
-            {t('workbench.editors.live.status.boundCount', { count: boundCount })}
-          </span>
-        )
+        <span className="oh-wf-label" data-testid="wf-env-bound">
+          {t('workbench.editors.live.status.boundCount', { count: boundCount })}
+        </span>
       }
     >
       {entries.map((entry) => (
@@ -183,7 +238,10 @@ const WorkflowEnvironmentsCard: React.FC<Props> = ({ runs, refresh, boundCount, 
           entry={entry}
           name={nameOf(entry.environmentId)}
           refresh={refresh}
-          verdictOnly={verdictOnly}
+          schedulePaused={schedulePaused}
+          schedulePausedAt={schedulePausedAt}
+          schedulePausedBy={schedulePausedBy}
+          workspaceHasServer={workspaceHasServer}
         />
       ))}
     </WorkflowCard>

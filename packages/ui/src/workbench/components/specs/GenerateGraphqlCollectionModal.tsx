@@ -10,21 +10,23 @@
  * one GraphqlRequest per root field with its synthesized document and
  * example variables pre-filled, then record the collection's
  * `specLink` ({specUid, sourceHash} — the root file's saved-content
- * hash, the same identity the drift judge compares against).
+ * hash, the same identity the drift judge compares against). The tree
+ * beside the fields is that plan, drawn as it will land.
  * Subscription fields are named and left out; write-path failures
  * count into an honest partial toast; schema problems surface as
  * warnings while what resolved still generates.
  */
 
-import { ImportOutlined } from '@ant-design/icons';
 import { hashImportSource } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
-import { Alert, App as AntApp, Button, Input, Modal, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, App as AntApp, Input, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
-import { buildGraphqlCollectionPlan, type GraphqlCollectionPlan } from './graphql-collection-plan';
+import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
+import { GenerateCollectionFrame, GenerateColumns, GenerateNameField } from './GenerateCollectionFrame';
+import { buildGraphqlCollectionPlan, type GraphqlCollectionPlan, plannedGraphqlTree } from './graphql-collection-plan';
 
 interface GenerateGraphqlCollectionModalProps {
   open: boolean;
@@ -34,6 +36,8 @@ interface GenerateGraphqlCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  generation reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayGenerate: boolean;
   onCancel: () => void;
   onGenerated?: (collectionUid: string) => void;
 }
@@ -43,9 +47,11 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
   spec,
   content,
   editorDirty,
+  mayGenerate,
   onCancel,
   onGenerated,
 }) => {
+  const { token } = theme.useToken();
   const { message } = AntApp.useApp();
   const t = useT();
   const requestsApi = useRequests();
@@ -68,16 +74,18 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
     [open, spec, url],
   );
 
+  const tree = useMemo(() => (plan === null ? null : plannedGraphqlTree(plan)), [plan]);
   const canGenerate = plan !== null && plan.requestCount > 0 && !busy && name.trim().length > 0;
 
   const handleGenerate = useCallback(async () => {
-    if (plan === null || plan.requestCount === 0 || busy) return;
+    if (!mayGenerate || plan === null || plan.requestCount === 0 || busy) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
-      const coll = await requestsApi.createCollection(trimmed);
+      // Made from a spec, not by hand: it arrives, held until trusted.
+      const coll = await requestsApi.createCollection(trimmed, { arrival: true });
       if (!coll) {
         message.error(t('workbench.editors.spec.generate.failed'));
         return;
@@ -86,7 +94,7 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
       let failed = 0;
       for (const root of plan.roots) {
         let parentPath = coll.path;
-        if (plan.roots.length > 1) {
+        if (plan.foldered) {
           const folder = await requestsApi.createFolder(root.typeName, coll.path);
           if (folder) parentPath = folder.path;
           else failed++;
@@ -118,123 +126,94 @@ const GenerateGraphqlCollectionModal: React.FC<GenerateGraphqlCollectionModalPro
     } finally {
       setBusy(false);
     }
-  }, [plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
+  }, [mayGenerate, plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
   return (
-    <Modal
+    <GenerateCollectionFrame
       open={open}
-      title={
-        <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
-          {t('workbench.editors.spec.generate.modalTitle')}
-        </span>
-      }
+      editorDirty={editorDirty}
+      busy={busy}
+      canGenerate={canGenerate}
       onCancel={onCancel}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button onClick={onCancel} size="small" disabled={busy}>
-            {t('shared.action.cancel')}
-          </Button>
-          <Tooltip title={canGenerate ? undefined : t('workbench.editors.spec.generate.nameRequired')}>
-            <span>
-              <Button
-                type="primary"
-                size="small"
-                icon={<ImportOutlined />}
-                onClick={() => void handleGenerate()}
-                disabled={!canGenerate}
-                loading={busy}
-                data-testid="spec-generate-confirm"
-              >
-                {t('workbench.editors.spec.generate.action')}
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
-      }
-      width={640}
-      destroyOnHidden
+      onGenerate={() => void handleGenerate()}
     >
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('workbench.editors.spec.generateGraphql.blurb')}
-      </Typography.Paragraph>
-
-      {editorDirty && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('workbench.editors.spec.generate.dirtyHint')}
-          style={{ marginBottom: 12 }}
-        />
-      )}
-
       {plan !== null && plan.requestCount === 0 && (
         <Alert
           type="warning"
           showIcon
           title={t('workbench.editors.spec.generateGraphql.empty')}
-          style={{ marginBottom: 12 }}
           data-testid="spec-generate-graphql-empty"
         />
       )}
 
-      {plan !== null && plan.requestCount > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Input
-              size="small"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onPressEnter={() => void handleGenerate()}
-              placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
-              style={{ fontSize: 12, maxWidth: 280 }}
-              data-testid="spec-generate-name"
+      {plan !== null && tree !== null && plan.requestCount > 0 && (
+        <GenerateColumns
+          fields={
+            <>
+              <GenerateNameField value={name} onChange={setName} onPressEnter={() => void handleGenerate()} />
+              <div style={{ padding: '7px 0', borderBottom: `1px solid ${token.colorSplit}` }}>
+                <Typography.Text strong style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>
+                  {t('workbench.editors.spec.update.field.url')}
+                </Typography.Text>
+                <Input
+                  size="small"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onPressEnter={() => void handleGenerate()}
+                  placeholder={t('workbench.editors.spec.generateGraphql.urlPlaceholder')}
+                  style={{ fontSize: 12, fontFamily: "'SF Mono', monospace" }}
+                  data-testid="spec-generate-graphql-url"
+                />
+                <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+                  {t('workbench.editors.spec.generateGraphql.urlHint')}
+                </Typography.Text>
+              </div>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 11, margin: '7px 0 0' }}>
+                {t('workbench.editors.spec.generateGraphql.blurb')}
+              </Typography.Paragraph>
+            </>
+          }
+          tree={
+            <PlannedCollectionTreeView
+              name={name}
+              namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
+              tree={tree}
+              caption={t('workbench.editors.spec.generate.treeCaption')}
+              counts={[
+                t('workbench.editors.spec.generateGraphql.requestsCount', { count: tree.requestCount }),
+                ...(tree.folderCount > 0
+                  ? [t('workbench.editors.spec.generate.foldersCount', { count: tree.folderCount })]
+                  : []),
+              ].join(' · ')}
             />
-            <Space size={6} wrap>
-              <Tag>{t('workbench.editors.spec.generateGraphql.requestsCount', { count: plan.requestCount })}</Tag>
-              {plan.roots.map((root) => (
-                <Tag key={root.operation}>{root.typeName}</Tag>
-              ))}
-            </Space>
-          </div>
-          <Input
-            size="small"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onPressEnter={() => void handleGenerate()}
-            placeholder={t('workbench.editors.spec.generateGraphql.urlPlaceholder')}
-            style={{ fontSize: 12, fontFamily: "'SF Mono', monospace" }}
-            data-testid="spec-generate-graphql-url"
-          />
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-            {t('workbench.editors.spec.generateGraphql.urlHint')}
-          </Typography.Text>
-        </div>
-      )}
-
-      {plan !== null && plan.subscriptions.length > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('workbench.editors.spec.generateGraphql.subscriptionsSkipped', {
-            count: plan.subscriptions.length,
-            fields: plan.subscriptions.join(', '),
-          })}
-          style={{ marginTop: 8 }}
-          data-testid="spec-generate-graphql-subscriptions"
+          }
         />
       )}
 
-      {plan !== null &&
-        plan.problems.map((problem) => (
-          <Alert
-            key={problem}
-            type="warning"
-            showIcon
-            title={t('workbench.editors.spec.generateGraphql.problem', { message: problem })}
-            style={{ marginTop: 8 }}
-          />
-        ))}
-    </Modal>
+      {plan !== null && (plan.subscriptions.length > 0 || plan.problems.length > 0) && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+          {plan.subscriptions.length > 0 && (
+            <Alert
+              type="info"
+              showIcon
+              title={t('workbench.editors.spec.generateGraphql.subscriptionsSkipped', {
+                count: plan.subscriptions.length,
+                fields: plan.subscriptions.join(', '),
+              })}
+              data-testid="spec-generate-graphql-subscriptions"
+            />
+          )}
+          {plan.problems.map((problem) => (
+            <Alert
+              key={problem}
+              type="warning"
+              showIcon
+              title={t('workbench.editors.spec.generateGraphql.problem', { message: problem })}
+            />
+          ))}
+        </div>
+      )}
+    </GenerateCollectionFrame>
   );
 };
 

@@ -14,6 +14,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { build as esbuildBuild } from 'esbuild';
 import type { Plugin } from 'vite';
+// By its path: Vite bundles a config's relative imports itself.
+import { SERVED_PAGE_POLICY_FILE } from '../../packages/core/src/scripts/page-policy';
 
 export interface ServiceWorkerPluginOptions {
   /** Cache name for this build — the version+commit stamp; a new stamp purges older caches. */
@@ -54,6 +56,8 @@ export function serviceWorkerPlugin(options: ServiceWorkerPluginOptions): Plugin
       for (const fileName of Object.keys(bundle)) {
         if (fileName === 'index.html' || fileName === SW_FILE_NAME) continue;
         if (fileName.endsWith('.map')) continue;
+        // A server's to send, and nothing a page asks for.
+        if (fileName === SERVED_PAGE_POLICY_FILE) continue;
         precache.add(`/${fileName}`);
       }
       for (const url of publicFileUrls(publicDir)) precache.add(url);

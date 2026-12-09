@@ -51,3 +51,4 @@ export {
 } from './search-worker-handler';
 export type { MainToWorker, WorkerToMain } from './search-worker-protocol';
 export { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from './text-match-config';
+export { TEXT_MATCH_GLYPHS } from './text-match-glyphs';

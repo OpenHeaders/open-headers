@@ -69,6 +69,91 @@ export interface WhatsNewHistoryApi {
 }
 
 /**
+ * Why an Inspect window stays where it is though another tab is in front:
+ * the tab is one it cannot show, or its page holds an unsaved edit that a
+ * move would drop.
+ */
+export type HeldInspectorWindowStays = 'cannot-show' | 'unsaved-edit';
+
+/**
+ * What a panel page shows of the Inspect window it is held in, read through
+ * {@link Capabilities.heldInspectorWindow}.
+ */
+export interface HeldInspectorWindowView {
+  /**
+   * The tab the window is on: its name, in the page's own words, the host
+   * of its address, and where its site's icon is read from (`null` = it has
+   * none). `null` while the window holds no tab.
+   */
+  readonly tab: {
+    readonly id: number;
+    readonly title: string;
+    readonly host: string;
+    readonly iconUrl: string | null;
+  } | null;
+  /** Whether the window moves to the tab in front. */
+  readonly follow: boolean;
+  /** Why the window stays where it is though another tab is in front (`null` = it does not). */
+  readonly stays: HeldInspectorWindowStays | null;
+  /**
+   * The browser window the person was last in — the one whose active tab
+   * counts as focused. Never the Inspect window itself. `null` = none known.
+   */
+  readonly focusedWindowId: number | null;
+}
+
+/** A tab of a browser window, as {@link Capabilities.browserWindows} lists it. */
+export interface BrowserTabView {
+  readonly tabId: number;
+  /** Its name, in the page's own words — shown as text, cut to length. */
+  readonly title: string;
+  /** Where its site's icon is read from on this page (`null` = it has none, or the host shows none). */
+  readonly iconUrl: string | null;
+  /** Whether it is the active tab of its window. */
+  readonly active: boolean;
+}
+
+/** A browser window and its tabs, in their order in the window. */
+export interface BrowserWindowView {
+  readonly windowId: number;
+  readonly tabs: readonly BrowserTabView[];
+}
+
+/** The reader behind {@link Capabilities.browserWindows}. */
+export interface BrowserWindowsApi {
+  /** The windows as last read — the same list until it changes. Empty before the first read. */
+  get(): readonly BrowserWindowView[];
+  /**
+   * Hear the list change. The browser is read only while someone listens:
+   * the first listener starts the read, the last to leave stops it. Returns
+   * the unsubscribe handle.
+   */
+  subscribe(onChange: () => void): () => void;
+}
+
+/** The reader behind {@link Capabilities.heldInspectorWindow}. */
+export interface HeldInspectorWindowApi {
+  /**
+   * The view as it stands — the same object until it changes. `null` while
+   * the host holds no such window on this page.
+   */
+  get(): HeldInspectorWindowView | null;
+  /** Hear the view change. Returns the unsubscribe handle. */
+  subscribe(onChange: () => void): () => void;
+  /**
+   * Ask the host to turn following on or off. `ok: false` — the host did
+   * not take the ask. The view changes when the host's own record does.
+   */
+  setFollow(follow: boolean): Promise<{ ok: boolean }>;
+  /**
+   * Tell the host whether the page holds an edit not yet saved: while it
+   * does the host keeps the window on its tab. `ok: false` — the host did
+   * not take the word.
+   */
+  setUnsaved(unsaved: boolean): Promise<{ ok: boolean }>;
+}
+
+/**
  * Input to {@link Capabilities.pairWithCode}. `url` is the back-end's
  * WebSocket URL exactly as the user configured it (`backend.url`); the
  * host implementation derives the matching HTTP origin for the daemon's
@@ -680,6 +765,33 @@ export interface Capabilities {
   cdpInspection?: () => boolean;
 
   /**
+   * Open the request panel in a window of its own on a browser tab, held
+   * there by the host. Present only where the host can do it (the
+   * Chromium-family extension surfaces); absent elsewhere, where shared UI
+   * keeps showing the way to the panel inside the browser's developer
+   * tools. `ok: false` — the host refused: the tab is not a page it may
+   * enter, or the window could not be opened.
+   */
+  inspectorWindow?: (tabId: number) => Promise<{ ok: boolean }>;
+
+  /**
+   * A panel page's view of the window {@link Capabilities.inspectorWindow}
+   * opened it in: the tab the host holds it on, and the window's own choice
+   * to follow the tab in front. Present only on a page of a host that opens
+   * such windows; absent elsewhere, where shared UI draws nothing of it. Its
+   * view is `null` on a page the host does not hold.
+   */
+  heldInspectorWindow?: () => HeldInspectorWindowApi;
+
+  /**
+   * The browser's windows and their tabs, for a drawing of the browser.
+   * Present only on a page that can read them (the Chromium-family
+   * extension surfaces); absent elsewhere, where shared UI draws no browser.
+   * The Inspect window is never among them.
+   */
+  browserWindows?: () => BrowserWindowsApi;
+
+  /**
    * Marker capability for origin-scoped site-data clearing (the Storage
    * tool window's "Clear site data" gesture). Present only on hosts
    * whose runtime can wipe an origin's cookies / DOM storage /
@@ -855,6 +967,23 @@ export interface Capabilities {
   scriptRuntime?: () => readonly ScriptExecutionMode[];
 
   /**
+   * Declares that the scripts this surface edits run, on this host, in
+   * the engine's room when they ride Safe mode: an engine of their own
+   * with the room's own library beside `oh`, and nothing of the
+   * browser's or the node runtime's. The script editor then says what
+   * that room has: it offers `crypto.subtle` as the room gives it
+   * (hashing and HMAC signing), reads `TextDecoder` as UTF-8 alone, and
+   * underlines `Intl`, which a room has not. Registered by the
+   * extension's workbench where its manifest serves the script sandbox,
+   * by a served tab that runs scripts, and by the desktop app, where a
+   * workspace in Developer mode runs its scripts elsewhere and its
+   * editor reads as before. A host whose own room is not the engine's
+   * leaves it absent, and its editor declares the surface every runtime
+   * shares, as before.
+   */
+  scriptEngineRoom?: () => boolean;
+
+  /**
    * Declares that this surface's Sends open their sockets on a remote
    * answering host — its serving place — and names that host as the
    * user knows it (the tab's serving origin). The response's egress IP
@@ -901,6 +1030,32 @@ export interface Capabilities {
    * runs the executor, the serving daemon opens the socket.
    */
   delegatedSessionDispatch?: () => boolean;
+
+  /**
+   * Declares that this surface's OWN engine runs mocks: a Start here
+   * hands the mock to the engine's door, which listens on this machine
+   * (the context family — the engine reads its own copy). The shared
+   * reader resolves a mock to this surface only where this is
+   * registered; a node runtime alone says nothing about mocks.
+   * Registered by the desktop renderer, whose main process composes the
+   * door. A surface without it never runs a mock itself — the extension
+   * hands one to a place ({@link Capabilities.delegatedMockDispatch}),
+   * the web tab offers none.
+   */
+  mockRunner?: () => boolean;
+
+  /**
+   * Declares that this surface's mock Start HONOURS an explicit
+   * execution place: the surface's engine reads the mock and resolves
+   * its values, and the named backend runs it (the delegated mock
+   * frames). The shared reader offers a place only where this is
+   * registered AND that place's welcome said it runs mocks
+   * (`OH.backendMockPlaces`) — a connected place that did not say so is
+   * a disabled row, never a leg. Registered by the extension workbench,
+   * whose worker answers the mock channels with the wire's door as its
+   * way out.
+   */
+  delegatedMockDispatch?: () => boolean;
 
   /**
    * Declares that FORWARDED sends run scripts on the answering
@@ -1111,12 +1266,25 @@ export interface Capabilities {
   workflowSessionSteps?: () => boolean;
 
   /**
+   * Declares that this surface's host fires the schedule of a workflow
+   * that holds a session step (the workflow runs plan, Decisions log,
+   * S86): its scheduler hands a fire to a runner that runs such a
+   * workflow whole. Registered by the desktop app, whose main process
+   * fires and opens the session, and by the signed-in web tab, whose
+   * server does; the extension leaves it absent on every surface — its
+   * schedule fires in a worker that holds no session, so such a
+   * workflow's schedule is another host's. Every surface sets the
+   * schedule; where this is absent an (i) beside a schedule that is set
+   * names the hosts that run it. Presence is the whole signal.
+   */
+  workflowSessionSchedule?: () => boolean;
+
+  /**
    * Declares that this surface offers Listen, Send and Expect in a
-   * step's type selector (the workflow runs plan, Decisions log, S16):
-   * a build opts in, and one that does not leaves it absent — no release
-   * authors a session step until every released build reads one. A
-   * session step that exists is edited whether or not this is present.
-   * Presence is the whole signal.
+   * step's type selector (the workflow runs plan, Decisions log, S16 and
+   * S88): every build declares it unless it opts out at build time, and
+   * one that opts out leaves it absent. A session step that exists is
+   * edited whether or not this is present. Presence is the whole signal.
    */
   workflowSessionAuthoring?: () => boolean;
 
@@ -1143,6 +1311,33 @@ export interface Capabilities {
    * nothing. Presence is the whole signal.
    */
   workflowPageRun?: () => boolean;
+
+  /**
+   * Declares that this surface's page keeps an identity mirror of its
+   * own, in a realm apart from the host that holds the workspace list:
+   * what a back end said the person holds on a workspace reaches that
+   * mirror only once the page hands in the list it shows. Registered by
+   * the extension's pages and the desktop app's window. The web tab
+   * shares its host's realm, where the host's start hands the list in,
+   * and leaves it absent. Where it is present the page's identity feed
+   * hands in the page's own workspace list and follows what the back
+   * ends said, and whether the person holds an act on a workspace is not
+   * known until that list is read. Presence is the whole signal.
+   */
+  pageIdentityRealm?: () => boolean;
+
+  /**
+   * Declares that this surface checks a spec's text with its own
+   * readers alone while the same app on another browser also checks it
+   * against rules. Registered only by the extension on a browser whose
+   * manifest serves no rules page (Firefox and Safari). A host that runs
+   * the rules installs their runner instead, and a host that does
+   * neither — the desktop app, the web tab — shows a spec's problems as
+   * it always has. Where this is present the strip under a spec's text
+   * says in one sentence where the rules run. Presence is the whole
+   * signal.
+   */
+  specRulesElsewhere?: () => boolean;
 }
 
 export type CapabilityName = keyof Capabilities;

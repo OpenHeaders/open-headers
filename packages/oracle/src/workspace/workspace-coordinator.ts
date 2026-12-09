@@ -27,6 +27,7 @@
  * purge) follows every renderer-direct mutation that needs it.
  */
 
+import { redactServerAloneSnapshotKeys, redactSnapshotRowAuthors } from '@openheaders/core/protocol';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import {
@@ -37,10 +38,6 @@ import {
 import { purgeFilesForWorkspace } from '../entity/files-store';
 import { purgeOAuthForWorkspace } from '../entity/oauth-token-store';
 import { getPausedUids } from '../entity/pause-markers-store';
-import {
-  hydrateRequestScriptsReviewFromStorage,
-  switchToWorkspace as switchRequestScriptsReviewToWorkspace,
-} from '../entity/request-scripts-review-store';
 import {
   hydrateFromStorage as hydrateRequestsFromStorage,
   switchToWorkspace as switchRequestsToWorkspace,
@@ -100,12 +97,14 @@ function perWorkspaceDataKeys(workspaceId: string): StorageKey<unknown>[] {
     k.templateFolders,
     k.pauseMarkers,
     k.trustedRoots,
+    k.specRules,
     k.tabSession,
     k.panelLayout,
     k.settingsWorkspaceTaste,
     k.settingsWorkspaceBehavioral,
     k.importReports,
     k.requestScriptsReviewPending,
+    k.arrivalTrust,
     k.scriptPackages,
     k.responseExamples,
     k.grpcResponseExamples,
@@ -137,7 +136,6 @@ export async function hydrateActiveWorkspaceStores(): Promise<void> {
     hydrateRequestsFromStorage(),
     hydrateLiveWorkflowsFromStorage(),
     hydrateLiveVariablesFromStorage(),
-    hydrateRequestScriptsReviewFromStorage(),
   ]);
   // Default "User Templates" collection is seeded lazily on first
   // template create (message-handler `createTemplate` dispatch). Eager
@@ -173,7 +171,6 @@ export async function swapPerWorkspaceStores(targetId: string): Promise<void> {
     switchRequestsToWorkspace(targetId),
     switchLiveWorkflowsToWorkspace(targetId),
     switchLiveVariablesToWorkspace(targetId),
-    switchRequestScriptsReviewToWorkspace(targetId),
   ]);
 
   // One broad cache-invalidation baseline reset — the union of
@@ -277,8 +274,12 @@ export async function duplicateWorkspace(
     orgId: options.targetOrgId ?? source.orgId,
   });
 
+  // The copy is replayed as this host's own writes, and who the
+  // source's work is by is the server's alone to write: the copy starts
+  // with no people record, and no row of it is seeded under the person
+  // the source's row names.
   const retargeted = {
-    ...snapshot,
+    ...redactSnapshotRowAuthors(redactServerAloneSnapshotKeys(snapshot)),
     workspaceId: newMeta.id,
     ...(includeSecrets ? {} : { vault: [], oauthBundles: [] }),
     // Live values are ephemeral cache keyed by run-key; the duplicate

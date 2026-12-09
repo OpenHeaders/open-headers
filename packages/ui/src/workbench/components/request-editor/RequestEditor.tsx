@@ -30,6 +30,7 @@
 import { CaretRightOutlined, CopyOutlined, LoadingOutlined, SwapOutlined } from '@ant-design/icons';
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import { type PageSessionKnob, resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSecretManagerReferenceCount } from '@openheaders/ui/shared/secret-manager-references';
 import { REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
@@ -54,6 +55,7 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
 import { isConvertibleToGraphql } from '@openheaders/core/graphql';
 import { useConvertRequestToGraphql } from '../../hooks/useConvertRequestToGraphql';
 import { useCopyRequestSnippet } from '../../hooks/useCopyRequestSnippet';
@@ -61,15 +63,9 @@ import type { DraftData } from '../../hooks/useSaveRequestFlow';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
-import type { PageSessionKnob } from '../../execution-place/resolve-execution-place';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { useRequestWorkflowStepContext } from '../live/useRequestWorkflowStepContext';
@@ -100,7 +96,7 @@ import {
   NO_INHERITED_SETTINGS,
 } from '../shared/inherited-settings/inherited-settings';
 import RequestTabContent from './RequestTabContent';
-import ScriptModeTag from './ScriptModeTag';
+import ScriptsTabTag from './ScriptsTabTag';
 import RequestUrlBar from './RequestUrlBar';
 import { takeHandoffResponse } from './response-handoff';
 import { capturedResponseFromSnapshot } from '../response-example/example-draft';
@@ -167,6 +163,14 @@ interface RequestEditorProps {
   /** Opens a container's Settings section — the Settings rows'
    *  "Inherited from … · Edit in parent" line. */
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
+  /** Whether the person may convert the request to a GraphQL one. */
+  mayConvertToGraphql: boolean;
+  /** Whether the person may make a workflow — the response's Create new workflow. */
+  mayCreateWorkflow: boolean;
+  /** Whether the person may save a response as an example — the response's Save Response. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the send goes to it. */
+  maySendAtServer: boolean;
 }
 
 /** Payload the request editor hands the extract action. */
@@ -197,6 +201,10 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   onOpenContainerAuth,
   onOpenContainerScripts,
   onOpenContainerSettings,
+  mayConvertToGraphql,
+  mayCreateWorkflow,
+  maySaveResponse,
+  maySendAtServer,
 }) => {
   const { token } = theme.useToken();
   const { message } = App.useApp();
@@ -211,7 +219,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     execute,
   } = useRequests();
   const copySnippet = useCopyRequestSnippet();
-  const convertToGraphql = useConvertRequestToGraphql();
+  const convertToGraphql = useConvertRequestToGraphql(mayConvertToGraphql);
 
   const isCreateMode = mode === 'request-create';
 
@@ -303,9 +311,11 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // The reprime hook below replays into the draft when clean; conflicts
   // surface against the live snapshot when dirty.
   const editingScopeWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
-  // This device's saved place per request — composed onto the live
-  // entity so the draft primes from it and dirty covers it.
-  const places = useRequestExecutionPlaces(editingScopeWorkspaceId);
+  // The request's own place on this device — kept at once by the place
+  // button and the Settings tab's Runs on row, no part of the draft. A
+  // request never saved has no uid to key it: its pick stays here until
+  // the first Save hands it over.
+  const place = useOwnExecutionPlace(editingScopeWorkspaceId, isCreateMode ? null : (requestUid ?? null));
   useEffect(() => {
     if (isCreateMode || !requestUid || !editingScopeWorkspaceId) return;
     const mirror = getRequestSyncMirrorForWorkspace(editingScopeWorkspaceId);
@@ -372,12 +382,8 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // salmon tones clear the moment a save echoes back.
   const [savedRequest, setSavedRequest] = useState<Request | null>(null);
 
-  const liveRequestWithPlace = useMemo(
-    () => (liveRequest ? withLocalPlace(liveRequest, places.placeOf(liveRequest.uid)) : liveRequest),
-    [liveRequest, places],
-  );
-  const reprime = useReprime<WithLocalPlace<Request>>({
-    liveEntity: liveRequestWithPlace,
+  const reprime = useReprime<Request>({
+    liveEntity: liveRequest,
     scope: { entityType: REQUEST_ENTITY_TYPE, entityId: requestUid ?? null },
     enabled: isInitialized && !isCreateMode,
     formFingerprint,
@@ -399,6 +405,15 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     () => (savedRequest ? canonicalRequestProjection(savedRequest) : buildRequestUpdates(emptyDraft())),
     [savedRequest],
   );
+  // Create mode: the draft equals an empty one under the name the tab
+  // opened with — nothing typed, picked, seeded or renamed — in the
+  // projection every unsaved comparison reads.
+  const [openingName] = useState(draftName);
+  const blankFingerprint = useMemo(
+    () => (isCreateMode ? stableStringify(savedUpdates) : null),
+    [isCreateMode, savedUpdates],
+  );
+  const nothingTyped = formFingerprint === blankFingerprint && draftName === openingName;
   // Per-knob unsaved settings — feeds the Settings tab label and the
   // tab's row/group dots (the salmon tone outranks the neutral dot).
   const unsavedSettings = useMemo(
@@ -522,7 +537,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
         httpVersion: draft.httpVersion,
         resolveToAddress: draft.resolveToAddress,
         clientCertificateRef: draft.clientCertificateRef,
-        executionPlace: draft.executionPlace,
+        executionPlace: place.own,
         proxyMode: draft.proxyMode,
         proxyUrl: draft.proxyUrl,
         proxyCredentialRef: draft.proxyCredentialRef,
@@ -544,12 +559,9 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     // canonical so the batch only carries leaves the user actually
     // edited. Closes the race window where a peer commit broadcasts
     // between the auto-merge effect's previous tick and this save.
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildRequestUpdates(draft));
-    const updates = mergeRequestForSave(entityUpdates, baselineRequestRef.current, liveRequest);
+    const updates = mergeRequestForSave(buildRequestUpdates(draft), baselineRequestRef.current, liveRequest);
     const result = await updateRequest(requestUid, updates);
     if (result.ok) {
-      // The place is this device's, saved beside the entity, never on it.
-      await places.setPlace(requestUid, executionPlace);
       conflicts.clearDismissed();
       // Dirty derives from form-vs-canonical equality; the broadcast
       // echo brings live in line with form, auto-rebase clears.
@@ -573,7 +585,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     updateRequest,
     onSaveDraft,
     conflicts,
-    places,
+    place.own,
     message,
     t,
   ]);
@@ -599,6 +611,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     entityType: REQUEST_ENTITY_TYPE,
     entityId: requestUid ?? null,
     isDirty,
+    nothingTyped,
     isComplete: liveRequest ? isRequestComplete(liveRequest) : undefined,
     isUnresolved: hasUnresolvedRefs,
     onSave: handleSaveSync,
@@ -610,8 +623,10 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // this request. Captures the AUTHORED request shape (draft rows as
   // edited, variable refs unresolved) plus the executed response
   // snapshot; auth and scripts are deliberately excluded (see the
-  // ResponseExample schema).
+  // ResponseExample schema). The panel is handed it only where the
+  // person may save one.
   const handleSaveResponse = useCallback(async () => {
+    if (!maySaveResponse) return;
     if (!summary || !requestUid || !editingScopeWorkspaceId || !response || response.error !== null) return;
     const mirror = getResponseExampleSyncMirrorForWorkspace(editingScopeWorkspaceId);
     await mirror.hydrated;
@@ -646,7 +661,17 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
           : t('workbench.editors.request.toast.saveExampleFailed'),
       );
     }
-  }, [summary, requestUid, editingScopeWorkspaceId, response, draft, message, onOpenResponseExample, t]);
+  }, [
+    maySaveResponse,
+    summary,
+    requestUid,
+    editingScopeWorkspaceId,
+    response,
+    draft,
+    message,
+    onOpenResponseExample,
+    t,
+  ]);
 
   // The full-fidelity Request the executor channels consume, built from
   // the LIVE draft — shared by Send (test-fire without persisting) and
@@ -704,9 +729,9 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   }, [summary, draftName, draft, preferredCollectionId, preferredFolderPath, requestCollections]);
 
   // Where this Send runs — the shared reader; the place button names
-  // the place. The request's own place is the draft's knob (a pick on
-  // the button edits it, Save keeps it on this device); the global row
-  // sits beneath it.
+  // the place. The request's own place is this device's pick (the
+  // button and the Runs on row keep it at once); the global row sits
+  // beneath it.
   const globalPlace = useSettingValue('requests.executionPlace');
   // The browser's cookie store never reaches a delegated socket — it
   // rides this surface's own fetch alone (`credentialsMode` on a
@@ -719,7 +744,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   const delegationKnobs = useMemo((): readonly PageSessionKnob[] => (jarOn ? ['cookieJar'] : []), [jarOn]);
   const executionPlace = useExecutionPlace({
     kind: 'http',
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
     delegationKnobs,
     secretManagerReferences: useSecretManagerReferenceCount(draft),
   });
@@ -733,9 +758,12 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   const placeBlocked = executionPlace.state !== 'ready';
   const [placeOpen, setPlaceOpen] = useState(false);
   const placeCopy = executionPlaceCopy(executionPlace, t);
+  // A send the workspace's server would refuse the person is not
+  // offered: no Send, and no other road into it.
+  const maySend = sendOfferedAt(executionPlace, maySendAtServer);
 
   const handleSend = useCallback(async () => {
-    if (sending) return;
+    if (sending || !maySend) return;
     setSending(true);
     setResponse(null);
 
@@ -767,6 +795,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     setSseSession(session === null ? null : { ...session, endedAt: Date.now() });
   }, [
     sending,
+    maySend,
     buildDraftRequest,
     execute,
     beginStream,
@@ -792,10 +821,11 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
   // when focus sits inside a Monaco surface (script editors, the
   // response body view, the filter input), all of which would
   // otherwise claim ⌘+Enter for insert-line-below and starve the
-  // shortcut.
+  // shortcut. Where no send is offered the chord stays the focused
+  // field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+      if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || !maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (sending) {
@@ -804,7 +834,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
       }
       void handleSend();
     },
-    [sending, handleSend, handleStop],
+    [sending, maySend, handleSend, handleStop],
   );
 
   if (!isCreateMode && !summary) {
@@ -830,7 +860,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     draft,
     sectionUnresolved,
     t,
-    <ScriptModeTag workspaceId={workspaceId} />,
+    <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />,
     unsavedSettings,
     unsavedTabSections,
   );
@@ -863,7 +893,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
     // The explicit bridge to the GraphQL kind — a SAVED request whose
     // body already is GraphQL; unsaved edits would be lost, so a dirty
     // form is told to save first.
-    ...(summary !== null && isConvertibleToGraphql(summary)
+    ...(mayConvertToGraphql && summary !== null && isConvertibleToGraphql(summary)
       ? [
           {
             key: 'convert-to-graphql',
@@ -961,13 +991,13 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={executionPlace}
       roster={executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -1097,6 +1127,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                         tab={activeTab}
                         draft={draft}
                         setDraft={setDraft}
+                        place={place}
                         headerConflictBridge={isCreateMode ? undefined : headerConflictBridge}
                         paramConflictBridge={isCreateMode ? undefined : paramConflictBridge}
                         pathParamConflictBridge={isCreateMode ? undefined : pathParamConflictBridge}
@@ -1120,30 +1151,35 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
                 </div>
               </Allotment.Pane>
               <Allotment.Pane minSize={layout === 'vertical' ? 120 : 280}>
-                <ResponsePanel
-                  response={response}
-                  sending={sending}
-                  live={live}
-                  sseSession={sseSession}
-                  layout={layout}
-                  onLayoutChange={setLayout}
-                  onClear={() => setResponse(null)}
-                  onExtractToWorkflow={
-                    mode === 'request-edit' && requestUid && onExtractToWorkflow
-                      ? (target) =>
-                          onExtractToWorkflow(target, {
-                            requestUid,
-                            requestName: summary?.name ?? 'Request',
-                            method: draft.method,
-                          })
-                      : undefined
-                  }
-                  onSaveResponse={
-                    mode === 'request-edit' && summary ? () => void handleSaveResponse() : undefined
-                  }
-                  extractRequiresSave={isCreateMode}
-                  onResend={() => void handleSend()}
-                />
+                <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                  <ResponsePanel
+                    response={response}
+                    sending={sending}
+                    live={live}
+                    sseSession={sseSession}
+                    layout={layout}
+                    onLayoutChange={setLayout}
+                    onClear={() => setResponse(null)}
+                    onExtractToWorkflow={
+                      mode === 'request-edit' && requestUid && onExtractToWorkflow
+                        ? (target) =>
+                            onExtractToWorkflow(target, {
+                              requestUid,
+                              requestName: summary?.name ?? 'Request',
+                              method: draft.method,
+                            })
+                        : undefined
+                    }
+                    onSaveResponse={
+                      maySaveResponse && mode === 'request-edit' && summary
+                        ? () => void handleSaveResponse()
+                        : undefined
+                    }
+                    extractRequiresSave={isCreateMode}
+                    mayCreateWorkflow={mayCreateWorkflow}
+                    {...(maySend ? { onResend: () => void handleSend() } : {})}
+                  />
+                </ResponseLeafProvider>
               </Allotment.Pane>
             </Allotment>
           </div>

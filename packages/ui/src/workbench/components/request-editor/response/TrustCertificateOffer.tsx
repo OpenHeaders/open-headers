@@ -7,7 +7,10 @@
  * — and offers the two scopes: pin the anchor on THIS device (the
  * self-signed localhost case, never synced) or add it to the workspace
  * (a private CA every peer should trust). Either commits on the
- * gesture and resends. A chain whose root the server never presents
+ * gesture and resends. The workspace's is drawn only for who may add
+ * to it — the card reads that itself: it is mounted under every
+ * request kind's failure and a workflow run's, one answer for all of
+ * them. A chain whose root the server never presents
  * cannot be pinned (the runtime needs an anchor that closes the
  * chain); the offer says so and points at Settings instead.
  */
@@ -23,6 +26,8 @@ import {
   useProbeServerCertificate,
 } from '@openheaders/ui/shared/device-trust';
 import { useTrustedRootsMutator } from '@openheaders/ui/shared/hooks/mutators/useTrustedRootsMutator';
+import { pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { App, Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useState } from 'react';
@@ -57,6 +62,7 @@ const TrustCertificateOffer: React.FC<TrustCertificateOfferProps> = ({ hint, onR
   const { message } = App.useApp();
   const nodeHost = isNodeRequestRuntime();
   const workspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const mayAddToWorkspace = pressOffered(useHeldActs(workspaceId), 'trusted-certificate.add');
   const openSettings = useOpenSettings();
   const { addRoot } = useTrustedRootsMutator({ workspaceId, surfaceId: SURFACE_ID });
   const target = nodeHost
@@ -165,7 +171,7 @@ const TrustCertificateOffer: React.FC<TrustCertificateOfferProps> = ({ hint, onR
           >
             {t('workbench.editors.request.response.error.trust.trustOnDevice')}
           </Button>
-          {anchor !== null && anchor.summary.isCa && workspaceId !== null && (
+          {anchor !== null && anchor.summary.isCa && workspaceId !== null && mayAddToWorkspace && (
             <Button
               size="small"
               disabled={busy !== null}

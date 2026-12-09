@@ -110,6 +110,8 @@ function toCanonicalShape(exp: WorkspaceExport): Record<string, unknown> {
     liveWorkflows: exp.entities.liveWorkflows.map((w) => entityOrdered(w, LIVE_WORKFLOW_FIELD_ORDER)),
     liveVariables: exp.entities.liveVariables.map((lv) => entityOrdered(lv, LIVE_VARIABLE_FIELD_ORDER)),
     specs: exp.entities.specs.map((s) => entityOrdered(s, SPEC_FIELD_ORDER)),
+    // One field, the text as written: nothing to order.
+    ...(exp.entities.specRules !== undefined ? { specRules: exp.entities.specRules } : {}),
     ...(exp.entities.mocks !== undefined
       ? { mocks: exp.entities.mocks.map((m) => entityOrdered(m, MOCK_FIELD_ORDER)) }
       : {}),

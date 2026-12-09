@@ -233,9 +233,12 @@
 
 /* In the top toolbar, dropdowns read as bordered value pickers (like a
  * native select) — a box with full-contrast text on a surface fill.
- * Scoped to `.dt-toolbar` so the footer / detail-tab Sort dropdowns that
- * share this class keep their flat menu-trigger look. */
-.dt-toolbar .dt-toolbar-dropdown {
+ * Scoped to `.dt-toolbar` — and to the Storage window's scope bar, whose
+ * origins / hosts menu is the same kind of picker — so the footer /
+ * detail-tab Sort dropdowns that share this class keep their flat
+ * menu-trigger look. */
+.dt-toolbar .dt-toolbar-dropdown,
+.dt-storage-scope-bar .dt-toolbar-dropdown {
   border: 1px solid var(--dt-border);
   background: var(--dt-bg-alt);
   color: var(--dt-text);
@@ -245,13 +248,17 @@
  * put, matching the native select. */
 .dt-toolbar .dt-toolbar-dropdown:hover,
 .dt-toolbar .dt-toolbar-dropdown:focus-visible,
-.dt-toolbar .dt-toolbar-dropdown[aria-expanded='true'] {
+.dt-toolbar .dt-toolbar-dropdown[aria-expanded='true'],
+.dt-storage-scope-bar .dt-toolbar-dropdown:hover,
+.dt-storage-scope-bar .dt-toolbar-dropdown:focus-visible,
+.dt-storage-scope-bar .dt-toolbar-dropdown[aria-expanded='true'] {
   background: var(--dt-bg-alt);
   border-color: var(--dt-link);
 }
 
 /* Caret stays muted against the black label, like a native select. */
-.dt-toolbar .dt-toolbar-dropdown-caret {
+.dt-toolbar .dt-toolbar-dropdown-caret,
+.dt-storage-scope-bar .dt-toolbar-dropdown-caret {
   color: var(--dt-text-muted);
 }
 
@@ -654,7 +661,7 @@
 
 .dt-header-filter-row .dt-filter-input-wrap {
   flex: 1 1 0%;
-  min-width: 80px;
+  min-width: 98px;
 }
 
 /* Hosting the filter row in the title slot: the shared title CSS
@@ -715,18 +722,18 @@
 .dt-filter-input-wrap {
   position: relative;
   flex: 1;
-  min-width: 80px;
+  min-width: 98px;
   display: flex;
   align-items: center;
 }
 
 .dt-filter-input-wrap .dt-filter-input {
   width: 100%;
-  padding-right: 58px;
+  padding-right: 76px;
 }
 
 .dt-filter-input-wrap--clearable .dt-filter-input {
-  padding-right: 76px;
+  padding-right: 94px;
 }
 
 .dt-filter-clear {
@@ -784,6 +791,11 @@
   color: var(--dt-pill-active-text);
   background: var(--dt-pill-active-bg);
   border-color: var(--dt-pill-active-text);
+}
+
+/* The (i) that closes the toggles — the app's info glyph, in the box. */
+.dt-filter-input-toggles .dt-filter-info {
+  margin: 0 2px 0 3px;
 }
 
 .dt-filter-input::placeholder {

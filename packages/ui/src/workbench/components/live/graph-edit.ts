@@ -23,7 +23,7 @@
  * the same (warn during the gesture, badge after the drop).
  */
 
-import type { DraftKnownStep, DraftStep, DraftWorkflow } from '@openheaders/core/live';
+import type { DraftCapture, DraftKnownStep, DraftStep, DraftWorkflow } from '@openheaders/core/live';
 import { effectiveDependsOn, isExpectStep, isKnownStep, isListenStep, isSessionStep } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
@@ -135,29 +135,30 @@ function copyStepId(steps: readonly DraftStep[], id: string): string {
 
 const withFreshUid = <T extends { uid: string }>(held: T): T => ({ ...held, uid: generateUid() });
 
+/** A capture's copy: its own uid, and exposed no longer — a live variable has one source. */
+function copyOfCapture({ liveUid: _bound, ...capture }: DraftCapture): DraftCapture {
+  return { ...capture, uid: generateUid(), exposed: false };
+}
+
 /**
  * A step's own fields under fresh uids, without what binds it to the
- * other steps' outcomes — its run condition and its priority. A call's
- * captures are no longer exposed: a live variable has one source.
+ * other steps' outcomes — its run condition and its priority — and
+ * with no capture exposed.
  */
 function copyOfStep(step: DraftKnownStep): DraftKnownStep {
   if (isSessionStep(step)) {
     if (isExpectStep(step)) {
       const { runIf: _gate, priorityFrom: _order, ...own } = step;
-      return { ...own, captures: own.captures.map(withFreshUid), match: own.match.map(withFreshUid) };
+      return { ...own, captures: own.captures.map(copyOfCapture), match: own.match.map(withFreshUid) };
     }
     const { runIf: _gate, priorityFrom: _order, ...own } = step;
-    return { ...own, captures: own.captures.map(withFreshUid) };
+    return { ...own, captures: own.captures.map(copyOfCapture) };
   }
   const { runIf: _gate, priorityFrom: _order, ...own } = step;
   return {
     ...own,
     ...(own.successCriteria !== undefined ? { successCriteria: own.successCriteria.map(withFreshUid) } : {}),
-    captures: own.captures.map(({ liveUid: _bound, ...capture }) => ({
-      ...capture,
-      uid: generateUid(),
-      exposed: false,
-    })),
+    captures: own.captures.map(copyOfCapture),
   };
 }
 

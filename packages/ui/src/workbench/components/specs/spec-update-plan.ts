@@ -117,6 +117,15 @@ const pathParamRow = (p: PathParam) => ({ key: p.key, value: p.value, descriptio
 
 const structurallyEqual = (a: unknown, b: unknown) => stableStringify(a) === stableStringify(b);
 
+/** An auth config as document content: an OAuth 2.0 config's credential
+ *  reference is identity the reader mints at every parse, never content. */
+const authContent = (auth: AuthConfig | undefined) => (auth?.type === 'oauth2' ? { ...auth, credentialRef: '' } : auth);
+
+/** The spec's auth as an apply writes it: over a live OAuth 2.0 config it
+ *  keeps the live credential reference, so the tokens kept under it stay. */
+const withLiveCredential = (spec: AuthConfig, live: AuthConfig | undefined): AuthConfig =>
+  spec.type === 'oauth2' && live?.type === 'oauth2' ? { ...spec, credentialRef: live.credentialRef } : spec;
+
 /** Re-key incoming rows onto live row uids by key-first-match so
  *  unchanged/value-edited rows keep their set-model identity. */
 function reuseRowUids<T extends { uid: string; key: string }>(specRows: readonly T[], liveRows: readonly T[]): T[] {
@@ -172,9 +181,9 @@ export function diffRequest(
     changedFields.push('pathParams');
     updates.pathParams = reuseRowUids(specPathParams, livePathParams);
   }
-  if (!structurallyEqual(spec.auth, live.auth)) {
+  if (!structurallyEqual(authContent(spec.auth), authContent(live.auth))) {
     changedFields.push('auth');
-    updates.auth = spec.auth;
+    updates.auth = withLiveCredential(spec.auth, live.auth);
   }
   if (!structurallyEqual(spec.body, live.body)) {
     changedFields.push('body');
@@ -269,7 +278,10 @@ export function buildSpecUpdatePlan(parsed: OpenApiParseResult, live: SpecUpdate
 
   const specAuth = parsed.collectionAuth;
   const liveDefault = defaultAuthEntry(live.collection)?.config;
-  const auth = specAuth !== undefined && !structurallyEqual(specAuth, liveDefault) ? specAuth : null;
+  const auth =
+    specAuth !== undefined && !structurallyEqual(authContent(specAuth), authContent(liveDefault))
+      ? withLiveCredential(specAuth, liveDefault)
+      : null;
 
   return {
     adds,

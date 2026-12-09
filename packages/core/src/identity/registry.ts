@@ -1,6 +1,10 @@
 /**
- * In-memory mirror of the persisted identity rows (`OH.syntheticIdentity`
- * + `OH.workspaceRoleAssignments`). The resolver reads from here
+ * In-memory mirror of the host's persisted identity: the person's record
+ * (`OH.syntheticIdentity`), their grants (`OH.workspaceRoleAssignments`),
+ * the Orgs joined whose back end is still held (`OH.joinedOrgs` against
+ * `OH.backends`) and, where a host handed in its workspaces, what each
+ * back end said of them and of its own server (`OH.backendActs`). The
+ * resolver reads from here
  * synchronously; the host's boot path keeps it warm by calling
  * `refreshIdentitySnapshotFromHostStorage` after each
  * `ensureSyntheticIdentity` / `ensureWorkspaceRoleAssignments` cycle.
@@ -14,9 +18,31 @@ import { type JoinedOrgRecord, OH } from '../storage/keys';
 import type { Org, SyntheticIdentityRecord, WorkspaceRoleAssignment } from '../types';
 import { createMutex } from '../utils/mutex';
 import { type OrgLogoRejectReason, validateOrgLogoDataUri } from '../utils/org-logo';
+import { type ServerActEntries, serverEntriesOf } from './acts/server-entries';
+import { type WorkspaceActEntries, workspaceEntriesOf } from './acts/workspace-entries';
 import type { IdentitySnapshot } from './resolver';
+import { readWorkspaceOrgs, setWorkspaceOrgsProvider } from './workspace-orgs-provider';
 
 let current: IdentitySnapshot | null = null;
+const listeners = new Set<() => void>();
+
+/** Replace the mirror and tell whoever listens — every write of `current` ends here. */
+function replaceCurrent(next: IdentitySnapshot | null): void {
+  current = next;
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * Subscribe to the mirror being replaced — by an install, a refresh or
+ * a clear. Fires on every replacement, whether or not the snapshot
+ * reads differently. Returned function unregisters.
+ */
+export function subscribeIdentitySnapshot(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
 
 /**
  * Org-id → `OH.backends` record id for every joined Org the snapshot
@@ -72,6 +98,17 @@ export interface InstallIdentitySnapshotInput {
    * backend's workspaces sync down. Persisted under `OH.joinedOrgs`.
    */
   joinedOrgs?: ReadonlyArray<Org>;
+  /**
+   * What the back end that speaks for a workspace said the person holds
+   * there, a workspace an entry. Absent where no host handed the
+   * registry its workspaces.
+   */
+  saidActsByWorkspaceId?: WorkspaceActEntries;
+  /**
+   * What the back end bound to an Org said the person holds on its
+   * server, an Org an entry. Absent wherever `saidActsByWorkspaceId` is.
+   */
+  saidServerActsByOrgId?: ServerActEntries;
 }
 
 /** Replace the in-memory snapshot. Called by the host after each ensure-*. */
@@ -94,15 +131,18 @@ export function installIdentitySnapshot(input: InstallIdentitySnapshotInput): Id
     orgs.set(org.id, org);
   }
   orgs.set(input.record.org.id, input.record.org);
-  current = {
+  const installed: IdentitySnapshot = {
     user: input.record.user,
     principal: input.record.principal,
     membership: input.record.membership,
     localAdmin: input.record.localAdmin,
     wraByWorkspaceId,
     orgs,
+    ...(input.saidActsByWorkspaceId ? { saidActsByWorkspaceId: input.saidActsByWorkspaceId } : {}),
+    ...(input.saidServerActsByOrgId ? { saidServerActsByOrgId: input.saidServerActsByOrgId } : {}),
   };
-  return current;
+  replaceCurrent(installed);
+  return installed;
 }
 
 /** Read the current in-memory snapshot. Returns `null` before first install. */
@@ -112,9 +152,59 @@ export function getIdentitySnapshot(): IdentitySnapshot | null {
 
 /** Drop the in-memory snapshot. Test-only. */
 export function clearIdentitySnapshot(): void {
-  current = null;
   orgBackendBindings = new Map();
   pinnedBackendIds = new Set();
+  setWorkspaceOrgsProvider(null);
+  replaceCurrent(null);
+}
+
+/**
+ * The joined-Org rows the snapshot folds, as stored. Fold-by-presence:
+ * an Org stays folded while its backend record exists in `OH.backends`,
+ * enabled or not — the kill switch stops the wire, never the local
+ * usability of already-synced workspaces. Unbinding is the deliberate
+ * remove flow, which deletes the record (and prunes the joined rows with
+ * it). Rows whose backend is gone — or malformed pre-provenance rows —
+ * are not folded.
+ */
+async function readFoldedJoinedOrgRows(): Promise<JoinedOrgRecord[]> {
+  const joinedRecords = (await hostStorage.get(OH.joinedOrgs)) ?? [];
+  const backendIds = new Set(((await hostStorage.get(OH.backends)) ?? []).map((b) => b.id));
+  for (const id of pinnedBackendIds) backendIds.add(id);
+  return joinedRecords.filter((row) => row?.org && backendIds.has(row.backendId));
+}
+
+function bindingsOf(foldedRows: readonly JoinedOrgRecord[]): ReadonlyMap<string, string> {
+  return new Map(foldedRows.map((row) => [row.org.id, row.backendId]));
+}
+
+/**
+ * The joined-Org → backend-record bindings as stored — what
+ * {@link getOrgBackendBindings} mirrors once a refresh ran. For a caller
+ * that runs ahead of the first refresh: the boot reconcile of the host's
+ * own grants.
+ */
+export async function readOrgBackendBindingsFromHostStorage(): Promise<ReadonlyMap<string, string>> {
+  return bindingsOf(await readFoldedJoinedOrgRows());
+}
+
+/** What the host's back ends said, as the snapshot carries it: an entry a workspace, and one a server's Org. */
+type SaidActs = Required<Pick<InstallIdentitySnapshotInput, 'saidActsByWorkspaceId' | 'saidServerActsByOrgId'>>;
+
+/**
+ * Each workspace's entry of acts and each bound Org's entry of its
+ * server's, folded from what the host's back ends said. Only a host
+ * that handed in its workspaces folds any: without the list nothing is
+ * read and the snapshot carries no entry.
+ */
+async function foldSaidActs(backendOfOrg: ReadonlyMap<string, string>): Promise<SaidActs | undefined> {
+  const orgOfWorkspace = readWorkspaceOrgs();
+  if (orgOfWorkspace === null) return undefined;
+  const keptByBackend = (await hostStorage.get(OH.backendActs)) ?? {};
+  return {
+    saidActsByWorkspaceId: workspaceEntriesOf({ orgOfWorkspace, backendOfOrg, keptByBackend }),
+    saidServerActsByOrgId: serverEntriesOf({ backendOfOrg, keptByBackend }),
+  };
 }
 
 /**
@@ -141,23 +231,20 @@ export function refreshIdentitySnapshotFromHostStorage(): Promise<IdentitySnapsh
   return refreshLock(async () => {
     const record = await hostStorage.get(OH.syntheticIdentity);
     if (!record) {
-      current = null;
       orgBackendBindings = new Map();
+      replaceCurrent(null);
       return null;
     }
     const wras = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
-    const joinedRecords = (await hostStorage.get(OH.joinedOrgs)) ?? [];
-    const backendIds = new Set(((await hostStorage.get(OH.backends)) ?? []).map((b) => b.id));
-    for (const id of pinnedBackendIds) backendIds.add(id);
-    // Fold-by-presence: an Org stays folded while its backend record
-    // exists in `OH.backends`, enabled or not — the kill switch stops
-    // the wire, never the local usability of already-synced workspaces.
-    // Unbinding is the deliberate remove flow, which deletes the record
-    // (and Phase 3 prunes the joined rows with it). Rows whose backend
-    // is gone — or malformed pre-provenance rows — are not folded.
-    const foldedRows = joinedRecords.filter((row) => row?.org && backendIds.has(row.backendId));
-    orgBackendBindings = new Map(foldedRows.map((row) => [row.org.id, row.backendId]));
-    return installIdentitySnapshot({ record, wras, joinedOrgs: foldedRows.map((row) => row.org) });
+    const foldedRows = await readFoldedJoinedOrgRows();
+    orgBackendBindings = bindingsOf(foldedRows);
+    const said = await foldSaidActs(orgBackendBindings);
+    return installIdentitySnapshot({
+      record,
+      wras,
+      joinedOrgs: foldedRows.map((row) => row.org),
+      ...said,
+    });
   });
 }
 
@@ -215,7 +302,11 @@ export interface ClaimJoinedOrgOptions {
  * the record's previous identity. Pure; the registry's one reading of
  * "one record, one Org".
  */
-function previousIdentityRows(existing: readonly JoinedOrgRecord[], backendId: string, orgId: string): JoinedOrgRecord[] {
+function previousIdentityRows(
+  existing: readonly JoinedOrgRecord[],
+  backendId: string,
+  orgId: string,
+): JoinedOrgRecord[] {
   return existing.filter((row) => row?.org && row.backendId === backendId && row.org.id !== orgId);
 }
 

@@ -3,13 +3,16 @@
  * workbench Send path).
  */
 
-import { EXECUTION_PLACE_ROLES } from '@openheaders/core/schemas';
+import {
+  ALLOW_SERVER_EXECUTION_SETTING,
+  EXECUTION_PLACE_SETTING,
+  executionPlaceRosterRoles,
+} from '@openheaders/core/execution-place';
 import type { ExecutionPlaceRole } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import * as v from 'valibot';
 import { getCurrentHost } from '../../../shared/host-vocabulary';
 import { executionPlaceRosterLabelKey } from '../../execution-place/execution-place-copy';
-import { executionPlaceRosterRoles } from '../../execution-place/resolve-execution-place';
 import DeviceTrustRow from '../components/device-trust-row';
 import SystemTrustRow from '../components/system-trust-row';
 import TrustedRootsRow from '../components/trusted-roots-row';
@@ -78,13 +81,15 @@ const EXECUTION_PLACE_OPTION_DESCRIPTION: Record<ExecutionPlaceRole, MessageKey>
 // role this host has no leg for), read at render time like the
 // request row reads it; a stored role this device cannot honour is
 // named by the reader, never honoured silently. The served tab has
-// one place by construction, so the row does not render there.
+// one place by construction, so the row does not render there. Its
+// key, default and schema are core's — a runner outside a page reads
+// the same row by them.
 registerSetting({
-  key: 'requests.executionPlace',
+  key: EXECUTION_PLACE_SETTING.key,
   subcategory: 'execution',
   type: 'enum',
-  default: 'auto',
-  schema: v.picklist(['auto', ...EXECUTION_PLACE_ROLES]),
+  default: EXECUTION_PLACE_SETTING.default,
+  schema: EXECUTION_PLACE_SETTING.schema,
   labelKey: 'workbench.settings.def.requests.executionPlace.label',
   descriptionKey: 'workbench.settings.def.requests.executionPlace.description',
   category: 'requests',
@@ -112,11 +117,11 @@ registerSetting({
 // tab's one server is its serving place by construction, so the row
 // does not render there.
 registerSetting({
-  key: 'requests.allowServerExecution',
+  key: ALLOW_SERVER_EXECUTION_SETTING.key,
   subcategory: 'execution',
   type: 'boolean',
-  default: true,
-  schema: v.boolean(),
+  default: ALLOW_SERVER_EXECUTION_SETTING.default,
+  schema: ALLOW_SERVER_EXECUTION_SETTING.schema,
   labelKey: 'workbench.settings.def.requests.allowServerExecution.label',
   descriptionKey: 'workbench.settings.def.requests.allowServerExecution.description',
   category: 'requests',

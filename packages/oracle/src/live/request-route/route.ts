@@ -25,9 +25,10 @@
  *
  * The pin rules are every execute route's (`execute-route-scope.ts`):
  * unpinned on this host's runtime-Active workspace (the Active-bound
- * mirrors carry the environment pointer), pinned on a foreign one (a
- * peer-forwarded frame — its scripts run Safe unconditionally), and
- * pinned env-free on an explicit `environmentId: null`. The frame's
+ * mirrors carry the environment pointer), pinned on any other one, and
+ * pinned env-free on an explicit `environmentId: null`. Which room a
+ * script runs in is the seam's answer — the door that built the seam
+ * said who asked — and no part of the pin. The frame's
  * `executionPlace` names the backend the seam DELEGATES the socket to
  * — the peer plane strips it off a peer's frame before it reaches a
  * route, so a context send from a peer never hops onward.
@@ -36,7 +37,13 @@
  * `success: true` with an error SNAPSHOT — the response surface
  * renders `snapshot.error` — and `success: false` is reserved for
  * missing input and unexpected throws, mirroring the extension SW
- * handler. A frame carrying a `sendId` runs in streaming capture mode:
+ * handler. Those two are told apart one layer down, for a caller
+ * inside the host that words a failure itself (the `oh.*` servicing,
+ * for a script's own send): `runExecuteRequest` answers a send it did
+ * NOT RUN and lets one that FAILED UNEXPECTEDLY through as it was
+ * thrown; the channel's answer is that run with the throw folded into
+ * `success: false`. A frame carrying a `sendId` runs in streaming
+ * capture mode:
  * live `requestStreamEvent` frames go to the seam's sink while the
  * body streams in, and `abortRequestSend` can stop the exchange (the
  * host-neutral registry in `send-stream`).
@@ -66,9 +73,23 @@ export interface ExecuteRequestRouteResult {
   error?: string;
 }
 
-/** One `executeRequest` frame. `requestUid` takes precedence over
- *  `draft` (the channel contract). */
+/** One `executeRequest` frame as its channel answers it: the frame's
+ *  run, an unexpected failure under it worded `success: false`. */
 export async function executeRequestRoute(
+  message: Record<string, unknown>,
+  host: RequestRouteHost,
+): Promise<ExecuteRequestRouteResult> {
+  try {
+    return await runExecuteRequest(message, host);
+  } catch (err) {
+    return { success: false, error: (err as Error).message };
+  }
+}
+
+/** One `executeRequest` frame, run. `requestUid` takes precedence over
+ *  `draft` (the channel contract). `success: false` is a send that was
+ *  not run; an unexpected failure is thrown as it was, never worded. */
+export async function runExecuteRequest(
   message: Record<string, unknown>,
   host: RequestRouteHost,
 ): Promise<ExecuteRequestRouteResult> {
@@ -85,7 +106,7 @@ export async function executeRequestRoute(
   if (!request) return { success: false, error: 'No request or draft provided' };
   const pinned = pinExecuteScope(executeRouteScope(message));
   if (pinned === null) return { success: true, snapshot: errorSnapshot(NO_ACTIVE_WORKSPACE_MESSAGE) };
-  return runRequestRoute(request, message, pinned, host);
+  return { success: true, snapshot: await runRequestRoute(request, message, pinned, host) };
 }
 
 /** One `executeGraphqlRequest` frame. `graphqlRequestUid` takes
@@ -120,7 +141,7 @@ export async function executeGraphqlRequestRoute(
     }
     if (!entity) return { success: false, error: 'No GraphQL request or draft provided' };
     const compiled = compileGraphqlRequest(entity, operationName !== undefined ? { operationName } : {});
-    return await runRequestRoute(compiled, message, pinned, host);
+    return { success: true, snapshot: await runRequestRoute(compiled, message, pinned, host) };
   } catch (err) {
     return { success: false, error: (err as Error).message };
   }
@@ -129,52 +150,49 @@ export async function executeGraphqlRequestRoute(
 /**
  * The run leg both routes share: the seam's transport for the frame's
  * place, the script-capability gate over the request's ancestor chain,
- * the interactive vs step runner, the mode stamp.
+ * the interactive vs step runner, the mode stamp. Answers the run's
+ * snapshot; whatever is thrown under it is the caller's.
  */
 async function runRequestRoute(
   request: Request,
   message: Record<string, unknown>,
   pinned: ExecuteRunScope,
   host: RequestRouteHost,
-): Promise<ExecuteRequestRouteResult> {
+): Promise<ExecutedRequestSnapshot> {
   const scope = executeRouteScope(message);
-  const { workspaceId, readWorkspaceId, forwarded } = pinned;
+  const { workspaceId, readWorkspaceId } = pinned;
   const stream: ExecuteStreamOptions | undefined =
     scope.sendId !== undefined ? { sendId: scope.sendId, emitFrame: host.emitStreamEvent } : undefined;
-  try {
-    const transport = host.transportFor(scope.placeBackendId, readWorkspaceId);
-    // The gate spans the full ancestor-first chain — a request with no
-    // own scripts still runs its collection's/folder's slots.
-    const chain = collectScriptChain(request, workspaceId);
-    const hasScripts = chain.pre.length > 0 || chain.post.length > 0;
-    const resolved =
-      hasScripts && host.resolveScriptRunner !== undefined
-        ? await host.resolveScriptRunner({ workspaceId: readWorkspaceId, forwarded })
-        : null;
-    // Refresh-on-expired against the workspace the run resolves in —
-    // the unpinned (null) dispatch reads and persists through the
-    // runtime-Active workspace's store, same as the resolver.
-    const refreshOAuth = buildRefreshOAuthHook(workspaceId ?? undefined, transport);
-    const snapshot = resolved
-      ? await runInteractiveSend(request, {
-          workspaceId,
-          environmentId: scope.environmentId,
-          transport,
-          scriptRunner: resolved.runner,
-          refreshOAuth,
-          ...(stream !== undefined ? { stream } : {}),
-        })
-      : await runStepRequest(request, {
-          workspaceId,
-          environmentId: scope.environmentId,
-          transport,
-          refreshOAuth,
-          ...(stream !== undefined ? { stream } : {}),
-        });
-    const stamped =
-      resolved && snapshot.scripts ? { ...snapshot, scripts: { ...snapshot.scripts, mode: resolved.mode } } : snapshot;
-    return { success: true, snapshot: stamped };
-  } catch (err) {
-    return { success: false, error: (err as Error).message };
-  }
+  const transport = host.transportFor(scope.placeBackendId, readWorkspaceId);
+  // The gate spans the full ancestor-first chain — a request with no
+  // own scripts still runs its collection's/folder's slots.
+  const chain = collectScriptChain(request, workspaceId);
+  const hasScripts = chain.pre.length > 0 || chain.post.length > 0;
+  const resolved =
+    hasScripts && host.resolveScriptRunner !== undefined
+      ? await host.resolveScriptRunner({ workspaceId: readWorkspaceId })
+      : null;
+  // Refresh-on-expired against the workspace the run resolves in —
+  // the unpinned (null) dispatch reads and persists through the
+  // runtime-Active workspace's store, same as the resolver.
+  const refreshOAuth = buildRefreshOAuthHook(workspaceId ?? undefined, transport);
+  const snapshot = resolved
+    ? await runInteractiveSend(request, {
+        workspaceId,
+        environmentId: scope.environmentId,
+        transport,
+        scriptRunner: resolved.runner,
+        refreshOAuth,
+        ...(stream !== undefined ? { stream } : {}),
+      })
+    : await runStepRequest(request, {
+        workspaceId,
+        environmentId: scope.environmentId,
+        transport,
+        refreshOAuth,
+        ...(stream !== undefined ? { stream } : {}),
+      });
+  return resolved && snapshot.scripts
+    ? { ...snapshot, scripts: { ...snapshot.scripts, mode: resolved.mode } }
+    : snapshot;
 }

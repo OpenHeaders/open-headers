@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   decision: { allow: true } as { allow: boolean; reason?: string },
   resolveSnapshot: vi.fn(async (_userId: string) => ({ kind: 'fake-snapshot' })),
   hasCapability: vi.fn((_snapshot: unknown, _capability: string, _ctx?: unknown) => h.decision),
+  hasAct: vi.fn((_snapshot: unknown, _act: string, _ctx?: unknown) => h.decision),
   audits: [] as Record<string, unknown>[],
 }));
 
@@ -25,6 +26,7 @@ vi.mock('@openheaders/core/identity', () => ({
   getIdentitySnapshot: () => h.identity,
   resolveDaemonPeerIdentitySnapshot: (userId: string) => h.resolveSnapshot(userId),
   hasCapability: (snapshot: unknown, capability: string, ctx?: unknown) => h.hasCapability(snapshot, capability, ctx),
+  hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
   },
@@ -207,11 +209,17 @@ describe('createDelegatedRequestsRpc — the gate', () => {
     const rpc = createDelegatedRequestsRpc({ transport });
     await rpc.dispatch(frame({ workspaceId: 'ws-tab' }), PEER);
     expect(h.resolveSnapshot).toHaveBeenCalledWith('user-1');
-    expect(h.hasCapability).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'workspace.write', {
+    expect(h.hasAct).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'request:run', {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(transport.calls).toHaveLength(1);
   });
@@ -400,7 +408,13 @@ describe('createDelegatedRequestsRpc — a unary gRPC call', () => {
       'permission denied: workspace.write on ws-1 (no-workspace-role-assignment)',
     );
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-1', decision: h.decision },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-1',
+        decision: h.decision,
+      },
     ]);
     expect(grpc.calls).toHaveLength(0);
   });

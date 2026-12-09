@@ -9,6 +9,7 @@ import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-sc
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activateTabInLeaf,
+  adoptTabFrame,
   type EditorLeaf,
   type EditorNode,
   findLeaf,
@@ -231,7 +232,11 @@ export function useInspectorEditorGroups({
       transform((prev) => {
         const existingLeaf = locateTab(prev.root, tab.id);
         if (existingLeaf) {
-          const nextRoot = activateTabInLeaf(prev.root, existingLeaf.id, tab.id);
+          const activated = activateTabInLeaf(prev.root, existingLeaf.id, tab.id);
+          // A storage document opened again reads through the frame it
+          // was just opened through.
+          const nextRoot =
+            'frameId' in tab ? adoptTabFrame(activated, existingLeaf.id, tab.id, tab.frameId) : activated;
           return { ...prev, root: nextRoot, focusedLeafId: existingLeaf.id };
         }
         const targetLeafId = prev.focusedLeafId;

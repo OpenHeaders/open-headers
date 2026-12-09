@@ -34,11 +34,12 @@ export interface GrpcRouteHost {
    */
   transportFor(placeBackendId: string | undefined, workspaceId: string): SessionTransportLease<GrpcTransport>;
   /**
-   * The call's script capability — the hooks run through it; a
-   * peer-forwarded call (`forwarded`) runs Safe or not at all. Absent
-   * = every call runs scriptless.
+   * The call's script capability — the hooks run through it. The door
+   * that builds this seam states who asks through it; the route names
+   * the workspace the call reads under and nothing else. Absent =
+   * every call runs scriptless.
    */
-  resolveScriptHost?(input: { workspaceId: string; forwarded: boolean }): Promise<SessionScriptHost | null>;
+  resolveScriptHost?(input: { workspaceId: string }): Promise<SessionScriptHost | null>;
   /**
    * The request transport an expired OAuth 2.0 bundle renews through
    * before the invoke attaches it — the host's own HTTP leg, keyed by

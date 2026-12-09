@@ -1,17 +1,27 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import type { TextMatchConfig } from '../data/text-match';
+import { getFilterInputInfo } from './filter-input-info';
+import { useFilterSyntaxDocs } from './filter-syntax-docs';
+import { filterToggleForKey, useFilterToggleShortcuts } from './filter-toggle-shortcuts';
 
 /**
  * The one filter input every panel surface renders — text field with
- * the three standard match toggles (Aa / ab / .*) and a clear (×)
- * button that appears once there is text. Generic over the config so
+ * the three standard match toggles (case, whole word, regex) and a
+ * clear (×) button that appears once there is text. Generic over the config so
  * surfaces with wider configs (the network `FilterConfig`) can pass
  * their state object straight through.
+ *
+ * The inner buttons are glyphs: each says its name in the surface's
+ * quick tooltip (`data-hover-name`), never the browser's slow hover
+ * text — a toggle's with its chord, as the platform writes it and as
+ * Settings → Keymap binds it (a toggle left unbound says its name
+ * alone). The `(i)` that closes them opens the app's info card on what
+ * the toggles change, with a link to the host's Filter Syntax page
+ * where it has one.
  */
-/** The three standard match-toggle glyphs — letterform icons, not
- *  prose; the Filter Syntax docs' mock input renders the same set. */
-export const TOGGLE_GLYPHS = { matchCase: 'Aa', wholeWord: 'ab', regexMode: '.*' } as const;
 
 interface FilterInputProps<C extends TextMatchConfig> {
   value: string;
@@ -21,7 +31,10 @@ interface FilterInputProps<C extends TextMatchConfig> {
   hasError: boolean;
   placeholder?: string;
   ariaLabel?: string;
-  /** Optional additional keydown handler — runs after the Alt+C/W/R bindings. */
+  /** One more line for the `(i)` card — what this surface's filter
+   *  takes beyond plain text. */
+  syntaxNote?: string;
+  /** Optional additional keydown handler — runs after the toggles' chords. */
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }
 
@@ -33,10 +46,23 @@ export function FilterInput<C extends TextMatchConfig>({
   hasError,
   placeholder,
   ariaLabel,
+  syntaxNote,
   onKeyDown,
 }: FilterInputProps<C>) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
+  const openSyntaxDocs = useFilterSyntaxDocs();
+  const shortcuts = useFilterToggleShortcuts();
+  const { matchCase: caseChord, wholeWord: wordChord, regexMode: regexChord } = shortcuts;
+  const info = useMemo(
+    () =>
+      getFilterInputInfo(t, {
+        note: syntaxNote,
+        onMore: openSyntaxDocs,
+        shortcuts: { matchCase: caseChord, wholeWord: wordChord, regexMode: regexChord },
+      }),
+    [t, syntaxNote, openSyntaxDocs, caseChord, wordChord, regexChord],
+  );
 
   const toggle = (key: keyof TextMatchConfig) => {
     onConfigChange({ ...config, [key]: !config[key] });
@@ -48,22 +74,27 @@ export function FilterInput<C extends TextMatchConfig>({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.altKey && e.key === 'c') {
+    const asked = filterToggleForKey(e.nativeEvent);
+    if (asked !== null) {
       e.preventDefault();
-      toggle('matchCase');
-      return;
-    }
-    if (e.altKey && e.key === 'w') {
-      e.preventDefault();
-      toggle('wholeWord');
-      return;
-    }
-    if (e.altKey && e.key === 'r') {
-      e.preventDefault();
-      toggle('regexMode');
+      toggle(asked);
       return;
     }
     onKeyDown?.(e);
+  };
+
+  // A toggle's name carries its chord; left unbound it is the name the
+  // Keymap lists it under.
+  const names = {
+    matchCase: caseChord
+      ? t('panel.filter.matchCase', { shortcut: caseChord })
+      : t('workbench.settings.def.keyboard.filter.matchCase.label'),
+    wholeWord: wordChord
+      ? t('panel.filter.wholeWord', { shortcut: wordChord })
+      : t('workbench.settings.def.keyboard.filter.wholeWord.label'),
+    regexMode: regexChord
+      ? t('panel.filter.regex', { shortcut: regexChord })
+      : t('workbench.settings.def.keyboard.filter.regex.label'),
   };
 
   return (
@@ -84,7 +115,7 @@ export function FilterInput<C extends TextMatchConfig>({
             type="button"
             className="dt-filter-clear"
             onClick={clear}
-            title={t('panel.filter.clear')}
+            data-hover-name={t('panel.filter.clear')}
             aria-label={t('panel.filter.clearAria')}
           >
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -97,29 +128,36 @@ export function FilterInput<C extends TextMatchConfig>({
           type="button"
           className="dt-filter-toggle"
           data-active={config.matchCase}
+          aria-pressed={config.matchCase}
           onClick={() => toggle('matchCase')}
-          title={t('panel.filter.matchCase')}
+          data-hover-name={names.matchCase}
+          aria-label={names.matchCase}
         >
-          {TOGGLE_GLYPHS.matchCase}
+          {TEXT_MATCH_GLYPHS.matchCase}
         </button>
         <button
           type="button"
           className="dt-filter-toggle"
           data-active={config.wholeWord}
+          aria-pressed={config.wholeWord}
           onClick={() => toggle('wholeWord')}
-          title={t('panel.filter.wholeWord')}
+          data-hover-name={names.wholeWord}
+          aria-label={names.wholeWord}
         >
-          {TOGGLE_GLYPHS.wholeWord}
+          {TEXT_MATCH_GLYPHS.wholeWord}
         </button>
         <button
           type="button"
           className="dt-filter-toggle"
           data-active={config.regexMode}
+          aria-pressed={config.regexMode}
           onClick={() => toggle('regexMode')}
-          title={t('panel.filter.regex')}
+          data-hover-name={names.regexMode}
+          aria-label={names.regexMode}
         >
-          {TOGGLE_GLYPHS.regexMode}
+          {TEXT_MATCH_GLYPHS.regexMode}
         </button>
+        <InfoTrigger content={info} className="dt-filter-info" ariaLabel={t('panel.filter.info.aria')} />
       </div>
     </div>
   );

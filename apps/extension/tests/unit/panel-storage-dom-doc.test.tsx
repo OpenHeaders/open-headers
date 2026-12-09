@@ -150,6 +150,7 @@ function fullValue(value: string): Promise<DomStorageFullValue | null> {
 }
 
 const TAB = buildDomStorageEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   area: 'local',
   entryKey: 'oh-theme',

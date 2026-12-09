@@ -4,7 +4,6 @@ import { isRequestResolvable, isRuleResolvable, missingPathParamKeys } from '@op
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { useMemo } from 'react';
 import type { WorkbenchTab } from '../types';
-import { useRequestScriptsReviewPending } from './useRequestScriptsReviewPending';
 
 interface UseEntityStatusSetsOptions {
   rules: Rule[];
@@ -13,7 +12,6 @@ interface UseEntityStatusSetsOptions {
   requestCollections: Collection[];
   workflows: LiveWorkflow[];
   allTabs: WorkbenchTab[];
-  editingScopeWorkspaceId: string | null;
 }
 
 export interface EntityStatusSets {
@@ -21,7 +19,6 @@ export interface EntityStatusSets {
   unresolvableRequestUids: Set<string>;
   dirtyRuleUids: Set<string>;
   dirtyRequestUids: Set<string>;
-  scriptsReviewPendingUids: ReadonlySet<string>;
   dirtyWorkflowUids: Set<string>;
   unresolvableWorkflowUids: Set<string>;
 }
@@ -38,9 +35,7 @@ export interface EntityStatusSets {
  *     never disagree. Matches the DNR compile gate's discipline: an
  *     entity with unresolved refs can't run, so the UI treats it like
  *     draft/paused.
- *   • dirty* / scriptsReviewPending — tab-derived (tabs are the source of
- *     truth for dirty) and workspace-scoped (pending-review reminders the
- *     user clears by opening tabs).
+ *   • dirty* — tab-derived (tabs are the source of truth for dirty).
  */
 export function useEntityStatusSets({
   rules,
@@ -49,7 +44,6 @@ export function useEntityStatusSets({
   requestCollections,
   workflows,
   allTabs,
-  editingScopeWorkspaceId,
 }: UseEntityStatusSetsOptions): EntityStatusSets {
   const variableResolver = useVariableResolver();
   const unresolvableRuleUids = useMemo(() => {
@@ -110,10 +104,6 @@ export function useEntityStatusSets({
     }
     return out;
   }, [allTabs]);
-  // Editing-scope: pending-script reminders are workspace-scoped state
-  // the user clears by opening tabs. Diverged tab on X reads X's
-  // pending list, not the global default's.
-  const scriptsReviewPendingUids = useRequestScriptsReviewPending(editingScopeWorkspaceId);
   const dirtyWorkflowUids = useMemo(() => {
     const out = new Set<string>();
     for (const tab of allTabs) {
@@ -145,7 +135,6 @@ export function useEntityStatusSets({
     unresolvableRequestUids,
     dirtyRuleUids,
     dirtyRequestUids,
-    scriptsReviewPendingUids,
     dirtyWorkflowUids,
     unresolvableWorkflowUids,
   };

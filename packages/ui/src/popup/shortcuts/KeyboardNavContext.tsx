@@ -1,40 +1,23 @@
-import { useDeleteConfirmation } from '@openheaders/ui/shared/hooks/dom/useDeleteConfirmation';
-import { useKeyboardFocus } from '@openheaders/ui/shared/hooks/dom/useKeyboardFocus';
-import { useKeyboardScrollAndHighlight } from '@openheaders/ui/shared/hooks/dom/useKeyboardScrollAndHighlight';
-import type { PageInfo, RowActions } from '@openheaders/ui/shared/table-shared';
 import type React from 'react';
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { type FooterActions, type HeaderActions, useKeyboardDispatch } from './useKeyboardDispatch';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type PopupKeyActions, useKeyboardDispatch } from './useKeyboardDispatch';
 
-export type { FooterActions, HeaderActions };
+export type { PopupKeyActions };
+
+type ActionsSource = { current: PopupKeyActions };
 
 export interface KeyboardNavContextValue {
-  activeTab: string | null;
-  onTabChange: (tab: string) => void;
-  focusedRowIndex: number;
-  setFocusedRowIndex: (index: number | ((prev: number) => number)) => void;
-  pendingDeleteIndex: number;
-  expandedRowKey: string | number | null;
-  nestedFocusIndex: number;
-  setNestedFocusIndex: (index: number | ((prev: number) => number)) => void;
   isShortcutsOverlayVisible: boolean;
   setIsShortcutsOverlayVisible: (visible: boolean | ((prev: boolean) => boolean)) => void;
   isTourOpen: boolean;
   setIsTourOpen: (open: boolean) => void;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  setPageInfo: (info: PageInfo) => void;
-  setRowActions: (actions: RowActions) => void;
-  setFooterActions: (actions: FooterActions) => void;
-  setHeaderActions: (actions: HeaderActions) => void;
-  setNestedRowCount: (count: number) => void;
-  toggleExpandedRow: (key: string | number, rowIndex?: number) => void;
+  /** Hand the keys a control's actions for as long as it is mounted; the answer takes them back. */
+  registerKeyActions: (source: ActionsSource) => () => void;
 }
 
 const KeyboardNavContext = createContext<KeyboardNavContextValue | undefined>(undefined);
 
 interface KeyboardNavProviderProps {
-  activeTab: string | null;
-  onTabChange: (tab: string) => void;
   onCycleTheme?: () => void;
   onToggleCompactMode?: () => void;
   onOpenTour?: () => void;
@@ -42,129 +25,50 @@ interface KeyboardNavProviderProps {
 }
 
 export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
-  activeTab,
-  onTabChange,
   onCycleTheme,
   onToggleCompactMode,
   onOpenTour,
   children,
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const [isShortcutsOverlayVisible, setIsShortcutsOverlayVisible] = useState(false);
   const [isTourOpen, setIsTourOpen] = useState(false);
+  // Read at the keypress, so a control that changes what its key does
+  // draws nothing again here.
+  const sources = useRef(new Set<ActionsSource>());
 
-  const [pageInfo, setPageInfo] = useState<PageInfo>({
-    visibleRowCount: 0,
-    visibleRowIds: [],
-    hasNextPage: false,
-    hasPrevPage: false,
-  });
-  const [rowActions, setRowActions] = useState<RowActions>({});
-  const [footerActions, setFooterActions] = useState<FooterActions>({});
-  const [headerActions, setHeaderActions] = useState<HeaderActions>({});
-  const [expandedRowKey, setExpandedRowKey] = useState<string | number | null>(null);
-  const [nestedRowCount, setNestedRowCount] = useState(0);
+  const registerKeyActions = useCallback((source: ActionsSource) => {
+    sources.current.add(source);
+    return () => {
+      sources.current.delete(source);
+    };
+  }, []);
 
-  const focus = useKeyboardFocus({
-    activeTab,
-    visibleRowIds: pageInfo.visibleRowIds,
-    visibleRowCount: pageInfo.visibleRowCount,
-  });
-
-  const { pendingDeleteIndex, setPendingDeleteIndex } = useDeleteConfirmation(focus.focusedRowIndex);
+  const readActions = useCallback((): PopupKeyActions => {
+    const merged: PopupKeyActions = {};
+    for (const source of sources.current) Object.assign(merged, source.current);
+    return merged;
+  }, []);
 
   useKeyboardDispatch({
-    focusedRowIndex: focus.focusedRowIndex,
-    setFocusedRowIndex: focus.setFocusedRowIndex,
-    nestedFocusIndex: focus.nestedFocusIndex,
-    setNestedFocusIndex: focus.setNestedFocusIndex,
-    pendingDeleteIndex,
-    setPendingDeleteIndex,
-    expandedRowKey,
-    setExpandedRowKey,
-    nestedRowCount,
     isShortcutsOverlayVisible,
     setIsShortcutsOverlayVisible,
     isTourOpen,
-    containerRef,
-    onTabChange,
-    visibleRowCount: pageInfo.visibleRowCount,
-    visibleRowIds: pageInfo.visibleRowIds,
-    hasNextPage: pageInfo.hasNextPage,
-    hasPrevPage: pageInfo.hasPrevPage,
-    onNextPage: pageInfo.onNextPage,
-    onPrevPage: pageInfo.onPrevPage,
-    rowActions,
-    footerActions,
-    headerActions,
+    readActions,
     onCycleTheme,
     onToggleCompactMode,
     onOpenTour,
-    focusLastRowOnPageChange: focus.focusLastRowOnPageChange,
   });
 
-  useKeyboardScrollAndHighlight(focus.focusedRowIndex, focus.nestedFocusIndex, expandedRowKey, containerRef);
-
-  // Reset expanded row and nested focus when switching tabs
-  // biome-ignore lint/correctness/useExhaustiveDependencies: activeTab is intentionally watched to reset expand state on tab switch
-  useEffect(() => {
-    setExpandedRowKey(null);
-    focus.setNestedFocusIndex(-1);
-    setNestedRowCount(0);
-  }, [activeTab]);
-
-  // Auto-enter nested mode when a row is expanded and nested content becomes available
-  useEffect(() => {
-    if (expandedRowKey !== null && nestedRowCount > 0 && focus.nestedFocusIndex < 0) {
-      focus.setNestedFocusIndex(0);
-    }
-  }, [expandedRowKey, nestedRowCount, focus.nestedFocusIndex, focus.setNestedFocusIndex]);
-
-  // Stable setter refs to avoid unnecessary re-renders
-  const setPageInfoStable = useCallback((info: PageInfo) => setPageInfo(info), []);
-  const setRowActionsStable = useCallback((actions: RowActions) => setRowActions(actions), []);
-  const setFooterActionsStable = useCallback((actions: FooterActions) => setFooterActions(actions), []);
-  const setHeaderActionsStable = useCallback((actions: HeaderActions) => setHeaderActions(actions), []);
-  const setNestedRowCountStable = useCallback((count: number) => setNestedRowCount(count), []);
-  const toggleExpandedRow = useCallback(
-    (key: string | number, rowIndex?: number) => {
-      setExpandedRowKey((prev) => {
-        if (prev === key) {
-          // Collapsing — exit nested mode
-          focus.setNestedFocusIndex(-1);
-          return null;
-        }
-        // Expanding — set focus to the clicked row
-        if (rowIndex !== undefined) {
-          focus.setFocusedRowIndex(rowIndex);
-        }
-        return key;
-      });
-    },
-    [focus.setFocusedRowIndex, focus.setNestedFocusIndex],
+  const value = useMemo<KeyboardNavContextValue>(
+    () => ({
+      isShortcutsOverlayVisible,
+      setIsShortcutsOverlayVisible,
+      isTourOpen,
+      setIsTourOpen,
+      registerKeyActions,
+    }),
+    [isShortcutsOverlayVisible, isTourOpen, registerKeyActions],
   );
-
-  const value: KeyboardNavContextValue = {
-    activeTab,
-    onTabChange,
-    focusedRowIndex: focus.focusedRowIndex,
-    setFocusedRowIndex: focus.setFocusedRowIndex,
-    pendingDeleteIndex,
-    expandedRowKey,
-    nestedFocusIndex: focus.nestedFocusIndex,
-    setNestedFocusIndex: focus.setNestedFocusIndex,
-    isShortcutsOverlayVisible,
-    setIsShortcutsOverlayVisible,
-    isTourOpen,
-    setIsTourOpen,
-    containerRef,
-    setPageInfo: setPageInfoStable,
-    setRowActions: setRowActionsStable,
-    setFooterActions: setFooterActionsStable,
-    setHeaderActions: setHeaderActionsStable,
-    setNestedRowCount: setNestedRowCountStable,
-    toggleExpandedRow,
-  };
 
   return <KeyboardNavContext.Provider value={value}>{children}</KeyboardNavContext.Provider>;
 };
@@ -175,4 +79,12 @@ export function useKeyboardNav(): KeyboardNavContextValue {
     throw new Error('useKeyboardNav must be used within a KeyboardNavProvider');
   }
   return context;
+}
+
+/** The keys a control answers while it is mounted. An action left out is a quiet key. */
+export function usePopupKeyActions(actions: PopupKeyActions): void {
+  const { registerKeyActions } = useKeyboardNav();
+  const latest = useRef(actions);
+  latest.current = actions;
+  useEffect(() => registerKeyActions(latest), [registerKeyActions]);
 }

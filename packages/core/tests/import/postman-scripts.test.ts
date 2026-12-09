@@ -203,6 +203,27 @@ describe('compile gate', () => {
     const result = translatePostmanScript('console.log("hello");');
     expect(result).toEqual({ kind: 'translated', source: 'console.log("hello");', mapped: [] });
   });
+
+  it('names an added await and its line when the script compiles as written', () => {
+    const { constructs } = verbatim('const k = "a";\nfunction read() { return pm.environment.get(k); }\nread();');
+    expect(constructs).toEqual([
+      'translated form does not compile under the sandbox (an added await is not allowed at line 2)',
+    ]);
+  });
+
+  it('counts the line in the script as written, the helper prelude taken off', () => {
+    const { constructs } = verbatim(
+      'const loc = pm.response.headers.get("Location");\n[loc].forEach(function (l) { pm.environment.set("loc", l); });',
+    );
+    expect(constructs).toEqual([
+      'translated form does not compile under the sandbox (an added await is not allowed at line 2)',
+    ]);
+  });
+
+  it("says the parser's words when the script does not compile as written either", () => {
+    const { constructs } = verbatim('pm.environment.set("a", "1");\nif (a) {');
+    expect(constructs).toEqual(['translated form does not compile under the sandbox (Unexpected token at line 2)']);
+  });
 });
 
 // ── Corpus-shaped round trips ───────────────────────────────────────

@@ -1879,8 +1879,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    "Le mode débogage vit dans le pied de page — un interrupteur en ligne l'active ; le point et le libellé " +
-    "ouvrent un popover avec la portée, l'épingle par onglet et la liste des onglets attachés.",
+    "Le mode débogage vit dans le pied de page — un interrupteur en ligne l'active ; le point et le libellé ouvrent un popover avec la portée, l'épingle par onglet et un dessin des onglets du navigateur où l'onglet attaché est entouré.",
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'Le mode débogage vit dans le pied de page',
   'workbench.docs.diagrams.debugMode.surfaceCaption': "L'interrupteur l'active · point + libellé ouvrent le popover.",
   'workbench.docs.diagrams.debugMode.debugMode': 'Mode débogage',
@@ -1888,8 +1887,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': 'Inspecter',
   'workbench.docs.diagrams.debugMode.scopeBoth': 'Les deux ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'Inclure cet onglet',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'Onglets attachés (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': 'Onglet #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     "L'ensemble attaché est dérivé : la portée choisie unie aux onglets épinglés, intersectée avec " +
     "l'interrupteur principal. Mode débogage éteint, rien ne s'attache.",
@@ -1925,8 +1922,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'mode débogage désactivé',
   'workbench.docs.diagrams.debugMode.stateOn': 'Actif · 2 onglets',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'attaché et sain',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Replié',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'bannière fermée → heuristique',
+  'workbench.docs.diagrams.debugMode.statePaused': 'En pause',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'bannière annulée → reprendre',
   'workbench.docs.diagrams.debugMode.stateFailed': "Échec d'attachement",
   'workbench.docs.diagrams.debugMode.stateFailedMsg': "impossible d'engager le protocole",
 

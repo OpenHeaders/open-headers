@@ -30,6 +30,12 @@ registerCapability('openExternalUrl', (url) => {
   return Promise.resolve({ ok: true });
 });
 
+// A workflow's schedule is fired by the host that serves this tab — a
+// server or the desktop app — whose runner opens a session as it sends a
+// call: a workflow with session steps is fired there too, signed in or
+// not.
+registerCapability('workflowSessionSchedule', () => true);
+
 // The anonymous public viewer (F5b) is a session-less, wire-less
 // read-only mount — everything below is a signed-tab affordance (a
 // daemon session, wire verbs, remote dispatch) and stays unregistered
@@ -49,8 +55,8 @@ if (isPublicView()) {
   // writes nothing, and the serving daemon cuts the call in flight.
   registerCapability('workflowRunStop', () => true);
 
-  // Listen, Send and Expect are offered in a step's type selector only
-  // in a build that opts in (the workflow runs plan, Decisions log, S16).
+  // Listen, Send and Expect are offered in a step's type selector unless
+  // the build opts out (the workflow runs plan, Decisions log, S16 and S88).
   if (__WORKFLOW_SESSION_AUTHORING__) registerCapability('workflowSessionAuthoring', () => true);
 
   // API requests open their sockets on the connected daemon's Node

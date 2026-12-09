@@ -2,7 +2,7 @@
  * Presenter hook for the Scope panel. Owns every data dependency and
  * derivation so the `VariablesPanel` container stays purely
  * presentational: it pulls each scope's source, composes the model
- * builders (context → live registry → resolver → display variables),
+ * builders (context → live states → resolver → display variables),
  * and wires the Inspector → editor dispatchers. Returns a flat
  * view-model the container renders as two collapsible sections.
  *
@@ -11,21 +11,20 @@
  * here stays in sync without extra RPCs.
  */
 
+import type { LiveReferenceState } from '@openheaders/core/live';
 import type { ResolutionError } from '@openheaders/core/variables';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useEnvVarVault } from '@openheaders/ui/shared/hooks/readers/useEnvVarVault';
-import { useAllLiveCaches } from '@openheaders/ui/shared/hooks/readers/useLiveCache';
-import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
-import { useLiveWorkflows } from '@openheaders/ui/shared/hooks/readers/useLiveWorkflows';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
+import { useLiveReferences } from '@openheaders/ui/shared/hooks/variables/useLiveReference';
 import { useSecretManagerStanding } from '@openheaders/ui/shared/secret-manager-references';
 import { type CollectionFamilies, findCollectionByUid } from '@openheaders/ui/shared/variables';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useEnvSwitcher } from '../../../services/env-switcher';
 import type { WorkbenchTab } from '../../../types';
+import { liveReferenceFace } from '../../live/live-reference-face';
 import { buildScopeEditorDispatch } from '../scope-editor-dispatch';
-import { buildLiveRegistry } from './live-registry';
 import type { ScopeHeaderAction } from './ScopeSection';
 import { resolveScopeContext } from './scope-context';
 import { getScopeKind } from './scope-kind';
@@ -103,10 +102,14 @@ export function useVariablesPanel(
     () => ({ ruleCollections: localCollections, requestCollections, templateCollections }),
     [localCollections, requestCollections, templateCollections],
   );
-  const { variables: liveVariables } = useLiveVariables();
-  const { workflows: liveWorkflows } = useLiveWorkflows();
-  const liveWorkflowUids = useMemo(() => liveWorkflows.map((w) => w.uid), [liveWorkflows]);
-  const { byWorkflowUid: liveCaches } = useAllLiveCaches(liveWorkflowUids);
+  const { states: liveStates, registry: liveRegistry, activeEnvironmentName } = useLiveReferences();
+  const liveNote = useCallback(
+    (state: LiveReferenceState) => {
+      const face = liveReferenceFace(state, activeEnvironmentName, t);
+      return { text: face.line, tone: face.tone };
+    },
+    [activeEnvironmentName, t],
+  );
 
   const scopeKind = useMemo(() => getScopeKind(activeTab), [activeTab]);
 
@@ -146,10 +149,6 @@ export function useVariablesPanel(
 
   const contextEntityName = contextEntity?.entity.name ?? null;
 
-  const liveRegistry = useMemo(
-    () => buildLiveRegistry({ liveVariables, liveCaches, activeEnvironmentId }),
-    [liveVariables, liveCaches, activeEnvironmentId],
-  );
   const secretManagerFailures = useSecretManagerStanding();
 
   const resolver = useMemo(
@@ -176,9 +175,6 @@ export function useVariablesPanel(
     ],
   );
 
-  const activeEnvironmentName = activeEnvironmentId
-    ? (environments.find((e) => e.uid === activeEnvironmentId)?.name ?? null)
-    : null;
   const defaultEnvironmentName = defaultEnvironmentId
     ? (environments.find((e) => e.uid === defaultEnvironmentId)?.name ?? null)
     : null;
@@ -251,8 +247,8 @@ export function useVariablesPanel(
   }, [activeEnvironmentId, environments.length, onCreateEnvironment, openScopeEditor, requestEnvSelectorOpen, t]);
 
   const { inContextVars, inContextErrors } = useMemo(
-    () => buildInContextVariables({ contextEntity, activeCollectionId, resolver, liveVariables, vault }),
-    [contextEntity, activeCollectionId, resolver, liveVariables, vault],
+    () => buildInContextVariables({ contextEntity, activeCollectionId, resolver, liveStates, liveNote, vault }),
+    [contextEntity, activeCollectionId, resolver, liveStates, liveNote, vault],
   );
 
   const allVars = useMemo(
@@ -264,19 +260,10 @@ export function useVariablesPanel(
         workspaceVariables,
         families,
         activeCollectionId,
-        liveVariables,
-        liveRegistry,
+        liveStates,
+        liveNote,
       }),
-    [
-      vault,
-      environments,
-      activeEnvironmentId,
-      workspaceVariables,
-      families,
-      activeCollectionId,
-      liveVariables,
-      liveRegistry,
-    ],
+    [vault, environments, activeEnvironmentId, workspaceVariables, families, activeCollectionId, liveStates, liveNote],
   );
 
   return {

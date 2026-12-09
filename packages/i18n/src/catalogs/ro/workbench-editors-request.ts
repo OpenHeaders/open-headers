@@ -1309,7 +1309,7 @@ export const workbenchEditorsRequest = {
     'Dimensiunea maximă a corpului răspunsului citită de pe fir; tot ce depășește este tăiat, iar răspunsul este marcat ca trunchiat. Lăsați gol pentru limita implicită de 2.048 KB (2 MB). Ridicați-o până la 10.240 KB (10 MB) pentru conținut util mai mare sau coborâți-o pentru a testa cum arată un răspuns trunchiat.',
   'workbench.editors.request.settings.executionPlace': 'Rulează pe',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Unde se deschide conexiunea acestei cereri: Automat sau unul dintre locurile pe care acest dispozitiv le cunoaște, așa cum le numește lista. Salvat împreună cu cererea doar pe acest dispozitiv — nu se sincronizează niciodată cu alții. Automat o rulează aici când acest dispozitiv poate, altfel în singurul loc care poate. Butonul de loc de lângă Salvează modifică aceeași alegere.',
+    'Unde se deschide conexiunea acestei cereri: Automat sau unul dintre locurile pe care acest dispozitiv le cunoaște, așa cum le numește lista. Păstrat doar pe acest dispozitiv — nu se sincronizează niciodată cu alții. Automat o rulează aici când acest dispozitiv poate, altfel în singurul loc care poate. Butonul de loc de lângă Salvează modifică aceeași alegere.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Automat',
 
   'workbench.editors.request.settings.maxMessageSize': 'Dimensiune maximă mesaj',
@@ -1425,6 +1425,72 @@ export const workbenchEditorsRequest = {
     'Folosiți doar dacă aveți încredere în toți cei care pot edita scripturile acestui spațiu de lucru',
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Se aplică fiecărei cereri din acest spațiu de lucru, doar pe acest dispozitiv — alegerea nu se sincronizează niciodată.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Nu este de încredere pe acest dispozitiv',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripturile din această colecție nu rulează, iar cererile ei nu citesc niciun secret păstrat pe acest dispozitiv până când nu îi acordați încredere.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripturile din acest spațiu de lucru nu rulează, iar cererile lui nu citesc niciun secret păstrat pe acest dispozitiv până când nu îi acordați încredere; ce schimbă mai târziu editorii lui devine de încredere odată cu el.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Acest spațiu de lucru rulează scripturile în modul dezvoltator: odată de încredere, acestea primesc acces deplin la sistem.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripturi',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script în această colecție, în folderele și în cererile ei',
+      few: '{count} scripturi în această colecție, în folderele și în cererile ei',
+      other: '{count} de scripturi în această colecție, în folderele și în cererile ei',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script în colecțiile, folderele și cererile acestui spațiu de lucru',
+      few: '{count} scripturi în colecțiile, folderele și cererile acestui spațiu de lucru',
+      other: '{count} de scripturi în colecțiile, folderele și cererile acestui spațiu de lucru',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Niciunul',
+  'workbench.editors.request.arrivalTrust.note': 'Doar pe acest dispozitiv — alegerea nu se sincronizează niciodată.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Acordați încredere acestei colecții',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Acordați încredere acestui spațiu de lucru',
+  'workbench.editors.request.arrivalTrust.failed': 'Alegerea nu a putut fi păstrată. Încercați din nou.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Nu este de încredere · {count} script nerulat',
+      few: 'Nu este de încredere · {count} scripturi nerulate',
+      other: 'Nu este de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Nu este de încredere',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Trimisă înainte de a fi de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Trimisă înainte de încredere · {count} script nerulat',
+      few: 'Trimisă înainte de încredere · {count} scripturi nerulate',
+      other: 'Trimisă înainte de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Trimisă înainte de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Această cerere a rulat fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Nerulat',
+  'workbench.editors.request.arrivalTrust.notRead': 'Necitit',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Token OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Certificat de client',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Acreditări proxy',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Acordați încredere, apoi încercați din nou.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Acum este de încredere: încercați din nou.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Trimite din nou',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'Această cerere rulează fără scripturile ei și fără secretele acestui dispozitiv: nu era de încredere pe acest dispozitiv când a pornit.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Acordați încredere, apoi porniți-o din nou.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Acum este de încredere: porniți-o din nou.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Pornită înainte de a fi de încredere',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Pornită înainte de încredere · {count} script nerulat',
+      few: 'Pornită înainte de încredere · {count} scripturi nerulate',
+      other: 'Pornită înainte de încredere · {count} de scripturi nerulate',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Pornită înainte de încredere',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

@@ -38,7 +38,8 @@ interface UseSaveRequestFlowOptions {
   }) => Promise<Request | null>;
   replaceTab: (oldId: string, newTab: WorkbenchTab) => void;
   /** Keep the created request's execution place on this device — the
-   *  draft's knob never rides the entity (the Execution Place plan). */
+   *  pick its never-saved tab held, keyed by the uid the save minted;
+   *  it never rides the entity (the Execution Place plan). */
   saveExecutionPlace?: (requestUid: string, role: ExecutionPlaceRole | undefined) => Promise<void>;
 }
 

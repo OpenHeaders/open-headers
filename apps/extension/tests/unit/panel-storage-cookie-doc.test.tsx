@@ -10,7 +10,7 @@
  */
 
 import { CookieEditorTab } from '@openheaders/ui/panel/components/storage/CookieEditorTab';
-import { jarCookieToKey } from '@openheaders/ui/panel/data/cookies/cookie-edit';
+import { emptyEditForm, jarCookieToEditForm, jarCookieToKey } from '@openheaders/ui/panel/data/cookies/cookie-edit';
 import {
   __resetCookieJarCacheForTests,
   type CookieWriteResult,
@@ -21,7 +21,7 @@ import {
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
-import { buildCookieTab } from '@openheaders/ui/panel/data/inspector-tab';
+import { buildCookieDraftTab, buildCookieTab } from '@openheaders/ui/panel/data/inspector-tab';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -714,5 +714,114 @@ describe('CookieEditorTab', () => {
     await waitFor(() => expect(nameInput().value).toBe('sid'));
     fireEvent.click(screen.getByText('Reveal in Storage'));
     expect(onReveal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a new cookie’s draft, and a form handed over', () => {
+  const FORM = { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: 'fresh', value: 'typed' };
+  const DRAFT = buildCookieDraftTab({
+    nonce: 'n1',
+    form: FORM,
+    title: 'Add cookie',
+    scopeUrl: SCOPE_URL,
+    timestamp: 1_770_000_000_000,
+  });
+  const WRITTEN = makeJarCookie({ name: 'fresh', value: 'typed' });
+
+  it('a draft shows the form it was opened with, reads no jar, and is unsaved from the start', async () => {
+    const fetcher = vi.fn(() => Promise.resolve([COOKIE] as readonly SiteJarCookie[] | null));
+    setSiteCookieJarFetcher(fetcher);
+    setCookieJarWriter({
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const onDirtyChange = vi.fn();
+    render(<CookieEditorTab tab={DRAFT} onRevealInStorage={vi.fn()} onDirtyChange={onDirtyChange} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    expect(valueInput().value).toBe('typed');
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
+    // No cookie yet to read again, or to point at in Storage.
+    expect(screen.queryByLabelText('Refresh cookie')).toBeNull();
+    expect(screen.queryByText('Reveal in Storage')).toBeNull();
+  });
+
+  it('a draft’s first Save writes the cookie and re-keys the tab to it', async () => {
+    const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: WRITTEN }));
+    const remove = vi.fn(() => Promise.resolve(true));
+    const onRekeyed = vi.fn();
+    installJar([COOKIE], { set, remove });
+    render(<CookieEditorTab tab={DRAFT} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onRekeyed).toHaveBeenCalledWith(jarCookieToKey(WRITTEN)));
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.calls[0]).toMatchObject([{ name: 'fresh', value: 'typed', domain: 'openheaders.io', path: '/' }]);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('a draft is never written over a cookie the jar already holds', async () => {
+    const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: WRITTEN }));
+    const onRekeyed = vi.fn();
+    installJar([COOKIE, makeJarCookie({ name: 'fresh', value: 'held' })], { set });
+    render(<CookieEditorTab tab={DRAFT} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/already exists/)).toBeTruthy();
+    expect(set).not.toHaveBeenCalled();
+    expect(onRekeyed).not.toHaveBeenCalled();
+    expect(valueInput().value).toBe('typed');
+  });
+
+  it('lays an edit’s handed-over fields over the jar’s, and a re-read shows the jar', async () => {
+    const fetcher = vi.fn(() => Promise.resolve([COOKIE] as readonly SiteJarCookie[] | null));
+    setSiteCookieJarFetcher(fetcher);
+    setCookieJarWriter({
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const carried = buildCookieTab({
+      cookieKey: jarCookieToKey(COOKIE),
+      scopeUrl: SCOPE_URL,
+      handOff: { ...jarCookieToEditForm(COOKIE), value: 'mid-edit' },
+      timestamp: 1_770_000_000_000,
+    });
+    render(<CookieEditorTab tab={carried} onRevealInStorage={vi.fn()} />);
+
+    await waitFor(() => expect(valueInput().value).toBe('mid-edit'));
+    expect(nameInput().value).toBe('sid');
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
+
+    // The person's own re-read throws the carried fields away, like any draft.
+    fireEvent.click(screen.getByLabelText('Refresh cookie'));
+    fireEvent.click(screen.getByLabelText('Refresh cookie — click again to confirm'));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+  });
+
+  it('a save in place tells the tab its handed-over form is spent', async () => {
+    const set = vi.fn((edit: JarCookieEdit) =>
+      Promise.resolve<CookieWriteResult>({ cookie: { ...COOKIE, value: edit.value } }),
+    );
+    const onRekeyed = vi.fn();
+    installJar([COOKIE], { set });
+    const carried = buildCookieTab({
+      cookieKey: jarCookieToKey(COOKIE),
+      scopeUrl: SCOPE_URL,
+      handOff: { ...jarCookieToEditForm(COOKIE), value: 'mid-edit' },
+      timestamp: 1_770_000_000_000,
+    });
+    render(<CookieEditorTab tab={carried} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+
+    await waitFor(() => expect(valueInput().value).toBe('mid-edit'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onRekeyed).toHaveBeenCalledWith(jarCookieToKey(COOKIE)));
+    expect(set.mock.calls[0]).toMatchObject([{ name: 'sid', value: 'mid-edit' }]);
   });
 });

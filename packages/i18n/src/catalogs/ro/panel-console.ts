@@ -111,6 +111,8 @@ export const panelConsole = {
     'Captura s-a oprit — această filă a ieșit din sfera modului Depanare. Se afișează ultima ieșire capturată.',
   'panel.console.banner.debugOff':
     'Captura s-a oprit — modul Depanare este dezactivat. Se afișează ultima ieșire capturată.',
+  'panel.console.banner.paused':
+    'Captura s-a oprit — modul Depanare este în pauză pe această filă. Se afișează ultima ieșire capturată.',
   'panel.console.enableDebug': 'Activare mod Depanare',
   'panel.console.empty.noCdp.title': 'Captura consolei necesită modul Depanare',
   'panel.console.empty.noCdp.sub': 'Inspecția în modul Depanare nu este disponibilă în acest browser.',
@@ -123,6 +125,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.title': 'Această filă este în afara sferei modului Depanare',
   'panel.console.empty.outOfScope.sub':
     'Aduceți-o în sferă din modul Depanare — schimbați sfera sau fixați această filă — pentru a-i captura ieșirea consolei.',
+  'panel.console.empty.paused.title': 'Modul Depanare este în pauză pe această filă',
+  'panel.console.empty.paused.sub': 'Reluați-l pentru a captura ieșirea consolei acestei file.',
   'panel.console.noMatch': 'Nicio intrare din consolă nu corespunde filtrului dvs.',
   'panel.console.revealedHidden': 'Mesajul dezvăluit este ascuns de filtrul activ',
 

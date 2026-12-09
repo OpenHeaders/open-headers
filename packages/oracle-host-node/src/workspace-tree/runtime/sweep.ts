@@ -68,7 +68,7 @@ export async function runSweep(ctx: RuntimeCtx, binding: OpenBinding): Promise<S
       service.oracle
         .liveOrderedSetItems(entityType, id, setPath)
         .map((entry) => ({ itemId: entry.itemId, orderKey: entry.key, item: entry.item })),
-    apply: (batches) => ctx.applyAll(service, batches),
+    apply: (batches) => ctx.applyAll(binding, batches),
     isDeleted: (type, id) => service.oracle.isTombstoned(type, id),
     watchTreeWrites: () => watchTreeWrites(record.rootDir),
     ...(settled !== undefined ? { settledReading: settled } : {}),

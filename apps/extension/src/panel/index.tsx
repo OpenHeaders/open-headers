@@ -18,9 +18,13 @@ import { installErrorFunnel } from '@openheaders/ui/shared/error-funnel';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
+import { useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import { insideDevtools, inspectedTabId, observeInspectedTabId } from '@/host/inspected-tab-id';
 import { resolveDevPanelIdentity } from '@/host/surface-identity-resolvers';
 import { startContextSentinel } from '@/panel/context-sentinel';
+import { startHeldTab } from '@/panel/held-tab';
+import { startHeldWindow } from '@/panel/held-window';
 import '@openheaders/ui/shared/dock-layout/dock-layout.css';
 import '@openheaders/ui/panel/styles/panel.css';
 
@@ -34,6 +38,20 @@ eagerInitRendererMirrors();
 // dead frame — see `context-sentinel.ts`.
 startContextSentinel();
 
+// In the Inspect window the page keeps to the tab its hold names, moved
+// there by a press on another tab — see `held-tab.ts`.
+startHeldTab();
+
+// There the page also says which tab it is on, and holds the window's own
+// Follow switch — see `held-window.ts`.
+startHeldWindow();
+
+/** The panel on the tab this page inspects — in a window of its own, a tab that can change. */
+function Panel() {
+  const tabId = useSyncExternalStore(observeInspectedTabId, inspectedTabId);
+  return <App resolveIdentity={resolveDevPanelIdentity} ownWindow={!insideDevtools()} inspectedTabId={tabId} />;
+}
+
 const container = document.getElementById('root');
 // The error funnel: every render error logs with its component stack
 // (the root boundary below was always here; it now reports too).
@@ -46,7 +64,7 @@ root.render(
         <LocaleProvider>
           <ThemeProvider>
             <AntApp>
-              <App resolveIdentity={resolveDevPanelIdentity} />
+              <Panel />
             </AntApp>
           </ThemeProvider>
         </LocaleProvider>

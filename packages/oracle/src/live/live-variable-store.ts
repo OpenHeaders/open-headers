@@ -29,6 +29,7 @@ import type { MutationBatch, MutatorContext } from '@openheaders/core/sync';
 import {
   buildAddLiveVariableBatch,
   buildDeleteLiveVariableBatch,
+  buildLiveVariableOverrideBatch,
   buildUpdateLiveVariableBatch,
 } from '@openheaders/core/sync-builders/mutations/live-variable-mutations';
 import type { LiveVariable, LiveVariableOverride } from '@openheaders/core/types';
@@ -173,7 +174,7 @@ export async function updateLiveVariable(
   if (payload.batch.mutations.length === 0) {
     return { ok: true, variable: existing };
   }
-  const result = await oracle.apply(payload.batch);
+  const result = await oracle.apply(payload.batch, 'person');
   if (!result.ok) {
     return {
       ok: false,
@@ -215,19 +216,39 @@ export async function publishLiveVariablesProducedByRun(
   for (const uid of liveVariablesToPublishOnRun(bound, stepCaptures)) {
     const payload = buildUpdateLiveVariableBatch(uid, { published: true }, ctx);
     if (payload.batch.mutations.length === 0) continue;
-    await oracle.apply(payload.batch);
+    await oracle.apply(payload.batch, 'host');
   }
 }
 
 /**
- * Set or clear a manual-override on an LV. Thin wrapper over
- * `updateLiveVariable` that keeps the override's shape coherent.
+ * Set a manual override on an LV, or clear it — an act of its own
+ * ({@link buildLiveVariableOverrideBatch}), never an update's patch,
+ * which skips a cleared field. Clearing where none is set writes
+ * nothing.
  */
 export async function setLiveVariableOverride(
   uid: string,
   override: LiveVariableOverride | null,
 ): Promise<LiveVariableWriteResult> {
-  return updateLiveVariable(uid, { manualOverride: override ?? undefined });
+  assertLoaded();
+  const oracle = getOracleForCurrentWorkspace();
+  const ctx = nextSwMutatorContext({ surfaceId: 'sw' });
+  if (!oracle || !ctx) {
+    return { ok: false, reason: 'other', message: 'sync service not initialized' };
+  }
+  const existing = variables.find((v) => v.uid === uid);
+  if (!existing) return { ok: false, reason: 'not-found' };
+  if (override === null && existing.manualOverride === undefined) return { ok: true, variable: existing };
+
+  const result = await oracle.apply(buildLiveVariableOverrideBatch(uid, override, ctx).batch, 'person');
+  if (!result.ok) {
+    return {
+      ok: false,
+      reason: 'other',
+      message: result.failure?.detail ?? 'oracle rejected live-variable batch',
+    };
+  }
+  return { ok: true, variable: { ...existing, manualOverride: override ?? undefined } };
 }
 
 // ── Sync engine plumbing ────────────────────────────────────────────
@@ -243,7 +264,7 @@ async function applyLiveVariableMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `LiveVariableStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

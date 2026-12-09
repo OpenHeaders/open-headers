@@ -1,0 +1,100 @@
+// ── A spec's problems ──────────────────────────────────────────────
+// The strip under a spec's text and the list its counts open: a row a
+// problem, a row with a place moves the caret there. The strip's right
+// side is what the rules say of the text; on a narrow pane it takes a
+// line of its own.
+
+.oh-spec-problems-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  flex-shrink: 0;
+  padding: 3px 12px;
+  font-size: 11px;
+}
+
+.oh-spec-rules-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+}
+
+.ant-btn.oh-spec-rules-again,
+.ant-btn.oh-spec-rules-open {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+// A sentence that is a press still wraps as a sentence does.
+.ant-btn.oh-spec-rules-open {
+  white-space: normal;
+  text-align: start;
+}
+
+.oh-spec-problems-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.oh-spec-problems-list {
+  flex: none;
+  max-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  font-size: 12px;
+}
+
+.oh-spec-problem-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 3px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+}
+
+button.oh-spec-problem-row {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--ant-color-fill-secondary, rgba(128, 128, 128, 0.12));
+    outline: none;
+  }
+}
+
+// The rule column, as drawn: 170 wide, only when a rule found a problem.
+.oh-spec-problems-list-ruled .oh-spec-problem-row {
+  grid-template-columns: 14px 170px minmax(0, 1fr) auto;
+}
+
+.oh-spec-problem-rule {
+  overflow: hidden;
+  font-family: var(--ant-font-family-code);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oh-spec-problem-line {
+  font-size: 11px;
+  white-space: nowrap;
+}

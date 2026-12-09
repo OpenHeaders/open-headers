@@ -191,8 +191,8 @@ function resolveConditions(
     if (domainIssues.length > 0) {
       condition = applyDomainValueCleanup(condition, domainIssues);
       // Surface the sanitization back to the user via the same
-      // resolution-errors channel that powers the SW status pill and the
-      // editor's RuleResolutionBanner. Attribution: every `{{ref}}` that
+      // resolution-errors channel that powers the SW status pill.
+      // Attribution: every `{{ref}}` that
       // appears in the original (pre-resolve, pre-list-split) values
       // gets one `invalid-resolved-value` error. We don't know which
       // specific reference contributed the bad characters — they could

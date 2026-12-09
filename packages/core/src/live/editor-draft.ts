@@ -34,7 +34,7 @@ import type {
   WorkflowStep,
 } from '../types/live';
 import { generateUid } from '../utils/workspace';
-import { isUnknownStep } from './unknown-step';
+import { isKnownStep } from './step-actions';
 
 // ── Draft types ───────────────────────────────────────────────────
 
@@ -63,11 +63,19 @@ export interface DraftCallStep extends Omit<CallWorkflowStep, 'captures'> {
 }
 
 /**
- * A step of the draft the editor edits: a call, or a session step. A
- * session step's captures carry no exposure — a workflow that holds one
- * publishes no live variable (the workflow runs plan, Decisions log, S16).
+ * A session step whose captures are DraftCaptures — each of `listen`,
+ * `send` and `expect` keeps its own shape. A capture is exposed the same
+ * way on every step (the workflow runs plan, Decisions log, S86).
  */
-export type DraftKnownStep = DraftCallStep | SessionWorkflowStep;
+export type DraftSessionStep = WithDraftCaptures<SessionWorkflowStep>;
+
+/** Each member of a step union with its captures as DraftCaptures. */
+type WithDraftCaptures<S extends { captures: Capture[] }> = S extends unknown
+  ? Omit<S, 'captures'> & { captures: DraftCapture[] }
+  : never;
+
+/** A step of the draft the editor edits: a call, or a session step. */
+export type DraftKnownStep = DraftCallStep | DraftSessionStep;
 
 /** A step of the draft — one under edit, or a step of an action the model does not know, carried as it is. */
 export type DraftStep = DraftKnownStep | UnknownWorkflowStep;
@@ -146,12 +154,12 @@ export function draftFromWorkflow(wf: LiveWorkflow, liveVariables: readonly Live
     name: wf.name,
     description: wf.description ?? '',
     steps: wf.steps.map((step) =>
-      isUnknownStep(step)
-        ? step
-        : {
+      isKnownStep(step)
+        ? {
             ...step,
             captures: step.captures.map((c) => toDraftCapture(c, pickPrimaryLv(step.id, c.name, wfLvs))),
-          },
+          }
+        : step,
     ),
     refresh: wf.refresh,
     enabled: wf.enabled,
@@ -167,15 +175,15 @@ export function draftFromWorkflow(wf: LiveWorkflow, liveVariables: readonly Live
  */
 export function stripDraftSteps(steps: readonly DraftStep[]): WorkflowStep[] {
   return steps.map((s) =>
-    isUnknownStep(s)
-      ? s
-      : {
+    isKnownStep(s)
+      ? {
           ...s,
           captures: s.captures.map((c) => {
             const { exposed: _exposed, liveName: _liveName, liveUid: _liveUid, ...persisted } = c;
             return persisted;
           }),
-        },
+        }
+      : s,
   );
 }
 
@@ -242,7 +250,7 @@ export function planLiveVariableReconcile(
   // "user flipped this LV off in this session" case from the "LV was
   // never tracked by this editor" case (aliases).
   for (const step of draft.steps) {
-    if (isUnknownStep(step)) continue;
+    if (!isKnownStep(step)) continue;
     for (const c of step.captures) {
       if (c.exposed) {
         const existing = c.liveUid ? existingByUid.get(c.liveUid) : undefined;

@@ -94,6 +94,80 @@ describe('buildAsyncApiOutline', () => {
     expect(groups[0].offset).toBeNull();
   });
 
+  it('Components lists a group for every other kind of reusable part the text holds, each part where it is declared', () => {
+    const text = `asyncapi: 3.0.0
+info:
+  title: Kinds
+components:
+  tags:
+    notes:
+      name: notes
+  securitySchemes:
+    userPassword:
+      type: userPassword
+    clientCertificate:
+      type: X509
+  schemas:
+    Note:
+      type: object
+`;
+    const components = buildAsyncApiOutline(text)?.[3];
+    // Schemas and Messages always, then the kinds in their own order, whatever the text's; each takes its own part.
+    expect(components?.children.map((group) => [group.key, group.kind, group.insert])).toEqual([
+      ['components:schemas', 'group', { kind: 'asyncSchema' }],
+      ['components:messages', 'group', { kind: 'asyncMessage' }],
+      ['components:securitySchemes', 'group', { kind: 'asyncComponent', section: 'securitySchemes' }],
+      ['components:tags', 'group', { kind: 'asyncComponent', section: 'tags' }],
+    ]);
+    const schemes = components?.children[2];
+    expect(schemes?.children.map((part) => [part.key, part.label, part.kind])).toEqual([
+      ['component:securitySchemes:userPassword', 'userPassword', 'component'],
+      ['component:securitySchemes:clientCertificate', 'clientCertificate', 'component'],
+    ]);
+    const scheme = schemes?.children[0];
+    expect(scheme?.offset).toBe(text.indexOf('userPassword:'));
+    expect(text.slice(scheme?.offset ?? 0, scheme?.end)).toBe('userPassword:\n      type: userPassword\n');
+    // A group stands where its section is declared, so a caret on it is on no part of it.
+    expect(schemes?.offset).toBe(text.indexOf('securitySchemes:'));
+    expect(components?.offset).toBe(text.indexOf('components:'));
+    // A kind the text holds no part of has no place.
+    expect(components?.children[1].offset).toBeNull();
+  });
+
+  it('a top group stands where its section is declared; a 2.x document’s operations, written under its channels, at the first of them', () => {
+    const groups = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD);
+    expect(groups?.map((group) => group.offset)).toEqual(
+      ['servers:', 'channels:', 'operations:', 'components:'].map(
+        (section) => ASYNCAPI_30_WEBSOCKET_SCAFFOLD.indexOf(`\n${section}`) + 1,
+      ),
+    );
+    const older =
+      'asyncapi: 2.6.0\ninfo:\n  title: Older\nchannels:\n  notes/events:\n    subscribe:\n      operationId: onNote\n';
+    const [, channels, operations] = buildAsyncApiOutline(older) ?? [];
+    expect(channels.offset).toBe(older.indexOf('channels:'));
+    expect(operations.children).toHaveLength(1);
+    expect(operations.offset).toBe(operations.children[0].offset);
+  });
+
+  it('a group of an AsyncAPI 3 document says what it takes, Components nothing; a 2.x document’s take nothing', () => {
+    const takes = (content: string) => {
+      const groups = buildAsyncApiOutline(content) ?? [];
+      return [...groups, ...groups[3].children].map((group) => [group.key, group.insert?.kind]);
+    };
+    expect(takes('asyncapi: 3.0.0\ninfo:\n  title: Empty\n')).toEqual([
+      ['servers', 'asyncServer'],
+      ['channels', 'asyncChannel'],
+      ['operations', 'asyncOperation'],
+      ['components', undefined],
+      ['components:schemas', 'asyncSchema'],
+      ['components:messages', 'asyncMessage'],
+    ]);
+    expect(takes('asyncapi: 2.6.0\ninfo:\n  title: Older\n').map(([, kind]) => kind)).toEqual(Array(6).fill(undefined));
+    // A part under a group takes none: a channel's messages are written by hand.
+    const channel = buildAsyncApiOutline(ASYNCAPI_30_WEBSOCKET_SCAFFOLD)?.[1].children[0];
+    expect(channel?.insert).toBeUndefined();
+  });
+
   it('returns null when the buffer does not parse as AsyncAPI', () => {
     expect(buildAsyncApiOutline('asyncapi: [3.0.0\n')).toBeNull();
     expect(buildAsyncApiOutline('openapi: 3.1.0\n')).toBeNull();

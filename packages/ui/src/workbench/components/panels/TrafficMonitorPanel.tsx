@@ -51,6 +51,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, type DockSlot, LayoutMenuIcon, PanelHeader } from '@openheaders/ui/shared/dock-layout';
+import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { ConsoleView, type RemoteConsoleCapture } from '../../../panel/components/ConsoleView';
 import { NetworkCaptureView, type WireJoinSeam } from '../../../panel/components/NetworkCaptureView';
@@ -66,6 +67,7 @@ import {
 import type { OpenIdbRecordRequest } from '../../../panel/components/storage/IndexedDbSection';
 import { extractName } from '../../../panel/components/traffic/formatters';
 import { cacheEntryLabel } from '../../../panel/data/inspector-tab';
+import type { StoreAddress } from '../../../panel/data/storage/storage-stores';
 import { jarCookieToKey } from '../../../panel/data/cookies/cookie-edit';
 import { InspectedTabContext } from '../../../panel/data/inspected-tab-context';
 import type { InspectorRowWithFires } from '../../../panel/data/inspector-row-projection';
@@ -935,6 +937,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   const [storageHeight, setStorageHeight] = useState(() => lastPanelState.storageHeight);
   const [storageCollapsed, setStorageCollapsed] = useState(() => lastPanelState.storageCollapsed);
   const [storageReveal, setStorageReveal] = useState<StorageRevealRequest | null>(null);
+  // The watched tab's request hosts — the Storage plane lists their cookies.
+  const [tabRequestOrigins, setTabRequestOrigins] = useState<readonly string[]>([]);
 
   // ── Console pane (Phase 4) — third stacked pane, browser-tab sources
   // only (the wire has no console domain). View-only; capture posture
@@ -978,10 +982,11 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [tabSelection, onOpenStorageDoc],
   );
   const openIdbRecord = useCallback(
-    (r: OpenIdbRecordRequest & { frameId: number }) =>
+    (r: OpenIdbRecordRequest & StoreAddress) =>
       openStorageDoc(
         {
           kind: 'idb',
+          storeKey: r.storeKey,
           frameId: r.frameId,
           database: r.database,
           store: r.store,
@@ -993,8 +998,11 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [openStorageDoc],
   );
   const openDomEntry = useCallback(
-    (r: OpenDomStorageEntryRequest & { frameId: number }) =>
-      openStorageDoc({ kind: 'dom', frameId: r.frameId, area: r.area, entryKey: r.entryKey }, r.entryKey),
+    (r: OpenDomStorageEntryRequest & StoreAddress) =>
+      openStorageDoc(
+        { kind: 'dom', storeKey: r.storeKey, frameId: r.frameId, area: r.area, entryKey: r.entryKey },
+        r.entryKey,
+      ),
     [openStorageDoc],
   );
   const openCookie = useCallback(
@@ -1003,9 +1011,9 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
     [openStorageDoc],
   );
   const openCacheEntry = useCallback(
-    (r: OpenCacheEntryRequest & { frameId: number }) =>
+    (r: OpenCacheEntryRequest & StoreAddress) =>
       openStorageDoc(
-        { kind: 'cache', frameId: r.frameId, cache: r.cache, url: r.url, method: r.method },
+        { kind: 'cache', storeKey: r.storeKey, frameId: r.frameId, cache: r.cache, url: r.url, method: r.method },
         cacheEntryLabel(r.url),
       ),
     [openStorageDoc],
@@ -1031,6 +1039,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   // rendered height is measured at drag start — every other pane is
   // fixed during the drag, so the implied grower height is exact.
   const growerPaneRef = useRef<HTMLDivElement | null>(null);
+  // The panel's root — its rows' hover buttons are named by one shared tooltip.
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const beginSashDrag = useCallback(
     (
       e: React.PointerEvent<HTMLDivElement>,
@@ -1311,7 +1321,8 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   );
 
   return (
-    <div className="rules-bottom-panel traffic-monitor-panel">
+    <div className="rules-bottom-panel traffic-monitor-panel" ref={panelRef}>
+      <HoverNames rootRef={panelRef} />
       {/* Single-row header (terminal posture): the title cell — sized to
           the rail width — the divider's header segment, and the source
           tab strip share the ONE 36px PanelHeader row, so the divider
@@ -1415,6 +1426,7 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
                       onInspectRequest={inspectTabRequest}
                       highlightRequestId={tabHighlight}
                       wireJoin={tabWireJoin}
+                      onRequestOrigins={setTabRequestOrigins}
                       collapseToggle={() => setNetworkCollapsed(true)}
                       emptyHero={
                         <div className="dt-empty-hero">
@@ -1468,6 +1480,7 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
                             reveal={storageReveal}
                             onRevealConsumed={() => setStorageReveal(null)}
                             activeStorageTabId={activeStorageTabId}
+                            requestOrigins={tabRequestOrigins}
                           />
                         </div>
                       </InspectedTabContext.Provider>

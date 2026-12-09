@@ -58,6 +58,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': '保存しない',
   'workbench.tabbar.closeGuard.cancel': 'キャンセル',
   'workbench.tabbar.closeGuard.save': '変更を保存',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'このタブを閉じますか？',
+  'workbench.tabbar.closeGuard.noSaveBody': 'には保存されていない変更があります。',
+  'workbench.tabbar.closeGuard.closeTab': 'タブを閉じる',
   'workbench.tabbar.closeGuard.draftTitle': '下書きを破棄しますか？',
   'workbench.tabbar.closeGuard.draftBody':
     'はまだ公開されていません。破棄すると下書きが削除されます。保持するとサイドバーに残り、後で仕上げられます。',
@@ -117,6 +120,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '信頼された証明書を開く',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'ライブ変数を開く',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'パッケージライブラリを開く',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'ルールファイルを開く',
   'workbench.shell.commandPalette.cmd.openEnvironment': '環境を開く：{name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -364,6 +368,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'ワークフロー',
   'workbench.toolWindows.notifications': '通知',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '仕様プレビュー',
   'workbench.toolWindows.varScope': '変数スコープ',
   'workbench.toolWindows.variables': '変数',
   'workbench.toolWindows.workflowStatus': 'ワークフローステータス',
@@ -390,6 +395,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '参照として現れ、変数を受け付けるあらゆる場所で使えます。',
   'workbench.toolWindows.info.docs.summary':
     'ルール、変数、ワークフロー、そしてワークベンチそのもののアプリ内ドキュメントです。アプリを離れずに閲覧できます。',
+  'workbench.toolWindows.info.specPreview.summary':
+    '開いている仕様のうちカーソルがある部分を、現在のテキストからドキュメントとして表示します。',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'アクティブなタブが参照する変数と、それらが解決されるすべてのスコープです。裸の',
   'workbench.toolWindows.info.varScope.summaryMiddle': 'は下の優先順位を順にたどります。',
@@ -1264,10 +1271,18 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'を修飾キーとして使います。',
   'workbench.shortcuts.regionsCaption': '4 つのコードで、シェルの 4 つの領域のいずれかにフォーカスを置けます。',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'ワークベンチ',
+  'workbench.docs.nav.area.openHeaders.summary': '製品の概要、他との比較、これまでに出荷されたもの。',
+  'workbench.docs.nav.area.httpRules.summary': '閲覧するページのリクエストとレスポンスを変更するルール。',
+  'workbench.docs.nav.area.variables.summary': 'ルール、リクエスト、ワークフローのすべてが読み取る値。',
+  'workbench.docs.nav.area.workbench.summary': 'ウィンドウそのもの：タブ、ステータス、キー操作。',
+  'workbench.docs.nav.area.apiRequests.summary': '自分で作成して送信し、コレクションに保存するリクエスト。',
+  'workbench.docs.nav.area.workflows.summary':
+    '保存済みリクエストをステップとして連結し、手動またはスケジュールで実行。',
   'workbench.docs.nav.group.concepts': '概念',
   'workbench.docs.nav.group.modifyRequests': 'リクエストの変更',
   'workbench.docs.nav.group.modifyResponses': 'レスポンスの変更',
@@ -1288,6 +1303,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'アクション',
   'workbench.docs.nav.actions.summary':
     'ルールの「実行」側です。リクエストの変更、レスポンスの変更、コードの実行。条件と対になります。',
+  'workbench.docs.nav.apiRequestsOverview.title': '概要',
+  'workbench.docs.nav.apiRequestsOverview.summary': 'リクエストの保存場所、設定する項目、リクエストでできること。',
+  'workbench.docs.nav.workflowsOverview.title': '概要',
+  'workbench.docs.nav.workflowsOverview.summary': 'ワークフローとは何か、ステップが何をするか、実行の読み方。',
   'workbench.docs.nav.variables.title': '変数',
   'workbench.docs.nav.variables.summary':
     '5 つの変数スコープ（vault、環境、コレクション、ワークスペース、ライブ）と、参照の解決方法。',

@@ -1,0 +1,307 @@
+/**
+ * SpecVisualRow — one part of a spec's page, a box of its own. Folded
+ * it is one line: an operation's direction, the part's name, where it
+ * is reached, its summary, then the parts it names and its mark. An
+ * open row has no mark of being open: its body under its line says so.
+ * Open, its body is the
+ * part's card, read when the row opens and drawn as the Spec Preview
+ * window draws it; what the line says as the direction, the mark and
+ * the box, the body lists first among the part's fields, each under its
+ * own keyword — a schema's type and what it says beside it among them,
+ * so the body draws no quiet line: it would say them twice.
+ *
+ * The part's name is what its row is known by, so it takes its room on
+ * the line first: the box takes what is left, then the summary, each one
+ * line cut short, the box saying its whole text on hover — the open
+ * row's body lists its values whole. A name longer than the line wraps.
+ *
+ * The line's own press opens or folds the row; a name on it that is a
+ * part of the same text leads to that part and is no part of the press.
+ * The row of a part an Add has just written is marked once, and its
+ * name is a field to type the part's own name in (`SpecVisualName`);
+ * so is the name of an open row whose Rename was pressed.
+ * At the end of an open row's line stands what is done with its part:
+ * "Show in code", Rename and Delete (`SpecVisualRowTools`), in the
+ * colour of the line's quiet words; the name keeps its room, and the
+ * box gives up what they take. What else refers to the part is read
+ * when the row opens, as its card is. At the card's foot stands what
+ * the part can say and does not yet, behind one closed fold
+ * (`SpecVisualFields`), read when the row opens too. A plain value the
+ * card draws is drawn as the page says (`drawValue`): a press that
+ * makes it a field where the text takes an edit from the page, and as
+ * text, the card's view's own way, where it takes none. A list of
+ * names the card lists is drawn as the page says too (`drawList`), and
+ * so are the part's description and a field's own (`drawText`), a
+ * mark a field of its has or lacks (`drawMark`), and what a field of
+ * its can say and does not yet, at the end of the field's line
+ * (`drawMore`).
+ */
+
+import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { Tag, theme } from 'antd';
+import type React from 'react';
+import { useMemo } from 'react';
+import {
+  ActionMark,
+  type DrawList,
+  type DrawMark,
+  type DrawMore,
+  type DrawText,
+  type DrawValue,
+  PartLink,
+  SpecCardSections,
+  StandsFor,
+} from '../../panels/spec-preview/SpecCardView';
+import { specOutlineActionMark } from '../../sidebar/spec-outline-rows';
+import type { SpecCardSource } from '../spec-card';
+import { buildSpecRowCard, type SpecPageRow } from '../spec-page';
+import { type SpecPartField, specPartFields } from '../spec-part-fields';
+import { specPartUsers } from '../spec-part-users';
+import SpecVisualFields from './SpecVisualFields';
+import SpecVisualName from './SpecVisualName';
+import SpecVisualRowTools from './SpecVisualRowTools';
+import './spec-visual.css';
+
+const MONO = "'SF Mono', 'Fira Code', monospace";
+const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
+const NO_USERS: readonly string[] = [];
+const NO_FIELDS: readonly SpecPartField[] = [];
+const PRESS_STYLE: React.CSSProperties = {
+  // The lead and the name take the room they need; the facts take what is left.
+  display: 'grid',
+  gridTemplateColumns: 'auto auto minmax(0, 1fr)',
+  alignItems: 'baseline',
+  gap: 8,
+  flex: 1,
+  minWidth: 0,
+  padding: 0,
+  border: 0,
+  background: 'none',
+  font: 'inherit',
+  color: 'inherit',
+  textAlign: 'start',
+  cursor: 'pointer',
+};
+const LEAD_STYLE: React.CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 8 };
+// The box takes the room it needs of what the name left; the summary takes the rest.
+const FACTS_STYLE: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, auto) minmax(0, 1fr)',
+  alignItems: 'baseline',
+  gap: 8,
+  minWidth: 0,
+};
+const CUT_SHORT: React.CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+interface SpecVisualRowProps {
+  row: SpecPageRow;
+  open: boolean;
+  /** What the open row's card is read from. */
+  source: SpecCardSource;
+  /** An Add has just written the part: its row is marked once. */
+  fresh: boolean;
+  /** The names of the other parts of its section, while the part's own name is being typed; null otherwise. */
+  naming: ReadonlySet<string> | null;
+  onToggle: (outlineKey: string) => void;
+  /** A name that is a part of the same text moves the focus there. */
+  onReveal: (outlineKey: string) => void;
+  /** The name typed for the part, or null to keep the one it has. */
+  onName: (outlineKey: string, name: string | null) => void;
+  /** Makes the part's name a field; null where the text takes no edit from the page. */
+  onRename: ((outlineKey: string) => void) | null;
+  /** Leads to the part in the text's own face. */
+  onShowCode: (outlineKey: string) => void;
+  /** Takes the part out of the text; null where the text takes no edit from the page. */
+  onRemove: ((outlineKey: string) => void) | null;
+  /** Writes a field the part does not say yet; null where the text takes no edit from the page. */
+  onField: ((field: SpecPartField) => void) | null;
+  /** How a plain value of the part is drawn; undefined where the text takes no edit from the page. */
+  drawValue: DrawValue | undefined;
+  /** How a list of names of the part is drawn; undefined where the text takes no edit from the page. */
+  drawList: DrawList | undefined;
+  /** How a description is drawn, the part's or a field's; undefined where the text takes no edit from the page. */
+  drawText: DrawText | undefined;
+  /** How a mark a field of the part has or lacks is drawn; undefined where the text takes no edit from the page. */
+  drawMark: DrawMark | undefined;
+  /** What stands for what a field of the part can also say; undefined where the text takes no edit from the page. */
+  drawMore: DrawMore | undefined;
+}
+
+const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
+  row,
+  open,
+  source,
+  fresh,
+  naming,
+  onToggle,
+  onReveal,
+  onName,
+  onRename,
+  onShowCode,
+  onRemove,
+  onField,
+  drawValue,
+  drawList,
+  drawText,
+  drawMark,
+  drawMore,
+}) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const card = useMemo(() => (open ? buildSpecRowCard(source, row.outlineKey) : null), [open, source, row.outlineKey]);
+  const users = useMemo(
+    () => (open && onRemove !== null ? specPartUsers(source, row.outlineKey) : NO_USERS),
+    [open, onRemove, source, row.outlineKey],
+  );
+  const fields = useMemo(
+    () => (open && onField !== null ? specPartFields(source, row.outlineKey) : NO_FIELDS),
+    [open, onField, source, row.outlineKey],
+  );
+  const action = row.action !== undefined ? specOutlineActionMark(row.action, t) : null;
+  const Caret = open ? CaretDownOutlined : CaretRightOutlined;
+  const lead = (
+    <>
+      <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
+      {action !== null && (
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: 10,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+          }}
+          data-testid="spec-visual-row-action"
+        >
+          {`${action.glyph} ${action.label}`}
+        </span>
+      )}
+    </>
+  );
+  const facts = (
+    <>
+      {row.place !== undefined && (
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: 11,
+            background: token.colorFillTertiary,
+            borderRadius: 4,
+            padding: '1px 6px',
+            ...CUT_SHORT,
+          }}
+          title={row.place}
+          data-testid="spec-visual-row-place"
+        >
+          {row.place}
+        </span>
+      )}
+      {row.summary !== undefined && (
+        <span style={{ color: token.colorTextSecondary, ...CUT_SHORT }} data-testid="spec-visual-row-summary">
+          {row.summary}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <div
+      className={fresh ? 'oh-spec-visual-fresh' : undefined}
+      style={{
+        border: `1px solid ${token.colorSplit}`,
+        borderRadius: 6,
+        marginBottom: 6,
+        scrollMarginTop: 8,
+      }}
+      data-testid="spec-visual-row"
+      data-part-key={row.outlineKey}
+      data-open={open}
+      data-fresh={fresh}
+    >
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 10px' }}>
+        {naming !== null ? (
+          // The name's field is no part of the row's press: the press is the lead alone while it stands.
+          <>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => onToggle(row.outlineKey)}
+              style={{ ...PRESS_STYLE, ...LEAD_STYLE, flex: 'none' }}
+              data-testid="spec-visual-row-press"
+            >
+              {lead}
+            </button>
+            <SpecVisualName name={row.name} taken={naming} onName={(name) => onName(row.outlineKey, name)} />
+            <span style={{ ...FACTS_STYLE, flex: 1 }}>{facts}</span>
+          </>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => onToggle(row.outlineKey)}
+            style={PRESS_STYLE}
+            data-testid="spec-visual-row-press"
+          >
+            <span style={LEAD_STYLE}>{lead}</span>
+            <b style={{ overflowWrap: 'anywhere' }} data-testid="spec-visual-row-name">
+              {row.name}
+            </b>
+            <span style={FACTS_STYLE}>{facts}</span>
+          </button>
+        )}
+        {row.ref !== undefined && <StandsFor part={row.ref} onReveal={onReveal} />}
+        {row.relations.map((relation) => (
+          <span
+            key={`${relation.outlineKey ?? ''}\n${relation.label}`}
+            style={{ color: token.colorTextSecondary, fontSize: 11, whiteSpace: 'nowrap' }}
+            data-testid="spec-visual-row-relation"
+          >
+            {relation.action !== undefined && <ActionMark action={relation.action} />}
+            {relation.outlineKey !== undefined ? (
+              <PartLink outlineKey={relation.outlineKey} onReveal={onReveal} quiet>
+                {relation.label}
+              </PartLink>
+            ) : (
+              relation.label
+            )}
+          </span>
+        ))}
+        {row.chip !== undefined && (
+          <Tag style={MARK_STYLE} data-testid="spec-visual-row-chip">
+            {row.chip}
+          </Tag>
+        )}
+        {open && (
+          <SpecVisualRowTools
+            name={row.name}
+            users={users}
+            onShowCode={() => onShowCode(row.outlineKey)}
+            onRename={onRename === null ? null : () => onRename(row.outlineKey)}
+            onRemove={onRemove === null ? null : () => onRemove(row.outlineKey)}
+          />
+        )}
+      </div>
+      {card !== null && (
+        <div style={{ padding: '0 12px 12px 27px' }} data-testid="spec-visual-row-body">
+          <SpecCardSections
+            card={card}
+            onReveal={onReveal}
+            drawValue={drawValue}
+            drawList={drawList}
+            drawText={drawText}
+            drawMark={drawMark}
+            drawMore={drawMore}
+          />
+          {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SpecVisualRow;

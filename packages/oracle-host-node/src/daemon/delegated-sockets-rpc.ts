@@ -17,15 +17,15 @@
  *
  * Gating (the ratified S2 decision — the context family's gate, no
  * new capability): the two-tier egress opt-in, the frame's workspace
- * (required), `workspace.write` as the peer's user, audited; then the
- * structural check of the resolved request. The riders and the abort
+ * (required), `request:run` as the peer's user, audited under
+ * `workspace.write` (`peer-act-gate.ts`); then the structural check of
+ * the resolved request. The riders and the abort
  * are authorized by the caller-minted socket id AND its owner — a
  * socket answers only the user that opened it. A socket whose user
  * has no peer left on this host is torn down (its events would go
  * nowhere).
  */
 
-import { emitAuditEntry, hasCapability, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import {
   DELEGATE_GRPC_HALF_CLOSE_CHANNEL,
   DELEGATE_GRPC_OPEN_CHANNEL,
@@ -60,6 +60,7 @@ import { createNodeGrpcTransport } from '../live/node-grpc-transport';
 import { createNodeMqttTransport } from '../live/node-mqtt-transport';
 import { createNodeWsTransport } from '../live/node-ws-transport';
 import { daemonExecutedOn } from './executed-on';
+import { assertPeerAct, RUNS_A_REQUEST } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { getWsPeerServer } from './ws-peer-slot';
 
@@ -132,12 +133,7 @@ export function createDelegatedSocketsRpc(options: DelegatedSocketsRpcOptions = 
     const workspaceId =
       typeof message.workspaceId === 'string' && message.workspaceId !== '' ? message.workspaceId : null;
     if (workspaceId === null) throw new Error(DELEGATED_SEND_WORKSPACE_REQUIRED_MESSAGE);
-    const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
-    const decision = hasCapability(snapshot, 'workspace.write', { workspaceId });
-    emitAuditEntry({ actorUserId: peer.userId, capability: 'workspace.write', workspaceId, decision });
-    if (!decision.allow) {
-      throw new Error(`permission denied: workspace.write on ${workspaceId} (${decision.reason ?? 'denied'})`);
-    }
+    await assertPeerAct(peer, RUNS_A_REQUEST, workspaceId);
     return workspaceId;
   }
 

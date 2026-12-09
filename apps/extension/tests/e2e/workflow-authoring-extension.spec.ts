@@ -15,9 +15,9 @@
  * The leg reads the saved workflow back from the service worker, so the
  * form's every field is pinned to what it wrote.
  *
- * Requires an extension `dist/chrome` build that opts in to authoring:
- * `OH_WORKFLOW_SESSION_AUTHORING=1 pnpm --filter @openheaders/extension
- * build:chrome`; the playground boots as Playwright's webServer. The run
+ * Requires an extension `dist/chrome` build that authors session steps —
+ * every build but one made with `OH_WORKFLOW_SESSION_AUTHORING=0`; the
+ * playground boots as Playwright's webServer. The run
  * legs beside this spec are `workflow-runs-extension.spec.ts`.
  *
  * Seeding: the extension boots once to mint its default workspace, its
@@ -103,6 +103,12 @@ async function nameStep(index: number, id: string): Promise<void> {
 async function addStep(kind: 'call' | 'listen' | 'send' | 'expect' = 'call'): Promise<void> {
   await page.getByTestId('wf-graph-add-step').filter({ visible: true }).first().click();
   await page.getByTestId(`wf-step-picker-kind-${kind}`).click();
+}
+
+/** Begin a workflow that holds no step: the start's "Add step", then the picker's Call — the step is `step1`. */
+async function beginWithCall(): Promise<void> {
+  await page.getByTestId('wf-start-add-step').filter({ visible: true }).first().click();
+  await page.getByTestId('wf-step-picker-kind-call').click();
 }
 
 /** Add a call on a saved request: found by a search of the picker, its row named by its path, taken by Enter. */
@@ -223,13 +229,14 @@ test.afterAll(async () => {
 test('A1 — a reboot commanded over HTTP and acknowledged over MQTT is authored through the form and runs green in the page', async () => {
   await newWorkflow('Authored reboot');
 
-  // A new workflow opens on its graph and its own panel: the first step's node opens its card.
+  // A new workflow opens on its graph with no step: its start gives the first, and that step's node opens its card.
+  await beginWithCall();
   await page.getByTestId('wf-graph-node-step1').filter({ visible: true }).first().click();
   const action = select('wf-step-0-action');
   await action.click();
   await expect(
     openDropdown().locator('.ant-select-item-option[title="Listen"]'),
-    'this spec needs a build made with OH_WORKFLOW_SESSION_AUTHORING=1',
+    'this spec needs a build that authors session steps (not one made with OH_WORKFLOW_SESSION_AUTHORING=0)',
   ).toBeVisible();
   await openDropdown().locator('.ant-select-item-option[title="Listen"]').click();
   await nameStep(0, 'probe');
@@ -254,9 +261,8 @@ test('A1 — a reboot commanded over HTTP and acknowledged over MQTT is authored
   await addEqualsRow('wf-step-2-match', 1, '$.commandId', '{{step.reboot.commandId}}');
   await addJsonCapture(2, 0, 'state', '$.state');
 
-  // A workflow that holds a session gives a verdict, refreshed by hand: its own panel says so.
+  // A workflow that holds a session is saved like any other. Its schedule stays as a new workflow's is.
   await page.getByTestId('wf-panel-close').filter({ visible: true }).first().click();
-  await expect(page.getByTestId('wf-form-session-verdict').filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).filter({ visible: true }).first().click();
 
   await expect

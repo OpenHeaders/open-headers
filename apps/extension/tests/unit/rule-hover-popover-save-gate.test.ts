@@ -21,6 +21,10 @@
  * Validator-level coverage lives in `packages/core/tests/utils/`. This
  * file exists to assert that the popover's composition still trips on
  * all three failure modes (no `||` accidentally relaxed to `&&`).
+ *
+ * The save hook asks one thing more before all of these — whether the
+ * person may save the rule at all. That is pinned on the hook itself,
+ * in `panel-rule-window-offered.test.tsx`.
  */
 
 import type { HeaderOperation } from '@openheaders/core/types';

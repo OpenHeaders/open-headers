@@ -124,6 +124,12 @@ export interface OracleWsServerOptions {
    */
   runsMocks?: boolean;
   /**
+   * This host tells each peer what its person may do — stated to each
+   * peer on its WELCOME. Set only by a host composed with the module
+   * that tells; absent = the WELCOME says nothing and a peer keeps none.
+   */
+  tellsActs?: boolean;
+  /**
    * Override the per-connection loopback classification. Defaults to
    * `isLoopbackRemote` over the socket's remote address. A real
    * bind always sees `127.0.0.1` for same-host clients, so this seam

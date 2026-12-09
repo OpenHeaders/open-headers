@@ -80,6 +80,7 @@ import {
 } from '../sync/caches/extension-workspace-cache';
 import { getGlobalOracle, nextGlobalSwContext, whenGlobalHydrated } from '../sync/global-service';
 import { driftRecorder } from '../sync/storage-drift';
+import type { WriteSource } from '../sync/write-source';
 
 // Exported for the web host's mount-time seed (the A8 offline-first
 // mount creates the same default workspace through the ordinary
@@ -144,6 +145,15 @@ function notifyActiveChange(newId: string, prevId: string | null): void {
 /** Current workspace list, sorted by sortIndex (ascending), then createdAt. */
 export function listWorkspaces(): ExtensionWorkspace[] {
   return [...workspaces].sort(compareWorkspaces);
+}
+
+/**
+ * Every workspace the host holds → its Org, as the list stands now —
+ * what a host hands the identity layer as its window onto the list. The
+ * stored list lags this one by a write.
+ */
+export function listWorkspaceOrgs(): ReadonlyMap<string, string> {
+  return new Map(workspaces.map((w) => [w.id, w.orgId]));
 }
 
 export function getActiveWorkspaceId(): string {
@@ -224,10 +234,30 @@ export interface WorkspaceWriteOptions {
  * Renderer-driven creates go through `applyCreateWorkspace` in
  * `extension-workspace-write-client.ts`; this helper is intentionally
  * not bridge-exposed.
+ *
+ * A person's create — a duplicate, an import, an adopt, an agent's tool.
+ * A workspace the host makes on its own goes through {@link seedWorkspace}.
  */
-export async function createWorkspace(
+export function createWorkspace(
   input: CreateWorkspaceInput,
   opts: WorkspaceWriteOptions = {},
+): Promise<ExtensionWorkspace> {
+  return writeNewWorkspace(input, opts, 'person');
+}
+
+/**
+ * The same write made by the host on its own, with no person's press
+ * behind it: the default workspace of an Org that holds none, the
+ * workspace a viewer's boot lands a published copy in.
+ */
+export function seedWorkspace(input: CreateWorkspaceInput): Promise<ExtensionWorkspace> {
+  return writeNewWorkspace(input, {}, 'host');
+}
+
+async function writeNewWorkspace(
+  input: CreateWorkspaceInput,
+  opts: WorkspaceWriteOptions,
+  source: WriteSource,
 ): Promise<ExtensionWorkspace> {
   const now = new Date().toISOString();
   const id = input.id ?? generateWorkspaceId();
@@ -258,6 +288,7 @@ export async function createWorkspace(
   await applyExtensionWorkspaceMutationOrThrow(
     (ctx) => buildSetExtensionWorkspaceBatch({ slot, orderKey: nextOrderKey() }, { ...ctx, orgId }),
     'createWorkspace',
+    source,
     opts.surfaceId,
   );
   const created = getWorkspace(id);
@@ -312,27 +343,31 @@ export async function deleteWorkspace(id: string): Promise<DeleteWorkspaceResult
   const remaining = workspaces.filter((w) => w.id !== id).sort(compareWorkspaces);
   const neighbourId = wasActive && remaining.length > 0 ? remaining[0].id : null;
 
-  await applyExtensionWorkspaceMutationOrThrow((ctx) => {
-    const remove = buildRemoveExtensionWorkspaceBatch({ id }, ctx);
-    if (!neighbourId) return remove;
-    // Bundle the host's pointer flip under the same batchId so the
-    // global oracle commits both singletons atomically — listeners
-    // never observe the active pointer aimed at the deleted id. The
-    // flip's HLC ticks past the remove's so the log replays the batch
-    // in mint order; the wire gates decide per envelope (the remove
-    // goes up, the pointer never does).
-    const sharedCtx: MutatorContext = {
-      ...ctx,
-      batchId: remove.batch.batchId,
-      hlc: tickHlc(ctx.hlc, remove.batch.mutations.length),
-    };
-    const setActive = buildSetActiveExtensionWorkspaceBatch({ id: neighbourId }, sharedCtx);
-    const merged: MutationBatch = {
-      batchId: remove.batch.batchId,
-      mutations: [...remove.batch.mutations, ...setActive.batch.mutations],
-    };
-    return { batch: merged };
-  }, 'deleteWorkspace');
+  await applyExtensionWorkspaceMutationOrThrow(
+    (ctx) => {
+      const remove = buildRemoveExtensionWorkspaceBatch({ id }, ctx);
+      if (!neighbourId) return remove;
+      // Bundle the host's pointer flip under the same batchId so the
+      // global oracle commits both singletons atomically — listeners
+      // never observe the active pointer aimed at the deleted id. The
+      // flip's HLC ticks past the remove's so the log replays the batch
+      // in mint order; the wire gates decide per envelope (the remove
+      // goes up, the pointer never does).
+      const sharedCtx: MutatorContext = {
+        ...ctx,
+        batchId: remove.batch.batchId,
+        hlc: tickHlc(ctx.hlc, remove.batch.mutations.length),
+      };
+      const setActive = buildSetActiveExtensionWorkspaceBatch({ id: neighbourId }, sharedCtx);
+      const merged: MutationBatch = {
+        batchId: remove.batch.batchId,
+        mutations: [...remove.batch.mutations, ...setActive.batch.mutations],
+      };
+      return { batch: merged };
+    },
+    'deleteWorkspace',
+    'person',
+  );
 
   logger.info('WorkspaceStore', `Deleted workspace ${id} "${target.name}"`);
   return { ok: true, activeWorkspaceId };
@@ -347,6 +382,9 @@ export async function deleteWorkspace(id: string): Promise<DeleteWorkspaceResult
  * workspace is already active. Rejects when the workspace is unknown —
  * the caller (the join-adopt wiring) only calls this once the target
  * has synced down, so an unknown id is a real bug worth surfacing.
+ *
+ * The pointer is this host's own state, whoever asked for the flip: it
+ * is applied as the host's write.
  */
 export async function setActiveWorkspaceById(id: string, opts: WorkspaceWriteOptions = {}): Promise<void> {
   if (!workspaces.some((w) => w.id === id)) {
@@ -356,6 +394,7 @@ export async function setActiveWorkspaceById(id: string, opts: WorkspaceWriteOpt
   await applyExtensionWorkspaceMutationOrThrow(
     (ctx) => buildSetActiveExtensionWorkspaceBatch({ id }, ctx),
     'setActiveWorkspaceById',
+    'host',
     opts.surfaceId,
   );
   logger.info('WorkspaceStore', `Promoted workspace ${id} to active`);
@@ -366,6 +405,7 @@ export async function setActiveWorkspaceById(id: string, opts: WorkspaceWriteOpt
 async function applyExtensionWorkspaceMutationOrThrow(
   factory: (ctx: MutatorContext) => { batch: MutationBatch },
   op: string,
+  source: WriteSource,
   surfaceId = 'sw',
 ): Promise<void> {
   const oracle = getGlobalOracle();
@@ -378,7 +418,7 @@ async function applyExtensionWorkspaceMutationOrThrow(
   const ctx = nextGlobalSwContext({ surfaceId });
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, source);
   if (!result.ok) {
     throw new Error(
       `WorkspaceStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -557,6 +597,7 @@ async function migrateStoredProjection(hydrated: ExtensionWorkspaceSnapshot): Pr
     await applyExtensionWorkspaceMutationOrThrow(
       (ctx) => ({ batch: seedExtensionWorkspaces(staged, null, ctx) }),
       'migrateWorkspaceList',
+      'host',
     );
     list = staged;
     logger.info('WorkspaceStore', `Migrated ${staged.length} workspace(s) from the stored projection into the log`);
@@ -568,6 +609,7 @@ async function migrateStoredProjection(hydrated: ExtensionWorkspaceSnapshot): Pr
   await applyExtensionWorkspaceMutationOrThrow(
     (ctx) => buildSetActiveExtensionWorkspaceBatch({ id: target }, ctx),
     'migrateActiveWorkspace',
+    'host',
   );
   logger.info('WorkspaceStore', `Migrated the active pointer to ${target}`);
 }

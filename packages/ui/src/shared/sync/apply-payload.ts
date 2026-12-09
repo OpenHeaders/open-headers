@@ -35,6 +35,12 @@ export type SyncSimpleResult =
 
 export interface SyncMutationPayload {
   batch: MutationBatch;
+  /**
+   * A door brought this batch in (an import, a collection generated
+   * from a spec): the host holds the request collections it makes
+   * until the person trusts them (`SyncApplyRequest.arrival`).
+   */
+  arrival?: true;
 }
 
 /**
@@ -94,7 +100,10 @@ export function resolveMirror<M>(
 export async function applySyncPayload(payload: SyncMutationPayload): Promise<SyncSimpleResult> {
   if (payload.batch.mutations.length === 0) return { ok: true };
   try {
-    const resp = await hostBridge.call('oh.sync.apply', { batch: payload.batch });
+    const resp = await hostBridge.call('oh.sync.apply', {
+      batch: payload.batch,
+      ...(payload.arrival === true ? { arrival: true as const } : {}),
+    });
     if (resp.ok) return { ok: true };
     return { ok: false, reason: 'other', message: resp.failure?.detail };
   } catch (err) {

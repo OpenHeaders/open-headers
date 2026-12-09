@@ -16,10 +16,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': '필터 구문',
-  'panel.docs.nav.filterSyntax.summary':
-    '텍스트 token, 속성 필터, 일치 토글. 각 카드는 공통 예시 캡처 하나를 필터링합니다.',
+  'panel.docs.nav.filterSyntax.summary': '필터 입력이 읽는 것.',
+  'panel.docs.nav.filterText.summary': '단어 그대로, 앞에 붙인 빼기로 제외, 따옴표로 정확한 구문.',
+  'panel.docs.nav.filterProperties.summary':
+    '요청의 속성 하나를 검사하는 key:value 형식의 token. 도메인, 상태, 메서드, 유형, 헤더, 크기, 캐시.',
+  'panel.docs.nav.filterToggles.summary':
+    '대소문자 구분, 단어 단위, 정규식. 모든 필터 입력에 있는 토글 세 개와 그 단축키.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Headers, Cookies, Initiator 필터의 속성 키와 일반 텍스트 입력이 비교하는 대상.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': '트래픽 필터는 자유 텍스트,',
@@ -39,7 +44,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': '예시 캡처',
   'panel.docs.filterSyntax.headingProperty': '속성 필터',
   'panel.docs.filterSyntax.headingToggles': '일치 토글',
-  'panel.docs.filterSyntax.headingElsewhere': '다른 모든 곳',
 
   'panel.docs.filterSyntax.textTitle': '텍스트',
   'panel.docs.filterSyntax.text1':
@@ -115,14 +119,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     '두 token 조건은 같은 필터입니다. 켜면 항목이 URL 주소의 대소문자와 정확히 일치해야 합니다.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Aa 토글을 켜면 “Users”는 아무것과도 일치하지 않습니다. 캡처의 모든 URL 주소가 소문자이기 때문입니다.',
+    '{glyph} 토글을 켜면 “Users”는 아무것과도 일치하지 않습니다. 캡처의 모든 URL 주소가 소문자이기 때문입니다.',
 
   'panel.docs.filterSyntax.wholeWordTitle': '단어 단위',
   'panel.docs.filterSyntax.wholeWord1Prefix': '항목이 단어 경계에서만 일치합니다.',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     '같은 문자가 경계로 간주됩니다. 짧은 항목이 긴 단어 안에 묻혀 있을 때 사용하세요.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '“user”는 더 이상 “users” 안에서 일치하지 않습니다. ab 토글이 꺼져 있으면 요청 #7 행이 일치했을 것입니다.',
+    '“user”는 더 이상 “users” 안에서 일치하지 않습니다. {glyph} 토글이 꺼져 있으면 요청 #7 행이 일치했을 것입니다.',
 
   'panel.docs.filterSyntax.regexTitle': '정규식',
   'panel.docs.filterSyntax.regex1':

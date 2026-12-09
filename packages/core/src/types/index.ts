@@ -14,6 +14,7 @@ export {
   cdpRosterTabSchema,
   cdpScopeModeSchema,
   networkThrottleConditionsSchema,
+  readCdpPausedRoster,
   readCdpPinnedTabs,
   readCdpRoster,
   readNetworkThrottleConditions,
@@ -38,6 +39,7 @@ export type {
   MqttRequestNode,
   RequestNode,
   RuleNode,
+  SpecGenerationChoices,
   SpecLink,
   TemplateNode,
   TreeNode,
@@ -175,7 +177,13 @@ export type {
   WorkflowStep,
 } from './live';
 // ── Live cache row ─────────────────────────────────────────────────
-export type { LiveValueRecord, RefreshHealth, WorkflowRunCache, WorkflowStepOutcome } from './live-cache';
+export type {
+  LiveValueRecord,
+  RefreshHealth,
+  WorkflowPlaceWait,
+  WorkflowRunCache,
+  WorkflowStepOutcome,
+} from './live-cache';
 // ── Offline-fallback priority list (WS-C C14) ──────────────────────
 export type { LiveFallbackPriorityMember, LiveFallbackPrioritySnapshot } from './live-fallback-priority';
 // ── Mocks ──────────────────────────────────────────────────────────
@@ -235,6 +243,8 @@ export type {
 } from './mqtt-response-example';
 // ── Observability (local-first log ring) ──────────────────────────
 export type { LogEntry, LogEntryContext, LogLevel, LogSubsystem } from './observability';
+// ── People (who a workspace's work is by) ──────────────────────────
+export { EMPTY_PEOPLE, type People, type Person } from './people';
 // ── Resource-timing wire projection ────────────────────────────────
 export type { PerfResourceEntry } from './perf';
 export type {
@@ -284,6 +294,7 @@ export type {
 export type {
   AuthSource,
   ExecutedAuthAttribution,
+  ExecutedHeldBack,
   ExecutedPeerCertificate,
   ExecutedProxyRoute,
   ExecutedRedirectHop,
@@ -295,7 +306,10 @@ export type {
   ExecutedSessionScriptMark,
   ExecutedTlsFacts,
   ExecutedWireCapture,
+  HeldBackEntries,
+  HeldBackScript,
   InheritedSettingSource,
+  LiveHeldBack,
   OpenInTabErrorHint,
   ScriptEventLevelSummary,
   ScriptEventSummary,
@@ -385,6 +399,7 @@ export {
 export type { ShadowAttribution, ShadowKind } from './shadow';
 // ── Specs ──────────────────────────────────────────────────────────
 export type { Spec, SpecFile, SpecFormat } from './spec';
+export type { SpecRules } from './spec-rules';
 // ── Subsystem status snapshot ──────────────────────────────────────
 export type {
   BackendSyncStatus,

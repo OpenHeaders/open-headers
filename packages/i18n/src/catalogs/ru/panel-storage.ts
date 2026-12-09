@@ -49,10 +49,8 @@ export const panelStorage = {
   'panel.storage.add.item': 'Добавить элемент',
   'panel.storage.refreshTitle': 'Обновить',
   'panel.storage.refreshAria': 'Обновить хранилище',
-  'panel.storage.originAria': 'Источник хранилища',
   'panel.storage.partitionedChip': 'разделённое',
-  'panel.storage.partitionedTitle':
-    'Разделённое хранилище — данные этого источника здесь хранятся с ключом {site}.\nКлюч хранилища: {raw}',
+  'panel.storage.partitionedTitle': 'Разделённое хранилище — данные этого источника здесь хранятся с ключом {site}.',
   'panel.storage.partitionFallback': 'раздела',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -150,22 +148,40 @@ export const panelStorage = {
     'Фрейм для {origin} сейчас не читается — возможно, он перешёл на другую страницу.',
   'panel.storage.thisOrigin': 'этого источника',
   'panel.storage.empty.noItems': 'Нет элементов в {area} для {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'Нет элементов в {area} для показанных источников.',
   'panel.storage.empty.noItemsMatch': 'Ни один элемент не подходит под ваш фильтр.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Файлы cookie здесь недоступны',
   'panel.storage.empty.cookiesUnavailableSub': 'Этот хост не открывает доступ к хранилищу cookie браузера.',
   'panel.storage.empty.noCookies': 'Нет cookie для {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'Нет cookie для показанных хостов.',
   'panel.storage.empty.noCookiesMatch': 'Ни один cookie не подходит под ваш фильтр.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Выделено: {count}',
+  'panel.storage.cookies.notInJar': 'Нет в хранилище',
   'panel.storage.cookies.clearHighlight': 'Снять выделение',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Хосты, чьи cookie показаны',
+  'panel.storage.cookies.hosts.all': 'Все хосты',
+  'panel.storage.cookies.hosts.some': 'Хосты',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Источники, чьё хранилище показано',
+  'panel.storage.origins.all': 'Все источники',
+  'panel.storage.origins.some': 'Источники',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Эта страница',
+  'panel.storage.scope.frames': 'Фреймы',
+  'panel.storage.scope.site': 'Тот же сайт',
+  'panel.storage.scope.other': 'Другие сайты',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Источник',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Записи хранилища',
@@ -176,6 +192,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Удалить {key}',
   'panel.storage.grid.newKeyAria': 'Ключ новой записи',
   'panel.storage.grid.newValueAria': 'Значение новой записи',
+  'panel.storage.grid.newOriginAria': 'Источник новой записи',
   'panel.storage.grid.keyAria': 'Ключ записи',
   'panel.storage.grid.valueAria': 'Значение записи',
   'panel.storage.grid.addSaveHint': 'Записать новую запись в хранилище',
@@ -190,8 +207,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Сохранить',
   'panel.storage.save.noChanges': 'Нет изменений для сохранения',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'Не отправляется этой странице — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} не отправляется этой странице: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'Не отправляется на {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} не отправляется на {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Разделён по {key}',
   'panel.storage.cookieRow.editTitle': 'Изменить этот cookie в хранилище браузера',
   'panel.storage.cookieRow.editAria': 'Изменить cookie {name}',
@@ -202,6 +219,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Этот фрейм сейчас не открывает доступ к своим базам данных — возможно, он перешёл на другую страницу.',
   'panel.storage.idb.noDatabases': 'Нет баз данных IndexedDB для этого источника.',
+  'panel.storage.idb.noDatabasesOrigins': 'Нет баз данных IndexedDB для показанных источников.',
   'panel.storage.idb.versionTitle': 'Версия базы данных: {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), {
@@ -253,6 +271,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'Этот API существует только в защищённых контекстах (https) — либо этот фрейм сейчас не читается.',
   'panel.storage.cache.noCaches': 'Нет кешей для этого источника.',
+  'panel.storage.cache.noCachesOrigins': 'Нет кешей для показанных источников.',
   'panel.storage.cache.noCachesMatch': 'Ни один кеш не подходит под ваш фильтр.',
   'panel.storage.cache.openTitle': 'Открыть кеш {name}',
   'panel.storage.cache.deleteTitle': 'Удалить кеш {name}',
@@ -275,17 +294,25 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'Этот API существует только в защищённых контекстах (https) — либо этот фрейм сейчас не читается.',
   'panel.storage.quota.used': 'использовано {size}',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} источником',
+      few: '{count} источниками',
+      many: '{count} источниками',
+      other: '{count} источниками',
+    }),
   'panel.storage.quota.ofTotal': 'из {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Сервис-воркеры',
   'panel.storage.quota.type.fileSystems': 'Файловые системы',
   'panel.storage.quota.type.other': 'Прочее',
   'panel.storage.quota.noBreakdown': 'Для этого источника нет разбивки использования по типам.',
   'panel.storage.quota.debugHint': 'Включите режим отладки, чтобы увидеть разбивку по типам.',
+  'panel.storage.quota.partitionedHint': 'Для разделённого хранилища браузер не даёт ни разбивки, ни имитации квоты.',
   'panel.storage.quota.sessionNote':
     'Сеансовое хранилище отдельно у каждой вкладки — очищается фрейм инспектируемой вкладки',
   'panel.storage.quota.targetsCaption': 'Цели команды «Очистить всё»',
   'panel.storage.quota.targetsTitle':
-    '«Очистить всё» (справа сверху) удаляет ровно отмеченные типы данных для этого источника',
+    '«Очистить всё» (справа сверху) удаляет ровно отмеченные типы данных для показанных источников',
   'panel.storage.quota.simulateLabel': 'Имитировать свою квоту',
   'panel.storage.quota.simulateTitle':
     'Заставить браузер сообщать и соблюдать меньшую квоту для этого источника — чтобы проверить, как страница ведёт себя, когда место заканчивается',
@@ -296,8 +323,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'введите 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'ошибка имитации',
   'panel.storage.quota.clearEverything': 'Очистить всё',
-  'panel.storage.quota.clearArmedTitle': 'Удаляет отмеченные типы данных для этого источника',
-  'panel.storage.quota.clearTitle': 'Очистить отмеченные типы данных для этого источника',
+  'panel.storage.quota.clearArmedTitle': 'Удаляет отмеченные типы данных для показанных источников',
+  'panel.storage.quota.clearTitle': 'Очистить отмеченные типы данных для показанных источников',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Пример записи',
@@ -309,6 +336,9 @@ export const panelStorage = {
     'Хранимая полезная нагрузка — всегда строка; структурированные данные страницы держат сериализованными, обычно как JSON.',
   'panel.storage.domCol.value.description':
     'Сетка показывает однострочный предпросмотр и обрезает очень длинные значения — открытие или правка записи загружает полный текст. Нажмите строку, чтобы открыть её как вкладку редактора; двойной клик (или карандаш) правит на месте.',
+  'panel.storage.domCol.origin.summary': 'Источник, чей {area} хранит запись.',
+  'panel.storage.domCol.origin.description':
+    'У фрейма, встроенного другим сайтом, своё хранилище, отдельное от хранилища самого источника — с пометкой «разделённое».',
   'panel.storage.cookieCol.name.summary':
     'Идентификатор cookie. Браузеры различают их по (name, domain, path) — то же имя с другой областью — отдельный cookie.',
   'panel.storage.cookieCol.name.description':
@@ -321,6 +351,10 @@ export const panelStorage = {
     'Куда браузер прикладывает этот cookie — его Domain плюс, если уже чем /, его Path.',
   'panel.storage.cookieCol.scope.description':
     'Cookie на весь домен (хранится с ведущей точкой) уходит и на поддомены; cookie только для хоста закреплён ровно за своим хостом. Путь — это префикс: /api означает, что его несут только запросы под /api.',
+  'panel.storage.cookieCol.partition.summary':
+    'Сайт верхнего уровня, под которым хранится этот cookie, — пусто для обычного cookie.',
+  'panel.storage.cookieCol.partition.description':
+    'Cookie, установленный с Partitioned, хранится отдельно для каждого сайта верхнего уровня (того, что в адресной строке): тот же хост, встроенный в другой сайт, получает отдельный cookie.',
   'panel.storage.cookieCol.expires.summary':
     'Когда браузер удалит cookie, относительно текущего момента — наведите курсор, чтобы увидеть точную дату.',
   'panel.storage.cookieCol.expires.description':

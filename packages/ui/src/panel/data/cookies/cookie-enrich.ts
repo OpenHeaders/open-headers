@@ -147,16 +147,24 @@ function findResponseJarMatch(jar: readonly JarCookie[], row: CookieRow): JarCoo
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
-/** Every jar cookie a Set-Cookie row could have produced — the set the
- *  single-match join above narrows to one. */
+/**
+ * Every jar cookie a Set-Cookie row could have produced — the set the
+ * single-match join above narrows to one. Where the jar holds the name
+ * both partitioned and not, the line's own `Partitioned` says which it
+ * wrote; a jar that holds it one way is matched whatever the line says
+ * (a browser may ignore the attribute, or partition without it).
+ */
 export function responseJarCandidates<T extends JarCookie>(jar: readonly T[], row: CookieRow): T[] {
   const norm = (d: string) => d.replace(/^\./, '');
-  return jar.filter(
+  const named = jar.filter(
     (j) =>
       j.name === row.name &&
       (row.domain == null || norm(j.domain) === norm(row.domain)) &&
       (row.path == null || j.path === row.path),
   );
+  const partitioned = Boolean(row.partitionKey);
+  const sameKind = named.filter((j) => Boolean(j.partitionKey) === partitioned);
+  return sameKind.length > 0 ? sameKind : named;
 }
 
 export interface EnrichmentInputs {

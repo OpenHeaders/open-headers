@@ -24,8 +24,15 @@
 import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { type ExecuteStreamOptions, errorSnapshot, executeOverTransport } from './execute';
-import { type OAuthRefreshFn, type ResolvedRequest, resolveRequest, UnresolvedRequestError } from './resolve-request';
-import { collectScriptChain, runPostResponseChain, runPreRequestChain } from './script-chain';
+import { chainForSend, withHeldBack } from './leaf-hold';
+import {
+  type OAuthRefreshFn,
+  type ResolvedRequest,
+  type ResolvedRequestOutcome,
+  resolveRequest,
+  UnresolvedRequestError,
+} from './resolve-request';
+import { collectScriptChain, type RequestScriptChain, runPostResponseChain, runPreRequestChain } from './script-chain';
 import { applyScriptMutation, resolvedToScriptSnapshot, type StepScriptRunner } from './script-hooks';
 import { recordTotpUsages, totpCooldownRefusal } from './totp-usage';
 import type { RequestTransport } from './transport';
@@ -52,7 +59,7 @@ export async function runInteractiveSend(
   options: RunInteractiveSendOptions,
 ): Promise<ExecutedRequestSnapshot> {
   const cooldownWorkspaceId = options.workspaceId ?? getActiveWorkspaceId();
-  let outcome: Awaited<ReturnType<typeof resolveRequest>>;
+  let outcome: ResolvedRequestOutcome;
   try {
     outcome = await resolveRequest(request, {
       workspaceId: options.workspaceId ?? undefined,
@@ -63,7 +70,18 @@ export async function runInteractiveSend(
     if (err instanceof UnresolvedRequestError) return errorSnapshot(err.message);
     throw err;
   }
+  // The chain the send runs — none of it when this device holds the
+  // send back, and the snapshot then names what did not run.
+  const { chain, heldBack } = chainForSend(collectScriptChain(request, options.workspaceId), outcome.held);
+  return withHeldBack(await sendResolved(outcome, chain, cooldownWorkspaceId, options), heldBack);
+}
 
+async function sendResolved(
+  outcome: ResolvedRequestOutcome,
+  chain: RequestScriptChain,
+  cooldownWorkspaceId: string,
+  options: RunInteractiveSendOptions,
+): Promise<ExecutedRequestSnapshot> {
   // ── TOTP cooldown gate ── (same contract as `runStepRequest`)
   const refusal = totpCooldownRefusal(cooldownWorkspaceId, outcome.totpUsed);
   if (refusal !== null) return errorSnapshot(refusal);
@@ -75,7 +93,6 @@ export async function runInteractiveSend(
   // level applies nothing, the remaining levels still run, and the
   // send still reaches the wire — the folded outcome is on the
   // snapshot for the surface.
-  const chain = collectScriptChain(request, options.workspaceId);
   let scripts: ExecutedRequestSnapshot['scripts'] = null;
   let finalResolved: ResolvedRequest = outcome.resolved;
 

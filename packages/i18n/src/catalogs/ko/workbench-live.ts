@@ -32,8 +32,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': '유휴',
   'workbench.editors.live.circuit.idleHint': '아직 캐시가 없습니다. 워크플로를 실행해 채우세요.',
-  'workbench.editors.live.circuit.pausedLabel': '일시 중지됨',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': '백오프 중',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       other:
         '연속 {count}회 실패 후 서킷이 개방되었습니다. 자동 재시도는 미뤄집니다. 백오프를 건너뛰려면 “지금 재시도”를 누르세요.',
@@ -333,6 +333,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': '강조 표시된 실행이 그래프에 표시된 실행입니다.',
   'workbench.editors.live.history.shownRun': '{when} 실행을 표시 중',
   'workbench.editors.live.history.backToLatest': '최신 실행으로 돌아가기',
+  'workbench.editors.live.history.clearView': '보기 지우기',
+  'workbench.editors.live.history.noRunShown': '표시된 실행 없음',
   'workbench.editors.live.workflow.run': '실행',
   'workbench.editors.live.workflow.stop': '중지',
   'workbench.editors.live.workflow.stopInStatus': '워크플로 상태에서 중지',
@@ -345,6 +347,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': '{interval}마다',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': '만료 전',
   'workbench.editors.live.workflow.disabledTag': '비활성',
+  'workbench.editors.live.workflow.pausedTag': '일시 중지됨',
+  'workbench.editors.live.workflow.pauseSchedule': '일정 일시 중지',
+  'workbench.editors.live.workflow.resumeSchedule': '일정 다시 시작',
   'workbench.editors.live.workflow.notFound': '워크플로를 찾을 수 없습니다.',
   'workbench.editors.live.workflow.needsUpdate':
     '이 워크플로에는 더 새로운 버전의 OpenHeaders가 필요한 단계가 있습니다. 편집하거나 실행하려면 업데이트하세요.',
@@ -359,7 +364,7 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': '새 워크플로',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': '단계',
+  'workbench.editors.live.form.addStepButton': '단계 추가',
   'workbench.editors.live.form.enabledAria': '워크플로 활성',
   'workbench.editors.live.form.enabled': '활성',
   'workbench.editors.live.form.disabled': '비활성',
@@ -367,9 +372,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'v1에서는 순차 실행만 지원합니다. 병렬 실행은 향후 릴리스에서 제공됩니다.',
   'workbench.editors.live.form.runsSection': '실행',
-  'workbench.editors.live.form.sessionPolicyInfo': '세션 단계가 있는 워크플로는 실행을 누를 때 실행됩니다.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    '세션 단계가 있는 워크플로는 판정을 내립니다. 캡처는 라이브 변수로 노출되지 않습니다.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    '세션 단계가 있는 워크플로는 데스크톱 앱이나 서버에서 일정에 따라 실행됩니다.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': '이 단계에는 더 새로운 버전의 OpenHeaders가 필요합니다.',
@@ -511,23 +515,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': '실행 취소',
   'workbench.editors.live.graph.redo': '다시 실행',
   'workbench.editors.live.graph.autoArrange': '자동 정렬',
-  'workbench.editors.live.graph.legendGroupSteps': '단계',
-  'workbench.editors.live.graph.legendGroupView': '보기',
-  'workbench.editors.live.graph.legendGroupHistory': '기록',
-  'workbench.editors.live.graph.legendOpen': '단계 열기',
-  'workbench.editors.live.graph.legendOpenHow': '클릭',
-  'workbench.editors.live.graph.legendActions': '단계 작업',
-  'workbench.editors.live.graph.legendActionsHow': '오른쪽 클릭',
-  'workbench.editors.live.graph.legendConnect': '두 단계 연결',
-  'workbench.editors.live.graph.legendConnectHow': '단계 아래 고리에서 드래그',
-  'workbench.editors.live.graph.legendMove': '단계 옮기기',
-  'workbench.editors.live.graph.legendMoveHow': '드래그',
-  'workbench.editors.live.graph.legendDelete': '단계 또는 선 삭제',
-  'workbench.editors.live.graph.legendPan': '화면 이동',
-  'workbench.editors.live.graph.legendPanHow': '배경 드래그',
-  'workbench.editors.live.graph.legendPanHowMap': '배경 또는 미니맵 드래그',
-  'workbench.editors.live.graph.legendZoom': '확대/축소',
-  'workbench.editors.live.graph.legendZoomHow': '스크롤 또는 핀치',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': '단계',
+  'workbench.editors.live.graph.legendCardConnection': '연결',
+  'workbench.editors.live.graph.legendCardView': '보기',
+  'workbench.editors.live.graph.legendClick': '클릭',
+  'workbench.editors.live.graph.legendRightClick': '오른쪽 클릭',
+  'workbench.editors.live.graph.legendDrag': '드래그',
+  'workbench.editors.live.graph.legendScroll': '스크롤',
+  'workbench.editors.live.graph.legendPinch': '핀치',
+  'workbench.editors.live.graph.legendOr': '또는',
+  'workbench.editors.live.graph.legendOpens': '열기',
+  'workbench.editors.live.graph.legendShowsActions': '작업 표시',
+  'workbench.editors.live.graph.legendMoves': '옮기기',
+  'workbench.editors.live.graph.legendConnects': '고리: 연결',
+  'workbench.editors.live.graph.legendDeletes': '선택한 항목 삭제',
+  'workbench.editors.live.graph.legendPans': '배경: 화면 이동',
+  'workbench.editors.live.graph.legendPansMap': '배경 또는 미니맵: 화면 이동',
+  'workbench.editors.live.graph.legendZooms': '확대/축소',
   'workbench.editors.live.graph.requestNotFound': '요청을 찾을 수 없습니다',
   'workbench.editors.live.graph.noRequestSelected': '선택한 요청 없음',
   'workbench.editors.live.graph.capturesPrefix': '캡처',
@@ -544,6 +549,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': '알 수 없는 환경',
   'workbench.editors.live.status.activeSuffix': '(활성)',
   'workbench.editors.live.status.pillPaused': '일시 중지됨',
+  'workbench.editors.live.status.pillBackingOff': '백오프 중',
+  'workbench.editors.live.status.pausedSince': '일시 중지됨 · {when}',
+  'workbench.editors.live.status.pausedSinceBy': '{name} 님이 일시 중지함 · {when}',
+  'workbench.editors.live.status.pauseFailed': '일정을 일시 중지하지 못했습니다.',
+  'workbench.editors.live.status.resumeFailed': '일정을 다시 시작하지 못했습니다.',
   'workbench.editors.live.status.pillProbing': '프로빙 중',
   'workbench.editors.live.status.pillRetrying': '재시도 중',
   'workbench.editors.live.status.pillHealthy': '정상',
@@ -551,6 +561,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '재시도 중 {count}개',
   'workbench.editors.live.status.summaryProbing': '프로빙 중 {count}개',
   'workbench.editors.live.status.summaryPaused': '일시 중지됨 {count}개',
+  'workbench.editors.live.status.summaryBackingOff': '백오프 중 {count}개',
   'workbench.editors.live.status.loading': '불러오는 중…',
   'workbench.editors.live.status.empty': '아직 워크플로 실행이 없습니다. 워크플로를 만들고 실행을 누르세요.',
   'workbench.editors.live.status.failuresCount': '실패: {count}',
@@ -560,6 +571,13 @@ export const workbenchLive = {
     '현재 주기에서 서킷이 개방 상태로 전환된 횟수입니다. 충분히 오래된 복구에서는 절반으로, 최근 복구에서는 하나씩 줄어듭니다.',
   'workbench.editors.live.status.nextAttempt': '다음 시도 {countdown}',
   'workbench.editors.live.status.serverWait': '서버가 대기를 요청함 · 다음 시도 {countdown}',
+  'workbench.editors.live.status.pillWaiting': '대기 중',
+  'workbench.editors.live.status.summaryWaiting': '대기 중 {count}개',
+  'workbench.editors.live.status.waitDesktopApp': '데스크톱 앱을 {duration} 대기 중 · 연결되지 않음',
+  'workbench.editors.live.status.waitServer': '서버를 {duration} 대기 중 · 연결되지 않음',
+  'workbench.editors.live.status.waitNoServer': '서버를 {duration} 대기 중 · 이 워크스페이스에는 서버가 없음',
+  'workbench.editors.live.status.waitServerOff': '서버를 {duration} 대기 중 · 설정에서 꺼짐',
+  'workbench.editors.live.status.waitPlace': '실행할 수 있는 위치를 {duration} 대기 중',
   'workbench.editors.live.status.nextAttemptTooltip':
     '다음 자동 프로브가 실행될 벽시계 시각입니다. 건너뛰려면 “지금 실행”을 누르세요.',
   'workbench.editors.live.status.runNow': '지금 실행',
@@ -574,10 +592,24 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     '이 값을 추출한 뒤 워크플로나 워크플로가 해석하는 입력이 바뀌었습니다. 다시 실행해 다시 추출하세요.',
   'workbench.editors.live.status.neverRunForEnv': '이 환경에서 실행된 적 없음. 실행을 눌러 채우세요',
-  'workbench.editors.live.status.notRunYet': '아직 실행되지 않음. 실행을 누르세요',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': '“{name}”에서 워크플로 만들기',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': '이 워크플로에는 아직 단계가 없습니다',
+  'workbench.editors.live.start.addStepDesc': '단계 종류 또는 저장된 요청',
+  'workbench.editors.live.start.addStepDescNoRequests': '단계 종류',
+  'workbench.editors.live.start.fromCollection': '컬렉션에서',
+  'workbench.editors.live.start.fromCollectionDesc': '선택한 각 요청이 단계가 됩니다',
+  'workbench.editors.live.start.fromCollectionNone': '아직 저장된 요청이 없습니다',
+  'workbench.editors.live.start.example': '예시: {name}',
+  'workbench.editors.live.start.exampleDesc': '샘플 컬렉션 "{collection}"을 사용하는 단계',
+  'workbench.editors.live.start.exampleDescAdds': '샘플 컬렉션을 추가한 다음 단계를 만듭니다',
+  'workbench.editors.live.overview.stepsNone': '아직 단계가 없습니다.',
+  'workbench.editors.live.workflow.noSteps': '저장하기 전에 단계를 추가하세요.',
+  'workbench.editors.live.picker.kindSoon': '{kind} — 곧 지원',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '단계 {count}개 추가' }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), { other: '워크플로 만들기 (단계 {count}개)' }),
   'workbench.editors.live.fromRequests.empty': '이 컨테이너에는 워크플로를 만들 요청이 없습니다.',

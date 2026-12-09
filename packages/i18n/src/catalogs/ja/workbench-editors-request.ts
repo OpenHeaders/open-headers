@@ -1246,7 +1246,7 @@ export const workbenchEditorsRequest = {
     'ワイヤーから読み取るレスポンスボディの最大サイズです。それを超える部分は切り捨てられ、レスポンスには切り詰めのマークが付きます。空にするとデフォルトの上限 2,048 KB（2 MB）になります。大きなペイロードには 10,240 KB（10 MB）まで上げられ、切り詰められたレスポンスの見え方をテストするには下げられます。',
   'workbench.editors.request.settings.executionPlace': '実行場所',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'このリクエストの接続をどこで開くか: 「自動」か、このデバイスが知る場所のいずれか（一覧の名前どおり）。リクエストと一緒にこのデバイスにのみ保存され、他の誰とも同期されません。「自動」はこのデバイスで実行できるときはここで、できないときは実行できる唯一の場所で実行します。保存ボタンの隣の場所ボタンも同じ選択を編集します。',
+    'このリクエストの接続をどこで開くか: 「自動」か、このデバイスが知る場所のいずれか（一覧の名前どおり）。このデバイスにのみ保持され、他の誰とも同期されません。「自動」はこのデバイスで実行できるときはここで、できないときは実行できる唯一の場所で実行します。保存ボタンの隣の場所ボタンも同じ選択を編集します。',
   'workbench.editors.request.settings.executionPlacePlaceholder': '自動',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1363,6 +1363,54 @@ export const workbenchEditorsRequest = {
     'このワークスペースのスクリプトを編集できる全員を信頼できる場合にのみ使用してください',
   'workbench.editors.request.settings.scriptModeScopeNote':
     'このワークスペースのすべてのリクエストに、このデバイスでのみ適用されます。選択は決して同期されません。',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'このデバイスでは信頼されていません',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'このコレクションを信頼するまで、そのスクリプトは実行されず、そのリクエストはこのデバイスに保存されたシークレットを読み取りません。',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'このワークスペースを信頼するまで、そのスクリプトは実行されず、そのリクエストはこのデバイスに保存されたシークレットを読み取りません。信頼すると、編集者が後から加える変更も信頼されます。',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'このワークスペースはスクリプトを開発者モードで実行します。信頼すると、スクリプトは完全なシステムアクセスを得ます。',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'スクリプト',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: 'このコレクションとそのフォルダー、リクエストに {count} 件のスクリプト' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      other: 'このワークスペースのコレクション、フォルダー、リクエストに {count} 件のスクリプト',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'なし',
+  'workbench.editors.request.arrivalTrust.note': 'このデバイスのみ。選択は決して同期されません。',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'このコレクションを信頼',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'このワークスペースを信頼',
+  'workbench.editors.request.arrivalTrust.failed': '選択を保存できませんでした。もう一度お試しください。',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼されていません · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '信頼されていません',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '信頼される前に送信されました',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼前に送信 · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '信頼前に送信',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行されました。このデバイスでは信頼されていなかったためです。',
+  'workbench.editors.request.arrivalTrust.notRun': '未実行',
+  'workbench.editors.request.arrivalTrust.notRead': '未読み取り',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 トークン',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'クライアント証明書',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'プロキシ資格情報',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '信頼してから、もう一度お試しください。',
+  'workbench.editors.request.arrivalTrust.trustedNow': '信頼されました。もう一度お試しください。',
+  'workbench.editors.request.arrivalTrust.sendAgain': '再送信',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'このリクエストは、そのスクリプトもこのデバイスのシークレットも使わずに実行中です。開始時にこのデバイスで信頼されていなかったためです。',
+  'workbench.editors.request.arrivalTrust.trustThenStart': '信頼してから、もう一度開始してください。',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': '信頼されました。もう一度開始してください。',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': '信頼される前に開始されました',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信頼前に開始 · スクリプト {count} 件が未実行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': '信頼前に開始',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

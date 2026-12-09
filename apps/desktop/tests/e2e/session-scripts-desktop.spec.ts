@@ -19,9 +19,23 @@
  *   S3  A Before send drop keeps the compose text off the wire and the
  *       Send reports the dropping level; After close runs once at
  *       settle and its assertions land in the Tests view.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's and
+ *       its dial goes without its hooks, which its strip says while it
+ *       is still connected and once it has ended; the box's press
+ *       trusts the collection and the next dial runs them.
+ *   S5  A trust given while the held session is still connected turns
+ *       its strip's tag to "Started before trust" at once, in the
+ *       neutral tone; ended it says "Sent before trust", and the next
+ *       dial runs the hooks.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
+ *
+ * `OH_E2E_HOLD=1` keeps the window open after S3 on the held request,
+ * its box open and the collection still held, for a look;
+ * `OH_E2E_HOLD=live` keeps it open on that request's session while it
+ * is still connected, its strip's box open.
  *
  * Seeding: the app boots once to mint its default workspace, quits,
  * its storage gains the collection + the requests (built and
@@ -42,6 +56,8 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 // Port etiquette: off every prior suite's ports.
 const DAEMON_PORT = 21537;
 const WS_PROBE_PORT = 3000;
+const HOLD = process.env.OH_E2E_HOLD === '1';
+const HOLD_LIVE = process.env.OH_E2E_HOLD === 'live';
 
 let electronApp: ElectronApplication;
 let workbench: Page;
@@ -130,6 +146,31 @@ function scriptRows(): Locator {
 
 function scriptsTag(): Locator {
   return workbench.getByTestId('ws-session-scripts-tag').filter({ visible: true }).first();
+}
+
+/** The editor's Scripts tab: its name opens with the word, the chip's label follows it. */
+function scriptsTab(): Locator {
+  return workbench
+    .getByRole('tab', { name: /^Scripts/ })
+    .filter({ visible: true })
+    .first();
+}
+
+function modeChip(): Locator {
+  return workbench.getByTestId('oh-script-mode-tag').filter({ visible: true });
+}
+
+function grantChip(): Locator {
+  return workbench.getByTestId('oh-arrival-trust-tag').filter({ visible: true });
+}
+
+/** The strip's tag for what a held session went without. */
+function heldTag(): Locator {
+  return workbench.getByTestId('oh-response-held-back').filter({ visible: true });
+}
+
+function leftOutBox(): Locator {
+  return workbench.getByTestId('oh-left-out-box').filter({ visible: true });
 }
 
 async function openWebsocketRequest(uid: string): Promise<void> {
@@ -229,7 +270,10 @@ test('S1 — Before connect runs at the dial, collection first: both params reac
   await openWebsocketRequest('e2escws1');
   // The Scripts tab draws the request's four slots flat with the
   // "Runs after" line naming the collection ahead of Before connect.
-  await workbench.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true }).first().click();
+  // Nothing here is held, so its label carries the script mode's chip.
+  await scriptsTab().click();
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before connect');
   await expect(rail).toContainText('After close');
@@ -316,4 +360,136 @@ test('S3 — a Before send drop keeps the message off the wire; After close asse
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('nothing was sent');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('hold the window open on a held session request, its box open', async () => {
+  test.skip(!HOLD, 'set OH_E2E_HOLD=1 to keep the window open on a held session request');
+  test.setTimeout(0);
+  await invoke({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' });
+  await openWebsocketRequest('e2escws1');
+  await grantChip().click();
+  await expect(workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true })).toHaveCount(1);
+  console.log('[session-scripts-desktop] holding the window open — stop the runner to close it');
+  await new Promise(() => {});
+});
+
+test('hold the window open on a held session that is still connected, its strip’s box open', async () => {
+  test.skip(!HOLD_LIVE, 'set OH_E2E_HOLD=live to keep the window open on a connected held session');
+  test.setTimeout(0);
+  await invoke({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' });
+  await openWebsocketRequest('e2escws1');
+  await connectAndAwaitOpen();
+  await heldTag().dispatchEvent('mouseover');
+  await expect(leftOutBox()).toHaveCount(1);
+  console.log('[session-scripts-desktop] holding the window open on a connected session — stop the runner to close it');
+  await new Promise(() => {});
+});
+
+test('S4 — a session request of a held collection carries the grant’s chip: its dial goes without its hooks until the box’s press trusts the collection', async () => {
+  // Held through the window's own channel, as a door that brings a collection in holds it.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' }),
+  ).toEqual({ success: true });
+
+  await openWebsocketRequest('e2escws1');
+  await expect(grantChip()).toHaveCount(1);
+  await expect(modeChip()).toHaveCount(0);
+
+  await connectAndAwaitOpen();
+  // No level's Before connect ran: the request-target is the saved address alone.
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(scriptRows()).toHaveCount(0);
+
+  // While it is still connected its strip says what it went without, off the frame that opened it, and
+  // its box says to start it again: a trust reaches a session where it connects. The box opens under the
+  // pointer, whose arrival is dispatched: a window started hidden settles no hover.
+  // The collection's Before connect and the request's own: the hooks of this dial, not the collection's six.
+  await expect(liveBadge()).toContainText('Connected');
+  await expect(heldTag()).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag().dispatchEvent('mouseover');
+  await expect(leftOutBox().getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(leftOutBox()).toContainText('Trust it, then start it again.');
+  await heldTag().dispatchEvent('mouseout');
+  await expect(leftOutBox()).toHaveCount(0);
+  await disconnectAndAwaitClose();
+
+  // The ended session says the same, in an ended send's words, and offers the collection the request lives in.
+  await expect(heldTag()).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag().dispatchEvent('mouseover');
+  const leftOut = leftOutBox();
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(leftOut.getByTestId('oh-left-out-script').first()).toContainText(
+    'Before connect · Collection ‘Scripted Sessions’',
+  );
+  await expect(leftOut.getByTestId('oh-left-out-script').last()).toContainText('Before connect · Request');
+  await expect(leftOut).toContainText('Trust it, then try again.');
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await heldTag().dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  await grantChip().click();
+  const box = workbench.getByTestId('oh-arrival-trust-box').filter({ visible: true });
+  // The collection's own Before connect and the five its three requests carry.
+  await expect(box.getByTestId('oh-arrival-trust-scripts')).toHaveText(
+    '6 scripts in this collection, its folders and its requests',
+  );
+  await expect(box.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await box.getByTestId('oh-arrival-trust-grant').click();
+  await expect(modeChip()).toHaveCount(1);
+  await expect(grantChip()).toHaveCount(0);
+
+  await connectAndAwaitOpen();
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe?from=collection&tag=from-request"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(scriptRows().first()).toContainText('Before connect');
+  await disconnectAndAwaitClose();
+});
+
+// ── S5: a trust given while the held session is still connected ─────
+
+test('S5 — a trust given while a held session is still connected turns its strip’s tag to "Started before trust" at once; ended it says "Sent before trust", and the next dial runs the hooks', async () => {
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esccol' }),
+  ).toEqual({ success: true });
+  await expect(grantChip()).toHaveCount(1);
+
+  await connectAndAwaitOpen();
+  await expect(heldTag()).toHaveText('Not trusted · 2 scripts not run');
+  await expect(heldTag()).toHaveClass(/ant-tag-warning/);
+  await heldTag().dispatchEvent('mouseover');
+  const leftOut = leftOutBox();
+  await leftOut.getByTestId('oh-arrival-trust-grant').click();
+  await expect(leftOut.getByTestId('oh-left-out-trusted')).toHaveText('Trusted now: start it again.');
+
+  // Still connected and still without its hooks: the tag and the title say when it started, in the neutral
+  // tone, and the sentence stays the present's.
+  await expect(liveBadge()).toContainText('Connected');
+  await expect(heldTag()).toHaveText('Started before trust · 2 scripts not run');
+  await expect(heldTag()).not.toHaveClass(/ant-tag-warning/);
+  await expect(workbench.locator('.oh-info-popover-title').filter({ visible: true })).toHaveText(
+    'Started before it was trusted',
+  );
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(scriptRows()).toHaveCount(0);
+  await heldTag().dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  await disconnectAndAwaitClose();
+  await expect(heldTag()).toHaveText('Sent before trust · 2 scripts not run');
+
+  await connectAndAwaitOpen();
+  await timelineMessageRows()
+    .filter({ hasText: '"url":"/net/ws-probe?from=collection&tag=from-request"' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15_000 });
+  await expect(heldTag()).toHaveCount(0);
+  await disconnectAndAwaitClose();
 });

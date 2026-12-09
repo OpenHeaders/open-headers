@@ -17,32 +17,49 @@ import { createBridgedBackendProbe, createBridgedServerSignIn } from '@openheade
 
 registerCapability('getActiveWorkspaceId', () => hostBridge.call('getActiveWorkspaceId'));
 
+// What a send honours of an execution place is the main process's to
+// say, and it says it once (`main/place-markers.ts`): this page
+// registers the facts it was handed at startup, so a place read here
+// and a place read for a run the main process starts are one.
+const { placeMarkers } = window.oh.startupData;
+
 // API requests execute in the Electron main process over Node's fetch
 // (undici), not a browser network stack — the request editor's Settings
 // tab shows the Node fact sheet and hides browser-only knobs.
-registerCapability('requestRuntime', () => 'node');
+registerCapability('requestRuntime', () => placeMarkers.requestRuntime);
 
 // The HTTP / GraphQL-query Send honours an explicit execution place —
 // the main process delegates the round-trip to the named server over
 // its backend client plane (the Execution Place plan, Phase C); the
 // shared reader offers the workspace's server as the leg.
-registerCapability('delegatedRequestDispatch', () => true);
+registerCapability('delegatedRequestDispatch', () => placeMarkers.delegatedRequestDispatch);
 // The session Connect honours a place too — the main process opens
 // the socket on the named server over its backend client plane while
 // the session's executor stays here (Phase D).
-registerCapability('delegatedSessionDispatch', () => true);
+registerCapability('delegatedSessionDispatch', () => placeMarkers.delegatedSessionDispatch);
 // The gRPC Invoke honours a place too: the main process opens the
 // HTTP/2 session on the named server over its backend client plane
 // while the call's executor stays here (the delegated gRPC leg).
-registerCapability('delegatedGrpcDispatch', () => true);
+registerCapability('delegatedGrpcDispatch', () => placeMarkers.delegatedGrpcDispatch);
 
-// Pre/post request scripts run on this host — Safe mode's hidden
-// sandboxed renderer by default, or the Developer-mode utilityProcess
-// worker where a workspace opted in. This registration is the
-// availability gate (+ the secure default); the live per-workspace
-// mode rides the host-local `OH.scriptExecutionModes` slot behind the
-// Settings tab's Script execution chooser.
+// A mock runs here: the main process composes the door that listens on
+// this machine, and a Start hands it the mock from the engine's own
+// copy. No place is honoured for a mock from this app.
+registerCapability('mockRunner', () => true);
+
+// Pre/post request scripts run on this host — in Safe mode's rooms by
+// default (an engine on a worker inside a hidden sandboxed window), or
+// the Developer-mode utilityProcess worker where a workspace opted in.
+// This registration is the availability gate (+ the secure default);
+// the live per-workspace mode rides the host-local
+// `OH.scriptExecutionModes` slot behind the Settings tab's Script
+// execution chooser.
 registerCapability('scriptRuntime', () => ['safe', 'developer']);
+
+// Safe mode's rooms are the engine's: the script editor of a workspace
+// whose scripts ride Safe says what that room has. A workspace in
+// Developer mode reads as before.
+registerCapability('scriptEngineRoom', () => true);
 
 // Desktop opens external URLs in the OS default browser via the
 // main-process `shell.openExternal` allowlist (http(s) + mailto). The
@@ -275,13 +292,22 @@ if (packageDataTakenIn || packageDataLeftAt !== null) {
 // session a `listen` step names.
 registerCapability('workflowSessionSteps', () => true);
 
+// …and its schedule fires here: the main process hands a fire to the
+// runner a press uses, so a workflow with session steps is fired whole.
+registerCapability('workflowSessionSchedule', () => true);
+
 // A run a person started is stopped here: the main process cuts the step
 // in flight and writes nothing.
 registerCapability('workflowRunStop', () => true);
 
-// Listen, Send and Expect are offered in a step's type selector only in
-// a build that opts in (the workflow runs plan, Decisions log, S16).
+// Listen, Send and Expect are offered in a step's type selector unless
+// the build opts out (the workflow runs plan, Decisions log, S16 and S88).
 if (__WORKFLOW_SESSION_AUTHORING__) registerCapability('workflowSessionAuthoring', () => true);
+
+// The window keeps an identity mirror of its own: the main process holds
+// the workspace store, so the window's identity feed hands the mirror the
+// workspace list the window shows.
+registerCapability('pageIdentityRealm', () => true);
 
 // No `closeSurface` registration — the workbench window is the long-
 // lived primary; nothing in shared UI should close it implicitly.

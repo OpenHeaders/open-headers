@@ -33,14 +33,14 @@
  * `tests[...]`, bare `require(...)`) demotes the WHOLE script to
  * verbatim — half-translated scripts are worse than either extreme.
  * Translated output is finally syntax-checked under the exact async
- * wrapper the runner compiles with, which mechanically catches the
- * sync→async hazard (inserted `await` inside a user's non-async inner
- * function is a SyntaxError). Where `new Function` is unavailable
- * (CSP-restricted import UIs) the gate is skipped — the token scan has
- * already vouched for the mapping itself.
+ * wrapper the runner compiles with (`./compile-check`), which
+ * mechanically catches the sync→async hazard (inserted `await` inside a
+ * user's non-async inner function is a SyntaxError). The check parses
+ * and builds no code, so every import surface runs it.
  */
 
 import { type ImportReport, recordDrop, recordTransform } from '../report';
+import { type CompileFault, compileFault } from './compile-check';
 import type { PostmanEvent } from './types';
 
 // ── Result shape ────────────────────────────────────────────────────
@@ -187,11 +187,12 @@ export function translatePostmanScript(original: string): PostmanScriptTranslati
   const prelude: string[] = [];
   if (source.includes('__ohResponseHeader(')) prelude.push(HEADER_HELPER);
   if (source.includes('__ohUpsertHeader(')) prelude.push(UPSERT_HELPER);
+  const preludeLines = prelude.length > 0 ? prelude.length + 1 : 0;
   if (prelude.length > 0) source = `${prelude.join('\n')}\n\n${source}`;
 
-  const syntaxError = sandboxSyntaxError(source);
-  if (syntaxError !== null) {
-    const construct = `translated form does not compile under the sandbox (${syntaxError})`;
+  const fault = compileFault(source);
+  if (fault !== null) {
+    const construct = `translated form does not compile under the sandbox (${faultWords(fault, original, preludeLines)})`;
     return { kind: 'verbatim', source: withVerbatimMarker(original, [construct]), constructs: [construct] };
   }
 
@@ -351,21 +352,14 @@ function hasTopLevelComma(source: string, open: number): boolean {
 }
 
 /**
- * Syntax-check `source` under the exact wrapper the script runner
- * compiles with — compile only, never executed. Returns the error
- * message, or null when it compiles (or when `new Function` itself is
- * unavailable: CSP-restricted import surfaces skip the gate).
+ * Why a translated form does not compile, by the line of the script as
+ * written (the helper prelude's lines taken off). A script that
+ * compiles as written was broken by an `await` the mapping added: the
+ * one thing the mapping writes that a function can refuse.
  */
-function sandboxSyntaxError(source: string): string | null {
-  try {
-    new Function('');
-  } catch {
-    return null;
-  }
-  try {
-    new Function('oh', 'console', `"use strict";\nreturn (async () => {\n${source}\n})();`);
-    return null;
-  } catch (err) {
-    return err instanceof Error ? err.message : String(err);
-  }
+function faultWords(fault: CompileFault, original: string, preludeLines: number): string {
+  const line = Math.max(fault.line - preludeLines, 1);
+  return compileFault(original) === null
+    ? `an added await is not allowed at line ${line}`
+    : `${fault.words} at line ${line}`;
 }

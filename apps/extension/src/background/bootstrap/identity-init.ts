@@ -4,13 +4,14 @@ import {
   getIdentitySnapshot,
   refreshIdentitySnapshotFromHostStorage,
   setAuditSink,
+  setWorkspaceOrgsProvider,
 } from '@openheaders/core/identity';
 import { getHostStorage, OH } from '@openheaders/core/storage';
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE, setWorkspaceOrgResolver } from '@openheaders/core/sync';
 import { BROWSER_DISPLAY_NAME, detectBrowser, readHostProbe } from '@openheaders/core/utils';
 import { IdbAuditLog } from '@openheaders/oracle-host-browser/sync/idb-audit-log';
 import { logger } from '@utils/logger';
-import { getWorkspace, listWorkspaces } from '../modules/workspace/workspace-store';
+import { getWorkspace, listWorkspaceOrgs, listWorkspaces } from '../modules/workspace/workspace-store';
 
 function browserDisplayName(): string {
   return BROWSER_DISPLAY_NAME[detectBrowser(readHostProbe(navigator))];
@@ -20,6 +21,9 @@ export async function bootstrapIdentity(): Promise<void> {
   await ensureSyntheticIdentity({ hostKind: 'browser', orgName: browserDisplayName() }).catch((err: unknown) => {
     logger.warn('Background', 'ensureSyntheticIdentity failed', err);
   });
+  // Ahead of the first reconcile and refresh: both read the live list to
+  // know where a back end this browser joined speaks for a workspace.
+  setWorkspaceOrgsProvider(listWorkspaceOrgs);
   await ensureWorkspaceRoleAssignments(listWorkspaces().map((w) => w.id)).catch((err: unknown) => {
     logger.warn('Background', 'ensureWorkspaceRoleAssignments failed', err);
   });
@@ -48,6 +52,7 @@ export async function bootstrapIdentity(): Promise<void> {
         orgId: entry.orgId,
         actorUserId: entry.actorUserId,
         capability: entry.capability,
+        ...(entry.act ? { act: entry.act } : {}),
         ...(entry.workspaceId ? { workspaceId: entry.workspaceId } : {}),
         decision: entry.decision,
         occurredAt: entry.occurredAt,

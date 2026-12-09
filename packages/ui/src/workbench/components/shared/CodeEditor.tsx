@@ -44,7 +44,9 @@ import { ensureEditorFontReadiness } from '../monaco/editor-font-readiness';
 import { ensureEditorKeybindingSync } from '../monaco/editor-keybindings';
 import { applyExternalValue } from '../monaco/external-value-sync';
 import { ensureEditorFormatCommand, registerEditorFormatHandler } from '../monaco/format-command';
+import { declareScriptGlobals } from '../monaco/script-globals';
 import { detectStructuredLanguage } from '../monaco/structured-text-detection';
+import { useRoomAbsentName } from '../script-editor/use-room-absent-name';
 import {
   type MonacoRefGrammar,
   MonacoSuggestOverlay,
@@ -79,6 +81,13 @@ interface CodeEditorProps {
    *  lookup grammar, so the plane dresses only what the runtime
    *  resolves. */
   refGrammar?: MonacoRefGrammar;
+  /** Set for a buffer that holds a script a script room runs — a
+   *  request's or a container's script, a package's source: whether
+   *  that room is the engine's (`useScriptEngineRoom`). The editor
+   *  declares the globals that room has and, where it is the engine's,
+   *  underlines what it has not. Absent for every other buffer: a
+   *  rule's code and a raw body run elsewhere. */
+  scriptEngineRoom?: boolean;
   /** Hands the mounted Monaco instance to the host — for surfaces that
    *  add their own actions (e.g. the Docs tab's markdown toolbar +
    *  formatting shortcuts). */
@@ -134,6 +143,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   fill = false,
   variableAutoComplete = true,
   refGrammar = TEMPLATE_REF_GRAMMAR,
+  scriptEngineRoom,
   onEditorMount,
   wordWrapOverride,
   valueDetection = false,
@@ -167,6 +177,16 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     grammar: refGrammar,
   });
   useMonacoJsonShadow(mountedEditor, mountedMonaco, { enabled: variableAutoComplete && !readOnly });
+  useRoomAbsentName(mountedEditor, mountedMonaco, {
+    enabled: scriptEngineRoom === true,
+    message: t('workbench.editors.scriptEditor.noIntl'),
+  });
+  // Which globals a script is offered follows the room it runs in, as
+  // its workspace's mode is switched too (page-global: every script
+  // buffer a page shows is of the workspace it shows).
+  useEffect(() => {
+    if (scriptEngineRoom !== undefined) declareScriptGlobals(scriptEngineRoom);
+  }, [scriptEngineRoom]);
   // Runtime monaco namespace, captured at mount — the module import is
   // type-only (the loader owns the runtime), but the EOL decorations
   // need its enums.

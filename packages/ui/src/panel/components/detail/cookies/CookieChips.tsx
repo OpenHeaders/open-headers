@@ -4,6 +4,9 @@
  * already visible in the Name column) or the table columns (Secure /
  * HttpOnly / SameSite / Session / Expired) are intentionally absent.
  *
+ * A chip may be shortened by its cell, so each carries a hover: its
+ * explanation where it has one, its own word otherwise.
+ *
  * Each chip is one short word/phrase in plain English. The prefix
  * meanings (`__Host-` / `__Secure-`) are surfaced via a tooltip on
  * the cookie name itself in `CookieRow`, not echoed back as a chip.
@@ -39,9 +42,20 @@ interface CookieChipsProps {
   suppressRoleChip?: boolean;
 }
 
-function Chip({ tone, label, title }: { tone: 'ok' | 'warn' | 'err' | 'info' | 'role'; label: string; title?: string }) {
+interface ChipProps {
+  tone: 'ok' | 'warn' | 'err' | 'info' | 'role';
+  label: string;
+  title?: string;
+  /** A one-glyph chip — there is nothing of it to shorten. */
+  glyph?: boolean;
+}
+
+function Chip({ tone, label, title, glyph }: ChipProps) {
   return (
-    <span className={`dt-cookie-chip dt-cookie-chip--${tone}`} title={title}>
+    <span
+      className={`dt-cookie-chip dt-cookie-chip--${tone}${glyph ? ' dt-cookie-chip--glyph' : ''}`}
+      title={title || label}
+    >
       {label}
     </span>
   );
@@ -99,7 +113,7 @@ export function CookieChips({ row, role, vendor, problem, thirdParty, dropped, s
           title={row.filteredReason ?? t('panel.inspector.cookies.chips.filteredOutFallbackTitle')}
         />
       )}
-      {problem && <Chip tone="err" label="!" title={t('panel.inspector.cookies.chips.problemTitle')} />}
+      {problem && <Chip tone="err" label="!" title={t('panel.inspector.cookies.chips.problemTitle')} glyph />}
     </span>
   );
 }

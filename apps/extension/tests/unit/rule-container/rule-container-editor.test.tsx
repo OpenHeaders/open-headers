@@ -11,6 +11,8 @@
  *     either section, and Save replaces the collection's set;
  *   - Pause / Resume is the header's: set on the container shown, in
  *     every section, a paused one offering Resume;
+ *   - for who may not pause the header holds no button, on a collection
+ *     and on a folder, and a paused container's rows still say paused;
  *   - a folder: the header alone over its Overview — no row of
  *     sections, no Save, its own Pause;
  *   - a container that is gone says so.
@@ -20,7 +22,8 @@ import type { Collection, CollectionTree, HeaderRule, Variable } from '@openhead
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 
 // The Variables section's merge dialog brings Monaco, which asks the
 // document, `CSS.escape` and the clipboard for things jsdom has none of
@@ -84,9 +87,12 @@ const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/aware
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
 
+beforeEach(seatAPersonWhoMaySave);
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  unseatThePerson();
 });
 
 const HOST: Variable = { uid: 'var00001', name: 'HOST', value: 'api.openheaders.io', type: 'default' };
@@ -184,13 +190,16 @@ function renderEditor(
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
         <RuleContext.Provider value={value}>
-          <RuleContainerEditor
-            kind="collection"
-            entityUid="col00001"
-            unresolvableRuleUids={NO_UNRESOLVED}
-            overview={overview}
-            {...props}
-          />
+          <InAShownWorkspace>
+            <RuleContainerEditor
+              kind="collection"
+              entityUid="col00001"
+              unresolvableRuleUids={NO_UNRESOLVED}
+              overview={overview}
+              mayPause
+              {...props}
+            />
+          </InAShownWorkspace>
         </RuleContext.Provider>
       </AwarenessIdentityProvider>
     </App>,
@@ -279,6 +288,17 @@ describe('RuleContainerEditor — a collection', () => {
     expect(screen.getByTestId('oh-overview-state-paused').textContent).toBe('paused1');
   });
 
+  it('holds no Pause for who may not pause, and a paused collection’s rows still say paused', () => {
+    renderEditor({ mayPause: false });
+    expect(screen.getByText('Staging overrides')).toBeTruthy();
+    expect(screen.queryByTestId('oh-container-pause')).toBeNull();
+    cleanup();
+
+    renderEditor({ mayPause: false }, { pausedUids: new Set(['col00001', 'fldchaos', 'rultoken']) });
+    expect(screen.queryByTestId('oh-container-pause')).toBeNull();
+    expect(screen.getByTestId('oh-overview-state-paused').textContent).toBe('paused1');
+  });
+
   it('a collection that is gone says so', () => {
     renderEditor({ entityUid: 'colgone1' });
     expect(screen.getByText('Collection not found')).toBeTruthy();
@@ -301,6 +321,12 @@ describe('RuleContainerEditor — a folder', () => {
       uid: 'fldchaos',
       path: 'rules/staging-col00001/chaos',
     });
+  });
+
+  it('holds no Pause for who may not pause', () => {
+    renderEditor({ kind: 'folder', entityUid: 'fldchaos', mayPause: false });
+    expect(screen.getByText('Chaos')).toBeTruthy();
+    expect(screen.queryByTestId('oh-container-pause')).toBeNull();
   });
 
   it('a folder that is gone says so', () => {

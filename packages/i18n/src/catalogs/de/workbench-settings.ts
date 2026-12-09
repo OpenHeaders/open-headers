@@ -227,10 +227,9 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': 'Arbeitsbereich-Editor · Tabs',
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Arbeitsbereich-Editor · Fokus',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Arbeitsbereich-Editor · Editor',
+  'workbench.settings.category.keyboard.sub.filter-box': 'Filterfeld',
   'workbench.settings.category.keyboard.sub.popup-general': 'Popup & Seitenpanel',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Popup & Seitenpanel · Navigation',
-  'workbench.settings.category.keyboard.sub.popup-rows': 'Popup & Seitenpanel · Zeilenaktionen',
-  'workbench.settings.category.keyboard.sub.popup-tabs': 'Popup & Seitenpanel · Tabs',
   'workbench.settings.category.diffViewer.label': 'Diff-Ansicht',
   'workbench.settings.category.diffViewer.description':
     'Wie Diffs dargestellt werden – Layout, Leerraum und Randspalte – überall, wo die App zwei Versionen vergleicht.',

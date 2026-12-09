@@ -23,10 +23,12 @@
  * for their own wiring without buying any JSX wrapper.
  */
 
-import { useEffect, useMemo } from 'react';
+import { useWorkbenchEditingScopeWorkspaceId } from '@openheaders/ui/workbench/hooks/EditingScopeWorkspaceContext';
+import { type EffectCallback, useEffect, useMemo } from 'react';
+import type { EntityFieldProps } from '../awareness/EntityField';
 import { useEditorDirty } from '../awareness/use-editor-dirty';
 import { useEditorLifecycle } from '../awareness/use-editor-lifecycle';
-import type { EntityFieldProps } from '../awareness/EntityField';
+import { useSaveStanding } from '../permissions/useSaveStanding';
 import {
   brandHeaderWiring,
   brandScopeWiring,
@@ -45,6 +47,10 @@ export interface UseEditorShellInput {
    *  for `create` mode pass an editor-supplied flag. The hook itself
    *  doesn't care which mode produced it. */
   isDirty: boolean;
+  /** `create` mode: the form holds only what a blank one opens with.
+   *  Save stays offered — a blank thing can be saved — but the tab is
+   *  told it holds no work, so it closes unasked. */
+  nothingTyped?: boolean;
   /** Publication state for entities with live runners. Drives the
    *  publish-gate Save semantics on `<EditorHeader>`. */
   isPublished?: boolean;
@@ -64,7 +70,10 @@ export interface UseEditorShellInput {
   needsUpdate?: boolean;
   onSave: () => void;
   onDirtyChange?: (dirty: boolean) => void;
-  registerSaveRef?: (saveFn: () => void) => void;
+  /** Registers the tab's save for the keyboard and the close prompt. A
+   *  registrar may hand back its withdrawal; the shell calls it when the
+   *  save is no longer offered. */
+  registerSaveRef?: (saveFn: () => void) => ReturnType<EffectCallback>;
   options?: {
     /** Sensitive-entity carve-out (Vault). When true, `field` returns
      *  null so the editor cannot accidentally publish per-field focus
@@ -86,6 +95,7 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
     entityType,
     entityId,
     isDirty,
+    nothingTyped,
     isPublished,
     isComplete,
     isUnresolved,
@@ -99,17 +109,25 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   // BC7 — dirty publishing into surface awareness, bundled.
   useEditorDirty({ entityType, entityId }, isDirty);
 
-  // onDirtyChange transition firing.
+  // onDirtyChange transition firing. The tab hears whether closing it
+  // would let work go: a new tab nobody typed in holds none.
+  const holdsWork = isDirty && nothingTyped !== true;
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(holdsWork);
+  }, [holdsWork, onDirtyChange]);
 
-  // Save-ref registration — wired once per identity. The editor passes
-  // a stable callback (typically wrapped in useCallback) so the
-  // breadcrumb / Cmd+S plumbing collects exactly one handle.
+  // Only Save needs an act: the draft is the person's own. What saving
+  // this kind asks is judged on the workspace the surface shows.
+  const saveStanding = useSaveStanding(entityType, entityId !== null, useWorkbenchEditingScopeWorkspaceId());
+
+  // Save-ref registration — the editor passes a stable callback
+  // (typically wrapped in useCallback) so the Cmd+S and close-prompt
+  // plumbing collects exactly one handle, and only while the person may
+  // save: a save that is not offered is withdrawn.
   useEffect(() => {
-    registerSaveRef?.(onSave);
-  }, [registerSaveRef, onSave]);
+    if (saveStanding !== 'held') return;
+    return registerSaveRef?.(onSave);
+  }, [registerSaveRef, onSave, saveStanding]);
 
   // Lifecycle status — Draft means "not Live yet", whether that's
   // because the entity is missing required fields OR is complete-
@@ -145,21 +163,15 @@ export function useEditorShell(input: UseEditorShellInput): UseEditorShellOutput
   useEditorLifecycle({ entityType, entityId }, status);
 
   const headerProps = useMemo(
-    () => brandHeaderWiring({ isDirty, isPublished, status, onSave }),
-    [isDirty, isPublished, status, onSave],
+    () => brandHeaderWiring({ isDirty, isPublished, status, onSave, saveStanding }),
+    [isDirty, isPublished, status, onSave, saveStanding],
   );
 
-  const scopeProps = useMemo(
-    () => brandScopeWiring({ entityType, entityId }),
-    [entityType, entityId],
-  );
+  const scopeProps = useMemo(() => brandScopeWiring({ entityType, entityId }), [entityType, entityId]);
 
   const disableField = options?.disableFieldFocus === true;
   const field = useMemo<UseEditorShellOutput['field']>(
-    () =>
-      disableField
-        ? null
-        : (path: string) => ({ path, entityType, entityId }),
+    () => (disableField ? null : (path: string) => ({ path, entityType, entityId })),
     [disableField, entityType, entityId],
   );
 

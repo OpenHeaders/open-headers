@@ -38,10 +38,9 @@ export const panelStorage = {
   'panel.storage.add.item': '항목 추가',
   'panel.storage.refreshTitle': '새로 고침',
   'panel.storage.refreshAria': '저장소 새로 고침',
-  'panel.storage.originAria': '저장소 출처',
   'panel.storage.partitionedChip': '분할됨',
   'panel.storage.partitionedTitle':
-    '분할된 저장소입니다. 여기 있는 이 출처의 데이터는 {site} 아래에 키가 지정되어 있습니다.\n저장소 키: {raw}',
+    '분할된 저장소입니다. 여기 있는 이 출처의 데이터는 {site} 아래에 키가 지정되어 있습니다.',
   'panel.storage.partitionFallback': '어떤 파티션',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) => plural(locale, Number(count), { other: '항목 {count}개' }),
@@ -100,22 +99,40 @@ export const panelStorage = {
     '{origin}의 프레임을 지금은 읽을 수 없습니다. 다른 페이지로 이동했을 수 있습니다.',
   'panel.storage.thisOrigin': '이 출처',
   'panel.storage.empty.noItems': '{origin}의 {area}에 항목이 없습니다.',
+  'panel.storage.empty.noItemsOrigins': '나열된 출처의 {area}에 항목이 없습니다.',
   'panel.storage.empty.noItemsMatch': '필터와 일치하는 항목이 없습니다.',
   'panel.storage.empty.cookiesUnavailableTitle': '여기서는 쿠키를 사용할 수 없습니다',
   'panel.storage.empty.cookiesUnavailableSub': '이 호스트는 브라우저 쿠키 저장소를 노출하지 않습니다.',
   'panel.storage.empty.noCookies': '{origin}의 쿠키가 없습니다.',
+  'panel.storage.empty.noCookiesHosts': '나열된 호스트에 쿠키가 없습니다.',
   'panel.storage.empty.noCookiesMatch': '필터와 일치하는 쿠키가 없습니다.',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': '강조 표시: {count}',
+  'panel.storage.cookies.notInJar': '저장소에 없음',
   'panel.storage.cookies.clearHighlight': '강조 표시 지우기',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': '쿠키를 나열할 호스트',
+  'panel.storage.cookies.hosts.all': '모든 호스트',
+  'panel.storage.cookies.hosts.some': '호스트',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': '저장소를 나열할 출처',
+  'panel.storage.origins.all': '모든 출처',
+  'panel.storage.origins.some': '출처',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': '이 페이지',
+  'panel.storage.scope.frames': '프레임',
+  'panel.storage.scope.site': '같은 사이트',
+  'panel.storage.scope.other': '다른 사이트',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': '출처',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': '저장소 항목',
@@ -126,6 +143,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': '{key} 삭제',
   'panel.storage.grid.newKeyAria': '새 항목 키',
   'panel.storage.grid.newValueAria': '새 항목 값',
+  'panel.storage.grid.newOriginAria': '새 항목의 출처',
   'panel.storage.grid.keyAria': '항목 키',
   'panel.storage.grid.valueAria': '항목 값',
   'panel.storage.grid.addSaveHint': '새 항목을 저장소에 씁니다',
@@ -140,8 +158,8 @@ export const panelStorage = {
   'panel.storage.save.label': '저장',
   'panel.storage.save.noChanges': '저장할 변경 사항이 없습니다',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': '이 페이지에는 전송되지 않습니다. {reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 항목은 이 페이지에 전송되지 않습니다: {reason}',
+  'panel.storage.cookieRow.notSentTitle': '{host}에는 전송되지 않습니다. {reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} 항목은 {host}에 전송되지 않습니다: {reason}',
   'panel.storage.cookieRow.partitionedUnder': '{key} 아래에 분할됨',
   'panel.storage.cookieRow.editTitle': '브라우저 쿠키 저장소에서 이 쿠키 편집',
   'panel.storage.cookieRow.editAria': '쿠키 {name} 편집',
@@ -152,6 +170,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     '이 프레임이 지금은 데이터베이스를 노출하지 않습니다. 다른 페이지로 이동했을 수 있습니다.',
   'panel.storage.idb.noDatabases': '이 출처의 IndexedDB 데이터베이스가 없습니다.',
+  'panel.storage.idb.noDatabasesOrigins': '나열된 출처의 IndexedDB 데이터베이스가 없습니다.',
   'panel.storage.idb.versionTitle': '데이터베이스 버전 {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '객체 저장소 {count}개' }),
@@ -191,6 +210,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     '이 API 기능은 보안 컨텍스트 (https)에만 존재합니다. 또는 이 프레임을 지금은 읽을 수 없습니다.',
   'panel.storage.cache.noCaches': '이 출처의 캐시가 없습니다.',
+  'panel.storage.cache.noCachesOrigins': '나열된 출처의 캐시가 없습니다.',
   'panel.storage.cache.noCachesMatch': '필터와 일치하는 캐시가 없습니다.',
   'panel.storage.cache.openTitle': '{name} 캐시 열기',
   'panel.storage.cache.deleteTitle': '{name} 캐시 삭제',
@@ -213,15 +233,18 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     '이 API 기능은 보안 컨텍스트 (https)에만 존재합니다. 또는 이 프레임을 지금은 읽을 수 없습니다.',
   'panel.storage.quota.used': '{size} 사용',
+  'panel.storage.quota.byOrigins': ({ count }, locale) => plural(locale, Number(count), { other: '출처 {count}개' }),
   'panel.storage.quota.ofTotal': '{size} 중 ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service Worker',
   'panel.storage.quota.type.fileSystems': '파일 시스템',
   'panel.storage.quota.type.other': '기타',
   'panel.storage.quota.noBreakdown': '이 출처의 종류별 사용량이 보고되지 않았습니다.',
   'panel.storage.quota.debugHint': '종류별 내역을 보려면 디버그 모드를 켜세요.',
+  'panel.storage.quota.partitionedHint': '분할된 저장소에는 브라우저가 내역도 할당량 시뮬레이션도 제공하지 않습니다.',
   'panel.storage.quota.sessionNote': '세션 저장소는 탭별입니다. 이 작업은 검사 중인 탭의 프레임을 지웁니다',
   'panel.storage.quota.targetsCaption': '“모두 지우기” 대상',
-  'panel.storage.quota.targetsTitle': '“모두 지우기” (오른쪽 위)는 이 출처에서 체크한 데이터 종류만 정확히 삭제합니다',
+  'panel.storage.quota.targetsTitle':
+    '“모두 지우기” (오른쪽 위)는 나열된 출처에서 체크한 데이터 종류만 정확히 삭제합니다',
   'panel.storage.quota.simulateLabel': '사용자 지정 할당량 시뮬레이션',
   'panel.storage.quota.simulateTitle':
     '이 출처에 대해 브라우저가 더 작은 할당량을 보고하고 적용하게 합니다. 저장 공간이 부족할 때 페이지가 어떻게 동작하는지 테스트하기 위한 것입니다',
@@ -232,8 +255,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': '0–{max} MB 입력',
   'panel.storage.quota.simulateFailed': '시뮬레이션 실패',
   'panel.storage.quota.clearEverything': '모두 지우기',
-  'panel.storage.quota.clearArmedTitle': '이 출처에서 체크한 데이터 종류를 삭제합니다',
-  'panel.storage.quota.clearTitle': '이 출처에서 체크한 데이터 종류 지우기',
+  'panel.storage.quota.clearArmedTitle': '나열된 출처에서 체크한 데이터 종류를 삭제합니다',
+  'panel.storage.quota.clearTitle': '나열된 출처에서 체크한 데이터 종류 지우기',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': '쓰기 예시',
@@ -245,6 +268,9 @@ export const panelStorage = {
     '저장된 페이로드입니다. 항상 문자열이며, 페이지는 구조화된 데이터를 보통 JSON 형식으로 직렬화해 보관합니다.',
   'panel.storage.domCol.value.description':
     '그리드는 한 줄 미리보기를 표시하고 아주 긴 값은 잘라 냅니다. 항목을 열거나 편집하면 전체 텍스트를 가져옵니다. 행을 클릭하면 편집기 탭으로 열리고, 더블 클릭 (또는 연필)으로 인라인 편집합니다.',
+  'panel.storage.domCol.origin.summary': '항목이 들어 있는 {area}의 출처입니다.',
+  'panel.storage.domCol.origin.description':
+    '다른 사이트에 삽입된 프레임은 출처 자체의 저장소와 별개인 저장소를 가지며 “분할됨”으로 표시됩니다.',
   'panel.storage.cookieCol.name.summary':
     '쿠키 식별자입니다. 브라우저는 (name, domain, path)를 키로 삼습니다. 이름이 같아도 범위가 다르면 별개의 쿠키입니다.',
   'panel.storage.cookieCol.name.description':
@@ -256,6 +282,9 @@ export const panelStorage = {
     '브라우저가 이 쿠키를 붙이는 위치입니다. 그 Domain 값과, / 보다 좁을 때는 그 Path 값입니다.',
   'panel.storage.cookieCol.scope.description':
     '도메인 전체 쿠키 (앞에 점을 붙여 저장)는 하위 도메인으로도 흘러갑니다. 호스트 전용 쿠키는 정확히 그 호스트에만 고정됩니다. path 값은 접두사입니다. /api 경로이면 /api 아래의 요청만 쿠키를 실어 보냅니다.',
+  'panel.storage.cookieCol.partition.summary': '이 쿠키가 보관되는 최상위 사이트입니다. 일반 쿠키에서는 비어 있습니다.',
+  'panel.storage.cookieCol.partition.description':
+    'Partitioned 속성으로 설정된 쿠키는 최상위 사이트 (주소 표시줄의 사이트)마다 하나씩 저장됩니다. 같은 호스트라도 다른 사이트에 포함되면 별도의 쿠키를 받습니다.',
   'panel.storage.cookieCol.expires.summary':
     '브라우저가 쿠키를 삭제하는 시점입니다. 지금 기준 상대 시간으로 표시되며, 마우스를 올리면 절대 날짜가 보입니다.',
   'panel.storage.cookieCol.expires.description':

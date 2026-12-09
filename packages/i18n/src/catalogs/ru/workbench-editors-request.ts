@@ -1314,7 +1314,7 @@ export const workbenchEditorsRequest = {
     'Максимальный размер тела ответа, читаемый из сети; всё сверх него обрезается, и ответ помечается как обрезанный. Оставьте пустым для предела по умолчанию 2 048 КБ (2 МБ). Поднимите до 10 240 КБ (10 МБ) для крупных полезных нагрузок или понизьте, чтобы посмотреть, как выглядит обрезанный ответ.',
   'workbench.editors.request.settings.executionPlace': 'Выполнять на',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Где открывается соединение этого запроса: «Автоматически» или одно из мест, известных этому устройству, как их называет список. Сохраняется вместе с запросом только на этом устройстве — никогда не синхронизируется с другими. «Автоматически» выполняет его здесь, когда это устройство может, иначе — в единственном месте, которое может. Кнопка места рядом с «Сохранить» меняет тот же выбор.',
+    'Где открывается соединение этого запроса: «Автоматически» или одно из мест, известных этому устройству, как их называет список. Хранится только на этом устройстве — никогда не синхронизируется с другими. «Автоматически» выполняет его здесь, когда это устройство может, иначе — в единственном месте, которое может. Кнопка места рядом с «Сохранить» меняет тот же выбор.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Автоматически',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1431,6 +1431,77 @@ export const workbenchEditorsRequest = {
     'Используйте, только если доверяете всем, кто может редактировать скрипты этого рабочего пространства',
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Действует на каждый запрос в этом рабочем пространстве, только на этом устройстве — выбор никогда не синхронизируется.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Не доверено на этом устройстве',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Скрипты этой коллекции не выполняются, а её запросы не читают секреты, хранящиеся на этом устройстве, пока вы не начнёте ей доверять.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Скрипты этого рабочего пространства не выполняются, а его запросы не читают секреты, хранящиеся на этом устройстве, пока вы не начнёте ему доверять; всё, что его редакторы изменят позже, тоже будет считаться доверенным.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Это рабочее пространство выполняет скрипты в режиме разработчика: после доверия они получат полный доступ к системе.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Скрипты',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} скрипт в этой коллекции, её папках и запросах',
+      few: '{count} скрипта в этой коллекции, её папках и запросах',
+      many: '{count} скриптов в этой коллекции, её папках и запросах',
+      other: '{count} скрипта в этой коллекции, её папках и запросах',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} скрипт в коллекциях, папках и запросах этого рабочего пространства',
+      few: '{count} скрипта в коллекциях, папках и запросах этого рабочего пространства',
+      many: '{count} скриптов в коллекциях, папках и запросах этого рабочего пространства',
+      other: '{count} скрипта в коллекциях, папках и запросах этого рабочего пространства',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Нет',
+  'workbench.editors.request.arrivalTrust.note': 'Только на этом устройстве — выбор никогда не синхронизируется.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Доверять этой коллекции',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Доверять этому рабочему пространству',
+  'workbench.editors.request.arrivalTrust.failed': 'Не удалось сохранить выбор. Повторите попытку.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Не доверено · {count} скрипт не выполнен',
+      few: 'Не доверено · {count} скрипта не выполнено',
+      many: 'Не доверено · {count} скриптов не выполнено',
+      other: 'Не доверено · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Не доверено',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Отправлено до того, как стало доверенным',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Отправлено до доверия · {count} скрипт не выполнен',
+      few: 'Отправлено до доверия · {count} скрипта не выполнено',
+      many: 'Отправлено до доверия · {count} скриптов не выполнено',
+      other: 'Отправлено до доверия · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Отправлено до доверия',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Этот запрос выполнен без своих скриптов и без секретов этого устройства: на этом устройстве ему не доверяли.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Не выполнен',
+  'workbench.editors.request.arrivalTrust.notRead': 'Не прочитано',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Токен OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Клиентский сертификат',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Учётные данные прокси',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Начните доверять, затем повторите попытку.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Теперь доверено: повторите попытку.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Отправить снова',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'Этот запрос выполняется без своих скриптов и без секретов этого устройства: при запуске ему на этом устройстве не доверяли.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Начните доверять, затем запустите заново.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Теперь доверено: запустите заново.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Запущено до того, как стало доверенным',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Запущено до доверия · {count} скрипт не выполнен',
+      few: 'Запущено до доверия · {count} скрипта не выполнено',
+      many: 'Запущено до доверия · {count} скриптов не выполнено',
+      other: 'Запущено до доверия · {count} скрипта не выполнено',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Запущено до доверия',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

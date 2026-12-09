@@ -100,11 +100,11 @@ describe('a workflow with steps this build does not know, at the engine', () => 
 
     const renamed = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { name: 'Reboot dev-1' }, ctx()).batch,
-      'local',
+      'person',
     );
     const switchedOff = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { enabled: false }, ctx()).batch,
-      'local',
+      'person',
     );
 
     expect(renamed.failure).toBeUndefined();
@@ -117,7 +117,7 @@ describe('a workflow with steps this build does not know, at the engine', () => 
     const { oracle } = makeEngine();
     await oracle.apply(seedLiveWorkflow(workflow, ctx()), 'inbound');
 
-    const deleted = await oracle.apply(buildDeleteLiveWorkflowBatch(workflow.uid, ctx()).batch, 'local');
+    const deleted = await oracle.apply(buildDeleteLiveWorkflowBatch(workflow.uid, ctx()).batch, 'person');
 
     expect(deleted.ok).toBe(true);
     expect(held(oracle)).toBeNull();
@@ -134,7 +134,7 @@ describe('a workflow with steps this build does not know, at the engine', () => 
     ] as unknown as LiveWorkflow['steps'];
     const result = await oracle.apply(
       buildUpdateLiveWorkflowBatch(workflow.uid, { steps: broken }, ctx()).batch,
-      'local',
+      'person',
     );
 
     expect(result.failure?.status).toBe('schema-rejected');

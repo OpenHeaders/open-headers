@@ -15,6 +15,7 @@
 import type { GrpcScriptKind, ScriptExecutionMode } from '../scripts';
 import type {
   ExecutedAuthAttribution,
+  ExecutedHeldBack,
   ExecutedProxyRoute,
   ExecutedScriptFold,
   ExecutedSessionScriptMark,
@@ -122,6 +123,10 @@ export interface ExecutedGrpcSnapshot {
   /** The references the call carried as written (the HTTP snapshot's
    *  twin); absent when every reference resolved. */
   sentAsWritten?: SentAsWrittenReference[];
+  /** What the call went without because this device holds it back (the
+   *  HTTP snapshot's twin): its hooks, none of them run, and an OAuth
+   *  2.0 token not read. Absent when the call is not held. */
+  heldBack?: ExecutedHeldBack;
   /**
    * Wire truth for the call's proxy routing — the effective route as
    * the dial ran it. gRPC editors carry no request-plane proxy knobs

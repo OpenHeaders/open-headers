@@ -38,6 +38,7 @@
  */
 
 import { CaretRightOutlined, CheckOutlined } from '@ant-design/icons';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { collectGrpcTemplateGroups } from '@openheaders/core/live';
 import { GRPC_REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { GrpcRequest } from '@openheaders/core/types';
@@ -56,15 +57,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeGrpcPrefill } from './grpc-prefill-bus';
 import { useSetting, useSettingValue } from '../../settings/hooks';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import { splitLocalPlace, useRequestExecutionPlaces, withLocalPlace } from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
+import { sendOfferedAt } from '../../offers/send-offers';
 import EditorHeader from '../shell/EditorHeader';
 import { createImportedProtoSpecSeed } from '../specs/spec-scaffold';
 import DocsTab from '../request-editor/DocsTab';
 import KeyValueTable from '../request-editor/KeyValueTable';
 import { TabDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import {
   ancestorScriptLevels,
   findRequestAncestry,
@@ -122,6 +125,12 @@ export interface GrpcRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may make a spec — a .proto file is imported as one. */
+  mayImportSpec: boolean;
+  /** Whether the person may save a response as an example — the result pane's Save Response. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the call goes to it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -136,6 +145,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  mayImportSpec,
+  maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -195,13 +207,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     ancestry?.collection.uid,
   );
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: GRPC_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
@@ -240,12 +247,14 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   );
 
   // The .proto import picker BOTH spec entry points share (the method
-  // selector and the Service definition tab).
+  // selector and the Service definition tab) — theirs only where the
+  // person may make a spec, asked again when the file is picked.
   const protoFileInputRef = useRef<HTMLInputElement>(null);
   const handleImportProto = useCallback(() => protoFileInputRef.current?.click(), []);
+  const importProto = mayImportSpec ? handleImportProto : undefined;
   const handleProtoFilePicked = useCallback(
     async (file: File) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayImportSpec) return;
       const text = await file.text().catch((err: Error) => err);
       if (text instanceof Error) {
         toast.error(t('workbench.editors.grpc.spec.importReadFailed', { message: text.message }));
@@ -262,7 +271,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       }
       setDraft((d) => ({ ...d, specLink: { specUid: result.spec.uid } }));
     },
-    [workspaceId, toast, t],
+    [workspaceId, mayImportSpec, toast, t],
   );
 
   const handleUseExample = useCallback(() => {
@@ -276,7 +285,9 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // an EMPTY message and the server answers. Default off — the
   // executor rejects before the wire with the exact parse error.
   const [sendInvalidMessage, setSendInvalidMessage] = useSetting('requests.grpcSendInvalidMessage');
-  // The request's own place is the draft's knob; the global row sits beneath it.
+  // The request's own place is this device's pick, kept at once by the
+  // place button and the Runs on row; the global row sits beneath it.
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const globalPlace = useSettingValue('requests.executionPlace');
   const invoke = useGrpcInvokePlane({
     entity,
@@ -287,8 +298,13 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     selectedOption,
     sendInvalidMessage,
     onOpenGrpcResponseExample,
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    maySaveResponse,
+    maySendAtServer,
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
   });
+  // A call the workspace's server would refuse the person is not
+  // offered: no Invoke, and no other road into it.
+  const maySend = sendOfferedAt(invoke.executionPlace, maySendAtServer);
 
   // ⌘/Ctrl+Enter invokes from anywhere in the editor — same gate as
   // the Invoke button, and the same MORPH: while a call is in flight
@@ -297,7 +313,8 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
   // ⌘/Ctrl+Shift+E half-closes — dead keys outside a live client/bidi
   // stream. Capture phase so the chords win even when focus sits
   // inside the Monaco message editor, which would otherwise claim
-  // ⌘+Enter for insert-line-below.
+  // ⌘+Enter for insert-line-below. Where no call is offered the chord
+  // stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -312,7 +329,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         }
         return;
       }
-      if (e.key !== 'Enter' || e.shiftKey) return;
+      if (e.key !== 'Enter' || e.shiftKey || !maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (invoke.invoking) {
@@ -322,18 +339,14 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       if (invoke.invokeDisabledReason !== null) return;
       void invoke.handleInvoke();
     },
-    [invoke],
+    [invoke, maySend],
   );
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildGrpcRequestUpdates(draft));
-    const result = await updateGrpcRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateGrpcRequest(entity.uid, buildGrpcRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.grpc.toast.deletedOtherTab'));
     } else {
@@ -343,7 +356,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
           : t('workbench.editors.grpc.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateGrpcRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateGrpcRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -374,7 +387,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
         setDraft={setDraft}
         spec={spec}
         workspaceId={workspaceId}
-        onImportProto={handleImportProto}
+        onImportProto={importProto}
       />
     </SessionLock>
   );
@@ -456,13 +469,13 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={invoke.executionPlace}
       roster={invoke.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -552,7 +565,15 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                             </span>
                           ),
                         },
-                        { key: 'scripts', label: t('workbench.editors.grpc.tab.scripts') },
+                        {
+                          key: 'scripts',
+                          label: (
+                            <span>
+                              {t('workbench.editors.grpc.tab.scripts')}
+                              <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />
+                            </span>
+                          ),
+                        },
                         {
                           key: 'settings',
                           label: (
@@ -634,13 +655,14 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                           spec={spec}
                           workspaceId={workspaceId}
                           onLinkSpec={(specUid) => setDraft((d) => ({ ...d, specLink: { specUid } }))}
-                          onImportProto={handleImportProto}
+                          onImportProto={importProto}
                         />
                       )}
                       {activeTab === 'settings' && (
                         <GrpcSettingsTab
                           draft={draft}
                           setDraft={setDraft}
+                          place={place}
                           sendInvalidMessage={sendInvalidMessage}
                           onSendInvalidMessageChange={setSendInvalidMessage}
                           inherited={inheritedSettings}
@@ -652,57 +674,59 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
                 </div>
               </Allotment.Pane>
               <Allotment.Pane minSize={120}>
-                <div style={{ height: '100%', position: 'relative' }}>
-                  <SendPulseBar {...grpcInvokePulse(invoke)} failures={invoke.sendFailures} axis="x" />
-                  {invoke.responseShape === 'stream' && (invoke.response !== null || invoke.live !== null) ? (
-                    <GrpcStreamPane
-                      live={invoke.live}
-                      snapshot={invoke.response}
-                      session={invoke.streamSession}
-                      registry={spec.derivation?.registry ?? null}
-                      method={draft.method}
-                      onClear={invoke.handleClearResponse}
-                      onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
-                      onReinvoke={() => void invoke.handleInvoke()}
-                    />
-                  ) : invoke.response !== null ? (
-                    <GrpcResponsePane
-                      snapshot={invoke.response}
-                      registry={spec.derivation?.registry ?? null}
-                      method={draft.method}
-                      onClear={invoke.handleClearResponse}
-                      onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
-                      onReinvoke={() => void invoke.handleInvoke()}
-                    />
-                  ) : (
-                    // Always-attached result pane (the HTTP ResponsePanel
-                    // posture): a stable target with the plain title row and
-                    // an invoke hint before the first result.
-                    <div
-                      style={{
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        minHeight: 0,
-                        background: token.colorBgContainer,
-                      }}
-                    >
+                <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                  <div style={{ height: '100%', position: 'relative' }}>
+                    <SendPulseBar {...grpcInvokePulse(invoke)} failures={invoke.sendFailures} axis="x" />
+                    {invoke.responseShape === 'stream' && (invoke.response !== null || invoke.live !== null) ? (
+                      <GrpcStreamPane
+                        live={invoke.live}
+                        snapshot={invoke.response}
+                        session={invoke.streamSession}
+                        registry={spec.derivation?.registry ?? null}
+                        method={draft.method}
+                        onClear={invoke.handleClearResponse}
+                        onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
+                        {...(maySend ? { onReinvoke: () => void invoke.handleInvoke() } : {})}
+                      />
+                    ) : invoke.response !== null ? (
+                      <GrpcResponsePane
+                        snapshot={invoke.response}
+                        registry={spec.derivation?.registry ?? null}
+                        method={draft.method}
+                        onClear={invoke.handleClearResponse}
+                        onSaveResponse={invoke.canSaveResponse ? () => void invoke.handleSaveResponse() : undefined}
+                        {...(maySend ? { onReinvoke: () => void invoke.handleInvoke() } : {})}
+                      />
+                    ) : (
+                      // Always-attached result pane (the HTTP ResponsePanel
+                      // posture): a stable target with the plain title row and
+                      // an invoke hint before the first result.
                       <div
                         style={{
+                          height: '100%',
                           display: 'flex',
-                          alignItems: 'center',
-                          padding: '6px 12px',
-                          borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                          flexDirection: 'column',
+                          minHeight: 0,
+                          background: token.colorBgContainer,
                         }}
                       >
-                        <Text strong style={{ fontSize: 12 }}>
-                          {t('workbench.editors.grpc.response.title')}
-                        </Text>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            padding: '6px 12px',
+                            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                          }}
+                        >
+                          <Text strong style={{ fontSize: 12 }}>
+                            {t('workbench.editors.grpc.response.title')}
+                          </Text>
+                        </div>
+                        <GrpcResponseEmptyState invoking={invoke.invoking} />
                       </div>
-                      <GrpcResponseEmptyState invoking={invoke.invoking} />
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                </ResponseLeafProvider>
               </Allotment.Pane>
             </Allotment>
           </div>

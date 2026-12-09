@@ -1,47 +1,29 @@
-import type { RefObject } from 'react';
 import { useCallback, useEffect } from 'react';
 import { matchesPopupShortcut } from './popup-shortcuts';
-import type { RowActions } from '@openheaders/ui/shared/table-shared';
 
-export interface FooterActions {
-  onToggleRulesPause?: () => void;
-  onToggleOptions?: () => void;
+/**
+ * What a key of the popup does. Each control hands in its own, and a key
+ * is quiet where its control is not drawn or not offered.
+ */
+export interface PopupKeyActions {
   onOpenWorkspace?: () => void;
+  onOpenInterceptor?: () => void;
+  onOpenApiRequests?: () => void;
+  onAddRule?: () => void;
+  onToggleRulesPause?: () => void;
   onOpenSettings?: () => void;
-}
-
-export interface HeaderActions {
   onToggleSurface?: () => void;
 }
 
 interface UseKeyboardDispatchOptions {
-  focusedRowIndex: number;
-  setFocusedRowIndex: (index: number | ((prev: number) => number)) => void;
-  nestedFocusIndex: number;
-  setNestedFocusIndex: (index: number | ((prev: number) => number)) => void;
-  pendingDeleteIndex: number;
-  setPendingDeleteIndex: (index: number) => void;
-  expandedRowKey: string | number | null;
-  setExpandedRowKey: (key: string | number | null) => void;
-  nestedRowCount: number;
   isShortcutsOverlayVisible: boolean;
   setIsShortcutsOverlayVisible: (visible: boolean | ((prev: boolean) => boolean)) => void;
   isTourOpen: boolean;
-  containerRef: RefObject<HTMLDivElement | null>;
-  onTabChange: (tab: string) => void;
-  visibleRowCount: number;
-  visibleRowIds: readonly (string | number)[];
-  hasNextPage: boolean;
-  hasPrevPage: boolean;
-  onNextPage?: () => void;
-  onPrevPage?: () => void;
-  rowActions: RowActions;
-  footerActions: FooterActions;
-  headerActions: HeaderActions;
+  /** The actions the mounted controls hand in, read at the keypress. */
+  readActions: () => PopupKeyActions;
   onCycleTheme?: () => void;
   onToggleCompactMode?: () => void;
   onOpenTour?: () => void;
-  focusLastRowOnPageChange: RefObject<boolean>;
 }
 
 function isInputFocused(): boolean {
@@ -65,40 +47,14 @@ function isOverlayOpen(): boolean {
 
 export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
   const {
-    focusedRowIndex,
-    setFocusedRowIndex,
-    nestedFocusIndex,
-    setNestedFocusIndex,
-    pendingDeleteIndex,
-    setPendingDeleteIndex,
-    expandedRowKey,
-    setExpandedRowKey,
-    nestedRowCount,
     isShortcutsOverlayVisible,
     setIsShortcutsOverlayVisible,
     isTourOpen,
-    containerRef,
-    onTabChange,
-    visibleRowCount,
-    visibleRowIds,
-    hasNextPage,
-    hasPrevPage,
-    onNextPage,
-    onPrevPage,
-    rowActions,
-    footerActions,
-    headerActions,
+    readActions,
     onCycleTheme,
     onToggleCompactMode,
     onOpenTour,
-    focusLastRowOnPageChange,
   } = options;
-
-  const { onToggleRow, onEditRow, onCopyRow, onDeleteRow, onAddRule, onExpandRow, onCollapseRow, onPauseRow } =
-    rowActions;
-
-  const { onToggleRulesPause, onToggleOptions, onOpenWorkspace, onOpenSettings } = footerActions;
-  const { onToggleSurface } = headerActions;
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -119,7 +75,6 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
         return;
       }
 
-      // Close overlay with Escape
       if (key === 'Escape' && isShortcutsOverlayVisible) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -129,42 +84,26 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
 
       if (isShortcutsOverlayVisible) return;
 
-      // Tour is open — let Escape and arrow keys through for tour navigation, block everything else
+      // Tour is open — its own keys go through, everything else is quiet.
       if (isTourOpen) return;
 
-      // Toggle options dropdown — must be handled before isOverlayOpen() bail-out
-      // so pressing the bound key again can close the dropdown
-      if (!isInputFocused() && onToggleOptions && matchesPopupShortcut(e, 'toggle-options-menu')) {
+      if (isInputFocused()) return;
+
+      const actions = readActions();
+
+      // The chords that carry a modifier fire from any context, an open
+      // dropdown included, so they are matched before the overlay bail-out.
+      if (actions.onOpenSettings && matchesPopupShortcut(e, 'open-settings')) {
         e.preventDefault();
-        onToggleOptions();
+        actions.onOpenSettings();
         return;
       }
-
-      // Open settings — handled here (before the modifier bail-out below)
-      // because its default chord `mod+,` carries a modifier key, and
-      // because it should fire from any popup context, not just the
-      // focused row mode.
-      if (!isInputFocused() && onOpenSettings && matchesPopupShortcut(e, 'open-settings')) {
+      if (actions.onToggleSurface && matchesPopupShortcut(e, 'toggle-surface')) {
         e.preventDefault();
-        onOpenSettings();
+        actions.onToggleSurface();
         return;
       }
-
-      // Toggle surface (popup ↔ side panel). Handled alongside the
-      // other modifier-carrying chrome actions so it fires from any
-      // context — the user shouldn't have to leave row focus to flip
-      // the surface.
-      if (!isInputFocused() && onToggleSurface && matchesPopupShortcut(e, 'toggle-surface')) {
-        e.preventDefault();
-        onToggleSurface();
-        return;
-      }
-
-      // Replay welcome tour. Modifier-carrying chord, so it goes
-      // alongside the other chrome shortcuts that should fire from any
-      // context — including from inside an open dropdown — without the
-      // user having to leave focus first.
-      if (!isInputFocused() && onOpenTour && matchesPopupShortcut(e, 'open-tour-guide')) {
+      if (onOpenTour && matchesPopupShortcut(e, 'open-tour-guide')) {
         e.preventDefault();
         onOpenTour();
         return;
@@ -172,260 +111,35 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
 
       if (isOverlayOpen()) return;
 
-      // Pending delete confirmation — Enter or the delete-row chord confirms.
-      if (pendingDeleteIndex >= 0) {
-        e.preventDefault();
-        if ((key === 'Enter' || matchesPopupShortcut(e, 'delete-row')) && onDeleteRow) {
-          onDeleteRow(pendingDeleteIndex);
-        }
-        setPendingDeleteIndex(-1);
-        return;
-      }
-
-      // Escape: only intercept for search bar and overlays.
-      // Otherwise let the browser close the popup.
-      if (key === 'Escape') {
-        if (isInputFocused()) {
-          // First Escape clears search text (handled by the input's onKeyDown).
-          // Second Escape (when input is empty) blurs and enters row navigation.
-          (document.activeElement as HTMLElement).blur();
-          if (focusedRowIndex < 0) setFocusedRowIndex(0);
-          e.preventDefault();
-          return;
-        }
-        return;
-      }
-
-      // Enter in search input
-      if (key === 'Enter' && isInputFocused()) {
-        (document.activeElement as HTMLElement).blur();
-        if (focusedRowIndex < 0) setFocusedRowIndex(0);
-        e.preventDefault();
-        return;
-      }
-
-      // Prevent Tab from moving focus
-      if (key === 'Tab') {
-        e.preventDefault();
-        return;
-      }
-
-      if (isInputFocused()) return;
+      // Escape is the browser's: it closes the popup.
+      if (key === 'Escape') return;
 
       // Ignore single-key shortcuts when a modifier is held (e.g. Ctrl+R to reload)
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      // Tab switching
-      if (matchesPopupShortcut(e, 'tab-this-page')) {
+      if (actions.onOpenWorkspace && matchesPopupShortcut(e, 'open-workspace')) {
         e.preventDefault();
-        onTabChange('active-workbench');
+        actions.onOpenWorkspace();
         return;
       }
-      if (matchesPopupShortcut(e, 'tab-all-rules')) {
+      if (actions.onOpenInterceptor && matchesPopupShortcut(e, 'open-interceptor')) {
         e.preventDefault();
-        onTabChange('all-workbench');
+        actions.onOpenInterceptor();
         return;
       }
-      if (matchesPopupShortcut(e, 'tab-collections')) {
+      if (actions.onOpenApiRequests && matchesPopupShortcut(e, 'open-api-requests')) {
         e.preventDefault();
-        onTabChange('collections');
+        actions.onOpenApiRequests();
         return;
       }
-
-      // Focus search
-      if (matchesPopupShortcut(e, 'focus-search')) {
+      if (actions.onAddRule && matchesPopupShortcut(e, 'add-rule')) {
         e.preventDefault();
-        const activePane = containerRef.current?.querySelector('.ant-tabs-content-active') ?? containerRef.current;
-        const searchInput = activePane?.querySelector<HTMLInputElement>(
-          '.ant-input-search input, .ant-input-affix-wrapper input',
-        );
-        if (searchInput) {
-          setFocusedRowIndex(-1);
-          searchInput.focus();
-          searchInput.select();
-        }
+        actions.onAddRule();
         return;
       }
-
-      // Page navigation
-      if (matchesPopupShortcut(e, 'prev-page')) {
+      if (actions.onToggleRulesPause && matchesPopupShortcut(e, 'toggle-rules-pause')) {
         e.preventDefault();
-        if (hasPrevPage && onPrevPage) {
-          onPrevPage();
-          setFocusedRowIndex(0);
-        }
-        return;
-      }
-      if (matchesPopupShortcut(e, 'next-page')) {
-        e.preventDefault();
-        if (hasNextPage && onNextPage) {
-          onNextPage();
-          setFocusedRowIndex(0);
-        }
-        return;
-      }
-
-      // === Nested focus mode (inside expanded row's sub-table) ===
-      if (nestedFocusIndex >= 0 && focusedRowIndex >= 0) {
-        if (matchesPopupShortcut(e, 'move-down')) {
-          e.preventDefault();
-          if (nestedRowCount > 0) {
-            setNestedFocusIndex((prev: number) => (prev + 1 >= nestedRowCount ? 0 : prev + 1));
-          }
-          return;
-        }
-        if (matchesPopupShortcut(e, 'move-up')) {
-          e.preventDefault();
-          if (nestedRowCount > 0) {
-            setNestedFocusIndex((prev: number) => (prev <= 0 ? nestedRowCount - 1 : prev - 1));
-          }
-          return;
-        }
-        if (matchesPopupShortcut(e, 'collapse-row')) {
-          e.preventDefault();
-          setNestedFocusIndex(-1);
-          setExpandedRowKey(null);
-          return;
-        }
-        if (matchesPopupShortcut(e, 'copy-value') && !e.ctrlKey && !e.metaKey) {
-          e.preventDefault();
-          // Copy nested row URL — this is the one place we touch DOM for a user action
-          const activePane = containerRef.current?.querySelector('.ant-tabs-content-active') ?? containerRef.current;
-          if (activePane) {
-            const parentRows = activePane.querySelectorAll('tr.ant-table-row[data-row-key]');
-            const parentRow = parentRows[focusedRowIndex];
-            const expandedRow = parentRow?.nextElementSibling;
-            if (expandedRow?.classList.contains('ant-table-expanded-row')) {
-              const nestedRows = expandedRow.querySelectorAll('.ant-table-row[data-row-key]');
-              const nestedRow = nestedRows[nestedFocusIndex];
-              const copyIcon = nestedRow?.querySelector('.value-copy-icon') as HTMLElement | null;
-              if (copyIcon) copyIcon.click();
-            }
-          }
-          return;
-        }
-        if (matchesPopupShortcut(e, 'toggle-row')) {
-          e.preventDefault();
-          // Toggle the switch in the focused nested row
-          const activePane = containerRef.current?.querySelector('.ant-tabs-content-active') ?? containerRef.current;
-          if (activePane) {
-            const parentRows = activePane.querySelectorAll('tr.ant-table-row[data-row-key]');
-            const parentRow = parentRows[focusedRowIndex];
-            const expandedRow = parentRow?.nextElementSibling;
-            if (expandedRow?.classList.contains('ant-table-expanded-row')) {
-              const nestedRows = expandedRow.querySelectorAll('.ant-table-row[data-row-key]');
-              const nestedRow = nestedRows[nestedFocusIndex];
-              const toggle = nestedRow?.querySelector('.ant-switch') as HTMLButtonElement | null;
-              if (toggle) toggle.click();
-            }
-          }
-          return;
-        }
-        // Other keys in nested mode — don't process as parent actions
-        return;
-      }
-
-      // === Parent row navigation ===
-      if (matchesPopupShortcut(e, 'move-down')) {
-        e.preventDefault();
-        if (visibleRowCount === 0) return;
-        setFocusedRowIndex((prev: number) => {
-          const next = prev + 1;
-          if (next >= visibleRowCount) {
-            if (hasNextPage && onNextPage) {
-              onNextPage();
-              return 0;
-            }
-            return 0;
-          }
-          return next;
-        });
-        return;
-      }
-      if (matchesPopupShortcut(e, 'move-up')) {
-        e.preventDefault();
-        if (visibleRowCount === 0) return;
-        setFocusedRowIndex((prev: number) => {
-          if (prev <= 0) {
-            if (hasPrevPage && onPrevPage) {
-              onPrevPage();
-              focusLastRowOnPageChange.current = true;
-              return 0;
-            }
-            return visibleRowCount - 1;
-          }
-          return prev - 1;
-        });
-        return;
-      }
-
-      // === Row actions (when a parent row is focused) ===
-      if (focusedRowIndex >= 0) {
-        if (matchesPopupShortcut(e, 'expand-row')) {
-          e.preventDefault();
-          if (onExpandRow) {
-            // Tree table mode — expand focused node
-            onExpandRow(focusedRowIndex);
-          } else {
-            const rowId = visibleRowIds[focusedRowIndex] ?? null;
-            if (expandedRowKey === rowId && nestedRowCount > 0) {
-              setNestedFocusIndex(0);
-            } else if (rowId !== null) {
-              setExpandedRowKey(rowId);
-              (document.activeElement as HTMLElement)?.blur();
-            }
-          }
-          return;
-        }
-        if (matchesPopupShortcut(e, 'collapse-row')) {
-          e.preventDefault();
-          if (onCollapseRow) {
-            // Tree table mode — collapse focused node
-            onCollapseRow(focusedRowIndex);
-          } else {
-            setExpandedRowKey(null);
-          }
-          return;
-        }
-        if (onToggleRow && matchesPopupShortcut(e, 'toggle-row')) {
-          e.preventDefault();
-          onToggleRow(focusedRowIndex);
-          return;
-        }
-        if (onEditRow && matchesPopupShortcut(e, 'edit-row')) {
-          e.preventDefault();
-          onEditRow(focusedRowIndex);
-          return;
-        }
-        if (onCopyRow && !e.ctrlKey && !e.metaKey && matchesPopupShortcut(e, 'copy-value')) {
-          e.preventDefault();
-          onCopyRow(focusedRowIndex);
-          return;
-        }
-        if (onDeleteRow && matchesPopupShortcut(e, 'delete-row')) {
-          e.preventDefault();
-          setPendingDeleteIndex(focusedRowIndex);
-          return;
-        }
-        // Row-scoped pause — distinct from the global shift+p.
-        // Checked here (before global actions) so it wins when a row is
-        // focused, and falls through to global pause if no row handler.
-        if (onPauseRow && matchesPopupShortcut(e, 'toggle-pause-focused')) {
-          e.preventDefault();
-          onPauseRow(focusedRowIndex);
-          return;
-        }
-      }
-
-      // Global actions
-      if (onAddRule && matchesPopupShortcut(e, 'add-rule')) {
-        e.preventDefault();
-        onAddRule();
-        return;
-      }
-      if (onToggleRulesPause && matchesPopupShortcut(e, 'toggle-rules-pause')) {
-        e.preventDefault();
-        onToggleRulesPause();
+        actions.onToggleRulesPause();
         return;
       }
       if (onCycleTheme && matchesPopupShortcut(e, 'cycle-theme')) {
@@ -438,62 +152,26 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
         onToggleCompactMode();
         return;
       }
-      if (onOpenWorkspace && matchesPopupShortcut(e, 'open-workspace')) {
-        e.preventDefault();
-        onOpenWorkspace();
-        return;
-      }
     },
     [
-      focusedRowIndex,
-      nestedFocusIndex,
-      pendingDeleteIndex,
-      expandedRowKey,
-      nestedRowCount,
-      visibleRowCount,
-      visibleRowIds,
-      hasNextPage,
-      hasPrevPage,
       isShortcutsOverlayVisible,
       isTourOpen,
-      onTabChange,
-      onNextPage,
-      onPrevPage,
-      onToggleRow,
-      onEditRow,
-      onCopyRow,
-      onDeleteRow,
-      onAddRule,
-      onExpandRow,
-      onCollapseRow,
-      onToggleRulesPause,
-      onToggleOptions,
-      onOpenWorkspace,
+      readActions,
       onCycleTheme,
       onToggleCompactMode,
       onOpenTour,
-      setFocusedRowIndex,
-      setNestedFocusIndex,
       setIsShortcutsOverlayVisible,
-      setPendingDeleteIndex,
-      setExpandedRowKey,
-      containerRef,
-      focusLastRowOnPageChange,
-      onOpenSettings,
-      onPauseRow,
-      onToggleSurface,
     ],
   );
 
-  // Listen on document
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
   // Capture-phase Escape interceptor: only prevent browser from closing
-  // the popup when search is focused, shortcuts overlay is open, or
-  // an Ant Design popover/dropdown is open.
+  // the popup when the shortcuts overlay is open, an Ant Design
+  // popover/dropdown/modal is open, or a field has the focus.
   useEffect(() => {
     const handleEscapeCapture = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;

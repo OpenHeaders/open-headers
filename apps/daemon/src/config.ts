@@ -38,6 +38,11 @@ import type {
   OidcClaimMappings,
   OidcDefaultGrant,
 } from '@openheaders/oracle-host-node/daemon';
+import {
+  type EgressRuleSettings,
+  type PrivateAllowList,
+  parsePrivateAllowList,
+} from '@openheaders/oracle-host-node/live/egress-rule';
 
 /**
  * §9.1 default retention. Redeclared here rather than imported from the
@@ -196,8 +201,29 @@ export interface DaemonConfig {
    * ride beside the bundled ones, never replacing them.
    */
   useSystemCa: boolean | null;
+  /**
+   * Where this server may send on a person's word (the egress rule): a
+   * send, a script's send or a session toward a metadata address is
+   * refused always; toward a private address unless a range of
+   * `allowPrivate` holds it (empty by default); toward this machine
+   * itself unless `allowOwnMachine` is on (off by default — a test
+   * rig's setting, or a server on a person's own machine).
+   * `egress.allowPrivate` / `egress.allowOwnMachine` in `daemon.json`,
+   * `OH_DAEMON_EGRESS_ALLOW_PRIVATE` (comma-separated) /
+   * `OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE`, or `--egress-allow-private`
+   * (repeatable) / `--egress-allow-own-machine` at the start — read
+   * once, so a change needs a restart.
+   */
+  egress: EgressRuleSettings;
   /** The `daemon.json` path that was consulted (whether or not it existed). */
   configPath: string;
+}
+
+/** The `egress` object in `daemon.json` — where this server may send
+ *  on a person's word. */
+interface EgressConfigFile {
+  allowPrivate?: string[];
+  allowOwnMachine?: boolean;
 }
 
 /** The `proxy` object in `daemon.json` — the daemon's own egress
@@ -230,6 +256,7 @@ interface ConfigFile {
   personalSeats?: boolean;
   proxy?: ProxyConfigFile;
   useSystemCa?: boolean;
+  egress?: EgressConfigFile;
 }
 
 export interface ResolveConfigInput {
@@ -517,6 +544,41 @@ function parseProxyConfigFile(raw: unknown, source: string): ProxyConfigFile {
   return out;
 }
 
+/** The `egress` object — its list's shape only; what an entry may be is
+ *  {@link parseEgressAllowPrivate}'s, after env/argv overlay. */
+function parseEgressConfigFile(raw: unknown, source: string): EgressConfigFile {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(`${source}: egress must be a JSON object`);
+  }
+  const record = raw as Record<string, unknown>;
+  const out: EgressConfigFile = {};
+  if (record.allowPrivate !== undefined) {
+    if (!Array.isArray(record.allowPrivate) || record.allowPrivate.some((entry) => typeof entry !== 'string')) {
+      throw new Error(`${source}: egress.allowPrivate must be an array of strings`);
+    }
+    out.allowPrivate = record.allowPrivate.filter((entry): entry is string => typeof entry === 'string');
+  }
+  if (record.allowOwnMachine !== undefined) {
+    if (typeof record.allowOwnMachine !== 'boolean') {
+      throw new Error(`${source}: egress.allowOwnMachine must be a boolean`);
+    }
+    out.allowOwnMachine = record.allowOwnMachine;
+  }
+  return out;
+}
+
+/**
+ * The administrator's list of private addresses and ranges, as written.
+ * An entry that is no address or range, or one a server never sends to
+ * whatever the list says, refuses the boot in the list reader's own
+ * sentence — a list that cannot mean what it says starts no server.
+ */
+function parseEgressAllowPrivate(written: readonly string[], source: string): PrivateAllowList {
+  const parsed = parsePrivateAllowList(written);
+  if (!parsed.ok) throw new Error(`${source}: ${parsed.error}`);
+  return parsed.list;
+}
+
 /**
  * The egress system-proxy answer from argv → env → file, or `null`
  * when nothing is configured (the stored slot / tier default applies).
@@ -690,6 +752,9 @@ function parseConfigRecord(record: Record<string, unknown>, configPath: string):
   if (record.proxy !== undefined) {
     out.proxy = parseProxyConfigFile(record.proxy, configPath);
   }
+  if (record.egress !== undefined) {
+    out.egress = parseEgressConfigFile(record.egress, configPath);
+  }
   return out;
 }
 
@@ -727,6 +792,9 @@ function validateConfigFileValues(file: ConfigFile, source: string): void {
   assertSecureBindPosture(bindAddress, file.trustedProxy ?? false, file.allowInsecureLan ?? false);
   if (file.proxy !== undefined) {
     resolveSystemProxy(file.proxy.mode, file.proxy.url, file.proxy.credentialRef, file.proxy.bypassList);
+  }
+  if (file.egress?.allowPrivate !== undefined) {
+    parseEgressAllowPrivate(file.egress.allowPrivate, `${source}: egress.allowPrivate`);
   }
 }
 
@@ -837,6 +905,8 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
       'proxy-credential-ref': { type: 'string' },
       'proxy-bypass': { type: 'string' },
       'use-system-ca': { type: 'boolean' },
+      'egress-allow-private': { type: 'string', multiple: true },
+      'egress-allow-own-machine': { type: 'boolean' },
     },
   });
 
@@ -951,6 +1021,25 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
     file.useSystemCa ??
     null;
 
+  const envEgressAllowPrivate = input.env.OH_DAEMON_EGRESS_ALLOW_PRIVATE;
+  const egressAllowPrivate = parseEgressAllowPrivate(
+    values['egress-allow-private'] ??
+      (envEgressAllowPrivate !== undefined
+        ? envEgressAllowPrivate.split(',').filter((entry) => entry.trim() !== '')
+        : undefined) ??
+      file.egress?.allowPrivate ??
+      [],
+    'egress allow private',
+  );
+  const envEgressAllowOwnMachine = input.env.OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE;
+  const egressAllowOwnMachine =
+    values['egress-allow-own-machine'] ??
+    (envEgressAllowOwnMachine !== undefined
+      ? parseBooleanEnv(envEgressAllowOwnMachine, 'egress allow own machine')
+      : undefined) ??
+    file.egress?.allowOwnMachine ??
+    false;
+
   return {
     dataDir,
     bindAddress,
@@ -972,6 +1061,7 @@ export function resolveDaemonConfig(input: ResolveConfigInput): DaemonConfig {
     personalSeats,
     systemProxy,
     useSystemCa,
+    egress: { allowPrivate: egressAllowPrivate, allowOwnMachine: egressAllowOwnMachine },
     configPath,
   };
 }

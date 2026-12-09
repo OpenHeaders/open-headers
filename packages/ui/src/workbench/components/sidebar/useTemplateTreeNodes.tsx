@@ -8,16 +8,13 @@ import type { Template, TemplateNode, TreeNode as CoreTreeNode } from '@openhead
 import { useCallback, useMemo } from 'react';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { RowOffers } from '../../offers/row-offers';
 import { TEMPLATES_BY_TYPE } from '../../rule-templates';
 import { renderTwoToneIcon } from '../shared/TwoToneIconPicker';
 import { exportNodeFields } from './export-fields';
 import { iconEl } from './icons';
-import {
-  containerActionMenuItems,
-  DEFAULT_TEMPLATE_COLLECTION,
-  templateCollectionMenuItems,
-  templateFolderMenuItems,
-} from './menus';
+import { containerActionMenuItems, DEFAULT_TEMPLATE_COLLECTION, templateContainerAddMenuItems } from './menus';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
@@ -36,6 +33,8 @@ const RULE_TYPE_LABEL_KEY: Record<string, MessageKey> = {
 };
 
 interface UseTemplateTreeNodesParams {
+  /** What the person may do to a row of this tree — a row carries only the controls offered. */
+  offers: RowOffers['templates'];
   templateCollectionTrees: readonly { uid: string; name: string; path: string; tree: CoreTreeNode[] }[];
   /** Reveal-aware expansion predicate — see `useRulesTreeNodes`. */
   isExpandedKey: (id: string) => boolean;
@@ -98,18 +97,25 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
           }
           const fid = `tpl-folder-${node.uid}`;
           const isExpanded = p.isExpandedKey(fid);
-          const onAddFolder = () => {
-            void p.createTemplateFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
-              if (f) {
-                p.setExpandedKeys((prev) => {
-                  const next = new Set(prev);
-                  next.add(fid);
-                  return next;
+          const offers = p.offers.folder;
+          const onAddFolder = offers.addFolder
+            ? () => {
+                void p.createTemplateFolder(t('workbench.sidebar.defaults.newFolder'), node.path).then((f) => {
+                  if (f) {
+                    p.setExpandedKeys((prev) => {
+                      const next = new Set(prev);
+                      next.add(fid);
+                      return next;
+                    });
+                    p.onOpenTemplateFolderOverview?.(f.uid, f.name, true);
+                  }
                 });
-                p.onOpenTemplateFolderOverview?.(f.uid, f.name, true);
               }
+            : undefined;
+          const onDelete = () =>
+            p.confirmDelete(node.name, () => {
+              void p.deleteTemplateFolder(node.uid);
             });
-          };
 
           items.push({
             id: fid,
@@ -119,31 +125,28 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
             expandable: true,
             parentId,
             icon: iconEl(FolderOutlined, 'var(--ant-color-text-tertiary, #999)'),
-            canRename: true,
-            canDelete: true,
             canAddChild: true,
             ...exportNodeFields({ kind: 'folder', uid: node.uid, name: node.name }, p.onExportEntity),
             onOpen: () => {
               p.toggleExpand(fid);
               p.onOpenTemplateFolderOverview?.(node.uid, node.name);
             },
-            onRename: async (name: string) => {
-              void p.renameTemplateFolder(node.uid, name);
-            },
-            onDelete: () =>
-              p.confirmDelete(node.name, () => {
-                void p.deleteTemplateFolder(node.uid);
-              }),
-            addMenuItems: templateFolderMenuItems(
-              onAddFolder,
-              () => p.setRenamingId(fid),
-              () =>
-                p.confirmDelete(node.name, () => {
-                  void p.deleteTemplateFolder(node.uid);
-                }),
-              p.onExportEntity
-                ? () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name })
-                : undefined,
+            ...offeredRowWrites(offers, {
+              onRename: async (name: string) => {
+                void p.renameTemplateFolder(node.uid, name);
+              },
+              onDelete,
+            }),
+            addMenuItems: templateContainerAddMenuItems(onAddFolder, t),
+            actionMenuItems: containerActionMenuItems(
+              {
+                ...(offers.rename ? { onRename: () => p.setRenamingId(fid) } : {}),
+                ...(offers.remove ? { onDelete } : {}),
+                kind: 'folder',
+                ...(p.onExportEntity
+                  ? { onExport: () => p.onExportEntity?.({ kind: 'folder', uid: node.uid, name: node.name }) }
+                  : {}),
+              },
               t,
             ),
             awareness: { entityType: TEMPLATE_FOLDER_ENTITY_TYPE, entityId: node.uid },
@@ -184,17 +187,17 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
             icon:
               renderTwoToneIcon(tplNode.icon, { fontSize: 12 }) ||
               iconEl(FileTextOutlined, 'var(--ant-color-text-tertiary, #999)'),
-            canRename: true,
-            canDelete: true,
             canAddChild: false,
             onOpen: () => p.onSelectTemplate?.(node.uid),
-            onRename: async (name: string) => {
-              void p.updateTemplate(node.uid, { name });
-            },
-            onDelete: () =>
-              p.confirmDelete(node.name, () => {
-                void p.deleteTemplate(node.uid);
-              }),
+            ...offeredRowWrites(p.offers.template, {
+              onRename: async (name: string) => {
+                void p.updateTemplate(node.uid, { name });
+              },
+              onDelete: () =>
+                p.confirmDelete(node.name, () => {
+                  void p.deleteTemplate(node.uid);
+                }),
+            }),
             ...exportNodeFields({ kind: 'template', uid: node.uid, name: node.name }, p.onExportEntity),
             awareness: { entityType: TEMPLATE_ENTITY_TYPE, entityId: node.uid },
           });
@@ -204,6 +207,7 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
       return items;
     },
     [
+      p.offers,
       p.isExpandedKey,
       lowerFilter,
       p.toggleExpand,
@@ -224,6 +228,10 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
 
   const systemTemplateNodes = useMemo((): TreeNode[] => {
     const items: TreeNode[] = [];
+    // A system template's one behaviour is a new rule made from it: for
+    // who may not make a rule the group is absent, never a row that
+    // opens nothing.
+    if (!p.offers.ruleFromSystemTemplate) return items;
     const colId = 'sys-tpl-col';
     // A live query defaults the group open (search-as-typed UX) —
     // the reveal-aware predicate carries that plus the user's
@@ -301,7 +309,7 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
     }
 
     return items;
-  }, [p.isExpandedKey, lowerFilter, p.toggleExpand, p.onCreateRule, t]);
+  }, [p.offers.ruleFromSystemTemplate, p.isExpandedKey, lowerFilter, p.toggleExpand, p.onCreateRule, t]);
 
   const templateNodes = useMemo((): TreeNode[] => {
     const items: TreeNode[] = [];
@@ -314,18 +322,30 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
       const colId = `tpl-col-${collection.uid}`;
       const isExpanded = p.isExpandedKey(colId);
       const isDefault = collection.name === DEFAULT_TEMPLATE_COLLECTION;
-      const onAddFolder = () => {
-        void p.createTemplateFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
-          if (f) {
-            p.setExpandedKeys((prev) => {
-              const next = new Set(prev);
-              next.add(colId);
-              return next;
-            });
-            p.onOpenTemplateFolderOverview?.(f.uid, f.name, true);
-          }
-        });
+      // The default collection is nobody's to rename or delete.
+      const offers = {
+        addFolder: p.offers.collection.addFolder,
+        rename: p.offers.collection.rename && !isDefault,
+        remove: p.offers.collection.remove && !isDefault,
       };
+      const onAddFolder = offers.addFolder
+        ? () => {
+            void p.createTemplateFolder(t('workbench.sidebar.defaults.newFolder'), collection.path).then((f) => {
+              if (f) {
+                p.setExpandedKeys((prev) => {
+                  const next = new Set(prev);
+                  next.add(colId);
+                  return next;
+                });
+                p.onOpenTemplateFolderOverview?.(f.uid, f.name, true);
+              }
+            });
+          }
+        : undefined;
+      const onDelete = () =>
+        p.confirmDelete(collection.name, () => {
+          void p.deleteTemplateCollection(collection.uid);
+        });
 
       items.push({
         id: colId,
@@ -334,8 +354,6 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
         depth: 0,
         expandable: true,
         icon: iconEl(FolderOpenOutlined, 'var(--ant-color-text-tertiary, #999)'),
-        canRename: !isDefault,
-        canDelete: !isDefault,
         canAddChild: true,
         ...(isDefault
           ? {}
@@ -344,27 +362,19 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
           p.toggleExpand(colId);
           p.onOpenTemplateCollectionOverview?.(collection.uid, collection.name);
         },
-        onRename: !isDefault
-          ? async (name) => {
-              void p.renameTemplateCollection(collection.uid, name);
-            }
-          : undefined,
-        onDelete: !isDefault
-          ? () =>
-              p.confirmDelete(collection.name, () => {
-                void p.deleteTemplateCollection(collection.uid);
-              })
-          : undefined,
-        addMenuItems: templateCollectionMenuItems(onAddFolder, t),
+        ...offeredRowWrites(offers, {
+          onRename: async (name: string) => {
+            void p.renameTemplateCollection(collection.uid, name);
+          },
+          onDelete,
+        }),
+        addMenuItems: templateContainerAddMenuItems(onAddFolder, t),
         actionMenuItems: isDefault
           ? undefined
           : containerActionMenuItems(
               {
-                onRename: () => p.setRenamingId(colId),
-                onDelete: () =>
-                  p.confirmDelete(collection.name, () => {
-                    void p.deleteTemplateCollection(collection.uid);
-                  }),
+                ...(offers.rename ? { onRename: () => p.setRenamingId(colId) } : {}),
+                ...(offers.remove ? { onDelete } : {}),
                 kind: 'collection',
                 ...(p.onExportEntity
                   ? {
@@ -406,6 +416,7 @@ export function useTemplateTreeNodes(p: UseTemplateTreeNodesParams): {
 
     return items;
   }, [
+    p.offers,
     p.templateCollectionTrees,
     lowerFilter,
     p.isExpandedKey,

@@ -13,6 +13,7 @@ import { Input, theme, Tooltip } from 'antd';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 import { GIT_CODE_SIZE } from '../git-type-scale';
 
 export interface GitLogTextFieldProps {
@@ -100,14 +101,14 @@ const GitLogTextField: React.FC<GitLogTextFieldProps> = ({
       suffix={
         <span style={{ display: 'inline-flex', gap: 2 }}>
           <FilterToggle
-            glyph=".*"
+            glyph={TEXT_MATCH_GLYPHS.regexMode}
             title={t('workbench.gitLog.filter.regex')}
             active={regex}
             onToggle={onToggleRegex}
             testid="git-tool-filter-regex"
           />
           <FilterToggle
-            glyph="Cc"
+            glyph={TEXT_MATCH_GLYPHS.matchCase}
             title={t('workbench.gitLog.filter.matchCase')}
             active={matchCase}
             onToggle={onToggleMatchCase}

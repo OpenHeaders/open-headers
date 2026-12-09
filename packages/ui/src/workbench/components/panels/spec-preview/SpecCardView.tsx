@@ -1,0 +1,800 @@
+/**
+ * SpecCardView — a spec part's card as the Spec Preview window draws
+ * it: a quiet line saying where the part is, its name with its marks,
+ * the URL a call goes to, the description as markdown, then what the
+ * document says of it under ruled headings — fields, and the parts it
+ * names. What the part itself says is a label and its value, in two
+ * columns; a field a section lists by its name has a column for each
+ * kind of thing it says, so each stands at one place down the list
+ * (`spec-card.css`). A field's own description reads as markdown too, under its
+ * line and in its row's letters. A name that is a part of the same text
+ * is a link: it moves the caret of the spec's tab there.
+ *
+ * It words what the card leaves to the view: a fixed heading takes the
+ * request editor's own word for that part of a request, a group's name
+ * and an operation's direction the sidebar's. A deprecated part reads
+ * struck through, as its row does. Lines of the file, and an example,
+ * are drawn as text and never as markup. A picture a description names
+ * is drawn as a link to it: the card asks no other place for anything.
+ *
+ * The card is read only. A host that changes the text says how a plain
+ * value is drawn (`DrawValue`) — a field's own, and what a field says
+ * beside its type — as a spec's page does for an open row
+ * and for its head, how a list is (`DrawList`) — of names, in place of
+ * the names the card lists, or of plain values, in place of the fact
+ * that reads them — how a description is (`DrawText`), a part's and a
+ * field's own, how
+ * a mark a field has or lacks is (`DrawMark`), and what stands at the
+ * end of a field's line for what the field does not say yet
+ * (`DrawMore`); the window says none,
+ * and a value reads as text, a part's name as the link it is, a list as
+ * its names or its values, a description as its markdown, a mark as its
+ * word on the field that has it, and nothing stands for what a field
+ * lacks.
+ * A section or a field that is a list's place alone is a host's to
+ * draw: the window draws none of it, nor a section that would then
+ * stand with no heading and nothing under it.
+ */
+
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import type { MessageKey } from '@openheaders/i18n';
+import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
+import { demoteImagesToLinks, MarkdownView } from '@openheaders/ui/shared/markdown';
+import { Tag, Typography, theme } from 'antd';
+import type React from 'react';
+import { Fragment } from 'react';
+import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
+import { specOutlineActionMark, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import type {
+  SpecCard,
+  SpecCardField,
+  SpecCardHeading,
+  SpecCardHeadingLabel,
+  SpecCardLink,
+  SpecCardNote,
+  SpecCardSection,
+  SpecCardTypePart,
+} from '../../specs/spec-card';
+import './spec-card.css';
+
+const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
+  authorization: 'workbench.editors.request.tab.authorization',
+  pathParameters: 'workbench.editors.request.params.pathHeading',
+  queryParameters: 'workbench.editors.request.params.queryHeading',
+  headerParameters: 'workbench.editors.request.tab.headers',
+  cookieParameters: 'workbench.editors.spec.preview.heading.cookies',
+  body: 'workbench.editors.request.tab.body',
+  payload: 'workbench.editors.spec.preview.heading.payload',
+  example: 'workbench.editors.spec.preview.heading.example',
+  responses: 'workbench.editors.spec.preview.heading.responses',
+  reply: 'workbench.editors.spec.preview.heading.reply',
+  operations: 'workbench.editors.spec.outline.groups.operations',
+  variables: 'workbench.editors.spec.preview.heading.variables',
+  usedBy: 'workbench.editors.spec.preview.heading.usedBy',
+};
+
+const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
+  everyServer: 'workbench.editors.spec.preview.note.everyServer',
+  everyMessage: 'workbench.editors.spec.preview.note.everyMessage',
+  madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
+};
+
+/**
+ * The words for the document's keywords a part's own facts are written
+ * under. A keyword with no word here — an extension, a binding's own —
+ * reads as the document wrote it.
+ */
+const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  ['termsOfService', 'workbench.editors.spec.preview.fact.termsOfService'],
+  ['contact', 'workbench.editors.spec.preview.fact.contact'],
+  ['license', 'workbench.editors.spec.preview.fact.license'],
+  ['externalDocs', 'workbench.editors.spec.preview.fact.externalDocs'],
+  ['id', 'workbench.editors.spec.preview.fact.id'],
+  ['defaultContentType', 'workbench.editors.spec.preview.fact.defaultContentType'],
+  ['contentType', 'workbench.editors.spec.preview.fact.contentType'],
+  ['tags', 'workbench.editors.spec.preview.fact.tags'],
+  ['title', 'workbench.editors.spec.preview.fact.title'],
+  ['summary', 'workbench.editors.spec.preview.fact.summary'],
+  ['host', 'workbench.editors.spec.preview.fact.host'],
+  ['pathname', 'workbench.editors.spec.preview.fact.pathname'],
+  ['protocol', 'workbench.editors.spec.preview.fact.protocol'],
+  ['protocolVersion', 'workbench.editors.spec.preview.fact.protocolVersion'],
+  ['address', 'workbench.editors.spec.preview.fact.address'],
+  ['action', 'workbench.editors.spec.preview.fact.action'],
+  ['channel', 'workbench.editors.spec.preview.fact.channel'],
+  ['messages', 'workbench.editors.spec.preview.fact.messages'],
+  ['name', 'workbench.editors.spec.preview.fact.name'],
+  ['location', 'workbench.editors.spec.preview.fact.location'],
+  ['type', 'workbench.editors.spec.preview.fact.type'],
+  ['scheme', 'workbench.editors.spec.preview.fact.scheme'],
+  ['bearerFormat', 'workbench.editors.spec.preview.fact.bearerFormat'],
+  ['openIdConnectUrl', 'workbench.editors.spec.preview.fact.openIdConnectUrl'],
+  ['url', 'workbench.editors.spec.preview.fact.url'],
+  ['correlationId', 'workbench.editors.spec.preview.fact.correlationId'],
+  ['scopes', 'workbench.editors.spec.preview.fact.scopes'],
+  ['format', 'workbench.editors.spec.preview.fact.format'],
+  ['const', 'workbench.editors.spec.preview.fact.const'],
+  ['default', 'workbench.editors.spec.preview.fact.default'],
+  ['enum', 'workbench.editors.spec.preview.fact.enum'],
+  ['minimum', 'workbench.editors.spec.preview.fact.minimum'],
+  ['maximum', 'workbench.editors.spec.preview.fact.maximum'],
+  ['minLength', 'workbench.editors.spec.preview.fact.minLength'],
+  ['maxLength', 'workbench.editors.spec.preview.fact.maxLength'],
+  ['pattern', 'workbench.editors.spec.preview.fact.pattern'],
+  ['examples', 'workbench.editors.spec.preview.fact.examples'],
+  ['deprecated', 'workbench.editors.spec.preview.fact.deprecated'],
+  ['items', 'workbench.editors.spec.preview.fact.items'],
+]);
+
+const MONO = "'SF Mono', 'Fira Code', monospace";
+const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
+const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
+
+function headingText(heading: SpecCardHeading, t: Translate): string {
+  if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
+  if (heading.kind === 'group') return specOutlineGroupLabel(heading.outlineKey, t) ?? heading.text;
+  return heading.text;
+}
+
+/** Puts the caret of the spec's tab on the part with this outline key. */
+type Reveal = (outlineKey: string) => void;
+
+/**
+ * How a host draws a plain value the text takes anew: the value by
+ * where it is written, what it says, and — for a value that names a
+ * part the text holds — the name as the link that leads there.
+ */
+export type DrawValue = (at: readonly string[], text: string, lead?: React.ReactNode) => React.ReactNode;
+
+/**
+ * How a host draws a list the text takes an item into and out of — of
+ * names, or of plain values: the list by where it is written. Nothing
+ * where the host draws none there, and what the card reads of it
+ * stands.
+ */
+export type DrawList = (at: readonly string[]) => React.ReactNode;
+
+/**
+ * How a host draws a description the text takes anew — a part's, or a
+ * field's own: the description by where it is written, what it says,
+ * and its markdown as the card draws it.
+ */
+export type DrawText = (at: readonly string[], text: string, drawn: React.ReactNode) => React.ReactNode;
+
+/**
+ * How a host draws a mark a field has or lacks, where the text takes it
+ * anew — a property its schema requires: the list that says the mark by
+ * where it is written, the field's name, whether the field has the
+ * mark, and the mark's word as the card words it.
+ */
+export type DrawMark = (at: readonly string[], name: string, marked: boolean, word: string) => React.ReactNode;
+
+/**
+ * How a host draws what a field can say and does not yet, at the end of
+ * the field's line: the field by where it is written. Nothing where the
+ * field lacks nothing the text takes there.
+ */
+export type DrawMore = (at: readonly string[]) => React.ReactNode;
+
+/**
+ * A name that leads to its part — the app's link, reached by the
+ * keyboard too. `quiet` where it stands as a heading or at a line's
+ * end: the colour of the words around it, a link's under the pointer.
+ */
+export const PartLink: React.FC<{
+  outlineKey: string;
+  onReveal: Reveal;
+  quiet?: boolean;
+  children: React.ReactNode;
+}> = ({ outlineKey, onReveal, quiet = false, children }) => (
+  <Typography.Link
+    role="link"
+    tabIndex={0}
+    className={quiet ? 'oh-spec-card-quiet-link' : undefined}
+    style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+    onClick={() => onReveal(outlineKey)}
+    onKeyDown={(event) => {
+      if (event.key === 'Enter') onReveal(outlineKey);
+    }}
+    data-testid="spec-card-go"
+    data-outline-key={outlineKey}
+  >
+    {children}
+  </Typography.Link>
+);
+
+/** An operation's method in a row of links: the request tree's tint, set from the row's left edge. */
+const MethodMark: React.FC<{ method: string }> = ({ method }) => (
+  <span
+    style={{
+      display: 'inline-block',
+      minWidth: 28,
+      marginInlineEnd: 6,
+      fontFamily: MONO,
+      fontSize: 10,
+      fontWeight: 700,
+      color: METHOD_COLORS[method] ?? 'var(--ant-color-text)',
+    }}
+  >
+    {methodTagText(method)}
+  </span>
+);
+
+/** An operation's direction in a row of links: the sidebar's glyph in the method's column, named by its title. */
+export const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ action }) => {
+  const t = useT();
+  const { glyph, label } = specOutlineActionMark(action, t);
+  return (
+    <span
+      title={label}
+      style={{ display: 'inline-block', minWidth: 14, marginInlineEnd: 6, fontFamily: MONO, fontWeight: 700 }}
+      data-testid="spec-card-link-action"
+    >
+      {glyph}
+    </span>
+  );
+};
+
+const TYPE_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' };
+const PLAIN_STYLE: React.CSSProperties = { overflowWrap: 'anywhere' };
+
+/** A declared type, in the letters of code; `plain` for a value the part says in words, set as the card's text. */
+const TypeText: React.FC<{
+  parts: readonly SpecCardTypePart[];
+  onReveal: Reveal;
+  drawValue?: DrawValue;
+  plain?: boolean;
+  /** Each run is a name of a list, drawn as a mark of its own. */
+  marks?: boolean;
+}> = ({ parts, onReveal, drawValue, plain = false, marks = false }) => (
+  <span style={plain ? PLAIN_STYLE : TYPE_STYLE}>
+    {parts.map((part, index) => {
+      const lead =
+        part.outlineKey !== undefined ? (
+          <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
+            {part.text}
+          </PartLink>
+        ) : part.href !== undefined ? (
+          // The address the document wrote beside the name: it opens apart from the app, as a description's link does.
+          <Typography.Link
+            href={part.href}
+            target="_blank"
+            rel="noreferrer"
+            style={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+            data-testid="spec-card-web"
+          >
+            {part.text}
+          </Typography.Link>
+        ) : undefined;
+      const run =
+        part.at !== undefined && drawValue !== undefined
+          ? drawValue(part.at, part.text, lead)
+          : (lead ?? <span>{part.text}</span>);
+      return (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the runs of one declared type never reorder
+        <Fragment key={index}>
+          {marks ? (
+            <span className="oh-spec-card-mark" title={part.detail} data-testid="spec-card-mark">
+              {run}
+            </span>
+          ) : (
+            run
+          )}
+        </Fragment>
+      );
+    })}
+  </span>
+);
+
+/** The reusable part a card or a section stands for, where the document wrote a reference. */
+export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> = ({ part, onReveal }) => {
+  const { token } = theme.useToken();
+  return (
+    <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-ref">
+      <span style={{ color: token.colorTextTertiary }}>→ </span>
+      <TypeText parts={[part]} onReveal={onReveal} />
+    </span>
+  );
+};
+
+/**
+ * A description as its markdown; a picture it names is a link to it. A
+ * field's is set in the letters of its row.
+ */
+function markdownOf(description: string, ofField = false): React.ReactNode {
+  return (
+    <MarkdownView className={ofField ? 'oh-markdown-inherit' : undefined}>
+      {demoteImagesToLinks(description)}
+    </MarkdownView>
+  );
+}
+
+/** A field as its section draws it: with the host's ticks, where it says a list's place and the host ticks it. */
+interface DrawnField {
+  field: SpecCardField;
+  ticks: React.ReactNode;
+}
+
+/** The fields a section draws: one that is a list's place alone — no name — only where the host ticks it. */
+function drawnFields(section: SpecCardSection, drawList: DrawList | undefined): DrawnField[] {
+  if (section.kind !== 'fields') return [];
+  return section.fields.flatMap((field) => {
+    const ticks = field.listAt !== undefined ? (drawList?.(field.listAt) ?? null) : null;
+    return ticks === null && field.listAt !== undefined && field.type.length === 0 ? [] : [{ field, ticks }];
+  });
+}
+
+interface FieldRowProps {
+  field: SpecCardField;
+  ticks: React.ReactNode;
+  onReveal: Reveal;
+  drawValue?: DrawValue;
+  drawList?: DrawList;
+  drawText?: DrawText;
+  drawMark?: DrawMark;
+  drawMore?: DrawMore;
+}
+
+/** What a field says beside its type, each after its keyword. */
+const FactsRun: React.FC<Pick<FieldRowProps, 'field' | 'drawValue' | 'drawList'>> = ({
+  field,
+  drawValue,
+  drawList,
+}) => (
+  <>
+    {field.facts.map((fact, index) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the facts of one field never reorder
+      <Fragment key={index}>
+        {index > 0 && ' · '}
+        {fact.keyword !== undefined && `${fact.keyword}: `}
+        {fact.at !== undefined && drawValue !== undefined ? (
+          // A press shows a box around it: room for the box beside the words it stands between.
+          <span style={{ marginInline: 3 }}>{drawValue(fact.at, fact.text)}</span>
+        ) : (
+          ((fact.listAt !== undefined ? drawList?.(fact.listAt) : null) ?? fact.text)
+        )}
+      </Fragment>
+    ))}
+  </>
+);
+
+/** The mark of a field its schema requires: the host's where the text takes it anew, the word alone otherwise. */
+function useFieldMark({ field, drawMark }: Pick<FieldRowProps, 'field' | 'drawMark'>): React.ReactNode {
+  const { token } = theme.useToken();
+  const t = useT();
+  const required = t('workbench.editors.spec.preview.required');
+  if (field.requiredAt !== undefined && drawMark !== undefined) {
+    return drawMark(field.requiredAt, field.name, field.required, required);
+  }
+  return field.required ? <span style={{ color: token.colorError, fontSize: 11 }}>{required}</span> : null;
+}
+
+function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'drawText'>): React.ReactNode {
+  const { description, descriptionAt } = field;
+  if (description === undefined) return null;
+  const drawn = markdownOf(description, true);
+  return descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn;
+}
+
+/** A field a section lists by its name: one column a kind of thing it says, down the section's list. */
+const FieldRow: React.FC<FieldRowProps> = ({
+  field,
+  ticks,
+  onReveal,
+  drawValue,
+  drawList,
+  drawText,
+  drawMark,
+  drawMore,
+}) => {
+  const mark = useFieldMark({ field, drawMark });
+  const description = fieldDescription({ field, drawText });
+  return (
+    <div className="oh-spec-card-prop" data-testid="spec-card-field" data-field={field.name}>
+      <b
+        className="oh-spec-card-prop-name"
+        style={field.deprecated ? STRUCK : undefined}
+        data-testid="spec-card-field-name"
+      >
+        {field.name}
+      </b>
+      {(ticks !== null || field.type.length > 0) && (
+        <span className="oh-spec-card-prop-type" data-testid="spec-card-field-type">
+          {ticks ?? <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />}
+        </span>
+      )}
+      {field.facts.length > 0 && (
+        <span className="oh-spec-card-prop-facts">
+          <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
+        </span>
+      )}
+      {mark !== null && <span className="oh-spec-card-prop-mark">{mark}</span>}
+      {field.at !== undefined && drawMore?.(field.at)}
+      {description !== null && (
+        <div className="oh-spec-card-prop-description" data-testid="spec-card-field-description">
+          {description}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/**
+ * What a part itself says under one of the document's keywords: a label,
+ * then its value. The label is the word for the keyword where there is
+ * one, and the keyword as the document wrote it otherwise.
+ */
+const FactRow: React.FC<FieldRowProps> = ({
+  field,
+  ticks,
+  onReveal,
+  drawValue,
+  drawList,
+  drawText,
+  drawMark,
+  drawMore,
+}) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const mark = useFieldMark({ field, drawMark });
+  const description = fieldDescription({ field, drawText });
+  const word = FACT_KEYS.get(field.name);
+  return (
+    <div className="oh-spec-card-fact" data-testid="spec-card-field" data-field={field.name}>
+      <span
+        className={word !== undefined ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
+        style={field.deprecated ? STRUCK : undefined}
+        // A worded label says on hover the keyword the document writes.
+        title={word !== undefined ? field.name : undefined}
+        data-testid="spec-card-fact-label"
+      >
+        {word !== undefined ? t(word) : field.name}
+      </span>
+      <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
+        {ticks ??
+          (field.type.length > 0 && (
+            <TypeText
+              parts={field.type}
+              onReveal={onReveal}
+              drawValue={drawValue}
+              plain
+              marks={field.marks === true}
+            />
+          ))}
+        {field.facts.length > 0 && (
+          <span style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
+            <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
+          </span>
+        )}
+        {mark}
+        {field.at !== undefined && drawMore?.(field.at)}
+      </span>
+      {description !== null && (
+        <div className="oh-spec-card-fact-description" data-testid="spec-card-field-description">
+          {description}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onReveal }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const label = link.group !== undefined ? (specOutlineGroupLabel(link.group, t) ?? link.label) : link.label;
+  const name = (
+    <>
+      {link.method !== undefined && <MethodMark method={link.method} />}
+      {link.action !== undefined && <ActionMark action={link.action} />}
+      {label}
+    </>
+  );
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '3px 0' }} data-testid="spec-card-link">
+      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        {link.outlineKey !== undefined ? (
+          <PartLink outlineKey={link.outlineKey} onReveal={onReveal}>
+            {name}
+          </PartLink>
+        ) : (
+          name
+        )}
+      </span>
+      {link.detail !== undefined && (
+        <span style={{ color: token.colorTextTertiary, fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
+          {link.detail}
+        </span>
+      )}
+    </div>
+  );
+};
+
+const Section: React.FC<{
+  section: SpecCardSection;
+  onReveal: Reveal;
+  /** The section starts at the top of what holds it. */
+  flush?: boolean;
+  drawValue?: DrawValue;
+  drawList?: DrawList;
+  drawText?: DrawText;
+  drawMark?: DrawMark;
+  drawMore?: DrawMore;
+}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const { heading } = section;
+  const nothingRefers =
+    section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
+  const listAt = section.kind === 'links' ? section.listAt : undefined;
+  const ticks = listAt !== undefined ? (drawList?.(listAt) ?? null) : null;
+  const fields = drawnFields(section, drawList);
+  // What the part itself says is a label and its value; a field listed by its name has a column a thing it says.
+  const says = section.kind === 'fields' && section.keywords === true;
+  const Row = says ? FactRow : FieldRow;
+  // A list's place alone — no name, no note — is drawn by the host that ticks it, or not at all.
+  const placeAlone =
+    section.kind === 'links' && listAt !== undefined && section.links.length === 0 && section.note === undefined;
+  if (placeAlone && ticks === null) return null;
+  // So is a section with no heading whose every field was one.
+  if (section.kind === 'fields' && heading === null && section.of.length === 0 && fields.length === 0) return null;
+  return (
+    <section style={{ marginTop: flush ? 0 : heading === null ? 10 : 14 }}>
+      {heading !== null && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'baseline',
+            gap: 6,
+            fontWeight: 600,
+            paddingBottom: 4,
+            marginBottom: 2,
+            borderBottom: `1px solid ${token.colorSplit}`,
+          }}
+          data-testid="spec-card-heading"
+        >
+          <span style={{ overflowWrap: 'anywhere' }}>
+            {section.headingKey !== undefined ? (
+              <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
+                {headingText(heading, t)}
+              </PartLink>
+            ) : (
+              headingText(heading, t)
+            )}
+          </span>
+          {section.chips.map((chip) => (
+            <Tag key={chip} style={MARK_STYLE}>
+              {chip}
+            </Tag>
+          ))}
+          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} />}
+          {section.kind === 'fields' && section.of.length > 0 && (
+            <span style={{ color: token.colorTextSecondary, fontWeight: 400 }}>
+              <TypeText parts={section.of} onReveal={onReveal} />
+            </span>
+          )}
+        </div>
+      )}
+      {heading === null && section.kind === 'fields' && section.of.length > 0 && (
+        <div style={{ color: token.colorTextSecondary, padding: '3px 0' }}>
+          <TypeText parts={section.of} onReveal={onReveal} />
+        </div>
+      )}
+      {section.summary !== undefined && (
+        <div style={{ color: token.colorTextSecondary, padding: '3px 0', overflowWrap: 'anywhere' }}>
+          {section.summary}
+        </div>
+      )}
+      {section.note !== undefined && (
+        <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-note">
+          {t(NOTE_KEYS[section.note])}
+        </div>
+      )}
+      {fields.length > 0 && (
+        <div className={says ? 'oh-spec-card-facts' : 'oh-spec-card-props'}>
+          {fields.map((drawn) => (
+            <Row
+              key={drawn.field.name}
+              field={drawn.field}
+              ticks={drawn.ticks}
+              onReveal={onReveal}
+              drawValue={drawValue}
+              drawList={drawList}
+              drawText={drawText}
+              drawMark={drawMark}
+              drawMore={drawMore}
+            />
+          ))}
+        </div>
+      )}
+      {section.kind === 'links' &&
+        (ticks ??
+          section.links.map((link) => (
+            <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
+          )))}
+      {section.kind === 'lines' && (
+        <pre
+          style={{
+            margin: '4px 0 0',
+            padding: '7px 10px',
+            fontFamily: MONO,
+            fontSize: 11,
+            lineHeight: '17px',
+            background: token.colorFillQuaternary,
+            border: `1px solid ${token.colorSplit}`,
+            borderRadius: 6,
+            overflowX: 'auto',
+            whiteSpace: 'pre',
+          }}
+          data-testid="spec-card-lines"
+        >
+          {section.text}
+        </pre>
+      )}
+      {nothingRefers && (
+        <div style={{ color: token.colorTextTertiary, padding: '3px 0' }}>
+          {t('workbench.editors.spec.preview.usedByNone')}
+        </div>
+      )}
+    </section>
+  );
+};
+
+interface SpecCardDraws {
+  drawValue?: DrawValue;
+  drawList?: DrawList;
+  drawText?: DrawText;
+  drawMark?: DrawMark;
+  drawMore?: DrawMore;
+}
+
+/** A card's description as markdown, as the host draws one the text takes anew. */
+export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText }> = ({ card, drawText }) => {
+  const { description, descriptionAt } = card;
+  if (description === undefined) return null;
+  const drawn = markdownOf(description);
+  return (
+    <div style={{ marginTop: 6 }} data-testid="spec-card-description">
+      {descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn}
+    </div>
+  );
+};
+
+/**
+ * A card's sections, and the line for a reference to another file.
+ * `flush` where they stand in a box of their own: the first starts at
+ * the box's top.
+ */
+export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?: boolean } & SpecCardDraws> = ({
+  card,
+  onReveal,
+  flush = false,
+  ...draws
+}) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  return (
+    <>
+      {card.sections.map((section, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
+        <Section key={index} section={section} onReveal={onReveal} flush={flush && index === 0} {...draws} />
+      ))}
+      {card.external && (
+        <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">
+          {t('workbench.editors.spec.preview.external')}
+        </div>
+      )}
+    </>
+  );
+};
+
+/**
+ * What a card says under its name: the description as markdown, its
+ * sections, and the line for a reference to another file. A spec's page
+ * draws an open row's body with it, and says there how a plain value, a
+ * list of names, a description — the part's, a field's — a field's
+ * mark and what a field does not say yet are drawn.
+ */
+export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal } & SpecCardDraws> = ({
+  card,
+  onReveal,
+  ...draws
+}) => (
+  <>
+    <SpecCardText card={card} drawText={draws.drawText} />
+    <SpecCardParts card={card} onReveal={onReveal} {...draws} />
+  </>
+);
+
+interface SpecCardViewProps {
+  card: SpecCard;
+  /** The name a card with none of its own goes by: the spec's. */
+  fallbackTitle: string;
+  /** A name in the card that is a part of the same text moves the caret there. */
+  onReveal: (outlineKey: string) => void;
+}
+
+const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReveal }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const crumb = (text: string, group: string | undefined) =>
+    group !== undefined ? (specOutlineGroupLabel(group, t) ?? text) : text;
+  const title = card.titleGroup !== undefined ? (specOutlineGroupLabel(card.titleGroup, t) ?? card.title) : card.title;
+  const action = card.action !== undefined ? specOutlineActionMark(card.action, t) : null;
+  return (
+    <div style={{ fontSize: 12 }} data-testid="spec-card">
+      {card.where.length > 0 && (
+        <div
+          style={{ color: token.colorTextTertiary, fontSize: 11, marginBottom: 4, overflowWrap: 'anywhere' }}
+          data-testid="spec-card-where"
+        >
+          {card.where.map(({ text, group }) => crumb(text, group)).join(' › ')}
+        </div>
+      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
+        {card.method !== undefined && (
+          <span
+            style={{
+              fontFamily: MONO,
+              fontSize: 12,
+              fontWeight: 700,
+              color: METHOD_COLORS[card.method] ?? token.colorText,
+            }}
+            data-testid="spec-card-method"
+          >
+            {methodTagText(card.method)}
+          </span>
+        )}
+        {action !== null && (
+          <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700 }} data-testid="spec-card-action">
+            {`${action.glyph} ${action.label}`}
+          </span>
+        )}
+        <span
+          style={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere', ...(card.deprecated ? STRUCK : {}) }}
+          data-testid="spec-card-title"
+        >
+          {title === '' ? fallbackTitle : title}
+        </span>
+        {card.chip !== undefined && (
+          <Tag style={MARK_STYLE} data-testid="spec-card-chip">
+            {card.chip}
+          </Tag>
+        )}
+        {card.ref !== undefined && <StandsFor part={card.ref} onReveal={onReveal} />}
+      </div>
+      {card.subtitle !== undefined && (
+        <div
+          style={{
+            color: token.colorTextSecondary,
+            fontFamily: MONO,
+            fontSize: 11,
+            marginTop: 2,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {card.subtitle}
+        </div>
+      )}
+      {card.url !== undefined && (
+        <div
+          style={{
+            fontFamily: MONO,
+            fontSize: 11,
+            background: token.colorFillTertiary,
+            borderRadius: 4,
+            padding: '5px 8px',
+            margin: '6px 0',
+            overflowWrap: 'anywhere',
+          }}
+          data-testid="spec-card-url"
+        >
+          {card.url}
+        </div>
+      )}
+      <SpecCardSections card={card} onReveal={onReveal} />
+    </div>
+  );
+};
+
+export default SpecCardView;

@@ -9,6 +9,11 @@
  * fields the four supported MV3 cookie APIs report. Mirrors the panel's
  * `JarCookie` so non-Chromium hosts can implement the same contract
  * without a type-only dependency on the chrome namespace.
+ *
+ * A partitioned cookie's key is two facts: the site it is kept under
+ * (`partitionKey`) and whether it is kept for a frame under another site
+ * (`partitionCrossSite`). The second is absent where the browser — or a
+ * peer of an earlier version — says the site alone.
  */
 export interface JarCookieWire {
   name: string;
@@ -22,6 +27,7 @@ export interface JarCookieWire {
   sameSite?: string;
   session: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -42,16 +48,20 @@ export interface JarCookieEditWire {
   secure: boolean;
   sameSite?: string;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
-/** Identity fields the writer needs to delete a single jar cookie. */
+/** Identity fields the writer needs to delete a single jar cookie. With
+ *  both partition facts the delete removes exactly that cookie; with the
+ *  site alone the browser picks which. */
 export interface JarCookieKeyWire {
   name: string;
   domain: string;
   path: string;
   secure: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -71,20 +81,36 @@ export interface SiteJarCookieWire extends JarCookieWire {
 export type DomStorageAreaWire = 'local' | 'session';
 
 /**
- * One inspectable storage scope of the inspected tab — a frame whose
- * http(s) origin owns DOM storage. Same-origin frames collapse to one
- * scope (they share both storage areas within a tab); `frameId` is the
- * topmost frame carrying that origin, used as the injection target.
+ * Where the browser puts a frame's stores (`cookies.getPartitionKey`):
+ * the page's site, and whether the frame — or a frame above it — is of
+ * another site. A cross-site frame's stores are apart from the ones its
+ * origin holds anywhere else.
+ */
+export interface StoragePartitionWire {
+  topLevelSite: string;
+  crossSite: boolean;
+}
+
+/**
+ * One inspectable storage scope of the inspected tab — one store: an
+ * http(s) origin, and whether its frame is embedded by another site.
+ * Frames that share a store collapse to one scope; `frameId` is the
+ * frame it is read through (the main frame when it holds the store,
+ * else the lowest frame id).
  */
 export interface StorageScopeWire {
   frameId: number;
   origin: string;
   url: string;
   isMainFrame: boolean;
+  /** Absent on a browser that does not say where a frame's stores are —
+   *  frames of one origin then count as one store. */
+  partition?: StoragePartitionWire;
   /**
    * The scope's serialized storage key (`Storage.getStorageKey`), stamped
-   * only while the tab is CDP-attached — the standard plane can't observe
-   * partitioning. Display-only: reads and writes stay keyed by frame.
+   * only while the tab is CDP-attached and the frame is one the root
+   * session sees — a frame embedded by another site is not. Display-only:
+   * reads and writes stay keyed by frame.
    */
   storageKey?: string;
 }
@@ -268,10 +294,11 @@ export interface StorageQuotaWire {
   overrideActive?: boolean;
 }
 
-/** The site-data types `clearSiteData` can remove. All but one are
- *  origin-scoped through the browser's site-data clear; `sessionStorage`
- *  is per-tab by nature, so its leg clears the INSPECTED tab's frame
- *  through the DOM-storage plane instead. */
+/** The site-data types `clearSiteData` can remove. All but `cookies`
+ *  live in a store and are cleared in the store's own frame;
+ *  `sessionStorage` is per-tab by nature, so its leg reaches the
+ *  INSPECTED tab alone. Cookies live with hosts: their leg clears the
+ *  frame's host. */
 export type SiteDataTypeWire =
   | 'cacheStorage'
   | 'cookies'
@@ -361,9 +388,14 @@ export interface DevToolsRpc {
    * `cookies` is `null` when the lookup fails (permission denied,
    * extension context torn down) so the renderer can fall back to
    * the HAR-only view silently.
+   *
+   * `tabId` names the inspected tab: the partitioned cookies kept under
+   * its page's site are answered too, where the browser says what that
+   * site is. A call that names no tab answers the unpartitioned cookies
+   * alone. The same holds for the site lookup and the clear below.
    */
   fetchCookieJarForUrl: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { cookies: ReadonlyArray<JarCookieWire> | null };
   };
 
@@ -390,7 +422,9 @@ export interface DevToolsRpc {
   /**
    * Delete a cookie from the browser jar by identity. The SW
    * reconstructs the URL the same way and calls `chrome.cookies.remove`;
-   * `ok` is `false` when no matching cookie was removed.
+   * `ok` is `false` when no matching cookie was removed. A partitioned
+   * cookie named by its whole key is removed alone, and `ok` is what the
+   * jar holds afterwards.
    */
   removeCookieForUrl: {
     req: JarCookieKeyWire;
@@ -407,7 +441,7 @@ export interface DevToolsRpc {
    * and badge them. `cookies` is `null` on lookup failure.
    */
   fetchCookieJarForSite: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { cookies: ReadonlyArray<SiteJarCookieWire> | null };
   };
 
@@ -418,7 +452,7 @@ export interface DevToolsRpc {
    * panel can surface a partial clear.
    */
   clearCookiesForSite: {
-    req: { url: string };
+    req: { url: string; tabId?: number };
     res: { ok: boolean };
   };
 
@@ -638,12 +672,13 @@ export interface DevToolsRpc {
   };
 
   /**
-   * Clear the scope's site data — cookies, DOM storage, IndexedDB,
-   * Cache Storage and service worker registrations for its origin. Rides
-   * the browser's own origin-scoped clearing API (a background-only
-   * surface), so it works in both inspection modes; `ok` is `false` when
-   * the origin can't be derived or the API is unavailable/denied.
-   * `types` narrows the clear to a subset; absent means all five.
+   * Clear one store's site data — DOM storage, IndexedDB, Cache Storage
+   * and service worker registrations, in the store's own frame, so no
+   * other store of the page is touched — and the cookies of the frame's
+   * host. Works in both inspection modes; `ok` is `false` when the frame
+   * can't be reached or a leg failed. A database the page holds open is
+   * emptied and goes once the page lets go. `types` narrows the clear
+   * to a subset; absent means all six.
    */
   clearSiteData: {
     req: { tabId: number; frameId: number; types?: ReadonlyArray<SiteDataTypeWire> };
@@ -654,8 +689,9 @@ export interface DevToolsRpc {
    * Simulate a custom storage quota for the scope's origin (CDP tier
    * only — the standard plane has no such control). `quotaBytes` sets
    * the override; omitting it clears the simulation. `ok` is `false`
-   * when the tab isn't attached, the origin can't be derived, or the
-   * value is malformed.
+   * when the tab isn't attached, the origin can't be derived, the store
+   * is embedded by another site (a simulation binds an origin's own
+   * store alone), or the value is malformed.
    */
   setStorageQuotaOverride: {
     req: { tabId: number; frameId: number; quotaBytes?: number };

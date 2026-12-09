@@ -2,26 +2,29 @@
  * useExecutionPlace — the live wrapper over {@link resolveExecutionPlace}:
  * `useExecutionPlaceFacts` reads the capability markers once per render,
  * the desktop app's companion state through the ONE shared derivation
- * (`useDesktopCompanion` — the status row's) and the workspace's server
- * through `useWorkspaceServer`; the pure reader over those facts
- * (`execution-place-facts.ts`) takes the per-editor transport facts and
+ * (`useDesktopCompanion` — the status row's), the workspace's server
+ * through `useWorkspaceServer` and what the person is offered there
+ * through `usePlaceOffers`; the pure reader over those facts
+ * (core's `execution-place`) takes the per-editor transport facts and
  * the resolved preference (the per-send pick today; the settings layers
  * fold in beneath it) and names the send's TARGET beside the resolution.
  */
 
 import { getCapability } from '@openheaders/core/capabilities';
+import {
+  type ExecutionPlaceFacts,
+  type ExecutionPlaceMarkers,
+  type ExecutionPlaceRequest,
+  type ResolvedExecutionPlace,
+  resolveExecutionPlaceFromFacts,
+} from '@openheaders/core/execution-place';
 import { desktopAppRecord, useBackends } from '@openheaders/ui/shared/backend';
+import { useBackendMockPlaces } from '@openheaders/ui/shared/hooks/useBackendMockPlaces';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { useDesktopCompanion } from '@openheaders/ui/shared/status';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { useMemo } from 'react';
-import {
-  type ExecutionPlaceFacts,
-  type ExecutionPlaceRequest,
-  type ResolvedExecutionPlace,
-  resolveExecutionPlaceFromFacts,
-} from './execution-place-facts';
-import type { ExecutionPlaceMarkers } from './resolve-execution-place';
+import { usePlaceOffers } from '../offers/usePlaceOffers';
 import { useWorkspaceServer } from './useWorkspaceServer';
 
 export type UseExecutionPlaceInput = ExecutionPlaceRequest;
@@ -36,6 +39,8 @@ function readMarkers(): ExecutionPlaceMarkers {
     delegatedRequestDispatch: getCapability('delegatedRequestDispatch')?.() ?? false,
     delegatedSessionDispatch: getCapability('delegatedSessionDispatch')?.() ?? false,
     delegatedGrpcDispatch: getCapability('delegatedGrpcDispatch')?.() ?? false,
+    mockRunner: getCapability('mockRunner')?.() ?? false,
+    delegatedMockDispatch: getCapability('delegatedMockDispatch')?.() ?? false,
   };
 }
 
@@ -49,6 +54,7 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
   // under Settings › API Requests; false withholds the server leg
   // from every send on this device.
   const serverAllowed = useSettingValue('requests.allowServerExecution');
+  const { serverSend: serverSendOffered } = usePlaceOffers();
   const {
     requestRuntime,
     remoteRequestDispatch,
@@ -57,7 +63,12 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
     delegatedRequestDispatch,
     delegatedSessionDispatch,
     delegatedGrpcDispatch,
+    mockRunner,
+    delegatedMockDispatch,
   } = readMarkers();
+  // The places' own word that they run mocks — read only where this
+  // surface's Start could hand one a mock.
+  const mockPlaces = useBackendMockPlaces(delegatedMockDispatch === true);
   return useMemo(
     () => ({
       markers: {
@@ -68,12 +79,16 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
         delegatedRequestDispatch,
         delegatedSessionDispatch,
         delegatedGrpcDispatch,
+        mockRunner,
+        delegatedMockDispatch,
       },
       desktopApp,
       desktopAppLaunchable: launchable,
       desktopAppBackendId,
       server,
       serverAllowed,
+      serverSendOffered,
+      mockPlaces,
     }),
     [
       requestRuntime,
@@ -83,11 +98,15 @@ export function useExecutionPlaceFacts(): ExecutionPlaceFacts {
       delegatedRequestDispatch,
       delegatedSessionDispatch,
       delegatedGrpcDispatch,
+      mockRunner,
+      delegatedMockDispatch,
       desktopApp,
       launchable,
       desktopAppBackendId,
       server,
       serverAllowed,
+      serverSendOffered,
+      mockPlaces,
     ],
   );
 }

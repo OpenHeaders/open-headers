@@ -4,15 +4,19 @@
  * Counterpart of `use-quick-create-save.ts` for existing rules — the
  * per-type payload builders (`*-rule-edit.ts` / `quick-rule-edit.ts`)
  * carry the publication gate so an atomic quick-edit keeps a published
- * rule live.
+ * rule live. Where the person may not save the rule nothing is savable,
+ * so the key writes nothing. The rule's writer is made here: a body hands
+ * in what to write and never holds the writer.
  */
 
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcut';
-import type { RuleMutationResult, UseRuleMutatorApi } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { type RuleMutationResult, useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import type { RuleUpdates } from '@openheaders/ui/shared/sync/rule-write-client';
 import type { App } from 'antd';
 import { useState } from 'react';
+import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 
 type MessageApi = ReturnType<typeof App.useApp>['message'];
 
@@ -26,7 +30,6 @@ interface UseQuickEditSaveArgs {
   editable: boolean;
   /** Extra validity gate (e.g. redirect target resolves, delay ≥ 1). */
   valid?: boolean;
-  mutator: UseRuleMutatorApi;
   message: MessageApi;
   onClose: () => void;
 }
@@ -44,11 +47,13 @@ export function useQuickEditSave({
   isDirty,
   editable,
   valid = true,
-  mutator,
   message,
   onClose,
 }: UseQuickEditSaveArgs): QuickEditSaveApi {
   const t = useT();
+  const workspaceId = useActiveWorkspaceId();
+  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
+  const saveOffered = useRuleSaveOffered();
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -64,7 +69,7 @@ export function useQuickEditSave({
 
   const { saveLabel, handleSaveRef } = useSaveShortcut();
 
-  const canSave = editable && isDirty && valid && !saving;
+  const canSave = saveOffered && editable && isDirty && valid && !saving;
   handleSaveRef.current = canSave ? () => void handleSave() : null;
 
   return { saving, canSave, handleSave, saveLabel };

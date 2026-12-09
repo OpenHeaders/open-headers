@@ -8,15 +8,15 @@
  * log, S39 and S42).
  *
  * A saved workflow where it runs has a second page, History, the runs
- * this page saw: the panel's head is then its row of two tabs, and a
- * run pressed in History is the one the whole view draws. A workflow
- * with one page has no head.
+ * this page saw: the panel's head is then its row of two tabs, a run
+ * pressed in History is the one the whole view draws, and History's
+ * Clear view has it draw none. A workflow with one page has no head.
  *
  * Drawn at the step panel's sizes, as the whole workflow view is.
  */
 
 import type { LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
-import { type DraftWorkflow, isKnownStep, runVerdict } from '@openheaders/core/live';
+import { type DraftWorkflow, isKnownStep, isWorkflowSchedulePaused, runVerdict } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
@@ -37,10 +37,12 @@ import {
   type StepMarkSources,
 } from './step-facts';
 import { usePanelSizes } from './use-panel-sizes';
+import { useSchedulePausedBy } from './use-schedule-paused-by';
 import { useStepRequests } from './use-step-requests';
 import { useWaitClock } from './use-wait-clock';
 import type { WorkflowFormModel } from './use-workflow-form-model';
 import type { KeptWorkflowRun } from '../../data/workflow-run-store';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import type { ShownWorkflowRun } from './use-workflow-run';
 import WorkflowAttentionCard, { type AttentionPhase, needsAttention } from './WorkflowAttentionCard';
 import WorkflowCapturesCard, { type OverviewCapture } from './WorkflowCapturesCard';
@@ -75,6 +77,8 @@ interface Props {
   keptRuns: readonly KeptWorkflowRun[];
   /** A run of the History was pressed: the view draws it. */
   onPickRun: (runId: string) => void;
+  /** Clear view was pressed: the view draws no run — `null` while it draws none that has ended. */
+  onClearRun: (() => void) | null;
   /** The active environment's cache row: how the last run left each step while no run is kept. */
   cacheRun?: LiveWorkflowRunSnapshot | null;
   /** Every environment's cache row of the workflow — absent for a draft never saved, which has run nowhere. */
@@ -97,6 +101,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   run,
   keptRuns,
   onPickRun,
+  onClearRun,
   cacheRun,
   runs,
   boundCount = 0,
@@ -105,6 +110,8 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
   const { fontSize, theme: sizes } = usePanelSizes();
   const stepRequests = useStepRequests();
   const now = useWaitClock(run?.record ?? null);
+  const editingWorkspaceId = useWorkbenchEditingScopeWorkspaceId();
+  const schedulePausedBy = useSchedulePausedBy(editingWorkspaceId, workflow?.uid);
 
   const hasHistory = workflow !== undefined;
   const page: WorkflowPanelTab = hasHistory ? tab : 'overview';
@@ -211,6 +218,7 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                   runs={keptRuns}
                   shownRunId={run != null && !run.refused ? run.record.runId : null}
                   onPick={onPickRun}
+                  onClear={onClearRun}
                 />
               </div>
             ) : (
@@ -238,7 +246,9 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                     runs={runs}
                     refresh={draft.refresh}
                     boundCount={boundCount}
-                    verdictOnly={model.holdsSession}
+                    schedulePaused={workflow !== undefined && isWorkflowSchedulePaused(workflow)}
+                    schedulePausedAt={workflow?.schedulePausedAt}
+                    schedulePausedBy={schedulePausedBy}
                   />
                 )}
                 <WorkflowSettingsCard
@@ -246,7 +256,6 @@ const WorkflowOverviewPanel: React.FC<Props> = ({
                   onEnabledChange={(enabled) => setDraft({ ...draft, enabled })}
                   waitBetweenCallsMs={draft.waitBetweenCallsMs}
                   onWaitBetweenCallsChange={(waitBetweenCallsMs) => setDraft({ ...draft, waitBetweenCallsMs })}
-                  holdsSession={model.holdsSession}
                 />
                 <DescriptionCard
                   testId="wf-description"

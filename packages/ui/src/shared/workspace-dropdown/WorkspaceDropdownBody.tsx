@@ -74,7 +74,8 @@ export interface WorkspaceDropdownBodyProps {
   /** Promote the given workspace to ACTIVE. */
   onPromoteActive: (id: string) => void;
   onExport: () => void;
-  onImport: () => void;
+  /** Opens the import hub. Absent where an import may not land in the shown workspace: no entry is drawn. */
+  onImport?: () => void;
   onOpenManager: () => void;
   onClose: () => void;
   /**
@@ -566,7 +567,11 @@ export const WorkspaceDropdownBody: React.FC<WorkspaceDropdownBodyProps> = ({
         </div>
       )}
 
-      <div style={{ maxHeight: groups ? 220 : 108, overflowY: 'auto' }}>
+      {/* A host with a short window says how much room the rows have (`--oh-workspace-list-room`). */}
+      <div
+        data-testid="workspace-dropdown-rows"
+        style={{ maxHeight: groups ? 'min(220px, var(--oh-workspace-list-room, 220px))' : 108, overflowY: 'auto' }}
+      >
         {groups
           ? groups.map((group) => (
               <div key={group.orgId}>
@@ -629,8 +634,12 @@ export const WorkspaceDropdownBody: React.FC<WorkspaceDropdownBodyProps> = ({
           t('shared.workspaceDropdown.manage'),
           onOpenManager,
         )}
-        <Divider orientation="vertical" style={{ height: 'auto', margin: '4px 0', alignSelf: 'stretch' }} />
-        {footerSegment(<ImportOutlined style={{ fontSize: 12 }} />, t('shared.workspaceDropdown.import'), onImport)}
+        {onImport && (
+          <>
+            <Divider orientation="vertical" style={{ height: 'auto', margin: '4px 0', alignSelf: 'stretch' }} />
+            {footerSegment(<ImportOutlined style={{ fontSize: 12 }} />, t('shared.workspaceDropdown.import'), onImport)}
+          </>
+        )}
       </div>
     </div>
   );

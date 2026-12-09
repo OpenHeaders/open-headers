@@ -21,11 +21,11 @@
 
 import { hostLogger as logger } from '@openheaders/core/logger';
 import {
-  createWorkspace,
   DEFAULT_WORKSPACE_COLOR,
   DEFAULT_WORKSPACE_NAME,
   listWorkspaces,
   peekActiveWorkspaceId,
+  seedWorkspace,
   setActiveWorkspaceById,
 } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { hasDaemonToken } from './daemon-token';
@@ -90,7 +90,7 @@ export function resolveMountSurface(input: MountSurfaceInput): MountSurface {
  */
 export async function seedLocalWorkspaceIfNeverJoined(): Promise<void> {
   if (hasDaemonToken() || listWorkspaces().length > 0) return;
-  const created = await createWorkspace({ name: DEFAULT_WORKSPACE_NAME, color: DEFAULT_WORKSPACE_COLOR });
+  const created = await seedWorkspace({ name: DEFAULT_WORKSPACE_NAME, color: DEFAULT_WORKSPACE_COLOR });
   await setActiveWorkspaceById(created.id);
   logger.info(SCOPE, `seeded local workspace ${created.id} at the offline-first mount`);
 }

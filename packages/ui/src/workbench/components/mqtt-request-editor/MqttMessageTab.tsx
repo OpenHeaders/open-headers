@@ -25,7 +25,9 @@ import EditorViewMenu from '../shared/EditorViewMenu';
 import { composePublishWire, PAYLOAD_FORMAT_LANGUAGE, payloadFormatForLanguage } from './compose';
 import {
   CompactQosSelect,
+  ComposeBar,
   ComposeLabel,
+  ComposeUnit,
   EncodingErrorLine,
   EncodingSelect,
   payloadPlaceholder,
@@ -178,13 +180,15 @@ const MqttMessageTab: React.FC<MqttMessageTabProps> = ({
         (integer; the menu explains the levels only when opened), the
         narrow topic input, Send (disabled scaffold — enables with the
         session plane; invalid base64/hex is the other honest gate). */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <EncodingSelect
-          value={draft.payloadFormat}
-          onChange={(payloadFormat) => setDraft((d) => ({ ...d, payloadFormat }))}
-          testId="mqtt-payload-format"
-        />
-        <span style={{ flex: 1 }} />
+      <ComposeBar
+        encoding={
+          <EncodingSelect
+            value={draft.payloadFormat}
+            onChange={(payloadFormat) => setDraft((d) => ({ ...d, payloadFormat }))}
+            testId="mqtt-payload-format"
+          />
+        }
+      >
         <MessagePropertiesPopover
           value={draft.publishProperties}
           onChange={(publishProperties) => setDraft((d) => ({ ...d, publishProperties }))}
@@ -207,41 +211,43 @@ const MqttMessageTab: React.FC<MqttMessageTabProps> = ({
           info={mqttSettingsRowInfo(t, 'publishQos')}
           testId="mqtt-qos-select"
         />
-        <TopicField
-          value={draft.topic}
-          onChange={(topic) => setDraft((d) => ({ ...d, topic }))}
-          placeholder={t('workbench.editors.mqtt.topicPlaceholder')}
-          example={t('workbench.editors.mqtt.topicExample')}
-          info={mqttSettingsRowInfo(t, 'publishTopic')}
-          testId="mqtt-topic-input"
-        />
-        <Tooltip
-          title={
-            encodingError !== null
-              ? t('workbench.editors.mqtt.payload.invalidGate')
-              : sessionOpen ? (
-                  <ShortcutHintTitle label={SEND_MESSAGE_SHORTCUT}>
-                    {t('workbench.editors.mqtt.sendLabel')}
-                  </ShortcutHintTitle>
-                ) : (
-                  t('workbench.editors.mqtt.session.sendIdle')
-                )
-          }
-        >
-          <span style={{ display: 'inline-flex' }}>
-            <Button
-              size="small"
-              type="primary"
-              icon={<SendOutlined />}
-              disabled={!sessionOpen || encodingError !== null}
-              onClick={() => onPublish(composePublishWire(draft))}
-              data-testid="mqtt-send-message"
-            >
-              {t('workbench.editors.mqtt.sendLabel')}
-            </Button>
-          </span>
-        </Tooltip>
-      </div>
+        <ComposeUnit>
+          <TopicField
+            value={draft.topic}
+            onChange={(topic) => setDraft((d) => ({ ...d, topic }))}
+            placeholder={t('workbench.editors.mqtt.topicPlaceholder')}
+            example={t('workbench.editors.mqtt.topicExample')}
+            info={mqttSettingsRowInfo(t, 'publishTopic')}
+            testId="mqtt-topic-input"
+          />
+          <Tooltip
+            title={
+              encodingError !== null
+                ? t('workbench.editors.mqtt.payload.invalidGate')
+                : sessionOpen ? (
+                    <ShortcutHintTitle label={SEND_MESSAGE_SHORTCUT}>
+                      {t('workbench.editors.mqtt.sendLabel')}
+                    </ShortcutHintTitle>
+                  ) : (
+                    t('workbench.editors.mqtt.session.sendIdle')
+                  )
+            }
+          >
+            <span style={{ display: 'inline-flex' }}>
+              <Button
+                size="small"
+                type="primary"
+                icon={<SendOutlined />}
+                disabled={!sessionOpen || encodingError !== null}
+                onClick={() => onPublish(composePublishWire(draft))}
+                data-testid="mqtt-send-message"
+              >
+                {t('workbench.editors.mqtt.sendLabel')}
+              </Button>
+            </span>
+          </Tooltip>
+        </ComposeUnit>
+      </ComposeBar>
       <EncodingErrorLine error={encodingError} testId="mqtt-encoding-error" />
     </div>
   );

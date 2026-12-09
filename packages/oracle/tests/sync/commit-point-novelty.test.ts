@@ -79,11 +79,11 @@ const enabledOf = (h: Harness, uid: string): boolean | undefined =>
 describe('EntityOracle commit-point novelty', () => {
   it('a replayed batch commits nothing: store, log, intents, broadcast and revision stay put; the HLC is observed', async () => {
     const h = makeHarness();
-    await h.oracle.apply(createRule(500, 'r1'));
+    await h.oracle.apply(createRule(500, 'r1'), 'person');
     const first = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
-    await h.oracle.apply(first.batch);
+    await h.oracle.apply(first.batch, 'person');
     const later = toggleEnabled(ctx(2_000), { ruleUid: 'r1', enabled: false });
-    await h.oracle.apply(later.batch);
+    await h.oracle.apply(later.batch, 'person');
     expect(enabledOf(h, 'r1')).toBe(false);
     const revision = h.oracle.revision;
     const rows = await logRows(h.log);
@@ -97,7 +97,7 @@ describe('EntityOracle commit-point novelty', () => {
       batchId: newBatchId(),
       mutations: first.batch.mutations.map((env) => ({ ...env, hlc: { ...env.hlc, physicalMs: 3_000 } })),
     };
-    const result = await h.oracle.apply(replay);
+    const result = await h.oracle.apply(replay, 'person');
 
     expect(result.ok).toBe(true);
     expect(result.outcomes.map((o) => o.outcome.status)).toEqual(['duplicate']);
@@ -111,10 +111,10 @@ describe('EntityOracle commit-point novelty', () => {
 
   it('a mixed batch commits only its novel envelopes and derives intents from those alone', async () => {
     const h = makeHarness();
-    await h.oracle.apply(createRule(500, 'r1'));
-    await h.oracle.apply(createRule(600, 'r2'));
+    await h.oracle.apply(createRule(500, 'r1'), 'person');
+    await h.oracle.apply(createRule(600, 'r2'), 'person');
     const known = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
-    await h.oracle.apply(known.batch);
+    await h.oracle.apply(known.batch, 'person');
     await h.intents.clear();
     const revision = h.oracle.revision;
     const rows = await logRows(h.log);
@@ -125,7 +125,7 @@ describe('EntityOracle commit-point novelty', () => {
       batchId: newBatchId(),
       mutations: [...known.batch.mutations, ...novel.batch.mutations],
     };
-    const result = await h.oracle.apply(mixed);
+    const result = await h.oracle.apply(mixed, 'person');
 
     expect(result.ok).toBe(true);
     expect(result.outcomes.map((o) => o.outcome.status)).toEqual(['duplicate', 'applied']);
@@ -138,7 +138,7 @@ describe('EntityOracle commit-point novelty', () => {
 
   it('derives the intents at the commit point whatever the origin; the caller supplies none', async () => {
     const h = makeHarness();
-    await h.oracle.apply(createRule(500, 'r1'));
+    await h.oracle.apply(createRule(500, 'r1'), 'person');
     await h.intents.clear();
     const toggle = toggleEnabled(ctx(1_000), { ruleUid: 'r1', enabled: true });
     await h.oracle.apply(toggle.batch, 'inbound');

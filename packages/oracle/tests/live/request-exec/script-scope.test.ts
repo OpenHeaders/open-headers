@@ -7,11 +7,14 @@
  * resolver and context one send resolved with — every scope the
  * templates reach (vault, environment, collection, workspace, live,
  * step captures), a secret-manager entry asked of the host's broker on
- * first read and kept for the next.
+ * first read and kept for the next. A workspace variable a script wrote
+ * is taken by the resolution: the next read resolves with it, a higher
+ * scope of the same name still answers first, and every scope over the
+ * same resolver reads it.
  */
 
 import type { SecretBrokerEntry } from '@openheaders/core/secret-providers';
-import type { Environment, Vault } from '@openheaders/core/types';
+import type { Environment, Variable, Vault } from '@openheaders/core/types';
 import { type UnresolvedReferences, VariableResolver } from '@openheaders/core/variables';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -90,11 +93,24 @@ describe('createScriptVariableScope', () => {
         });
         return 'partial';
       },
+      takeWorkspaceVariable: () => {},
     });
     expect(await scope.readVariable('env.HOST')).toBe('staging.openheaders.io');
     expect(order).toEqual(['prepare {{env.HOST}}', 'resolve {{env.HOST}}']);
     expect(await scope.readVariable('nope')).toBeNull();
     expect(await scope.readVariable('literal')).toBeNull();
+  });
+
+  it('hands a written row to its resolution', () => {
+    const taken: Variable[] = [];
+    const scope = createScriptVariableScope({
+      prepare: () => null,
+      resolve: (template) => template,
+      takeWorkspaceVariable: (variable) => taken.push(variable),
+    });
+    const row: Variable = { uid: 'var00009', name: 'token', value: 'written', type: 'default' };
+    scope.takeWorkspaceVariable(row);
+    expect(taken).toEqual([row]);
   });
 });
 
@@ -161,5 +177,43 @@ describe('scriptScopeOverResolver', () => {
     expect(await scope.readVariable('db_password')).toBe('sm:db_password');
     expect(resolveBatch).toHaveBeenCalledTimes(1);
     expect(resolveBatch.mock.calls[0]?.[0].map((entry) => entry.name)).toEqual(['db_password']);
+  });
+
+  it('a workspace variable the script wrote resolves on its next read — a new name and an existing row alike', async () => {
+    const scope = scriptScopeOverResolver(resolverUnderTest(), { collectionId: 'rcol0001' }, vault);
+    expect(await scope.readVariable('token')).toBeNull();
+    scope.takeWorkspaceVariable({ uid: 'var00009', name: 'token', value: 'set-by-script', type: 'default' });
+    expect(await scope.readVariable('token')).toBe('set-by-script');
+    expect(await scope.readVariable('workspace.token')).toBe('set-by-script');
+
+    expect(await scope.readVariable('region')).toBe('eu');
+    scope.takeWorkspaceVariable({ uid: 'var00002', name: 'region', value: 'us', type: 'default' });
+    expect(await scope.readVariable('region')).toBe('us');
+    // The row written twice is one row: the later value answers.
+    scope.takeWorkspaceVariable({ uid: 'var00009', name: 'token', value: 'second', type: 'default' });
+    expect(await scope.readVariable('token')).toBe('second');
+  });
+
+  it('a higher scope of the same name still answers first after the write', async () => {
+    const scope = scriptScopeOverResolver(
+      resolverUnderTest(),
+      { collectionId: 'rcol0001', environmentId: 'env00001' },
+      vault,
+    );
+    scope.takeWorkspaceVariable({ uid: 'var00010', name: 'HOST', value: 'written.openheaders.io', type: 'default' });
+    scope.takeWorkspaceVariable({ uid: 'var00011', name: 'BASE', value: 'https://w.openheaders.io', type: 'default' });
+    scope.takeWorkspaceVariable({ uid: 'var00012', name: 'api_key', value: 'written-key', type: 'default' });
+    expect(await scope.readVariable('HOST')).toBe('staging.openheaders.io');
+    expect(await scope.readVariable('BASE')).toBe('https://api.openheaders.io/v2');
+    expect(await scope.readVariable('api_key')).toBe('k-1');
+    expect(await scope.readVariable('workspace.HOST')).toBe('written.openheaders.io');
+  });
+
+  it('every scope over one resolver reads the row one of them took', async () => {
+    const resolver = resolverUnderTest();
+    const writer = scriptScopeOverResolver(resolver, {}, vault);
+    const reader = scriptScopeOverResolver(resolver, {}, vault);
+    writer.takeWorkspaceVariable({ uid: 'var00009', name: 'token', value: 'shared', type: 'default' });
+    expect(await reader.readVariable('token')).toBe('shared');
   });
 });

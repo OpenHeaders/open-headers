@@ -1812,8 +1812,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    '디버그 모드는 푸터에 있습니다. 인라인 스위치로 켜고 끄며, 점과 레이블을 누르면 범위, 탭별 고정, ' +
-    '연결된 탭 목록을 담은 팝오버가 열립니다.',
+    '디버그 모드는 푸터에 있습니다. 인라인 스위치로 켜고 끄며, 점과 레이블을 누르면 범위, 탭별 고정, 연결된 탭에 테두리를 두른 브라우저 탭 그림을 담은 팝오버가 열립니다.',
   'workbench.docs.diagrams.debugMode.surfaceTitle': '디버그 모드는 푸터에 있습니다',
   'workbench.docs.diagrams.debugMode.surfaceCaption': '스위치로 켜고 끄기 · 점 + 레이블로 팝오버 열기.',
   'workbench.docs.diagrams.debugMode.debugMode': '디버그 모드',
@@ -1821,8 +1820,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': '연결 대상',
   'workbench.docs.diagrams.debugMode.scopeBoth': '둘 다 ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': '이 브라우저 탭 포함',
-  'workbench.docs.diagrams.debugMode.attachedTabs': '연결된 탭 (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': '탭 #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     '연결 집합은 도출됩니다: 고른 범위와 고정된 탭의 합집합을 마스터 스위치와 교집합한 것입니다. ' +
     '디버그 모드가 꺼져 있으면 아무것도 연결되지 않습니다.',
@@ -1858,8 +1855,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': '디버그 모드 비활성',
   'workbench.docs.diagrams.debugMode.stateOn': '켜짐 · 탭 2개',
   'workbench.docs.diagrams.debugMode.stateOnMsg': '연결됨 · 정상',
-  'workbench.docs.diagrams.debugMode.stateFellBack': '대체됨',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': '배너 닫힘 → 휴리스틱',
+  'workbench.docs.diagrams.debugMode.statePaused': '일시 중지',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': '배너 취소 → 다시 시작',
   'workbench.docs.diagrams.debugMode.stateFailed': '연결 실패',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': '프로토콜을 시작하지 못했습니다',
 

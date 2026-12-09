@@ -4,8 +4,7 @@
  * `SWAP_PER_WORKSPACE_STORES` — derived from every committed
  * `setField` on the pointer. Drives the host's per-workspace store
  * swap (rule / template / env / request / live-workflow / live-
- * variable / request-scripts-review) + DNR rebuild + per-workspace
- * sync engine reinit. Keyed by the singleton {@link ACTIVE_WORKSPACE_ID}
+ * variable) + DNR rebuild + per-workspace sync engine reinit. Keyed by the singleton {@link ACTIVE_WORKSPACE_ID}
  * so a flurry of flips collapses to a single drain whose target is the
  * LATEST committed pointer (the runner re-reads the workspace store,
  * not the per-envelope payload).

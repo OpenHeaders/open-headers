@@ -214,10 +214,9 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': '워크벤치 · 탭',
   'workbench.settings.category.keyboard.sub.workbench-focus': '워크벤치 · 포커스',
   'workbench.settings.category.keyboard.sub.workbench-editor': '워크벤치 · 편집기',
+  'workbench.settings.category.keyboard.sub.filter-box': '필터 입력',
   'workbench.settings.category.keyboard.sub.popup-general': '팝업 및 사이드 패널',
   'workbench.settings.category.keyboard.sub.popup-navigation': '팝업 및 사이드 패널 · 탐색',
-  'workbench.settings.category.keyboard.sub.popup-rows': '팝업 및 사이드 패널 · 행 작업',
-  'workbench.settings.category.keyboard.sub.popup-tabs': '팝업 및 사이드 패널 · 탭',
   'workbench.settings.category.diffViewer.label': '차이 뷰어',
   'workbench.settings.category.diffViewer.description':
     '앱이 두 버전을 비교하는 모든 곳에서 차이를 렌더링하는 방식입니다. 레이아웃, 공백, 여백.',

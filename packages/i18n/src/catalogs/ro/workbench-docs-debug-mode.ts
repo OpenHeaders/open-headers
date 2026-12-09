@@ -41,7 +41,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': 'stă în subsolul fiecărei suprafețe, imediat în stânga rândului',
   'workbench.docs.body.debugMode.systemStatusLink': 'Starea sistemului',
   'workbench.docs.body.debugMode.control1Suffix':
-    '. Comutatorul inline îl activează și îl dezactivează, punctul colorat îi urmărește sănătatea, iar punctul + eticheta deschid un popover cu tot restul — raza de acțiune, fixările per filă și lista filelor atașate în acest moment.',
+    '. Comutatorul inline îl activează și îl dezactivează, punctul colorat îi urmărește sănătatea, iar punctul + eticheta deschid un popover cu tot restul — raza de acțiune, fixările per filă și un desen al ferestrelor browserului, cu filele atașate încercuite.',
   'workbench.docs.body.debugMode.surfaceCaption':
     'Comutatorul inline îl activează; punctul + eticheta deschid popover-ul pentru tot restul.',
   'workbench.docs.body.debugMode.scopeHeading': 'Alegerea a ce se inspectează',
@@ -62,10 +62,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'Includere această filă de browser',
   'workbench.docs.body.debugMode.consent1Suffix':
     ', ca să puteți atașa acea singură filă fără a lărgi raza de acțiune pentru tot restul.',
-  'workbench.docs.body.debugMode.attached1Prefix': 'Lista',
-  'workbench.docs.body.debugMode.attachedTabs': 'Filele atașate',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'afișează fiecare filă pe care modul Depanare o conduce în acest moment, fiecare cu o acțiune de salt la filă. Setul atașat este recalculat mereu din raza dvs. de acțiune, fixările dvs. și panourile deschise — așa că reflectă prezentul, niciodată un instantaneu învechit.',
+  'workbench.docs.body.debugMode.drawn1':
+    'Popoverul desenează ferestrele browserului cu filele lor: o filă pe care modul Depanare o conduce în acest moment este încercuită cu verde, una în pauză cu galben, iar un clic pe o filă desenată comută la ea. Setul atașat este recalculat mereu din raza dvs. de acțiune, fixările dvs. și panourile deschise — așa că reflectă prezentul, niciodată un instantaneu învechit.',
   'workbench.docs.body.debugMode.scopeCaption':
     'Setul atașat este derivat de fiecare dată — reatașarea îl redă, nimic nu se stochează.',
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'Bannerul este la nivelul întregului browser',
@@ -113,9 +111,9 @@ export const workbenchDocsDebugMode = {
     'și atașat curat. (Când este dezactivat, punctul este pur și simplu gri.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'galben',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'O filă',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'a revenit la euristică',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'este în pauză',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— de obicei pentru că bannerul de depanare al browserului a fost închis, așa că fila revine la observarea standard.',
+    '— s-a apăsat Anulare pe bannerul de depanare al browserului, așa că fila revine la observarea standard până o reluați. Rândul din Starea sistemului rămâne verde.',
   'workbench.docs.body.debugMode.stateRedLabel': 'roșu',
   'workbench.docs.body.debugMode.stateRedPrefix': 'O filă',
   'workbench.docs.body.debugMode.stateRedTerm': 'nu s-a putut atașa',

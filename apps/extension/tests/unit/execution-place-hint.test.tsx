@@ -6,9 +6,9 @@
  * under it, and Choose closes the hint before opening the picker.
  */
 
+import type { ExecutionPlaceResolution } from '@openheaders/core/execution-place';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { PlaceRequiredHint } from '@openheaders/ui/workbench/execution-place/PlaceRequiredHint';
-import type { ExecutionPlaceResolution } from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 

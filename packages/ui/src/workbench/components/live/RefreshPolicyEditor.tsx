@@ -10,7 +10,7 @@
  * id and a capture name.
  */
 
-import { callStepsOf, type DraftWorkflow } from '@openheaders/core/live';
+import { type DraftWorkflow, isKnownStep } from '@openheaders/core/live';
 import { MIN_REFRESH_INTERVAL_SECONDS } from '@openheaders/core/schemas';
 import type { RefreshPolicy } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -43,14 +43,19 @@ export interface CaptureTarget {
   label: string;
 }
 
-/** Every capture of the workflow's call steps, in step order. */
+/**
+ * Every capture of the workflow's steps, in step order — a call's and a
+ * session step's alike: an expiry is read from whichever step holds it.
+ */
 export function captureTargetsOf(draft: DraftWorkflow): CaptureTarget[] {
-  return callStepsOf(draft).flatMap((step) =>
-    step.captures.map((capture) => ({
-      stepId: step.id,
-      captureName: capture.name,
-      label: `${step.id}.${capture.name}`,
-    })),
+  return draft.steps.flatMap((step) =>
+    isKnownStep(step)
+      ? step.captures.map((capture) => ({
+          stepId: step.id,
+          captureName: capture.name,
+          label: `${step.id}.${capture.name}`,
+        }))
+      : [],
   );
 }
 

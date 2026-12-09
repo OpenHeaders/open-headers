@@ -78,6 +78,34 @@ describe('capability-gated tool windows', () => {
   });
 });
 
+describe('the spec preview window', () => {
+  it('sits in the right dock’s top slot after Docs, closed until opened, on every host that holds a workspace', () => {
+    const def = availableToolWindows().find((candidate) => candidate.id === 'spec-preview');
+    expect(def).toMatchObject({
+      labelKey: 'workbench.toolWindows.specPreview',
+      defaultSlot: 'right-top',
+      openByDefault: false,
+      requiresWorkspace: true,
+      core: false,
+    });
+    expect(def?.requiresCapability).toBeUndefined();
+    expect(def && isToolWindowTeased(def)).toBe(false);
+
+    const fresh = normalizeDockLayout(null, availableToolWindows(), availableToolWindowMap());
+    expect(fresh.docks['right-top'].windows).toEqual(['notifications', 'docs', 'spec-preview']);
+    expect(fresh.docks['right-top'].active).not.toBe('spec-preview');
+  });
+
+  it('joins a layout saved before it existed, after Docs and not opened', () => {
+    const out = normalizeDockLayout(
+      { docks: docksWith({ 'right-top': { windows: ['notifications', 'docs'], active: 'docs' } }) },
+      availableToolWindows(),
+      availableToolWindowMap(),
+    );
+    expect(out.docks['right-top']).toEqual({ windows: ['notifications', 'docs', 'spec-preview'], active: 'docs' });
+  });
+});
+
 describe('the activity monitor window', () => {
   afterEach(() => {
     unregisterCapability('activityMonitor');

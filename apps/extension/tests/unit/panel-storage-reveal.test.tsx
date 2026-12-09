@@ -5,7 +5,8 @@
  * active row — the section switches AND that row comes into view) and a
  * header row's "Show in Storage" (the jar rows that header names are
  * highlighted, none opened, the first one brought into view, until the
- * scope bar's chip clears them).
+ * scope bar's chip clears them). A search jump names the host its
+ * cookie was read through, which joins the listed ones.
  */
 
 import type { HostNavigation } from '@openheaders/core/navigation';
@@ -127,9 +128,15 @@ async function flush(ms = 20): Promise<void> {
 const onOpenCookie = vi.fn();
 
 /** The panel shell's half of the seam: a reveal is handed down once and
- *  dropped as soon as the panel reports it consumed. */
+ *  dropped as soon as the panel reports it consumed; a new one follows
+ *  the same way. */
 function RevealHarness({ initial, activeTabId }: { initial: StorageRevealRequest; activeTabId?: string }) {
   const [reveal, setReveal] = useState<StorageRevealRequest | null>(initial);
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    setReveal(initial);
+  }
   return (
     <StoragePanel
       onHide={vi.fn()}
@@ -144,9 +151,10 @@ function RevealHarness({ initial, activeTabId }: { initial: StorageRevealRequest
   );
 }
 
-async function renderReveal(initial: StorageRevealRequest, activeTabId?: string): Promise<void> {
-  render(<RevealHarness initial={initial} activeTabId={activeTabId} />);
+async function renderReveal(initial: StorageRevealRequest, activeTabId?: string) {
+  const view = render(<RevealHarness initial={initial} activeTabId={activeTabId} />);
   for (let i = 0; i < 6; i++) await flush();
+  return view;
 }
 
 function rowOf(name: string): HTMLElement {
@@ -186,6 +194,58 @@ describe('an editor tab reveals its cookie', () => {
   });
 });
 
+describe('a search jump lands on a cookie', () => {
+  const apiOnly = makeCookie({ name: 'api_token', domain: 'api.openheaders.io' });
+
+  it('lists the host the cookie was read through and opens its row, though the page has no frame there', async () => {
+    setCookieJarFetcher((url) =>
+      Promise.resolve(url.startsWith('https://api.openheaders.io') ? [apiOnly] : [SESSION, THEME, TZ]),
+    );
+    await renderReveal({ kind: 'cookies', origin: 'https://api.openheaders.io', row: jarCookieRowKey(apiOnly) });
+
+    expect(screen.getByText('api_token')).toBeTruthy();
+    expect(onOpenCookie).toHaveBeenCalledTimes(1);
+    expect(onOpenCookie.mock.calls[0][0].cookie.name).toBe('api_token');
+    expect(onOpenCookie.mock.calls[0][0].scopeUrl).toBe('https://api.openheaders.io/');
+  });
+
+  it('waits for the named host’s jar when the section already lists the page’s', async () => {
+    let release: (cookies: JarCookie[]) => void = () => {};
+    setCookieJarFetcher((url) =>
+      url.startsWith('https://api.openheaders.io')
+        ? new Promise<JarCookie[]>((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve([SESSION, THEME, TZ]),
+    );
+    const view = await renderReveal({ kind: 'cookies' });
+    expect(screen.getByText('theme')).toBeTruthy();
+
+    // The jump names a host the section has not read yet.
+    view.rerender(
+      <RevealHarness
+        initial={{ kind: 'cookies', origin: 'https://api.openheaders.io', row: jarCookieRowKey(apiOnly) }}
+      />,
+    );
+    for (let i = 0; i < 4; i++) await flush();
+    // The page's cookies are still listed; the jump is parked.
+    expect(screen.getByText('theme')).toBeTruthy();
+    expect(onOpenCookie).not.toHaveBeenCalled();
+
+    release([apiOnly]);
+    for (let i = 0; i < 4; i++) await flush();
+    expect(onOpenCookie).toHaveBeenCalledTimes(1);
+    expect(onOpenCookie.mock.calls[0][0].cookie.name).toBe('api_token');
+  });
+
+  it('a jump that names no host lands on one of the page’s own', async () => {
+    await renderReveal({ kind: 'cookies', row: jarCookieRowKey(TZ) });
+
+    expect(onOpenCookie).toHaveBeenCalledTimes(1);
+    expect(onOpenCookie.mock.calls[0][0].cookie.name).toBe('tz');
+  });
+});
+
 describe('a header row shows its cookies', () => {
   const highlight = { rows: [jarCookieRowKey(THEME), jarCookieRowKey(TZ)], origin: SCOPE.origin };
 
@@ -207,6 +267,38 @@ describe('a header row shows its cookies', () => {
 
     expect(rowOf('theme').className).not.toContain('dt-storage-row--highlighted');
     expect(screen.queryByRole('button', { name: /Highlighted/ })).toBeNull();
+  });
+
+  it('lists the request’s own host and marks every cookie it names, though the page has no frame there', async () => {
+    const apiOnly = makeCookie({ name: 'api_token', domain: 'api.openheaders.io' });
+    setCookieJarFetcher((url) =>
+      Promise.resolve(url.startsWith('https://api.openheaders.io') ? [apiOnly, THEME] : [SESSION, THEME, TZ]),
+    );
+    await renderReveal({
+      kind: 'cookies',
+      highlight: { rows: [jarCookieRowKey(apiOnly), jarCookieRowKey(THEME)], origin: 'https://api.openheaders.io' },
+    });
+
+    expect(rowOf('api_token').className).toContain('dt-storage-row--highlighted');
+    expect(rowOf('theme').className).toContain('dt-storage-row--highlighted');
+    expect(rowOf('session').className).not.toContain('dt-storage-row--highlighted');
+    expect(screen.getByRole('button', { name: /Highlighted: 2/ })).toBeTruthy();
+  });
+
+  it('says "Not in the jar" for a header that names no cookie the jar holds, and marks no row', async () => {
+    await renderReveal({ kind: 'cookies', highlight: { rows: [], origin: SCOPE.origin } });
+
+    expect(screen.queryByRole('button', { name: /Highlighted/ })).toBeNull();
+    expect(document.querySelectorAll('.dt-storage-row--highlighted')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /Not in the jar/ }));
+    expect(screen.queryByRole('button', { name: /Not in the jar/ })).toBeNull();
+  });
+
+  it('says it for a cookie gone from the jar since the header was read', async () => {
+    const gone = jarCookieRowKey(makeCookie({ name: 'dropped', domain: 'app.openheaders.io' }));
+    await renderReveal({ kind: 'cookies', highlight: { rows: [gone], origin: SCOPE.origin } });
+
+    expect(screen.getByRole('button', { name: /Not in the jar/ })).toBeTruthy();
   });
 
   it('counts only the rows this scope holds', async () => {

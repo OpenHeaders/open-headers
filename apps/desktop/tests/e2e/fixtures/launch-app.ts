@@ -26,15 +26,19 @@ export async function seedMaximizedWindow(userData: string): Promise<void> {
   await writeFile(statePath, JSON.stringify({ ...RESTORED_SIZE, maximized: true, fullscreen: false }));
 }
 
-/** Launch the app built at `appRoot` on `userData`. `env` is a spec's own environment, over the shared one. */
+/**
+ * Launch the app built at `appRoot` on `userData`. `env` is a spec's own
+ * environment, over the shared one; `flags` are its own launch flags.
+ */
 export async function launchDesktopApp(
   appRoot: string,
   userData: string,
   env: Record<string, string> = {},
+  flags: string[] = [],
 ): Promise<ElectronApplication> {
   await seedMaximizedWindow(userData);
   return _electron.launch({
-    args: [appRoot],
+    args: [appRoot, ...flags],
     env: { ...process.env, OPENHEADERS_USER_DATA_DIR: userData, OH_DISABLE_UPDATE_CHECKS: '1', ...env },
   });
 }

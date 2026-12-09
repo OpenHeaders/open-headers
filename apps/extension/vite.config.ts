@@ -1,11 +1,29 @@
 import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isCompileCheckModule, moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { FIREFOX_BETA_EXTENSION_ID } from '@openheaders/core/protocol/constants';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, build as viteBuild } from 'vite';
+// By their paths on purpose: the room unit's build modules are no export
+// of its package, and Vite bundles a config's relative imports itself.
+import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+import { roomWorkerTextPlugin } from '../../packages/script-room/build/room-worker-text';
+import {
+  type RoomSources,
+  roomSourceFile,
+  roomSourcesStand,
+  type SourceStamp,
+} from './src/bundling/rules-room-sources';
+import { belongsInRulesRoom, holdsRulesEngine } from './src/bundling/rules-room-walls';
+import { manifestNamesScriptSandbox, SCRIPT_SANDBOX_PAGE } from './src/offscreen/script-sandbox-page';
+import { manifestNamesRulesRoom, RULES_ROOM_PAGE } from './src/spec-rules/rules-room-page';
 
 const browser = process.env.BROWSER || 'chrome';
+/** This browser's manifest as it is written, before the build stamps its version. */
+const browserManifest: unknown = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, `manifests/${browser}/manifest.json`), 'utf8'),
+);
 const isDev = process.argv.includes('--watch');
 // Two production channels: store packages stay review-permissive
 // (class/function names kept for store review), while the GitHub
@@ -38,6 +56,31 @@ const buildInfo = {
   date: new Date().toISOString(),
   channel,
 };
+
+// One set of minifier options for every file the build writes, the
+// rules' room included; none in dev.
+const productionTerserOptions: Record<string, unknown> | undefined = isDev
+  ? undefined
+  : {
+      compress: {
+        // Release: extra pass flattens harder, debug-level console
+        // calls compile out (warn/error stay for user bug reports).
+        passes: isReleaseChannel ? 2 : 1,
+        drop_console: false,
+        drop_debugger: isReleaseChannel,
+        ...(isReleaseChannel && { pure_funcs: ['console.log', 'console.debug', 'console.info'] }),
+      },
+      mangle: isReleaseChannel
+        ? true
+        : {
+            keep_classnames: true,
+            keep_fnames: true,
+          },
+      format: {
+        beautify: false,
+        comments: false,
+      },
+    };
 
 /**
  * Firefox-only: keep the ~8 MB `ts.worker` (the bundled TS compiler +
@@ -420,6 +463,126 @@ function buildPerfObserverPlugin() {
   };
 }
 
+/**
+ * The outward wall of the rules' room (`src/bundling/rules-room-walls`):
+ * the rules engine builds code as it loads, so it may live in the room's
+ * own file and in no other. A chunk of this build that holds the engine,
+ * or a way to it, fails the build and names the module.
+ */
+function rulesEngineWallPlugin(): Plugin {
+  return {
+    name: 'rules-engine-wall',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const inside = chunk.moduleIds.find(holdsRulesEngine);
+        if (inside !== undefined) {
+          this.error(`The rules engine may be loaded by the rules' room alone; ${chunk.fileName} holds ${inside}.`);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Build the rules' room (`spec-rules.html`, the sandboxed page a spec's
+ * text is checked in) as a build of its own, so it shares no file with
+ * any other page: the room, the rules unit and the engine in files only
+ * the room loads. Built only for a browser whose manifest serves the
+ * page as a sandboxed one. The inward wall runs here: a module of the
+ * app that is not the rules' fails the room's build.
+ *
+ * A watch session builds the room once, into a folder of its own beside
+ * the installed packages, and copies it in at each rebuild; it builds
+ * the room again only after a save of a file the room was built from
+ * (`src/bundling/rules-room-sources`).
+ */
+function buildRulesRoomPlugin(): Plugin {
+  const manifest: unknown = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, `manifests/${browser}/manifest.json`), 'utf8'),
+  );
+  const outDir = path.resolve(__dirname, `dist/${browser}`);
+  const sessionRoom = path.resolve(__dirname, `node_modules/.cache/rules-room/${browser}`);
+  let sessionRoomSources: RoomSources = new Map();
+
+  const inwardWall: Plugin = {
+    name: 'rules-room-holds-only-the-rules',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const stranger = chunk.moduleIds.find((id) => !belongsInRulesRoom(id));
+        if (stranger !== undefined) this.error(`The rules' room holds the rules alone; it was handed ${stranger}.`);
+      }
+    },
+  };
+
+  const readSourceStamp = (file: string): SourceStamp | null => {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    return stat?.isFile() ? { modifiedAt: stat.mtimeMs, size: stat.size } : null;
+  };
+
+  /** Builds the room into a folder and answers the app's own files it read, each stamped before it was read. */
+  const buildRoomInto = async (folder: string): Promise<RoomSources> => {
+    const sources = new Map<string, SourceStamp>();
+    const stampSources: Plugin = {
+      name: 'rules-room-source-stamps',
+      enforce: 'pre',
+      load(id) {
+        const file = roomSourceFile(id);
+        const stamp = file === null ? null : readSourceStamp(file);
+        if (file !== null && stamp !== null) sources.set(file, stamp);
+        return null;
+      },
+    };
+    await viteBuild({
+      configFile: false,
+      root: __dirname,
+      publicDir: false,
+      plugins: [inwardWall, stampSources],
+      build: {
+        outDir: folder,
+        // The session's own folder holds the room alone; the output folder holds every page.
+        emptyOutDir: folder === sessionRoom,
+        target: 'es2022',
+        minify: isDev ? false : 'terser',
+        ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
+        sourcemap: false,
+        modulePreload: false,
+        // The engine is one large file by design: it is the room's alone.
+        chunkSizeWarningLimit: 4600,
+        rollupOptions: {
+          input: { 'spec-rules': path.resolve(__dirname, RULES_ROOM_PAGE) },
+          output: {
+            entryFileNames: 'js/spec-rules/index.js',
+            chunkFileNames: isReleaseChannel ? 'js/spec-rules/[hash].js' : 'js/spec-rules/[name].js',
+          },
+        },
+      },
+      define: {
+        globalThis: 'globalThis',
+      },
+    });
+    return sources;
+  };
+
+  return {
+    name: 'build-rules-room',
+    async writeBundle() {
+      if (!manifestNamesRulesRoom(manifest)) return;
+      if (!isDev) {
+        await buildRoomInto(outDir);
+        return;
+      }
+      if (!roomSourcesStand(sessionRoomSources, readSourceStamp)) {
+        // A build that fails leaves no room to copy in the next time.
+        sessionRoomSources = new Map();
+        sessionRoomSources = await buildRoomInto(sessionRoom);
+      }
+      fs.cpSync(sessionRoom, outDir, { recursive: true });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     ...(browser === 'firefox' ? [firefoxTsServiceStubPlugin()] : []),
@@ -431,6 +594,18 @@ export default defineConfig({
     copyAssetsPlugin(),
     buildFireBridgePlugin(),
     buildPerfObserverPlugin(),
+    rulesEngineWallPlugin(),
+    buildRulesRoomPlugin(),
+    // The script rooms' worker as one text, and the wall that keeps the
+    // engine on that worker alone: the room unit's own build modules.
+    // The pass runs when the sandbox page's script asks for the text, so
+    // only in a build whose manifest serves that page.
+    roomWorkerTextPlugin({
+      root: __dirname,
+      minify: isDev ? false : 'terser',
+      terserOptions: productionTerserOptions,
+    }),
+    scriptRoomWallPlugin(path.resolve(__dirname, SCRIPT_SANDBOX_PAGE)),
   ],
 
   resolve: {
@@ -458,33 +633,13 @@ export default defineConfig({
     // Production: Terser — store channel preserves class/function names
     // for store review; release channel mangles fully
     minify: isDev ? false : 'terser',
-    ...(!isDev && {
-      terserOptions: {
-        compress: {
-          // Release: extra pass flattens harder, debug-level console
-          // calls compile out (warn/error stay for user bug reports).
-          passes: isReleaseChannel ? 2 : 1,
-          drop_console: false,
-          drop_debugger: isReleaseChannel,
-          ...(isReleaseChannel && { pure_funcs: ['console.log', 'console.debug', 'console.info'] }),
-        },
-        mangle: isReleaseChannel
-          ? true
-          : {
-              keep_classnames: true,
-              keep_fnames: true,
-            },
-        format: {
-          beautify: false,
-          comments: false,
-        },
-      } as Record<string, unknown>,
-    }),
+    ...(productionTerserOptions !== undefined && { terserOptions: productionTerserOptions }),
     sourcemap: false,
     // Disable module preload polyfill — it references `document` which
     // crashes the background service worker.
     modulePreload: false,
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: {
         popup: path.resolve(__dirname, 'popup.html'),
         sidepanel: path.resolve(__dirname, 'sidepanel.html'),
@@ -492,14 +647,15 @@ export default defineConfig({
         delay: path.resolve(__dirname, 'delay.html'),
         devtools: path.resolve(__dirname, 'devtools.html'),
         panel: path.resolve(__dirname, 'panel.html'),
-        // Offscreen document + sandboxed script runner (ARCHITECTURE §19).
+        // Offscreen document + script sandbox page (ARCHITECTURE §19).
         // `sandbox.html` is declared in manifest.json > `sandbox.pages`,
-        // which serves it with a unique origin and a relaxed CSP so
-        // user-provided pre-request / test scripts can compile via
-        // `new Function(...)` without undermining the rest of the
-        // extension's `script-src 'self'`.
+        // which serves it with a unique origin: it may compile the
+        // WebAssembly engine a request's script runs in, on workers it
+        // starts, which the rest of the extension's `script-src 'self'`
+        // refuses. Built only where the manifest serves it so: its
+        // script carries the rooms' worker (`roomWorkerTextPlugin`).
         offscreen: path.resolve(__dirname, 'offscreen.html'),
-        sandbox: path.resolve(__dirname, 'sandbox.html'),
+        ...(manifestNamesScriptSandbox(browserManifest) && { sandbox: path.resolve(__dirname, SCRIPT_SANDBOX_PAGE) }),
         // Developer-only showcase page for the merge-conflict editor.
         // Bundled so it's reachable at
         // `chrome-extension://<id>/merge-showcase.html` for visual
@@ -550,6 +706,13 @@ export default defineConfig({
           // entry — keeps monaco reachable only from surfaces that
           // actually touch the editor.
           if (id.includes('vite/preload-helper')) return 'vendor';
+          // The collection import's compile check is one module of the
+          // core's and the script parser it asks. The background and
+          // the Workbench reach the import and no other surface does:
+          // in `vendor` every surface would load the parser, and left
+          // unnamed either of the two is merged into a small chunk
+          // many surfaces share.
+          if (isCompileCheckModule(id)) return 'script-parser';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('/prettier/')) return undefined;
           if (id.includes('/monaco-editor/') || id.includes('/@monaco-editor/')) return 'monaco';
@@ -570,12 +733,12 @@ export default defineConfig({
   // __APP_VERSION__ uses the numeric manifest-style version (e.g. 2026.7.0.1 instead of 2026.7.0-beta.1)
   // so callers reading runtime.getManifest().version line up with this constant exactly.
   // globalThis override prevents Vite from using detection code that violates CSP.
-  // __WORKFLOW_SESSION_AUTHORING__ is a build's opt-in to authoring a
-  // workflow's session steps: off unless the build sets the variable.
+  // __WORKFLOW_SESSION_AUTHORING__ says whether the build authors a
+  // workflow's session steps: on unless the build sets the variable to 0.
   define: {
     __APP_VERSION__: JSON.stringify(manifestNumericVersion),
     __BUILD_INFO__: JSON.stringify(buildInfo),
-    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
     globalThis: 'globalThis',
   },
 

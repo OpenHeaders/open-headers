@@ -129,6 +129,16 @@ export {
   typeRefOf,
 } from './schema';
 export {
+  GRAPHQL_INTROSPECTION_ROOT_FILE_NAME,
+  GRAPHQL_SDL_ROOT_FILE_NAME,
+  type GraphqlSchemaSource,
+  type GraphqlSchemaSourceKind,
+  graphqlSchemaSourceKind,
+  isGraphqlSchemaFileName,
+  isGraphqlSdlFileName,
+  readGraphqlSchemaSource,
+} from './schema-source';
+export {
   compileGraphqlSubscription,
   decodeGraphqlWsClientMessage,
   decodeGraphqlWsServerMessage,

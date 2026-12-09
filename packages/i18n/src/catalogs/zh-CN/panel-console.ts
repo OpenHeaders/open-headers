@@ -96,6 +96,7 @@ export const panelConsole = {
   // Capture-stopped banner + never-silent empty surfaces
   'panel.console.banner.leftScope': '捕获已停止——此标签页已离开调试模式的范围。正在显示最后捕获的输出。',
   'panel.console.banner.debugOff': '捕获已停止——调试模式已关闭。正在显示最后捕获的输出。',
+  'panel.console.banner.paused': '捕获已停止——调试模式在此标签页上已暂停。正在显示最后捕获的输出。',
   'panel.console.enableDebug': '启用调试模式',
   'panel.console.empty.noCdp.title': '控制台捕获需要调试模式',
   'panel.console.empty.noCdp.sub': '调试模式检查在此浏览器中不可用。',
@@ -105,6 +106,8 @@ export const panelConsole = {
   'panel.console.empty.debugOff.sub': '调试模式开启期间，Open Headers 会捕获此标签页的控制台输出和未捕获的异常。',
   'panel.console.empty.outOfScope.title': '此标签页在调试模式的范围之外',
   'panel.console.empty.outOfScope.sub': '通过调试模式将其纳入范围——更改范围或固定此标签页——以捕获其控制台输出。',
+  'panel.console.empty.paused.title': '调试模式在此标签页上已暂停',
+  'panel.console.empty.paused.sub': '恢复它以捕获此标签页的控制台输出。',
   'panel.console.noMatch': '没有符合你的筛选条件的控制台条目。',
   'panel.console.revealedHidden': '定位到的消息被当前筛选隐藏',
 

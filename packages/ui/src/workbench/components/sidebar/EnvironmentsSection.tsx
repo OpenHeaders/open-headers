@@ -17,7 +17,7 @@ import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 interface EnvironmentsSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  createNewEnvironment: () => Promise<void>;
+  createNewEnvironment?: () => Promise<void>;
   environmentNodes: TreeNode[];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
@@ -38,20 +38,22 @@ const EnvironmentsSection: React.FC<EnvironmentsSectionProps> = ({
         expanded={sectionsExpanded.environments}
         onToggle={() => toggleSection('environments')}
         actions={
-          <Tooltip title={t('workbench.sidebar.header.createNewEnvironment')} placement="bottom">
-            <PlusOutlined
-              style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                void createNewEnvironment();
-              }}
-            />
-          </Tooltip>
+          createNewEnvironment && (
+            <Tooltip title={t('workbench.sidebar.header.createNewEnvironment')} placement="bottom">
+              <PlusOutlined
+                style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void createNewEnvironment();
+                }}
+              />
+            </Tooltip>
+          )
         }
       />
       {sectionsExpanded.environments && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(environmentNodes, () => void createNewEnvironment())}
+          {renderNodes(environmentNodes, createNewEnvironment && (() => void createNewEnvironment()))}
         </div>
       )}
     </>

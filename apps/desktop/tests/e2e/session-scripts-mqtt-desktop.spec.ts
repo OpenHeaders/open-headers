@@ -21,6 +21,11 @@
  *   S3  A Before publish drop keeps the compose off the wire and the
  *       Send reports the dropping level; After close runs once at
  *       settle and its assertions land in the Tests view.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's,
+ *       and the script mode's again once it is trusted; a held
+ *       session's strip says what it went without while it is still
+ *       connected and once it has ended.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -155,12 +160,13 @@ async function disconnectAndAwaitClose(): Promise<void> {
 }
 
 /** An editor tab by its label. The accessible name folds in the grid
- *  tabs' count badge and every tab's hover-revealed (i) ("Topics 1 About
- *  Topics") — anchored both ends, so the session pane's same-named tab
- *  never matches. */
+ *  tabs' count badge, the Scripts tab's chip and every tab's
+ *  hover-revealed (i) ("Topics 1 About Topics", "Scripts Script
+ *  execution: Safe About Scripts") — anchored both ends, so the session
+ *  pane's same-named tab never matches. */
 function editorTab(label: string): Locator {
   return workbench
-    .getByRole('tab', { name: new RegExp(`^${label}\\s*\\d*\\s*About ${label}$`) })
+    .getByRole('tab', { name: new RegExp(`^${label}\\b.*About ${label}$`) })
     .filter({ visible: true })
     .first();
 }
@@ -235,7 +241,9 @@ test('S1 — Before connect runs at the dial, collection first: the subscription
   await openMqttRequest('e2esmq01');
   // The Scripts tab draws the request's four MQTT slots flat with the
   // "Runs after" line naming the collection ahead of Before connect.
+  // Nothing here is held, so its label carries the script mode's chip.
   await editorTab('Scripts').click();
+  await expect(workbench.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before connect');
   await expect(rail).toContainText('Before publish');
@@ -340,4 +348,51 @@ test('S3 — a Before publish drop keeps the message off the wire; After close a
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('nothing was published');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('S4 — once this device holds the collection, the request’s Scripts tab carries the grant’s chip, and the script mode’s again once it is trusted', async () => {
+  const chip = (testId: string): Locator => workbench.getByTestId(testId).filter({ visible: true });
+  // Held and trusted through the window's own channel, as a door and the box's press do.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esmcol' }),
+  ).toEqual({ success: true });
+  await openMqttRequest('e2esmq01');
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(1);
+  await expect(chip('oh-script-mode-tag')).toHaveCount(0);
+  await expect(editorTab('Scripts')).toHaveCount(1);
+
+  // A held session goes without its hooks. While it is still connected its strip says so, off the frame
+  // that opened it, and its box says to start it again: a trust reaches a session where it connects. The
+  // box opens under the pointer, whose arrival is dispatched: a window started hidden settles no hover.
+  await connectAndAwaitOpen();
+  const heldTag = chip('oh-response-held-back');
+  const leftOut = chip('oh-left-out-box');
+  await expect(liveBadge()).toContainText('Connected');
+  // The collection's Before connect and the request's own.
+  await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(leftOut).toContainText('Trust it, then start it again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  // Once ended its strip says the same, in an ended send's words, and offers the collection the request lives in.
+  await disconnectAndAwaitClose();
+  await expect(heldTag).toHaveText('Not trusted · 2 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(2);
+  await expect(leftOut.getByTestId('oh-left-out-script').last()).toContainText('Before connect · Request');
+  await expect(leftOut).toContainText('Trust it, then try again.');
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esmcol' }),
+  ).toEqual({ success: true });
+  await expect(chip('oh-script-mode-tag')).toHaveCount(1);
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(0);
 });

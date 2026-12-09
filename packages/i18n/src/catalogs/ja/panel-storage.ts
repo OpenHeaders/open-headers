@@ -38,10 +38,9 @@ export const panelStorage = {
   'panel.storage.add.item': 'アイテムを追加',
   'panel.storage.refreshTitle': '更新',
   'panel.storage.refreshAria': 'ストレージを更新',
-  'panel.storage.originAria': 'ストレージのオリジン',
   'panel.storage.partitionedChip': 'パーティション化',
   'panel.storage.partitionedTitle':
-    'パーティション化されたストレージ。ここにあるこのオリジンのデータは {site} をキーとして保存されています。\nストレージキー：{raw}',
+    'パーティション化されたストレージ。ここにあるこのオリジンのデータは {site} をキーとして保存されています。',
   'panel.storage.partitionFallback': 'あるパーティション',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) => plural(locale, Number(count), { other: '{count} 件のアイテム' }),
@@ -103,22 +102,40 @@ export const panelStorage = {
     '{origin} のフレームは今は読み取れません。別のページへ移動した可能性があります。',
   'panel.storage.thisOrigin': 'このオリジン',
   'panel.storage.empty.noItems': '{origin} の {area} にアイテムはありません。',
+  'panel.storage.empty.noItemsOrigins': '一覧のオリジンの {area} にアイテムはありません。',
   'panel.storage.empty.noItemsMatch': 'フィルターに一致するアイテムはありません。',
   'panel.storage.empty.cookiesUnavailableTitle': 'ここでは Cookie を利用できません',
   'panel.storage.empty.cookiesUnavailableSub': 'このホストはブラウザーの Cookie ジャーを公開していません。',
   'panel.storage.empty.noCookies': '{origin} の Cookie はありません。',
+  'panel.storage.empty.noCookiesHosts': '一覧のホストに Cookie はありません。',
   'panel.storage.empty.noCookiesMatch': 'フィルターに一致する Cookie はありません。',
   // Jar cookie grid column headers — 'Domain · Path' carries the raw
   // attribute vocabulary inside the keyed value.
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'ハイライト: {count}',
+  'panel.storage.cookies.notInJar': 'ジャーにありません',
   'panel.storage.cookies.clearHighlight': 'ハイライトを解除',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Cookie を一覧表示するホスト',
+  'panel.storage.cookies.hosts.all': 'すべてのホスト',
+  'panel.storage.cookies.hosts.some': 'ホスト',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'ストレージを一覧表示するオリジン',
+  'panel.storage.origins.all': 'すべてのオリジン',
+  'panel.storage.origins.some': 'オリジン',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'このページ',
+  'panel.storage.scope.frames': 'フレーム',
+  'panel.storage.scope.site': '同一サイト',
+  'panel.storage.scope.other': '他のサイト',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'オリジン',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'ストレージエントリ',
@@ -129,6 +146,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': '{key} を削除',
   'panel.storage.grid.newKeyAria': '新しいエントリのキー',
   'panel.storage.grid.newValueAria': '新しいエントリの値',
+  'panel.storage.grid.newOriginAria': '新しいエントリのオリジン',
   'panel.storage.grid.keyAria': 'エントリのキー',
   'panel.storage.grid.valueAria': 'エントリの値',
   'panel.storage.grid.addSaveHint': '新しいエントリをストレージに書き込む',
@@ -143,8 +161,8 @@ export const panelStorage = {
   'panel.storage.save.label': '保存',
   'panel.storage.save.noChanges': '保存する変更はありません',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'このページには送信されません。{reason}',
-  'panel.storage.cookieRow.notSentAria': 'Cookie {name} はこのページに送信されません：{reason}',
+  'panel.storage.cookieRow.notSentTitle': '{host} には送信されません。{reason}',
+  'panel.storage.cookieRow.notSentAria': 'Cookie {name} は {host} に送信されません：{reason}',
   'panel.storage.cookieRow.partitionedUnder': '{key} の下にパーティション化',
   'panel.storage.cookieRow.editTitle': 'ブラウザーの Cookie ジャーでこの Cookie を編集',
   'panel.storage.cookieRow.editAria': 'Cookie {name} を編集',
@@ -155,6 +173,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'このフレームは今、データベースを公開していません。別のページへ移動した可能性があります。',
   'panel.storage.idb.noDatabases': 'このオリジンの IndexedDB データベースはありません。',
+  'panel.storage.idb.noDatabasesOrigins': '一覧のオリジンの IndexedDB データベースはありません。',
   'panel.storage.idb.versionTitle': 'データベースのバージョン {version}',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { other: '{count} 個のオブジェクトストア' }),
@@ -196,6 +215,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'この API はセキュアコンテキスト（https）にしか存在しません。または、このフレームは今は読み取れません。',
   'panel.storage.cache.noCaches': 'このオリジンのキャッシュはありません。',
+  'panel.storage.cache.noCachesOrigins': '一覧のオリジンのキャッシュはありません。',
   'panel.storage.cache.noCachesMatch': 'フィルターに一致するキャッシュはありません。',
   'panel.storage.cache.openTitle': 'キャッシュ {name} を開く',
   'panel.storage.cache.deleteTitle': 'キャッシュ {name} を削除',
@@ -219,16 +239,20 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'この API はセキュアコンテキスト（https）にしか存在しません。または、このフレームは今は読み取れません。',
   'panel.storage.quota.used': '{size} を使用',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 個のオリジンで' }),
   'panel.storage.quota.ofTotal': '{size} 中（{percent}%）',
   'panel.storage.quota.type.serviceWorkers': 'Service Worker',
   'panel.storage.quota.type.fileSystems': 'ファイルシステム',
   'panel.storage.quota.type.other': 'その他',
   'panel.storage.quota.noBreakdown': 'このオリジンの種類別の使用量は報告されていません。',
   'panel.storage.quota.debugHint': '種類別の内訳を見るにはデバッグモードを有効にしてください。',
+  'panel.storage.quota.partitionedHint':
+    'パーティション化されたストレージには、ブラウザーは内訳もクォータのシミュレーションも提供しません。',
   'panel.storage.quota.sessionNote': 'セッションストレージはタブごとです。これは検査中のタブのフレームをクリアします',
   'panel.storage.quota.targetsCaption': '「すべてクリア」の対象',
   'panel.storage.quota.targetsTitle':
-    '「すべてクリア」（右上）は、このオリジンのチェックしたデータ種別だけを削除します',
+    '「すべてクリア」（右上）は、一覧のオリジンのチェックしたデータ種別だけを削除します',
   'panel.storage.quota.simulateLabel': 'カスタムクォータをシミュレート',
   'panel.storage.quota.simulateTitle':
     'このオリジンについて、ブラウザーにより小さいクォータを報告・適用させます。ストレージが尽きたときのページの挙動をテストするためのものです',
@@ -239,8 +263,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': '0–{max} MB を入力',
   'panel.storage.quota.simulateFailed': 'シミュレーション失敗',
   'panel.storage.quota.clearEverything': 'すべてクリア',
-  'panel.storage.quota.clearArmedTitle': 'このオリジンのチェックしたデータ種別を削除します',
-  'panel.storage.quota.clearTitle': 'このオリジンのチェックしたデータ種別をクリア',
+  'panel.storage.quota.clearArmedTitle': '一覧のオリジンのチェックしたデータ種別を削除します',
+  'panel.storage.quota.clearTitle': '一覧のオリジンのチェックしたデータ種別をクリア',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': '書き込みの例',
@@ -252,6 +276,9 @@ export const panelStorage = {
     '保存されたペイロード。常に文字列で、ページは構造化データをシリアライズして（通常は JSON として）保持します。',
   'panel.storage.domCol.value.description':
     'グリッドは 1 行のプレビューを表示し、非常に長い値は切り詰めます。エントリを開くか編集すると全文を取得します。行をクリックするとエディタータブとして開き、ダブルクリック（または鉛筆）でインライン編集します。',
+  'panel.storage.domCol.origin.summary': 'エントリを保持している {area} のオリジン。',
+  'panel.storage.domCol.origin.description':
+    '別のサイトに埋め込まれたフレームは、オリジン自身のものとは別のストアを持ち、「パーティション化」と表示されます。',
   'panel.storage.cookieCol.name.summary':
     'Cookie の識別子。ブラウザーは（name、domain、path）をキーにします。同じ名前でもスコープが異なれば別の Cookie です。',
   'panel.storage.cookieCol.name.description':
@@ -263,6 +290,9 @@ export const panelStorage = {
     'ブラウザーがこの Cookie を付与する場所。その Domain と、/ より狭い場合はその Path です。',
   'panel.storage.cookieCol.scope.description':
     'ドメイン全体の Cookie（先頭にドットを付けて保存）はサブドメインにも流れます。ホスト限定の Cookie はそのホストにだけ固定されます。path は接頭辞で、/api なら /api 配下のリクエストだけがそれを運びます。',
+  'panel.storage.cookieCol.partition.summary': 'この Cookie が保持されるトップレベルサイト。通常の Cookie では空です。',
+  'panel.storage.cookieCol.partition.description':
+    'Partitioned 付きで設定された Cookie は、トップレベルサイト（アドレスバーのサイト）ごとに 1 つ保存されます。同じホストでも別のサイトに埋め込まれると、別の Cookie になります。',
   'panel.storage.cookieCol.expires.summary':
     'ブラウザーがその Cookie を削除する時期。現在からの相対で表示されます。ホバーすると絶対日時が表示されます。',
   'panel.storage.cookieCol.expires.description':

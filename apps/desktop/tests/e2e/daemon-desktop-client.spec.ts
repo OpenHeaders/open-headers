@@ -99,7 +99,16 @@ async function spawnDaemon(port: number, token: string): Promise<void> {
   );
   daemonProc = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', dataDir, '--bind-address', '127.0.0.1', '--bind-port', String(port)],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      dataDir,
+      '--bind-address',
+      '127.0.0.1',
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(port),
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   for (const stream of [daemonProc.stdout, daemonProc.stderr]) {

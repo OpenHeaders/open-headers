@@ -6,9 +6,9 @@
  * Changing the action keeps the step's id, description, dependencies and
  * run condition, and drops the rest. The defaults carry the arming: a
  * send or an expect is on the nearest listen above it, and an expect
- * waits after the step before it. The first session step of a workflow
- * makes it a verdict: its refresh is manual, and a capture no live
- * variable is bound to yet is no longer exposed.
+ * waits after the step before it. Nothing else of the workflow moves:
+ * when it runs and what its other steps expose stay as they were set
+ * (S86).
  */
 
 import {
@@ -106,30 +106,11 @@ function stepUnderAction(
   }
 }
 
-/** A workflow that just gained a session step: refreshed by hand, and exposing nothing no live variable holds yet. */
-function asVerdictWorkflow(draft: DraftWorkflow): DraftWorkflow {
-  return {
-    ...draft,
-    refresh: { kind: 'manual' },
-    steps: draft.steps.map((step) =>
-      isCallStep(step) && step.captures.some((capture) => capture.exposed && capture.liveUid === undefined)
-        ? {
-            ...step,
-            captures: step.captures.map((capture) =>
-              capture.exposed && capture.liveUid === undefined ? { ...capture, exposed: false } : capture,
-            ),
-          }
-        : step,
-    ),
-  };
-}
-
 /** The draft with the step at `index` under another action; the same draft when the step already has it. */
 export function withStepAction(draft: DraftWorkflow, index: number, action: StepAction): DraftWorkflow {
   const step = draft.steps[index];
   if (step === undefined || !isKnownStep(step) || stepActionOf(step) === action) return draft;
   const steps = draft.steps.slice();
   steps[index] = stepUnderAction(step, draft.steps, index, action);
-  const next = { ...draft, steps };
-  return action === 'call' || draft.steps.some(isSessionStep) ? next : asVerdictWorkflow(next);
+  return { ...draft, steps };
 }

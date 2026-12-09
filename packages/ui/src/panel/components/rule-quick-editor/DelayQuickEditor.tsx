@@ -11,7 +11,6 @@ import { useLiveRule } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, EntityScopeProvider, RULE_FIELD } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import DelayMsKnob from '@openheaders/ui/workbench/components/rule-fields/DelayMsKnob';
 import { App, Typography, theme } from 'antd';
@@ -47,7 +46,6 @@ export function DelayQuickEditor({
   const { message } = App.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
 
   const liveRuleFromMirror = useLiveRule(rule.uid, workspaceId);
   const liveRule = liveRuleFromMirror ?? rule;
@@ -75,7 +73,6 @@ export function DelayQuickEditor({
     // min 1: a 0ms delay makes the rule a no-op (the compiler skips
     // `delayMs === 0`), so it would save but never fire.
     valid: draft.delayMs != null && draft.delayMs >= 1,
-    mutator,
     message,
     onClose,
   });

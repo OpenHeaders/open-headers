@@ -14,7 +14,7 @@ import { RuleFireHub } from '@openheaders/oracle/rule-fire-hub';
 import { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { startCaptureFeedbackHost } from '../capture-feedback-host';
 import { startConsoleStreamPortHost } from '../console-stream-port-host';
-import type { CdpAttachObservable, CdpControlReplay } from '../correlator-host';
+import type { CdpAttachObservable, CdpControlReplay, InspectorWindowOpenResult } from '../correlator-host';
 import {
   BrowserTargetAttachController,
   CdpAttachController,
@@ -23,20 +23,25 @@ import {
   ChromeCdpRequestControlPort,
   ChromeCdpTabControlPort,
   createBodyFetchRouter,
+  createCdpActiveTab,
   createCdpControlReplay,
   createConsoleEval,
+  createSessionCdpAnswers,
+  createTabSessionSources,
   deriveTabControlState,
-  installCdpPinTabCleanup,
+  installCdpTabCloseCleanup,
   originOfTab,
   ROOT_SESSION_ID,
   startBrowserTargetFanout,
   startBrowserTargetNetwork,
-  startCdpActiveTab,
   startCdpFetchInterceptor,
+  startCdpTabDocument,
   startDevtoolsPortPresence,
   startExtensionTrafficLifecycles,
+  startInspectorWindow,
   startLifecycleHost,
   startOwnBundleTerminalFloor,
+  startTabInFront,
 } from '../correlator-host';
 import { mainFrameUrlOf } from '../correlator-host/main-frame-registry';
 import { messageCaptureSource } from '../correlator-host/message-capture-source';
@@ -105,6 +110,26 @@ interface LifecyclePipelineHandles {
    */
   pinCdpTab: (tabId: number) => void;
   unpinCdpTab: (tabId: number) => void;
+  /**
+   * Take back the user's Cancel for a tab the browser's debugging bar
+   * paused — the Debug mode surfaces' Resume drives this.
+   */
+  resumeCdpTab: (tabId: number) => void;
+  /**
+   * Open the panel in a window of its own on a tab — the popup's "Inspect
+   * this tab". The window's hold on the tab is the background's.
+   */
+  openInspectorWindow: (tabId: number) => Promise<InspectorWindowOpenResult>;
+  /**
+   * Turn the Inspect window's following of the tab in front on or off —
+   * taken only from the tab that shows the window.
+   */
+  setInspectorWindowFollow: (askingTabId: number | undefined, follow: boolean) => Promise<boolean>;
+  /**
+   * Say whether the Inspect window's page holds an edit not yet saved —
+   * taken only from the tab that shows the window.
+   */
+  setInspectorWindowUnsaved: (askingTabId: number | undefined, unsaved: boolean) => Promise<boolean>;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -248,6 +273,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     source: lifecycleHost.debuggerSource,
     router: lifecycleHost.router,
     replay: replayWithInjectionRefresh,
+    answers: createSessionCdpAnswers(),
   });
   isTabInScope = (tabId) => cdpAttachController.isInScope(tabId);
   // Storage inspector's CDP tier (storage-key stamping + storage
@@ -322,20 +348,26 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
       capture,
     });
   });
-  startDevtoolsPortPresence({
-    onConnected: (tabId) => cdpAttachController.notePortConnected(tabId),
-    onDisconnected: (tabId) => cdpAttachController.notePortDisconnected(tabId),
-  });
+  // A tab's sessions are named by DevTools open on it and by the Inspect
+  // window held on it; the reconciler takes them as one list.
+  const tabSessions = createTabSessionSources((tabId, sessions) =>
+    cdpAttachController.noteDevtoolsSessions(tabId, sessions),
+  );
+  startDevtoolsPortPresence({ onSessions: tabSessions.source() });
+  const inspectorWindowSessions = tabSessions.source();
   // Active-tab input for the `active` / `both` scope modes — the current
-  // attachable tab, following focus. Always running so a mode switch
-  // reconciles against a current value; the controller ignores it in
+  // attachable tab, derived from the tab in front. Always running so a mode
+  // switch reconciles against a current value; the controller ignores it in
   // `devtools` mode.
-  startCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
-  // A closed tab's pin has no self-clearing input (the port/active-tab inputs
-  // fan their own teardown on close, the pin overlay does not), so drop it on
-  // tab-forgotten — else the pin lingers in the roster and the next reconcile
-  // tries to re-attach a dead tab.
-  installCdpPinTabCleanup({ bus: tabLifecycleBus, controller: cdpAttachController });
+  const cdpActiveTab = createCdpActiveTab({ onActiveTab: (tabId) => cdpAttachController.noteActiveTab(tabId) });
+  // A tab the browser refused, or let go of, is tried again when it loads a
+  // new page the debugger may enter.
+  startCdpTabDocument({ onDocument: (tabId) => cdpAttachController.noteDocument(tabId) });
+  // What the user decided about a tab — its pin, its answers to the debugging
+  // bar — has no self-clearing input (the port/active-tab inputs fan their
+  // own teardown on close), so drop it on tab-forgotten — else a pin lingers
+  // in the roster and the next reconcile tries to re-attach a dead tab.
+  installCdpTabCloseCleanup({ bus: tabLifecycleBus, controller: cdpAttachController });
 
   // Browser-scoped service-worker targets: the second chrome.debugger plane,
   // keyed by targetId (JS contexts Phase B founded it; SW-network Phase A
@@ -491,7 +523,27 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // Per-DevTools-session reset: a genuine reopen advances the lifecycle
   // floor and drops the prior session's cached Resource Timing groups, so
   // close/reopen in the same browser tab starts a clean log (Chrome parity).
-  startDevtoolsSessionCoordinator({ hub: lifecycleHub, relay: resourceTimingHost.relay, pageHub });
+  const devtoolsSessions = startDevtoolsSessionCoordinator({
+    hub: lifecycleHub,
+    relay: resourceTimingHost.relay,
+    pageHub,
+  });
+  // The Inspect window: its hold is a session of its tab, as DevTools open
+  // there is — for the reconciler above, and for the tab's watch here.
+  const inspectorWindow = startInspectorWindow({
+    bus: tabLifecycleBus,
+    onSessions: inspectorWindowSessions,
+    onFollowed: (followed) => cdpAttachController.noteFollowedTab(followed),
+    onSessionStart: (tabId, token, openedAtWallMs) => devtoolsSessions.noteSession(tabId, token, openedAtWallMs),
+  });
+  // The one tab in front feeds both its readers: the focused-tab scope's
+  // rule, and the Inspect window's following.
+  startTabInFront({
+    onEvent: (front, event) => {
+      cdpActiveTab.note(front, event);
+      inspectorWindow.noteTabInFront(front);
+    },
+  });
 
   const ruleFireHub = new RuleFireHub({ bus: tabLifecycleBus });
   startRuleFirePortHost({ hub: ruleFireHub });
@@ -577,5 +629,9 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     setCdpScopeMode: (mode) => cdpAttachController.setScopeMode(mode),
     pinCdpTab: (tabId) => cdpAttachController.notePinned(tabId),
     unpinCdpTab: (tabId) => cdpAttachController.noteUnpinned(tabId),
+    resumeCdpTab: (tabId) => cdpAttachController.resume(tabId),
+    openInspectorWindow: (tabId) => inspectorWindow.open(tabId),
+    setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
+    setInspectorWindowUnsaved: (askingTabId, unsaved) => inspectorWindow.setUnsaved(askingTabId, unsaved),
   };
 }

@@ -8,6 +8,7 @@
  */
 
 import * as fs from 'node:fs';
+import { createServer } from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resetAuditSink, setAuditSink } from '@openheaders/core/identity';
@@ -26,6 +27,9 @@ import {
   type LicenseRefreshAgentHandle,
 } from '../../../src/daemon/license-refresh-agent';
 import { installLicenseSlot, type LicenseSlotHandle } from '../../../src/daemon/license-slot';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '../../../src/live/egress-rule/private-allow-list';
+import { registerEgressRule } from '../../../src/live/egress-rule/registry';
+import { createEgressRule } from '../../../src/live/egress-rule/rule';
 
 const DAY = 86_400_000;
 const KID = 'oh-lic-2026dev';
@@ -491,5 +495,45 @@ describe('license refresh agent — scheduling', () => {
     await agent.tick();
     expect(calls).toHaveLength(0);
     expect(timers).toHaveLength(1);
+  });
+});
+
+// The one case over the module's own transport and a real listener: it
+// is that transport's standing outside the rule the case is about.
+describe('license refresh agent — on a host with an egress rule', () => {
+  afterEach(() => {
+    registerEgressRule(null);
+  });
+
+  it('still reaches an endpoint on this machine: the operator’s own destination is outside the rule', async () => {
+    const posts: string[] = [];
+    const server = createServer((req, res) => {
+      posts.push(`${req.method} ${req.url}`);
+      req.resume();
+      res.statusCode = 500;
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('the listener has no port');
+    try {
+      registerEgressRule(createEgressRule(EMPTY_PRIVATE_ALLOW_LIST));
+      const slot = await makeSlot();
+      await slot.install(await signer.sign(makeLicense()));
+      const agent = installLicenseRefreshAgent({
+        slot,
+        appVersion: APP_VERSION,
+        platform: 'testos',
+        ring: signer.ring,
+        now: () => NOW,
+        endpoint: `http://127.0.0.1:${address.port}/refresh`,
+      });
+      disposables.push(agent);
+      await agent.tick();
+      expect(posts).toEqual(['POST /refresh']);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

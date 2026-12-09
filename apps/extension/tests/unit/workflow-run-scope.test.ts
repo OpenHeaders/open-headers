@@ -5,7 +5,8 @@
  * its captures by reference.
  */
 
-import type { Environment, MqttRequest } from '@openheaders/core/types';
+import type { ExecutionPlaceFacts } from '@openheaders/core/execution-place';
+import type { Environment, LiveWorkflow, MqttRequest, WorkflowStep } from '@openheaders/core/types';
 import type { ResolutionError } from '@openheaders/core/variables';
 import type { RendererResolverInputs } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import {
@@ -14,7 +15,6 @@ import {
   publishWorkflowRunScope,
   type WorkflowRunScopeInputs,
 } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import type { ExecutionPlaceFacts } from '@openheaders/ui/workbench/execution-place/execution-place-facts';
 import { describe, expect, it } from 'vitest';
 
 function environment(uid: string, device: string): Environment {
@@ -66,6 +66,7 @@ const alone: ExecutionPlaceFacts = {
   desktopAppBackendId: null,
   server: null,
   serverAllowed: true,
+  serverSendOffered: true,
 };
 
 const withServer: ExecutionPlaceFacts = {
@@ -73,16 +74,38 @@ const withServer: ExecutionPlaceFacts = {
   server: { backendId: 'backend-team', name: 'Team server', connected: true },
 };
 
+const tcp: MqttRequest = { ...probe, uid: 'mqtttcp1', url: 'mqtt://broker.openheaders.io:1883' };
+
 function makeScope(places: Partial<WorkflowRunScopeInputs['places']> = {}) {
   return makeWorkflowRunScope({
     workspaceId: 'ws-devices',
     resolver,
     ancestry: { collectionTrees: [], collections: [], folders: [] },
     workflows: [],
-    mqttRequests: [probe],
+    mqttRequests: [probe, tcp],
     packages: [],
     places: { facts: alone, placeOf: () => undefined, global: 'auto', ...places },
   });
+}
+
+const rebootStep: WorkflowStep = { uid: 'stpreboo', id: 'reboot', requestUid: 'reqreboo', captures: [] };
+
+/** A call and a listen on `request`: a workflow that opens an HTTP send and one MQTT session. */
+function workflowOn(request: MqttRequest, uid = 'wfdevice'): Pick<LiveWorkflow, 'uid' | 'steps'> {
+  return {
+    uid,
+    steps: [
+      rebootStep,
+      {
+        uid: 'stplistn',
+        id: 'probe',
+        action: 'listen',
+        sessionRequestUid: request.uid,
+        timeoutMs: 10_000,
+        captures: [],
+      },
+    ],
+  };
 }
 
 describe('a run’s scopes in the page', () => {
@@ -107,7 +130,10 @@ describe('a run’s scopes in the page', () => {
 
   it('gives a session the run opens the same environment and captures', async () => {
     const stepCaptures = new Map<string, Map<string, string>>();
-    const session = await makeScope().mqttSession(probe, { environmentId: 'envstage', stepCaptures });
+    const session = await makeScope().mqttSession(probe, async () => false, {
+      environmentId: 'envstage',
+      stepCaptures,
+    });
     stepCaptures.set('reboot', new Map([['commandId', 'cmd-7']]));
     const unresolved = new Map<string, ResolutionError>();
 
@@ -126,14 +152,12 @@ describe('a run’s scopes in the page', () => {
   });
 });
 
-describe('where a run’s session opens', () => {
-  const tcp: MqttRequest = { ...probe, uid: 'mqtttcp1', url: 'mqtt://broker.openheaders.io:1883' };
-
-  it('is here for a WebSocket broker, and nowhere for a raw TCP one with no place connected', () => {
+describe('where a run opens its connections', () => {
+  it('is here for a workflow on a WebSocket broker, and nowhere for one on a raw TCP broker with no place connected', () => {
     const scope = makeScope();
 
-    expect(scope.mqttPlace(probe)).toMatchObject({ place: 'here', state: 'ready', target: null });
-    expect(scope.mqttPlace(tcp)).toMatchObject({
+    expect(scope.workflowPlace(workflowOn(probe))).toMatchObject({ place: 'here', state: 'ready', target: null });
+    expect(scope.workflowPlace(workflowOn(tcp))).toMatchObject({
       place: 'desktop-app',
       state: 'needs-companion',
       reason: { kind: 'tcp-scheme' },
@@ -141,8 +165,8 @@ describe('where a run’s session opens', () => {
     });
   });
 
-  it('is the workspace’s connected server for a raw TCP broker, named by its backend', () => {
-    expect(makeScope({ facts: withServer }).mqttPlace(tcp)).toMatchObject({
+  it('is the workspace’s connected server for a workflow on a raw TCP broker — one place, named by its backend', () => {
+    expect(makeScope({ facts: withServer }).workflowPlace(workflowOn(tcp))).toMatchObject({
       place: 'workspace-server',
       state: 'ready',
       reason: { kind: 'delegated', role: 'workspace-server' },
@@ -150,19 +174,39 @@ describe('where a run’s session opens', () => {
     });
   });
 
-  it('follows the request’s own saved place over the global row, as its editor does', () => {
+  it('stays here with a server connected while every step can run here', () => {
+    expect(makeScope({ facts: withServer }).workflowPlace(workflowOn(probe))).toMatchObject({
+      place: 'here',
+      state: 'ready',
+      target: null,
+    });
+  });
+
+  it('follows the workflow’s own saved place over the global row', () => {
     const scope = makeScope({
       facts: withServer,
-      placeOf: (uid) => (uid === 'mqttprob' ? 'workspace-server' : undefined),
+      placeOf: (uid) => (uid === 'wfdevice' ? 'workspace-server' : undefined),
       global: 'desktop-app',
     });
 
-    expect(scope.mqttPlace(probe)).toMatchObject({ place: 'workspace-server', target: { backendId: 'backend-team' } });
+    expect(scope.workflowPlace(workflowOn(probe))).toMatchObject({
+      place: 'workspace-server',
+      target: { backendId: 'backend-team' },
+    });
     // No saved place of its own: the global row asks for a desktop app that is not there.
-    expect(scope.mqttPlace({ ...probe, uid: 'mqttelse' })).toMatchObject({
+    expect(scope.workflowPlace(workflowOn(probe, 'wfelse01'))).toMatchObject({
       state: 'unsupported',
       reason: { kind: 'preference-unavailable', preferred: 'desktop-app' },
       target: null,
     });
+  });
+
+  it('never reads the place saved for a step’s request', () => {
+    const scope = makeScope({
+      facts: withServer,
+      placeOf: (uid) => (uid === 'mqttprob' ? 'workspace-server' : undefined),
+    });
+
+    expect(scope.workflowPlace(workflowOn(probe))).toMatchObject({ place: 'here', state: 'ready', target: null });
   });
 });

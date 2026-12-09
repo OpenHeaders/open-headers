@@ -16,9 +16,17 @@
  *   - `applyLiveWorkflowUpdate` auto-unpublishes any in-flight runtime edit on
  *     a previously-published workflow so the scheduler never observes a
  *     half-typed step or refresh policy still flagged published.
+ *   - `applyLiveWorkflowSchedulePause` is the pause and the resume of the
+ *     schedule: one mutation of its own, which never unpublishes.
  */
 
-import { LIVE_WORKFLOW_ENTITY_TYPE, mintBatch, type MutationBody } from '@openheaders/core/sync';
+import {
+  LIVE_WORKFLOW_ENTITY_TYPE,
+  mintBatch,
+  type MutationBody,
+  setLiveWorkflowField,
+  unsetLiveWorkflowField,
+} from '@openheaders/core/sync';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { generateUid, shouldAutoUnpublishOnUpdate, toFolderName } from '@openheaders/core/utils';
 import {
@@ -136,6 +144,28 @@ export async function applyLiveWorkflowPublish(
     { kind: 'setField', type: LIVE_WORKFLOW_ENTITY_TYPE, id: workflowUid, path: 'published', value: true },
   ];
   return applySyncPayload({ batch: mintBatch(ctx, bodies) });
+}
+
+/**
+ * Pause the workflow's schedule, or resume it — an act applied at once
+ * (the workflow runs plan, Decisions log, S57 and S62), never a draft
+ * edit: one mutation of its own, so a published workflow stays
+ * published and its last value stays in place. Pausing writes when;
+ * resuming removes the field.
+ */
+export async function applyLiveWorkflowSchedulePause(
+  workflowUid: string,
+  paused: boolean,
+  opts: LiveWorkflowWriteOptions,
+): Promise<LiveWorkflowSimpleResult> {
+  const mirror = resolveMirror(opts, getLiveWorkflowSyncMirrorForWorkspace);
+  await mirror.hydrated;
+  if (!mirror.getLiveWorkflowMirror(workflowUid)) return { ok: false, reason: 'not-found' };
+  const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
+  const { batch } = paused
+    ? setLiveWorkflowField(ctx, { workflowUid, path: 'schedulePausedAt', value: Date.now() })
+    : unsetLiveWorkflowField(ctx, { workflowUid, path: 'schedulePausedAt' });
+  return applySyncPayload({ batch });
 }
 
 export async function applyLiveWorkflowDelete(

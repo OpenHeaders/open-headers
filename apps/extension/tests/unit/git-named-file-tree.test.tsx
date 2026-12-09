@@ -15,6 +15,7 @@
 
 import type { WorkspaceTreeEntityRefWire } from '@openheaders/core/bridge';
 import type { TreeNode } from '@openheaders/core/types';
+import { SPEC_RULES_FILE } from '@openheaders/core/workspace-tree';
 import { type ListedWorkspace, workspaceFileTree } from '@openheaders/ui/shared/workspace-files';
 import { NamedFileTree } from '@openheaders/ui/workbench/components/panels/git/NamedFileTree';
 import {
@@ -192,6 +193,17 @@ describe('named-file-tree', () => {
     expect(row.entity).toEqual({ kind: 'workspace' });
   });
 
+  it('the rules file is a page too — one row that never folds, ahead of the user’s files', () => {
+    const sections = workspaceFileTree([README, SPEC_RULES_FILE], WORKSPACE);
+    const listed = visibleNamedSections(namedSections(sections, true), new Set(['section:spec-rules']));
+    expect(listed.map((section) => `${section.id}: ${section.rows.map((row) => row.key).join(' ')}`)).toEqual([
+      `spec-rules: ${SPEC_RULES_FILE}`,
+      `files: ${README}`,
+    ]);
+    expect(namedFoldKeys(namedSections(sections, true))).toEqual(['section:files']);
+    expect(listed[0].rows[0].entity).toEqual({ kind: 'spec-rules' });
+  });
+
   it('a file’s row reads as its change; an entity that lists several as added or deleted only when all its files are', () => {
     const [requests] = SECTIONS;
     const [orders] = requests.nodes;
@@ -290,6 +302,20 @@ describe('NamedFileTree', () => {
     ]);
     expect(byKey(LISTED).textContent).toContain('GET');
     expect(document.body.textContent).not.toContain('request.yaml');
+  });
+
+  it('the rules file’s row reads by its name, never by its file’s', () => {
+    render(
+      <NamedFileTree
+        sections={workspaceFileTree([SPEC_RULES_FILE], WORKSPACE)}
+        files={[{ path: SPEC_RULES_FILE, status: 'M' }]}
+        loadingPath={null}
+        onOpenFile={vi.fn()}
+        handleRef={null}
+      />,
+    );
+    expect(screen.getByText('Rules file')).toBeTruthy();
+    expect(document.body.textContent).not.toContain(SPEC_RULES_FILE);
   });
 
   it('a row that stands for one file is that file to a probe and to the pane — its path on the row, its name in its change’s colour', () => {

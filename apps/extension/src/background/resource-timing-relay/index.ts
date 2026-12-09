@@ -18,6 +18,7 @@ import { type HarSourceMessage, parseHarSourcePortName } from '@openheaders/core
 import type { TabLifecycleBus } from '@openheaders/oracle/tab-lifecycle-bus';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 import type { ResourceTimingRelay } from './relay';
 import { createResourceTimingRelay } from './relay';
@@ -83,12 +84,12 @@ export function startResourceTimingRelay(options: ResourceTimingRelayHostOptions
     });
   };
 
-  onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     relay,
     dispose: () => {
       try {
-        onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

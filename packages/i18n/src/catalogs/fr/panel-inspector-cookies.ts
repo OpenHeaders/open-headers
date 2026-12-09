@@ -203,6 +203,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     "Enregistrez ou annulez d'abord vos modifications — le document s'ouvre depuis la réserve du navigateur",
   'panel.inspector.cookies.edit.openTitle': 'Ouvrir ce cookie comme onglet de document',
+  'panel.inspector.cookies.edit.discard': 'Abandonner',
   'panel.inspector.cookies.edit.save': 'Enregistrer',
   'panel.inspector.cookies.edit.unresolved': 'Ne se résout pas — créez la variable ou corrigez la référence.',
   'panel.inspector.cookies.edit.writes': 'Écrit : {value}',
@@ -211,12 +212,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'nom du cookie',
   'panel.inspector.cookies.edit.valuePlaceholder': 'valeur ou {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': 'Coller un en-tête de cookie',
+  'panel.inspector.cookies.edit.paste.placeholder': 'Coller un en-tête de cookie ou du code',
   'panel.inspector.cookies.edit.paste.hint': 'Facultatif — remplit les champs ci-dessous',
   'panel.inspector.cookies.edit.paste.filledMark': 'Rempli depuis le collage',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Rempli depuis un en-tête Set-Cookie',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie entier rempli',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name et Value remplis',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoré : {list}',
+  'panel.inspector.cookies.edit.paste.unread': 'non lu : {count}',
   'panel.inspector.cookies.edit.paste.expired': 'déjà expiré',
   'panel.inspector.cookies.edit.paste.undo': 'Annuler',
   'panel.inspector.cookies.edit.paste.undoAll': 'Tout annuler',
@@ -269,12 +271,16 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Drapeau de Cookie',
   'panel.inspector.cookies.fieldInfo.paste.title': 'Coller un cookie',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    "Collez un en-tête copié et le formulaire se remplit tout seul. Rien n'atteint le navigateur avant Enregistrer.",
+    "Collez un en-tête copié ou du code de console et le formulaire se remplit tout seul. Rien n'atteint le navigateur avant Enregistrer.",
   'panel.inspector.cookies.fieldInfo.paste.heading': 'Ce que vous pouvez coller',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': 'Un cookie avec ses attributs — remplit tous les champs.',
   'panel.inspector.cookies.fieldInfo.paste.cookie':
     'Plusieurs noms et valeurs — deviennent une liste enregistrée en une fois.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Un nom et une valeur — remplit seulement Name et Value.',
+  'panel.inspector.cookies.fieldInfo.paste.code': 'Code de console ou son résultat — lu, jamais exécuté.',
+  'panel.inspector.cookies.fieldInfo.paste.request': "Une requête copiée — ses cookies sont lus, rien n'est envoyé.",
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    "Une liste de cookies, un HAR ou un cookies.txt — tous les cookies qu'il contient.",
   'panel.inspector.cookies.fieldInfo.templateNote':
     "Accepte les références {{variable}}, résolues une fois à l'enregistrement — la réserve stocke le texte " +
     'résolu.',
@@ -415,8 +421,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Couleur',
   'panel.inspector.cookies.columnInfo.sec.green': 'vert',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Activé / strict — verrouillé.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'neutre',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — envoyé sur les GET cross-site de premier niveau.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'jaune',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — envoyé sur les GET cross-site de premier niveau.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — envoyé sur chaque requête cross-site.',
   'panel.inspector.cookies.columnInfo.sec.red': 'rouge',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Manquant là où il est requis (SameSite=None sans Secure, __Host- sans Secure, …) — le navigateur ' + 'rejettera.',

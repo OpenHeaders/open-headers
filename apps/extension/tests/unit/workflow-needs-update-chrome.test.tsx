@@ -21,6 +21,7 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import * as v from 'valibot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EVERY_ROW_CONTROL } from '../helpers/row-offers';
 
 const CALL = { uid: 'stpcall0', id: 'reboot', requestUid: 'httpreq1', captures: [] };
 const LISTEN = { uid: 'stplistn', id: 'probe', action: 'watch', session: 'mqttreq1' };
@@ -45,6 +46,7 @@ describe('the sidebar row of a workflow', () => {
   function badgeOf(wf: LiveWorkflow): string {
     const { result } = renderHook(() =>
       useWorkflowNodes({
+        offers: EVERY_ROW_CONTROL.workflows,
         liveWorkflows: [wf],
         liveVariables: [],
         liveCaches: {},
@@ -77,9 +79,19 @@ describe('the sidebar row of a workflow', () => {
     expect(badgeOf(workflow([CALL]))).toBe('');
   });
 
+  it('reads "paused" for a workflow whose schedule a person paused', () => {
+    expect(badgeOf(workflow([CALL], { schedulePausedAt: 1_700_000_000_000 }))).toBe('paused');
+  });
+
+  it('keeps off and draft ahead of paused: the slot’s last word', () => {
+    expect(badgeOf(workflow([CALL], { enabled: false, schedulePausedAt: 1_700_000_000_000 }))).toBe('off');
+    expect(badgeOf(workflow([CALL], { published: false, schedulePausedAt: 1_700_000_000_000 }))).toBe('draft');
+  });
+
   it('can still be renamed and deleted from the row', () => {
     const { result } = renderHook(() =>
       useWorkflowNodes({
+        offers: EVERY_ROW_CONTROL.workflows,
         liveWorkflows: [workflow([LISTEN, CALL])],
         liveVariables: [],
         liveCaches: {},

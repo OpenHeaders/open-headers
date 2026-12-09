@@ -15,6 +15,7 @@ import { ensureSyntheticIdentity } from '@openheaders/core/identity';
 import { setHostStorage } from '@openheaders/core/storage';
 import type { AuditLogEntry } from '@openheaders/core/types';
 import { FileBackedHostStorage } from '@openheaders/oracle-host-node/host-storage';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '@openheaders/oracle-host-node/live/egress-rule';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildFilter, formatLine, parseTimeBound, resolveAuditDbPath } from '../../src/cli/audit-format';
 import { addUser } from '../../src/cli/users';
@@ -50,6 +51,7 @@ function makeConfig(): DaemonConfig {
     licenseRefresh: true,
     personalSeats: true,
     systemProxy: null,
+    egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
     configPath: path.join(dataDir, 'daemon.json'),
   };
 }

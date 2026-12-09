@@ -8,14 +8,14 @@
  * rejection).
  */
 
-import { act, renderHook } from '@testing-library/react';
-import { type ReactNode, useEffect, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
 import { ActiveEditorDirtyProvider, useActiveEditorDirty } from '@openheaders/ui/shared/awareness/ActiveEditorDirty';
 import { ActiveFieldFocusProvider } from '@openheaders/ui/shared/awareness/ActiveFieldFocus';
 import { ActiveTabEntityProvider, useSetActiveTabEntity } from '@openheaders/ui/shared/awareness/ActiveTabEntity';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import type { EditorShellHeaderWiring, EditorShellScopeWiring } from '@openheaders/ui/shared/editor-shell';
+import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { act, renderHook } from '@testing-library/react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 interface Env {
   uid: string;
@@ -350,6 +350,50 @@ describe('editor-shell — create mode', () => {
       rerender({ dirty: true });
     });
     expect(result.current.isDirty).toBe(true);
+  });
+
+  it('tells the tab it holds no work while nothing is typed, its Save still lit, and tells it at the first edit', () => {
+    const onDirtyChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ nothingTyped }: { nothingTyped: boolean }) =>
+        useEditorShell({
+          entityType: 'request',
+          entityId: null,
+          isDirty: true,
+          nothingTyped,
+          onSave: () => undefined,
+          onDirtyChange,
+        }),
+      {
+        wrapper: ({ children }) => <Wrapper>{children}</Wrapper>,
+        initialProps: { nothingTyped: true },
+      },
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(result.current.isDirty).toBe(true);
+
+    act(() => {
+      rerender({ nothingTyped: false });
+    });
+
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('tells the tab what the editor said where the editor says nothing of typing', () => {
+    const onDirtyChange = vi.fn();
+    renderHook(
+      () =>
+        useEditorShell({
+          entityType: 'request',
+          entityId: null,
+          isDirty: true,
+          onSave: () => undefined,
+          onDirtyChange,
+        }),
+      { wrapper: ({ children }) => <Wrapper>{children}</Wrapper> },
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
 });
 

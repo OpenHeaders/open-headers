@@ -11,7 +11,7 @@ import {
   MultiTabSyncDiagram,
   MultiTabSyncedDiagram,
 } from '../../diagrams';
-import { Callout, DiagramFrame, DocHeading, DocParagraph, SurfaceContext } from '../../shared';
+import { Callout, DiagramFrame, DocHeading, DocParagraph, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const MultiTabSection: React.FC = () => {
   const t = useT();

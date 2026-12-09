@@ -16,6 +16,7 @@ import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { KeyboardRegionsDiagram } from '@openheaders/ui/workbench/components/docs/diagrams/keyboard-shortcuts';
 import { KeyboardShortcutsSection } from '@openheaders/ui/workbench/components/docs/sections/reference';
 import { useCommandPaletteData } from '@openheaders/ui/workbench/hooks/useCommandPaletteData';
+import { createOffersOf } from '@openheaders/ui/workbench/offers/create-offers';
 import { applyPresetSwitch } from '@openheaders/ui/workbench/settings/components/keymap/keymap-preset-actions';
 import { allDefs } from '@openheaders/ui/workbench/settings/registry';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
@@ -28,6 +29,7 @@ import {
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { A_PERSON_WHO_HOLDS_EVERYTHING } from '../helpers/held-acts';
 
 class MemoryDictStorage implements DictStorage {
   state = new Map<SettingScope, Record<string, unknown>>();
@@ -86,6 +88,7 @@ const PaletteProbe: React.FC = () => {
     openWorkspaceVariables: noop,
     openVault: noop,
     openScriptPackages: noop,
+    openRulesFile: noop,
     openLiveVariables: noop,
     onOpenCreateMenu: noop,
     onTogglePanel: noop,
@@ -93,6 +96,7 @@ const PaletteProbe: React.FC = () => {
     onOpenActivityMonitor: noop,
     onShowShortcuts: noop,
     onOpenSettings: noop,
+    createOffers: createOffersOf(A_PERSON_WHO_HOLDS_EVERYTHING),
   });
   const commands = sections.find((s) => s.id === 'commands');
   const shortcuts = commands?.items.find((i) => i.id === 'cmd-shortcuts');

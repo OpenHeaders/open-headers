@@ -21,15 +21,20 @@ import {
   __seedCookieJarForTests,
   __seedSiteCookieJarForTests,
   clearSiteJarCookies,
-  getSiteJarCookiesForUrl,
+  hasSiteJarLookup,
   invalidateJarCache,
   isCookieJarSiteClearable,
   type JarCookie,
+  loadSiteJars,
+  peekSiteJarCookies,
   type SiteJarCookie,
   setCookieJarFetcher,
   setCookieJarWriter,
+  setSiteCookieJarFetcher,
+  subscribeCookieJar,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
-import { useCookieJarSticky, useSiteCookieJarSticky } from '@openheaders/ui/panel/data/cookies/use-cookie-jar';
+import type { ScopedJarCookie } from '@openheaders/ui/panel/data/cookies/site-jar-union';
+import { useCookieJarSticky, useSiteCookieJars } from '@openheaders/ui/panel/data/cookies/use-cookie-jar';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,8 +71,9 @@ window.matchMedia = ((query: string) => ({
 
 const URL_MAIN = 'https://openheaders.io/';
 
-function makeCookie(over: Partial<SiteJarCookie> = {}): SiteJarCookie {
+function makeCookie(over: Partial<ScopedJarCookie> = {}): ScopedJarCookie {
   return {
+    scopeUrl: URL_MAIN,
     name: 'sid',
     value: 'abc',
     domain: 'openheaders.io',
@@ -99,7 +105,6 @@ describe('CookiesSection rows', () => {
           makeCookie(),
           makeCookie({ name: 'theme', value: 'dark', domain: '.openheaders.io', path: '/account', session: true }),
         ]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -116,7 +121,6 @@ describe('CookiesSection rows', () => {
     render(
       <CookiesSection
         cookies={[makeCookie()]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -126,13 +130,12 @@ describe('CookiesSection rows', () => {
     expect(screen.queryByLabelText('Delete cookie sid')).toBeNull();
   });
 
-  it('shows the edit/delete lane when writable and deletes with the row cookie', () => {
+  it('shows the edit/delete lane when writable and deletes with the row cookie once its bin’s question is answered', async () => {
     const onDelete = vi.fn();
     const cookie = makeCookie();
     render(
       <CookiesSection
         cookies={[cookie]}
-        scopeUrl={URL_MAIN}
         writable={true}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={onDelete}
@@ -140,7 +143,39 @@ describe('CookiesSection rows', () => {
     );
     expect(screen.getByLabelText('Edit cookie sid')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Delete cookie sid'));
+    expect(onDelete).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText('Delete'));
     expect(onDelete).toHaveBeenCalledWith(cookie);
+  });
+
+  it('names a partitioned cookie’s site in its Partition cell, and lists two that differ in the second fact alone', async () => {
+    const site = 'https://openheaders.io';
+    const sameSite = makeCookie({ value: 'under-own-site', partitionKey: site, partitionCrossSite: false });
+    const crossSite = makeCookie({ value: 'under-other-site', partitionKey: site, partitionCrossSite: true });
+    const onDelete = vi.fn();
+    render(
+      <CookiesSection
+        cookies={[makeCookie(), sameSite, crossSite]}
+        writable={true}
+        onApplyEdit={vi.fn().mockResolvedValue(true)}
+        onDelete={onDelete}
+      />,
+    );
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.querySelector('.dt-storage-cookie-partition')?.textContent)).toEqual(['', site, site]);
+    // The Domain·Path cell holds its text alone.
+    expect(rows[1].querySelector('.dt-storage-cookie-scope')?.textContent).toBe('openheaders.io');
+    expect(rows[1].querySelector('.dt-storage-cookie-scope')?.getAttribute('title')).toBe('openheaders.io/');
+    expect(rows[1].querySelector('.dt-storage-cookie-partition')?.getAttribute('title')).toBe(
+      `Partitioned under ${site}`,
+    );
+    expect(rows[0].querySelector('.dt-storage-cookie-partition')?.hasAttribute('title')).toBe(false);
+    expect(screen.getByRole('columnheader', { name: /Partition/ })).toBeTruthy();
+    fireEvent.click(screen.getAllByLabelText('Delete cookie sid')[2]);
+    fireEvent.click(await screen.findByText('Delete'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith(crossSite);
   });
 });
 
@@ -158,7 +193,6 @@ describe('CookiesSection value affordance', () => {
           makeCookie({ name: 'blob', value: btoa('user@openheaders.io:hunter2!!') }),
           makeCookie({ name: 'plain', value: 'just-an-opaque-id' }),
         ]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -177,7 +211,6 @@ describe('CookiesSection value affordance', () => {
     render(
       <CookiesSection
         cookies={[makeCookie({ name: 'plain', value: 'just-an-opaque-id' })]}
-        scopeUrl={URL_MAIN}
         writable={true}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -191,7 +224,6 @@ describe('CookiesSection value affordance', () => {
     render(
       <CookiesSection
         cookies={[makeCookie({ name: 'ts', value: '1720000000' })]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -206,7 +238,6 @@ describe('CookiesSection value affordance', () => {
     render(
       <CookiesSection
         cookies={[makeCookie({ name: 'ts', value: '1720000000' })]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -223,7 +254,6 @@ describe('CookiesSection value affordance', () => {
     render(
       <CookiesSection
         cookies={[makeCookie({ name: 'ts', value: '1720000000' })]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -252,7 +282,6 @@ describe('CookiesSection editor-tab gestures', () => {
     render(
       <CookiesSection
         cookies={[cookie]}
-        scopeUrl={URL_MAIN}
         writable={true}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -273,7 +302,6 @@ describe('CookiesSection editor-tab gestures', () => {
     render(
       <CookiesSection
         cookies={[makeCookie(), makeCookie({ name: 'theme' })]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -292,7 +320,6 @@ describe('CookiesSection editor-tab gestures', () => {
     render(
       <CookiesSection
         cookies={[makeCookie(), makeCookie({ name: 'theme' }), makeCookie({ name: 'tz' })]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -319,7 +346,6 @@ describe('CookiesSection not-sent badge', () => {
           makeCookie({ name: 'scoped', path: '/account', sendable: false }),
           makeCookie({ name: 'sub', domain: 'app.openheaders.io', sendable: false }),
         ]}
-        scopeUrl={URL_MAIN}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -327,24 +353,25 @@ describe('CookiesSection not-sent badge', () => {
     );
     expect(screen.queryByLabelText(/Cookie sid is not sent/)).toBeNull();
     expect(
-      screen.getByLabelText('Cookie scoped is not sent to this page: path mismatch (cookie path /account)'),
+      screen.getByLabelText('Cookie scoped is not sent to openheaders.io: path mismatch (cookie path /account)'),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText('Cookie sub is not sent to this page: domain mismatch (cookie domain app.openheaders.io)'),
+      screen.getByLabelText(
+        'Cookie sub is not sent to openheaders.io: domain mismatch (cookie domain app.openheaders.io)',
+      ),
     ).toBeTruthy();
   });
 
   it('explains a Secure-only cookie on an http scope', () => {
     render(
       <CookiesSection
-        cookies={[makeCookie({ name: 'sec', secure: true, sendable: false })]}
-        scopeUrl="http://openheaders.io/"
+        cookies={[makeCookie({ name: 'sec', secure: true, sendable: false, scopeUrl: 'http://openheaders.io/' })]}
         writable={false}
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
       />,
     );
-    expect(screen.getByLabelText('Cookie sec is not sent to this page: Secure cookie on http')).toBeTruthy();
+    expect(screen.getByLabelText('Cookie sec is not sent to openheaders.io: Secure cookie on http')).toBeTruthy();
   });
 });
 
@@ -394,43 +421,115 @@ describe('useCookieJarSticky', () => {
   });
 });
 
-describe('useSiteCookieJarSticky', () => {
-  it('holds through invalidation and keeps identity on structurally equal refetches', () => {
-    __seedSiteCookieJarForTests(URL_MAIN, [makeCookie()]);
-    const { result, rerender } = renderHook(() => useSiteCookieJarSticky(URL_MAIN));
-    const first = result.current;
-    expect(first?.[0]?.sendable).toBe(true);
+const URL_API = 'https://api.openheaders.io/';
 
+function siteCookie(over: Partial<SiteJarCookie> = {}): SiteJarCookie {
+  const { scopeUrl: _scopeUrl, ...cookie } = makeCookie();
+  return { ...cookie, ...over };
+}
+
+describe('useSiteCookieJars', () => {
+  it('reads one jar per URL, in order, and holds each through an invalidation', async () => {
+    const fetcher = vi.fn(async (url: string) => [siteCookie({ name: url === URL_MAIN ? 'main' : 'api' })]);
+    setSiteCookieJarFetcher(fetcher);
+    const urls = [URL_MAIN, URL_API];
+    const { result } = renderHook(() => useSiteCookieJars(urls));
+    expect(result.current).toEqual([null, null]);
+
+    await waitFor(() => expect(result.current.map((jar) => jar?.[0]?.name)).toEqual(['main', 'api']));
+    const first = result.current;
+
+    // A write's invalidation empties the cache; the lists stay rendered
+    // and the hook reads the set again by itself.
+    fetcher.mockClear();
     act(() => {
-      invalidateJarCache(URL_MAIN);
+      invalidateJarCache();
     });
     expect(result.current).toBe(first);
-
-    __seedSiteCookieJarForTests(URL_MAIN, [makeCookie()]);
-    rerender();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(peekSiteJarCookies(URL_API)).not.toBeNull());
     expect(result.current).toBe(first);
   });
 
-  it('adopts a sendability flip as a genuine change', () => {
-    __seedSiteCookieJarForTests(URL_MAIN, [makeCookie()]);
-    const { result, rerender } = renderHook(() => useSiteCookieJarSticky(URL_MAIN));
+  it('loads a set as one — every listener hears once, not once per URL', async () => {
+    setSiteCookieJarFetcher(async () => [siteCookie()]);
+    const heard = vi.fn();
+    const unsubscribe = subscribeCookieJar(heard);
+    loadSiteJars([URL_MAIN, URL_API, 'https://cdn.openheaders.io/']);
+    await waitFor(() => expect(peekSiteJarCookies(URL_MAIN)).not.toBeNull());
+    expect(heard).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('answers when the set has landed — a call made while a URL is being read waits for that read', async () => {
+    let release: (cookies: SiteJarCookie[]) => void = () => undefined;
+    const fetcher = vi.fn<(url: string) => Promise<SiteJarCookie[]>>(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    setSiteCookieJarFetcher(fetcher);
+    const landed = vi.fn();
+    void loadSiteJars([URL_MAIN]).then(() => landed('first'));
+    void loadSiteJars([URL_MAIN]).then(() => landed('second'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(landed).not.toHaveBeenCalled();
+
+    release([siteCookie()]);
+    await waitFor(() => expect(landed).toHaveBeenCalledTimes(2));
+    expect(peekSiteJarCookies(URL_MAIN)).not.toBeNull();
+    // Nothing left to read: the next call answers at once.
+    await expect(loadSiteJars([])).resolves.toBeUndefined();
+  });
+
+  it('keeps every array identity on a structurally identical re-read and adopts a real change', () => {
+    __seedSiteCookieJarForTests(URL_MAIN, [siteCookie()]);
+    __seedSiteCookieJarForTests(URL_API, [siteCookie({ name: 'api' })]);
+    const urls = [URL_MAIN, URL_API];
+    const { result, rerender } = renderHook(() => useSiteCookieJars(urls));
     const first = result.current;
 
-    __seedSiteCookieJarForTests(URL_MAIN, [makeCookie({ sendable: false })]);
+    __seedSiteCookieJarForTests(URL_MAIN, [siteCookie()]);
+    __seedSiteCookieJarForTests(URL_API, [siteCookie({ name: 'api' })]);
+    rerender();
+    expect(result.current).toBe(first);
+
+    __seedSiteCookieJarForTests(URL_API, [siteCookie({ name: 'api', sendable: false })]);
     rerender();
     expect(result.current).not.toBe(first);
-    expect(result.current?.[0]?.sendable).toBe(false);
+    expect(result.current[0]).toBe(first[0]);
+    expect(result.current[1]?.[0]?.sendable).toBe(false);
+  });
+
+  it('drops a set read that an invalidation overtook and reads it again', async () => {
+    let release: (cookies: SiteJarCookie[]) => void = () => undefined;
+    const fetcher = vi
+      .fn<(url: string) => Promise<SiteJarCookie[]>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+      .mockResolvedValue([siteCookie({ value: 'after-the-write' })]);
+    setSiteCookieJarFetcher(fetcher);
+    const urls = [URL_MAIN];
+    const { result } = renderHook(() => useSiteCookieJars(urls));
+
+    act(() => {
+      invalidateJarCache();
+    });
+    await act(async () => {
+      release([siteCookie({ value: 'before-the-write' })]);
+    });
+    await waitFor(() => expect(result.current[0]?.[0]?.value).toBe('after-the-write'));
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });
 
 describe('site jar cache', () => {
   it('falls back to the URL fetcher (all rows sendable) when no site fetcher is installed', async () => {
-    const plain: JarCookie = { ...makeCookie() };
+    const plain: JarCookie = { ...siteCookie() };
     setCookieJarFetcher(async () => [plain]);
 
-    expect(getSiteJarCookiesForUrl(URL_MAIN)).toBeNull(); // kicks off the fetch
+    expect(peekSiteJarCookies(URL_MAIN)).toBeNull(); // a peek never starts a read
+    loadSiteJars([URL_MAIN]);
     await waitFor(() => {
-      expect(getSiteJarCookiesForUrl(URL_MAIN)).toEqual([{ ...plain, sendable: true }]);
+      expect(peekSiteJarCookies(URL_MAIN)).toEqual([{ ...plain, sendable: true }]);
     });
   });
 
@@ -441,13 +540,13 @@ describe('site jar cache', () => {
       remove: vi.fn().mockResolvedValue(false),
       clearSite,
     });
-    __seedSiteCookieJarForTests(URL_MAIN, [makeCookie()]);
+    __seedSiteCookieJarForTests(URL_MAIN, [siteCookie()]);
 
     expect(isCookieJarSiteClearable()).toBe(true);
     await expect(clearSiteJarCookies(URL_MAIN)).resolves.toBe(true);
     expect(clearSite).toHaveBeenCalledWith(URL_MAIN);
-    // Cache invalidated — the next read is a fresh (null → fetch) cycle.
-    expect(getSiteJarCookiesForUrl(URL_MAIN)).toBeNull();
+    // Cache invalidated — nothing is held until the next read.
+    expect(hasSiteJarLookup(URL_MAIN)).toBe(false);
   });
 
   it('is not clearable (and clear reports failure) without the writer leg', async () => {

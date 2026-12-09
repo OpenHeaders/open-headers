@@ -62,6 +62,8 @@ import {
   REQUEST_MANIFEST_FILE,
   RULE_MANIFEST_FILE,
   SPEC_MANIFEST_FILE,
+  SPEC_RULES_DOC_KEY,
+  SPEC_RULES_FILE,
   TEMPLATE_MANIFEST_FILE,
   TRUSTED_ROOTS_DOC_KEY,
   TRUSTED_ROOTS_FILE,
@@ -212,7 +214,8 @@ const ENTITY_SKIP: ReadonlySet<string> = new Set(['uid', 'path']);
 /** And a container's `order`: a missing key is read with the tree it stands in, not as a value. */
 const CONTAINER_SKIP: ReadonlySet<string> = new Set([...ENTITY_SKIP, 'order']);
 
-const UNFILED: ReadonlySet<string> = new Set(RUNTIME_ONLY_FIELDS);
+/** No file holds them: the runtime-only fields, and a workflow's schedule pause. */
+const UNFILED: ReadonlySet<string> = new Set([...RUNTIME_ONLY_FIELDS, 'schedulePausedAt']);
 const UNFILED_OF_CONTAINER: ReadonlySet<string> = new Set([...UNFILED, FOLDER_CHILDREN_PATH, FOLDER_ITEMS_PATH]);
 
 /**
@@ -757,6 +760,15 @@ export function applyCommitChange(args: CommitChangeArgs): CommitChange {
       to.trustedRoots,
       answers?.trustedRoots,
       { uid: TRUSTED_ROOTS_DOC_KEY, path: TRUSTED_ROOTS_FILE },
+      pass,
+    ),
+    // One key, the text: where both sides changed it the whole text is the value both changed.
+    specRules: layOverSingleton(
+      current.specRules,
+      from.specRules,
+      to.specRules,
+      answers?.specRules,
+      { uid: SPEC_RULES_DOC_KEY, path: SPEC_RULES_FILE },
       pass,
     ),
     specs: [...specs.next.values()],

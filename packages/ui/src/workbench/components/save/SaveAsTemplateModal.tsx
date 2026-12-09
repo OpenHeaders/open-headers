@@ -3,6 +3,10 @@
  *
  * Step 1: Template metadata (name, icon, description, include toggles)
  * Step 2: Pick collection + folder (reuses SaveToCollectionModal pattern)
+ *
+ * The window takes its opener's answer to whether the person may make a
+ * template: it is shown only while they may, and closes itself if the
+ * answer is lost while it is open.
  */
 
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
@@ -32,6 +36,8 @@ const RULE_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
 
 interface SaveAsTemplateModalProps {
   open: boolean;
+  /** Whether the person may make a template, as the opener read it. */
+  mayCreateTemplate: boolean;
   ruleType: string;
   conditions: RuleCondition[];
   formValues: Record<string, unknown>;
@@ -40,7 +46,8 @@ interface SaveAsTemplateModalProps {
 }
 
 const SaveAsTemplateModal: React.FC<SaveAsTemplateModalProps> = ({
-  open,
+  open: asked,
+  mayCreateTemplate,
   ruleType,
   conditions,
   formValues,
@@ -63,6 +70,11 @@ const SaveAsTemplateModal: React.FC<SaveAsTemplateModalProps> = ({
   const [description, setDescription] = useState('');
   const [includeConditions, setIncludeConditions] = useState(true);
   const [includeFormValues, setIncludeFormValues] = useState(true);
+
+  const open = asked && mayCreateTemplate;
+  useEffect(() => {
+    if (asked && !mayCreateTemplate) onCancel();
+  }, [asked, mayCreateTemplate, onCancel]);
 
   useEffect(() => {
     if (open) {

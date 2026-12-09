@@ -60,6 +60,10 @@
       "import": "./src/workspace-tree/index.ts",
       "default": "./dist/workspace-tree/index.js"
     },
+    "./workspace-tree/layout": {
+      "import": "./src/workspace-tree/layout.ts",
+      "default": "./dist/workspace-tree/layout.js"
+    },
     "./workspace-intent": {
       "import": "./src/workspace-intent/index.ts",
       "default": "./dist/workspace-intent/index.js"
@@ -100,6 +104,10 @@
       "import": "./src/settings-inheritance/index.ts",
       "default": "./dist/settings-inheritance/index.js"
     },
+    "./arrival-trust": {
+      "import": "./src/arrival-trust/index.ts",
+      "default": "./dist/arrival-trust/index.js"
+    },
     "./scripts": {
       "import": "./src/scripts/index.ts",
       "default": "./dist/scripts/index.js"
@@ -108,6 +116,14 @@
       "import": "./src/scripts/runner.ts",
       "default": "./dist/scripts/runner.js"
     },
+    "./scripts/run-deadline": {
+      "import": "./src/scripts/run-deadline.ts",
+      "default": "./dist/scripts/run-deadline.js"
+    },
+    "./scripts/utf8-base64": {
+      "import": "./src/scripts/utf8-base64.ts",
+      "default": "./dist/scripts/utf8-base64.js"
+    },
     "./scripts/runtime": {
       "import": "./src/scripts/runtime.ts",
       "default": "./dist/scripts/runtime.js"
@@ -115,6 +131,14 @@
     "./scripts/broker": {
       "import": "./src/scripts/broker.ts",
       "default": "./dist/scripts/broker.js"
+    },
+    "./scripts/execution-ledger": {
+      "import": "./src/scripts/execution-ledger.ts",
+      "default": "./dist/scripts/execution-ledger.js"
+    },
+    "./scripts/page-policy": {
+      "import": "./src/scripts/page-policy.ts",
+      "default": "./dist/scripts/page-policy.js"
     },
     "./totp": {
       "import": "./src/totp/index.ts",
@@ -240,6 +264,10 @@
       "import": "./src/graphql/index.ts",
       "default": "./dist/graphql/index.js"
     },
+    "./spec-problems": {
+      "import": "./src/spec-problems/index.ts",
+      "default": "./dist/spec-problems/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"
@@ -247,6 +275,14 @@
     "./activity-monitor": {
       "import": "./src/activity-monitor/index.ts",
       "default": "./dist/activity-monitor/index.js"
+    },
+    "./execution-place": {
+      "import": "./src/execution-place/index.ts",
+      "default": "./dist/execution-place/index.js"
+    },
+    "./bundling/module-side-effects": {
+      "import": "./src/bundling/module-side-effects.ts",
+      "default": "./dist/bundling/module-side-effects.js"
     }
   },
   "scripts": {
@@ -259,6 +295,7 @@
   },
   "dependencies": {
     "@peculiar/x509": "^2.0.0",
+    "acorn": "^8.18.0",
     "reflect-metadata": "^0.2.2",
     "valibot": "^1.4.2",
     "yaml": "^2.8.3"

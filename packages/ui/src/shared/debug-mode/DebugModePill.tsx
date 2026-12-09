@@ -13,10 +13,21 @@
  * of on/off so the user can pick the scope and pin tabs BEFORE enabling.
  * Everything derives from canonical state (settings + the live SW attach
  * snapshot); nothing is cached locally:
- *   - master toggle  → `inspection.cdpEnabled` setting (title row).
+ *   - master toggle  → `inspection.cdpEnabled` setting (title row). Turning
+ *     it on goes through the ask ({@link DebugModeAsk}), hung from the switch;
+ *     the chord asks the same.
  *   - scope dropdown → `inspection.cdpScope` setting.
- *   - attached roster → the live `cdp` Status entry's `context.tabs`, each row
- *     jumping to its tab through the host-agnostic peer-navigator seam.
+ *   - the browser, drawn small (`MiniBrowser`) → the host's list of its
+ *     windows and tabs (`browserWindows`), read only while the popover is
+ *     open. A tab Debug mode is attached to (the live `cdp` Status entry's
+ *     `context.tabs`) is ringed green, with a pin where it is pinned; a
+ *     press on a drawn tab jumps to it through the host-agnostic
+ *     peer-navigator seam.
+ *   - paused tabs → `context.pausedTabs`: the tabs the user's Cancel on the
+ *     browser's bar keeps out, ringed amber in the drawing. The surface's
+ *     own tab says so on the first line, each of the others on a line under
+ *     the drawing, with its Resume (the `resumeCdpTab` RPC). Any paused tab
+ *     turns the dot amber.
  *   - "include this browser tab" pin → reflects `context.pinnedTabs` (carried
  *     even while off) and writes through the `setCdpTabPin` RPC. Shown only
  *     when the current tab isn't already covered by the scope (else it would
@@ -30,23 +41,33 @@
  * `chrome.*`.
  */
 
-import { ExportOutlined, InfoCircleOutlined, PushpinFilled } from '@ant-design/icons';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { hostBridge } from '@openheaders/core/bridge';
-import { hasCapability } from '@openheaders/core/capabilities';
-import type { CdpRosterTab, CdpScopeMode } from '@openheaders/core/types';
+import { type BrowserTabView, hasCapability } from '@openheaders/core/capabilities';
+import type { CdpScopeMode } from '@openheaders/core/types';
 import { readCdpPinnedTabs, readCdpRoster } from '@openheaders/core/types';
 import type { MessageKey } from '@openheaders/i18n';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useChordLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { useSetting, useSettingsReady } from '@openheaders/ui/workbench/settings/hooks';
-import { Badge, Button, ConfigProvider, Popover, Select, Switch, Tooltip, Typography, theme } from 'antd';
+import { Button, ConfigProvider, Popover, Select, Switch, Tooltip, Typography, theme } from 'antd';
 import type { TooltipPlacement } from 'antd/es/tooltip';
 import React from 'react';
 import { isPeerNavigable, peerNavigate } from '../awareness/peer-navigate';
 import { getCurrentHost } from '../host-vocabulary';
 import { useStatus } from '../hooks/useStatus';
+import {
+  MiniBrowser,
+  MiniBrowserLegend,
+  type MiniBrowserPress,
+  type MiniBrowserRing,
+  useBrowserWindows,
+} from '../mini-browser';
 import type { StatusEntry } from '../status/types';
+import { DebugModeAsk } from './DebugModeAsk';
+import { resumeDebugMode, usePausedTabs } from './debug-mode-pause';
+import { useDebugModeTurnOn } from './debug-mode-turn-on';
 import { type DebugModeTabSource, useControlTabId } from './useControlTabId';
 import { useDebugModeShortcut } from './useDebugModeShortcut';
 
@@ -112,10 +133,12 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
   const [enabled, setEnabled] = useSetting('inspection.cdpEnabled');
   const settingsReady = useSettingsReady();
   const toggleLabel = useChordLabel('keyboard.toggleDebugMode');
+  const anyPaused = usePausedTabs().length > 0;
+  const turnOn = useDebugModeTurnOn();
 
   // The shortcut binds on every surface that mounts this pill — including
   // the DevTools panel, which has no shortcut registry of its own.
-  useDebugModeShortcut();
+  useDebugModeShortcut(turnOn.request);
 
   // Where the browser can't drive the debugging protocol, keep the control
   // visible-but-disabled so the feature stays discoverable (Firefox / Safari).
@@ -145,7 +168,7 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
     ? token.colorTextTertiary
     : entry?.state === 'red'
       ? token.colorError
-      : entry?.state === 'yellow'
+      : anyPaused
         ? token.colorWarning
         : token.colorSuccess;
 
@@ -175,6 +198,8 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
         placement={placement}
         trigger={['click', 'hover']}
         title={title}
+        // The controls read the browser while they are shown, and no longer.
+        destroyOnHidden
         content={<DebugModeControls entry={entry} tabSource={tabSource} enabled={enabled} />}
       >
         <span
@@ -189,19 +214,28 @@ export const DebugModePill: React.FC<DebugModePillProps> = ({
       </Popover>
       {/* Mount the switch only after settings hydrate, else it animates from the
           default on popup re-open; width reserved so the late mount can't shift. */}
-      <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 28 }}>
-        {settingsReady && (
-          <Tooltip
-            title={
-              <ShortcutHintTitle label={toggleLabel}>
-                {enabled ? t('shared.chrome.debug.turnOff') : t('shared.chrome.debug.turnOn')}
-              </ShortcutHintTitle>
-            }
-          >
-            <Switch size="small" checked={enabled} onChange={setEnabled} aria-label={t('shared.chrome.debug.toggleAria')} />
-          </Tooltip>
-        )}
-      </span>
+      <DebugModeAsk ask={turnOn} placement={placement}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 28 }}>
+          {settingsReady && (
+            <Tooltip
+              // The card says more than the hint: the hint steps aside while it is asked.
+              open={turnOn.asking ? false : undefined}
+              title={
+                <ShortcutHintTitle label={toggleLabel}>
+                  {enabled ? t('shared.chrome.debug.turnOff') : t('shared.chrome.debug.turnOn')}
+                </ShortcutHintTitle>
+              }
+            >
+              <Switch
+                size="small"
+                checked={enabled}
+                onChange={(on) => (on ? turnOn.request() : setEnabled(false))}
+                aria-label={t('shared.chrome.debug.toggleAria')}
+              />
+            </Tooltip>
+          )}
+        </span>
+      </DebugModeAsk>
     </span>
   );
 };
@@ -217,9 +251,27 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
   const { token } = theme.useToken();
   const [scope, setScope] = useSetting('inspection.cdpScope');
   const tabId = useControlTabId(tabSource);
-  const roster = readCdpRoster(entry?.context);
-  const pinnedHere = tabId != null && readCdpPinnedTabs(entry?.context).includes(tabId);
+  const windows = useBrowserWindows();
+  const attached = new Set(readCdpRoster(entry?.context).map((tab) => tab.tabId));
+  const paused = usePausedTabs();
+  const pausedIds = new Set(paused.map((tab) => tab.tabId));
+  const pausedHere = tabId != null && pausedIds.has(tabId);
+  const pausedElsewhere = paused.filter((tab) => tab.tabId !== tabId);
+  const pinned = readCdpPinnedTabs(entry?.context);
+  const pinnedHere = tabId != null && pinned.includes(tabId);
   const showPin = tabId != null && (pinnedHere || pinAddsValue(tabSource, scope));
+
+  const ringOf = (id: number): MiniBrowserRing | null =>
+    pausedIds.has(id) ? 'paused' : attached.has(id) ? 'attached' : null;
+
+  /** A press on a drawn tab jumps to it — not on the tab the surface is already on. */
+  const pressOf = (windowId: number, tab: BrowserTabView): MiniBrowserPress | null => {
+    if (tab.tabId === tabId) return null;
+    const handle = { kind: 'chrome-tab' as const, tabId: tab.tabId, windowId };
+    if (!isPeerNavigable(handle)) return null;
+    const target = tab.title || t('shared.chrome.debug.tabFallback', { id: tab.tabId });
+    return { title: t('shared.chrome.debug.switchTo', { target }), go: () => void peerNavigate(handle) };
+  };
 
   const togglePin = (checked: boolean): void => {
     if (tabId == null) return;
@@ -233,9 +285,35 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
       <div
         style={{ width: 'min(380px, calc(100vw - 48px))', display: 'flex', flexDirection: 'column', gap: 10 }}
       >
+        {pausedHere && tabId != null && (
+          // The surface's own tab: the amber dot's reason, and the way back.
+          <div
+            data-testid="debug-mode-paused-here"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  flex: '0 0 auto',
+                  background: token.colorWarning,
+                }}
+              />
+              <Typography.Text style={{ fontSize: 11, color: token.colorWarning }}>
+                {t('shared.chrome.debug.pausedShort')}
+              </Typography.Text>
+            </span>
+            <Typography.Link style={{ fontSize: 11 }} onClick={() => resumeDebugMode(tabId)}>
+              {t('shared.chrome.debug.resume')}
+            </Typography.Link>
+          </div>
+        )}
         {entry && entry.state !== 'green' && (
-          // Surface a fault (e.g. a banner-cancel fall-back, or an attach
-          // failure) so the yellow/red dot has an explanation on hover.
+          // Surface a fault (an attach failure) so the red dot has an
+          // explanation on hover.
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
             <span
               style={{
@@ -276,32 +354,55 @@ const DebugModeControls: React.FC<DebugModeControlsProps> = ({ entry, tabSource,
           </ControlRow>
         )}
 
-        {/* The roster section only exists once inspection is on — when off
-            there's nothing to attach, so the header + empty row are just noise. */}
-        {enabled && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Typography.Text style={{ fontSize: 10, color: token.colorTextTertiary }}>
-                {t('shared.chrome.debug.attachedTabs')}
-              </Typography.Text>
-              {roster.length > 0 && (
-                <Badge
-                  count={roster.length}
-                  color={token.colorTextTertiary}
-                  size="small"
-                  style={{ color: token.colorBgContainer }}
-                />
-              )}
-            </div>
-            {roster.length > 0 ? (
-              roster.map((tab) => (
-                <RosterRow key={tab.tabId} tab={tab} token={token} isCurrent={tabId != null && tab.tabId === tabId} />
-              ))
-            ) : (
-              <Typography.Text style={{ fontSize: 11, color: token.colorTextTertiary, padding: '2px 4px' }}>
-                {t('shared.chrome.debug.noTabsAttached')}
-              </Typography.Text>
-            )}
+        {/* The browser is drawn only once inspection is on — when off there's
+            nothing to attach, so the drawing would mark no tab. */}
+        {enabled && windows !== null && windows.length > 0 && (
+          <div data-testid="debug-mode-browser" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <MiniBrowser
+              windows={windows}
+              windowName={(place) => t('shared.chrome.debug.browserWindow', { number: place })}
+              tabCount={(count) => t('shared.chrome.debug.browserTabs', { count })}
+              front={null}
+              ringOf={ringOf}
+              pinnedOf={(id) => attached.has(id) && pinned.includes(id)}
+              pressOf={pressOf}
+            />
+            <MiniBrowserLegend
+              marks={[
+                ['attached', t('shared.chrome.debug.legendAttached')],
+                ['paused', t('shared.chrome.debug.legendPaused')],
+                ['active', t('shared.chrome.debug.legendActive')],
+              ]}
+            />
+          </div>
+        )}
+
+        {pausedElsewhere.length > 0 && (
+          <div data-testid="debug-mode-paused-tabs" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {pausedElsewhere.map((tab) => (
+              <div
+                key={tab.tabId}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    fontSize: 11,
+                    color: token.colorWarning,
+                  }}
+                >
+                  {t('shared.chrome.debug.pausedOn', {
+                    tab: tab.title || tab.url || t('shared.chrome.debug.tabFallback', { id: tab.tabId }),
+                  })}
+                </span>
+                <Typography.Link style={{ fontSize: 11, flex: '0 0 auto' }} onClick={() => resumeDebugMode(tab.tabId)}>
+                  {t('shared.chrome.debug.resume')}
+                </Typography.Link>
+              </div>
+            ))}
           </div>
         )}
 
@@ -327,56 +428,3 @@ const ControlRow: React.FC<ControlRowProps> = ({ label, token, children }) => (
     {children}
   </div>
 );
-
-interface RosterRowProps {
-  tab: CdpRosterTab;
-  token: ReturnType<typeof theme.useToken>['token'];
-  /** This roster row is the tab the surface is currently on. */
-  isCurrent: boolean;
-}
-
-const RosterRow: React.FC<RosterRowProps> = ({ tab, token, isCurrent }) => {
-  const t = useT();
-  const handle = { kind: 'chrome-tab' as const, tabId: tab.tabId, windowId: tab.windowId, url: tab.url || undefined };
-  // The tab you're already on isn't a "switch to" target — it's highlighted
-  // instead, not clickable and with no jump affordance.
-  const navigable = !isCurrent && isPeerNavigable(handle);
-  const label = tab.title || tab.url || t('shared.chrome.debug.tabFallback', { id: tab.tabId });
-  const tooltip = isCurrent
-    ? t('shared.chrome.debug.onThisTab')
-    : navigable
-      ? t('shared.chrome.debug.switchTo', { target: tab.url || label })
-      : tab.url || label;
-  return (
-    <Tooltip title={tooltip} placement="top">
-      <button
-        type="button"
-        disabled={!navigable}
-        onClick={navigable ? () => void peerNavigate(handle) : undefined}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          width: '100%',
-          padding: '2px 4px',
-          border: 'none',
-          borderRadius: 4,
-          background: isCurrent ? token.colorPrimaryBg : 'transparent',
-          color: 'inherit',
-          cursor: navigable ? 'pointer' : 'default',
-          textAlign: 'left',
-          font: 'inherit',
-        }}
-      >
-        {tab.pinned && <PushpinFilled style={{ fontSize: 10, color: token.colorTextTertiary, flex: '0 0 auto' }} />}
-        <span style={{ fontSize: 11, color: token.colorTextTertiary, flex: '0 0 auto' }}>
-          {t('shared.chrome.debug.tabNumber', { number: tab.index + 1 })}
-        </span>
-        <span style={{ flex: 1, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {label}
-        </span>
-        {navigable && <ExportOutlined style={{ fontSize: 10, color: token.colorTextTertiary, flex: '0 0 auto' }} />}
-      </button>
-    </Tooltip>
-  );
-};

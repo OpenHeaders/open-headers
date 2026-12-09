@@ -92,12 +92,12 @@ const legacyActiveId = (ms: number, id: string) =>
 describe('projectExtensionWorkspacePostState', () => {
   it('returns post-state after seed + setExtensionWorkspace', async () => {
     const oracle = newOracle();
-    await oracle.apply(seedExtensionWorkspaces([ws()], 'ws-a', ctx(1)));
+    await oracle.apply(seedExtensionWorkspaces([ws()], 'ws-a', ctx(1)), 'person');
     const intent = setExtensionWorkspace(ctx(2), {
       slot: slot({ id: 'ws-b', name: 'New' }),
       orderKey: 'p',
     });
-    const result = await oracle.apply(intent.batch);
+    const result = await oracle.apply(intent.batch, 'person');
     expect(result.ok).toBe(true);
     const post = projectExtensionWorkspacePostState(oracle, intent.batch.mutations[0]);
     expect(post).not.toBeNull();
@@ -109,8 +109,9 @@ describe('projectExtensionWorkspacePostState', () => {
     const oracle = newOracle();
     await oracle.apply(
       seedExtensionWorkspaces([ws({ id: 'ws-a' }), ws({ id: 'ws-b', sortIndex: 1, name: 'B' })], 'ws-a', ctx(1)),
+      'person',
     );
-    await oracle.apply(removeExtensionWorkspace(ctx(2), { id: 'ws-a' }).batch);
+    await oracle.apply(removeExtensionWorkspace(ctx(2), { id: 'ws-a' }).batch, 'person');
     const post = projectExtensionWorkspaceSingleton(oracle);
     expect(post?.workspaces.map((w) => w.id)).toEqual(['ws-b']);
   });
@@ -119,9 +120,10 @@ describe('projectExtensionWorkspacePostState', () => {
     const oracle = newOracle();
     await oracle.apply(
       seedExtensionWorkspaces([ws({ id: 'ws-a' }), ws({ id: 'ws-b', sortIndex: 1, name: 'B' })], 'ws-a', ctx(1)),
+      'person',
     );
     const flip = setActiveWorkspace(ctx(2), { id: 'ws-b' });
-    await oracle.apply(flip.batch);
+    await oracle.apply(flip.batch, 'person');
     expect(projectExtensionWorkspaceSingleton(oracle)?.activeWorkspaceId).toBe('ws-b');
     // A pointer-type envelope carries the composed post-state too.
     const post = projectExtensionWorkspacePostState(oracle, flip.batch.mutations[0]);
@@ -131,9 +133,9 @@ describe('projectExtensionWorkspacePostState', () => {
 
   it('materializes the pointer without a create — the registry declares the singleton observable', async () => {
     const oracle = newOracle();
-    await oracle.apply(seedExtensionWorkspaces([ws({ id: 'ws-a' })], null, ctx(1)));
+    await oracle.apply(seedExtensionWorkspaces([ws({ id: 'ws-a' })], null, ctx(1)), 'person');
     expect(projectExtensionWorkspaceSingleton(oracle)?.activeWorkspaceId).toBeNull();
-    await oracle.apply(setActiveWorkspace(ctx(2), { id: 'ws-a' }).batch);
+    await oracle.apply(setActiveWorkspace(ctx(2), { id: 'ws-a' }).batch, 'person');
     expect(projectExtensionWorkspaceSingleton(oracle)?.activeWorkspaceId).toBe('ws-a');
   });
 
@@ -141,17 +143,18 @@ describe('projectExtensionWorkspacePostState', () => {
     const oracle = newOracle();
     await oracle.apply(
       seedExtensionWorkspaces([ws({ id: 'ws-a' }), ws({ id: 'ws-b', sortIndex: 1, name: 'B' })], 'ws-a', ctx(1)),
+      'person',
     );
     // A newer legacy row (an older hub's replicated pointer) names ws-b.
-    await oracle.apply(legacyActiveId(5, 'ws-b'));
+    await oracle.apply(legacyActiveId(5, 'ws-b'), 'person');
     expect(projectExtensionWorkspaceSingleton(oracle)?.activeWorkspaceId).toBe('ws-a');
     // The generic store still records the field; nobody reads it.
     const record = oracle.materializeOne(EXTENSION_WORKSPACE_ENTITY_TYPE, EXTENSION_WORKSPACE_ID);
     expect(record?.data).toMatchObject({ [EXTENSION_WORKSPACE_ACTIVE_ID_PATH]: 'ws-b' });
     // With no pointer row at all, a legacy row still composes to null.
     const bare = newOracle();
-    await bare.apply(seedExtensionWorkspaces([ws({ id: 'ws-a' })], null, ctx(1)));
-    await bare.apply(legacyActiveId(2, 'ws-a'));
+    await bare.apply(seedExtensionWorkspaces([ws({ id: 'ws-a' })], null, ctx(1)), 'person');
+    await bare.apply(legacyActiveId(2, 'ws-a'), 'person');
     expect(projectExtensionWorkspaceSingleton(bare)?.activeWorkspaceId).toBeNull();
   });
 
@@ -170,10 +173,11 @@ describe('projectExtensionWorkspacePostState', () => {
     const oracle = newOracle();
     await oracle.apply(
       seedExtensionWorkspaces([ws({ id: 'ws-a' }), ws({ id: 'ws-b', sortIndex: 1, name: 'B' })], 'ws-a', ctx(1)),
+      'person',
     );
     // Seed assigns ascending keys (m, n by walk); moving ws-b before ws-a
     // means giving it a key < 'm'. Use 'a' as a known-low marker.
-    await oracle.apply(moveExtensionWorkspaceBefore(ctx(2), { id: 'ws-b', orderKey: 'a' }).batch);
+    await oracle.apply(moveExtensionWorkspaceBefore(ctx(2), { id: 'ws-b', orderKey: 'a' }).batch, 'person');
     const post = projectExtensionWorkspaceSingleton(oracle);
     expect(post?.workspaces.map((w) => w.id)).toEqual(['ws-b', 'ws-a']);
     // sortIndex re-emitted from projection-position, not the legacy field
@@ -182,9 +186,15 @@ describe('projectExtensionWorkspacePostState', () => {
 
   it('keeps the latest payload on concurrent same-id sets (LWW)', async () => {
     const oracle = newOracle();
-    await oracle.apply(seedExtensionWorkspaces([], null, ctx(1)));
-    await oracle.apply(setExtensionWorkspace(ctx(2), { slot: slot({ id: 'w', name: 'old' }), orderKey: 'm' }).batch);
-    await oracle.apply(setExtensionWorkspace(ctx(3), { slot: slot({ id: 'w', name: 'new' }), orderKey: 'm' }).batch);
+    await oracle.apply(seedExtensionWorkspaces([], null, ctx(1)), 'person');
+    await oracle.apply(
+      setExtensionWorkspace(ctx(2), { slot: slot({ id: 'w', name: 'old' }), orderKey: 'm' }).batch,
+      'person',
+    );
+    await oracle.apply(
+      setExtensionWorkspace(ctx(3), { slot: slot({ id: 'w', name: 'new' }), orderKey: 'm' }).batch,
+      'person',
+    );
     const post = projectExtensionWorkspaceSingleton(oracle);
     expect(post?.workspaces[0].name).toBe('new');
   });
@@ -195,12 +205,13 @@ describe('projectExtensionWorkspacePostState', () => {
     // by a newer build survives this projector unchanged; narrowing to
     // the known vocabulary happens at enforcement/render sites only.
     const oracle = newOracle();
-    await oracle.apply(seedExtensionWorkspaces([ws({ id: 'ws-a', visibility: 'internal' })], 'ws-a', ctx(1)));
+    await oracle.apply(seedExtensionWorkspaces([ws({ id: 'ws-a', visibility: 'internal' })], 'ws-a', ctx(1)), 'person');
     await oracle.apply(
       setExtensionWorkspace(ctx(2), {
         slot: slot({ id: 'ws-b', name: 'B', visibility: 'org-only-future-value' }),
         orderKey: 'p',
       }).batch,
+      'person',
     );
     const post = projectExtensionWorkspaceSingleton(oracle);
     expect(post?.workspaces.map((w) => [w.id, w.visibility])).toEqual([
@@ -230,7 +241,7 @@ describe('projectExtensionWorkspacePostState', () => {
 
   it('seeds with no active id when null', async () => {
     const oracle = newOracle();
-    await oracle.apply(seedExtensionWorkspaces([ws()], null, ctx(1)));
+    await oracle.apply(seedExtensionWorkspaces([ws()], null, ctx(1)), 'person');
     const post = projectExtensionWorkspaceSingleton(oracle);
     expect(post?.activeWorkspaceId).toBeNull();
   });

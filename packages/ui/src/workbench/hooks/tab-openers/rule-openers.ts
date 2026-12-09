@@ -22,6 +22,9 @@ export interface UseRuleOpenersOptions {
   workspaceId: string | null;
   /** Surface attribution carried on every emitted envelope. */
   surfaceId: string;
+  /** Whether the person may make a rule. Where not, every road to a
+   *  new rule goes quiet: nothing is written and no tab opens. */
+  mayCreateRule: boolean;
 }
 
 export type RuleOpeners = Pick<
@@ -36,7 +39,7 @@ export type RuleOpeners = Pick<
 >;
 
 export function useRuleOpeners(
-  { rules, localCollections, workspaceId, surfaceId }: UseRuleOpenersOptions,
+  { rules, localCollections, workspaceId, surfaceId, mayCreateRule }: UseRuleOpenersOptions,
   { allTabs, addTab, switchTab, updateTab, setPendingRenameTabId }: TabOpenerContext,
 ): RuleOpeners {
   const { message } = App.useApp();
@@ -91,6 +94,7 @@ export function useRuleOpeners(
       initialDraft?: RuleDraft,
       origin?: TelemetryRuleCreatedOrigin,
     ) => {
+      if (!mayCreateRule) return;
       if (!workspaceId) {
         message.error(t('workbench.shell.toast.noActiveWorkspace'));
         return;
@@ -150,7 +154,17 @@ export function useRuleOpeners(
       });
       setPendingRenameTabId(tabId);
     },
-    [workspaceId, surfaceId, localCollections, generateDraftName, addTab, message, setPendingRenameTabId, t],
+    [
+      mayCreateRule,
+      workspaceId,
+      surfaceId,
+      localCollections,
+      generateDraftName,
+      addTab,
+      message,
+      setPendingRenameTabId,
+      t,
+    ],
   );
 
   const openEditTab = useCallback(
@@ -239,6 +253,7 @@ export function useRuleOpeners(
 
   const openDuplicateRuleScratch = useCallback(
     (content: Omit<Rule, 'uid' | 'path'>, opts?: { pinnedEnvId?: string | null }) => {
+      if (!mayCreateRule) return;
       const tabId = `rule-create-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       addTab({
         id: tabId,
@@ -252,7 +267,7 @@ export function useRuleOpeners(
         pinnedEnvId: opts?.pinnedEnvId,
       });
     },
-    [addTab],
+    [mayCreateRule, addTab],
   );
 
   return {

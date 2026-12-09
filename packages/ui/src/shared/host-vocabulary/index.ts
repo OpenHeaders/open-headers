@@ -14,9 +14,10 @@
  * that hasn't wired the seam still renders sensible copy.
  */
 
+import { type Host, viewerHostKind as hostKindOf } from '@openheaders/core/backends';
 import type { HostKind } from '@openheaders/core/types';
 
-export type Host = 'extension' | 'web' | 'desktop';
+export type { Host };
 
 interface HostVocabulary {
   /** Singular unit ("tab" / "window") for inline copy. */
@@ -49,7 +50,7 @@ export function getCurrentHost(): Host {
  * both browsers; only the desktop app is a desktop.
  */
 export function viewerHostKind(host: Host = currentHost): HostKind {
-  return host === 'desktop' ? 'desktop' : 'browser';
+  return hostKindOf(host);
 }
 
 export function instanceLabel(host: Host = currentHost): string {

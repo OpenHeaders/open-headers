@@ -1,3 +1,5 @@
+export type { SyncActsChangeMessage, SyncActsMessage, SyncActsWholeMessage } from './acts';
+export { SYNC_ACTS_TYPE, SyncActsMessageSchema } from './acts';
 export type {
   AppKind,
   AwarenessBroadcastEvent,
@@ -29,6 +31,7 @@ export {
   WS_SERVER_URL,
 } from './constants';
 export type {
+  DelegatedMockAnswers,
   DelegatedMockChannel,
   DelegatedMockFrame,
   DelegatedMockFrameParse,
@@ -45,12 +48,15 @@ export {
   DELEGATE_MOCK_STATE_CHANNEL,
   DELEGATE_MOCK_STOP_CHANNEL,
   DELEGATE_MOCK_UPDATE_CHANNEL,
+  DELEGATED_MOCK_ANSWER_UNREADABLE_MESSAGE,
   DELEGATED_MOCK_CALLS_CHANGED_FRAME,
   DELEGATED_MOCK_READ_CHANNELS,
   DELEGATED_MOCK_WORKSPACE_REQUIRED_MESSAGE,
   DELEGATED_MOCK_WRITE_CHANNELS,
   DELEGATED_MOCKS_CHANGED_FRAME,
   isDelegatedMockChannel,
+  parseDelegatedMockAnswer,
+  parseDelegatedMockCallsChanged,
   parseDelegatedMockFrame,
 } from './delegated-mocks';
 export {
@@ -166,6 +172,7 @@ export type {
   HostLocalSnapshotKey,
   SameDeviceOnlySnapshotKey,
   SensitiveSnapshotKey,
+  ServerAloneSnapshotKey,
   SyncSnapshotMessage,
   WorkspaceSnapshot,
 } from './snapshot';
@@ -175,18 +182,22 @@ export {
   redactHostLocalSnapshotKeys,
   redactSameDeviceOnlySnapshotKeys,
   redactSensitiveSnapshotKeys,
+  redactServerAloneSnapshotKeys,
   SAME_DEVICE_ONLY_SNAPSHOT_KEYS,
   SENSITIVE_SNAPSHOT_KEYS,
+  SERVER_ALONE_SNAPSHOT_KEYS,
   SNAPSHOT_SCHEMA_VERSION,
   SYNC_SNAPSHOT_TYPE,
   SyncSnapshotMessageSchema,
   WorkspaceSnapshotSchema,
 } from './snapshot';
+export { redactSnapshotRowAuthors } from './snapshot-row-authors';
 export type {
   SyncApplyAckErr,
   SyncApplyAckOk,
   SyncApplyRequest,
   SyncApplyResponse,
+  SyncAuthoredPostState,
   SyncBridgeMessage,
   SyncBroadcastEvent,
   SyncCollectionPostState,
@@ -208,6 +219,7 @@ export type {
   SyncOAuthBundlePostState,
   SyncPauseMarkerEntry,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -216,6 +228,7 @@ export type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,

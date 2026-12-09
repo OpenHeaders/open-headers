@@ -32,8 +32,10 @@ import {
   createWorkspaceTreeRuntime,
   type WorkspaceTreeGitStatusRpcResult,
   type WorkspaceTreeRuntime,
+  type WorkspaceTreeRuntimeOptions,
 } from '../../src/workspace-tree/runtime';
-import { createHostStorageFake } from './_host-storage-fake';
+import { createHostStorageFake, type HostStorageFake } from './_host-storage-fake';
+import { signInTheOperator } from './_operators-token';
 
 const run = promisify(execFile);
 
@@ -58,6 +60,8 @@ export interface RuntimeHarness {
   readonly rootDir: string;
   readonly workspaceId: string;
   readonly runtime: WorkspaceTreeRuntime;
+  /** The device's storage the runtime and its engine write. */
+  readonly storage: HostStorageFake;
   /** Every line the host logged, as `level scope text`. */
   readonly logged: string[];
   /** Every status frame the runtime sent, oldest first. */
@@ -76,7 +80,9 @@ export async function until(what: string, check: () => boolean | Promise<boolean
   }
 }
 
-export async function openRuntimeHarness(): Promise<RuntimeHarness> {
+export async function openRuntimeHarness(
+  options: Pick<WorkspaceTreeRuntimeOptions, 'keepsArrivalTrust'> = {},
+): Promise<RuntimeHarness> {
   const logged: string[] = [];
   const capture =
     (level: string) =>
@@ -90,7 +96,9 @@ export async function openRuntimeHarness(): Promise<RuntimeHarness> {
     debug: capture('debug'),
   };
   setHostLogger(logger);
-  setHostStorage(createHostStorageFake());
+  const storage = createHostStorageFake();
+  setHostStorage(storage);
+  await signInTheOperator();
   resetWorkspaceStore();
   setOracleHostHooks({ getActiveWorkspaceId, peekActiveWorkspaceId });
   __initGlobalSyncServiceForTests();
@@ -104,6 +112,7 @@ export async function openRuntimeHarness(): Promise<RuntimeHarness> {
   const base = createGitExec({ audit: () => undefined });
   const runtime = createWorkspaceTreeRuntime({
     hostId: 'host-harness',
+    ...options,
     gitRunner: (args, options) => base(args, { ...options, env: { ...IDENTITY_ENV, ...options.env } }),
     onGitStatus: (_workspaceId, status) => frames.push(status),
   });
@@ -115,6 +124,7 @@ export async function openRuntimeHarness(): Promise<RuntimeHarness> {
     rootDir,
     workspaceId,
     runtime,
+    storage,
     logged,
     frames,
     git: async (...args) =>

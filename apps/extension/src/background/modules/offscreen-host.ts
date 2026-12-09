@@ -1,14 +1,23 @@
 /**
- * Offscreen host — SW-side owner of the single offscreen document
- * that runs user-provided pre-request / test scripts (ARCHITECTURE
- * §19). One doc for the whole extension; one sandboxed iframe inside
- * it; one `oh.*` surface.
+ * Offscreen host — SW-side owner of the single offscreen document, and
+ * of the `oh.*` surface of the scripts a send runs (ARCHITECTURE §19).
+ * One doc for the whole extension; the sandboxed frame inside it holds
+ * the rooms' workers.
+ *
+ * A script runs in a room: an engine of its own, on a worker inside
+ * the document's sandboxed frame (`@openheaders/script-room`). The SW
+ * hands a run to the document and waits for its result
+ * (`./offscreen-room-runs`); which run it is, under which terms and
+ * what answers its calls is said here, behind the ledger every host's
+ * rooms stand behind (`createRoomScriptRuns`).
  *
  * Lifecycle:
- *   • Created on first `runScript(...)` via `chrome.offscreen.createDocument`.
- *     Idempotent — concurrent callers share the same spawn promise.
+ *   • Created on the first run or wire fetch via
+ *     `chrome.offscreen.createDocument`. Idempotent — concurrent
+ *     callers share the same spawn promise.
  *   • An idle timer closes the doc {@link IDLE_CLOSE_MS} after the
- *     last in-flight script settles. Re-spawns on next call.
+ *     last thing asked of it is answered, and every worker with it.
+ *     Re-spawns on next call.
  *   • If the doc is already alive but the next call lands during a
  *     spawn race, we queue on the creation promise and proceed.
  *
@@ -17,36 +26,40 @@
  *     side-effecting `oh.*` call crosses the SW via a typed host RPC.
  *   • `oh.variables.get` / `oh.vault.get` answer off the EXECUTION's
  *     variable scope — the resolution the send itself rode (the
- *     oracle's `script-scope.ts`), kept here under the execution id;
- *     a run dispatched without one answers off the ACTIVE workspace's
- *     mirrors. Scripts can't reach into another workspace's vault or
- *     variables either way; a write lands on the active workspace.
- *   • The sandbox iframe runs under a manifest-declared sandboxed
- *     origin (see `manifests/chrome/manifest.json` > `sandbox.pages`)
- *     so the CSP relaxation to allow `new Function(...)` is scoped to
- *     the sandbox page only.
+ *     oracle's `script-scope.ts`), kept in the ledger under the
+ *     execution id; a run dispatched without one answers off the ACTIVE
+ *     workspace's mirrors. Scripts can't reach into another workspace's
+ *     vault or variables either way; a write lands on the active
+ *     workspace, and the execution's scope takes the written row so the
+ *     script's next read resolves with it.
+ *   • A call is answered only for a run this host started and has not
+ *     seen settle: the id on a call is the room's word.
+ *   • The sandbox page is a manifest-declared sandboxed origin (see
+ *     `manifests/chrome/manifest.json` > `sandbox.pages`), the one
+ *     place that may compile the engine, and its own policy refuses
+ *     run-time code.
  *
- * Firefox has no `chrome.offscreen` API; callers on Firefox get a
- * `unsupported-runtime` rejection from `runScript` and surface the
- * limitation per-rule in the UI.
+ * Firefox has no `chrome.offscreen` API; callers gate on
+ * {@link isOffscreenSupported} and surface the limitation per-rule in
+ * the UI.
  */
 
 import type {
-  HttpScriptKind,
   RequestSnapshot,
   ResponseSnapshot,
-  ScriptExecutionRequest,
   ScriptExecutionResult,
   ScriptHostRequest,
   ScriptHostResponse,
-  ScriptPackageModule,
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
-import type { Request } from '@openheaders/core/types';
+import type { RunHttpScriptOptions } from '@openheaders/core/scripts/broker';
+import type { Request, Variable } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { logger } from '@utils/logger';
+import type { RunInRoomMessage } from '@/shared/script-rooms-wire';
 import type { WireFetchResult, WirePlan } from '@/shared/wire-fetch/plan';
 import { recordLog } from './observability-log';
+import { offscreenRoomRuns } from './offscreen-room-runs';
 
 // The absolute request executor import is deferred via a getter to
 // dodge the cycle: executor → offscreen-host (via oh.sendRequest) and
@@ -65,17 +78,12 @@ import { buildSetWorkspaceVarBatch } from '@openheaders/core/sync-builders/mutat
 import { getWorkspaceVariables } from '@openheaders/oracle/entity/environment-store';
 import { getTokenBundle as getOAuthTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
 import { activeWorkspaceScriptScope } from '@openheaders/oracle/live/request-exec/script-scope';
-import type { ScriptPackageCache } from '@openheaders/oracle/sync/caches/script-package-cache';
-import { SCRIPT_PACKAGE_REGISTRATION } from '@openheaders/oracle/sync/entity-registry';
-import {
-  getActiveCacheForRegistration,
-  getOracleForCurrentWorkspace,
-  nextSwMutatorContext,
-} from '@openheaders/oracle/sync/service/accessors';
+import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
+import { createRoomScriptRuns, type RoomAnswerer } from '@openheaders/oracle/live/script-host/room-runs';
+import { getOracleForCurrentWorkspace, nextSwMutatorContext } from '@openheaders/oracle/sync/service/accessors';
 
 const OFFSCREEN_URL = 'offscreen.html';
 const IDLE_CLOSE_MS = 30_000;
-const SCRIPT_EXECUTE_TRANSPORT_TIMEOUT_MS = 60_000;
 
 // ── Capability probe ──────────────────────────────────────────────
 
@@ -165,95 +173,66 @@ export class OffscreenUnavailableError extends Error {
   }
 }
 
-// ── Public API ────────────────────────────────────────────────────
+// ── Runs ──────────────────────────────────────────────────────────
 
-/** The SW runs the HTTP pair alone — the workbench page's sessions
- *  (WebSocket, MQTT) run their hooks on the page realm's own host. */
-export interface RunScriptOptions {
-  kind: HttpScriptKind;
-  source: string;
-  request: RequestSnapshot;
-  response?: ResponseSnapshot;
-  credentialRef?: string;
-  timeoutMs?: number;
-  /**
-   * Which execution surface this script runs for. `'chain'` (a Live
-   * Workflow step with `runScripts: true`) gets a READ-ONLY host API:
-   * `oh.sendRequest` and `oh.variables.set` are rejected — a scheduled
-   * background refresh must not send unmetered extra requests (no
-   * rate-limit bucket, no bypass header → DNR feedback loop) or write
-   * workspace state; the chain's sanctioned output path is captures →
-   * live variables. Default `'interactive'` = full `oh.*` surface.
-   */
-  hostContext?: 'interactive' | 'chain';
-  /** The execution's variable scope — what `oh.variables.get` and
-   *  `oh.vault.get` read; see the module doc. */
-  scope?: ScriptVariableScope;
-}
-
-/** Execution ids currently running under `hostContext: 'chain'` —
- *  consulted by the host-RPC gate below. */
-const chainExecutionIds = new Set<string>();
-
-/** The variable scope of every execution in flight that carries one. */
-const executionScopes = new Map<string, ScriptVariableScope>();
-
-/** Host ops rejected for chain-context executions. */
-const CHAIN_BLOCKED_OPS = new Set<ScriptHostRequest['op']>(['sendRequest', 'variables.set']);
-
-let nextExecCounter = 0;
-
-function nextExecutionId(): string {
-  nextExecCounter += 1;
-  // Include SW boot moment so two boots can't collide via module-local
-  // counter reset.
-  return `exec-${Date.now().toString(36)}-${nextExecCounter}`;
-}
-
-export async function runScript(opts: RunScriptOptions): Promise<ScriptExecutionResult> {
-  if (!opts.source?.trim()) {
-    // No-op source → no-op result. Saves an offscreen spawn for the
-    // common "no script configured" path.
-    return {
-      executionId: nextExecutionId(),
-      succeeded: true,
-      assertions: [],
-      consoleLog: [],
-      durationMs: 0,
-    };
-  }
-
+/** Asks the offscreen document one thing: it is opened for the ask, and kept open until it is answered. */
+async function askOffscreenDocument(message: RunInRoomMessage): Promise<unknown> {
   await ensureOffscreen();
   if (idleTimer) {
     clearTimeout(idleTimer);
     idleTimer = null;
   }
   inFlight += 1;
-
-  const packages = listActiveScriptPackages();
-  const executionId = nextExecutionId();
-  const request: ScriptExecutionRequest = {
-    executionId,
-    kind: opts.kind,
-    source: opts.source,
-    request: opts.request,
-    response: opts.response,
-    credentialRef: opts.credentialRef,
-    timeoutMs: opts.timeoutMs,
-    packages: packages.length > 0 ? packages : undefined,
-  };
-
-  if (opts.hostContext === 'chain') chainExecutionIds.add(executionId);
-  if (opts.scope !== undefined) executionScopes.set(executionId, opts.scope);
   try {
-    const result = await sendExecuteToOffscreen(request);
-    return result;
+    return await chrome.runtime.sendMessage(message);
   } finally {
-    chainExecutionIds.delete(executionId);
-    executionScopes.delete(executionId);
     inFlight -= 1;
     if (inFlight <= 0) scheduleIdleClose();
   }
+}
+
+/** A fault on the host's side of a room's wall, in this host's log. No word of it is in a result. */
+export function noteRoomFault(detail: string): void {
+  recordLog({ subsystem: 'scripts', op: 'execute', level: 'error', message: detail, context: {} });
+}
+
+/** What answers the calls of the runs out in the document's rooms, handed over as the runs are opened. */
+let answerCall: RoomAnswerer | null = null;
+
+const scripts = createRoomScriptRuns({
+  openRuns(answer) {
+    answerCall = answer;
+    return offscreenRoomRuns({
+      askDocument: askOffscreenDocument,
+      noteFault: noteRoomFault,
+      closeDocument: () => void teardown('shutdown'),
+    });
+  },
+  handleHostRequest: handleScriptHostRequest,
+});
+
+/**
+ * Runs one script of a send, in a room of its own. The SW runs the HTTP
+ * pair alone — the workbench page's sessions (WebSocket, MQTT) run
+ * their hooks in the page's own rooms. Whatever happened is a result.
+ */
+export function runScript(opts: RunHttpScriptOptions): Promise<ScriptExecutionResult> {
+  return scripts.runScript(opts);
+}
+
+/**
+ * Answers one `oh.*` call a run in the document's rooms made — wired by
+ * `message-handler`, where `{ target: 'background', type:
+ * 'script.host-request' }` lands. A call under a run this host is not
+ * running, and a write or a send from a workflow's run, is refused in
+ * the ledger's words; an admitted call goes to the servicing below. An
+ * accident under it is thrown, after the host's log was told: the door
+ * answers that call with no answer, and the script reads the room's one
+ * sentence.
+ */
+export async function answerRoomCall(request: ScriptHostRequest): Promise<ScriptHostResponse> {
+  if (answerCall === null) throw new Error('the script runs of this host are not open');
+  return answerCall(request);
 }
 
 /** Ceiling on the wire-fetch reply transport when the plan carries no
@@ -312,89 +291,34 @@ export async function runWireFetch(plan: WirePlan): Promise<WireFetchResult> {
   }
 }
 
-/**
- * Snapshot the ACTIVE workspace's script packages for `oh.require` —
- * same workspace posture as the host RPCs (variables / vault). Reads
- * the in-memory sync cache; an unhydrated or missing service yields
- * no packages rather than blocking the execution.
- */
-function listActiveScriptPackages(): ScriptPackageModule[] {
-  const cache = getActiveCacheForRegistration<ScriptPackageCache>(SCRIPT_PACKAGE_REGISTRATION);
-  if (!cache) return [];
-  return cache.getScriptPackages().map((p) => ({ name: p.name, source: p.source }));
-}
-
-async function sendExecuteToOffscreen(request: ScriptExecutionRequest): Promise<ScriptExecutionResult> {
-  const transport = new Promise<ScriptExecutionResult>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`offscreen script.execute transport timed out after ${SCRIPT_EXECUTE_TRANSPORT_TIMEOUT_MS}ms`));
-    }, SCRIPT_EXECUTE_TRANSPORT_TIMEOUT_MS);
-
-    chrome.runtime
-      .sendMessage({ target: 'offscreen', type: 'script.execute', request })
-      .then((reply: unknown) => {
-        clearTimeout(timer);
-        if (!reply || typeof reply !== 'object') {
-          reject(new Error('offscreen returned no reply for script.execute'));
-          return;
-        }
-        resolve(reply as ScriptExecutionResult);
-      })
-      .catch((err: Error) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-  });
-
-  try {
-    return await transport;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    recordLog({
-      subsystem: 'scripts',
-      op: 'execute',
-      level: 'error',
-      message: `script.execute transport failed: ${message}`,
-      context: { scriptKind: request.kind, executionId: request.executionId },
-    });
-    return {
-      executionId: request.executionId,
-      succeeded: false,
-      error: { name: 'OffscreenTransportError', message },
-      assertions: [],
-      consoleLog: [],
-      durationMs: 0,
-    };
-  }
-}
-
 // ── Host RPC (oh.variables / oh.vault / oh.sendRequest) ───────────
 
 /**
- * Handle an incoming host-request from the offscreen doc. Wired by
- * `message-handler.ts` — messages with `{ target: 'background', type:
- * 'script.host-request' }` land here. Always resolves with a
- * `ScriptHostResponse` — never throws — so the broker can forward it
- * back to the sandbox without additional error handling.
+ * The SW's `oh.*` servicing: answers one admitted call of a run under
+ * the variable scope its send resolved with (`null` for a run
+ * dispatched without one).
+ *
+ * A refusal this host MEANS — an empty name, no sync service, a write
+ * the oracle rejected, a session op — is answered in its own words,
+ * which the script reads. Anything else thrown under a call is an
+ * accident and is let through as it was thrown: what a script reads of
+ * it is the rooms' rule, their one fixed sentence.
  */
-export async function handleScriptHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse> {
+export async function handleScriptHostRequest(
+  request: ScriptHostRequest,
+  scope: ScriptVariableScope | null,
+): Promise<ScriptHostResponse> {
   try {
-    // Chain-context gate — see `RunScriptOptions.hostContext`.
-    if (chainExecutionIds.has(request.executionId) && CHAIN_BLOCKED_OPS.has(request.op)) {
-      const api = request.op === 'sendRequest' ? 'oh.sendRequest' : 'oh.variables.set';
-      return errorReply(
-        request.executionId,
-        request.rpcId,
-        `${api} is not available in workflow runs — step scripts are read-only (captures publish values; requests belong to steps)`,
-      );
-    }
-    const scope = executionScopes.get(request.executionId) ?? null;
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));
-      case 'variables.set':
-        await writeWorkspaceVariable(request.name, request.value);
+      case 'variables.set': {
+        const written = await writeWorkspaceVariable(request.name, request.value);
+        // The execution's scope takes the row it wrote; a run dispatched
+        // without one reads the mirrors, which hold it already.
+        scope?.takeWorkspaceVariable(written);
         return okReply(request, null);
+      }
       case 'vault.get':
         return okReply(request, await resolveVaultRef(request.ref, scope));
       case 'sendRequest':
@@ -415,8 +339,8 @@ export async function handleScriptHostRequest(request: ScriptHostRequest): Promi
       }
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return errorReply(request.executionId, request.rpcId, message);
+    if (!(err instanceof ScriptHostRefusal)) throw err;
+    return errorReply(request.executionId, request.rpcId, err.message);
   }
 }
 
@@ -438,32 +362,30 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
   return (scope ?? (await activeWorkspaceScriptScope())).readVariable(name);
 }
 
-async function writeWorkspaceVariable(name: string, value: string): Promise<void> {
+/** Writes the workspace variable and answers the row as written. */
+async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('oh.variables.set: empty variable name');
+  if (!trimmed) throw new ScriptHostRefusal('oh.variables.set: empty variable name');
   const oracle = getOracleForCurrentWorkspace();
   const ctx = nextSwMutatorContext({ surfaceId: 'sw-script-host' });
   if (!oracle || !ctx) {
-    throw new Error('oh.variables.set: sync service not initialized');
+    throw new ScriptHostRefusal('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
-  const { batch } = buildSetWorkspaceVarBatch(
-    {
-      variable: {
-        uid: existing?.uid ?? generateUid(),
-        name: trimmed,
-        value,
-        type: existing?.type ?? 'default',
-      },
-    },
-    ctx,
-  );
-  const result = await oracle.apply(batch);
+  const variable: Variable = {
+    uid: existing?.uid ?? generateUid(),
+    name: trimmed,
+    value,
+    type: existing?.type ?? 'default',
+  };
+  const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
+  const result = await oracle.apply(batch, 'host');
   if (!result.ok) {
-    throw new Error(
+    throw new ScriptHostRefusal(
       `oh.variables.set: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
     );
   }
+  return variable;
 }
 
 async function resolveVaultRef(ref: string, scope: ScriptVariableScope | null): Promise<string | null> {

@@ -15,6 +15,7 @@ import { cliConfigPath, readCliConfig } from './config-store';
 import { type Connection, resolveConnection } from './connection';
 import { OperationFailedError, UsageError } from './exit-codes';
 import { interruptible } from './interrupt';
+import { type Reporter, reporterFor } from './reporter-choice';
 import { resolveEnvironmentTarget } from './resolvers';
 import { callTool } from './rpc';
 import { formatRunHuman, formatRunJUnit, formatRunSummary, type RunReport } from './run-reporters';
@@ -44,8 +45,6 @@ export const RUN_COMMANDS = RUN_KINDS.map((verb) => ({
     bail: { type: 'boolean' },
   } as const,
 }));
-
-type Reporter = 'human' | 'json' | 'junit';
 
 interface ParsedRun {
   kind: RunKind;
@@ -100,14 +99,6 @@ function parseRunArgs(argv: readonly string[]): ParsedRun {
 
 function isRunKind(raw: string): raw is RunKind {
   return (RUN_KINDS as readonly string[]).includes(raw);
-}
-
-/** `--json` stays the machine-contract alias everywhere; here it is
- *  exactly the json reporter. */
-function reporterFor(raw: string | boolean | undefined, json: boolean): Reporter {
-  const value = typeof raw === 'string' ? raw : json ? 'json' : 'human';
-  if (value === 'human' || value === 'json' || value === 'junit') return value;
-  throw new UsageError("--reporter must be 'human', 'json', or 'junit'");
 }
 
 function reporterText(reporter: Reporter, report: RunReport, payloadText: string): string {

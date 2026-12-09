@@ -4,10 +4,27 @@
  * `live-chain-adapter` without importing it.
  */
 
+import type { WorkflowRunPlace } from '@openheaders/core/execution-place';
 import type { RunTrigger } from '@openheaders/core/live';
 import type { LiveWorkflow } from '@openheaders/core/types';
 
 export interface LiveRefreshAdapter {
+  /**
+   * Whether this runner runs every step of the workflow. A run is whole
+   * at one place or not at all, so the scheduler holds no timer for a
+   * workflow its runner would refuse: such a workflow's schedule is
+   * fired by a host that runs it whole — the desktop app, a server.
+   */
+  runsWhole(workflow: LiveWorkflow): boolean;
+
+  /**
+   * Where a run of this workflow opens its connections — what a fire
+   * asks before its gates, so a place that is not ready is a wait and
+   * never a failed run. `undefined` where nobody answers a place in this
+   * worker.
+   */
+  runPlaceFor?(workspaceId: string, workflow: LiveWorkflow): Promise<WorkflowRunPlace | undefined>;
+
   /**
    * Execute a workflow's chain of steps against the given env and
    * write the result to the cache (either `putWorkflowRunCache` on
@@ -30,6 +47,9 @@ export interface LiveRefreshAdapter {
    *
    * `stop` aborts when a person stops the run — their own, or a fire's.
    * A run it ends writes nothing and throws `ManualRunStopped`.
+   *
+   * `place` is the run's place where its caller already asked it — a
+   * fire's own read. Absent, the adapter asks.
    */
   refreshWorkflow(args: {
     workspaceId: string;
@@ -39,6 +59,7 @@ export interface LiveRefreshAdapter {
     runId?: string;
     trigger?: RunTrigger;
     stop?: AbortSignal;
+    place?: WorkflowRunPlace;
   }): Promise<void>;
 }
 

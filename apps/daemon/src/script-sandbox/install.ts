@@ -1,79 +1,79 @@
 /**
- * Daemon script runtime — composition root. Registers ONE capability,
- * Safe mode, over the host-neutral broker and `oh.*` servicing from
- * `@openheaders/oracle-host-node/daemon` with the permission-model
- * fork transport. The daemon NEVER runs Developer mode — there is no
- * chooser surface for it and no developer registration here; forwarded
- * web-tab sends and daemon-local dispatches all resolve Safe (the
- * spine's `resolveScriptRunner` never reads the mode slot for either).
+ * A server's script room — composition root.
  *
- * Distribution honesty:
- *   • The SEA single binary (also the Docker image) registers NOTHING:
- *     a SEA re-exec cannot carry the `--permission` flag today, and a
- *     weaker runtime must not ship under the Safe label — those
- *     distributions keep the "scripts don't run here" posture.
- *   • A dev run from `src/` has no built runner bundle beside its
- *     entry; it also registers nothing rather than forking un-isolated.
+ * A server run from Node runs a script in the engine's room
+ * (`@openheaders/script-room`): a fresh engine for a send's script, one
+ * engine for a live session's hooks, each on a worker thread of its
+ * own, with text alone across the room's wall and the limits this
+ * process owns. The server's own thread runs no script: it hands a run
+ * over and answers its `oh.*` calls, behind the ledger
+ * (`createRoomScriptRuns`).
+ *
+ * Safe is the one mode a server has. It is registered in the one
+ * registry every gate asks (`setHostScriptCapabilities`), so a send
+ * another host asks for, a suite and a workflow step find the same
+ * room, and no other host is told anything.
+ *
+ * The threads are started from the entry this server's build made for
+ * them (`./room-thread-entry`): a file beside a server run from Node,
+ * a text inside the single-file build. A server that has none — a run
+ * from sources, a broken install, a binary packed without it —
+ * registers NO room: its scripts stay off and its log says so. Never
+ * half a room.
+ *
+ * No thread is started here: the first script starts the first.
  */
 
-import { existsSync } from 'node:fs';
-import * as path from 'node:path';
-import { isSea } from 'node:sea';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import {
-  createScriptBroker,
+  createRoomScriptRuns,
   handleScriptHostRequest,
   setHostScriptCapabilities,
 } from '@openheaders/oracle-host-node/daemon';
-import { createForkTransport } from './fork-transport';
+import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { type RoomThreadEntry, runsAtOnce, workerThreads } from '@openheaders/script-room/node/worker-threads';
+import { threadedRuns } from '@openheaders/script-room/threaded-runs';
+import { locateRoomThread } from './room-thread-entry';
 
 const SCOPE = 'script-runtime';
 
 export interface ScriptRuntimeHandle {
+  /** Clears the registration and ends every thread. */
   dispose(): void;
 }
 
-/**
- * The self-contained runner bundle ships beside the daemon entries
- * (`dist/script-runner.js`) — anchored on the entry script exactly like
- * the static web root, because the bundler places this module in a
- * chunk while both entries sit beside the staged file.
- */
-function resolveRunnerPath(): string | null {
-  const entryScript = process.argv[1];
-  if (entryScript === undefined) return null;
-  const runner = path.join(path.dirname(path.resolve(entryScript)), 'script-runner.js');
-  return existsSync(runner) ? runner : null;
-}
-
-/** Install the Safe runtime, or return null where it cannot honor the
- *  Safe promise (SEA binary, runner bundle absent). */
-export function installScriptRuntime(): ScriptRuntimeHandle | null {
-  if (isSea()) {
-    logger.info(SCOPE, 'single-binary build — scripts stay off on this distribution');
+export function installScriptRuntime(
+  roomThread: RoomThreadEntry | null = locateRoomThread(),
+): ScriptRuntimeHandle | null {
+  if (roomThread === null) {
+    logger.info(SCOPE, 'no script room in this build — scripts stay off');
     return null;
   }
-  const runnerPath = resolveRunnerPath();
-  if (runnerPath === null) {
-    logger.warn(SCOPE, 'script-runner.js not found beside the daemon entry — scripts stay off');
-    return null;
-  }
-  const broker = createScriptBroker({
-    createTransport: createForkTransport(runnerPath),
+  const atOnce = runsAtOnce();
+  const scripts = createRoomScriptRuns({
+    openRuns: (answer) =>
+      threadedRuns(
+        { answer, limits: ROOM_LIMITS, noteFault: (detail) => logger.warn(SCOPE, detail) },
+        workerThreads(roomThread),
+        atOnce,
+      ),
     handleHostRequest: handleScriptHostRequest,
   });
   setHostScriptCapabilities({
     safe: {
       mode: 'safe',
-      runScript: (opts) => broker.runScript(opts),
-      endSession: (sessionId) => broker.endSession(sessionId),
+      runScript: (opts) => scripts.runScript(opts),
+      endSession: (sessionId) => scripts.endSession(sessionId),
     },
   });
-  logger.info(SCOPE, `safe script runtime installed (${runnerPath})`);
+  logger.info(
+    SCOPE,
+    `scripts run in rooms, Safe only — ${atOnce.oneShots} at the same moment at the most, and those of ${atOnce.sessions} live sessions`,
+  );
   return {
     dispose(): void {
       setHostScriptCapabilities(null);
-      broker.dispose();
+      scripts.dispose();
     },
   };
 }

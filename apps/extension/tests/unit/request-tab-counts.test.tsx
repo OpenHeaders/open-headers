@@ -145,6 +145,23 @@ describe('request editor tab unsaved (salmon) tones', () => {
     expect(labelWithUnsaved('docs', {}).querySelector('[data-testid="oh-section-unsaved"]')).toBeNull();
   });
 
+  it('puts the chip it is handed on the Scripts label alone, between its text and its dot', () => {
+    const chip = <span data-testid="scripts-chip" />;
+    const unsaved = { ...NO_UNSAVED_SECTIONS, preRequestScript: true };
+    const items = buildRequestTabItems(emptyDraft(), NONE, t, chip, undefined, unsaved);
+    const { container } = render(<div>{items.find((i) => i.key === 'scripts')?.label}</div>);
+    const marks = Array.from(container.querySelectorAll('[data-testid]')).map((el) => el.getAttribute('data-testid'));
+    expect(marks).toEqual(['scripts-chip', 'oh-section-unsaved']);
+    // The chip keeps its own lead: the label's text runs straight up to it.
+    expect(container.querySelector('[data-testid="scripts-chip"]')?.previousSibling?.textContent).toBe('Scripts');
+    cleanup();
+    for (const item of items.filter((i) => i.key !== 'scripts')) {
+      const other = render(<div>{item.label}</div>);
+      expect(other.container.querySelector('[data-testid="scripts-chip"]'), item.key).toBeNull();
+      cleanup();
+    }
+  });
+
   it.each([
     ['params', { ...NO_UNSAVED_SECTIONS, params: true }, undefined],
     ['authorization', { ...NO_UNSAVED_SECTIONS, auth: true }, undefined],

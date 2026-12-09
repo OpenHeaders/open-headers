@@ -25,6 +25,9 @@
  * Ahead of those three are a **host-local floor** — per-surface UI state
  * (the dock layout singleton) never crosses any wire, either direction
  * (`isHostLocalMutation`; the inbound bridge holds the mirror drop) —
+ * an **authorship floor** — a record the server writes by itself (the
+ * people record) never goes from a host toward a backend
+ * (`isServerAloneKind`; a hub's bridge holds the mirror drop) —
  * and a **reach floor (WS-B B1)**: a same-device-only
  * mutation (a vault root secret) must never cross the wire to an
  * off-device backend. This is the client→backend mirror of the host-side
@@ -39,11 +42,17 @@
  * a check that never ran.
  */
 
-import { consumedOrgIds, emitAuditEntry, getIdentitySnapshot, hasCapability } from '@openheaders/core/identity';
+import {
+  consumedOrgIds,
+  emitAuditEntry,
+  getIdentitySnapshot,
+  hasCapability,
+  isServerAloneKind,
+} from '@openheaders/core/identity';
 import { isHostLocalMutation, isSameDeviceOnlyMutation, type MutationEnvelope } from '@openheaders/core/sync';
 
 /** Which layer withheld the envelope — drives caller logging + queue handling. */
-export type OutboundDropLayer = 'local' | 'reach' | 'echo' | 'tenancy' | 'authz';
+export type OutboundDropLayer = 'local' | 'server-alone' | 'reach' | 'echo' | 'tenancy' | 'authz';
 
 export type OutboundVerdict =
   | { readonly allow: true }
@@ -96,6 +105,12 @@ export function evaluateOutboundEnvelope(envelope: MutationEnvelope): OutboundVe
   // it needs no host predicate and runs before everything.
   if (isHostLocalMutation(envelope)) {
     return { allow: false, layer: 'local', reason: `${envelope.body.type} is host-local` };
+  }
+
+  // Authorship floor: a record the server writes by itself never goes
+  // from a host toward a backend, whoever the person is.
+  if (isServerAloneKind(envelope.body.type)) {
+    return { allow: false, layer: 'server-alone', reason: `${envelope.body.type} is the server's alone to write` };
   }
 
   // Reach floor (WS-B B1): a same-device-only mutation (vault root secret)

@@ -17,7 +17,7 @@ import type { Catalog } from '../../types';
 
 export const panelNetwork = {
   // ── Network tool window — header chrome + menus ─────────────────────
-  'panel.network.filterSyntaxHelp': 'Ayuda de sintaxis de filtrado',
+  'panel.network.filterInfo.properties': 'Este filtro también admite términos key:value, como status-code:404.',
   'panel.network.aboutTypeFilters': 'Acerca de los filtros por tipo de solicitud',
   'panel.network.aboutSorting': 'Acerca de la ordenación',
 

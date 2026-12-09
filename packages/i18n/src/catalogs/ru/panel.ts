@@ -80,9 +80,16 @@ export const panel = {
   'panel.filter.placeholder': 'Фильтр',
   'panel.filter.clear': 'Очистить',
   'panel.filter.clearAria': 'Очистить фильтр',
-  'panel.filter.matchCase': 'Учитывать регистр (Alt+C)',
-  'panel.filter.wholeWord': 'Только слово целиком (Alt+W)',
-  'panel.filter.regex': 'Регулярное выражение (Alt+R)',
+  'panel.filter.matchCase': 'Учитывать регистр ({shortcut})',
+  'panel.filter.wholeWord': 'Только слово целиком ({shortcut})',
+  'panel.filter.regex': 'Регулярное выражение ({shortcut})',
+  'panel.filter.info.title': 'Сопоставление текста',
+  'panel.filter.info.summary':
+    'Введённый текст ищется в любом месте, без учёта регистра. Три переключателя меняют это.',
+  'panel.filter.info.matchCase': 'Учитывать регистр: прописные и строчные буквы должны совпадать. {shortcut}',
+  'panel.filter.info.wholeWord': 'Только слово целиком: текст не должен быть частью более длинного слова. {shortcut}',
+  'panel.filter.info.regex': 'Регулярное выражение: текст читается как шаблон. {shortcut}',
+  'panel.filter.info.aria': 'О сопоставлении текста',
   'panel.filter.more': 'Ещё',
   'panel.filter.hiddenClearFilter': 'Очистить фильтр',
   'panel.filter.hiddenDismiss': 'Скрыть',
@@ -96,6 +103,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Скрыть data-URL',
   'panel.moreFilters.hideExtensionUrls': 'Скрыть URL-адреса расширений',
   'panel.moreFilters.blockedRequests': 'Заблокированные запросы',
+  'panel.moreFilters.subdomain': 'Запросы к поддоменам',
   'panel.moreFilters.thirdParty': 'Сторонние запросы',
   'panel.moreFilters.swRequests': 'Запросы сервис-воркера',
   'panel.moreFilters.sendsCookies': 'Запросы, отправляющие cookie',
@@ -226,6 +234,8 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Показывать только',
   'panel.info.moreFilters.blocked': 'Заблокированные запросы',
   'panel.info.moreFilters.blockedDesc': 'Оставить в списке только запросы, заблокированные правилом.',
+  'panel.info.moreFilters.subdomain': 'Запросы к поддоменам',
+  'panel.info.moreFilters.subdomainDesc': 'Ограничить запросами к другому хосту в домене страницы.',
   'panel.info.moreFilters.thirdParty': 'Сторонние запросы',
   'panel.info.moreFilters.thirdPartyDesc':
     'Оставить только запросы, источник которых отличается от источника страницы.',
@@ -375,6 +385,28 @@ export const panel = {
   'panel.status.theme.dark': 'Тёмная',
   'panel.status.theme.auto': 'Авто',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Следовать за вкладкой в фокусе',
+  'panel.heldWindow.stillOn': 'По-прежнему на',
+  'panel.heldWindow.frontNotInspectable': 'Вкладку в фокусе нельзя изучить.',
+  'panel.heldWindow.unsavedEdit': 'Несохранённая правка удерживает окно на этой вкладке.',
+  'panel.heldWindow.debugOn': 'Режим отладки включён: каждая вкладка, за которой следует окно, отлаживается.',
+  'panel.heldWindow.noTab': 'Нет вкладки для изучения',
+  'panel.heldWindow.waiting': 'Ожидание вкладки',
+  'panel.heldWindow.waitingHint': 'Перейдите на веб-страницу, чтобы изучить её.',
+  'panel.heldWindow.card.about':
+    'Окно показывает активную вкладку того окна браузера, в котором вы щёлкнули последним.',
+  'panel.heldWindow.card.off': 'Выключено: окно остаётся на «{tab}».',
+  'panel.heldWindow.card.on': 'Включено: окно на вкладке в фокусе, «{tab}».',
+  'panel.heldWindow.card.cannotShow': 'По-прежнему на «{tab}»: вкладку в фокусе нельзя изучить.',
+  'panel.heldWindow.card.unsavedEdit': 'По-прежнему на «{tab}»: несохранённая правка удерживает окно там.',
+  'panel.heldWindow.card.noTab':
+    'Нет вкладки для изучения. Окно возьмёт следующую веб-страницу, которая станет вкладкой в фокусе.',
+  'panel.heldWindow.card.window': 'Окно {number}',
+  'panel.heldWindow.card.lastClicked': 'последний щелчок здесь',
+  'panel.heldWindow.card.legendActive': 'активна в своём окне',
+  'panel.heldWindow.card.legendOn': 'это окно на ней',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Свернуть этот раздел',
@@ -393,7 +425,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Поиск (нажмите Enter)',
   'panel.search.inputAria': 'Поиск по захваченным данным',
-  'panel.search.syntaxHelp': 'Справка по синтаксису поиска',
   'panel.search.run': 'Искать',
   'panel.search.runTitle': 'Выполнить поиск (Enter)',
   'panel.search.cancel': 'Отмена',

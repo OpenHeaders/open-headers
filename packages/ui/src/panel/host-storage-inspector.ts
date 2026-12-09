@@ -33,6 +33,7 @@ export type {
   SiteDataType,
   StorageInspectorHost,
   StorageInvalidationKind,
+  StoragePartition,
   StorageQuota,
   StorageQuotaBreakdownRow,
   StorageScope,

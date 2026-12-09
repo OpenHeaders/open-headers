@@ -1,7 +1,9 @@
 /**
  * CookiesView — the Cookies section of the inspector. Composes the
  * filter toolbar, request / response cookie sections, insight cards,
- * and the rule-creation CTAs.
+ * and the rule-creation CTAs. Who may not make a rule gets no rule CTA
+ * — the override menu, a card's, a row's; a cookie's own add, edit and
+ * delete write the browser's jar and stay.
  *
  * Design principle: columns encode the raw facts; chips encode facts
  * NOT in any column (semantic role / lifecycle / cross-cell warnings);
@@ -33,11 +35,13 @@ import { App } from 'antd';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
 import { useModifiedSettings, useResetSettings, useSetting } from '@openheaders/ui/workbench/settings/hooks';
-import { deleteKeyForRow, emptyEditForm } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, deleteKeyForRow, emptyEditForm } from '../../data/cookies/cookie-edit';
 import { enrichCookies } from '../../data/cookies/cookie-enrich';
 import { hasCookieQueryError, parseCookieQuery, type CookieFilterToken } from '../../data/cookies/cookie-filter';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { FilterInput } from '../FilterInput';
+import { useColumnWidthsFor } from '../held-column-widths';
 import { cookieHeaderRuleTouched } from '../../data/cookies/cookie-indicators';
 import {
   getEditedCookieKeys,
@@ -65,6 +69,7 @@ import { CookieEditPopover } from './cookies/CookieEditPopover';
 import { CookieInsightCard } from './cookies/CookieInsightCard';
 import { COOKIE_VIEW_MENU_KEYS, CookieMoreFiltersMenu, CookieViewMenu } from './cookies/CookieMenus';
 import { CookieSection } from './cookies/CookieSection';
+import { REQUEST_COOKIES_TABLE } from './cookies/cookie-table-columns';
 
 export interface CookiesViewProps {
   row: InspectorRowWithFires;
@@ -80,8 +85,12 @@ export interface CookiesViewProps {
     anchorEl: HTMLElement,
   ) => void;
   /** Open a jar cookie as an editor-tab document (the edit popover's
-   *  "Open in new tab" link). */
-  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string) => void;
+   *  "Open in new tab" link) — with the popover's unsaved fields when it
+   *  holds any: the host's tabs take the hand-off. */
+  onOpenCookieDocument?: (cookieKey: JarCookieKey, scopeUrl: string, handOff?: CookieEditFormValues) => void;
+  /** Move the Add form into a draft document tab (its "Open in new
+   *  tab" link) — a host whose tabs hold a cookie no jar has yet. */
+  onOpenCookieDraft?: (form: CookieEditFormValues, scopeUrl: string) => void;
 }
 
 // Empty HAR placeholder for lifecycles that haven't landed a HAR shell yet —
@@ -132,8 +141,15 @@ function addCookieInfo(t: Translate): InfoPopoverContent {
   };
 }
 
-export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenCookieDocument }: CookiesViewProps) {
+export default function CookiesView({
+  row,
+  pageOrigin,
+  onOverrideHeader,
+  onOpenCookieDocument,
+  onOpenCookieDraft,
+}: CookiesViewProps) {
   const t = useT();
+  const { createRule: mayCreate } = usePanelOffers();
   const lc = row.lifecycle;
   const har = currentHarEntry(lc) ?? EMPTY_HAR;
 
@@ -169,7 +185,7 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
   const jar = useCookieJar(lc.url);
 
   // ── Cookie write handlers ──────────────────────────────────────
-  const { modal, message } = App.useApp();
+  const { message } = App.useApp();
   const writable = isCookieJarWritable();
 
   const seedDomain = useMemo(() => {
@@ -221,19 +237,12 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
 
   const onDeleteCookie = useCallback(
     (cookie: CookieRowModel) => {
-      modal.confirm({
-        title: t('panel.inspector.cookies.confirmDelete.title', { name: cookie.name }),
-        content: t('panel.inspector.cookies.confirmDelete.content'),
-        okText: t('panel.inspector.cookies.confirmDelete.ok'),
-        okButtonProps: { danger: true },
-        onOk: () =>
-          removeJarCookie(deleteKeyForRow(cookie)).then((ok) => {
-            if (ok) message.success(t('panel.inspector.cookies.toast.deleted', { name: cookie.name }));
-            else message.error(t('panel.inspector.cookies.toast.deleteFailed', { name: cookie.name }));
-          }),
+      void removeJarCookie(deleteKeyForRow(cookie)).then((ok) => {
+        if (ok) message.success(t('panel.inspector.cookies.toast.deleted', { name: cookie.name }));
+        else message.error(t('panel.inspector.cookies.toast.deleteFailed', { name: cookie.name }));
       });
     },
-    [modal, message, t],
+    [message, t],
   );
 
   // ── Enrichment ─────────────────────────────────────────────────
@@ -327,9 +336,17 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
   };
 
   const onOpenDocument = useCallback(
-    (cookieKey: JarCookieKey) => onOpenCookieDocument?.(cookieKey, lc.url),
+    (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => onOpenCookieDocument?.(cookieKey, lc.url, handOff),
     [onOpenCookieDocument, lc.url],
   );
+  const onOpenDraft = useCallback(
+    (form: CookieEditFormValues) => onOpenCookieDraft?.(form, lc.url),
+    [onOpenCookieDraft, lc.url],
+  );
+
+  // ── Column widths — one set for both tables, the panel's where it
+  //    holds them above the request tabs ───────────────────────────
+  const columnWidths = useColumnWidthsFor(REQUEST_COOKIES_TABLE.id);
 
   // ── Measured sticky offsets ────────────────────────────────────
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -363,15 +380,25 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
           placeholder={t('panel.inspector.cookies.filterPlaceholder')}
           ariaLabel={t('panel.inspector.cookies.filterAria')}
         />
-        <CookieCtaMenu
-          onOverrideRequest={onCreateCookieOverride}
-          onOverrideResponse={onCreateSetCookieOverride}
-          onRemoveAll={onCreateRemoveAllCookies}
-        />
-        <InfoTrigger content={overrideInfo} className="dt-header-info-trigger" />
+        {mayCreate && (
+          <>
+            <CookieCtaMenu
+              onOverrideRequest={onCreateCookieOverride}
+              onOverrideResponse={onCreateSetCookieOverride}
+              onRemoveAll={onCreateRemoveAllCookies}
+            />
+            <InfoTrigger content={overrideInfo} className="dt-header-info-trigger" />
+          </>
+        )}
         {writable && (
           <>
-            <CookieEditPopover mode="add" canonical={addCanonical} batch={addBatch} onSubmit={onApplyEdit}>
+            <CookieEditPopover
+              mode="add"
+              canonical={addCanonical}
+              batch={addBatch}
+              onOpenDraft={onOpenCookieDraft ? onOpenDraft : undefined}
+              onSubmit={onApplyEdit}
+            >
               <button type="button" className="dt-btn" title={t('panel.inspector.cookies.cta.addCookieTitle')}>
                 {t('panel.inspector.cookies.cta.addCookie')}
               </button>
@@ -417,7 +444,7 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
       {showInsights && insights.length > 0 && (
         <div className="dt-header-insights">
           {insights.map((ins) => (
-            <CookieInsightCard key={ins.id} insight={ins} onAction={handleInsightAction} />
+            <CookieInsightCard key={ins.id} insight={ins} onAction={mayCreate ? handleInsightAction : undefined} />
           ))}
         </div>
       )}
@@ -436,8 +463,9 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
         showChips={showChips}
         groupByRole={groupByRole}
         now={now}
+        columnWidths={columnWidths}
         summaryRef={firstSummaryRef}
-        onMakeRule={onMakeRule}
+        onMakeRule={mayCreate ? onMakeRule : undefined}
         writable={writable}
         ruleTouched={responseRuleTouched}
         scopeUrl={lc.url}
@@ -460,7 +488,8 @@ export default function CookiesView({ row, pageOrigin, onOverrideHeader, onOpenC
         showChips={showChips}
         groupByRole={groupByRole}
         now={now}
-        onMakeRule={onMakeRule}
+        columnWidths={columnWidths}
+        onMakeRule={mayCreate ? onMakeRule : undefined}
         writable={writable}
         ruleTouched={requestRuleTouched}
         scopeUrl={lc.url}

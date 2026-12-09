@@ -1091,7 +1091,7 @@ export const workbenchEditorsRequest = {
     '从线路上读取的响应体最大大小；超出部分被截断，响应会被标记为已截断。留空为默认限制 2,048 KB（2 MB）。可提高到 10,240 KB（10 MB）以容纳更大的负载，或降低它来测试截断的响应是什么样子。',
   'workbench.editors.request.settings.executionPlace': '运行位置',
   'workbench.editors.request.settings.executionPlaceInfo':
-    '此请求的连接在何处建立：“自动”，或此设备已知的某个位置（按列表所示命名）。仅随请求保存在此设备上，从不与他人同步。“自动”会在此设备可行时在此运行，否则在唯一可行的位置运行。“保存”旁的位置按钮编辑的是同一选择。',
+    '此请求的连接在何处建立：“自动”，或此设备已知的某个位置（按列表所示命名）。仅保留在此设备上，从不与他人同步。“自动”会在此设备可行时在此运行，否则在唯一可行的位置运行。“保存”旁的位置按钮编辑的是同一选择。',
   'workbench.editors.request.settings.executionPlacePlaceholder': '自动',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1204,6 +1204,52 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeDeveloperTrust': '仅当你信任每个能编辑此工作区脚本的人时使用',
   'workbench.editors.request.settings.scriptModeScopeNote':
     '适用于此工作区中的每个请求，且仅限这台设备——该选择从不同步。',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': '在这台设备上未受信任',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    '在你信任此集合之前，其中的脚本不会运行，其请求也不会读取保存在这台设备上的任何机密。',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    '在你信任此工作区之前，其中的脚本不会运行，其请求也不会读取保存在这台设备上的任何机密；其编辑者之后所做的更改也会一并受信任。',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    '此工作区以开发者模式运行脚本：一旦受信任，这些脚本将获得完整系统访问权限。',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': '脚本',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '此集合及其文件夹和请求中共 {count} 个脚本' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '此工作区的集合、文件夹和请求中共 {count} 个脚本' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': '无',
+  'workbench.editors.request.arrivalTrust.note': '仅限这台设备——该选择从不同步。',
+  'workbench.editors.request.arrivalTrust.trustCollection': '信任此集合',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': '信任此工作区',
+  'workbench.editors.request.arrivalTrust.failed': '无法保存该选择。请重试。',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '未受信任 · {count} 个脚本未运行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '未受信任',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '在受信任之前发送',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信任前发送 · {count} 个脚本未运行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '信任前发送',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    '此请求运行时未使用其脚本和这台设备上的机密：它在这台设备上尚未受信任。',
+  'workbench.editors.request.arrivalTrust.notRun': '未运行',
+  'workbench.editors.request.arrivalTrust.notRead': '未读取',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 令牌',
+  'workbench.editors.request.arrivalTrust.clientCertificate': '客户端证书',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': '代理凭据',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '先信任，然后重试。',
+  'workbench.editors.request.arrivalTrust.trustedNow': '现已信任：请重试。',
+  'workbench.editors.request.arrivalTrust.sendAgain': '重新发送',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    '此请求正在运行，未使用其脚本和这台设备上的机密：它开始时在这台设备上尚未受信任。',
+  'workbench.editors.request.arrivalTrust.trustThenStart': '先信任，然后重新开始。',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': '现已信任：请重新开始。',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': '在受信任之前开始',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '信任前开始 · {count} 个脚本未运行' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': '信任前开始',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

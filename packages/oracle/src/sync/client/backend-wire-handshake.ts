@@ -5,6 +5,7 @@ import {
   recordBackendOrgConflict,
   resolvePendingBackendIdentityChange,
   setBackendReach,
+  setBackendRunsMocks,
 } from '@openheaders/core/backends';
 import { claimJoinedOrg, getOrgBackendBindings } from '@openheaders/core/identity';
 import { type HandshakeRejectReason, type HandshakeRole, isBackendEvictingReason } from '@openheaders/core/protocol';
@@ -19,6 +20,7 @@ import { getOrCreateWorkspaceService, releaseWorkspaceService } from '../service
 import { applyWorkspaceSnapshot } from '../snapshot-applier';
 import { recordWorkspaceSnapshotWatermark } from '../snapshot-watermark';
 import { readWorkspaceStateVector } from '../state-vector-reader';
+import { heedWelcomeTellsActs } from './acts-receiver';
 import { type BackendWireHandle, setBackendMaxFrameBytes } from './backend-connection-manager';
 import { applyPeerStateVectorToPendingOut, flushPendingOutToBackend } from './mutation-forwarder';
 import { foldScopeGitHead, type ScopeGitHeadChange } from './scope-git-head-tracker';
@@ -210,6 +212,14 @@ export function createSyncHandshakeForWire(
     onMaxFrameBytes: (bytes) => {
       if (bytes !== null) setBackendMaxFrameBytes(wire.backendId, bytes);
     },
+    // Kept by THIS wire's record, as the reach is: a backend that does
+    // not say it runs mocks holds no entry.
+    onRunsMocks: (runs) => {
+      void setBackendRunsMocks(wire.backendId, runs).catch((err: unknown) =>
+        logger.warn(SCOPE, 'backendMockPlaces write failed', err),
+      );
+    },
+    onTellsActs: (tells) => heedWelcomeTellsActs(wire.backendId, tells),
     // First-join only — a reconnect must NOT re-adopt, otherwise the
     // re-sent WELCOME would overwrite a local active-workspace switch
     // the user made since.

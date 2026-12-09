@@ -14,16 +14,27 @@
  * the send's tracker (`totp-usage.ts`) for the cooldown gate and the
  * record like a template's.
  *
- * One builder over the two halves every resolution has — the async
- * pre-pass (`prepare`) and the synchronous template resolve into an
- * unresolved-reference collector — so the HTTP pipeline and the three
+ * A script's own write is part of what it reads next: the host that
+ * wrote a workspace variable for `oh.variables.set` hands the row to
+ * the scope, and the RESOLUTION takes it into its workspace layer — the
+ * resolution, not the scope, because a session keeps several scopes
+ * (Connect's, each rider's, the hooks') over the one it retains, and
+ * all of them, and the session's later templates, read the same layer.
+ * A send's own templates resolved before its Pre-request script ran and
+ * are not resolved again.
+ *
+ * One builder over the halves every resolution has — the async
+ * pre-pass (`prepare`), the synchronous template resolve into an
+ * unresolved-reference collector, and the written row taken
+ * (`takeWorkspaceVariable`) — so the HTTP pipeline and the three
  * session executors produce one scope shape for the host's `oh.*`
  * servicing (`script-host/host-rpc.ts`, the extension's two hosts).
  */
 
+import type { TemplateLookups } from '@openheaders/core/arrival-trust';
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
 import type { TotpUsageTracker } from '@openheaders/core/totp';
-import type { ResolutionContext, Vault } from '@openheaders/core/types';
+import type { ResolutionContext, Variable, Vault } from '@openheaders/core/types';
 import {
   collectTemplateVariableNames,
   collectUnresolvedReferences,
@@ -35,7 +46,7 @@ import {
 import { buildResolver } from './resolver-scope';
 import { getSecretManagerBroker } from './secret-manager-broker';
 
-/** The two halves a scope reads through — the session resolution's shape. */
+/** The halves a scope reads and writes through — the session resolution's shape. */
 export interface ScriptScopeResolution {
   /** The async pre-pass naming the entries the templates reference (a
    *  secret manager may prompt); `null` when nothing needs asking. */
@@ -43,6 +54,9 @@ export interface ScriptScopeResolution {
   /** Resolve one template; every miss lands in the collector, every
    *  TOTP code the template carried on the tracker when one is handed. */
   resolve(template: string, unresolved: UnresolvedReferences, totp?: TotpUsageTracker | null): string;
+  /** Take a workspace variable a script of this resolution wrote into
+   *  the workspace layer `resolve` reads. */
+  takeWorkspaceVariable(variable: Variable): void;
 }
 
 /** The scope over one resolution: a reference reads as `{{reference}}`
@@ -62,6 +76,15 @@ export function createScriptVariableScope(
       const result = resolution.resolve(template, unresolved, totp);
       return unresolved.size > 0 || result === template ? null : result;
     },
+    takeWorkspaceVariable: (variable) => resolution.takeWorkspaceVariable(variable),
+  };
+}
+
+/** The two lookups one send resolves its templates through — the resolver's own, under the send's context. */
+export function lookupsOf(resolver: VariableResolver, context: ResolutionContext): TemplateLookups {
+  return {
+    flat: (name) => resolver.resolve(name, context),
+    scoped: (name, namespace) => resolver.resolveScopedWithDiagnostics(name, namespace, context),
   };
 }
 
@@ -71,13 +94,16 @@ export function createScriptVariableScope(
  * host's installed broker (the values live in the resolver's registry
  * for this send alone, the Secret Providers plan's L1); every read
  * reports its resolved variables to the send's TOTP tracker when the
- * send keeps one.
+ * send keeps one. `lookups` are the ones the send's own templates
+ * resolved through — a held send's (`leaf-hold.ts`) — so the scope
+ * never reads past what the send read.
  */
 export function scriptScopeOverResolver(
   resolver: VariableResolver,
   context: ResolutionContext,
   vault: Vault,
   totp?: TotpUsageTracker,
+  lookups: TemplateLookups = lookupsOf(resolver, context),
 ): ScriptVariableScope {
   const secrets = createSecretManagerScope(resolver, vault, (entries) =>
     getSecretManagerBroker().resolveBatch(entries),
@@ -85,15 +111,12 @@ export function scriptScopeOverResolver(
   return createScriptVariableScope({
     prepare: (templates) => secrets.ensure(collectTemplateVariableNames(templates)),
     resolve: (template, unresolved) => {
-      const result = resolveTemplate(
-        template,
-        (name) => resolver.resolve(name, context),
-        (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-      );
+      const result = resolveTemplate(template, lookups.flat, lookups.scoped);
       totp?.observe(result.variables);
       collectUnresolvedReferences(result.errors, unresolved);
       return result.result;
     },
+    takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
   });
 }
 

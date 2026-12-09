@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+import type { ExecutionPlaceMarkers } from '@openheaders/core/execution-place';
+
 /**
  * Build metadata injected by electron-vite at build time. See
  * `electron.vite.config.ts` — the renderer target's `define` block.
@@ -32,8 +34,8 @@ declare global {
 
   /**
    * Whether this build authors a workflow's session steps — injected by
-   * electron-vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, off
-   * when it is absent. `src/renderer/host/install-capabilities.ts` is its
+   * electron-vite from the build's `OH_WORKFLOW_SESSION_AUTHORING`, on
+   * unless it is `0`. `src/renderer/host/install-capabilities.ts` is its
    * one reader.
    */
   const __WORKFLOW_SESSION_AUTHORING__: boolean;
@@ -65,6 +67,7 @@ declare global {
         packageSwitch: boolean;
         packageDataTakenIn: boolean;
         packageDataLeftAt: string | null;
+        placeMarkers: ExecutionPlaceMarkers;
       };
       invoke(message: Record<string, unknown>): Promise<unknown>;
       onBroadcast(handler: (envelope: { type: string; payload: unknown }) => void): () => void;
@@ -133,5 +136,3 @@ declare global {
     };
   }
 }
-
-export {};

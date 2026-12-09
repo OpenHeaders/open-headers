@@ -29,6 +29,7 @@ import AuthAttributionTag, { authAttributionHasBadge } from '../request-editor/r
 import ExecutedOnTag from '../request-editor/response/ExecutedOnTag';
 import InheritedSettingsTag, { inheritedSettingsHasBadge } from '../request-editor/response/InheritedSettingsTag';
 import ProxyRouteTag, { proxyRouteHasBadge } from '../request-editor/response/ProxyRouteTag';
+import HeldBackTag from '../request-editor/response/HeldBackTag';
 import SentAsWrittenTag, { sentAsWrittenHasBadge } from '../request-editor/response/SentAsWrittenTag';
 import { type PillTone, useTonePillStyle } from '../request-editor/response/response-status';
 import { SendPulseBar } from '../request-editor/response/SendPulse';
@@ -356,6 +357,11 @@ const WsSessionPane: React.FC<WsSessionPaneProps> = ({
             </Tag>
           </ConnectionDetailsTooltip>
           {proxyRouteHasBadge(live?.open?.proxyRoute) && <ProxyRouteTag route={live?.open?.proxyRoute} />}
+          <HeldBackTag
+            heldBack={live?.open?.held?.heldBack}
+            sentAsWritten={live?.open?.held?.sentAsWritten}
+            stillOpen
+          />
           <WsScriptsTag digest={scriptsDigest} />
         </>
       ) : (
@@ -367,6 +373,7 @@ const WsSessionPane: React.FC<WsSessionPaneProps> = ({
             <InheritedSettingsTag kind="websocket" sources={snapshot.inheritedSettings} />
           )}
           {sentAsWrittenHasBadge(snapshot.sentAsWritten) && <SentAsWrittenTag references={snapshot.sentAsWritten} />}
+          <HeldBackTag heldBack={snapshot.heldBack} sentAsWritten={snapshot.sentAsWritten} />
           {snapshot.executedOn !== undefined && <ExecutedOnTag executedOn={snapshot.executedOn} />}
           <WsScriptsTag digest={scriptsDigest} />
           <Dropdown

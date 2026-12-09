@@ -1,0 +1,74 @@
+/**
+ * Commands to a spec's editor tab from outside it — the sidebar's
+ * outline rows put the caret on the part they name, and their `+` adds
+ * a part to the text; the tab's own page asks the same way, and for a
+ * part's name written anew, a part taken out, a field a part does not
+ * say yet, a plain value saying another text, a part a list of names
+ * names from now on or no longer, a value a list of plain values holds
+ * from now on or no longer, and a step back or forward through the
+ * text's own undo history.
+ *
+ * A command names an outline key or a part's own names, never an
+ * offset: the tab resolves them against its OWN text, so a row drawn
+ * from the saved text still lands right in a tab that holds unsaved
+ * edits. A
+ * command for a spec whose tab is not open yet parks until that tab's
+ * editor is up and takes it, exactly once (the workflow-status-reveal
+ * posture); a later command for the same spec replaces a parked one.
+ */
+
+import type { SpecPartField, SpecPartListed, SpecPartMember, SpecPartValue } from './spec-insertion';
+import type { SpecInsertTarget } from './spec-outline-insert';
+
+export type SpecEditorCommand =
+  /** Put the caret on the part with this outline key and mark its section. */
+  | { kind: 'reveal'; outlineKey: string }
+  /** Add a scaffolded part to the text. */
+  | { kind: 'insert'; target: SpecInsertTarget }
+  /** Write another name for the part with this outline key, and for every reference of the text that goes through it. */
+  | { kind: 'rename'; outlineKey: string; name: string }
+  /** Take the part with this outline key out of the text. */
+  | { kind: 'remove'; outlineKey: string }
+  /** Write a field a part does not say yet; the part is named by where it is written, which the tab finds in its own text. */
+  | { kind: 'field'; field: SpecPartField }
+  /** Write another text for a plain value; the value is named by where it is written, which the tab finds in its own text. */
+  | { kind: 'value'; value: SpecPartValue }
+  /** Write a part into a list of names, or take it out; the tab finds the list and the part's reference in its own text. */
+  | { kind: 'listed'; listed: SpecPartListed }
+  /** Write a value into a list of plain values, or take it out; the tab finds the list and the item in its own text. */
+  | { kind: 'member'; member: SpecPartMember }
+  /** Step through the text's undo history. */
+  | { kind: 'history'; step: SpecHistoryStep };
+
+export type SpecHistoryStep = 'undo' | 'redo';
+
+const pending = new Map<string, SpecEditorCommand>();
+const listeners = new Map<string, Set<() => void>>();
+
+export function postSpecEditorCommand(specUid: string, command: SpecEditorCommand): void {
+  pending.set(specUid, command);
+  for (const listener of listeners.get(specUid) ?? []) listener();
+}
+
+/** Consume the spec's pending command (once). */
+export function takeSpecEditorCommand(specUid: string): SpecEditorCommand | null {
+  const taken = pending.get(specUid) ?? null;
+  pending.delete(specUid);
+  return taken;
+}
+
+/** Observe posts for one spec — fired after the command is parked. Returns unsubscribe. */
+export function subscribeSpecEditorCommands(specUid: string, listener: () => void): () => void {
+  const held = listeners.get(specUid) ?? new Set<() => void>();
+  held.add(listener);
+  listeners.set(specUid, held);
+  return () => {
+    held.delete(listener);
+    if (held.size === 0 && listeners.get(specUid) === held) listeners.delete(specUid);
+  };
+}
+
+export function __resetSpecEditorCommandsForTests(): void {
+  pending.clear();
+  listeners.clear();
+}

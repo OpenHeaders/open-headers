@@ -38,13 +38,13 @@ const updates = (overrides: Partial<MqttDraft> = {}) =>
   buildMqttRequestUpdates({ ...draftFromMqttRequest(mqttRequest()), ...overrides });
 
 describe('unsavedMqttSettingKeys', () => {
-  it('the knob set is the inheritable keys plus the client id and the execution place', () => {
-    expect(MQTT_SETTINGS_KNOB_KEYS).toEqual([...MQTT_INHERITABLE_SETTING_KEYS, 'clientId', 'executionPlace']);
+  it("the knob set is the inheritable keys plus the client id — never this device's place", () => {
+    expect(MQTT_SETTINGS_KNOB_KEYS).toEqual([...MQTT_INHERITABLE_SETTING_KEYS, 'clientId']);
   });
 
   it('reports no knob while draft and saved agree, own values included', () => {
     expect(unsavedMqttSettingKeys(updates(), updates()).size).toBe(0);
-    const own: Partial<MqttDraft> = { keepAlive: 30, cleanStart: false, clientId: 'lamp-1', executionPlace: 'here' };
+    const own: Partial<MqttDraft> = { keepAlive: 30, cleanStart: false, clientId: 'lamp-1' };
     expect(unsavedMqttSettingKeys(updates(own), updates(own)).size).toBe(0);
   });
 
@@ -53,11 +53,10 @@ describe('unsavedMqttSettingKeys', () => {
     expect([...keys]).toEqual(['sslVerification', 'keepAlive']);
   });
 
-  it('flags the request-only rows — the client id on the string plane, the execution place', () => {
+  it('flags the request-only row — the client id on the string plane', () => {
     expect([...unsavedMqttSettingKeys(updates({ clientId: 'lamp-1' }), updates())]).toEqual(['clientId']);
     // '' on both sides is the same (no client id) — never a phantom dot.
     expect(unsavedMqttSettingKeys(updates({ clientId: '' }), updates({ clientId: '' })).size).toBe(0);
-    expect([...unsavedMqttSettingKeys(updates({ executionPlace: 'here' }), updates())]).toEqual(['executionPlace']);
   });
 
   it('a knob cleared back to inherit stays unsaved until the save echoes', () => {
@@ -72,6 +71,5 @@ describe('anyOwnMqttSetting', () => {
     expect(anyOwnMqttSetting(updates({ clientId: '' }))).toBe(false);
     expect(anyOwnMqttSetting(updates({ clientId: 'lamp-1' }))).toBe(true);
     expect(anyOwnMqttSetting(updates({ cleanStart: true }))).toBe(true);
-    expect(anyOwnMqttSetting(updates({ executionPlace: 'here' }))).toBe(true);
   });
 });

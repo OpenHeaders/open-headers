@@ -16,10 +16,14 @@ import { Tag } from 'antd';
 import type React from 'react';
 import { createContext, useCallback, useContext, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { DocSection } from './registry';
 import { useDocsNav } from './use-docs-nav';
 
 export type SectionRegister = (id: string, el: HTMLDivElement | null) => void;
 export const SectionRegistryContext = createContext<SectionRegister | null>(null);
+
+/** The page being read — what its own primitives read their page from. */
+export const DocSectionContext = createContext<DocSection | null>(null);
 
 /**
  * Heading anchor + section title. Registers its mounted DOM node
@@ -189,6 +193,53 @@ export function DocHeading({ level = 3, children }: { level?: 3 | 4; children: R
   );
 }
 
+/**
+ * A titled block of a page — a part's heading, a tag beside it, then
+ * what the part says — at the window's own text size.
+ */
+export function DocCard({
+  title,
+  extra,
+  children,
+}: {
+  title: React.ReactNode;
+  extra?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="oh-docs-card">
+      <div className="oh-docs-card-head">
+        <span className="oh-docs-card-title">{title}</span>
+        {extra}
+      </div>
+      <div className="oh-docs-card-body">{children}</div>
+    </div>
+  );
+}
+
+/** A name the app draws, and what the app says of it. */
+export interface DocTerm {
+  name: string;
+  says: string;
+}
+
+/**
+ * Names the app draws, each over what the app says of it — a page's map
+ * of a surface, in the surface's own words.
+ */
+export function DocTerms({ terms }: { terms: readonly DocTerm[] }) {
+  return (
+    <dl className="oh-docs-terms">
+      {terms.map((term) => (
+        <div key={term.name}>
+          <dt>{term.name}</dt>
+          <dd>{term.says}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 type CalloutKind = 'note' | 'warn' | 'tip' | 'limitation';
 
 const CALLOUT_STYLES: Record<CalloutKind, { color: string; icon: React.ReactNode; labelKey: MessageKey }> = {
@@ -316,11 +367,6 @@ export function BrowserTag({ min }: { min: string }) {
 
 const ON_THIS_PAGE_THRESHOLD = 5;
 
-/**
- * Mini in-section TOC. Renders nothing below the threshold so authors
- * can't reach for it on short pages. Threshold is a module constant —
- * tuning it tunes every section uniformly.
- */
 function OnThisPageLink({ id, title }: { id: string; title: string }) {
   const [hover, setHover] = useState(false);
   return (
@@ -349,8 +395,14 @@ function OnThisPageLink({ id, title }: { id: string; title: string }) {
   );
 }
 
-export function OnThisPage({ entries }: { entries: { id: string; title: string }[] }) {
+/**
+ * The page's own parts as a list of jumps, placed where the page wants
+ * it. Draws nothing for a page with fewer parts than the threshold.
+ */
+export function OnThisPage() {
   const t = useT();
+  const section = useContext(DocSectionContext);
+  const entries = (section?.parts ?? []).filter((part) => part.within === undefined);
   if (entries.length < ON_THIS_PAGE_THRESHOLD) return null;
   return (
     <div
@@ -372,8 +424,8 @@ export function OnThisPage({ entries }: { entries: { id: string; title: string }
       >
         {t('shared.docs.onThisPage')}
       </div>
-      {entries.map((e) => (
-        <OnThisPageLink key={e.id} id={e.id} title={e.title} />
+      {entries.map((part) => (
+        <OnThisPageLink key={part.id} id={part.id} title={t(part.titleKey)} />
       ))}
     </div>
   );
@@ -526,6 +578,7 @@ export function DocLink({ to, children }: { to: string; children: React.ReactNod
   return (
     <button
       type="button"
+      data-doc-link={to}
       onClick={() => openDocs(to)}
       style={{
         background: 'none',

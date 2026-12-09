@@ -314,7 +314,7 @@ export async function runMergeBranch(
       binding.service.oracle
         .liveOrderedSetItems(entityType, id, setPath)
         .map((entry) => ({ itemId: entry.itemId, orderKey: entry.key, item: entry.item })),
-    apply: (batches) => ctx.applyAll(binding.service, batches),
+    apply: (batches) => ctx.applyAll(binding, batches),
     isDeleted: (type, id) => binding.service.oracle.isTombstoned(type, id),
     flush: () => binding.materializer.flushCurrent(),
     ...localWorkFirst(ctx, binding, identity.env, commitLocal),

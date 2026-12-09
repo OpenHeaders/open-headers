@@ -9,6 +9,7 @@
 import { GRPC_STATUS_NAMES, grpcStatusLabel } from '@openheaders/core/proto';
 import type {
   ExecutedAuthAttribution,
+  ExecutedHeldBack,
   ExecutedProxyRoute,
   InheritedSettingSource,
   SentAsWrittenReference,
@@ -20,6 +21,7 @@ import { Tag, theme } from 'antd';
 import type React from 'react';
 import AuthAttributionTag, { authAttributionHasBadge } from '../request-editor/response/AuthAttributionTag';
 import ExecutedOnTag, { type ExecutedOnStamp } from '../request-editor/response/ExecutedOnTag';
+import HeldBackTag from '../request-editor/response/HeldBackTag';
 import InheritedSettingsTag, { inheritedSettingsHasBadge } from '../request-editor/response/InheritedSettingsTag';
 import ProxyRouteTag, { proxyRouteHasBadge } from '../request-editor/response/ProxyRouteTag';
 import SentAsWrittenTag, { sentAsWrittenHasBadge } from '../request-editor/response/SentAsWrittenTag';
@@ -95,6 +97,10 @@ const GrpcMetaStrip: React.FC<{
    *  `ExecutedGrpcSnapshot.sentAsWritten`) — the shared attribution
    *  tag; examples omit it like the route. */
   sentAsWritten?: readonly SentAsWrittenReference[];
+  /** What the call went without, held back on this device (see
+   *  `ExecutedGrpcSnapshot.heldBack`) — the shared tag, with the held
+   *  references of `sentAsWritten`; examples omit it like the route. */
+  heldBack?: ExecutedHeldBack;
   /** The host that answered the invoke on this surface's behalf (see
    *  `ExecutedGrpcSnapshot.executedOn`) — the shared "Sent from" tag;
    *  absent when the invoke ran on this surface's own host. */
@@ -109,6 +115,7 @@ const GrpcMetaStrip: React.FC<{
   auth,
   inheritedSettings,
   sentAsWritten,
+  heldBack,
   executedOn,
 }) => {
   const { token } = theme.useToken();
@@ -161,6 +168,7 @@ const GrpcMetaStrip: React.FC<{
       {authAttributionHasBadge(auth) && <AuthAttributionTag auth={auth} />}
       {inheritedSettingsHasBadge(inheritedSettings) && <InheritedSettingsTag kind="grpc" sources={inheritedSettings} />}
       {sentAsWrittenHasBadge(sentAsWritten) && <SentAsWrittenTag references={sentAsWritten} />}
+      <HeldBackTag heldBack={heldBack} sentAsWritten={sentAsWritten} />
       {executedOn !== undefined && <ExecutedOnTag executedOn={executedOn} />}
     </span>
   );

@@ -35,6 +35,7 @@
 import {
   MIN_SNAPSHOT_SCHEMA_VERSION,
   SNAPSHOT_SCHEMA_VERSION,
+  type SyncAuthoredPostState,
   type SyncCollectionPostState,
   type SyncEnvironmentPostState,
   type SyncFilesPostState,
@@ -52,6 +53,7 @@ import {
   type SyncMqttResponseExamplePostState,
   type SyncOAuthBundlePostState,
   type SyncPauseMarkersPostState,
+  type SyncPeoplePostState,
   type SyncRequestCollectionPostState,
   type SyncRequestFolderPostState,
   type SyncRequestPostState,
@@ -59,6 +61,7 @@ import {
   type SyncRulePostState,
   type SyncScriptPackagePostState,
   type SyncSpecPostState,
+  type SyncSpecRulesPostState,
   type SyncTemplateCollectionPostState,
   type SyncTemplateFolderPostState,
   type SyncTemplatePostState,
@@ -82,6 +85,7 @@ import {
   MQTT_REQUEST_ENTITY_TYPE,
   MQTT_REQUEST_EXAMPLES_PATH,
   MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE,
+  type MutationBatch,
   type MutationBody,
   type MutatorContext,
   mintBatch,
@@ -98,6 +102,7 @@ import {
   WEBSOCKET_REQUEST_EXAMPLES_PATH,
   WS_RESPONSE_EXAMPLE_ENTITY_TYPE,
 } from '@openheaders/core/sync';
+import { authoredSeedBatches } from '@openheaders/core/sync-builders/authored-seed';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
 import { seedFiles } from '@openheaders/core/sync-builders/projections/files-projection';
@@ -115,6 +120,7 @@ import { seedMqttRequest } from '@openheaders/core/sync-builders/projections/mqt
 import { seedMqttResponseExample } from '@openheaders/core/sync-builders/projections/mqtt-response-example-projection';
 import { seedOAuthBundle } from '@openheaders/core/sync-builders/projections/oauth-bundle-projection';
 import { seedPauseMarkers } from '@openheaders/core/sync-builders/projections/pause-markers-projection';
+import { seedPeople } from '@openheaders/core/sync-builders/projections/people-projection';
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import { seedRequestFolder } from '@openheaders/core/sync-builders/projections/request-folder-projection';
 import { seedRequest } from '@openheaders/core/sync-builders/projections/request-projection';
@@ -122,6 +128,7 @@ import { seedResponseExample } from '@openheaders/core/sync-builders/projections
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import { seedScriptPackage } from '@openheaders/core/sync-builders/projections/script-package-projection';
 import { seedSpec } from '@openheaders/core/sync-builders/projections/spec-projection';
+import { seedSpecRules } from '@openheaders/core/sync-builders/projections/spec-rules-projection';
 import { seedTemplateCollection } from '@openheaders/core/sync-builders/projections/template-collection-projection';
 import { seedTemplateFolder } from '@openheaders/core/sync-builders/projections/template-folder-projection';
 import { seedTemplate } from '@openheaders/core/sync-builders/projections/template-projection';
@@ -145,6 +152,11 @@ export interface ApplySnapshotOptions {
    */
   makeContext: () => MutatorContext;
 }
+
+/** A spec-rules row that carries a text. One that says the workspace has no rules file has nothing to seed. */
+type HeldSpecRulesPostState = SyncSpecRulesPostState & { specRules: NonNullable<SyncSpecRulesPostState['specRules']> };
+
+const holdsRulesText = (row: SyncSpecRulesPostState): row is HeldSpecRulesPostState => row.specRules !== null;
 
 export interface ApplySnapshotResult {
   entitiesApplied: number;
@@ -172,20 +184,30 @@ export async function applyWorkspaceSnapshot(
   const byType: Record<string, number> = {};
   let entitiesApplied = 0;
 
-  async function seedEach<T>(
+  async function applyEach<T>(
     label: string,
     items: readonly T[],
-    builder: (item: T, ctx: MutatorContext) => import('@openheaders/core/sync').MutationBatch,
+    batchesOf: (item: T) => MutationBatch[],
   ): Promise<void> {
     if (items.length === 0) return;
     for (const item of items) {
-      const ctx = options.makeContext();
-      const batch = builder(item, ctx);
-      await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+      for (const batch of batchesOf(item)) {
+        await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
+      }
     }
     byType[label] = items.length;
     entitiesApplied += items.length;
   }
+
+  // A row is seeded with who its fields are by, where the sender said.
+  const seedEach = <T extends SyncAuthoredPostState>(
+    label: string,
+    items: readonly T[],
+    builder: (item: T, ctx: MutatorContext) => MutationBatch,
+  ): Promise<void> =>
+    applyEach(label, items, (item) =>
+      authoredSeedBatches(item.authors, (ctx) => builder(item, ctx), options.makeContext),
+    );
 
   // Order matters only weakly here: parents before children eases the
   // post-apply broadcast (fewer "parent yet to seed" deferrals in
@@ -262,9 +284,13 @@ export async function applyWorkspaceSnapshot(
   await seedEach<SyncTrustedRootsPostState>('trustedRoots', snapshot.trustedRoots, (p, ctx) =>
     seedTrustedRoots(p.trustedRoots, ctx),
   );
+  await seedEach<HeldSpecRulesPostState>('specRules', snapshot.specRules.filter(holdsRulesText), (p, ctx) =>
+    seedSpecRules(p.specRules, ctx),
+  );
   await seedEach<SyncWorkspaceRootsPostState>('workspaceRoots', snapshot.workspaceRoots, (p, ctx) =>
     seedWorkspaceRoots(p.workspaceRoots, ctx),
   );
+  await seedEach<SyncPeoplePostState>('people', snapshot.people, (p, ctx) => seedPeople(p.people, ctx));
   await seedEach<SyncOAuthBundlePostState>('oauthBundles', snapshot.oauthBundles, (p, ctx) =>
     seedOAuthBundle(
       {
@@ -293,7 +319,7 @@ export async function applyWorkspaceSnapshot(
   // response examples by their request's `examples` set, and every
   // container post-state carries those sets' `(itemId, orderKey)` pairs. Replay them with the sender's keys so the
   // receiver's tree order is the sender's, not a re-seed from paths.
-  await seedEach<ContainerSlots>('treeSlots', collectTreeSlots(snapshot), (p, ctx) => mintBatch(ctx, p.bodies));
+  await applyEach('treeSlots', collectTreeSlots(snapshot), (p) => [mintBatch(options.makeContext(), p.bodies)]);
 
   return { entitiesApplied, byType };
 }

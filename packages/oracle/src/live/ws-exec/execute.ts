@@ -75,6 +75,7 @@ import {
 } from '@openheaders/core/socketio';
 import { NO_TOTP_COOLDOWN, type TotpCooldownPlane } from '@openheaders/core/totp';
 import type {
+  ExecutedHeldBack,
   ExecutedProxyRoute,
   ExecutedWsAckTimeout,
   ExecutedWsClose,
@@ -95,16 +96,20 @@ import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store
 import { sessionDialPolicy } from '../dial-policy';
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_RECONNECT_PERIOD_MS, reconnectDelayMs } from '../reconnect-policy';
 import { resolveRequestSettings, resolveSessionAuth } from '../request-exec/ancestor-chain';
+import { settingsUnderHold } from '../request-exec/leaf-hold';
 import type { OAuthRefreshFn } from '../request-exec/oauth2-bundle';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import { parseUrlParams, type SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
+  NO_WORKSPACE_VARIABLE_LAYER,
   type SessionPrepare,
   type SessionReferencesSecret,
   type SessionResolve,
+  type SessionTakeWorkspaceVariable,
 } from '../request-exec/session-resolution';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import {
@@ -189,6 +194,13 @@ export interface ExecuteWsSessionOptions {
    */
   prepareResolution?: SessionPrepare;
   /**
+   * Host-injected write half (the `resolution` twin): a workspace
+   * variable one of the session's hooks wrote, put into the layer the
+   * closure resolves through so later reads and templates carry it.
+   * Absent = the injector keeps no such layer.
+   */
+  takeWorkspaceVariable?: SessionTakeWorkspaceVariable;
+  /**
    * Host-injected "names a secret-manager entry" check (the
    * `resolution` twin): what the executor records from a template that
    * does — a handshake header, an outbound message — is stamped as
@@ -203,6 +215,14 @@ export interface ExecuteWsSessionOptions {
    * with an injected resolution = no gate, no record.
    */
   totp?: TotpCooldownPlane;
+  /**
+   * Host-injected hold (the `resolution` twin): this device holds the
+   * session back, and the injected halves already answer nothing it
+   * keeps secret (`session-hold.ts`). Absent with an injected
+   * resolution = not held; the executor's own resolution reads the
+   * record itself.
+   */
+  held?: SessionHold;
   /** Host-injected ancestor auth chain (outer → inner) — for page
    *  realms whose oracle mirrors are empty (the `resolution` twin);
    *  absent = the executor walks the tree index. */
@@ -265,7 +285,13 @@ export async function executeWsSession(
   const prepare = oracleResolution?.prepare ?? options.prepareResolution ?? NO_PREPARE;
   const referencesSecret = oracleResolution?.referencesSecret ?? options.referencesSecret ?? NEVER_SECRET;
   const totp = oracleResolution?.totp ?? options.totp ?? NO_TOTP_COOLDOWN;
-  const resolution = { prepare, resolve: resolveWith };
+  const takeWorkspaceVariable =
+    oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
+  const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
+  // Trust at arrival as the resolution read it at this Connect — every
+  // rider and every redial ride the same reading.
+  const hold = oracleResolution !== null ? oracleResolution.held : (options.held ?? null);
+  let heldBack: ExecutedHeldBack | undefined;
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After close through this scope (a code
   // they read is no wire usage); the pre-wire hooks through their
@@ -294,12 +320,19 @@ export async function executeWsSession(
   // own defined knob wins, an absent one reads the nearest ancestor
   // that sets it (THE core rule; the injected chain serves page realms
   // whose oracle mirrors are empty). Every knob below reads the
-  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot.
-  const { settings, attribution: inheritedSettings } = resolveRequestSettings(
+  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot. A
+  // held session whose resolution reads a vault names no entry of it by
+  // a setting (`leaf-hold.ts`); an injected resolution reads none, held
+  // or not, and its settings stay as resolved.
+  const { settings: effective, attribution: inheritedSettings } = resolveRequestSettings(
     'websocket',
     request,
     options.workspaceId,
     options.settingsChain,
+  );
+  const { settings, entries: entriesNotRead } = settingsUnderHold(
+    oracleResolution !== null && hold !== null,
+    effective,
   );
   const tlsPolicy = sessionTlsPolicy({
     request: settings,
@@ -328,15 +361,17 @@ export async function executeWsSession(
   );
   const authAttribution = sessionAuth.attribution;
   // Every settle path stamps the resolve-time attributions — the auth
-  // the session applied, the settings an ancestor supplied, and the
-  // Connect-time references the session carried as written.
+  // the session applied, the settings an ancestor supplied, the
+  // Connect-time references the session carried as written, and what a
+  // held session went without.
   const withAttribution = (snapshot: ExecutedWsSnapshot): ExecutedWsSnapshot => {
-    const sentAsWritten = sentAsWrittenAttribution(unresolved);
+    const sentAsWritten = sentAsWrittenAttribution(unresolved, hold?.took);
     return {
       ...snapshot,
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(inheritedSettings !== undefined ? { inheritedSettings } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
+      ...(heldBack !== undefined ? { heldBack } : {}),
     };
   };
   if (sessionAuth.refusal !== null) return withAttribution(errorWsSnapshot(sessionAuth.refusal));
@@ -345,8 +380,18 @@ export async function executeWsSession(
   // each dial: a static pair is itself, an OAuth 2.0 token is the
   // store's current bundle, a JWT stamps the dial's clock, an AWS
   // signature covers the dial URL — so an auto-reconnect never redials
-  // on a stale credential.
-  const credential = resolveSessionCredential(sessionAuth.auth, resolveStr);
+  // on a stale credential. The hooks' chains compose here beside it —
+  // only where a host runs scripts — so a held session's one seat
+  // (`session-hold.ts`) takes both: no hook runs, no token is read, and
+  // every settle below says so.
+  const session = sessionUnderHold(
+    hold,
+    options.scriptHost !== undefined ? wsScriptChains(request, options) : null,
+    resolveSessionCredential(sessionAuth.auth, resolveStr),
+    entriesNotRead,
+  );
+  const { credential, chains: scriptChains } = session;
+  heldBack = session.heldBack;
   // The names side of the redaction law: a user row or the credential
   // whose template names a secret-manager entry carries its value on
   // the wire — the keys are stamped so the timeline masks them.
@@ -444,7 +489,6 @@ export async function executeWsSession(
   const maxMessageBytes = settings.maxMessageBytes;
   // ── Script hooks — mounted only where a host runs scripts AND some
   // level carries one; a scriptless session never touches the plane.
-  const scriptChains = options.scriptHost !== undefined ? wsScriptChains(request, options) : null;
   const scriptHost = scriptChains !== null && hasSessionScriptChains(scriptChains) ? options.scriptHost : undefined;
 
   // ── The live session on the sendId spine ──
@@ -947,11 +991,13 @@ export async function executeWsSession(
                 opened = true;
                 // The handshake carried Connect's codes — the record.
                 if (connectTotp !== null) totp.record(connectTotp.used);
-                emitter?.open(selectedProtocol, negotiatedExtensions, proxyRoute, {
-                  url: dialUrl,
-                  requestHeaders,
-                  secretHeaderKeys,
-                });
+                emitter?.open(
+                  selectedProtocol,
+                  negotiatedExtensions,
+                  proxyRoute,
+                  { url: dialUrl, requestHeaders, secretHeaderKeys },
+                  heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took)),
+                );
               }
               armIdleTimer();
               startHeartbeat();
@@ -1044,7 +1090,7 @@ export async function executeWsSession(
         if (batchRefusesSend(sendUnresolved.values())) {
           return { success: false, error: unresolvedReferencesMessage(UNRESOLVED_MESSAGE_LEAD, sendUnresolved) };
         }
-        const sentAsWritten = sentAsWrittenAttribution(sendUnresolved);
+        const sentAsWritten = sentAsWrittenAttribution(sendUnresolved, hold?.took);
         // The message as the hook sees it: a binary compose decodes
         // first (the rider's spelling gates the send) and rides as
         // base64 — one spelling for the script to read or replace.

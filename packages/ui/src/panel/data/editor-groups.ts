@@ -162,7 +162,7 @@ export function updateTabInLeaf(
         ...(updates.dirty !== undefined ? { dirty: updates.dirty } : {}),
         entryKey: updates.entryKey,
         label: updates.entryKey,
-        id: domStorageEntryTabId(tab.frameId, tab.area, updates.entryKey),
+        id: domStorageEntryTabId(tab.storeKey, tab.area, updates.entryKey),
       };
       const renamedTabs = leaf.tabs.slice();
       renamedTabs[idx] = nextTab;
@@ -204,11 +204,18 @@ export function updateTabInLeaf(
         tabs: rekeyedTabs,
         activeTabId: leaf.activeTabId === tab.id ? nextTab.id : leaf.activeTabId,
       };
-    } else if (tab.kind === 'cookie' && updates.cookieKey !== undefined && cookieTabId(updates.cookieKey) !== tab.id) {
+    } else if (
+      tab.kind === 'cookie' &&
+      updates.cookieKey !== undefined &&
+      (cookieTabId(updates.cookieKey) !== tab.id || tab.handOff !== undefined)
+    ) {
       // Same identity-move semantics over the jar key: a committed
-      // name / domain / path change re-keys the tab in place.
+      // name / domain / path change re-keys the tab in place — a draft's
+      // first Save among them. The save sheds a popover's hand-off: the
+      // document reads the jar from here on.
+      const { handOff: _handOff, ...kept } = tab;
       nextTab = {
-        ...tab,
+        ...kept,
         ...(updates.dirty !== undefined ? { dirty: updates.dirty } : {}),
         cookieKey: updates.cookieKey,
         label: updates.cookieKey.name,
@@ -243,6 +250,23 @@ export function reorderTabInLeaf(root: EditorNode, leafId: string, fromId: strin
     const [moved] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, moved);
     return { ...leaf, tabs: next };
+  });
+}
+
+/**
+ * Hand an open storage document the frame its store is read through
+ * now. The tab is its store's, not a frame's: the page can make the
+ * frame again under a new id, and the document re-opened from its row
+ * must read through the one the row was just read through.
+ */
+export function adoptTabFrame(root: EditorNode, leafId: string, tabId: string, frameId: number): EditorNode {
+  return mapLeaf(root, leafId, (leaf) => {
+    const idx = leaf.tabs.findIndex((t) => t.id === tabId);
+    const tab = leaf.tabs[idx];
+    if (tab === undefined || !('frameId' in tab) || tab.frameId === frameId) return leaf;
+    const nextTabs = leaf.tabs.slice();
+    nextTabs[idx] = { ...tab, frameId };
+    return { ...leaf, tabs: nextTabs };
   });
 }
 

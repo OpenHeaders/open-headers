@@ -6,7 +6,7 @@
  *   - the storage beacon maps the host adapter's quota signal onto the
  *     typed `storage-quota` code, nothing else;
  *   - the CDP beacon fires only on a NEW attach-failed fault — re-emits
- *     of unchanged state and fell-back faults stay silent.
+ *     of unchanged state and paused tabs stay silent.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -61,7 +61,13 @@ describe('installProductTelemetryStorageBeacon', () => {
 
 function makeCdpObservable(initialFault: CdpAttachFault | null = null) {
   const listeners = new Set<(state: CdpAttachState) => void>();
-  let state: CdpAttachState = { enabled: true, attachedTabs: [], pinnedTabs: [], lastFault: initialFault };
+  let state: CdpAttachState = {
+    enabled: true,
+    attachedTabs: [],
+    pausedTabs: [],
+    pinnedTabs: [],
+    lastFault: initialFault,
+  };
   return {
     observable: {
       getState: () => state,
@@ -87,13 +93,13 @@ describe('installProductTelemetryCdpBeacon', () => {
     expect(mockTrack).toHaveBeenCalledWith({ name: 'error_beacon', code: 'cdp-attach-failed' });
   });
 
-  it('stays silent on re-emits of the same fault and on fell-back faults', () => {
+  it('stays silent on re-emits of the same fault and on a paused tab', () => {
     const fault: CdpAttachFault = { kind: 'attach-failed', tabId: 7 };
     const { observable, emit } = makeCdpObservable();
     installProductTelemetryCdpBeacon(observable);
     emit({ lastFault: fault });
     emit({ lastFault: fault, attachedTabs: [3] });
-    emit({ lastFault: { kind: 'fell-back', tabId: 3 } });
+    emit({ lastFault: null, pausedTabs: [3] });
     expect(mockTrack).toHaveBeenCalledTimes(1);
   });
 

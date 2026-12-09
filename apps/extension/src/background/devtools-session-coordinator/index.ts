@@ -28,10 +28,17 @@ import type { PageStreamHub } from '@openheaders/oracle/page-stream-hub';
 import type { RequestLifecycleHub } from '@openheaders/oracle/request-lifecycle-hub';
 import { logger } from '@utils/logger';
 import { getBrowserAPI } from '@/types/browser';
+import { listenForPorts } from '../early-ports';
 import { isExtensionOriginPort } from '../port-origin-gate';
 import type { ResourceTimingRelay } from '../resource-timing-relay';
 
 export interface DevtoolsSessionCoordinator {
+  /**
+   * A session of the tab is named by something other than a DevTools page —
+   * the Inspect window held on it. A new token starts the tab over, as a
+   * DevTools reopen does.
+   */
+  noteSession(tabId: number, token: string, openedAtWallMs: number): void;
   /** Detach the onConnect listener. Tests / SW shutdown only. */
   dispose(): void;
 }
@@ -46,10 +53,20 @@ export function startDevtoolsSessionCoordinator(
   options: DevtoolsSessionCoordinatorOptions,
 ): DevtoolsSessionCoordinator {
   const { hub, relay, pageHub } = options;
+  // A new token means a genuine reopen → the hub advanced the floor;
+  // mirror that by dropping the tab's cached Resource Timing groups and
+  // resetting its page stream so page ids restart at `page_1` (host
+  // parity). The same token (an SW-eviction reconnect) is a no-op.
+  const noteSession = (tabId: number, token: string, openedAtWallMs: number): void => {
+    if (hub.startSession(tabId, token, openedAtWallMs)) {
+      relay.forgetTab(tabId);
+      pageHub.forgetTab(tabId);
+    }
+  };
   const onConnect = getBrowserAPI().runtime?.onConnect;
   if (!onConnect?.addListener) {
     logger.info('DevtoolsSessionCoordinator', 'runtime.onConnect unavailable — session reset disabled');
-    return { dispose: () => {} };
+    return { noteSession, dispose: () => {} };
   }
 
   const listener = (port: chrome.runtime.Port): void => {
@@ -60,22 +77,16 @@ export function startDevtoolsSessionCoordinator(
       if (msg?.type !== 'session' || typeof msg.token !== 'string' || typeof msg.openedAtWallMs !== 'number') {
         return;
       }
-      // A new token means a genuine reopen → the hub advanced the floor;
-      // mirror that by dropping the tab's cached Resource Timing groups and
-      // resetting its page stream so page ids restart at `page_1` (host
-      // parity). The same token (an SW-eviction reconnect) is a no-op.
-      if (hub.startSession(tabId, msg.token, msg.openedAtWallMs)) {
-        relay.forgetTab(tabId);
-        pageHub.forgetTab(tabId);
-      }
+      noteSession(tabId, msg.token, msg.openedAtWallMs);
     });
   };
 
-  onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
+    noteSession,
     dispose: () => {
       try {
-        onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

@@ -7,7 +7,7 @@
  * several, the part a one-file row keeps when its file is not the
  * entity's details, the sections and their order under each surface, the pages
  * (the vault, the workspace's variables, the workspace, its trusted
- * certificates) as one row each, an environment's secrets as parts,
+ * certificates, its rules file) as one row each, an environment's secrets as parts,
  * the user's own files by directory, every file listed once, the flat
  * reading in listing order — and a file of an entity the workspace no
  * longer holds, named from its commit and listed under the containers
@@ -19,6 +19,7 @@ import {
   environmentFilePath,
   environmentSecretFilePath,
   environmentSecretTemplateFilePath,
+  SPEC_RULES_FILE,
 } from '@openheaders/core/workspace-tree';
 import {
   type FormerEntity,
@@ -222,6 +223,7 @@ describe('workspaceFileTree', () => {
       'workspace-vars.yaml',
       'workspace-vars.secret.yaml',
       'trusted-roots.yaml',
+      SPEC_RULES_FILE,
       'workspace.yaml',
       'requests/gone-col00007/ping/request.yaml',
       'notes/orders.md',
@@ -272,6 +274,19 @@ describe('workspaceFileTree', () => {
     ];
     expect(ids.filter(isWorkspaceFilePage)).toEqual(['vault', 'workspace-variables', 'workspace', 'trusted-roots']);
     expect(shapes(['docs/workspace.yaml'])).toEqual(['files/files: docs{workspace.yaml[docs/workspace.yaml]}']);
+  });
+
+  it('the rules file is a page after the specs it checks, ahead of the mocks; a file of its name in a directory is the user’s own', () => {
+    expect(shapes(['mocks/notes-mck00001/mock.yaml', SPEC_RULES_FILE, 'specs/orders-api-spc00001/spec.yaml'])).toEqual([
+      'api-requests/specs: Orders API[specs/orders-api-spc00001/spec.yaml]',
+      `api-requests/spec-rules: spec-rules[${SPEC_RULES_FILE}]`,
+      'api-requests/mocks: Notes[mocks/notes-mck00001/mock.yaml]',
+    ]);
+    expect(shapes([SPEC_RULES_FILE])).toEqual([`api-requests/spec-rules: spec-rules[${SPEC_RULES_FILE}]`]);
+    expect(isWorkspaceFilePage('spec-rules')).toBe(true);
+    expect(shapes([`docs/${SPEC_RULES_FILE}`])).toEqual([
+      `files/files: docs{${SPEC_RULES_FILE}[docs/${SPEC_RULES_FILE}]}`,
+    ]);
   });
 
   it('a file no entity owns is listed under Files — by its directory, or bare at the root', () => {

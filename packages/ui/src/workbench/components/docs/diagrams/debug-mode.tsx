@@ -3,7 +3,7 @@
  *
  *   • DebugModeSurfaceDiagram — where the control lives: an inline
  *     switch in the footer pill, plus the popover for scope / pin /
- *     roster.
+ *     the drawn browser.
  *   • DebugModeScopeDiagram — the attach derivation:
  *     `( scope ∪ pins ) ∩ master switch` → the attached-tab set.
  *   • DebugModeReachDiagram — what standard mode can touch vs what an
@@ -32,6 +32,8 @@ const FILL_SECONDARY = 'var(--ant-color-fill-secondary)';
 const BG_CONTAINER = 'var(--ant-color-bg-container)';
 const PRIMARY_BG = 'var(--ant-color-primary-bg)';
 const PRIMARY_BORDER = 'var(--ant-color-primary-border)';
+/** The three dots of a drawn browser window, as `BrowserWindow` paints them. */
+const WINDOW_DOTS = ['#ff5f57', '#febc2e', '#28c840'];
 
 type Level = 'green' | 'yellow' | 'red' | 'grey';
 const dotColor = (lvl: Level): string =>
@@ -124,12 +126,36 @@ export const DebugModeSurfaceDiagram: React.FC = () => {
           {t('workbench.docs.diagrams.debugMode.includeThisTab')}
         </text>
         <SwitchGlyph x={188} y={101} on={false} w={16} />
-        <text x={30} y={122} fontSize={8} fill={TEXT_DIM}>
-          {t('workbench.docs.diagrams.debugMode.attachedTabs')}
+        {/* the browser as the popover draws it — one window, its attached tab ringed */}
+        <rect x={28} y={112} width={180} height={30} rx={3} fill={GREY_BG} stroke={BORDER} />
+        {WINDOW_DOTS.map((fill, i) => (
+          <circle key={fill} cx={34 + i * 4.5} cy={118} r={1.4} fill={fill} />
+        ))}
+        <circle cx={53} cy={118} r={2.2} fill="none" stroke={SUCCESS} strokeWidth={1.2} />
+        <text x={58.5} y={120.5} fontSize={7} fill={TEXT_DIM}>
+          {t('workbench.docs.diagrams.debugMode.attached')}
         </text>
-        <rect x={28} y={127} width={180} height={14} rx={3} fill={PRIMARY_BG} />
-        <text x={34} y={137} fontSize={8} fill={TEXT}>
-          {t('workbench.docs.diagrams.debugMode.tabRow')}
+        {[32, 162].map((x) => (
+          <g key={x}>
+            <rect x={x} y={125} width={38} height={13} rx={3} fill={BG_CONTAINER} stroke={BORDER} />
+            <rect x={x + 5} y={129.5} width={4} height={4} rx={1} fill={FILL_SECONDARY} />
+            <rect x={x + 12} y={130} width={20} height={3} rx={1.5} fill={FILL_SECONDARY} />
+          </g>
+        ))}
+        <rect
+          data-ring="attached"
+          x={74}
+          y={125}
+          width={84}
+          height={13}
+          rx={3}
+          fill={BG_CONTAINER}
+          stroke={SUCCESS}
+          strokeWidth={1.5}
+        />
+        <rect x={79} y={129.5} width={4} height={4} rx={1} fill={PRIMARY_BORDER} />
+        <text x={87} y={134.5} fontSize={8} fill={TEXT}>
+          example.com
         </text>
       </BrowserWindow>
     </svg>
@@ -294,8 +320,8 @@ export const DebugModeStatesDiagram: React.FC = () => {
     },
     {
       level: 'yellow',
-      label: t('workbench.docs.diagrams.debugMode.stateFellBack'),
-      msg: t('workbench.docs.diagrams.debugMode.stateFellBackMsg'),
+      label: t('workbench.docs.diagrams.debugMode.statePaused'),
+      msg: t('workbench.docs.diagrams.debugMode.statePausedMsg'),
     },
     {
       level: 'red',

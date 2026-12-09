@@ -3,7 +3,9 @@
  * filter toolbar, General/Response/Request sections, insight cards,
  * and the rule-creation CTAs. The view is intentionally rule-creation-
  * shaped, not just an inspection list — every row is a candidate for
- * "make a rule for this".
+ * "make a rule for this". Who may not make a rule gets the inspection
+ * list alone: the rule CTAs are not drawn, and the cards and sections
+ * are handed no handler to draw theirs with.
  *
  * Section / row machinery lives in:
  *   - headers/HeaderSection       (per-direction list, filtering, sort, group)
@@ -45,6 +47,7 @@ import {
 import { buildRowAnnotationMessages, type RowAnnotation } from '../../data/row-annotations';
 import type { RulesByUid } from '../../data/rule-create/use-rules-lookup';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { FilterInput } from '../FilterInput';
 import { useModifiedSettings, useResetSettings, useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { GeneralRow } from './headers/GeneralRow';
@@ -133,6 +136,7 @@ export function HeadersView({
   searchLineNumber,
 }: HeadersViewProps) {
   const t = useT();
+  const { createRule: mayCreate } = usePanelOffers();
   const lc = row.lifecycle;
   const har = currentHarEntry(lc);
   // Filter text stays per-tab — it's request-specific scratch state.
@@ -325,7 +329,6 @@ export function HeadersView({
                 title: annotationMessages.label(a),
                 detail: annotationMessages.detail(a),
               }}
-              onAction={handleInsightAction}
             />
           ))}
         </div>
@@ -334,7 +337,7 @@ export function HeadersView({
       {showInsights && insights.length > 0 && (
         <div className="dt-header-insights">
           {insights.map((ins) => (
-            <InsightCard key={ins.id} insight={ins} onAction={handleInsightAction} />
+            <InsightCard key={ins.id} insight={ins} onAction={mayCreate ? handleInsightAction : undefined} />
           ))}
         </div>
       )}
@@ -362,40 +365,42 @@ export function HeadersView({
             {t('panel.inspector.headers.createApiRequest')}
           </button>
           {t('panel.inspector.headers.generalSection')}
-          <span className="dt-header-general-ctas">
-            <RedirectCtaMenu
-              onCreateRedirect={onCreateRedirect}
-              onCreateReplaceHost={onCreateReplaceHost}
-              onCreateLocalhost={onCreateLocalhost}
-            />
-            <button
-              type="button"
-              className="dt-btn dt-btn--oh"
-              onClick={(e) => {
-                e.preventDefault();
-                onOverrideQueryParams(e.currentTarget);
-              }}
-              title={t('panel.inspector.headers.overrideQueryParamsTitle')}
-            >
-              {t('panel.inspector.overrideCta.overrideQueryParams')}
-            </button>
-            <CtaMenu
-              label={t('panel.inspector.headers.more.label')}
-              title={t('panel.inspector.headers.more.title')}
-              items={[
-                {
-                  label: t('panel.inspector.headers.more.delay'),
-                  title: t('panel.inspector.headers.more.delayTitle'),
-                  onPick: onCreateDelay,
-                },
-                {
-                  label: t('panel.inspector.headers.more.block'),
-                  title: t('panel.inspector.headers.more.blockTitle'),
-                  onPick: onCreateCancel,
-                },
-              ]}
-            />
-          </span>
+          {mayCreate && (
+            <span className="dt-header-general-ctas">
+              <RedirectCtaMenu
+                onCreateRedirect={onCreateRedirect}
+                onCreateReplaceHost={onCreateReplaceHost}
+                onCreateLocalhost={onCreateLocalhost}
+              />
+              <button
+                type="button"
+                className="dt-btn dt-btn--oh"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOverrideQueryParams(e.currentTarget);
+                }}
+                title={t('panel.inspector.headers.overrideQueryParamsTitle')}
+              >
+                {t('panel.inspector.overrideCta.overrideQueryParams')}
+              </button>
+              <CtaMenu
+                label={t('panel.inspector.headers.more.label')}
+                title={t('panel.inspector.headers.more.title')}
+                items={[
+                  {
+                    label: t('panel.inspector.headers.more.delay'),
+                    title: t('panel.inspector.headers.more.delayTitle'),
+                    onPick: onCreateDelay,
+                  },
+                  {
+                    label: t('panel.inspector.headers.more.block'),
+                    title: t('panel.inspector.headers.more.blockTitle'),
+                    onPick: onCreateCancel,
+                  },
+                ]}
+              />
+            </span>
+          )}
         </summary>
         <GeneralRow infoKey="request-url">
           <span className="dt-kv-val" style={{ wordBreak: 'break-all' }}>{lc.url}</span>
@@ -454,7 +459,7 @@ export function HeadersView({
         nameCase={nameCase}
         showChips={showChips}
         driftedRows={driftedRows}
-        onOverrideHeader={onOverrideHeader}
+        onOverrideHeader={mayCreate ? onOverrideHeader : undefined}
         searchHighlight={searchHighlight}
         searchSection={searchSection}
         searchLineNumber={searchLineNumber}
@@ -474,7 +479,7 @@ export function HeadersView({
         nameCase={nameCase}
         showChips={showChips}
         driftedRows={driftedRows}
-        onOverrideHeader={onOverrideHeader}
+        onOverrideHeader={mayCreate ? onOverrideHeader : undefined}
         searchHighlight={searchHighlight}
         searchSection={searchSection}
         searchLineNumber={searchLineNumber}

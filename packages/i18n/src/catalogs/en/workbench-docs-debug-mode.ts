@@ -23,7 +23,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.systemStatusLink': 'System status',
   'workbench.docs.body.debugMode.control1Suffix':
     '. The inline switch turns it on and off, the colored dot tracks its health, and the dot + label open a ' +
-    'popover with everything else — scope, per-tab pins, and the list of currently attached tabs.',
+    "popover with everything else — scope, per-tab pins, and a drawing of the browser's windows with the " +
+    'attached tabs ringed.',
   'workbench.docs.body.debugMode.surfaceCaption':
     'The inline switch turns it on; the dot + label open the popover for everything else.',
   'workbench.docs.body.debugMode.scopeHeading': 'Choosing what to inspect',
@@ -45,12 +46,11 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'Include this browser tab',
   'workbench.docs.body.debugMode.consent1Suffix':
     'pin appears, so you can attach that one tab without widening the scope for everything else.',
-  'workbench.docs.body.debugMode.attached1Prefix': 'The',
-  'workbench.docs.body.debugMode.attachedTabs': 'Attached tabs',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'list shows every tab debug mode is currently driving, each with a jump-to-tab action. The attached set ' +
-    'is always recomputed from your scope, your pins, and which panels are open — so it reflects the ' +
-    'present, never a stale snapshot.',
+  'workbench.docs.body.debugMode.drawn1':
+    "The popover draws the browser's windows and their tabs: a tab debug mode is currently driving is ringed " +
+    'green, a paused one yellow, and a press on a drawn tab switches to it. The attached set is always ' +
+    'recomputed from your scope, your pins, and which panels are open — so it reflects the present, never a ' +
+    'stale snapshot.',
   'workbench.docs.body.debugMode.scopeCaption':
     'The attached set is derived every time — re-attach replays it, nothing is stored.',
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'The banner is browser-wide',
@@ -100,9 +100,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': "and attached cleanly. (When it's off the dot is simply grey.)",
   'workbench.docs.body.debugMode.stateYellowLabel': 'yellow',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'A tab',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'fell back to heuristic',
+  'workbench.docs.body.debugMode.stateYellowTerm': 'is paused',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    "— usually because the browser's debug banner was dismissed, so that tab reverts to standard observation.",
+    '— Cancel was pressed on the browser’s debug banner, so that tab reverts to standard observation until you resume it. The System status row stays green.',
   'workbench.docs.body.debugMode.stateRedLabel': 'red',
   'workbench.docs.body.debugMode.stateRedPrefix': 'A tab',
   'workbench.docs.body.debugMode.stateRedTerm': 'failed to attach',

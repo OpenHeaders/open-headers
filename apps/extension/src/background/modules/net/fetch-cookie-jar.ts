@@ -23,6 +23,13 @@
  * "no jar write available" and surfaces the error without a half-applied
  * edit. A failed `set` also carries the browser's rejection reason
  * (`error`) so the panel's toast can say WHY, not just that it failed.
+ *
+ * Partitioned cookies. A read that names no partition key answers the
+ * unpartitioned cookies alone, so a read told the page's site asks a
+ * second time for the ones kept under it. A cookie's key is two facts —
+ * the site, and whether the cookie is kept for a frame under another
+ * site — and both travel with it: a write or a delete that names both
+ * touches exactly that cookie.
  */
 
 import type { JarCookieEditWire, JarCookieKeyWire, JarCookieWire, SiteJarCookieWire } from '@openheaders/core/bridge';
@@ -54,18 +61,32 @@ function normalizeSameSite(raw: string | undefined): string | undefined {
   return raw;
 }
 
-function normalizePartitionKey(raw: unknown): string | undefined {
-  // Different browsers/versions disagree on the shape here:
-  //   - Chromium (current): `{ topLevelSite: 'https://example.com', hasCrossSiteAncestor?: boolean }`
-  //   - Firefox: not implemented; field absent
-  // Normalise to a printable string the chip layer can render.
-  if (!raw || typeof raw !== 'object') return undefined;
-  const tls = (raw as { topLevelSite?: unknown }).topLevelSite;
-  return typeof tls === 'string' ? tls : undefined;
+type WirePartition = Pick<JarCookieWire, 'partitionKey' | 'partitionCrossSite'>;
+
+/**
+ * A cookie's partition key as the wire carries it. Browsers differ: one
+ * says the site and whether another site sits in between, one the site
+ * alone, one nothing — each fact is carried only where it was said.
+ */
+function wirePartition(key: chrome.cookies.CookiePartitionKey | undefined): WirePartition {
+  const site = key?.topLevelSite;
+  if (typeof site !== 'string' || site === '') return {};
+  const crossSite = key?.hasCrossSiteAncestor;
+  return { partitionKey: site, ...(typeof crossSite === 'boolean' ? { partitionCrossSite: crossSite } : {}) };
+}
+
+/** The browser's key for a wire partition: the whole key when both facts
+ *  are there, the site alone otherwise — the browser then fills the
+ *  second from the URL the call names. */
+function toPartitionKey(partition: WirePartition): chrome.cookies.CookiePartitionKey | undefined {
+  if (!partition.partitionKey) return undefined;
+  return {
+    topLevelSite: partition.partitionKey,
+    ...(partition.partitionCrossSite !== undefined ? { hasCrossSiteAncestor: partition.partitionCrossSite } : {}),
+  };
 }
 
 function normalizeCookie(c: chrome.cookies.Cookie): JarCookieWire {
-  const partitionKey = normalizePartitionKey((c as { partitionKey?: unknown }).partitionKey);
   return {
     name: c.name,
     value: c.value,
@@ -77,7 +98,7 @@ function normalizeCookie(c: chrome.cookies.Cookie): JarCookieWire {
     secure: !!c.secure,
     ...(c.sameSite ? { sameSite: normalizeSameSite(c.sameSite) } : {}),
     session: !!c.session,
-    ...(partitionKey ? { partitionKey } : {}),
+    ...wirePartition(c.partitionKey),
     ...(c.storeId ? { storeId: c.storeId } : {}),
   };
 }
@@ -94,35 +115,6 @@ function reconstructCookieUrl(domain: string, path: string, secure: boolean): st
   return `${secure ? 'https' : 'http'}://${host}${path || '/'}`;
 }
 
-function toPartitionKey(raw: string | undefined): chrome.cookies.CookiePartitionKey | undefined {
-  return raw ? { topLevelSite: raw } : undefined;
-}
-
-export async function fetchCookieJarForUrl(url: string): Promise<FetchCookieJarResult> {
-  const api = cookiesApi;
-  if (!api) {
-    logger.info('CookieJarFetch', 'cookies API unavailable');
-    return { cookies: null };
-  }
-  if (!url) return { cookies: null };
-
-  return await new Promise<FetchCookieJarResult>((resolve) => {
-    try {
-      api.getAll({ url }, (raw) => {
-        try {
-          resolve({ cookies: (raw ?? []).map(normalizeCookie) });
-        } catch (e) {
-          logger.info('CookieJarFetch', `normalise threw: ${(e as Error).message}`);
-          resolve({ cookies: null });
-        }
-      });
-    } catch (e) {
-      logger.info('CookieJarFetch', `getAll threw: ${(e as Error).message}`);
-      resolve({ cookies: null });
-    }
-  });
-}
-
 function getAllCookies(details: chrome.cookies.GetAllDetails): Promise<chrome.cookies.Cookie[] | null> {
   const api = cookiesApi;
   if (!api) return Promise.resolve(null);
@@ -136,9 +128,47 @@ function getAllCookies(details: chrome.cookies.GetAllDetails): Promise<chrome.co
   });
 }
 
+/**
+ * One query's cookies: the unpartitioned ones and, when the page's site
+ * is named, the partitioned ones kept under it — whichever frame of the
+ * page they are kept for. `null` when a read failed.
+ */
+async function readJar(
+  details: chrome.cookies.GetAllDetails,
+  partitionSite: string | undefined,
+): Promise<chrome.cookies.Cookie[] | null> {
+  if (!partitionSite) return getAllCookies(details);
+  const [unpartitioned, partitioned] = await Promise.all([
+    getAllCookies(details),
+    getAllCookies({ ...details, partitionKey: { topLevelSite: partitionSite } }),
+  ]);
+  return unpartitioned === null || partitioned === null ? null : [...unpartitioned, ...partitioned];
+}
+
+/**
+ * @param partitionSite the site of the page the cookies are read for —
+ *   its partitioned cookies are answered beside the unpartitioned ones
+ */
+export async function fetchCookieJarForUrl(url: string, partitionSite?: string): Promise<FetchCookieJarResult> {
+  if (!cookiesApi) {
+    logger.info('CookieJarFetch', 'cookies API unavailable');
+    return { cookies: null };
+  }
+  if (!url) return { cookies: null };
+
+  const raw = await readJar({ url }, partitionSite);
+  if (raw === null) return { cookies: null };
+  try {
+    return { cookies: raw.map(normalizeCookie) };
+  } catch (e) {
+    logger.info('CookieJarFetch', `normalise threw: ${(e as Error).message}`);
+    return { cookies: null };
+  }
+}
+
 function cookieIdentity(c: chrome.cookies.Cookie): string {
-  const partition = normalizePartitionKey((c as { partitionKey?: unknown }).partitionKey) ?? '';
-  return `${c.name}|${c.domain}|${c.path}|${c.storeId ?? ''}|${partition}`;
+  const { partitionKey = '', partitionCrossSite } = wirePartition(c.partitionKey);
+  return `${c.name}|${c.domain}|${c.path}|${c.storeId ?? ''}|${partitionKey}|${partitionCrossSite ?? ''}`;
 }
 
 /**
@@ -147,9 +177,10 @@ function cookieIdentity(c: chrome.cookies.Cookie): string {
  * subdomains, `getAll({ url })` adds the sendable set (parent-domain
  * cookies only appear there); the union is deduped by identity and each
  * row stamped `sendable` by membership in the URL set — the browser's
- * own attach verdict, never re-derived here.
+ * own attach verdict, never re-derived here. Told the page's site, both
+ * sets hold its partitioned cookies too.
  */
-export async function fetchCookieJarForSite(url: string): Promise<FetchSiteCookieJarResult> {
+export async function fetchCookieJarForSite(url: string, partitionSite?: string): Promise<FetchSiteCookieJarResult> {
   if (!url) return { cookies: null };
   let host: string;
   try {
@@ -158,7 +189,10 @@ export async function fetchCookieJarForSite(url: string): Promise<FetchSiteCooki
     return { cookies: null };
   }
 
-  const [byDomain, byUrl] = await Promise.all([getAllCookies({ domain: host }), getAllCookies({ url })]);
+  const [byDomain, byUrl] = await Promise.all([
+    readJar({ domain: host }, partitionSite),
+    readJar({ url }, partitionSite),
+  ]);
   if (byDomain === null || byUrl === null) return { cookies: null };
 
   const sendableKeys = new Set(byUrl.map(cookieIdentity));
@@ -184,8 +218,8 @@ export async function fetchCookieJarForSite(url: string): Promise<FetchSiteCooki
  * enumeration failed or any single remove did — a partial clear is
  * surfaced, never silently absorbed.
  */
-export async function clearCookiesForSite(url: string): Promise<{ ok: boolean }> {
-  const { cookies } = await fetchCookieJarForSite(url);
+export async function clearCookiesForSite(url: string, partitionSite?: string): Promise<{ ok: boolean }> {
+  const { cookies } = await fetchCookieJarForSite(url, partitionSite);
   if (cookies === null) return { ok: false };
   const results = await Promise.all(
     cookies.map((c) =>
@@ -195,6 +229,7 @@ export async function clearCookiesForSite(url: string): Promise<{ ok: boolean }>
         path: c.path,
         secure: c.secure,
         ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}),
+        ...(c.partitionCrossSite !== undefined ? { partitionCrossSite: c.partitionCrossSite } : {}),
         ...(c.storeId ? { storeId: c.storeId } : {}),
       }),
     ),
@@ -210,6 +245,7 @@ export async function setCookieForUrl(cookie: JarCookieEditWire): Promise<SetCoo
   }
   if (!cookie?.name || !cookie.domain) return { cookie: null };
 
+  const partitionKey = toPartitionKey(cookie);
   const details: chrome.cookies.SetDetails = {
     url: reconstructCookieUrl(cookie.domain, cookie.path, cookie.secure),
     name: cookie.name,
@@ -225,7 +261,7 @@ export async function setCookieForUrl(cookie: JarCookieEditWire): Promise<SetCoo
       : {}),
     // No expirationDate ⇒ session cookie, mirroring chrome.cookies.set.
     ...(cookie.expirationDate != null ? { expirationDate: cookie.expirationDate } : {}),
-    ...(toPartitionKey(cookie.partitionKey) ? { partitionKey: toPartitionKey(cookie.partitionKey) } : {}),
+    ...(partitionKey ? { partitionKey } : {}),
     ...(cookie.storeId ? { storeId: cookie.storeId } : {}),
   };
 
@@ -250,18 +286,22 @@ export async function removeCookieForUrl(key: JarCookieKeyWire): Promise<RemoveC
   }
   if (!key?.name || !key.domain) return { ok: false };
 
+  const partitionKey = toPartitionKey(key);
+  if (partitionKey?.hasCrossSiteAncestor !== undefined) return expirePartitionedCookie(key, partitionKey);
+
   const details: chrome.cookies.CookieDetails = {
     url: reconstructCookieUrl(key.domain, key.path, key.secure),
     name: key.name,
-    ...(toPartitionKey(key.partitionKey) ? { partitionKey: toPartitionKey(key.partitionKey) } : {}),
+    ...(partitionKey ? { partitionKey } : {}),
     ...(key.storeId ? { storeId: key.storeId } : {}),
   };
 
   return await new Promise<RemoveCookieResult>((resolve) => {
     try {
       api.remove(details, (removed) => {
-        // chrome.cookies.remove resolves the removed cookie's details, or
-        // null when nothing matched.
+        // A browser that answers null for a cookie that was not there
+        // reads as not removed; one that answers the details either way
+        // reads as removed.
         resolve({ ok: !!removed });
       });
     } catch (e) {
@@ -269,4 +309,47 @@ export async function removeCookieForUrl(key: JarCookieKeyWire): Promise<RemoveC
       resolve({ ok: false });
     }
   });
+}
+
+/**
+ * Delete ONE partitioned cookie, named by its whole key. `cookies.remove`
+ * is not exact here — under a key it also deletes the unpartitioned
+ * cookie of the same name — so the cookie is expired by a write under
+ * its own key, which touches nothing else. The answer is what the jar
+ * holds afterwards, never the write's own.
+ */
+async function expirePartitionedCookie(
+  key: JarCookieKeyWire,
+  partitionKey: chrome.cookies.CookiePartitionKey,
+): Promise<RemoveCookieResult> {
+  const api = cookiesApi;
+  if (!api) return { ok: false };
+  const url = reconstructCookieUrl(key.domain, key.path, key.secure);
+  const store = key.storeId ? { storeId: key.storeId } : {};
+  const details: chrome.cookies.SetDetails = {
+    url,
+    name: key.name,
+    value: '',
+    path: key.path,
+    secure: key.secure,
+    // A domain cookie is stored dotted; without Domain the write would
+    // land on a host-only cookie beside it.
+    ...(key.domain.startsWith('.') ? { domain: key.domain } : {}),
+    expirationDate: 1,
+    partitionKey,
+    ...store,
+  };
+
+  const written = await new Promise<boolean>((resolve) => {
+    try {
+      api.set(details, () => resolve(true));
+    } catch (e) {
+      logger.info('CookieJarWrite', `expiring set threw: ${(e as Error).message}`);
+      resolve(false);
+    }
+  });
+  if (!written) return { ok: false };
+
+  const left = await getAllCookies({ url, name: key.name, partitionKey, ...store });
+  return { ok: left?.some((c) => c.domain === key.domain && c.path === key.path) === false };
 }

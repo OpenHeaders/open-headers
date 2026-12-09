@@ -127,6 +127,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': '패키지를 찾을 수 없습니다',
   'workbench.editors.scriptEditor.openPackageLibrary': '패키지 라이브러리 열기 →',
   'workbench.editors.scriptEditor.saveToPackage': '패키지 라이브러리에 저장',
+  'workbench.editors.scriptEditor.noIntl': '여기서는 스크립트에서 Intl을 사용할 수 없습니다.',
   'workbench.editors.scriptEditor.newPackage': '새 패키지',
   'workbench.editors.scriptEditor.newPackageName': '새 패키지 이름',
   'workbench.editors.scriptEditor.back': '뒤로',

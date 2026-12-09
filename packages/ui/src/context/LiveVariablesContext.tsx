@@ -16,9 +16,10 @@
  *     via the legacy `hostBridge.call('createLiveVariable'|...)` handlers.
  *
  * No § 4.1.c residual: live variables have no active/default pointer
- * concept. The per-LV `manualOverride` field is a regular setField
- * write through Phase B (same shape as the SW's setLiveVariableOverride
- * shim — `updateLiveVariable(uid, { manualOverride })`).
+ * concept. A per-LV `manualOverride` is set and cleared as an act of
+ * its own on both branches (`applyLiveVariableOverride` here, the SW's
+ * `setLiveVariableOverride` there): one mutation, outside an update's
+ * publication gate.
  */
 
 import type { LiveVariable, LiveVariableOverride } from '@openheaders/core/types';
@@ -29,6 +30,7 @@ import { hostStorage, wsKeys } from '@openheaders/core/storage';
 import {
   applyLiveVariableCreate,
   applyLiveVariableDelete,
+  applyLiveVariableOverride,
   applyLiveVariableUpdate,
 } from '../shared/sync/live-variable-write-client';
 
@@ -220,12 +222,9 @@ export const LiveVariablesProvider: React.FC<LiveVariablesProviderProps> = ({
     [isOverridden, activeWorkspaceIdOverride, surfaceId],
   );
 
-  // setOverride mirrors the SW's setLiveVariableOverride shim shape:
-  // a single setField on `manualOverride`. Wrapped through
-  // applyLiveVariableUpdate so the override branch never falls back to
-  // the legacy call() — closes the editor seam for
-  // useVariableMutator.setLiveOverride (which reads setOverride from
-  // useLiveVariables(), now backed by this Provider).
+  // An override is set and cleared as an act of its own, never as an
+  // update: an update holds a published variable back to a draft and
+  // skips a cleared field.
   const setOverride = useCallback<LiveVariablesContextValue['setOverride']>(
     async (uid, override) => {
       if (isOverridden) {
@@ -233,11 +232,7 @@ export const LiveVariablesProvider: React.FC<LiveVariablesProviderProps> = ({
         if (!wsId) {
           return { success: false, reason: 'other', error: 'no workspace' };
         }
-        const result = await applyLiveVariableUpdate(
-          uid,
-          { manualOverride: override ?? undefined },
-          { workspaceId: wsId, surfaceId },
-        );
+        const result = await applyLiveVariableOverride(uid, override, { workspaceId: wsId, surfaceId });
         if (result.ok) return { success: true, variable: result.liveVariable };
         if (result.reason === 'not-found') return { success: false, reason: 'not-found' };
         return { success: false, reason: 'other', error: result.message ?? '' };

@@ -18,6 +18,8 @@
  *   - Rule / Request / Template → `new-uid`
  *   - Environment / LiveWorkflow / LiveVariable → `new-uid`
  *   - WorkspaceVariables / Vault → `merge-by-name`
+ *   - the rules file → `skip` where the target has one (the workspace's
+ *     own stays), `replace` where it has none; a text has no merge
  *
  * Pure function. No platform deps. The output describes the proposed
  * action; the importer (`importer.ts`) consumes it to build a write
@@ -35,6 +37,7 @@ import type {
   Request,
   Rule,
   Spec,
+  SpecRules,
   Template,
   TrustedRoots,
   Vault,
@@ -107,6 +110,7 @@ export interface DiffResult {
   workspaceVars: DiffSingleton<WorkspaceVariables>;
   vault: DiffSingleton<Vault>;
   trustedRoots: DiffSingleton<TrustedRoots>;
+  specRules: DiffSingleton<SpecRules>;
 }
 
 export interface TargetWorkspaceState {
@@ -123,6 +127,8 @@ export interface TargetWorkspaceState {
   workspaceVars?: WorkspaceVariables;
   vault?: Vault;
   trustedRoots?: TrustedRoots;
+  /** The target's rules file; absent where it has none. */
+  specRules?: SpecRules;
 }
 
 // ── Strategy tables ─────────────────────────────────────────────────
@@ -138,6 +144,7 @@ const LIVE_VARIABLE_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'upda
 const SPEC_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
 const MOCK_STRATEGIES: readonly CollisionStrategy[] = ['new-uid', 'update', 'skip'];
 const SINGLETON_STRATEGIES: readonly CollisionStrategy[] = ['merge-by-name', 'replace', 'skip'];
+const SPEC_RULES_STRATEGIES: readonly CollisionStrategy[] = ['replace', 'skip'];
 
 // ── Match helpers ───────────────────────────────────────────────────
 
@@ -262,6 +269,22 @@ function diffTrustedRootsSingleton(target?: TrustedRoots): DiffSingleton<Trusted
   };
 }
 
+/**
+ * The rules file is one text: a target that has one keeps its own
+ * unless the person takes the incoming one, a target with none takes
+ * it. An empty text is a rules file too.
+ */
+function diffSpecRulesSingleton(target?: SpecRules): DiffSingleton<SpecRules> {
+  const targetHasContent = target !== undefined;
+  return {
+    state: targetHasContent ? 'collision-name' : 'no-collision',
+    defaultStrategy: targetHasContent ? 'skip' : 'replace',
+    allowedStrategies: SPEC_RULES_STRATEGIES,
+    targetHasContent,
+    ...(target ? { target } : {}),
+  };
+}
+
 // ── Main entry point ────────────────────────────────────────────────
 
 export function diffWorkspaceExport(incoming: WorkspaceExport, target: TargetWorkspaceState): DiffResult {
@@ -367,6 +390,7 @@ export function diffWorkspaceExport(incoming: WorkspaceExport, target: TargetWor
     workspaceVars: diffWorkspaceVarsSingleton(target.workspaceVars),
     vault: diffVaultSingleton(target.vault),
     trustedRoots: diffTrustedRootsSingleton(target.trustedRoots),
+    specRules: diffSpecRulesSingleton(target.specRules),
   };
 }
 

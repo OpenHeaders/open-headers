@@ -2,20 +2,27 @@
 /**
  * The workbench page's script host — the session hooks' `oh.*`
  * servicing off the renderer scope the editor publishes: variables
- * and vault entries through the execution's variable scope the broker
+ * and vault entries through the execution's variable scope the ledger
  * hands in (the published scope's resolver for a hook without one),
  * `variables.set` through the workspace write client under the page
- * host's surface id, a `vault.get` ref no entry answers off the
+ * host's surface id — the written row then taken by the published
+ * scope and by the execution's own, so a new name written twice is one
+ * row — a `vault.get` ref no entry answers off the
  * workspace's OAuth token store (a credentialRef's access token),
  * `sendRequest` through the
  * bridge's `executeRequest`, `session.send` into the page-local
  * active-session registry as a SCRIPT-origin write; the host answers
- * `null` where the manifest declares no sandbox page (Firefox).
+ * `null` where the manifest declares no sandbox page (Firefox). A
+ * refusal the host means is answered in its own words; anything else
+ * thrown under a call is let through as it was thrown.
  */
 
 import type { ScriptVariableScope } from '@openheaders/core/scripts';
-import type { ScriptBroker, ScriptBrokerDeps } from '@openheaders/core/scripts/broker';
+import type { Variable } from '@openheaders/core/types';
 import type { SessionScriptInput } from '@openheaders/oracle/live/request-exec/script-hooks';
+import { ScriptHostRefusal } from '@openheaders/oracle/live/script-host/refusal';
+import type { RoomScriptRuns, RoomScriptRunsDeps } from '@openheaders/oracle/live/script-host/room-runs';
+import { ROOM_FRAME_TEST_ID } from '@openheaders/oracle-host-browser/live/room-frame-link';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -24,7 +31,7 @@ const h = vi.hoisted(() => ({
   sessionSend: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
   sessionPublish: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ success: true })),
   tokenBundle: vi.fn(async (..._args: unknown[]): Promise<unknown> => null),
-  brokerRun: vi.fn((..._args: unknown[]): void => undefined),
+  roomRun: vi.fn((..._args: unknown[]): void => undefined),
   manifest: { sandbox: { pages: ['sandbox.html'] } } as { sandbox?: { pages?: string[] } },
 }));
 
@@ -47,18 +54,18 @@ vi.mock('@openheaders/oracle/live/mqtt-exec/session-plane', async (importOrigina
     publishActiveMqttMessage: (...args: unknown[]) => h.sessionPublish(...args),
   };
 });
-// The real broker, with what each host asks of it recorded.
-vi.mock('@openheaders/core/scripts/broker', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@openheaders/core/scripts/broker')>();
+// The real runs in rooms, with what each host asks of them recorded.
+vi.mock('@openheaders/oracle/live/script-host/room-runs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openheaders/oracle/live/script-host/room-runs')>();
   return {
     ...actual,
-    createScriptBroker: (deps: ScriptBrokerDeps): ScriptBroker => {
-      const broker = actual.createScriptBroker(deps);
+    createRoomScriptRuns: (deps: RoomScriptRunsDeps): RoomScriptRuns => {
+      const runs = actual.createRoomScriptRuns(deps);
       return {
-        ...broker,
+        ...runs,
         runScript: (opts) => {
-          h.brokerRun(opts);
-          return broker.runScript(opts);
+          h.roomRun(opts);
+          return runs.runScript(opts);
         },
       };
     },
@@ -74,25 +81,37 @@ import {
   getPageRunScriptHost,
   getPageScriptHost,
   handlePageScriptHostRequest,
+  type PageScriptScope,
   pageScriptHostAvailable,
   setPageScriptScope,
 } from '@/host/page-script-host';
 
 const envelope = { executionId: 'e1', rpcId: 'r1' };
 
+/** The workspace rows the published scope holds — the ones it was built with, then the ones it took. */
+let workspaceRows: Variable[];
+
+/** The row half of a published scope over `workspaceRows`, as the Connect's resolver keeps it. */
+function workspaceLayer(): Pick<PageScriptScope, 'findWorkspaceVariable' | 'takeWorkspaceVariable'> {
+  return {
+    findWorkspaceVariable: (name) => workspaceRows.find((row) => row.name === name),
+    takeWorkspaceVariable: (variable) => {
+      workspaceRows = [...workspaceRows.filter((row) => row.uid !== variable.uid), variable];
+    },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   h.manifest = { sandbox: { pages: ['sandbox.html'] } };
+  workspaceRows = [{ uid: 'var00001', name: 'token', value: 'old', type: 'default' }];
   setPageScriptScope({
     workspaceId: 'ws1',
     // The renderer resolver's walk — a string vault entry answers under
     // its namespace, as `{{vault.api_key}}` would.
     resolveVariable: (name) =>
       name === 'base' ? 'https://api.openheaders.io' : name === 'vault.api_key' ? 'k-1' : null,
-    workspaceVariables: {
-      schemaVersion: 5,
-      variables: [{ uid: 'var00001', name: 'token', value: 'old', type: 'default' }],
-    },
+    ...workspaceLayer(),
     vault: {
       schemaVersion: 5,
       secrets: [
@@ -134,6 +153,38 @@ describe('the oh.* host RPCs', () => {
     expect(refused).toMatchObject({ ok: false, error: 'oh.variables.set: rejected' });
   });
 
+  it('the published scope takes the written row, and a refused write gives it none', async () => {
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'new' });
+    expect(workspaceRows).toEqual([{ uid: 'var00001', name: 'token', value: 'new', type: 'default' }]);
+    h.varSet.mockResolvedValueOnce({ ok: false, reason: 'other', message: 'rejected' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '1' });
+    expect(workspaceRows).toHaveLength(1);
+  });
+
+  it('a new name written twice is one row — the second write finds the row the first one made', async () => {
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '1' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'fresh', value: '2' });
+    const [first, second] = h.varSet.mock.calls.map(([input]) => (input as { variable: Variable }).variable);
+    expect(first).toMatchObject({ name: 'fresh', value: '1', type: 'default' });
+    expect(second).toEqual({ ...first, value: '2' });
+    expect(workspaceRows.filter((row) => row.name === 'fresh')).toEqual([second]);
+  });
+
+  it("an execution's own scope takes the written row too, after the write and never for a refused one", async () => {
+    const taken: Variable[] = [];
+    const scope: ScriptVariableScope = {
+      readVariable: async () => null,
+      takeWorkspaceVariable: (variable) => {
+        taken.push(variable);
+      },
+    };
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'new' }, scope);
+    expect(taken).toEqual([{ uid: 'var00001', name: 'token', value: 'new', type: 'default' }]);
+    h.varSet.mockResolvedValueOnce({ ok: false, reason: 'other', message: 'rejected' });
+    await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'x' }, scope);
+    expect(taken).toHaveLength(1);
+  });
+
   it('vault.get answers a string secret without touching the token store', async () => {
     expect(await handlePageScriptHostRequest({ ...envelope, op: 'vault.get', ref: 'api_key' })).toMatchObject({
       value: 'k-1',
@@ -162,6 +213,7 @@ describe('the oh.* host RPCs', () => {
         reads.push(reference);
         return reference === 'live.token' ? 'lt-9' : reference === 'vault.otp' ? '492817' : null;
       },
+      takeWorkspaceVariable: () => {},
     };
     expect(
       await handlePageScriptHostRequest({ ...envelope, op: 'variables.get', name: 'live.token' }, scope),
@@ -185,7 +237,7 @@ describe('the oh.* host RPCs', () => {
     setPageScriptScope({
       workspaceId: null,
       resolveVariable: () => null,
-      workspaceVariables: { schemaVersion: 5, variables: [] },
+      ...workspaceLayer(),
       vault: { schemaVersion: 5, secrets: [] },
       packages: [],
     });
@@ -273,11 +325,11 @@ describe('the oh.* host RPCs', () => {
     expect(typeof wire.properties.userProperties[0]?.uid).toBe('string');
   });
 
-  it('never throws — a scope-less call folds into an error reply', async () => {
+  it('answers a write with no workspace to write to in its own words', async () => {
     setPageScriptScope({
       workspaceId: null,
       resolveVariable: () => null,
-      workspaceVariables: { schemaVersion: 5, variables: [] },
+      ...workspaceLayer(),
       vault: { schemaVersion: 5, secrets: [] },
       packages: [],
     });
@@ -286,12 +338,109 @@ describe('the oh.* host RPCs', () => {
   });
 });
 
-describe('the sandbox iframe transport', () => {
+describe('a refusal this host means, and an accident inside it', () => {
+  /** What a store that broke under a call throws: nothing a script may read. */
+  const ACCIDENT = new Error('the workspace database connection is closing');
+
+  /** A scope that reads nothing and takes any row. */
+  const quietScope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
+
+  const draft = {
+    method: 'GET' as const,
+    url: 'https://api.openheaders.io/v1/items',
+    headers: [],
+    params: [],
+    pathParams: [],
+    body: { type: 'none' as const },
+  };
+
+  it('answers an empty name in its own words, and writes nothing', async () => {
+    const reply = await handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: ' \t', value: 'x' });
+    expect(reply).toEqual({ ...envelope, ok: false, error: 'oh.variables.set: empty variable name' });
+    expect(h.varSet).not.toHaveBeenCalled();
+  });
+
+  const accidents: Array<[string, () => Promise<unknown>]> = [
+    [
+      "a read whose scope's resolution throws",
+      () =>
+        handlePageScriptHostRequest(
+          { ...envelope, op: 'variables.get', name: 'region' },
+          { ...quietScope, readVariable: () => Promise.reject(ACCIDENT) },
+        ),
+    ],
+    [
+      'a vault read whose token store throws',
+      () => {
+        h.tokenBundle.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'vault.get', ref: 'github-oauth' });
+      },
+    ],
+    [
+      'a write whose write client throws',
+      () => {
+        h.varSet.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'variables.set', name: 'token', value: 'x' });
+      },
+    ],
+    [
+      'a write whose scope cannot take the row it wrote',
+      () =>
+        handlePageScriptHostRequest(
+          { ...envelope, op: 'variables.set', name: 'token', value: 'x' },
+          {
+            ...quietScope,
+            takeWorkspaceVariable: () => {
+              throw ACCIDENT;
+            },
+          },
+        ),
+    ],
+    [
+      'a send whose bridge throws',
+      () => {
+        h.bridgeCall.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({ ...envelope, op: 'sendRequest', request: draft });
+      },
+    ],
+    [
+      'a write into a session whose plane throws',
+      () => {
+        h.sessionSend.mockRejectedValueOnce(ACCIDENT);
+        return handlePageScriptHostRequest({
+          ...envelope,
+          op: 'session.send',
+          sessionId: 'send-1',
+          messageText: 'pong',
+        });
+      },
+    ],
+  ];
+
+  it.each(accidents)('lets %s through as it was thrown, and answers nothing', async (_what, call) => {
+    await expect(call()).rejects.toBe(ACCIDENT);
+  });
+
+  it('lets a send the worker answered as not sent through as an accident: no refusal of this host', async () => {
+    h.bridgeCall.mockResolvedValueOnce({
+      success: false,
+      error: "Cannot read properties of undefined (reading 'url')",
+    });
+    const thrown: unknown = await handlePageScriptHostRequest({ ...envelope, op: 'sendRequest', request: draft }).catch(
+      (accident: unknown) => accident,
+    );
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(ScriptHostRefusal);
+    expect(String(thrown)).toContain("Cannot read properties of undefined (reading 'url')");
+  });
+});
+
+describe("the rooms' frame", () => {
   it('mounts the manifest sandbox page hidden in the document on the first hook run', async () => {
-    // jsdom stamps no `source` on a posted message, so the transport's
-    // own-frame check (the offscreen document's law) cannot pass here;
-    // the broker ⇄ runtime round trip is the core broker's and the
-    // sandbox runtime's pinned contract — this pin stops at the mount.
+    // No frame loads in jsdom, so the rooms' frame never says it
+    // listens; a run through a frame and its worker is the room unit's
+    // pinned contract, and the built extension's — this pin stops at
+    // the mount.
     const host = getPageScriptHost();
     if (host === null) throw new Error('host unavailable');
     void host.run({
@@ -304,19 +453,20 @@ describe('the sandbox iframe transport', () => {
       },
     });
     const iframe = await vi.waitFor(() => {
-      const el = document.querySelector<HTMLIFrameElement>('iframe[data-testid="oh-page-script-sandbox"]');
+      const el = document.querySelector<HTMLIFrameElement>(`iframe[data-testid="${ROOM_FRAME_TEST_ID}"]`);
       if (el === null) throw new Error('iframe not mounted yet');
       return el;
     });
     expect(iframe.src).toBe('chrome-extension://x/sandbox.html');
     expect(iframe.hidden).toBe(true);
-    expect(document.querySelectorAll('iframe[data-testid="oh-page-script-sandbox"]')).toHaveLength(1);
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(document.querySelectorAll(`iframe[data-testid="${ROOM_FRAME_TEST_ID}"]`)).toHaveLength(1);
     host.endSession('send-iframe');
   });
 });
 
 describe("a workflow run's script host", () => {
-  const scope: ScriptVariableScope = { readVariable: async () => null };
+  const scope: ScriptVariableScope = { readVariable: async () => null, takeWorkspaceVariable: () => {} };
   const input: SessionScriptInput = {
     kind: 'ws-on-message',
     source: `oh.test('seen', () => {});`,
@@ -328,14 +478,14 @@ describe("a workflow run's script host", () => {
     scope,
   };
 
-  it("asks the broker for the run's tier and hands each hook its session's scope; an editor's host asks for neither", () => {
+  it("asks the rooms for the run's tier and hands each hook its session's scope; an editor's host asks for neither", () => {
     const run = getPageRunScriptHost();
     const editor = getPageScriptHost();
     if (run === null || editor === null) throw new Error('host unavailable');
     expect(run.mode).toBe('safe');
 
     void run.run(input);
-    expect(h.brokerRun).toHaveBeenLastCalledWith({
+    expect(h.roomRun).toHaveBeenLastCalledWith({
       kind: input.kind,
       source: input.source,
       sessionId: 'run-1',
@@ -345,7 +495,7 @@ describe("a workflow run's script host", () => {
     });
 
     void editor.run({ ...input, sessionId: 'send-1' });
-    expect(h.brokerRun).toHaveBeenLastCalledWith({
+    expect(h.roomRun).toHaveBeenLastCalledWith({
       kind: input.kind,
       source: input.source,
       sessionId: 'send-1',

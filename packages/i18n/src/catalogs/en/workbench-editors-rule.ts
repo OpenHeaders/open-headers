@@ -170,31 +170,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     'Injecting after a matching message requires a message filter.',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} unresolved variable in this rule',
-      other: '{count} unresolved variables in this rule',
-    }),
-  'workbench.editors.rule.resolution.reason.unresolved': 'unresolved',
-  'workbench.editors.rule.resolution.reason.unsetInScope': 'not in scope',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': 'unknown namespace',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': 'step ref out of scope',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': 'call ref out of scope',
-  'workbench.editors.rule.resolution.reason.empty': 'empty',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'invalid value',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'authorization required',
-  'workbench.editors.rule.resolution.reason.secretNotFound': 'secret not found',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': 'manager unavailable',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': 'desktop app not connected',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    'no cached run for env "{envName}" — open the workflow and click Run under this env to populate',
-  'workbench.editors.rule.resolution.hint.disabledLv':
-    'live variable is disabled — enable it in the Live Variables editor',
-  'workbench.editors.rule.resolution.hint.draftLv': 'live variable is a draft — open it and click Save to publish',
-  'workbench.editors.rule.resolution.noEnvironment': 'No environment',
-  'workbench.editors.rule.resolution.activeEnvFallback': 'active env',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': 'Actions',
   'workbench.editors.rule.fields.addAction': 'Add action',

@@ -35,7 +35,6 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, TabPresenceBadge, useActionPaths, useEntityScope } from '@openheaders/ui/shared/awareness';
 import { headerValidationMessage } from '@openheaders/ui/shared/headers';
 import { FieldConflictChip, SetRowChip } from '@openheaders/ui/shared/conflicts/Field';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
 import DocInfo from '../shared/DocInfo';
 import SectionInfo from '../shared/SectionInfo';
 import { getDocId } from '../docs/doc-ids';
@@ -75,7 +74,6 @@ interface ModificationListProps {
 
 function ModificationList({ name, direction, ruleUid, excludeInstanceId, split }: ModificationListProps) {
   const t = useT();
-  const { openDocs: openDocsInline } = useInspectorNav();
   const paths = useActionPaths();
   const form = Form.useFormInstance();
   // Subscribe to the parent list so each row's persisted uid is available

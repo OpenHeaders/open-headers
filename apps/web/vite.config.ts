@@ -1,9 +1,16 @@
 import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { sandboxDocumentPlugin } from './vite.sandbox-plugin';
+// By its path on purpose: the room unit's build modules are no export of
+// its package, and Vite bundles a config's relative imports itself.
+import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+// By its path too: the one origin the tab's page reads from other than
+// its own, for the page policy to name.
+import { UPDATE_FEED_ORIGIN } from '../../packages/ui/src/shared/desktop-teaser/update-feed';
+import { SANDBOX_ENTRY, sandboxDocumentPlugin } from './vite.sandbox-plugin';
 import { serviceWorkerPlugin } from './vite.sw-plugin';
 
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string };
@@ -29,7 +36,11 @@ const buildInfo = {
 export default defineConfig({
   plugins: [
     react(),
-    sandboxDocumentPlugin(),
+    sandboxDocumentPlugin({ pageReadsFrom: [UPDATE_FEED_ORIGIN] }),
+    // The wall of the script rooms over the tab's own files: the engine a
+    // script runs in is on a room's worker, inside the sandbox document,
+    // and in no chunk the tab's page loads.
+    scriptRoomWallPlugin(path.resolve(__dirname, SANDBOX_ENTRY)),
     serviceWorkerPlugin({ cacheKey: `oh-web-${buildInfo.version}-${buildInfo.commit}` }),
   ],
 
@@ -49,6 +60,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 2200,
     sourcemap: false,
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       output: {
         // Keep every node_module in a single `vendor` chunk except
         // monaco-editor, which is huge (~5 MB parsed) and must stay a
@@ -67,12 +79,12 @@ export default defineConfig({
     },
   },
 
-  // __WORKFLOW_SESSION_AUTHORING__ is a build's opt-in to authoring a
-  // workflow's session steps: off unless the build sets the variable.
+  // __WORKFLOW_SESSION_AUTHORING__ says whether the build authors a
+  // workflow's session steps: on unless the build sets the variable to 0.
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_INFO__: JSON.stringify(buildInfo),
-    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
   },
 
   css: {

@@ -83,6 +83,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Fără salvare',
   'workbench.tabbar.closeGuard.cancel': 'Anulare',
   'workbench.tabbar.closeGuard.save': 'Salvare modificări',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Închidere filă?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'Fila conține modificări care nu sunt salvate.',
+  'workbench.tabbar.closeGuard.closeTab': 'Închidere filă',
   'workbench.tabbar.closeGuard.draftTitle': 'Renunțare la ciornă?',
   'workbench.tabbar.closeGuard.draftBody':
     'Elementul nu a fost publicat încă. Renunțarea șterge ciorna; păstrarea o lasă în bara laterală, ca să o finalizați mai târziu.',
@@ -142,6 +145,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Deschidere certificate de încredere',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Deschidere variabile Live',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Deschidere Biblioteca de pachete',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Deschidere Fișier de reguli',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Deschidere mediu: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -390,6 +394,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Fluxuri de lucru',
   'workbench.toolWindows.notifications': 'Notificări',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Previzualizare specificație',
   'workbench.toolWindows.varScope': 'Sfera variabilelor',
   'workbench.toolWindows.variables': 'Variabile',
   'workbench.toolWindows.workflowStatus': 'Starea fluxurilor de lucru',
@@ -416,6 +421,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': 'pe care o puteți folosi oriunde este acceptată o variabilă.',
   'workbench.toolWindows.info.docs.summary':
     'Documentație în aplicație pentru reguli, variabile, fluxuri de lucru și fereastra Workbench însăși — răsfoiți fără a părăsi aplicația.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Partea din specificația deschisă în care se află cursorul, citită ca documentație din textul așa cum este.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Variabilele la care face referire fila activă și fiecare sferă în care se rezolvă. O referință simplă',
   'workbench.toolWindows.info.varScope.summaryMiddle':
@@ -1305,10 +1312,20 @@ export const workbenchChrome = {
   'workbench.shortcuts.regionsCaption':
     'Patru combinații de taste vă mută focalizarea într-una din cele patru regiuni ale shell-ului.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'Workbench',
+  'workbench.docs.nav.area.openHeaders.summary': 'Ce este produsul, cum se compară și ce a fost livrat.',
+  'workbench.docs.nav.area.httpRules.summary': 'Reguli care schimbă cererile și răspunsurile paginilor vizitate.',
+  'workbench.docs.nav.area.variables.summary':
+    'Valori pe care le citesc deopotrivă regulile, cererile și fluxurile de lucru.',
+  'workbench.docs.nav.area.workbench.summary': 'Fereastra în sine: filele, starea și tastele ei.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Cereri pe care le construiți și le trimiteți chiar dvs., salvate în colecții.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Cereri salvate, înlănțuite în pași, rulate manual sau după o programare.',
   'workbench.docs.nav.group.concepts': 'Concepte',
   'workbench.docs.nav.group.modifyRequests': 'Modificarea cererilor',
   'workbench.docs.nav.group.modifyResponses': 'Modificarea răspunsurilor',
@@ -1329,6 +1346,12 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Acțiuni',
   'workbench.docs.nav.actions.summary':
     'Jumătatea „de făcut” a unei reguli — modificare cerere, modificare răspuns sau rulare cod. Se împerechează cu condițiile.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Prezentare generală',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Unde se păstrează cererile, cu ce se configurează una și ce poate face.',
+  'workbench.docs.nav.workflowsOverview.title': 'Prezentare generală',
+  'workbench.docs.nav.workflowsOverview.summary':
+    'Ce este un flux de lucru, ce face un pas și cum se citește o rulare.',
   'workbench.docs.nav.variables.title': 'Variabile',
   'workbench.docs.nav.variables.summary':
     'Cinci sfere de variabile — vault, mediu, colecție, spațiu de lucru, live — și cum se rezolvă referințele.',

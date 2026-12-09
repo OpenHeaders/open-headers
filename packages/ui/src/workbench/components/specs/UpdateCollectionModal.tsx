@@ -2,8 +2,9 @@
  * UpdateCollectionModal — the per-link Update action for a
  * spec-generated collection (the API-specs plan Phase F).
  *
- * Parses the SAVED spec source, plans a user-mediated diff against the
- * live collection (spec-update-plan.ts) and presents it as grouped
+ * Parses the SAVED spec source with the choices the collection was
+ * generated with, plans a user-mediated diff against the live
+ * collection (spec-update-plan.ts) and presents it as grouped
  * checkbox rows: adds and changes default on, removals default OFF —
  * orphaned requests survive an apply unless opted in per row, never a
  * silent overwrite. Apply converges the checked rows through the
@@ -42,6 +43,8 @@ interface UpdateCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  the update reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayUpdate: boolean;
   onCancel: () => void;
 }
 
@@ -90,6 +93,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   content,
   collection,
   editorDirty,
+  mayUpdate,
   onCancel,
 }) => {
   const { token } = theme.useToken();
@@ -112,7 +116,8 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   useEffect(() => {
     if (!open) return;
     try {
-      const parsed = parseOpenApi(content);
+      // Like with like: the document is read with the choices the collection was made with.
+      const parsed = parseOpenApi(content, { choices: collection.specLink?.choices });
       const uidSet = new Set(liveTree.requestUids);
       const liveRequests = requestsApi.requests.filter((r) => uidSet.has(r.uid));
       const plan = buildSpecUpdatePlan(parsed, { collection, requests: liveRequests });
@@ -143,7 +148,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
   const selectedCount = checked.size;
 
   const handleApply = useCallback(async () => {
-    if (!plan || busy) return;
+    if (!mayUpdate || !plan || busy) return;
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
@@ -216,7 +221,12 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
         else failed++;
       }
 
-      const linked = await requestsApi.setCollectionSpecLink(collection.uid, { specUid: spec.uid, sourceHash });
+      const kept = collection.specLink?.choices;
+      const linked = await requestsApi.setCollectionSpecLink(collection.uid, {
+        specUid: spec.uid,
+        sourceHash,
+        ...(kept !== undefined ? { choices: kept } : {}),
+      });
       if (!linked) failed++;
 
       if (failed > 0) {
@@ -230,7 +240,7 @@ const UpdateCollectionModal: React.FC<UpdateCollectionModalProps> = ({
     } finally {
       setBusy(false);
     }
-  }, [plan, busy, checked, content, liveTree, collection, spec.uid, requestsApi, message, t, onCancel]);
+  }, [mayUpdate, plan, busy, checked, content, liveTree, collection, spec.uid, requestsApi, message, t, onCancel]);
 
   const groupTitle = (label: string) => (
     <Typography.Text strong style={{ fontSize: 11, letterSpacing: 0.5, color: token.colorTextSecondary }}>

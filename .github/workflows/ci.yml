@@ -155,6 +155,8 @@ jobs:
           --filter=@openheaders/i18n
           --filter=@openheaders/oracle
           --filter=@openheaders/oracle-host-browser
+          --filter=@openheaders/spec-rules
+          --filter=@openheaders/script-room
           --filter=@openheaders/nm-host
           --filter=@openheaders/cli
           --filter=@openheaders/daemon

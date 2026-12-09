@@ -36,7 +36,7 @@ import WsResponseExampleView from '../ws-response-example/WsResponseExampleView'
 import MqttResponseExampleView from '../mqtt-response-example/MqttResponseExampleView';
 import ResponseExampleView from '../response-example/ResponseExampleView';
 import RuleEditor from '../rule/RuleEditor';
-import RuleContainerEditor, { type RuleContainerOverviewActions } from '../rule-container/RuleContainerEditor';
+import RuleContainerEditor from '../rule-container/RuleContainerEditor';
 // Lazy: pulls the panel-package network detail — browser workbenches
 // that never register `proxyCapture` don't fetch the chunk (mirrors
 // `WorkbenchToolWindow`'s ProxyCapturePanel).
@@ -45,6 +45,7 @@ const LiveNetworkRequestInspectTab = lazy(() => import('../panels/LiveNetworkReq
 const SessionReplayRequestInspectTab = lazy(() => import('../panels/SessionReplayRequestInspectTab'));
 const LiveStorageDocInspectTab = lazy(() => import('../panels/LiveStorageDocInspectTab'));
 import SpecEditorTab from '../specs/SpecEditorTab';
+import RulesFileTab from '../specs/rules-file/RulesFileTab';
 import TemplateEditor from '../template/TemplateEditor';
 import TemplateContainerEditor, {
   type TemplateContainerOverviewActions,
@@ -60,8 +61,12 @@ import type { UseEditorGroupsApi } from '../../hooks/useEditorGroups';
 import type { SaveRequestFlowApi } from '../../hooks/useSaveRequestFlow';
 import type { SaveRuleFlowApi } from '../../hooks/useSaveRuleFlow';
 import type { UseTabOpenersApi } from '../../hooks/useTabOpeners';
+import type { CreateOffers } from '../../offers/create-offers';
+import type { EditorOffers } from '../../offers/editor-offers';
 import { SettingsTab } from '../../settings/ui';
 import type { RequestContainerSection, WorkbenchTab } from '../../types';
+import { liveVariablesPageActions } from './live-variables-page-actions';
+import { requestOverviewActions, ruleOverviewActions } from './overview-actions';
 
 interface WorkbenchTabBodyProps {
   tab: WorkbenchTab;
@@ -70,7 +75,6 @@ interface WorkbenchTabBodyProps {
   handleSaved: EditorRegistrations['handleSaved'];
   handleDirtyChange: EditorRegistrations['handleDirtyChange'];
   registerSaveRef: EditorRegistrations['registerSaveRef'];
-  registerSaveAsTemplateRef: EditorRegistrations['registerSaveAsTemplateRef'];
   registerRuleDuplicateRef: EditorRegistrations['registerRuleDuplicateRef'];
   registerRequestDuplicateRef: EditorRegistrations['registerRequestDuplicateRef'];
 
@@ -91,9 +95,6 @@ interface WorkbenchTabBodyProps {
   /** A mock's tab showed another route — recorded on the tab, as a
    *  container's section is. */
   setMockRoute: (tabId: string, routeUid: string) => void;
-  /** A container's Scripts section was viewed — clears its post-import
-   *  "review pending" reminder. */
-  onRequestScriptsViewed: (uid: string) => void;
   openRequestEditTab: UseTabOpenersApi['openRequestEditTab'];
   openTemplateEditTab: UseTabOpenersApi['openTemplateEditTab'];
   openLiveWorkflowEdit: UseTabOpenersApi['openLiveWorkflowEdit'];
@@ -118,6 +119,10 @@ interface WorkbenchTabBodyProps {
   openRequestFolderScripts: UseTabOpenersApi['openRequestFolderScripts'];
   /** Runs an opener and stands the tab it shows beside this one. */
   openBeside: OpenBeside;
+  /** What the person may make in the shown workspace — a page offers its own Add or New by it. */
+  createOffers: CreateOffers;
+  /** What a tab carries beyond its Save for the person: the controls of an editor that write at once. */
+  editorOffers: EditorOffers;
 
   // Shell-local handlers and slices.
   handleSwitchWorkspace: (targetId: string, opts?: { makeActive?: boolean }) => void;
@@ -143,7 +148,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   handleSaved,
   handleDirtyChange,
   registerSaveRef,
-  registerSaveAsTemplateRef,
   registerRuleDuplicateRef,
   registerRequestDuplicateRef,
   openEditTab,
@@ -158,7 +162,6 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openCreateGraphqlRequestTab,
   setContainerSection,
   setMockRoute,
-  onRequestScriptsViewed,
   openRequestEditTab,
   openTemplateEditTab,
   openLiveWorkflowEdit,
@@ -182,6 +185,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   openRequestCollectionScripts,
   openRequestFolderScripts,
   openBeside,
+  createOffers,
+  editorOffers,
   handleSwitchWorkspace,
   onRuleSaveDraft,
   onRequestSaveDraft,
@@ -216,12 +221,26 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
     graphql: (uid, name) => openBeside(tab.id, () => openGraphqlRequestEditTab(uid, name)),
     mqtt: (uid, name) => openBeside(tab.id, () => openMqttRequestEditTab(uid, name)),
   };
-  // A rule container's Overview — what its rows and its Add Rule open.
-  const ruleOverview: RuleContainerOverviewActions = {
-    onSelectRule: openEditTab,
-    onCreateRule: openCreateTab,
-    onOpenFolderOverview: openFolderOverview,
-  };
+  // A rule container's Overview — what its rows open, and its Add Rule where a rule may be made.
+  const ruleOverview = ruleOverviewActions({ openEditTab, openCreateTab, openFolderOverview }, createOffers);
+  // A request container's Overview — its rows, and its Add Request by the same rule.
+  const requestOverview = requestOverviewActions(
+    {
+      openRequestEditTab,
+      openGrpcRequestEditTab,
+      openWebSocketRequestEditTab,
+      openMqttRequestEditTab,
+      openGraphqlRequestEditTab,
+      openCreateRequestTab,
+      openCreateGrpcRequestTab,
+      openCreateWebSocketRequestTab,
+      openCreateMqttRequestTab,
+      openCreateGraphqlRequestTab,
+      openRequestFolderOverview,
+      openCreateLiveWorkflow,
+    },
+    createOffers,
+  );
   // A template container's Overview — what its rows open.
   const templateOverview: TemplateContainerOverviewActions = {
     onSelectTemplate: openTemplateEditTab,
@@ -234,10 +253,12 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         tabId={tab.id}
         initialTemplateKey={tab.templateKey}
         initialDraft={tab.initialDraft}
+        maySwitch={editorOffers.rule.switchOnOff}
+        maySaveAsTemplate={editorOffers.rule.saveAsTemplate}
+        mayRestore={editorOffers.rule.restore}
         onSaved={(uid) => handleSaved(tab.id, uid)}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerSaveAsTemplateRef={(fn) => registerSaveAsTemplateRef(tab.id, fn)}
         registerDuplicateRef={(fn) => registerRuleDuplicateRef(tab.id, fn)}
       />
     );
@@ -253,21 +274,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           entityUid={tab.entityId}
           section={tab.containerSection}
           onSectionChange={(section) => setContainerSection(tab.id, section)}
-          overview={{
-            onSelectRequest: openRequestEditTab,
-            onSelectGrpcRequest: openGrpcRequestEditTab,
-            onSelectWebSocketRequest: openWebSocketRequestEditTab,
-            onSelectMqttRequest: openMqttRequestEditTab,
-            onSelectGraphqlRequest: openGraphqlRequestEditTab,
-            onCreateRequest: openCreateRequestTab,
-            onCreateGrpcRequest: openCreateGrpcRequestTab,
-            onCreateWebSocketRequest: openCreateWebSocketRequestTab,
-            onCreateMqttRequest: openCreateMqttRequestTab,
-            onCreateGraphqlRequest: openCreateGraphqlRequestTab,
-            onOpenFolderOverview: openRequestFolderOverview,
-          }}
+          overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
-          onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
           registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
           onOpenContainerAuth={openContainerAuth}
@@ -296,6 +304,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onSectionChange={(section) => setContainerSection(tab.id, section)}
         unresolvableRuleUids={unresolvableRuleUids}
         overview={ruleOverview}
+        mayPause={editorOffers.ruleContainer.pause}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -320,21 +329,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
           entityUid={tab.entityId}
           section={tab.containerSection}
           onSectionChange={(section) => setContainerSection(tab.id, section)}
-          overview={{
-            onSelectRequest: openRequestEditTab,
-            onSelectGrpcRequest: openGrpcRequestEditTab,
-            onSelectWebSocketRequest: openWebSocketRequestEditTab,
-            onSelectMqttRequest: openMqttRequestEditTab,
-            onSelectGraphqlRequest: openGraphqlRequestEditTab,
-            onCreateRequest: openCreateRequestTab,
-            onCreateGrpcRequest: openCreateGrpcRequestTab,
-            onCreateWebSocketRequest: openCreateWebSocketRequestTab,
-            onCreateMqttRequest: openCreateMqttRequestTab,
-            onCreateGraphqlRequest: openCreateGraphqlRequestTab,
-            onOpenFolderOverview: openRequestFolderOverview,
-          }}
+          overview={requestOverview}
           onOpenPackageLibrary={openScriptPackages}
-          onScriptsViewed={onRequestScriptsViewed}
           onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
           registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
           onOpenContainerAuth={openContainerAuth}
@@ -351,6 +347,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         entityUid={tab.entityId}
         unresolvableRuleUids={unresolvableRuleUids}
         overview={ruleOverview}
+        mayPause={editorOffers.ruleContainer.pause}
       />
     );
   }
@@ -450,6 +447,17 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        mayGenerateCollection={editorOffers.spec.generateCollection}
+        mayUpdateCollection={editorOffers.spec.updateCollection}
+      />
+    );
+  }
+  if (tab.mode === 'rules-file') {
+    return (
+      <RulesFileTab
+        workspaceId={editingScopeWorkspaceId}
+        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
     );
   }
@@ -460,6 +468,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         routeUid={tab.mockRouteUid}
         onSelectRoute={(routeUid) => setMockRoute(tab.id, routeUid)}
+        serverRunOffers={editorOffers.mockAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -487,15 +496,20 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         workspaceId={editingScopeWorkspaceId}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        mayCreate={createOffers.scriptPackage}
+        mayDelete={editorOffers.packageLibrary.delete}
       />
     );
   }
   if (tab.mode === 'live-vars') {
     return (
       <LiveVariablesEditor
-        onOpenWorkflow={openLiveWorkflowEdit}
-        onEditBinding={openLiveVariableEdit}
-        onCreateLiveVariable={openCreateLiveVariable}
+        {...liveVariablesPageActions(
+          { openLiveWorkflowEdit, openLiveVariableEdit, openCreateLiveVariable },
+          createOffers,
+        )}
+        mayDelete={editorOffers.liveVariables.delete}
+        mayRefresh={editorOffers.liveVariables.refresh}
       />
     );
   }
@@ -511,6 +525,10 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerAuth={openContainerAuth}
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
+        mayConvertToGraphql={editorOffers.request.convertToGraphql}
+        mayCreateWorkflow={createOffers.workflow}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
@@ -535,6 +553,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        mayImportSpec={createOffers.spec}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -550,6 +571,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -565,6 +588,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -580,6 +605,9 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onOpenContainerScripts={openContainerScripts}
         onOpenContainerSettings={openContainerSettings}
         onOpenPackageLibrary={openScriptPackages}
+        mayImportSpec={createOffers.spec}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
       />
@@ -597,9 +625,11 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         seedRuleContent={tab.seedRuleContent}
         preferredCollectionId={tab.preferredCollectionId}
         preferredFolderPath={tab.preferredFolderPath}
+        maySwitch={editorOffers.rule.switchOnOff}
+        maySaveAsTemplate={editorOffers.rule.saveAsTemplate}
+        mayRestore={editorOffers.rule.restore}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerSaveAsTemplateRef={(fn) => registerSaveAsTemplateRef(tab.id, fn)}
         registerDuplicateRef={(fn) => registerRuleDuplicateRef(tab.id, fn)}
         onSaveDraft={(d) => onRuleSaveDraft(tab.id, d)}
       />
@@ -615,6 +645,10 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         seedRequestContent={tab.seedRequestContent}
         preferredCollectionId={tab.preferredCollectionId}
         preferredFolderPath={tab.preferredFolderPath}
+        mayConvertToGraphql={editorOffers.request.convertToGraphql}
+        mayCreateWorkflow={createOffers.workflow}
+        maySaveResponse={editorOffers.request.saveResponse}
+        maySendAtServer={editorOffers.request.sendAtServer}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
@@ -671,6 +705,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
       <LiveVariableEditor
         mode="edit"
         variableUid={tab.liveVariableUid}
+        mayRefresh={editorOffers.liveVariable.refresh}
+        mayOverride={editorOffers.liveVariable.override}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         openWorkflowTab={openLiveWorkflowEdit}
@@ -684,6 +720,7 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         onCreateWorkflow={() => openCreateLiveWorkflow()}
+        mayCreateWorkflow={createOffers.workflow}
         onCreated={(lv) =>
           replaceTab(tab.id, {
             id: `live-var-${lv.uid}`,
@@ -703,6 +740,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mode="edit"
         workflowUid={tab.liveWorkflowUid}
         seedSteps={tab.liveWorkflowSeedSteps}
+        mayRun={editorOffers.workflow.run}
+        mayPauseSchedule={editorOffers.workflow.pauseSchedule}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         requestOpeners={requestOpenersBeside}
@@ -715,6 +754,8 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
         mode="create"
         draftName={tab.draftName ?? tab.label}
         seedSteps={tab.liveWorkflowSeedSteps}
+        mayRun={editorOffers.workflow.run}
+        mayAddSample={createOffers.sampleCollection}
         onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
         registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
         requestOpeners={requestOpenersBeside}

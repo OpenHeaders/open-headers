@@ -63,11 +63,25 @@ export interface TerminalTabInfo {
   readonly title?: string;
 }
 
+/**
+ * A line run once: typed into a tab's first shell alone, which starts in
+ * the line's own folder — over a profile's folder and the Start
+ * Directory setting. Neither is kept with the tab's identity, so the tab
+ * restored after a restart, reopened after a close or restarted after
+ * its shell's exit is a plain shell under its title.
+ */
+export interface TerminalRunOnce {
+  readonly command: string;
+  readonly cwd: string;
+}
+
 export interface TerminalTabOptions {
   /** Command typed into the shell (as keystrokes, exactly as a user
    *  would) once the pty spawns — the program never learns it was
    *  launched by the workbench. */
   readonly runCommand?: string;
+  /** A line for the tab's first shell alone, in a folder of its own. */
+  readonly runOnce?: TerminalRunOnce;
   /** Explicit tab label instead of the numbered default. */
   readonly title?: string;
   /** Terminal profile this tab spawns with. Absent = the default
@@ -124,6 +138,8 @@ interface TabState {
    *  across-app-restarts persistence (pendingCommand clears on spawn). */
   runCommand: string | null;
   pendingCommand: string | null;
+  /** The line the first shell runs in its own folder; null once that shell has spawned. */
+  runOnce: TerminalRunOnce | null;
   profileId: string | null;
   term: Terminal;
   fit: FitAddon;
@@ -315,6 +331,7 @@ async function hydrate(state: RegistryState): Promise<void> {
         titleIndex: persisted.titleIndex,
         title: typeof persisted.title === 'string' ? persisted.title : undefined,
         runCommand: typeof persisted.runCommand === 'string' ? persisted.runCommand : null,
+        runOnce: null,
         profileId: typeof persisted.profileId === 'string' ? persisted.profileId : null,
       });
     }
@@ -367,16 +384,19 @@ async function ensureSession(state: RegistryState, tab: TabState): Promise<void>
     // A relaunch after exit starts from a clean screen — stale output
     // from the dead shell reads as live state otherwise.
     if (tab.everSpawned) tab.term.reset();
-    const profile = resolveSpawnProfile(tab.profileId);
+    const once = tab.runOnce;
+    const resolved = resolveSpawnProfile(tab.profileId);
     // The Start Directory setting rides the spawn as a fallback cwd —
     // resolved at spawn time like the profile itself; a profile's own
-    // directory wins host-side.
-    const startDirectory = readSetting('terminal.startDirectory', '').trim();
+    // directory wins host-side. A line run once starts in its own
+    // folder, so its shell is handed the profile without a directory.
+    const profile = once !== null && resolved !== undefined ? { shell: resolved.shell, args: resolved.args } : resolved;
+    const cwd = once !== null ? once.cwd : readSetting('terminal.startDirectory', '').trim();
     const session = await host().spawn({
       cols: tab.term.cols,
       rows: tab.term.rows,
       ...(profile !== undefined ? { profile } : {}),
-      ...(startDirectory.length > 0 ? { cwd: startDirectory } : {}),
+      ...(cwd.length > 0 ? { cwd } : {}),
     });
     tab.everSpawned = true;
     tab.session = session;
@@ -389,10 +409,10 @@ async function ensureSession(state: RegistryState, tab: TabState): Promise<void>
     session.resize(tab.term.cols, tab.term.rows);
     // A tab opened to run a command types it in on first spawn only —
     // a restart after exit hands the user a plain shell.
-    if (tab.pendingCommand !== null) {
-      session.write(`${tab.pendingCommand}\r`);
-      tab.pendingCommand = null;
-    }
+    const typed = tab.pendingCommand ?? once?.command ?? null;
+    if (typed !== null) session.write(`${typed}\r`);
+    tab.pendingCommand = null;
+    tab.runOnce = null;
     tab.sessionCleanups = [
       session.onData((data) => tab.term.write(data)),
       session.onExit(() => {
@@ -465,6 +485,7 @@ interface TabInit {
   titleIndex: number;
   title: string | undefined;
   runCommand: string | null;
+  runOnce: TerminalRunOnce | null;
   profileId: string | null;
 }
 
@@ -503,6 +524,7 @@ function buildTab(state: RegistryState, init: TabInit): TabState {
     title: init.title,
     runCommand: init.runCommand,
     pendingCommand: init.runCommand,
+    runOnce: init.runOnce,
     profileId: init.profileId,
     term,
     fit,
@@ -614,6 +636,7 @@ function createTab(state: RegistryState, options?: TerminalTabOptions): string {
     titleIndex: options?.title !== undefined ? 0 : lowestFreeTitleIndex(state),
     title: options?.title,
     runCommand: options?.runCommand ?? null,
+    runOnce: options?.runOnce ?? null,
     profileId: options?.profileId ?? null,
   });
   state.activeId = tab.id;

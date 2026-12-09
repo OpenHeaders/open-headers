@@ -16,11 +16,23 @@
  *   - `applyLiveVariablePublish` is the explicit Save gesture.
  *   - `applyLiveVariableUpdate` auto-unpublishes any in-flight runtime edit on
  *     a previously-published LV.
+ *   - `applyLiveVariableOverride` is an act applied at once, outside the
+ *     gate: a published LV stays published through it.
  */
 
-import { LIVE_VARIABLE_ENTITY_TYPE, mintBatch, type MutationBody } from '@openheaders/core/sync';
-import type { LiveVariable } from '@openheaders/core/types';
+import { LIVE_VARIABLE_ENTITY_TYPE, type MutationBody, mintBatch } from '@openheaders/core/sync';
+import {
+  buildAddLiveVariableBatch,
+  buildDeleteLiveVariableBatch,
+  buildLiveVariableOverrideBatch,
+  buildUpdateLiveVariableBatch,
+} from '@openheaders/core/sync-builders/mutations/live-variable-mutations';
+import type { LiveVariable, LiveVariableOverride } from '@openheaders/core/types';
 import { generateUid, shouldAutoUnpublishOnUpdate, toFolderName } from '@openheaders/core/utils';
+import {
+  getLiveVariableSyncMirrorForWorkspace,
+  type LiveVariableSyncMirror,
+} from '../../context/mirrors/live-variable-sync-mirror';
 import {
   applySyncPayload,
   type BaseSyncWriteOptions,
@@ -28,15 +40,6 @@ import {
   resolveRendererContext,
   type SyncSimpleResult,
 } from './apply-payload';
-import {
-  getLiveVariableSyncMirrorForWorkspace,
-  type LiveVariableSyncMirror,
-} from '../../context/mirrors/live-variable-sync-mirror';
-import {
-  buildAddLiveVariableBatch,
-  buildDeleteLiveVariableBatch,
-  buildUpdateLiveVariableBatch,
-} from '@openheaders/core/sync-builders/mutations/live-variable-mutations';
 
 export type LiveVariableUpdates = Partial<Omit<LiveVariable, 'uid' | 'path' | 'schemaVersion'>>;
 
@@ -123,6 +126,33 @@ export async function applyLiveVariablePublish(
     { kind: 'setField', type: LIVE_VARIABLE_ENTITY_TYPE, id: liveVariableUid, path: 'published', value: true },
   ];
   return applySyncPayload({ batch: mintBatch(ctx, bodies) });
+}
+
+/**
+ * Set a manual override on an LV, or clear it — a whole value applied
+ * at once, never a draft edit: one mutation of its own, so a published
+ * LV stays published and the override is read at once. Clearing where
+ * none is set writes nothing.
+ */
+export async function applyLiveVariableOverride(
+  liveVariableUid: string,
+  override: LiveVariableOverride | null,
+  opts: LiveVariableWriteOptions,
+): Promise<LiveVariableMutationResult> {
+  const mirror = resolveMirror(opts, getLiveVariableSyncMirrorForWorkspace);
+  await mirror.hydrated;
+  const entry = mirror.getLiveVariableMirror(liveVariableUid);
+  if (!entry) return { ok: false, reason: 'not-found' };
+  if (override === null && entry.liveVariable.manualOverride === undefined) {
+    return { ok: true, liveVariable: entry.liveVariable };
+  }
+  const ctx = resolveRendererContext(opts).next(opts.batchId ? { batchId: opts.batchId } : undefined);
+  const ack = await applySyncPayload(buildLiveVariableOverrideBatch(liveVariableUid, override, ctx));
+  if (ack.ok) {
+    return { ok: true, liveVariable: { ...entry.liveVariable, manualOverride: override ?? undefined } };
+  }
+  if (ack.reason === 'not-found') return { ok: false, reason: 'not-found' };
+  return { ok: false, reason: 'other', message: ack.message };
 }
 
 export async function applyLiveVariableDelete(

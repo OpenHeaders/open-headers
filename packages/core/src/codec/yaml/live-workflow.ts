@@ -8,6 +8,11 @@
  *
  * Field order is {@link LIVE_WORKFLOW_FIELD_ORDER}; unknown keys
  * round-trip verbatim per Phase 0 invariant #4.
+ *
+ * `schedulePausedAt` is never file content (the workflow runs plan,
+ * Decisions log, S62): a pause follows the hosts that sync, not whoever
+ * pulls the repository. Serialize never emits it, and parse drops it
+ * without capturing an unknown row.
  */
 
 import * as v from 'valibot';
@@ -25,9 +30,12 @@ export interface LiveWorkflowCodecContext {
   path: string;
 }
 
+const SCHEDULE_PAUSED_AT_POINTER = '/schedulePausedAt';
+
 export function parseLiveWorkflow(yaml: string, context: LiveWorkflowCodecContext): ParsedDocument<LiveWorkflow> {
   const doc = YAML.parseDocument(yaml);
   const raw = doc.toJS() as Record<string, unknown>;
+  delete raw.schedulePausedAt;
   const merged = { ...raw, path: context.path };
   mintMissingUids(merged);
   const value = v.parse(LiveWorkflowSchema, merged);
@@ -72,5 +80,6 @@ function mintRowUids(rows: unknown): void {
 }
 
 export function serializeLiveWorkflow(write: WriteableDocument<LiveWorkflow>): string {
-  return emitCanonicalYaml(write.value, LiveWorkflowSchema, LIVE_WORKFLOW_FIELD_ORDER, unknownFieldsOf(write));
+  const rows = unknownFieldsOf(write).filter((row) => row.path !== SCHEDULE_PAUSED_AT_POINTER);
+  return emitCanonicalYaml(write.value, LiveWorkflowSchema, LIVE_WORKFLOW_FIELD_ORDER, rows);
 }

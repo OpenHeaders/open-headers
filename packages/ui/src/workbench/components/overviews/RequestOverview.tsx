@@ -15,6 +15,10 @@
  * editor tab, then the line, with the match in view at any width. A
  * row already shown never moves for a hit that arrives.
  *
+ * Beside Add request, where a workflow may be made, "Create Workflow…"
+ * opens the picker the container's row opens from its menu: a new
+ * workflow on the requests ticked there.
+ *
  * The head (the description, the search, the kinds, Add request) stays;
  * only the list scrolls, and it mounts the rows in view alone — the
  * parts every Overview list shares (`overview-parts`), so a collection
@@ -26,7 +30,7 @@
  * list, Enter opens the row they stand on, Esc empties the search.
  */
 
-import { FolderOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
+import { FolderOutlined, PlusOutlined, RightOutlined, SisternodeOutlined } from '@ant-design/icons';
 import type { HttpMethod } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
@@ -36,6 +40,10 @@ import { Button, Dropdown } from 'antd';
 import type React from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { requestKindAddMenuItems } from '../../request-kind-menu';
+import type { WorkflowSeedStep } from '../../types';
+import CreateWorkflowFromRequestsModal, {
+  type WorkflowFromRequestsTarget,
+} from '../live/CreateWorkflowFromRequestsModal';
 import { METHOD_COLORS, REQUEST_KIND_COLORS } from '../sidebar/icons';
 import { highlightLabel } from '../sidebar/search-highlight';
 import {
@@ -76,13 +84,20 @@ export interface RequestOverviewProps {
   onSelectWebSocketRequest: (uid: string, name: string, flavor?: 'raw' | 'socketio') => void;
   onSelectMqttRequest: (uid: string, name: string) => void;
   onSelectGraphqlRequest: (uid: string, name: string) => void;
-  onCreateRequest: (context: CreateContext) => void;
+  /** Handed in where a request may be made here; without it the Overview draws no Add Request. */
+  onCreateRequest?: (context: CreateContext) => void;
   /** Sibling protocol creates — wired by hosts that author them, so
    *  "Add request" offers the kinds the sidebar's `+` does. */
   onCreateGrpcRequest?: (context: CreateContext) => void;
   onCreateWebSocketRequest?: (context: CreateContext & { flavor: 'raw' | 'socketio' }) => void;
   onCreateMqttRequest?: (context: CreateContext) => void;
   onCreateGraphqlRequest?: (context: CreateContext) => void;
+  /**
+   * Handed in where a workflow may be made; without it the Overview draws
+   * no "Create Workflow…". The press opens the picker the container's row
+   * opens from its menu, and a new workflow on the requests ticked there.
+   */
+  onCreateWorkflow?: (context: { seedSteps: WorkflowSeedStep[]; name: string }) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 
@@ -205,23 +220,31 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
   onCreateWebSocketRequest,
   onCreateMqttRequest,
   onCreateGraphqlRequest,
+  onCreateWorkflow,
   onOpenFolderOverview,
 }) => {
   const t = useT();
   const { collectionTrees, requests, grpcRequests, websocketRequests, mqttRequests, graphqlRequests } = useRequests();
+  // The container a workflow is being made from: the request picker is open on it.
+  const [workflowFrom, setWorkflowFrom] = useState<WorkflowFromRequestsTarget | null>(null);
 
-  // The container: its children, where a new request lands, and — a collection's alone — its description.
+  // The container: its name and children, where a new request lands, and — a collection's alone — its description.
   const container = useMemo(() => {
     if (kind === 'collection') {
       const collection = collectionTrees.find((each) => each.uid === uid);
       if (collection === undefined) return null;
       const create: CreateContext = { collectionId: collection.uid };
-      return { nodes: collection.tree, create, description: collection.description ?? null };
+      return {
+        name: collection.name,
+        nodes: collection.tree,
+        create,
+        description: collection.description ?? null,
+      };
     }
     const found = findFolderByUid(uid, { ruleTrees: [], requestTrees: collectionTrees, templateTrees: [] });
     if (found === null) return null;
     const create: CreateContext = { collectionId: found.collectionUid, folderPath: found.folder.path };
-    return { nodes: found.folder.children, create, description: null };
+    return { name: found.folder.name, nodes: found.folder.children, create, description: null };
   }, [kind, uid, collectionTrees]);
 
   // Where each request goes, by uid — the tree carries a request's name and kind, never its address.
@@ -329,7 +352,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
 
   // "Add request" opens the protocol picker rather than acting — the kinds the container's row offers on its `+`.
   const addMenuItems = useMemo(() => {
-    if (container === null) return [];
+    if (container === null || onCreateRequest === undefined) return [];
     const context = container.create;
     return requestKindAddMenuItems(
       {
@@ -368,13 +391,27 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
     );
   }
 
-  const addButton = (
-    <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
-      <Button size="small" icon={<PlusOutlined />}>
-        {t('workbench.overview.action.addRequest')}
+  const addButton =
+    onCreateRequest === undefined ? null : (
+      <Dropdown menu={{ items: addMenuItems }} trigger={['click']}>
+        <Button size="small" icon={<PlusOutlined />}>
+          {t('workbench.overview.action.addRequest')}
+        </Button>
+      </Dropdown>
+    );
+
+  // Beside Add Request: the container's menu entry of the same name, with the same picker.
+  const workflowButton =
+    onCreateWorkflow === undefined ? null : (
+      <Button
+        size="small"
+        icon={<SisternodeOutlined />}
+        data-testid="oh-overview-create-workflow"
+        onClick={() => setWorkflowFrom({ name: container.name, tree: container.nodes })}
+      >
+        {t('workbench.sidebar.menu.createWorkflow')}
       </Button>
-    </Dropdown>
-  );
+    );
 
   if (model.level.length === 0) {
     return (
@@ -423,6 +460,7 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
               </>
             ) : null}
           </OverviewCount>
+          {workflowButton}
           {addButton}
         </div>
         {total > 0 ? (
@@ -467,6 +505,16 @@ const RequestOverview: React.FC<RequestOverviewProps> = ({
           );
         }}
       </OverviewList>
+      {onCreateWorkflow !== undefined && (
+        <CreateWorkflowFromRequestsModal
+          target={workflowFrom}
+          onCancel={() => setWorkflowFrom(null)}
+          onCreate={(name, seedSteps) => {
+            setWorkflowFrom(null);
+            onCreateWorkflow({ seedSteps, name });
+          }}
+        />
+      )}
     </div>
   );
 };

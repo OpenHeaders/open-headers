@@ -1226,7 +1226,7 @@ export const workbenchEditorsRequest = {
     '전송선에서 읽는 최대 응답 본문 크기입니다. 넘는 부분은 잘리고 응답에 잘림 표시가 붙습니다. 비우면 기본 제한인 2,048 KB (2 MB)입니다. 큰 페이로드에는 최대 10,240 KB (10 MB)까지 올리고, 잘린 응답이 어떻게 보이는지 시험하려면 낮추세요.',
   'workbench.editors.request.settings.executionPlace': '실행 위치',
   'workbench.editors.request.settings.executionPlaceInfo':
-    '이 요청의 연결을 여는 곳: 자동 또는 이 기기가 아는 위치 중 하나(목록에 표시된 이름 그대로). 요청과 함께 이 기기에만 저장되며 다른 사람과는 동기화되지 않습니다. 자동은 이 기기에서 가능하면 여기에서, 아니면 가능한 유일한 곳에서 실행합니다. 저장 옆의 위치 버튼도 같은 선택을 편집합니다.',
+    '이 요청의 연결을 여는 곳: 자동 또는 이 기기가 아는 위치 중 하나(목록에 표시된 이름 그대로). 이 기기에만 보관되며 다른 사람과는 동기화되지 않습니다. 자동은 이 기기에서 가능하면 여기에서, 아니면 가능한 유일한 곳에서 실행합니다. 저장 옆의 위치 버튼도 같은 선택을 편집합니다.',
   'workbench.editors.request.settings.executionPlacePlaceholder': '자동',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1343,6 +1343,52 @@ export const workbenchEditorsRequest = {
     '이 워크스페이스의 스크립트를 편집할 수 있는 모든 사람을 신뢰할 때만 사용하세요',
   'workbench.editors.request.settings.scriptModeScopeNote':
     '이 워크스페이스의 모든 요청에, 이 기기에서만 적용됩니다. 선택은 동기화되지 않습니다.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': '이 기기에서 신뢰되지 않음',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    '이 컬렉션을 신뢰하기 전까지 스크립트는 실행되지 않으며, 요청은 이 기기에 보관된 시크릿을 읽지 않습니다.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    '이 워크스페이스를 신뢰하기 전까지 스크립트는 실행되지 않으며, 요청은 이 기기에 보관된 시크릿을 읽지 않습니다. 신뢰하면 편집자가 나중에 바꾸는 내용도 함께 신뢰됩니다.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    '이 워크스페이스는 스크립트를 개발자 모드로 실행합니다. 신뢰하면 스크립트가 전체 시스템 접근 권한을 얻습니다.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': '스크립트',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '이 컬렉션과 그 폴더, 요청에 스크립트 {count}개' }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '이 워크스페이스의 컬렉션, 폴더, 요청에 스크립트 {count}개' }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': '없음',
+  'workbench.editors.request.arrivalTrust.note': '이 기기에서만 적용됩니다. 선택은 동기화되지 않습니다.',
+  'workbench.editors.request.arrivalTrust.trustCollection': '이 컬렉션 신뢰',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': '이 워크스페이스 신뢰',
+  'workbench.editors.request.arrivalTrust.failed': '선택을 저장하지 못했습니다. 다시 시도하세요.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰되지 않음 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': '신뢰되지 않음',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': '신뢰되기 전에 전송됨',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰 전에 전송됨 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': '신뢰 전에 전송됨',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    '이 요청은 스크립트와 이 기기의 시크릿 없이 실행되었습니다. 이 기기에서 신뢰되지 않았기 때문입니다.',
+  'workbench.editors.request.arrivalTrust.notRun': '실행 안 됨',
+  'workbench.editors.request.arrivalTrust.notRead': '읽지 않음',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 토큰',
+  'workbench.editors.request.arrivalTrust.clientCertificate': '클라이언트 인증서',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': '프록시 자격 증명',
+  'workbench.editors.request.arrivalTrust.trustThenTry': '신뢰한 다음 다시 시도하세요.',
+  'workbench.editors.request.arrivalTrust.trustedNow': '이제 신뢰됩니다. 다시 시도하세요.',
+  'workbench.editors.request.arrivalTrust.sendAgain': '다시 보내기',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    '이 요청은 스크립트와 이 기기의 시크릿 없이 실행 중입니다. 시작할 때 이 기기에서 신뢰되지 않았기 때문입니다.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': '신뢰한 다음 다시 시작하세요.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': '이제 신뢰됩니다. 다시 시작하세요.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': '신뢰되기 전에 시작됨',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '신뢰 전에 시작됨 · 스크립트 {count}개 실행 안 됨' }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': '신뢰 전에 시작됨',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

@@ -5,7 +5,8 @@
  *
  *   - Open in new tab
  *   - Copy > ... (per-row and bulk variants)
- *   - Block request URL (creates a block-rule draft)
+ *   - Block request URL (creates a block-rule draft) — a road to a new
+ *     rule's tab, not drawn for who may not make a rule
  *   - Save as HAR (single request)
  *
  * The menu closes on outside click or Esc via the shared close-on-
@@ -20,6 +21,7 @@ import { handOffApiRequestSeed } from '../../data/api-request-handoff';
 import { currentResponseBody, type InspectorRowWithFires } from '../../data/inspector-row-projection';
 import { formatCurl, formatFetch, formatRequestHeaders, formatResponseHeaders } from '../../data/request-formatters';
 import { handOffRuleDraft } from '../../data/rule-create/rule-draft-bridge';
+import { usePanelOffers } from '../../offers/PanelOffersContext';
 
 export interface RequestContextMenuState {
   x: number;
@@ -122,6 +124,7 @@ export function RequestContextMenu({
   onCopyAllAsHar,
 }: RequestContextMenuProps) {
   const t = useT();
+  const { createRule: mayCreate } = usePanelOffers();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -186,10 +189,12 @@ export function RequestContextMenu({
         {item(t('panel.requestMenu.copyAllAsHar'), () => onCopyAllAsHar(false), allRows.length === 0)}
         {item(t('panel.requestMenu.copyAllAsHarSanitized'), () => onCopyAllAsHar(true), allRows.length === 0)}
       </SubmenuRow>
-      <SubmenuRow label={t('panel.requestMenu.blockRequests')}>
-        {item(t('panel.requestMenu.blockUrl'), () => blockRequest(lc.url, 'url'))}
-        {item(t('panel.requestMenu.blockDomain'), () => blockRequest(lc.url, 'domain'))}
-      </SubmenuRow>
+      {mayCreate && (
+        <SubmenuRow label={t('panel.requestMenu.blockRequests')}>
+          {item(t('panel.requestMenu.blockUrl'), () => blockRequest(lc.url, 'url'))}
+          {item(t('panel.requestMenu.blockDomain'), () => blockRequest(lc.url, 'domain'))}
+        </SubmenuRow>
+      )}
       <div className="dt-ctx-sep" />
       <SubmenuRow label={t('panel.requestMenu.saveAs')}>
         {item(t('panel.requestMenu.saveThisAsHar'), () => onSaveAsHar(row, false))}

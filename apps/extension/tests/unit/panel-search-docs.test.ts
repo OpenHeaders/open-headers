@@ -4,9 +4,10 @@
  *
  * Console: one doc, one message per line, version token = the doc text
  * (append-only buffer ⇒ equal text skips the worker re-ship).
- * Storage: main-frame scope over the host seam — DOM areas, cookie
- * jar, IndexedDB record previews, Cache Storage entry lists — degrading
- * to [] when the seam or tab is unavailable.
+ * Storage: every store of the page over the host seam — DOM areas,
+ * IndexedDB record previews, Cache Storage entry lists, each doc naming
+ * its store — and one cookie list over the page's cookie hosts,
+ * degrading to [] when the seam or tab is unavailable.
  */
 
 import type { ConsoleEntry } from '@openheaders/core/console-stream';
@@ -19,7 +20,7 @@ import {
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import { consoleDocInputs } from '@openheaders/ui/panel/data/search/console-search-docs';
 import { enumerateStorageDocs } from '@openheaders/ui/panel/data/search/storage-search-docs';
-import type { StorageInspectorHost } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
+import type { StorageInspectorHost, StorageScope } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -69,28 +70,52 @@ describe('consoleDocInputs', () => {
   });
 });
 
-function makeStorageHost(): StorageInspectorHost {
+const PAGE = 'https://openheaders.io';
+const ADS = 'https://ads.openheaders.io';
+const EMBEDDED = `${PAGE} ^https://docs.openheaders.io`;
+
+const PAGE_SCOPE: StorageScope = { frameId: 0, origin: PAGE, url: `${PAGE}/`, isMainFrame: true };
+const ADS_SCOPE: StorageScope = { frameId: 7, origin: ADS, url: `${ADS}/`, isMainFrame: false };
+/** The page's own origin again, inside another site's frame: a store apart. */
+const EMBEDDED_SCOPE: StorageScope = {
+  frameId: 9,
+  origin: PAGE,
+  url: `${PAGE}/widget`,
+  isMainFrame: false,
+  partition: { topLevelSite: 'https://docs.openheaders.io', crossSite: true },
+};
+
+/** A host whose page frame alone holds anything, unless `local` says
+ *  what each frame's Local storage holds. */
+function makeStorageHost(
+  scopes: StorageScope[] = [PAGE_SCOPE, ADS_SCOPE],
+  local: Record<number, Record<string, string>> = { 0: { theme: 'dark' } },
+): StorageInspectorHost {
+  const holdsMore = (frameId: number): boolean => frameId === 0;
   return {
-    listScopes: async () => [
-      { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true },
-      { frameId: 7, origin: 'https://ads.openheaders.io', url: 'https://ads.openheaders.io/', isMainFrame: false },
-    ],
-    readDomStorage: async (_tab, _frame, area) =>
-      area === 'local'
-        ? { entries: [{ key: 'theme', value: 'dark', valueLength: 4 }], truncated: false }
-        : { entries: [], truncated: false },
+    listScopes: async () => scopes,
+    readDomStorage: async (_tab, frameId, area) => ({
+      entries:
+        area === 'local'
+          ? Object.entries(local[frameId] ?? {}).map(([key, value]) => ({ key, value, valueLength: value.length }))
+          : [],
+      truncated: false,
+    }),
     readDomStorageValue: async () => null,
     writeDomStorage: async () => false,
     renameDomStorage: async () => ({ ok: false }),
     removeDomStorage: async () => false,
     clearDomStorage: async () => false,
-    listIndexedDb: async () => [
-      {
-        name: 'app-db',
-        version: 1,
-        objectStores: [{ name: 'sessions', autoIncrement: false, indexNames: [] }],
-      },
-    ],
+    listIndexedDb: async (_tab, frameId) =>
+      holdsMore(frameId)
+        ? [
+            {
+              name: 'app-db',
+              version: 1,
+              objectStores: [{ name: 'sessions', autoIncrement: false, indexNames: [] }],
+            },
+          ]
+        : [],
     readIndexedDbRecords: async () => ({
       records: [
         { keyPreview: '"s1"', primaryKeyPreview: '"s1"', primaryKeyWire: 'w:"s1"', valuePreview: '{token: "abc"}' },
@@ -102,7 +127,7 @@ function makeStorageHost(): StorageInspectorHost {
     deleteIndexedDbRecord: async () => false,
     clearIndexedDbStore: async () => false,
     deleteIndexedDbDatabase: async () => false,
-    listCaches: async () => [{ name: 'v1-assets' }],
+    listCaches: async (_tab, frameId) => (holdsMore(frameId) ? [{ name: 'v1-assets' }] : []),
     readCacheEntries: async () => ({
       entries: [{ url: 'https://openheaders.io/logo.svg', method: 'GET' }],
       truncated: false,
@@ -146,7 +171,7 @@ describe('enumerateStorageDocs', () => {
     expect(await enumerateStorageDocs()).toEqual([]);
   });
 
-  it('enumerates main-frame DOM storage, cookies, IndexedDB and Cache Storage docs', async () => {
+  it('enumerates the page’s DOM storage, cookies, IndexedDB and Cache Storage docs, each naming its store', async () => {
     setStorageInspectorHost(makeStorageHost());
     setHostNavigation(makeNavigation(12));
     const cookie: SiteJarCookie = {
@@ -165,17 +190,20 @@ describe('enumerateStorageDocs', () => {
     const inputs = await enumerateStorageDocs();
     const byId = new Map(inputs.map((i) => [i.docId, i.build()]));
 
-    expect([...byId.keys()].sort()).toEqual([
-      'st:cache:v1-assets',
+    // The Storage window's own order of sections.
+    expect(inputs.map((i) => i.docId)).toEqual([
+      `st:dom:local:${PAGE}`,
       'st:cookies',
-      'st:dom:local',
-      'st:idb:app-db/sessions',
+      `st:idb:${PAGE}:app-db/sessions`,
+      `st:cache:${PAGE}:v1-assets`,
     ]);
 
-    expect(byId.get('st:dom:local')?.sections[0].text).toBe('theme: dark');
-    expect(byId.get('st:dom:local')?.target).toEqual({
+    const local = byId.get(`st:dom:local:${PAGE}`);
+    expect(local?.sections[0].text).toBe('theme: dark');
+    expect(local?.origin).toBe(PAGE);
+    expect(local?.target).toEqual({
       kind: 'storage',
-      reveal: { kind: 'dom', area: 'local' },
+      reveal: { kind: 'dom', area: 'local', storeKey: PAGE },
       rowKeys: ['theme'],
     });
 
@@ -184,23 +212,89 @@ describe('enumerateStorageDocs', () => {
       kind: 'storage',
       reveal: { kind: 'cookies' },
       rowKeys: [jarCookieRowKey(cookie)],
+      rowOrigins: [PAGE],
     });
 
-    expect(byId.get('st:idb:app-db/sessions')?.sections[0].text).toBe('"s1": {token: "abc"}');
-    expect(byId.get('st:idb:app-db/sessions')?.target).toEqual({
+    expect(byId.get(`st:idb:${PAGE}:app-db/sessions`)?.sections[0].text).toBe('"s1": {token: "abc"}');
+    expect(byId.get(`st:idb:${PAGE}:app-db/sessions`)?.target).toEqual({
       kind: 'storage',
-      reveal: { kind: 'idb', database: 'app-db', store: 'sessions' },
+      reveal: { kind: 'idb', database: 'app-db', store: 'sessions', storeKey: PAGE },
       rowKeys: ['w:"s1"'],
     });
 
-    expect(byId.get('st:cache:v1-assets')?.sections[0].text).toBe('GET https://openheaders.io/logo.svg');
-    expect(byId.get('st:cache:v1-assets')?.target).toEqual({
+    expect(byId.get(`st:cache:${PAGE}:v1-assets`)?.sections[0].text).toBe('GET https://openheaders.io/logo.svg');
+    expect(byId.get(`st:cache:${PAGE}:v1-assets`)?.target).toEqual({
       kind: 'storage',
-      reveal: { kind: 'cache', cache: 'v1-assets' },
+      reveal: { kind: 'cache', cache: 'v1-assets', storeKey: PAGE },
       rowKeys: ['GET https://openheaders.io/logo.svg'],
     });
 
     // Empty session storage yielded no doc; every doc is a storage doc.
     expect(inputs.every((i) => i.source === 'storage')).toBe(true);
+  });
+
+  it('reads every store: one key in three stores is three docs, each read through and naming its own', async () => {
+    const host = makeStorageHost([PAGE_SCOPE, ADS_SCOPE, EMBEDDED_SCOPE], {
+      0: { token: 'page-token' },
+      7: { token: 'ads-token' },
+      9: { token: 'embedded-token' },
+    });
+    setStorageInspectorHost(host);
+    setHostNavigation(makeNavigation(12));
+
+    const docs = (await enumerateStorageDocs()).map((i) => i.build()).filter((doc) => doc.filename === 'Local storage');
+
+    expect(docs.map((doc) => doc.docId)).toEqual([
+      `st:dom:local:${PAGE}`,
+      `st:dom:local:${ADS}`,
+      `st:dom:local:${EMBEDDED}`,
+    ]);
+    expect(docs.map((doc) => doc.sections[0].text)).toEqual([
+      'token: page-token',
+      'token: ads-token',
+      'token: embedded-token',
+    ]);
+    expect(docs.map((doc) => doc.target)).toEqual([
+      { kind: 'storage', reveal: { kind: 'dom', area: 'local', storeKey: PAGE }, rowKeys: ['token'] },
+      { kind: 'storage', reveal: { kind: 'dom', area: 'local', storeKey: ADS }, rowKeys: ['token'] },
+      { kind: 'storage', reveal: { kind: 'dom', area: 'local', storeKey: EMBEDDED }, rowKeys: ['token'] },
+    ]);
+    // A result says its store as a Storage row does: the origin, and the
+    // site a store kept apart sits under.
+    expect(docs.map((doc) => [doc.origin, doc.partitionSite])).toEqual([
+      [PAGE, undefined],
+      [ADS, undefined],
+      [PAGE, 'https://docs.openheaders.io'],
+    ]);
+  });
+
+  it('lists the cookies of every host the Cookies section lists as one doc, each line keeping its host', async () => {
+    setStorageInspectorHost(makeStorageHost());
+    setHostNavigation(makeNavigation(12));
+    const base = { path: '/', hostOnly: true, httpOnly: true, secure: true, session: true, sendable: true };
+    const shared: SiteJarCookie = { ...base, name: 'sid', value: 'one', domain: '.openheaders.io', hostOnly: false };
+    const ads: SiteJarCookie = { ...base, name: 'campaign', value: 'spring', domain: 'ads.openheaders.io' };
+    const api: SiteJarCookie = { ...base, name: 'api_token', value: 'k1', domain: 'api.openheaders.io' };
+    setSiteCookieJarFetcher(async (url) =>
+      url.startsWith(ADS) ? [shared, ads] : url.startsWith('https://api.openheaders.io') ? [shared, api] : [shared],
+    );
+
+    // The page's frames, and a host its requests reached.
+    const inputs = await enumerateStorageDocs(['https://api.openheaders.io']);
+    const cookies = inputs.find((i) => i.docId === 'st:cookies')?.build();
+
+    expect(cookies?.origin).toBe('');
+    // A cookie several hosts share is one line.
+    expect(cookies?.sections[0].text.split('\n')).toEqual([
+      'sid=one .openheaders.io/',
+      'campaign=spring ads.openheaders.io/',
+      'api_token=k1 api.openheaders.io/',
+    ]);
+    expect(cookies?.target).toEqual({
+      kind: 'storage',
+      reveal: { kind: 'cookies' },
+      rowKeys: [jarCookieRowKey(shared), jarCookieRowKey(ads), jarCookieRowKey(api)],
+      rowOrigins: [PAGE, ADS, 'https://api.openheaders.io'],
+    });
   });
 });

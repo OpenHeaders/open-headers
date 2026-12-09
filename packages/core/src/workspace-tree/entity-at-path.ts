@@ -27,6 +27,7 @@ import {
   SECRET_FILE_SUFFIX,
   SECRET_TEMPLATE_FILE_SUFFIX,
   SPEC_MANIFEST_FILE,
+  SPEC_RULES_FILE,
   TEMPLATE_MANIFEST_FILE,
   VAULT_FILE,
   WEBSOCKET_REQUEST_MANIFEST_FILE,
@@ -49,7 +50,8 @@ export type WorkspaceTreeEntityKind =
   | 'folder'
   | 'environment'
   | 'workspace-variables'
-  | 'vault';
+  | 'vault'
+  | 'spec-rules';
 
 export type WorkspaceTreeCollectionTree = 'rules' | 'requests' | 'templates';
 
@@ -94,6 +96,15 @@ const MANIFEST_KINDS: ReadonlyMap<string, WorkspaceTreeEntityKind> = new Map([
   [LIVE_VARIABLE_MANIFEST_FILE, 'live-variable'],
 ]);
 
+/** The root files that are a page of the workspace, one each: no uid, no name of their own. */
+const ROOT_PAGE_KINDS: ReadonlyMap<string, WorkspaceTreeEntityKind> = new Map([
+  [WORKSPACE_VARS_FILE, 'workspace-variables'],
+  [VAULT_FILE, 'vault'],
+  [SPEC_RULES_FILE, 'spec-rules'],
+]);
+
+const ROOT_PAGES: ReadonlySet<WorkspaceTreeEntityKind> = new Set(ROOT_PAGE_KINDS.values());
+
 function treeOf(firstSegment: string): WorkspaceTreeCollectionTree | null {
   return firstSegment === 'rules' || firstSegment === 'requests' || firstSegment === 'templates' ? firstSegment : null;
 }
@@ -105,11 +116,9 @@ export function classifyTreePath(path: string): TreePathClass {
   const first = path.indexOf('/') === -1 ? path : path.slice(0, path.indexOf('/'));
 
   if (dir === '') {
-    if (base === WORKSPACE_VARS_FILE) {
-      return { kind: 'manifest', candidate: { kind: 'workspace-variables', tree: null, manifestPath: path } };
-    }
-    if (base === VAULT_FILE) return { kind: 'manifest', candidate: { kind: 'vault', tree: null, manifestPath: path } };
-    return { kind: 'none' };
+    const page = ROOT_PAGE_KINDS.get(base);
+    if (page === undefined) return { kind: 'none' };
+    return { kind: 'manifest', candidate: { kind: page, tree: null, manifestPath: path } };
   }
   if (dir === ENVIRONMENTS_DIR) {
     if (!base.endsWith('.yaml') || base.endsWith(SECRET_FILE_SUFFIX) || base.endsWith(SECRET_TEMPLATE_FILE_SUFFIX)) {
@@ -160,13 +169,13 @@ function stringField(doc: unknown, field: string): string | null {
 }
 
 /**
- * The entity a manifest's YAML names. Workspace variables and the
- * vault are one-per-workspace pages with no uid; every other kind
- * needs its `uid`, and a missing one answers null (a manifest the
- * reader would have quarantined).
+ * The entity a manifest's YAML names. Workspace variables, the vault
+ * and the rules file are one-per-workspace pages with no uid; every
+ * other kind needs its `uid`, and a missing one answers null (a
+ * manifest the reader would have quarantined).
  */
 export function entityRefOfManifest(candidate: TreePathManifestCandidate, yaml: string): WorkspaceTreeEntityRef | null {
-  if (candidate.kind === 'workspace-variables' || candidate.kind === 'vault') {
+  if (ROOT_PAGES.has(candidate.kind)) {
     return { kind: candidate.kind, tree: null, uid: '', name: '' };
   }
   let doc: unknown;

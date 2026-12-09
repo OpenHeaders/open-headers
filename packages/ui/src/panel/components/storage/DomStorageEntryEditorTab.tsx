@@ -16,14 +16,19 @@
  * first — a confirm discards the drafts, never silently.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { leaveWriteLanding, useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import ConflictDiffChip from '@openheaders/ui/shared/awareness/ConflictDiffChip';
 import { App } from 'antd';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInspectedTabId } from '../../data/inspected-tab-context';
-import { type DomStorageEntryInspectorTab, domStorageAreaName } from '../../data/inspector-tab';
+import {
+  type DomStorageEntryInspectorTab,
+  domStorageAreaName,
+  domStorageEntryTabId,
+} from '../../data/inspector-tab';
 import { clipConflictValue, useStorageDocConflicts } from '../../data/storage/doc-conflicts';
 import { notifyDomStorageWrite, subscribeDomStorageWrites } from '../../data/storage/dom-storage-write-notifier';
 import type { DomStorageArea, DomStorageRenameFailure } from '../../data/storage/storage-inspector-host';
@@ -101,7 +106,7 @@ export function DomStorageEntryEditorTab({
   const [saveError, setSaveError] = useState<SaveFailure | null>(null);
   const fetchTokenRef = useRef(0);
 
-  const { frameId, area, entryKey } = tab;
+  const { frameId, area, entryKey, storeKey } = tab;
 
   const doc = typeof slot === 'object' ? slot : null;
   const sourceText = valueDraft ?? doc?.value ?? '';
@@ -157,6 +162,14 @@ export function DomStorageEntryEditorTab({
   useEffect(() => {
     void fetchDocument();
   }, [fetchDocument]);
+
+  // The toolbar's re-read, pressed: answered with the document's working
+  // line while it is out. The mount's read and a save's own say nothing.
+  const reread = useAskedRead(fetchDocument);
+  // A Save, pressed: the same line, landing on how the write went. A
+  // rename re-keys the tab — the document mounted under the new key
+  // lands the line this one left.
+  const saved = useAskedWrite(domStorageEntryTabId(storeKey, area, entryKey));
 
   const keyText = keyDraft ?? entryKey;
   const dirty =
@@ -249,9 +262,10 @@ export function DomStorageEntryEditorTab({
     notifyDomStorageWrite();
     // The entry identity moved — re-keying the tab remounts this editor
     // under the new key, which re-fetches through the read path.
+    leaveWriteLanding(domStorageEntryTabId(storeKey, area, nextKey), 'success');
     onRenamed?.(nextKey);
     return true;
-  }, [doc, savable, keyDraft, valueDraft, frameId, area, entryKey, fetchDocument, onRenamed, inspectedTabId]);
+  }, [doc, savable, keyDraft, valueDraft, frameId, area, entryKey, storeKey, fetchDocument, onRenamed, inspectedTabId]);
 
   useEffect(() => {
     registerSave?.(handleSave);
@@ -348,26 +362,26 @@ export function DomStorageEntryEditorTab({
             saveHint={t('panel.storage.doc.dom.saveHint')}
             blockedHint={t('panel.storage.doc.dom.blockedHint')}
             isActiveDocument={isActiveDocument}
-            onSave={() => void handleSave()}
+            onSave={() => void saved.ask(handleSave)}
           />
         )}
         {dirty ? (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.storage.doc.dom.refreshTitle')}
             confirmTitle={t('panel.storage.doc.refreshConfirm')}
             ariaLabel={t('panel.storage.doc.dom.refreshAria')}
-            onConfirm={() => void fetchDocument()}
+            onConfirm={reread.ask}
           />
         ) : (
           <button
             type="button"
             className="dt-storage-action"
-            title={t('panel.storage.doc.dom.refreshTitle')}
+            data-hover-name={t('panel.storage.doc.dom.refreshTitle')}
             aria-label={t('panel.storage.doc.dom.refreshAria')}
-            onClick={() => void fetchDocument()}
+            onClick={reread.ask}
           >
-            <ReloadOutlined />
+            <RefreshIcon />
           </button>
         )}
         <button
@@ -379,6 +393,7 @@ export function DomStorageEntryEditorTab({
           {t('panel.storage.doc.reveal')}
         </button>
       </div>
+      <WorkingLine active={reread.asked || saved.asked} landing={saved.landing} />
       {doc !== null && (
         <div className="dt-storagedoc-key-row">
           <span className="dt-storagedoc-key-label">{t('panel.storage.doc.dom.keyLabel')}</span>

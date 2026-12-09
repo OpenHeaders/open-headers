@@ -2,9 +2,9 @@
  * A named file tree's row as Jump to Source opens it: the entity the
  * workbench holds, by uid, through the registered tab openers — a
  * request with its method, a collection or folder with the tree its
- * section lists, the workspace's variables and the vault as their one
- * page; the workspace's own file and its trusted certificates have no
- * editor.
+ * section lists, the workspace's variables, the vault and the rules
+ * file as their one page; the workspace's own file and its trusted
+ * certificates have no editor.
  */
 
 import type { WorkspaceTreeEntityRefWire } from '@openheaders/core/bridge';
@@ -45,6 +45,7 @@ function openers(): GitEntityOpeners {
     openEnvironmentEdit: vi.fn(),
     openWorkspaceVariables: vi.fn(),
     openVault: vi.fn(),
+    openRulesFile: vi.fn(),
     openCollectionOverview: vi.fn(),
     openRequestCollectionOverview: vi.fn(),
     openTemplateCollectionOverview: vi.fn(),
@@ -82,7 +83,7 @@ describe('workspaceFileEntityRef', () => {
     expect(refOf('templates', { kind: 'folder', uid: 'fol00001', name: 'Auth' }).tree).toBe('templates');
   });
 
-  it('a spec, a mock, a workflow, a live variable and an environment go by uid; the workspace’s variables and the vault are their one page; the workspace and its trusted certificates have no editor', () => {
+  it('a spec, a mock, a workflow, a live variable and an environment go by uid; the workspace’s variables, the vault and the rules file are their one page; the workspace and its trusted certificates have no editor', () => {
     for (const kind of ['spec', 'mock', 'workflow', 'live-variable', 'environment'] as const) {
       expect(workspaceFileEntityRef('files', { kind, uid: 'ent00001', name: 'Staging' })).toEqual({
         kind,
@@ -99,6 +100,12 @@ describe('workspaceFileEntityRef', () => {
     });
     expect(workspaceFileEntityRef('vault', { kind: 'vault' })).toEqual({
       kind: 'vault',
+      tree: null,
+      uid: '',
+      name: '',
+    });
+    expect(workspaceFileEntityRef('spec-rules', { kind: 'spec-rules' })).toEqual({
+      kind: 'spec-rules',
       tree: null,
       uid: '',
       name: '',
@@ -125,6 +132,8 @@ describe('jumpToEntity', () => {
       expect(jumpToEntity({ ...collection, tree: null })).toBe('no-editor');
       expect(jumpToEntity(refOf('vault', { kind: 'vault' }))).toBe('opened');
       expect(registered.openVault).toHaveBeenCalledTimes(1);
+      expect(jumpToEntity(refOf('spec-rules', { kind: 'spec-rules' }))).toBe('opened');
+      expect(registered.openRulesFile).toHaveBeenCalledTimes(1);
       expect(jumpToEntity(refOf('mocks', { kind: 'mock', uid: 'mck00001', name: 'Notes' }))).toBe('opened');
       expect(registered.openMockEdit).toHaveBeenCalledWith('mck00001', 'Notes');
     } finally {

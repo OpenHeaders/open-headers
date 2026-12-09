@@ -17,6 +17,7 @@ import {
   SyncAwarenessPresenceMessageSchema,
 } from '@openheaders/core/protocol';
 import { applyInboundAwarenessFrame, getAwarenessStoreForWorkspace } from '@openheaders/oracle/sync';
+import { handleIncomingActsFrame } from '@openheaders/oracle/sync/client/acts-receiver';
 import { handleIncomingMutationFrame, type MutationWirePort } from '@openheaders/oracle/sync/client/mutation-receiver';
 import { handleIncomingWorkspaceRetractFrame } from '@openheaders/oracle/sync/client/workspace-retraction-receiver';
 import * as v from 'valibot';
@@ -49,6 +50,8 @@ export async function handleInboundWireFrame(raw: unknown): Promise<boolean> {
   // Revoke-time retraction (S5c): the serving daemon evicts a workspace
   // this user no longer holds — same org-ownership gate as mutations.
   if (await handleIncomingWorkspaceRetractFrame(raw, WEB_WIRE_PORT)) return true;
+  // What the serving daemon says this user may do, kept under the tab's one backend id.
+  if (await handleIncomingActsFrame(raw, WEB_WIRE_PORT)) return true;
 
   if (!raw || typeof raw !== 'object') return false;
   if ((raw as { type?: unknown }).type !== SYNC_AWARENESS_PRESENCE_TYPE) return false;

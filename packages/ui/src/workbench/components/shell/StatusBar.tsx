@@ -18,7 +18,7 @@ import { DebugModePill } from '@openheaders/ui/shared/debug-mode';
 import { LifecyclePill } from '@openheaders/ui/shared/editor-shell';
 import { LanguageIcon } from '@openheaders/ui/shared/icons';
 import { AddonsPill, productStatusExtras, productStatusInlineActions, StatusPill } from '@openheaders/ui/shared/status';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
+import { useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { useSettingValue } from '../../settings/hooks';
 import { set as setSettingValue } from '../../settings/store';
 import BreadcrumbBar from './BreadcrumbBar';
@@ -82,7 +82,7 @@ const StatusBar: React.FC<StatusBarProps> = ({
   const barWidthRight = useSettingValue('workspaceLayout.activityBarWidthRight');
   const activityBarWidthLeft = showToolWindowLabels ? barWidthLeft : 36;
   const activityBarWidthRight = showToolWindowLabels ? barWidthRight : 36;
-  const { openDocs } = useInspectorNav();
+  const { openDocs } = useDocsNav();
 
   const showVersion = useSettingValue('workspaceLayout.footerShowVersion');
   const showThemeSwitcher = useSettingValue('workspaceLayout.footerShowThemeSwitcher');

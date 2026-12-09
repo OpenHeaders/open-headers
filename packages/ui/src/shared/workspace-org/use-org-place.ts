@@ -8,10 +8,10 @@
  * Org's hint. Returns a resolver; the home Org needs no lookup.
  */
 
+import { backendPlace } from '@openheaders/core/backends';
 import { getOrgBackendBindings, type OrgDescriptor } from '@openheaders/core/identity';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useBackends } from '../backend';
-import { backendPlace } from '../backend/backend-place';
 import { useBackendReach } from '../hooks/useBackendReach';
 import { useIdentitySnapshot } from '../hooks/useIdentitySnapshot';
 import { getCurrentHost } from '../host-vocabulary';

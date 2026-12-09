@@ -191,28 +191,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     '一致するメッセージの後に注入するには、メッセージフィルターが必要です。',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), { other: 'このルールに未解決の変数が {count} 件あります' }),
-  'workbench.editors.rule.resolution.reason.unresolved': '未解決',
-  'workbench.editors.rule.resolution.reason.unsetInScope': 'スコープ外',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': '不明な名前空間',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ステップ参照がスコープ外',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': '呼び出し参照がスコープ外',
-  'workbench.editors.rule.resolution.reason.empty': '空',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': '無効な値',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': '認可が必要',
-  'workbench.editors.rule.resolution.reason.secretNotFound': 'シークレットが見つかりません',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': 'マネージャーが利用不可',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': 'デスクトップアプリ未接続',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    '環境「{envName}」のキャッシュされた実行がありません。ワークフローを開き、この環境で「実行」をクリックして値を用意してください',
-  'workbench.editors.rule.resolution.hint.disabledLv': 'ライブ変数が無効です。ライブ変数エディターで有効にしてください',
-  'workbench.editors.rule.resolution.hint.draftLv':
-    'ライブ変数は下書きです。開いて「保存」をクリックして公開してください',
-  'workbench.editors.rule.resolution.noEnvironment': '環境なし',
-  'workbench.editors.rule.resolution.activeEnvFallback': 'アクティブな環境',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': 'アクション',
   'workbench.editors.rule.fields.addAction': 'アクションを追加',

@@ -10,6 +10,7 @@
 
 import type { RequestLifecycleHub } from '@openheaders/oracle/request-lifecycle-hub';
 import { logger } from '@utils/logger';
+import { listenForPorts } from '../early-ports';
 import { acceptLifecyclePort, type LifecycleBodyFetcher, type LifecycleProvenance } from './accept-port';
 
 export type { LifecycleBodyFetcher, LifecycleProvenance } from './accept-port';
@@ -43,11 +44,11 @@ export function startLifecyclePortHost(options: LifecyclePortHostOptions): Lifec
   const listener = (port: chrome.runtime.Port): void => {
     acceptLifecyclePort(hub, port, { ready, provenance, bodyFetcher });
   };
-  chrome.runtime.onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        chrome.runtime.onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

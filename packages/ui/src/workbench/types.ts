@@ -14,9 +14,17 @@ import type { DomStorageArea } from '../panel/host-storage-inspector';
  */
 export type LiveStorageDocRef =
   | { kind: 'cookie'; cookieKey: JarCookieKey; scopeUrl: string }
-  | { kind: 'dom'; frameId: number; area: DomStorageArea; entryKey: string }
-  | { kind: 'idb'; frameId: number; database: string; store: string; primaryKeyWire: string; keyPreview: string }
-  | { kind: 'cache'; frameId: number; cache: string; url: string; method: string };
+  | { kind: 'dom'; storeKey: string; frameId: number; area: DomStorageArea; entryKey: string }
+  | {
+      kind: 'idb';
+      storeKey: string;
+      frameId: number;
+      database: string;
+      store: string;
+      primaryKeyWire: string;
+      keyPreview: string;
+    }
+  | { kind: 'cache'; storeKey: string; frameId: number; cache: string; url: string; method: string };
 
 /**
  * One pending workflow step handed to the Live Workflow editor by a
@@ -28,7 +36,10 @@ export type LiveStorageDocRef =
 export interface WorkflowSeedStep {
   requestUid: string;
   requestName: string;
+  /** The HTTP verb — or the kind's code, `GQL` or `MQTT`. */
   method: string;
+  /** Present for a request of a kind: a GraphQL request seeds a call, an MQTT request a listen. */
+  kind?: 'graphql' | 'mqtt';
 }
 
 /**
@@ -50,6 +61,7 @@ export type TabMode =
   | 'server-admin'
   | 'env-edit'
   | 'spec-edit'
+  | 'rules-file'
   | 'mock-edit'
   | 'workspace-vars'
   | 'vault'
@@ -358,6 +370,7 @@ export type ToolWindowId =
   | 'workflows'
   | 'workflow-status'
   | 'docs'
+  | 'spec-preview'
   | 'var-scope'
   | 'traffic-monitor'
   | 'activity'

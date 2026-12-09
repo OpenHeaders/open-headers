@@ -2,7 +2,6 @@ import { logger } from '@openheaders/core/utils';
 import { getActiveEnvironmentId } from '../../entity/environment-store';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { markRunDefinitionallyStale, type WorkflowRunCache } from '../live-cache-store';
-import { getLiveVariablesForWorkflow } from '../live-variable-store';
 import { getLiveWorkflows } from '../live-workflow-store';
 import { canScheduleWorkflow } from '../scheduling-gate';
 import { canReachDownstream, computeWorkflowDownstreamMap } from '../workflow-dependency-graph';
@@ -173,9 +172,8 @@ export async function settleLiveValueCascade(): Promise<void> {
     if (!workflow) continue;
     // Flag every affected env cache row definitionally stale, before any
     // gate. The row is KEPT (it keeps serving so live traffic doesn't
-    // gap, and stays in the scheduler's entry set so a non-active env
-    // re-warms via the due-now reconcile). A successful refresh clears
-    // the flag.
+    // gap); a non-active env's row says it needs a re-run until its next
+    // run. A successful refresh clears the flag.
     for (const environmentId of environmentIds) {
       try {
         await markRunDefinitionallyStale(childUid, environmentId, workspaceId);
@@ -185,10 +183,11 @@ export async function settleLiveValueCascade(): Promise<void> {
     }
     if (workflow.refresh.kind === 'manual') continue;
     // Non-manual + runnable now: refresh the ACTIVE env immediately when
-    // its upstream value changed. The resulting cache write fires the
-    // next hop of the cascade.
-    const boundVariables = getLiveVariablesForWorkflow(childUid);
-    if (!canScheduleWorkflow(workflow, boundVariables)) continue;
+    // its upstream value changed — the one run this suite starts. It is
+    // no edit: a value the workflow reads was made anew, and a value
+    // built on the old one may no longer be accepted. The resulting
+    // cache write fires the next hop of the cascade.
+    if (!canScheduleWorkflow(workflow)) continue;
     if (environmentIds.has(activeEnvironmentId)) {
       void refreshNow?.(workspaceId, childUid, activeEnvironmentId).catch((err) => {
         logger.info(LOG, `live-value cascade refresh failed for ${childUid}: ${(err as Error).message}`);

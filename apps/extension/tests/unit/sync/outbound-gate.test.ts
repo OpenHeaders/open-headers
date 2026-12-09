@@ -16,6 +16,9 @@ import {
   LAYOUT_STATE_ENTITY_TYPE,
   LAYOUT_STATE_ID,
   type MutationEnvelope,
+  PEOPLE_ENTITY_TYPE,
+  PEOPLE_ID,
+  PEOPLE_ROWS_PATH,
   VAULT_ENTITY_TYPE,
   VAULT_ID,
 } from '@openheaders/core/sync';
@@ -150,5 +153,31 @@ describe('evaluateOutboundEnvelope', () => {
     );
     expect(verdict.allow).toBe(false);
     expect(verdict.allow === false && verdict.layer).toBe('local');
+  });
+
+  const personEnvelope = (): MutationEnvelope =>
+    envelope({
+      body: {
+        kind: 'addToSet',
+        type: PEOPLE_ENTITY_TYPE,
+        id: PEOPLE_ID,
+        path: PEOPLE_ROWS_PATH,
+        itemId: 'user-john',
+        item: { id: 'user-john', name: 'John Doe', kind: 'user' },
+      },
+    });
+
+  it('withholds a write of a record the server writes by itself, whoever holds the workspace', () => {
+    // The synthetic identity may write the workspace and its Org is a
+    // consumed one — every later layer would let the envelope go.
+    const verdict = evaluateOutboundEnvelope(personEnvelope());
+    expect(verdict.allow).toBe(false);
+    expect(verdict.allow === false && verdict.layer).toBe('server-alone');
+  });
+
+  it('runs the authorship floor before echo — an echoed people write reports the server-alone layer', () => {
+    setOutboundEchoGuard(() => true);
+    const verdict = evaluateOutboundEnvelope(personEnvelope());
+    expect(verdict.allow === false && verdict.layer).toBe('server-alone');
   });
 });

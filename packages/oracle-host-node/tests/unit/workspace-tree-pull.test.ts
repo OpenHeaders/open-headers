@@ -33,7 +33,7 @@ import * as path from 'node:path';
 import type { MutatorContext } from '@openheaders/core/sync';
 import type { EmissionBatch } from '@openheaders/core/sync-builders/mutations/workspace-import-emission';
 import type { Collection, Request, Rule, Spec, Variable, Workspace } from '@openheaders/core/types';
-import { TREE_FILE_MAX_BYTES, type WorkspaceTreeState } from '@openheaders/core/workspace-tree';
+import { SPEC_RULES_FILE, TREE_FILE_MAX_BYTES, type WorkspaceTreeState } from '@openheaders/core/workspace-tree';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createGitExec, type GitRunner } from '../../src/git/git-exec';
 import { commitWorkspaceTree, countDirtyFiles, ensureWorkspaceRepo, resolveUpstream } from '../../src/git/repo';
@@ -116,6 +116,7 @@ function emptyState(): WorkspaceTreeState {
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],
@@ -1941,5 +1942,117 @@ describe("pullWorkspaceTree — an environment's secret rows", () => {
     expect(await pullBodies()).toEqual([
       { kind: 'removeFromSet', type: 'environment', id: 'envaaaaa', path: 'variables', itemId: 'varaaaa2' },
     ]);
+  });
+});
+
+describe("pullWorkspaceTree — the workspace's rules file", () => {
+  const out = async (...args: string[]): Promise<string> => (await raw(local, ...args)).stdout;
+  const bodies = (applied: EmissionBatch[]) => applied.flatMap((entry) => entry.batch.mutations.map((m) => m.body));
+  const onDisk = (): Promise<string> => fs.readFile(path.join(local, SPEC_RULES_FILE), 'utf-8');
+  const textWrite = (value: string) => ({
+    kind: 'setField',
+    type: 'spec-rules',
+    id: 'spec-rules',
+    path: 'text',
+    value,
+  });
+
+  const HOUSE = '# house rules\nrules:\n  house-owner: warn\n';
+  const STRICTER = '# house rules\nrules:\n  house-owner: error\n';
+  const WIDER = `${HOUSE}  house-tag: warn\n`;
+
+  /** The workspace holds a rules text and the branch commits it. */
+  async function commitLocalRules(text: string): Promise<string> {
+    state.specRules = { text };
+    await materializer.flush();
+    const result = await commitWorkspaceTree({ run, rootDir: local, message: 'Rules', identityEnv: IDENTITY_ENV });
+    if (!result.ok || !result.committed) throw new Error('local rules commit failed');
+    return result.sha;
+  }
+
+  /** Both sides hold `text`, committed. */
+  async function shareRules(text: string): Promise<void> {
+    await commitLocalRules(text);
+    await raw(local, 'push', '--quiet', 'origin', 'main');
+    const pulled = await raw(peer, 'pull', '--quiet', 'origin', 'main');
+    if (pulled.code !== 0) throw new Error(`peer pull failed: ${pulled.stderr}`);
+  }
+
+  it("a rules file the peer added becomes the workspace's text, and stands on disk as the peer wrote it", async () => {
+    await peerEdit(SPEC_RULES_FILE, () => HOUSE);
+    const foreignSha = await peerCommitPush('Add house rules');
+
+    const applied: EmissionBatch[] = [];
+    const result = await doPull(applied, () => {
+      state.specRules = { text: HOUSE };
+    });
+    expect(result).toMatchObject({ ok: true, upToDate: false, sha: foreignSha });
+    expect(bodies(applied)).toEqual([textWrite(HOUSE)]);
+    expect(await onDisk()).toBe(HOUSE);
+    expect(await countDirtyFiles(run, local)).toBe(0);
+  });
+
+  it("the peer's edit replaces the text whole, and the peer's removal leaves the workspace with no rules file", async () => {
+    await shareRules(HOUSE);
+    await peerEdit(SPEC_RULES_FILE, () => STRICTER);
+    await peerCommitPush('Stricter rules');
+
+    const edited: EmissionBatch[] = [];
+    await doPull(edited, () => {
+      state.specRules = { text: STRICTER };
+    });
+    expect(bodies(edited)).toEqual([textWrite(STRICTER)]);
+    expect(await onDisk()).toBe(STRICTER);
+
+    await fs.rm(path.join(peer, SPEC_RULES_FILE));
+    await peerCommitPush('Drop house rules');
+    const removed: EmissionBatch[] = [];
+    const result = await doPull(removed, () => {
+      state.specRules = null;
+    });
+    expect(result).toMatchObject({ ok: true, upToDate: false });
+    expect(bodies(removed)).toEqual([{ kind: 'unsetField', type: 'spec-rules', id: 'spec-rules', path: 'text' }]);
+    await expect(fs.access(path.join(local, SPEC_RULES_FILE))).rejects.toThrow();
+    expect(await countDirtyFiles(run, local)).toBe(0);
+  });
+
+  it('a text both sides changed is asked about as three whole files; the answer is the text the merge records', async () => {
+    await shareRules(HOUSE);
+    const localSha = await commitLocalRules(WIDER);
+    await peerEdit(SPEC_RULES_FILE, () => STRICTER);
+    const foreignSha = await peerCommitPush('Stricter rules');
+
+    const applied: EmissionBatch[] = [];
+    const first = await doPull(applied);
+    expect(first).toMatchObject({ ok: false, reason: 'conflicts', conflicts: [SPEC_RULES_FILE] });
+    const resolve = filesToAnswer(first);
+    expect(resolve.files).toEqual([{ path: SPEC_RULES_FILE, base: HOUSE, theirs: STRICTER, mine: WIDER }]);
+    expect(applied).toHaveLength(0);
+    expect((await out('rev-parse', 'HEAD')).trim()).toBe(localSha);
+
+    const answer = `${STRICTER}  house-tag: warn\n`;
+    const result = await doPull(
+      applied,
+      () => {
+        state.specRules = { text: answer };
+      },
+      undefined,
+      { token: resolve.token, files: [{ path: SPEC_RULES_FILE, content: answer }] },
+    );
+    expect(result).toMatchObject({ ok: true, upToDate: false });
+    expect(bodies(applied)).toEqual([textWrite(answer)]);
+    expect((await out('rev-parse', 'HEAD^2')).trim()).toBe(foreignSha);
+    expect(await out('show', `HEAD:${SPEC_RULES_FILE}`)).toBe(answer);
+    expect(await countDirtyFiles(run, local)).toBe(0);
+  });
+
+  it('a text with Windows line ends is committed with Unix ones, while the file and the text stay as written', async () => {
+    const asWritten = '# house rules\r\nrules:\r\n  house-owner: warn\r\n';
+    await commitLocalRules(asWritten);
+
+    expect(await out('show', `HEAD:${SPEC_RULES_FILE}`)).toBe(HOUSE);
+    expect(await onDisk()).toBe(asWritten);
+    expect(await countDirtyFiles(run, local)).toBe(0);
+    expect((await materializer.flush()).written).toEqual([]);
   });
 });

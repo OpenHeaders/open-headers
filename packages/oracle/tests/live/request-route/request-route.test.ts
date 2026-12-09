@@ -3,15 +3,18 @@
  * every send host inherits: the frame's place reaches the seam by
  * explicit backend id (absent = the host's own socket) with the read
  * workspace as the gate's subject; the pin rules verbatim (unpinned
- * on the active workspace, pinned on a foreign one — a forwarded send
- * — and on an explicit No-environment); a host without an active
+ * on the active workspace, pinned on any other one and on an explicit
+ * No-environment); a host without an active
  * workspace and no stated one answers an error snapshot; uid over
  * draft, a missing uid an error snapshot; a GraphQL Query compiles
  * ONCE into the same run; the live frames ride the seam's sink under
  * the caller's send id; the script gate asks the seam only when the
- * chain carries a script and by the forwarded flag, and a resolved
+ * chain carries a script, by the read workspace and nothing else (who
+ * asked is the seam's own fact, never the route's), and a resolved
  * runner rides the interactive pipeline with the mode stamped; a seam
- * without a runner keeps the step runner.
+ * without a runner keeps the step runner; the frame's run tells a send
+ * it did not run (answered) from one that failed unexpectedly (thrown
+ * as it was), and the channel words that failure `success: false`.
  */
 
 import type { Request } from '@openheaders/core/types';
@@ -25,6 +28,8 @@ const h = vi.hoisted(() => ({
   stepRuns: [] as { request: Request; options: Record<string, unknown> }[],
   interactiveRuns: [] as { request: Request; options: Record<string, unknown> }[],
   refreshHooks: [] as { workspaceId: string | undefined; transport: unknown }[],
+  /** What the step runner throws in place of answering, when a case sets one. */
+  stepAccident: null as Error | null,
 }));
 
 vi.mock('../../../src/workspace/extension-workspace-store', () => ({
@@ -42,6 +47,7 @@ vi.mock('../../../src/live/request-exec/script-chain', () => ({
 }));
 vi.mock('../../../src/live/request-exec/run-step-request', () => ({
   runStepRequest: async (request: Request, options: Record<string, unknown>) => {
+    if (h.stepAccident !== null) throw h.stepAccident;
     h.stepRuns.push({ request, options });
     return { status: 200, error: null, url: request.url, scripts: null };
   },
@@ -61,7 +67,11 @@ vi.mock('../../../src/live/request-exec/oauth-refresh', () => ({
 
 import type { RequestTransport } from '../../../src/live/request-exec/transport';
 import type { RequestRouteHost } from '../../../src/live/request-route/host';
-import { executeGraphqlRequestRoute, executeRequestRoute } from '../../../src/live/request-route/route';
+import {
+  executeGraphqlRequestRoute,
+  executeRequestRoute,
+  runExecuteRequest,
+} from '../../../src/live/request-route/route';
 
 const OWN: RequestTransport = {
   send: async () => {
@@ -100,18 +110,18 @@ const GRAPHQL = {
 
 function fakeHost(): RequestRouteHost & {
   asks: { placeBackendId: string | undefined; workspaceId: string }[];
-  scriptAsks: { workspaceId: string; forwarded: boolean }[];
+  scriptAsks: { workspaceId: string }[];
   emitted: unknown[];
 } {
   const host = {
     asks: [] as { placeBackendId: string | undefined; workspaceId: string }[],
-    scriptAsks: [] as { workspaceId: string; forwarded: boolean }[],
+    scriptAsks: [] as { workspaceId: string }[],
     emitted: [] as unknown[],
     transportFor(placeBackendId: string | undefined, workspaceId: string): RequestTransport {
       host.asks.push({ placeBackendId, workspaceId });
       return placeBackendId !== undefined ? PLACE : OWN;
     },
-    async resolveScriptRunner(input: { workspaceId: string; forwarded: boolean }) {
+    async resolveScriptRunner(input: { workspaceId: string }) {
       host.scriptAsks.push(input);
       return {
         mode: 'safe' as const,
@@ -133,6 +143,7 @@ beforeEach(() => {
   h.stepRuns = [];
   h.interactiveRuns = [];
   h.refreshHooks = [];
+  h.stepAccident = null;
 });
 
 describe('the request route — the host seam', () => {
@@ -228,23 +239,20 @@ describe('the request route — the contract', () => {
 });
 
 describe('the request route — the script gate', () => {
-  it('asks the seam only when the chain carries a script, by the read workspace and the forwarded flag, and stamps the mode on the interactive run', async () => {
+  it('asks the seam only when the chain carries a script, by the read workspace alone, and stamps the mode on the interactive run', async () => {
     const host = fakeHost();
     await executeRequestRoute({ draft: REQUEST }, host);
     expect(host.scriptAsks).toEqual([]);
     expect(h.interactiveRuns).toEqual([]);
     h.chain = { pre: [{ source: 'oh.setHeader("X", "1")' }], post: [] };
     const local = await executeRequestRoute({ draft: REQUEST, sendId: 's-2' }, host);
-    const forwarded = await executeRequestRoute({ draft: REQUEST, workspaceId: 'ws-peer' }, host);
-    expect(host.scriptAsks).toEqual([
-      { workspaceId: 'ws-active', forwarded: false },
-      { workspaceId: 'ws-peer', forwarded: true },
-    ]);
+    const pinned = await executeRequestRoute({ draft: REQUEST, workspaceId: 'ws-peer' }, host);
+    expect(host.scriptAsks).toEqual([{ workspaceId: 'ws-active' }, { workspaceId: 'ws-peer' }]);
     expect(h.interactiveRuns).toHaveLength(2);
     expect(h.interactiveRuns[0].options.scriptRunner).toBeTypeOf('function');
     expect((h.interactiveRuns[0].options.stream as { sendId: string }).sendId).toBe('s-2');
     expect(local.snapshot?.scripts).toEqual({ mode: 'safe' });
-    expect(forwarded.snapshot?.scripts).toEqual({ mode: 'safe' });
+    expect(pinned.snapshot?.scripts).toEqual({ mode: 'safe' });
     expect(h.stepRuns).toHaveLength(1);
   });
 
@@ -256,5 +264,47 @@ describe('the request route — the script gate', () => {
     expect(h.interactiveRuns).toEqual([]);
     expect(h.stepRuns).toHaveLength(1);
     expect(result.snapshot?.scripts).toBeNull();
+  });
+});
+
+describe('the request route — a send not run, and one that failed unexpectedly', () => {
+  /** What a store that broke under a send throws: nothing a script may read. */
+  const ACCIDENT = new Error('SQLITE_BUSY: /var/lib/openheaders/oracle.db is locked');
+
+  it("the frame's run answers what the channel answers for a send that ran and for one it did not run", async () => {
+    const host = fakeHost();
+    expect(await runExecuteRequest({ draft: REQUEST }, host)).toEqual(
+      await executeRequestRoute({ draft: REQUEST }, host),
+    );
+    expect(await runExecuteRequest({}, host)).toEqual({ success: false, error: 'No request or draft provided' });
+    h.activeWorkspaceId = null;
+    expect(await runExecuteRequest({ draft: REQUEST }, host)).toEqual({
+      success: true,
+      snapshot: expect.objectContaining({ error: 'No active workspace' }),
+    });
+  });
+
+  it("the frame's run lets a failure under the send through as it was thrown, the run's own and the host seam's", async () => {
+    h.stepAccident = ACCIDENT;
+    await expect(runExecuteRequest({ draft: REQUEST }, fakeHost())).rejects.toBe(ACCIDENT);
+    h.stepAccident = null;
+    const broken: RequestRouteHost = {
+      ...fakeHost(),
+      transportFor: () => {
+        throw ACCIDENT;
+      },
+    };
+    await expect(runExecuteRequest({ draft: REQUEST }, broken)).rejects.toBe(ACCIDENT);
+    expect(h.stepRuns).toEqual([]);
+  });
+
+  it("the channel words the same failure success: false in the throw's words, on both routes", async () => {
+    h.stepAccident = ACCIDENT;
+    const host = fakeHost();
+    expect(await executeRequestRoute({ draft: REQUEST }, host)).toEqual({ success: false, error: ACCIDENT.message });
+    expect(await executeGraphqlRequestRoute({ draft: GRAPHQL }, host)).toEqual({
+      success: false,
+      error: ACCIDENT.message,
+    });
   });
 });

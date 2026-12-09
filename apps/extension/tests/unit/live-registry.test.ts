@@ -193,6 +193,40 @@ describe('buildLiveRegistry semantics', () => {
     expect(mod.getLiveRegistrySnapshot().size).toBe(0);
   });
 
+  it('a workflow with session steps feeds rules like any other: a call’s capture and an expect’s', async () => {
+    listWorkflowRunCachesMock.mockResolvedValue([
+      makeRun({ stepCaptures: { login: { token: 'tok-abc' }, status: { state: 'rebooting' } } }),
+    ]);
+    await mod.hydrateLiveCacheMirror();
+    getLiveVariablesMock.mockReturnValue([
+      makeLV(),
+      makeLV({ uid: 'lvar0002', name: 'deviceState', stepId: 'status', captureName: 'state' }),
+    ]);
+    const listen: LiveWorkflow['steps'][number] = {
+      uid: 'stplistn',
+      id: 'probe',
+      action: 'listen',
+      sessionRequestUid: 'mqttprob',
+      timeoutMs: 5_000,
+      captures: [],
+    };
+    const status: LiveWorkflow['steps'][number] = {
+      uid: 'stpexpct',
+      id: 'status',
+      action: 'expect',
+      on: 'probe',
+      after: 'login',
+      match: [],
+      timeoutMs: 5_000,
+      captures: [{ uid: 'capstate', name: 'state', extractor: { kind: 'whole-body' } }],
+    };
+    getLiveWorkflowsMock.mockReturnValue([makeWorkflow({ steps: [listen, ...makeWorkflow().steps, status] })]);
+
+    const registry = mod.getLiveRegistrySnapshot();
+    expect(registry.get('token')?.value).toBe('tok-abc');
+    expect(registry.get('deviceState')?.value).toBe('rebooting');
+  });
+
   it('env-switch isolation: cache keyed to a different env does NOT resolve', async () => {
     // Cache has rows for env-staging AND null. Active is env-prod →
     // neither row matches → registry empty.

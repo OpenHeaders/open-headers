@@ -14,6 +14,7 @@
  * {unit} / {target} holes carrying versions, host vocabulary, and URLs.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -36,17 +37,27 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Attach to',
   'shared.chrome.debug.includeThisTab': 'Include this browser tab',
   'shared.chrome.debug.pinThisTabAria': 'Pin this browser tab',
-  'shared.chrome.debug.attachedTabs': 'Attached tabs',
-  'shared.chrome.debug.noTabsAttached': 'No tabs attached yet',
   'shared.chrome.debug.bannerNote':
     "While debug mode is on, the browser's banner “OH started debugging this browser” shows on every tab — not just the ones it's attached to.",
-  'shared.chrome.debug.tabNumber': 'Tab #{number}',
   'shared.chrome.debug.tabFallback': 'Tab {id}',
-  'shared.chrome.debug.onThisTab': "You're on this tab",
   'shared.chrome.debug.switchTo': 'Switch to {target}',
   'shared.chrome.debug.dormantTooltip':
     "Debug mode is on, but this tab is outside its scope — your debug-tier rules' nav / worker / OOPIF effects are dormant here. Bring it into scope from Debug mode (change the scope or pin this tab). They still run over page requests (xhr/fetch).",
   'shared.chrome.debug.tabOutOfScope': 'Tab out of scope',
+  'shared.chrome.debug.pausedOnTab': 'Debug mode is paused on this tab.',
+  'shared.chrome.debug.pausedShort': 'Paused on this tab',
+  'shared.chrome.debug.resume': 'Resume',
+  'shared.chrome.debug.pausedOn': 'Paused on “{tab}”',
+  'shared.chrome.debug.browserWindow': 'Window {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} tab', other: '{count} tabs' }),
+  'shared.chrome.debug.legendAttached': 'attached',
+  'shared.chrome.debug.legendPaused': 'paused',
+  'shared.chrome.debug.legendActive': 'active in its window',
+  'shared.chrome.debug.ask.title': 'Turn on Debug mode?',
+  'shared.chrome.debug.ask.body': 'While Debug mode is on, the browser shows this banner on every tab.',
+  'shared.chrome.debug.ask.turnOn': 'Turn on',
+  'shared.chrome.debug.ask.dontShow': "Don't show again",
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'System',

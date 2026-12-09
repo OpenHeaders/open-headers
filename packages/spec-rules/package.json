@@ -1,0 +1,78 @@
+{
+  "name": "@openheaders/spec-rules",
+  "version": "2026.8.3",
+  "private": true,
+  "description": "The rules a spec's text is checked against — the rules engine behind a reader that reads nothing, the findings it returns, and the messages that carry a text into its room and findings out",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./finding": {
+      "import": "./src/finding.ts",
+      "default": "./dist/finding.js"
+    },
+    "./host": {
+      "import": "./src/host.ts",
+      "default": "./dist/host.js"
+    },
+    "./protocol": {
+      "import": "./src/protocol.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./rule-problems": {
+      "import": "./src/rule-problems.ts",
+      "default": "./dist/rule-problems.js"
+    },
+    "./rules-file-refusal": {
+      "import": "./src/rules-file-refusal.ts",
+      "default": "./dist/rules-file-refusal.js"
+    },
+    "./received-findings": {
+      "import": "./src/received-findings.ts",
+      "default": "./dist/received-findings.js"
+    },
+    "./received-rules-file-result": {
+      "import": "./src/received-rules-file-result.ts",
+      "default": "./dist/received-rules-file-result.js"
+    },
+    "./engine/*": {
+      "import": "./src/engine/*.ts",
+      "default": "./dist/engine/*.js"
+    },
+    "./realm/*": {
+      "import": "./src/realm/*.ts",
+      "default": "./dist/realm/*.js"
+    },
+    "./node/*": {
+      "import": "./src/node/*.ts",
+      "default": "./dist/node/*.js"
+    },
+    "./node-engine": {
+      "types": "./build/rules-engine.d.mts",
+      "default": "./dist/node-engine/rules-engine.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:node-engine": "node build/write-node-engine.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@openheaders/core": "workspace:*",
+    "@stoplight/json-ref-resolver": "3.1.6",
+    "@stoplight/spectral-core": "1.24.1",
+    "@stoplight/spectral-functions": "1.11.1",
+    "@stoplight/spectral-parsers": "1.0.5",
+    "@stoplight/spectral-rulesets": "1.23.1",
+    "@stoplight/yaml-ast-parser": "0.0.50",
+    "valibot": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.15",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7",
+    "vitest": "^4.1.12"
+  }
+}

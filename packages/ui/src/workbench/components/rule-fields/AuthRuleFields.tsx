@@ -13,7 +13,6 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, useActionPaths } from '@openheaders/ui/shared/awareness';
 import ScalarConflictChip from '@openheaders/ui/shared/conflicts/ScalarConflictChip';
-import { getDocId } from '../docs/doc-ids';
 import SectionInfo from '../shared/SectionInfo';
 import { DetectedValueInput } from '../value-editors';
 
@@ -36,7 +35,6 @@ const AuthRuleFields: React.FC = () => {
             summary: t('workbench.editors.rule.fields.auth.infoSummary'),
             description: t('workbench.editors.rule.fields.auth.infoDescription'),
           }}
-          docId={getDocId('auth', 'action')}
         />
       </div>
 

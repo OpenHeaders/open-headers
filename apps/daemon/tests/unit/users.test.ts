@@ -15,6 +15,7 @@ import { ensureSyntheticIdentity } from '@openheaders/core/identity';
 import { setHostStorage } from '@openheaders/core/storage';
 import { PASSWORD_MIN_LENGTH, verifyPassword } from '@openheaders/oracle-host-node/daemon/password-verifier';
 import { FileBackedHostStorage } from '@openheaders/oracle-host-node/host-storage';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '@openheaders/oracle-host-node/live/egress-rule';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mintBootstrapToken } from '../../src/cli/show-token';
 import {
@@ -58,6 +59,7 @@ function makeConfig(overrides: Partial<DaemonConfig> = {}): DaemonConfig {
     licenseRefresh: true,
     personalSeats: true,
     systemProxy: null,
+    egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
     configPath: path.join(dataDir, 'daemon.json'),
     ...overrides,
   };

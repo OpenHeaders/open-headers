@@ -15,6 +15,10 @@
       "import": "./src/live/*.ts",
       "default": "./dist/live/*.js"
     },
+    "./spec-rules/*": {
+      "import": "./src/spec-rules/*.ts",
+      "default": "./dist/spec-rules/*.js"
+    },
     "./sync/*": {
       "import": "./src/sync/*.ts",
       "default": "./dist/sync/*.js"
@@ -28,12 +32,14 @@
   },
   "dependencies": {
     "@openheaders/core": "workspace:*",
-    "@openheaders/oracle": "workspace:*"
+    "@openheaders/oracle": "workspace:*",
+    "@openheaders/script-room": "workspace:*",
+    "@openheaders/spec-rules": "workspace:*"
   },
   "devDependencies": {
     "@types/ws": "^8.18.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   }
 }

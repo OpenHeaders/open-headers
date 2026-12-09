@@ -44,6 +44,15 @@ export interface ScriptExecutionModeControl {
 }
 
 /**
+ * Whether scripts run for this surface at all, so its Scripts tab
+ * carries a chip: a choice of modes, Safe alone, or sends riding a
+ * connected back-end's Safe runtime.
+ */
+export function scriptModeSaidHere(control: Pick<ScriptExecutionModeControl, 'available' | 'safeHere'>): boolean {
+  return control.available || control.safeHere || getCapability('remoteScriptRuntime')?.() === 'safe';
+}
+
+/**
  * `workspaceId` is the editing scope's workspace; `null` resolves the
  * host's active workspace (the same target the executor's slot read
  * uses for an unpinned send).
@@ -60,6 +69,8 @@ export function useScriptExecutionMode(workspaceId: string | null): ScriptExecut
       setResolvedWorkspaceId(workspaceId);
       return;
     }
+    // Only a choice of modes reads a workspace's entry: a host with none asks nothing.
+    if (!available) return;
     const probe = getCapability('getActiveWorkspaceId');
     if (!probe) return;
     let cancelled = false;
@@ -73,7 +84,7 @@ export function useScriptExecutionMode(workspaceId: string | null): ScriptExecut
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [workspaceId, available]);
 
   useEffect(() => {
     if (!available) return;

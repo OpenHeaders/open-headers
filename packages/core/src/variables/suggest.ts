@@ -21,6 +21,7 @@
  * the variable-autocomplete plan for the full design.
  */
 
+import type { LiveReferenceState } from '../live/reference-state';
 import { CALL_MEMBER_FORMS, type CallMemberKind, callMemberTakesName, parseCallMember } from '../mock/call';
 import { formatSecretLocator } from '../secret-providers/locator';
 import type { SecretLocator, SecretProviderId } from '../types';
@@ -126,16 +127,6 @@ export interface CollectionEntry {
   variables: ReadonlyArray<VariableEntry>;
 }
 
-export interface LiveSuggestionEntry {
-  value: string;
-  stale?: boolean;
-  /** When true, the backing recipe changed and the value is wrong-
-   *  recipe until the (manual) workflow is re-run. Orthogonal to
-   *  {@link stale}, which only signals expiry. */
-  definitionallyStale?: boolean;
-  workflowUid?: string;
-}
-
 /**
  * Snapshot of every user-scoped registry the suggester reads. Pull
  * from the same stores that feed the resolver — one source of truth.
@@ -155,7 +146,9 @@ export interface SuggestionRegistries {
   defaultEnvironmentId: string | null;
   collections: ReadonlyArray<CollectionEntry>;
   workspaceVariables: ReadonlyArray<VariableEntry>;
-  liveRegistry: ReadonlyMap<string, LiveSuggestionEntry>;
+  /** Where every live variable stands, by its name: one with no value yet
+   *  is offered too, saying what it waits for. */
+  liveStates: ReadonlyMap<string, LiveReferenceState>;
 }
 
 // ── Types: output ─────────────────────────────────────────────────
@@ -173,6 +166,9 @@ export interface SuggestionRegistries {
  *     stays discoverable; show `subtitle`. Picking scaffolds
  *     `{{scope.}}` with the caret left inside (see the input's
  *     insert handler).
+ *   - `live-state` — a live variable that holds no value: the preview
+ *     carries where it stands, and the UI says it in the words the
+ *     reference's own popover uses.
  *   - `step-runtime` — step captures have no value until the chain
  *     runs, so previews carry no value; the UI shows "Captured at
  *     runtime" or similar.
@@ -197,6 +193,7 @@ export type SuggestionPreview =
   | { kind: 'stale'; value: string; masked: boolean; definitionallyStale?: boolean; entryDisabled?: boolean }
   | { kind: 'reserved'; subtitle: string }
   | { kind: 'namespace'; subtitle: string }
+  | { kind: 'live-state'; state: LiveReferenceState; activeEnvironmentName: string | null }
   | { kind: 'step-runtime' }
   | { kind: 'dynamic'; subtitle: string }
   | { kind: 'call-member'; member: CallMemberKind; takesName: boolean }
@@ -451,21 +448,21 @@ export function buildSuggestions(registries: SuggestionRegistries, context: Sugg
 
   // 5. live
   if (scopeAllowed('live', context)) {
+    const activeEnvironmentName =
+      registries.environments.find((environment) => environment.uid === registries.activeEnvironmentId)?.name ?? null;
     let order = 0;
-    for (const [name, entry] of registries.liveRegistry) {
-      const stale = entry.stale === true;
+    for (const [name, state] of registries.liveStates) {
+      if (state.kind === 'no-variable') continue;
+      const held = state.kind === 'value';
       out.push({
         reference: `live.${name}`,
         scope: 'live',
         name,
-        preview: valuePreview(
-          entry.value,
-          maskForScope('live', null, maskAll),
-          stale,
-          entry.definitionallyStale === true,
-        ),
-        priority: BASE_PRIORITY - order - (stale ? STALE_PENALTY : 0),
-        workflowUid: entry.workflowUid,
+        preview: held
+          ? valuePreview(state.value, maskForScope('live', null, maskAll), state.expired, state.needsRerun)
+          : { kind: 'live-state', state, activeEnvironmentName },
+        priority: BASE_PRIORITY - order - (held && !state.expired ? 0 : STALE_PENALTY),
+        workflowUid: state.variable.workflowUid,
       });
       order++;
     }

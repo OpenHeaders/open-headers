@@ -1,0 +1,814 @@
+/**
+ * A part's name written anew — the stretches of the text a spec's page
+ * asks its tab to write over.
+ *
+ * Pins the contract: the part is the one that starts where its outline
+ * row says; its key is written, quoted where the text needs it, and
+ * with it every reference of the text that goes through the part, as
+ * stretches in the text's order that share no place; nothing else of
+ * the text moves, and the plan says where the part's name starts before
+ * the write and after; no plan for no name, the same name, a name
+ * its section holds, a place that starts no part, a text that does not
+ * parse, a text written in JSON and a format with no page. A plain
+ * value given another text is found by the names it is written under,
+ * in the text as it stands, and its stretch alone is written; one said
+ * to take lines is written as a text, a block under its key where it
+ * is given lines. A part a
+ * list of names is to name is written as the list's last item, a
+ * reference, the list's key with it where the part writes none yet;
+ * one it is to name no longer loses the lines of the item that is that
+ * reference, the key with its last, and the caret is left on the key
+ * the list is written under. A word a list of plain values is to hold
+ * — a property's name among those its schema requires — is written as
+ * the list's last item in the style the list stands in, its key with it
+ * where the text writes none yet, and is taken out as the item that
+ * says it, the key with its last; the caret is left in the part. A
+ * value among those a schema allows joins and leaves its list the same
+ * way, written plain where the member says it is a number.
+ */
+
+import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
+import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
+import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
+import {
+  planSpecListed,
+  planSpecMember,
+  planSpecRemoval,
+  planSpecRename,
+  planSpecValue,
+} from '@openheaders/ui/workbench/components/specs/spec-part-edits';
+import {
+  ASYNCAPI_30_MQTT_SCAFFOLD,
+  ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
+} from '@openheaders/ui/workbench/components/specs/spec-scaffold';
+import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
+import { planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
+import { describe, expect, it } from 'vitest';
+import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
+import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+
+const TEXT = ASYNCAPI_30_MQTT_SCAFFOLD;
+
+function placeOf(content: string, outlineKey: string): number {
+  const span = findSpecOutlineSpan(buildAsyncApiOutline(content), outlineKey);
+  if (span === null) throw new Error(`the outline has no ${outlineKey}`);
+  return span.offset;
+}
+
+const renaming = (content: string, outlineKey: string, name: string) =>
+  planSpecRename(content, 'asyncapi', 'yaml', placeOf(content, outlineKey), name);
+
+/** The text with the part named anew: every stretch of the plan written, as the tab writes them in one edit. */
+function renamed(content: string, outlineKey: string, name: string): string | null {
+  const plan = renaming(content, outlineKey, name);
+  if (plan === null) return null;
+  return [...plan.stretches]
+    .reverse()
+    .reduce((text, { offset, end, text: next }) => text.slice(0, offset) + next + text.slice(end), content);
+}
+
+const keysOf = (content: string, group: number): string[] =>
+  (buildAsyncApiOutline(content)?.[group].children ?? []).map((node) => node.key);
+
+describe('another name for a part of a spec’s text', () => {
+  it('writes the key alone for a part nothing refers to: the part keeps its lines and its place', () => {
+    const [first] = keysOf(TEXT, 0);
+    const old = first.slice('server:'.length);
+    const next = renamed(TEXT, first, 'broker');
+    expect(next).toBe(TEXT.replace(`\n  ${old}:\n`, '\n  broker:\n'));
+    expect(keysOf(next ?? '', 0)[0]).toBe('server:broker');
+    expect(keysOf(next ?? '', 0).slice(1)).toEqual(keysOf(TEXT, 0).slice(1));
+  });
+
+  it('writes with the key every reference to the part, and nothing else of the text', () => {
+    const [channel] = keysOf(TEXT, 1);
+    const old = channel.slice('channel:'.length);
+    const uses = TEXT.split(`'#/channels/${old}'`).length - 1;
+    expect(uses).toBeGreaterThan(0);
+    const next = renamed(TEXT, channel, 'renamedChannel') ?? '';
+    expect(next).toBe(
+      TEXT.replace(`\n  ${old}:\n`, '\n  renamedChannel:\n').replaceAll(
+        `'#/channels/${old}'`,
+        "'#/channels/renamedChannel'",
+      ),
+    );
+    expect(renaming(TEXT, channel, 'renamedChannel')?.stretches).toHaveLength(uses + 1);
+  });
+
+  it('writes the references into a part with it: an operation’s message of a channel named anew', () => {
+    const next = renamed(NOTE_TOPICS, 'channel:noteCommands', 'commands') ?? '';
+    expect(NOTE_TOPICS).toContain("'#/channels/noteCommands/messages/createNote'");
+    expect(next).toContain("      $ref: '#/channels/commands'\n");
+    expect(next).toContain("      - $ref: '#/channels/commands/messages/createNote'\n");
+    expect(next).not.toContain('noteCommands');
+    // A reference to another file names no part of this text.
+    expect(next).toContain("'shared.yaml#/Ping'");
+  });
+
+  it('names a reusable part, and a part two sections deep, with the references above it', () => {
+    const next = renamed(TEXT, 'message:NoteEvent', 'NoteChanged') ?? '';
+    expect(next).toContain('\n    NoteChanged:\n');
+    expect(findSpecOutlineSpan(buildAsyncApiOutline(next), 'message:NoteChanged')).not.toBeNull();
+    expect(next).toContain("'#/components/messages/NoteChanged'");
+    expect(next).not.toContain("'#/components/messages/NoteEvent'");
+    // A schema of the same name is another part: its references stay.
+    expect(next).toContain("'#/components/schemas/NoteEvent'");
+  });
+
+  it('says its stretches in the order the text writes them, none sharing a place with another', () => {
+    const plan = renaming(TEXT, 'message:NoteEvent', 'NoteChanged');
+    const stretches = plan?.stretches ?? [];
+    expect(stretches.length).toBeGreaterThan(1);
+    stretches.slice(1).forEach((stretch, index) => {
+      expect(stretch.offset).toBeGreaterThanOrEqual(stretches[index].end);
+    });
+    // The key is among them, after the references the text writes above the part.
+    const key = placeOf(TEXT, 'message:NoteEvent');
+    expect(stretches.findIndex((stretch) => stretch.offset === key)).toBeGreaterThan(0);
+  });
+
+  it('says where the part’s name starts before the write and after: a reference above it grows or shrinks', () => {
+    const at = placeOf(TEXT, 'message:NoteEvent');
+    const above = TEXT.slice(0, at).split("'#/components/messages/NoteEvent'").length - 1;
+    expect(above).toBeGreaterThan(0);
+    const longer = renaming(TEXT, 'message:NoteEvent', 'NoteEventChanged');
+    expect(longer?.caret).toEqual({ from: at, to: at + above * 'Changed'.length });
+    expect(placeOf(renamed(TEXT, 'message:NoteEvent', 'NoteEventChanged') ?? '', 'message:NoteEventChanged')).toBe(
+      longer?.caret.to,
+    );
+    const shorter = renaming(TEXT, 'message:NoteEvent', 'Note');
+    expect(shorter?.caret).toEqual({ from: at, to: at - above * 'Event'.length });
+    expect(placeOf(renamed(TEXT, 'message:NoteEvent', 'Note') ?? '', 'message:Note')).toBe(shorter?.caret.to);
+    // A part whose references all stand below it keeps its place.
+    const [channel] = keysOf(TEXT, 1);
+    const below = renaming(TEXT, channel, 'renamedChannel');
+    expect(below?.caret).toEqual({ from: placeOf(TEXT, channel), to: placeOf(TEXT, channel) });
+  });
+
+  it('quotes a name only where the text needs it, and trims the spaces around one', () => {
+    const [first] = keysOf(TEXT, 0);
+    expect(renamed(TEXT, first, '  eu west  ')).toContain('\n  eu west:\n');
+    expect(renamed(TEXT, first, 'a: b')).toContain("\n  'a: b':\n");
+    expect(renamed(TEXT, first, '123')).toContain("\n  '123':\n");
+    expect(keysOf(renamed(TEXT, first, 'a: b') ?? '', 0)[0]).toBe('server:a: b');
+  });
+
+  it('writes over a quoted name whole', () => {
+    const quoted =
+      "asyncapi: 3.0.0\ninfo:\n  title: T\n  version: 1.0.0\nservers:\n  'old name':\n    host: a.openheaders.io\n    protocol: ws\n";
+    expect(renamed(quoted, 'server:old name', 'fresh')).toBe(quoted.replace("'old name':", 'fresh:'));
+  });
+
+  it('has no plan for no name, a name of two lines, the name the part has, or one its section holds', () => {
+    const [first, second] = keysOf(TEXT, 0);
+    expect(renamed(TEXT, first, '   ')).toBeNull();
+    expect(renamed(TEXT, first, 'a\nb')).toBeNull();
+    expect(renamed(TEXT, first, first.slice('server:'.length))).toBeNull();
+    expect(renamed(TEXT, first, second.slice('server:'.length))).toBeNull();
+    // Another section's name is free: a server may be named as a channel is.
+    expect(renamed(TEXT, first, keysOf(TEXT, 1)[0].slice('channel:'.length))).not.toBeNull();
+  });
+
+  it('has no plan for a place that starts no part, or a text that does not parse', () => {
+    const at = placeOf(TEXT, keysOf(TEXT, 0)[0]);
+    expect(planSpecRename(TEXT, 'asyncapi', 'yaml', at + 1, 'broker')).toBeNull();
+    expect(planSpecRename('asyncapi: [3.0.0', 'asyncapi', 'yaml', 0, 'broker')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const at = placeOf(TEXT, keysOf(TEXT, 0)[0]);
+    expect(planSpecRename(TEXT, 'asyncapi', 'json', at, 'broker')).toBeNull();
+    expect(planSpecRename(TEXT, 'graphql', 'yaml', at, 'broker')).toBeNull();
+    expect(planSpecRename(TEXT, 'protobuf', 'yaml', at, 'broker')).toBeNull();
+  });
+});
+
+describe('another text for a plain value of a spec’s text', () => {
+  const PATH = ['servers', 'production', 'protocolVersion'];
+
+  function valued(content: string, path: string[], text: string): string | null {
+    const plan = planSpecValue(content, 'asyncapi', 'yaml', { path, text });
+    return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+  }
+
+  it('writes the value alone, found by the names it is written under', () => {
+    expect(valued(NOTE_TOPICS, PATH, '5.1')).toBe(
+      NOTE_TOPICS.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'"),
+    );
+    expect(valued(NOTE_TOPICS, ['operations', 'onNoteEvent', 'summary'], 'A note: changed')).toBe(
+      NOTE_TOPICS.replace('summary: A note changed', "summary: 'A note: changed'"),
+    );
+  });
+
+  it('finds the value in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_TOPICS.replace(
+      'servers:\n',
+      'servers:\n  first:\n    host: a.openheaders.io\n    protocol: ws\n',
+    );
+    expect(moved).not.toBe(NOTE_TOPICS);
+    expect(valued(moved, PATH, '5.1')).toBe(moved.replace("protocolVersion: '5.0'", "protocolVersion: '5.1'"));
+  });
+
+  it('writes a number plain where the text writes a number, and has no plan there for a text that is none', () => {
+    const KEEP_ALIVE = ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'];
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, '90')).toBe(NOTE_TOPICS.replace('keepAlive: 60', 'keepAlive: 90'));
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, 'ninety')).toBeNull();
+    expect(valued(NOTE_TOPICS, KEEP_ALIVE, '60')).toBeNull();
+    // A string stays one: a number typed over it is written quoted.
+    expect(valued(NOTE_TOPICS, PATH, '5')).toBe(NOTE_TOPICS.replace("protocolVersion: '5.0'", "protocolVersion: '5'"));
+  });
+
+  it('has no plan for the text the value says, a value the text does not write plain, or a text that does not parse', () => {
+    expect(valued(NOTE_TOPICS, PATH, '5.0')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt'], 'x')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'production'], 'x')).toBeNull();
+    expect(valued(NOTE_TOPICS, ['servers', 'nowhere', 'title'], 'x')).toBeNull();
+    expect(valued('asyncapi: [3.0.0', ['asyncapi'], 'x')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const value = { path: PATH, text: '5.1' };
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'json', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'graphql', 'yaml', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'protobuf', 'yaml', value)).toBeNull();
+  });
+});
+
+describe('another text for a value of a spec’s text that takes lines', () => {
+  const PATH = ['info', 'description'];
+  const LINES = 'Live changes to notes.\n\n- created\n- deleted';
+
+  function texted(content: string, path: string[], text: string): string | null {
+    const plan = planSpecValue(content, 'asyncapi', 'yaml', { path, text, lines: true });
+    return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+  }
+
+  it('writes lines as a block under the value’s key, found by the names it is written under', () => {
+    expect(texted(NOTE_TOPICS, PATH, LINES)).toBe(
+      NOTE_TOPICS.replace(
+        '  description: Live changes to notes.\n',
+        '  description: |-\n    Live changes to notes.\n\n    - created\n    - deleted\n',
+      ),
+    );
+    expect(texted(NOTE_TOPICS, ['servers', 'production', 'description'], 'Public\nbroker')).toBe(
+      NOTE_TOPICS.replace('    description: Public broker\n', '    description: |-\n      Public\n      broker\n'),
+    );
+  });
+
+  it('writes one line over the value’s stretch alone, as any plain value is written', () => {
+    expect(texted(NOTE_TOPICS, PATH, 'Every change: live')).toBe(
+      NOTE_TOPICS.replace('description: Live changes to notes.', "description: 'Every change: live'"),
+    );
+  });
+
+  it('is asked for by the value: lines given to a value not said to take them have no plan', () => {
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'yaml', { path: PATH, text: LINES })).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'yaml', { path: PATH, text: LINES, lines: false })).toBeNull();
+  });
+
+  it('has no plan where the text writes no string, for the text the value says, or a text that does not parse', () => {
+    expect(texted(NOTE_TOPICS, ['servers', 'production', 'bindings', 'mqtt', 'keepAlive'], '90')).toBeNull();
+    expect(texted(NOTE_TOPICS, ['servers', 'production'], 'x')).toBeNull();
+    expect(texted(NOTE_TOPICS, PATH, 'Live changes to notes.')).toBeNull();
+    expect(texted('asyncapi: [3.0.0', ['asyncapi'], 'x\ny')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const value = { path: PATH, text: LINES, lines: true };
+    expect(planSpecValue(NOTE_TOPICS, 'asyncapi', 'json', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'graphql', 'yaml', value)).toBeNull();
+    expect(planSpecValue(NOTE_TOPICS, 'protobuf', 'yaml', value)).toBeNull();
+  });
+});
+
+function outlineOf(content: string) {
+  const groups = buildAsyncApiOutline(content);
+  if (groups === null) throw new Error('the text does not parse');
+  return groups;
+}
+
+function removal(content: string, outlineKey: string) {
+  return planSpecRemoval(content, 'asyncapi', 'yaml', outlineOf(content), outlineKey);
+}
+
+function removed(content: string, outlineKey: string): string | null {
+  const plan = removal(content, outlineKey);
+  return plan === null ? null : content.slice(0, plan.offset) + content.slice(plan.end);
+}
+
+/** The lines of `content` from the one that starts with `first` up to the one that starts with `next`. */
+function linesFrom(content: string, first: string, next: string): string {
+  const start = content.indexOf(`\n${first}`) + 1;
+  const end = content.indexOf(`\n${next}`, start) + 1;
+  if (start === 0 || end === 0) throw new Error(`the text has no ${first} before ${next}`);
+  return content.slice(start, end);
+}
+
+/** The chain of outline keys a caret stands in, in the outline of the text it is a place of. */
+const chainAt = (content: string, offset: number): string[] =>
+  specOutlinePartAt(outlineOf(content), offset)?.chain ?? [];
+
+const SMALL = [
+  'asyncapi: 3.0.0',
+  'info:',
+  '  title: T',
+  '  version: 1.0.0',
+  '',
+  'servers:',
+  '  only:',
+  '    host: a.openheaders.io',
+  '    protocol: ws',
+  '',
+  'channels:',
+  '  notes:',
+  '    address: notes',
+  '',
+  'components:',
+  '  schemas:',
+  '    Note:',
+  '      type: object',
+  '',
+].join('\n');
+
+describe('a part taken out of a spec’s text', () => {
+  it('takes the part’s own lines, from its key’s line to its last, and nothing else', () => {
+    const lines = linesFrom(NOTE_TOPICS, '  production:', '  development:');
+    expect(lines.split('\n').length).toBeGreaterThan(10);
+    expect(removed(NOTE_TOPICS, 'server:production')).toBe(NOTE_TOPICS.replace(lines, ''));
+    // The last part of a section that keeps another, and a part two sections deep.
+    expect(removed(NOTE_TOPICS, 'server:development')).toBe(
+      NOTE_TOPICS.replace(linesFrom(NOTE_TOPICS, '  development:', 'channels:'), ''),
+    );
+    expect(removed(NOTE_TOPICS, 'component:securitySchemes:userPassword')).toBe(
+      NOTE_TOPICS.replace(linesFrom(NOTE_TOPICS, '    userPassword:', '    clientCertificate:'), ''),
+    );
+  });
+
+  it('leaves every reference to the part as it is written', () => {
+    const next = removed(NOTE_TOPICS, 'channel:noteEvents') ?? '';
+    expect(next).not.toContain('\n  noteEvents:\n');
+    expect(next).toContain("$ref: '#/channels/noteEvents'");
+  });
+
+  it('takes a section’s key line with its last part, and the section’s own holder with its last kind', () => {
+    // The one server variable: its kind's line goes, `components:` stays for the kinds it still holds.
+    expect(removed(NOTE_TOPICS, 'component:serverVariables:region')).toBe(
+      NOTE_TOPICS.replace(linesFrom(NOTE_TOPICS, '  serverVariables:', '  parameters:'), ''),
+    );
+    // The one schema of the one kind: `components:` goes with it.
+    expect(removed(SMALL, 'schema:Note')).toBe(SMALL.slice(0, SMALL.indexOf('\ncomponents:')));
+    // A key left with nothing under it would be an error to the rules: none is left.
+    expect(removed(SMALL, 'server:only')).not.toMatch(/servers:/);
+  });
+
+  it('leaves one blank line where two would stand, and no blank line at the text’s end', () => {
+    expect(removed(SMALL, 'server:only')).toBe(
+      SMALL.replace('servers:\n  only:\n    host: a.openheaders.io\n    protocol: ws\n\n', ''),
+    );
+    expect(removed(SMALL, 'channel:notes')).toBe(SMALL.replace('channels:\n  notes:\n    address: notes\n\n', ''));
+    expect(removed(SMALL, 'schema:Note')?.endsWith('    address: notes\n')).toBe(true);
+    // A blank line on one side alone stays.
+    const next = removed(TEXT, 'server:development') ?? '';
+    expect(next).toContain('    description: Public broker\n\nchannels:\n');
+  });
+
+  it('leaves a text that parses, with every other part where the outline had it', () => {
+    for (const text of [TEXT, NOTE_TOPICS, SMALL]) {
+      const keys = outlineOf(text).flatMap((group) => [
+        ...group.children.filter((node) => node.kind !== 'group'),
+        ...group.children.filter((node) => node.kind === 'group').flatMap((kind) => kind.children),
+      ]);
+      expect(keys.length).toBeGreaterThan(2);
+      for (const { key } of keys) {
+        const next = removed(text, key);
+        if (next === null) throw new Error(`no plan for ${key}`);
+        const left = outlineOf(next)
+          .flatMap((group) => [group, ...group.children, ...group.children.flatMap((kind) => kind.children)])
+          .filter((node) => node.offset !== null)
+          .map((node) => node.key);
+        expect(left).not.toContain(key);
+        expect(next.length).toBeLessThan(text.length);
+      }
+    }
+  });
+
+  it('says where the caret stands after: on the nearest group above that still stands, in no part', () => {
+    const cases: Array<[string, string, string[]]> = [
+      [NOTE_TOPICS, 'server:production', ['servers']],
+      [NOTE_TOPICS, 'operation:missing', []],
+      [NOTE_TOPICS, 'asyncOperation:sendCreateNote', ['operations']],
+      [NOTE_TOPICS, 'component:securitySchemes:clientCertificate', ['components', 'components:securitySchemes']],
+      [NOTE_TOPICS, 'component:serverVariables:region', ['components']],
+      [TEXT, 'message:CreateNote', ['components', 'components:messages']],
+      [SMALL, 'schema:Note', []],
+      [SMALL, 'server:only', []],
+    ];
+    for (const [text, key, chain] of cases) {
+      const plan = removal(text, key);
+      if (key === 'operation:missing') {
+        expect(plan).toBeNull();
+        continue;
+      }
+      if (plan === null) throw new Error(`no plan for ${key}`);
+      expect(plan.caret).toBeLessThanOrEqual(plan.offset);
+      const next = text.slice(0, plan.offset) + text.slice(plan.end);
+      // In the text left, and in the text as it was until the text left is read.
+      expect(chainAt(next, plan.caret)).toEqual(chain);
+      if (chain.length > 0) expect(chainAt(text, plan.caret)).toEqual(chain);
+    }
+  });
+
+  it('has no plan for a group, a key the outline does not hold, or a text that does not parse', () => {
+    expect(removal(NOTE_TOPICS, 'servers')).toBeNull();
+    expect(removal(NOTE_TOPICS, 'components:schemas')).toBeNull();
+    expect(removal(NOTE_TOPICS, 'server:nowhere')).toBeNull();
+    expect(planSpecRemoval('asyncapi: [3.0.0', 'asyncapi', 'yaml', outlineOf(TEXT), 'server:production')).toBeNull();
+  });
+
+  it('has no plan for a text written in JSON, or for a format with a syntax of its own', () => {
+    const groups = outlineOf(TEXT);
+    expect(planSpecRemoval(TEXT, 'asyncapi', 'json', groups, 'server:production')).toBeNull();
+    expect(planSpecRemoval(TEXT, 'graphql', 'yaml', groups, 'server:production')).toBeNull();
+    expect(planSpecRemoval(TEXT, 'protobuf', 'yaml', groups, 'server:production')).toBeNull();
+  });
+});
+
+describe('a part a list of a spec’s text names from now on, or no longer', () => {
+  const SEND = ['operations', 'sendCreateNote', 'messages'];
+  const RECEIVE = ['operations', 'onNoteEvent', 'messages'];
+  const CREATE = '#/channels/noteCommands/messages/createNote';
+  const PING = '#/channels/noteCommands/messages/ping';
+  const EVENT = '#/channels/noteEvents/messages/noteEvent';
+
+  const plan = (content: string, path: string[], written: string, listed: boolean) =>
+    planSpecListed(content, 'asyncapi', 'yaml', { path, written, listed });
+
+  function listed(content: string, path: string[], written: string): string | null {
+    const asked = plan(content, path, written, true);
+    if (asked === null) return null;
+    if (asked.kind !== 'add') throw new Error('a part to list was planned as lines to take');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.offset);
+  }
+
+  function unlisted(content: string, path: string[], written: string): string | null {
+    const asked = plan(content, path, written, false);
+    if (asked === null) return null;
+    if (asked.kind !== 'take') throw new Error('a part to take out was planned as lines to write');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+  }
+
+  it('writes a reference to the part as the list’s last item, quoted, where the part writes the list', () => {
+    expect(listed(NOTE_TOPICS, SEND, PING)).toBe(
+      NOTE_TOPICS.replace(`      - $ref: '${CREATE}'\n`, `      - $ref: '${CREATE}'\n      - $ref: '${PING}'\n`),
+    );
+    expect(listed(NOTE_TOPICS, ['channels', 'noteEvents', 'servers'], '#/servers/development')).toBe(
+      NOTE_TOPICS.replace(
+        "      - $ref: '#/servers/production'\n",
+        "      - $ref: '#/servers/production'\n      - $ref: '#/servers/development'\n",
+      ),
+    );
+  });
+
+  it('writes the list’s key with it, as the part’s last lines, where the part writes none yet', () => {
+    const was = "    traits:\n      - $ref: '#/components/operationTraits/delivered'\n";
+    expect(listed(NOTE_TOPICS, RECEIVE, EVENT)).toBe(
+      NOTE_TOPICS.replace(was, `${was}    messages:\n      - $ref: '${EVENT}'\n`),
+    );
+    const last = "        payload:\n          $ref: 'shared.yaml#/Ping'\n";
+    expect(listed(NOTE_TOPICS, ['channels', 'noteCommands', 'servers'], '#/servers/production')).toBe(
+      NOTE_TOPICS.replace(last, `${last}    servers:\n      - $ref: '#/servers/production'\n`),
+    );
+  });
+
+  it('leaves the reference selected, inside the part that lists it', () => {
+    const asked = plan(NOTE_TOPICS, RECEIVE, EVENT, true);
+    if (asked?.kind !== 'add') throw new Error('no plan to list the message');
+    const next = listed(NOTE_TOPICS, RECEIVE, EVENT) ?? '';
+    expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe(`'${EVENT}'`);
+    expect(chainAt(next, asked.plan.selectionStart)).toEqual(['operations', 'asyncOperation:onNoteEvent']);
+  });
+
+  it('takes the lines of the item that is the reference, and the list’s key with its last', () => {
+    const both = listed(NOTE_TOPICS, SEND, PING) ?? '';
+    expect(unlisted(both, SEND, CREATE)).toBe(both.replace(`      - $ref: '${CREATE}'\n`, ''));
+    expect(unlisted(both, SEND, PING)).toBe(NOTE_TOPICS);
+    expect(unlisted(NOTE_TOPICS, SEND, CREATE)).toBe(
+      NOTE_TOPICS.replace(`    messages:\n      - $ref: '${CREATE}'\n    reply:\n`, '    reply:\n'),
+    );
+    expect(unlisted(NOTE_TOPICS, ['channels', 'noteEvents', 'servers'], '#/servers/production')).toBe(
+      NOTE_TOPICS.replace("    servers:\n      - $ref: '#/servers/production'\n", ''),
+    );
+  });
+
+  it('takes a part back out as it was written in: the text is the one before', () => {
+    for (const [path, written] of [
+      [SEND, PING],
+      [RECEIVE, EVENT],
+      [['channels', 'noteEvents', 'servers'], '#/servers/development'],
+      [['channels', 'noteCommands', 'servers'], '#/servers/production'],
+    ] as const) {
+      const next = listed(NOTE_TOPICS, [...path], written);
+      if (next === null) throw new Error(`no plan to list ${written}`);
+      expect(unlisted(next, [...path], written), written).toBe(NOTE_TOPICS);
+    }
+  });
+
+  it('says where the caret stands once an item is gone: on the key the list is written under, in the part', () => {
+    const cases: Array<[string[], string, string]> = [
+      [SEND, CREATE, 'asyncOperation:sendCreateNote'],
+      [['channels', 'noteEvents', 'servers'], '#/servers/production', 'channel:noteEvents'],
+    ];
+    for (const [path, written, key] of cases) {
+      const asked = plan(NOTE_TOPICS, path, written, false);
+      if (asked?.kind !== 'take') throw new Error(`no plan to take ${written} out`);
+      expect(asked.plan.caret).toBe(placeOf(NOTE_TOPICS, key));
+      expect(asked.plan.caret).toBeLessThan(asked.plan.offset);
+      const next = NOTE_TOPICS.slice(0, asked.plan.offset) + asked.plan.text + NOTE_TOPICS.slice(asked.plan.end);
+      expect(chainAt(next, asked.plan.caret).at(-1)).toBe(key);
+      expect(chainAt(NOTE_TOPICS, asked.plan.caret).at(-1)).toBe(key);
+    }
+  });
+
+  it('takes the first of a reference a list holds twice, and one that names no part as any other', () => {
+    const twice = NOTE_TOPICS.replace(
+      `      - $ref: '${CREATE}'\n`,
+      `      - $ref: '${CREATE}'\n      - $ref: 'shared.yaml#/Ping'\n      - $ref: '${CREATE}'\n`,
+    );
+    const once = unlisted(twice, SEND, CREATE) ?? '';
+    expect(once).toBe(twice.replace(`      - $ref: '${CREATE}'\n`, ''));
+    expect(unlisted(once, SEND, 'shared.yaml#/Ping')).toBe(NOTE_TOPICS);
+  });
+
+  it('finds the list in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_TOPICS.replace(
+      'servers:\n',
+      'servers:\n  first:\n    host: a.openheaders.io\n    protocol: ws\n',
+    );
+    expect(moved).not.toBe(NOTE_TOPICS);
+    expect(listed(moved, SEND, PING)).toBe(
+      moved.replace(`      - $ref: '${CREATE}'\n`, `      - $ref: '${CREATE}'\n      - $ref: '${PING}'\n`),
+    );
+  });
+
+  it('has no plan for a part the list names already, a reference it does not hold, or a part that is not there', () => {
+    expect(plan(NOTE_TOPICS, SEND, CREATE, true)).toBeNull();
+    expect(plan(NOTE_TOPICS, SEND, PING, false)).toBeNull();
+    expect(plan(NOTE_TOPICS, RECEIVE, EVENT, false)).toBeNull();
+    expect(plan(NOTE_TOPICS, ['operations', 'nowhere', 'messages'], EVENT, true)).toBeNull();
+  });
+
+  it('has no plan for a list written in flow style, or under a part written so', () => {
+    const flow = NOTE_TOPICS.replace(
+      `    messages:\n      - $ref: '${CREATE}'\n`,
+      `    messages: [{ $ref: '${CREATE}' }]\n`,
+    );
+    expect(flow).not.toBe(NOTE_TOPICS);
+    expect(plan(flow, SEND, PING, true)).toBeNull();
+    expect(plan(flow, SEND, CREATE, false)).toBeNull();
+    const bare = `${NOTE_TOPICS}  channels:\n    quiet: {}\n`;
+    expect(plan(bare, ['components', 'channels', 'quiet', 'servers'], '#/servers/production', true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format with a syntax of its own', () => {
+    expect(
+      planSpecListed('asyncapi: [3.0.0', 'asyncapi', 'yaml', { path: SEND, written: PING, listed: true }),
+    ).toBeNull();
+    const ask = { path: SEND, written: PING, listed: true };
+    expect(planSpecListed(NOTE_TOPICS, 'asyncapi', 'json', ask)).toBeNull();
+    expect(planSpecListed(NOTE_TOPICS, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecListed(NOTE_TOPICS, 'openapi-3.1', 'yaml', ask)).toBeNull();
+    // A text that writes its parts another way takes no item either.
+    const old = NOTE_TOPICS.replace('asyncapi: 3.0.0', 'asyncapi: 2.6.0');
+    expect(planSpecListed(old, 'asyncapi', 'yaml', ask)).toBeNull();
+  });
+});
+
+describe('a word a list of plain values of a spec’s text holds from now on, or no longer', () => {
+  const WS = ASYNCAPI_30_WEBSOCKET_SCAFFOLD;
+  // A reusable schema that lists what it requires in flow style, and one that lists nothing yet.
+  const NOTE = ['components', 'schemas', 'Note', 'required'];
+  const IMPLIED = ['components', 'schemas', 'Implied', 'required'];
+  // A message that writes its payload in place, and lists what it requires as lines.
+  const SUBSCRIBE = ['components', 'messages', 'Subscribe', 'payload', 'required'];
+
+  const plan = (content: string, path: string[], text: string, held: boolean) =>
+    planSpecMember(content, 'asyncapi', 'yaml', { path, text, held });
+
+  function held(content: string, path: string[], text: string): string | null {
+    const asked = plan(content, path, text, true);
+    if (asked === null) return null;
+    if (asked.kind !== 'add') throw new Error('a word to hold was planned as a stretch to take');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.offset);
+  }
+
+  function unheld(content: string, path: string[], text: string): string | null {
+    const asked = plan(content, path, text, false);
+    if (asked === null) return null;
+    if (asked.kind !== 'take') throw new Error('a word to take out was planned as a text to write');
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+  }
+
+  it('writes the word as the list’s last item, in the style the list stands in', () => {
+    expect(held(NOTE_SCHEMAS, NOTE, 'state')).toBe(
+      NOTE_SCHEMAS.replace('      required: [id]\n', '      required: [id, state]\n'),
+    );
+    expect(held(WS, SUBSCRIBE, 'format')).toBe(
+      WS.replace(
+        '          - tags\n        properties:\n',
+        '          - tags\n          - format\n        properties:\n',
+      ),
+    );
+  });
+
+  it('writes the list’s key with it, as lines and as the schema’s last lines, where the schema lists none yet', () => {
+    const last = '        only:\n          type: string\n';
+    expect(held(NOTE_SCHEMAS, IMPLIED, 'only')).toBe(
+      NOTE_SCHEMAS.replace(last, `${last}      required:\n        - only\n`),
+    );
+  });
+
+  it('leaves the word selected, inside the part that lists it', () => {
+    const cases: Array<[content: string, path: string[], text: string, chain: string[]]> = [
+      [NOTE_SCHEMAS, NOTE, 'state', ['components', 'components:schemas', 'schema:Note']],
+      [NOTE_SCHEMAS, IMPLIED, 'only', ['components', 'components:schemas', 'schema:Implied']],
+      [WS, SUBSCRIBE, 'format', ['components', 'components:messages', 'message:Subscribe']],
+    ];
+    for (const [content, path, text, chain] of cases) {
+      const asked = plan(content, path, text, true);
+      if (asked?.kind !== 'add') throw new Error(`no plan to hold ${text}`);
+      const next = held(content, path, text) ?? '';
+      expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe(text);
+      expect(chainAt(next, asked.plan.selectionStart)).toEqual(chain);
+    }
+  });
+
+  it('takes the item that says the word, and the list’s key with its last', () => {
+    const both = held(NOTE_SCHEMAS, NOTE, 'state') ?? '';
+    expect(unheld(both, NOTE, 'id')).toBe(NOTE_SCHEMAS.replace('      required: [id]\n', '      required: [state]\n'));
+    expect(unheld(NOTE_SCHEMAS, NOTE, 'id')).toBe(NOTE_SCHEMAS.replace('      required: [id]\n', ''));
+    expect(unheld(WS, SUBSCRIBE, 'tags')).toBe(
+      WS.replace('        required:\n          - tags\n        properties:\n', '        properties:\n'),
+    );
+    expect(unheld(WS, ['components', 'schemas', 'NoteEvent', 'required'], 'note')).toBe(
+      WS.replace('        - change\n        - note\n', '        - change\n'),
+    );
+  });
+
+  it('takes a word back out as it was written in: the text is the one before', () => {
+    const cases: Array<[content: string, path: string[], text: string]> = [
+      [NOTE_SCHEMAS, NOTE, 'state'],
+      [NOTE_SCHEMAS, IMPLIED, 'only'],
+      [WS, SUBSCRIBE, 'format'],
+    ];
+    for (const [content, path, text] of cases) {
+      const next = held(content, path, text);
+      if (next === null) throw new Error(`no plan to hold ${text}`);
+      expect(unheld(next, path, text), text).toBe(content);
+    }
+  });
+
+  it('says where the caret stands once an item is gone: in the part that listed it, in the text before and after', () => {
+    // What the text writes at the caret: the item's own place on a line that stays, else the key above the list.
+    const cases: Array<[content: string, path: string[], text: string, key: string, at: string]> = [
+      [held(NOTE_SCHEMAS, NOTE, 'state') ?? '', NOTE, 'id', 'schema:Note', 'id, state]'],
+      [NOTE_SCHEMAS, NOTE, 'id', 'schema:Note', 'Note:'],
+      [WS, SUBSCRIBE, 'tags', 'message:Subscribe', 'payload:'],
+      [WS, ['components', 'schemas', 'NoteEvent', 'required'], 'note', 'schema:NoteEvent', 'NoteEvent:'],
+    ];
+    for (const [content, path, text, key, at] of cases) {
+      const asked = plan(content, path, text, false);
+      if (asked?.kind !== 'take') throw new Error(`no plan to take ${text} out`);
+      expect(content.slice(asked.plan.caret, asked.plan.caret + at.length), text).toBe(at);
+      expect(asked.plan.caret).toBeLessThanOrEqual(asked.plan.offset);
+      const next = content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+      expect(chainAt(next, asked.plan.caret).at(-1), text).toBe(key);
+      expect(chainAt(content, asked.plan.caret).at(-1), text).toBe(key);
+    }
+  });
+
+  it('finds the list in the text as it stands, wherever lines above it have moved it', () => {
+    const moved = NOTE_SCHEMAS.replace('channels:\n', 'channels:\n  first:\n    address: first\n');
+    expect(moved).not.toBe(NOTE_SCHEMAS);
+    expect(held(moved, NOTE, 'state')).toBe(moved.replace('      required: [id]\n', '      required: [id, state]\n'));
+  });
+
+  it('has no plan for a word the list holds already, one it does not hold, or a schema that is not there', () => {
+    expect(plan(NOTE_SCHEMAS, NOTE, 'id', true)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, NOTE, 'state', false)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, IMPLIED, 'only', false)).toBeNull();
+    expect(plan(NOTE_SCHEMAS, ['components', 'schemas', 'Nowhere', 'required'], 'id', true)).toBeNull();
+  });
+
+  it('writes and takes a value among those a schema allows the same way, a number plain where the member says its kind', () => {
+    const CHANGE = ['components', 'schemas', 'NoteEvent', 'properties', 'change', 'enum'];
+    const more = held(WS, CHANGE, 'archived');
+    expect(more).toBe(WS.replace('enum: [created, updated, deleted]', 'enum: [created, updated, deleted, archived]'));
+    expect(unheld(WS, CHANGE, 'updated')).toBe(
+      WS.replace('enum: [created, updated, deleted]', 'enum: [created, deleted]'),
+    );
+    const numbered = NOTE_SCHEMAS.replace(
+      '          minimum: 1\n',
+      '          minimum: 1\n          enum:\n            - 1\n            - 5\n',
+    );
+    expect(numbered).not.toBe(NOTE_SCHEMAS);
+    const ID = ['components', 'schemas', 'Note', 'properties', 'id', 'enum'];
+    const of = (text: string, isHeld: boolean) =>
+      planSpecMember(numbered, 'asyncapi', 'yaml', { path: ID, text, held: isHeld, kind: 'number' });
+    const add = of('7', true);
+    if (add?.kind !== 'add') throw new Error('no plan to hold the number');
+    expect(numbered.slice(0, add.plan.offset) + add.plan.text + numbered.slice(add.plan.offset)).toBe(
+      numbered.replace('            - 5\n', '            - 5\n            - 7\n'),
+    );
+    const take = of('5.0', false);
+    if (take?.kind !== 'take') throw new Error('no plan to take the number out');
+    expect(numbered.slice(0, take.plan.offset) + take.plan.text + numbered.slice(take.plan.end)).toBe(
+      numbered.replace('            - 5\n', ''),
+    );
+    expect(chainAt(numbered, take.plan.caret).at(-1)).toBe('schema:Note');
+    // A text that is no number is no member of such a list; given as a word it is one, quoted.
+    expect(of('seven', true)).toBeNull();
+    expect(held(numbered, ID, '7')).toBe(numbered.replace('            - 5\n', "            - 5\n            - '7'\n"));
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format with a syntax of its own', () => {
+    const ask = { path: NOTE, text: 'state', held: true };
+    expect(planSpecMember('asyncapi: [3.0.0', 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'asyncapi', 'json', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTE_SCHEMAS, 'protobuf', 'yaml', ask)).toBeNull();
+  });
+});
+
+describe('an entry taken out of a YAML text', () => {
+  function taken(content: string, key: string): string | null {
+    const root = parseYamlRoot(content);
+    if (root === null) throw new Error('the text does not parse');
+    const plan = planYamlRemoval(content, root, content.indexOf(`${key}:`));
+    return plan === null ? null : content.slice(0, plan.offset) + content.slice(plan.end);
+  }
+
+  it('takes a value written on the key’s own line, a block scalar, and a comment that ends the entry’s line', () => {
+    expect(taken('a: 1\nb: 2\nc: 3\n', 'b')).toBe('a: 1\nc: 3\n');
+    expect(taken('a: 1\nb: 2 # two\nc: 3\n', 'b')).toBe('a: 1\nc: 3\n');
+    expect(taken('a: 1\nb: |\n  two\n  lines\nc: 3\n', 'b')).toBe('a: 1\nc: 3\n');
+    expect(taken('a: 1\nb:\nc: 3\n', 'b')).toBe('a: 1\nc: 3\n');
+    expect(taken('a: 1\nb: {x: 1,\n  y: 2}\nc: 3\n', 'b')).toBe('a: 1\nc: 3\n');
+  });
+
+  it('takes the last entry of a text that ends with no line break', () => {
+    expect(taken('a: 1\nb:\n  x: 1', 'b')).toBe('a: 1\n');
+    expect(taken('a: 1\nb: 2', 'b')).toBe('a: 1\n');
+  });
+
+  it('leaves a comment above the entry, and takes one written under it', () => {
+    expect(taken('a: 1\n# about b\nb:\n  x: 1\n  # under b\nc: 3\n', 'b')).toBe('a: 1\n# about b\nc: 3\n');
+  });
+
+  it('takes a comment written under an entry and leaves the entry after it whole, where both stand under another', () => {
+    // The parser ends an entry a comment follows where the next one starts, past that line's indentation.
+    expect(taken('a:\n  b:\n    x: 1\n    # under b\n  c: 3\n', 'b')).toBe('a:\n  c: 3\n');
+    expect(taken('a:\n  b: 1 # one\n  # under b\n  c: 3\n', 'b')).toBe('a:\n  # under b\n  c: 3\n');
+  });
+
+  it('takes a part with a comment under its last line, and leaves the part after it whole', () => {
+    const noted = NOTE_TOPICS.replace(
+      '    protocol: mqtt\n  serverVariables:\n',
+      '    protocol: mqtt\n      # local only\n  serverVariables:\n',
+    );
+    expect(noted).not.toBe(NOTE_TOPICS);
+    expect(removed(noted, 'component:servers:local')).toBe(
+      NOTE_TOPICS.replace('  servers:\n    local:\n      host: localhost:1883\n      protocol: mqtt\n', ''),
+    );
+    const two = NOTE_TOPICS.replace(
+      "      description: The broker's user name and password\n",
+      "      description: The broker's user name and password\n      # issued by the operator\n",
+    );
+    expect(two).not.toBe(NOTE_TOPICS);
+    expect(removed(two, 'component:securitySchemes:userPassword')).toBe(
+      NOTE_TOPICS.replace(linesFrom(NOTE_TOPICS, '    userPassword:', '    clientCertificate:'), ''),
+    );
+  });
+
+  it('takes the entry above with an only entry, as far up as one would be left with nothing', () => {
+    expect(taken('a: 1\nb:\n  c:\n    d: 1\n', 'd')).toBe('a: 1\n');
+    expect(taken('a: 1\nb:\n  c:\n    d: 1\n  e: 2\n', 'd')).toBe('a: 1\nb:\n  e: 2\n');
+  });
+
+  it('writes a text with CRLF line ends as it was, less the entry', () => {
+    expect(taken('a: 1\r\n\r\nb:\r\n  x: 1\r\n\r\nc: 3\r\n', 'b')).toBe('a: 1\r\n\r\nc: 3\r\n');
+  });
+
+  it('has no plan in a flow collection, on a sequence’s line, for a mapping’s only entry nothing names, or where an alias would be left', () => {
+    expect(taken('a: {b: 1, c: 2}\n', 'b')).toBeNull();
+    expect(taken('a: {\n  b: 1,\n  c: 2\n}\nd: 4\n', 'b')).toBeNull();
+    expect(taken('a:\n  - b: 1\n    c: 2\n', 'b')).toBeNull();
+    expect(taken('a:\n  - b: 1\n', 'b')).toBeNull();
+    expect(taken('a: 1\n', 'a')).toBeNull();
+    expect(taken('a: &one\n  x: 1\nb: *one\n', 'a')).toBeNull();
+    expect(taken('a: 1\nb: 2\n', 'z')).toBeNull();
+  });
+
+  it('takes an entry of a mapping a sequence lists once its key starts a line', () => {
+    expect(taken('a:\n  - b: 1\n    c: 2\n', 'c')).toBe('a:\n  - b: 1\n');
+  });
+});

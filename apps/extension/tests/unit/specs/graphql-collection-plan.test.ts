@@ -5,6 +5,8 @@
  *     + the field's description on the seed, the endpoint URL applied;
  *   - roots group in query-then-mutation order; the request count
  *     aggregates across them; a query-only schema plans one root;
+ *   - the plan folders a root type only when both hold fields, and
+ *     the tree it draws is that landing;
  *   - subscription fields are recorded, never generated;
  *   - an introspection-JSON root reads through the same reader;
  *   - schema problems surface on the plan while what resolved still
@@ -13,7 +15,10 @@
 
 import { schemaFromSdl, schemaToIntrospection } from '@openheaders/core/graphql';
 import type { Spec } from '@openheaders/core/types';
-import { buildGraphqlCollectionPlan } from '@openheaders/ui/workbench/components/specs/graphql-collection-plan';
+import {
+  buildGraphqlCollectionPlan,
+  plannedGraphqlTree,
+} from '@openheaders/ui/workbench/components/specs/graphql-collection-plan';
 import { describe, expect, it } from 'vitest';
 
 const NOTES_SDL = [
@@ -82,6 +87,34 @@ describe('buildGraphqlCollectionPlan', () => {
     expect(plan.roots.map((r) => r.operation)).toEqual(['query']);
     expect(plan.roots[0]?.requests[0]?.seed.url).toBe('');
     expect(plan.subscriptions).toEqual([]);
+  });
+
+  it('folders a root type when both hold fields, and draws that landing', () => {
+    const plan = buildGraphqlCollectionPlan(makeSpec());
+    expect(plan.foldered).toBe(true);
+    const tree = plannedGraphqlTree(plan);
+    expect(tree.folderCount).toBe(2);
+    expect(tree.requestCount).toBe(5);
+    expect(tree.children.map((node) => [node.kind, node.name])).toEqual([
+      ['folder', 'Query'],
+      ['folder', 'Mutation'],
+    ]);
+    const mutation = tree.children[1];
+    expect(mutation?.kind === 'folder' ? mutation.children : []).toEqual([
+      { kind: 'request', key: 'request:3', name: 'createNote', lead: { kind: 'graphql' } },
+      { kind: 'request', key: 'request:4', name: 'deleteNote', lead: { kind: 'graphql' } },
+    ]);
+  });
+
+  it('lands a query-only schema flat', () => {
+    const content = 'type Query { ping: String! }';
+    const plan = buildGraphqlCollectionPlan(
+      makeSpec({ files: [{ uid: 'fil00001', fileName: 'index.graphql', content }] }),
+    );
+    expect(plan.foldered).toBe(false);
+    expect(plannedGraphqlTree(plan).children).toEqual([
+      { kind: 'request', key: 'request:0', name: 'ping', lead: { kind: 'graphql' } },
+    ]);
   });
 
   it('reads an introspection-JSON root through the same reader', () => {

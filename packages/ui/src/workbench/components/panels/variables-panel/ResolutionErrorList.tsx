@@ -2,15 +2,18 @@
  * Structured-error list shown below the in-context variable rows. Each
  * entry renders `{{reference}}` + a tag for the failure reason + the
  * keyed fix hint (`resolutionHint` over the resolver's structured
- * fields) — this is a rendering layer only.
+ * fields) — this is a rendering layer only. A `{{live.…}}` reference
+ * says what fills it and where that stands, as its popover does.
  */
 
 import { ExclamationCircleOutlined } from '@ant-design/icons';
+import { liveNameOfReference } from '@openheaders/core/live';
 import type { ResolutionError } from '@openheaders/core/variables';
 import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { resolutionHint } from '@openheaders/ui/shared/variables';
 import { Tag, Tooltip, Typography, theme } from 'antd';
+import { LiveReferenceIssue } from '../../live/LiveReferenceIssue';
 
 const { Text } = Typography;
 
@@ -63,6 +66,7 @@ export function ResolutionErrorList({ errors }: { errors: ResolutionError[] }) {
 function ResolutionErrorRow({ error }: { error: ResolutionError }) {
   const { token } = theme.useToken();
   const t = useT();
+  const liveName = liveNameOfReference(error.reference);
   return (
     <div
       style={{
@@ -82,9 +86,13 @@ function ResolutionErrorRow({ error }: { error: ResolutionError }) {
           {t(REASON_TAG_LABEL[error.reason])}
         </Tag>
       </div>
-      <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
-        {resolutionHint(t, error)}
-      </Text>
+      {liveName !== null ? (
+        <LiveReferenceIssue name={liveName} />
+      ) : (
+        <Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
+          {resolutionHint(t, error)}
+        </Text>
+      )}
     </div>
   );
 }

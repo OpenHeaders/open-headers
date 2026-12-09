@@ -56,7 +56,9 @@ export const LICENSE_REFRESH_ENDPOINT = 'https://license.openheaders.com/refresh
 /** A signed license file is a few KiB — the cap bounds a hostile answer. */
 const MAX_RESPONSE_BODY_BYTES = 256 * 1024;
 
-const nodeTransport = createNodeRequestTransport();
+/** Outside the host's egress rule: the renewal endpoint is the
+ *  operator's own destination, not an address a person named. */
+const nodeTransport = createNodeRequestTransport({ egressRule: null });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** First tick waits out host startup, mirroring the update checker. */

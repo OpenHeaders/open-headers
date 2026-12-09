@@ -12,8 +12,10 @@
  * keyed values: resource-type pills (All / Fetch/XHR / Doc / …),
  * throttle tier names (Fast 4G, Fiber, DSL, …), CDP method names
  * (`Network.setCacheDisabled`), header names (User-Agent), event names
- * (DOMContentLoaded / Load figures), keyboard chords (Alt+C), size and
- * timing units (kB / kbit/s / ms), and the Aa / ab / .* / ▾ / ✓ glyphs.
+ * (DOMContentLoaded / Load figures), size and timing units (kB / kbit/s /
+ * ms), and the ▾ / ✓ glyphs. A filter toggle's glyph and its keyboard
+ * chord are holes (`{glyph}`, `{shortcut}`): the code fills them — the
+ * chord as the platform writes it.
  */
 
 import { plural } from '../../runtime';
@@ -71,9 +73,15 @@ export const panel = {
   'panel.filter.placeholder': 'Filter',
   'panel.filter.clear': 'Clear',
   'panel.filter.clearAria': 'Clear filter',
-  'panel.filter.matchCase': 'Match Case (Alt+C)',
-  'panel.filter.wholeWord': 'Match Whole Word (Alt+W)',
-  'panel.filter.regex': 'Use Regular Expression (Alt+R)',
+  'panel.filter.matchCase': 'Match Case ({shortcut})',
+  'panel.filter.wholeWord': 'Match Whole Word ({shortcut})',
+  'panel.filter.regex': 'Use Regular Expression ({shortcut})',
+  'panel.filter.info.title': 'Text matching',
+  'panel.filter.info.summary': 'Typed text matches anywhere, in any letter case. Three toggles change that.',
+  'panel.filter.info.matchCase': 'Match case: capital and small letters must be the same. {shortcut}',
+  'panel.filter.info.wholeWord': 'Whole word: the text must not sit inside a longer word. {shortcut}',
+  'panel.filter.info.regex': 'Regular expression: the text is read as a pattern. {shortcut}',
+  'panel.filter.info.aria': 'About text matching',
   'panel.filter.more': 'More',
   'panel.filter.hiddenClearFilter': 'Clear filter',
   'panel.filter.hiddenDismiss': 'Dismiss',
@@ -87,6 +95,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Hide data URLs',
   'panel.moreFilters.hideExtensionUrls': 'Hide extension URLs',
   'panel.moreFilters.blockedRequests': 'Blocked requests',
+  'panel.moreFilters.subdomain': 'Subdomain requests',
   'panel.moreFilters.thirdParty': '3rd-party requests',
   'panel.moreFilters.swRequests': 'Service worker requests',
   'panel.moreFilters.sendsCookies': 'Requests sending cookies',
@@ -213,6 +222,8 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Only show',
   'panel.info.moreFilters.blocked': 'Blocked requests',
   'panel.info.moreFilters.blockedDesc': 'Restrict the list to requests a rule blocked.',
+  'panel.info.moreFilters.subdomain': 'Subdomain requests',
+  'panel.info.moreFilters.subdomainDesc': 'Restrict to requests sent to another host under the page’s domain.',
   'panel.info.moreFilters.thirdParty': '3rd-party requests',
   'panel.info.moreFilters.thirdPartyDesc': 'Restrict to requests whose origin differs from the page’s.',
   'panel.info.moreFilters.swRequests': 'Service worker requests',
@@ -334,6 +345,26 @@ export const panel = {
   'panel.status.theme.dark': 'Dark',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Follow the focused tab',
+  'panel.heldWindow.stillOn': 'Still on',
+  'panel.heldWindow.frontNotInspectable': 'The focused tab can’t be inspected.',
+  'panel.heldWindow.unsavedEdit': 'An unsaved edit keeps the window on this tab.',
+  'panel.heldWindow.debugOn': 'Debug mode is on: each tab it follows is debugged.',
+  'panel.heldWindow.noTab': 'No tab to inspect',
+  'panel.heldWindow.waiting': 'Waiting for a tab',
+  'panel.heldWindow.waitingHint': 'Switch to a web page to inspect it.',
+  'panel.heldWindow.card.about': 'The window shows the active tab of the browser window you last clicked into.',
+  'panel.heldWindow.card.off': 'Off: the window stays on “{tab}”.',
+  'panel.heldWindow.card.on': 'On: the window is on the focused tab, “{tab}”.',
+  'panel.heldWindow.card.cannotShow': 'Still on “{tab}”: the focused tab can’t be inspected.',
+  'panel.heldWindow.card.unsavedEdit': 'Still on “{tab}”: an unsaved edit keeps the window there.',
+  'panel.heldWindow.card.noTab': 'No tab to inspect. The window takes the next web page that becomes the focused tab.',
+  'panel.heldWindow.card.window': 'Window {number}',
+  'panel.heldWindow.card.lastClicked': 'last clicked into',
+  'panel.heldWindow.card.legendActive': 'active in its window',
+  'panel.heldWindow.card.legendOn': 'this window is on it',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Collapse this section',
@@ -352,7 +383,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Search (press Enter)',
   'panel.search.inputAria': 'Search captured data',
-  'panel.search.syntaxHelp': 'Search syntax help',
   'panel.search.run': 'Search',
   'panel.search.runTitle': 'Run search (Enter)',
   'panel.search.cancel': 'Cancel',

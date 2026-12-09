@@ -23,7 +23,6 @@ import type {
   TransportRequest,
   TransportResponse,
 } from '@openheaders/oracle/live/request-exec/transport';
-import type { Dispatcher } from 'undici';
 import type { CookieJar } from '../cookie-jar';
 import type { ConnectionRecord } from '../instrumented-connector';
 import { withHostUserAgent } from '../user-agent';
@@ -31,7 +30,7 @@ import { digestRetryHop } from './digest-leg';
 import { dpopRetryHop, withDpopProof } from './dpop-leg';
 import { finalizeResponse } from './finalize';
 import { captureJarCookies, type JarActivity, withJarCookie } from './jar-leg';
-import type { Deadline, HopState, NodeFetchFn, NodeRequestFn, StreamingLeg, WireLeg } from './seam';
+import type { Deadline, HopDial, HopState, NodeFetchFn, NodeRequestFn, StreamingLeg } from './seam';
 import { wireHop } from './wire-hops';
 
 export async function followRedirectChain(
@@ -39,13 +38,12 @@ export async function followRedirectChain(
   requestFn: NodeRequestFn,
   request: TransportRequest,
   deadline: Deadline,
-  dispatcher: Dispatcher | undefined,
+  dial: HopDial,
   jar: CookieJar | undefined,
   sentAt: number,
   streaming: StreamingLeg | null,
   capture: ReadonlyArray<ConnectionRecord> | undefined,
   negotiated: ReadonlyMap<string, string> | undefined,
-  leg: WireLeg | null,
 ): Promise<TransportResponse> {
   const maxRedirects = request.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   let hop: HopState = {
@@ -82,7 +80,7 @@ export async function followRedirectChain(
     // dispatch instant — the boundary between the redirect and waiting
     // phases (a digest second leg stays inside this hop's wait).
     const hopSentAt = performance.now();
-    let response = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dispatcher, leg);
+    let response = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dial);
     if (jar !== undefined && jarActivity !== undefined) {
       jarActivity.cookiesCaptured.push(...captureJarCookies(jar, hop.url, response.headers));
     }
@@ -91,7 +89,7 @@ export async function followRedirectChain(
     // replaces the current one, and a 401 on the resend flows on as a
     // normal (final) response — at most one auth retry per hop by
     // construction.
-    const retry = await digestRetryHop(fetchFn, requestFn, request, hop, response, deadline, dispatcher, jar, leg);
+    const retry = await digestRetryHop(fetchFn, requestFn, request, hop, response, deadline, dial, jar);
     if (retry !== null) {
       response = retry.response;
       hop = retry.hop;
@@ -105,7 +103,7 @@ export async function followRedirectChain(
     // DPoP nonce leg — per hop as well: the resource's `use_dpop_nonce`
     // challenge is answered once with a proof carrying the issued nonce;
     // the proof stays out of the hop state (the next hop mints its own).
-    const dpopRetry = await dpopRetryHop(fetchFn, requestFn, request, hop, response, deadline, dispatcher, jar, leg);
+    const dpopRetry = await dpopRetryHop(fetchFn, requestFn, request, hop, response, deadline, dial, jar);
     if (dpopRetry !== null) {
       response = dpopRetry.response;
       if (jarActivity !== undefined) {

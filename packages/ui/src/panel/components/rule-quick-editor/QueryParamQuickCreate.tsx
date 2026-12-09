@@ -11,8 +11,6 @@
 
 import type { QueryParamRuleDraft } from '@openheaders/core/types';
 import { stableStringify } from '@openheaders/ui/shared/forms';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { App } from 'antd';
@@ -53,8 +51,6 @@ export function QueryParamQuickCreate({
   visible = true,
 }: QueryParamQuickCreateProps) {
   const { message } = App.useApp();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -75,9 +71,7 @@ export function QueryParamQuickCreate({
   const { saving, canSave, handleSave, saveLabel } = useQuickCreateSave({
     buildSeed: () => buildQueryParamRuleSeed(rowsRef.current, name, cond.conditionsRef.current),
     destination: dest.forSave,
-    workspaceId,
     valid: queryParamRowsValid(rows),
-    mutator,
     message,
     onClose,
   });
@@ -100,7 +94,7 @@ export function QueryParamQuickCreate({
       destination={<QuickDestinationRow api={dest} />}
       conditions={<QuickConditionsRow value={cond.conditions} onChange={cond.setConditions} />}
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

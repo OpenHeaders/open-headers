@@ -14,6 +14,10 @@
  * routes through the SW `renameFile` RPC — durable BlobStore update
  * first, catalog mutation through the oracle second (mirrors the
  * put / delete two-step pattern).
+ *
+ * The name's edit and the bin write to the workspace at once: each is
+ * drawn only where the person holds its act (`useFileOffers`). The
+ * list and Download stay for everyone.
  */
 
 import { DeleteOutlined, DownloadOutlined, FileOutlined } from '@ant-design/icons';
@@ -23,6 +27,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useFileOffers } from '../../offers/FileOffersContext';
 import type { ResolvedSettingDef } from '../types';
 import FieldRow from './FieldRow';
 
@@ -45,6 +50,7 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { files, isReady, deleteFile, renameFile, readFile } = useFiles();
+  const fileOffers = useFileOffers();
   const { message } = App.useApp();
 
   const handleRename = useCallback(
@@ -99,12 +105,14 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
           <FileOutlined />
           <Text
-            editable={{
-              tooltip: t('workbench.settings.fields.files.renameTooltip'),
-              onChange: (next) => void handleRename(row.fileId, name, next),
-              autoSize: { minRows: 1, maxRows: 1 },
-              triggerType: ['icon', 'text'],
-            }}
+            editable={
+              fileOffers.rename && {
+                tooltip: t('workbench.settings.fields.files.renameTooltip'),
+                onChange: (next) => void handleRename(row.fileId, name, next),
+                autoSize: { minRows: 1, maxRows: 1 },
+                triggerType: ['icon', 'text'],
+              }
+            }
             style={{ fontFamily: "'SF Mono', 'Fira Code', monospace", fontSize: 12, margin: 0 }}
           >
             {name}
@@ -147,16 +155,18 @@ const FilesBrowserField: React.FC<FilesBrowserFieldProps> = ({ def }) => {
           <Button size="small" icon={<DownloadOutlined />} onClick={() => void handleDownload(row)}>
             {t('workbench.settings.fields.files.download')}
           </Button>
-          <Popconfirm
-            title={t('workbench.settings.fields.files.deleteTitle', { filename: row.filename })}
-            description={t('workbench.settings.fields.files.deleteWarning')}
-            okButtonProps={{ danger: true }}
-            onConfirm={() => {
-              void deleteFile(row.fileId);
-            }}
-          >
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
+          {fileOffers.delete && (
+            <Popconfirm
+              title={t('workbench.settings.fields.files.deleteTitle', { filename: row.filename })}
+              description={t('workbench.settings.fields.files.deleteWarning')}
+              okButtonProps={{ danger: true }}
+              onConfirm={() => {
+                void deleteFile(row.fileId);
+              }}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          )}
         </Space>
       ),
     },

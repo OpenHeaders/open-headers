@@ -98,6 +98,7 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'server-admin',
   'env-edit',
   'spec-edit',
+  'rules-file',
   'mock-edit',
   'workspace-vars',
   'vault',
@@ -130,6 +131,7 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'workflows',
   'workflow-status',
   'docs',
+  'spec-preview',
   'var-scope',
   'traffic-monitor',
   'activity',
@@ -137,6 +139,19 @@ export const ErrorReportSurfaceSchema = v.picklist([
   'notifications',
   'terminal',
   'git',
+]);
+
+/**
+ * Units a released version named and this one no longer has. A client
+ * of this version never names one; the wire still takes a report that
+ * does, so an older install's report is not refused with its envelope.
+ */
+export const ERROR_REPORT_RETIRED_SURFACES = ['collection-vars', 'template-collection-vars'] as const;
+
+/** The surface as a report may carry it: this version's units and the retired ones. */
+export const ErrorReportWireSurfaceSchema = v.picklist([
+  ...ErrorReportSurfaceSchema.options,
+  ...ERROR_REPORT_RETIRED_SURFACES,
 ]);
 
 /** The built-in error classes; a DOMException reports its spec name through `template`, anything else is `other`. */
@@ -288,7 +303,7 @@ export const ERROR_REPORT_MAX_BYTES = 3 * 1024;
 export const ErrorReportSchema = v.strictObject({
   kind: ErrorReportKindSchema,
   process: ErrorReportProcessSchema,
-  surface: v.optional(ErrorReportSurfaceSchema),
+  surface: v.optional(ErrorReportWireSurfaceSchema),
   errorName: v.optional(ErrorReportErrorNameSchema),
   template: v.optional(ErrorReportTemplateSchema),
   reactError: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(9999))),

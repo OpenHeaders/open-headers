@@ -79,9 +79,9 @@ export function workflowNeedsUpdate(wf: LiveWorkflow): boolean {
 
 /**
  * Does this workflow hold a session step — a `listen`, a `send` or an
- * `expect`? Such a workflow gives a verdict and publishes no live
- * variable (the workflow runs plan, Decisions log, S16): it is refreshed
- * by hand and is never effective. A malformed row answers false.
+ * `expect`? It is scheduled like any other and its captures are exposed
+ * like any other's (the workflow runs plan, Decisions log, S86); a host
+ * that cannot run it whole asks here. A malformed row answers false.
  */
 export function workflowHoldsSession(wf: LiveWorkflow): boolean {
   try {
@@ -125,6 +125,27 @@ export function isWorkflowDraft(wf: LiveWorkflow): boolean {
 }
 
 /**
+ * Did a person pause this workflow's schedule (the workflow runs plan,
+ * Decisions log, S57 and S62)? While it is paused no host starts a run
+ * nobody asked for; a press and an agent's run still run, and its last
+ * value keeps feeding rules. The field being there is the answer,
+ * whatever it holds.
+ */
+export function isWorkflowSchedulePaused(wf: LiveWorkflow): boolean {
+  return wf.schedulePausedAt !== undefined;
+}
+
+/**
+ * The workflow as it leaves its workspace — an export, an import's
+ * create: a pause belongs to the hosts that sync the workflow, so what
+ * is carried elsewhere is never paused.
+ */
+export function withoutSchedulePause(wf: LiveWorkflow): LiveWorkflow {
+  const { schedulePausedAt: _paused, ...rest } = wf;
+  return rest;
+}
+
+/**
  * Single source of truth for "will this workflow's refresh scheduler
  * actually fire?". Combines:
  *
@@ -136,10 +157,10 @@ export function isWorkflowDraft(wf: LiveWorkflow): boolean {
  *                               against the user's network.
  *   - `wf.enabled === true`   — user's explicit toggle
  *   - `isWorkflowComplete`    — incomplete workflows don't schedule
- *   - no session step         — the schedule and the refresh after a
- *                               definition change start a run with
- *                               nobody pressing; a session is opened on
- *                               a press alone
+ *
+ * The kinds of its steps are not asked: when a workflow runs is its own
+ * setting (the workflow runs plan, Decisions log, S86). What a host's
+ * schedule can run whole is that host's to say, at its scheduler.
  *
  * Every call site that needs "effective workflow set" — scheduler
  * enumeration, sidebar badge filter, DNR compile-time sync-warm
@@ -148,5 +169,5 @@ export function isWorkflowDraft(wf: LiveWorkflow): boolean {
 export function isWorkflowEffective(wf: LiveWorkflow): boolean {
   if (isWorkflowDraft(wf)) return false;
   if (wf.enabled !== true) return false;
-  return isWorkflowComplete(wf) && !workflowHoldsSession(wf);
+  return isWorkflowComplete(wf);
 }

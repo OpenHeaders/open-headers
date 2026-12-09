@@ -181,7 +181,7 @@ export async function updateLiveWorkflow(
   if (payload.batch.mutations.length === 0) {
     return { ok: true, workflow: existing };
   }
-  const result = await oracle.apply(payload.batch);
+  const result = await oracle.apply(payload.batch, 'person');
   if (!result.ok) {
     return {
       ok: false,
@@ -212,7 +212,7 @@ async function applyLiveWorkflowMutationOrThrow(
   }
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch);
+  const result = await oracle.apply(batch, 'person');
   if (!result.ok) {
     throw new Error(
       `LiveWorkflowStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,

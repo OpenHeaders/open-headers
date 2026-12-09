@@ -13,16 +13,20 @@
  * draft keeps the text visible for copy-out (Save stays blocked — a
  * detached field has nothing to write to). Save goes through the rule
  * mutator with a value-only, uid-keyed update that carries
- * `published: true` in the same batch, so a live rule stays live.
+ * `published: true` in the same batch, so a live rule stays live. Who
+ * may not save the rule keeps a draft and gets no Save — no button, no
+ * key, none in the close guard — and the one line under the toolbar.
  */
 
-import { ExportOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ExportOutlined } from '@ant-design/icons';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
 import type { MessageKey } from '@openheaders/i18n';
 import type { HeaderModification, HeaderRule } from '@openheaders/core/types';
 import { useLiveRule } from '@openheaders/ui/context';
 import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { ReadOnlyWorkspaceLine } from '@openheaders/ui/shared/permissions/ReadOnlyWorkspaceLine';
 import {
   COMPACT_VALUE_TITLE_KEYS,
   compactDecodedText,
@@ -36,6 +40,7 @@ import { PairGridEditor } from '@openheaders/ui/workbench/components/value-edito
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { RuleValueInspectorTab } from '../../data/inspector-tab';
 import { buildHeaderModValueUpdate } from '../../data/rule-create/header-mod-edit';
+import { useRuleSaveOffered } from '../../offers/useRuleSaveOffered';
 import Skeleton from '../detail/Skeleton';
 import { ArmedIconButton } from '../storage/ArmedIconButton';
 import { StorageDocSaveButton } from '../storage/StorageDocSaveButton';
@@ -86,6 +91,7 @@ export function ValueDocumentTab({ tab, onDirtyChange, registerSave, isActiveDoc
   const workspaceId = useActiveWorkspaceId();
   const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
   const liveRule = useLiveRule(tab.ruleUid, workspaceId);
+  const saveOffered = useRuleSaveOffered();
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -174,9 +180,9 @@ export function ValueDocumentTab({ tab, onDirtyChange, registerSave, isActiveDoc
   }, [canonical, savable, encoded, tab.direction, tab.modUid, mutator]);
 
   useEffect(() => {
-    registerSave?.(handleSave);
+    registerSave?.(saveOffered ? handleSave : null);
     return () => registerSave?.(null);
-  }, [registerSave, handleSave]);
+  }, [registerSave, handleSave, saveOffered]);
 
   const openInWorkspace = useCallback(() => {
     void openWorkspace({ kind: 'edit-rule', uid: tab.ruleUid }, 'devpanel');
@@ -217,11 +223,12 @@ export function ValueDocumentTab({ tab, onDirtyChange, registerSave, isActiveDoc
               : t('panel.valueDoc.blockedHintDetached')
           }
           isActiveDocument={isActiveDocument}
+          offered={saveOffered}
           onSave={() => void handleSave()}
         />
         {dirty && (
           <ArmedIconButton
-            icon={<ReloadOutlined />}
+            icon={<RefreshIcon />}
             title={t('panel.valueDoc.rereadTitle')}
             confirmTitle={t('panel.valueDoc.rereadConfirm')}
             ariaLabel={t('panel.valueDoc.rereadAria')}
@@ -237,6 +244,7 @@ export function ValueDocumentTab({ tab, onDirtyChange, registerSave, isActiveDoc
           <ExportOutlined aria-hidden="true" /> {t('panel.valueDoc.openRule')}
         </button>
       </div>
+      {!saveOffered && <ReadOnlyWorkspaceLine />}
       {drifted && (
         <div className="dt-storagedoc-note">
           {t('panel.valueDoc.driftNote')}

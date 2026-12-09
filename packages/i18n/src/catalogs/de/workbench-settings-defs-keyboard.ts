@@ -99,51 +99,11 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'Popup — Tastenkürzel-Hilfe umschalten',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Die Kurzübersicht der Tastenkürzel des Popups anzeigen oder ausblenden.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Popup — Optionsmenü umschalten',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'Das Options-Dropdown in der Fußzeile öffnen oder schließen.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Popup — Suche fokussieren',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'Den Tastaturfokus in das Suchfeld des aktiven Tabs setzen.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Popup — Vorherige Seite',
-  'workbench.settings.def.keyboard.popup.prevPage.description':
-    'Zur vorherigen Seite der Regeln im aktiven Tab springen.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Popup — Nächste Seite',
-  'workbench.settings.def.keyboard.popup.nextPage.description':
-    'Zur nächsten Seite der Regeln im aktiven Tab springen.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Popup — Nach unten',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Den Fokus eine Zeile nach unten bewegen. ArrowDown ist immer als Alias verfügbar.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Popup — Nach oben',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Den Fokus auf die vorherige Zeile bewegen. ArrowUp ist immer als Alias verfügbar.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Popup — Ausklappen / in Unterzeilen wechseln',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Die fokussierte Zeile ausklappen. ArrowRight und Enter sind immer als Alias verfügbar.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Popup — Einklappen / Unterzeilen verlassen',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Die fokussierte Zeile einklappen. ArrowLeft ist immer als Alias verfügbar.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Popup — Zeile umschalten',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'Die fokussierte Regel ein- oder ausschalten. Standard ist die Leertaste.',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Popup — Zeile bearbeiten',
-  'workbench.settings.def.keyboard.popup.editRow.description': 'Die fokussierte Regel im Arbeitsbereich-Editor öffnen.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Popup — Wert kopieren',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Den Hauptwert der fokussierten Zeile in die Zwischenablage kopieren.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Popup — Zeile löschen',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Die fokussierte Zeile zum Löschen vormerken. Drücke erneut (oder Enter), um zu bestätigen.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Popup — Regel hinzufügen',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Eine neue Regel aus dem Popup heraus erstellen.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label': 'Popup — Pause aller Regeln umschalten (global)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Alle Regeln in allen Sammlungen pausieren oder fortsetzen.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'Popup — Pause umschalten (fokussierte Sammlung / fokussierter Ordner)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    'Die fokussierte Sammlung oder den fokussierten Ordner im Tab „Sammlungen“ pausieren oder fortsetzen. ' +
-    'Wirkt nicht auf einzelne Regelzeilen — Regeln verwenden stattdessen den Aktiv-Schalter (Space).',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Popup — Design durchschalten',
   'workbench.settings.def.keyboard.popup.cycleTheme.description':
     'Zwischen hellem, dunklem und automatischem Design rotieren.',
@@ -152,19 +112,27 @@ export const workbenchSettingsDefsKeyboard = {
     'Das Popup zwischen kompakter und komfortabler Dichte umschalten.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'Popup — Arbeitsbereich öffnen',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': 'Den vollständigen Arbeitsbereich-Tab öffnen.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'Popup — Browser Interceptor öffnen',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    'Den Browser Interceptor im Arbeitsbereich öffnen.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Popup — API-Anfragen öffnen',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': 'Die API-Anfragen im Arbeitsbereich öffnen.',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Popup — Einstellungen öffnen',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     'Die Einstellungsseite in einem neuen Arbeitsbereich-Tab öffnen. Entspricht dem Kürzel im Arbeitsbereich.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Popup — Tab „Diese Seite“',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': 'Den Regel-Tab „Diese Seite“ aktivieren.',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Popup — Tab „Alle Regeln“',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': 'Den Tab „Alle Regeln“ aktivieren.',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Popup — Tab „Sammlungen“',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': 'Den Tab „Sammlungen“ aktivieren.',
   'workbench.settings.def.keyboard.popup.toggleSurface.label': 'Popup — Oberfläche umschalten (Popup ↔ Seitenpanel)',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Aus der Kopfzeile des Popups zwischen den Layouts Popup und Seitenpanel wechseln.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Tour öffnen',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Die Willkommens-Tour aus jedem Popup-Tab erneut abspielen.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Groß-/Kleinschreibung beachten',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Nur ganze Wörter',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Regulären Ausdruck verwenden',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',
 } as const satisfies Catalog;

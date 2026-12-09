@@ -22,10 +22,11 @@
  *       page realm) — the CONNECT the server dialled carries the
  *       scripted client id; Disconnect settles clean and the timeline
  *       header attributes the run to the answering host ("Sent from").
- *   D4  a workflow run in this page opens its `listen` through the same
- *       place: the runner, the window and the captures stay here, the
- *       server dials the broker, and the device's answer to this run's
- *       reboot is the match.
+ *   D4  a workflow run in this page takes its whole run to the same
+ *       place — the one connected place that can dial its `listen`: the
+ *       runner, the window and the captures stay here, the server dials
+ *       the broker and sends the reboot, and the device's answer to this
+ *       run's reboot is the match.
  *   D5  daemon gone → the chip falls back to the honest companion
  *       state ("Needs the desktop app") and Connect disables with the
  *       tcp-scheme copy — never a silent downgrade to ws.
@@ -48,6 +49,7 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { trustWorkspacesJoined } from './fixtures/arrival-trust';
 import { seedEncryptedBackendRegistry } from './fixtures/backend-seed';
 import { launchExtensionContext } from './fixtures/launch-extension';
 import { WorkbenchPage } from './pages/workbench-page';
@@ -112,7 +114,16 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
 function spawnDaemon(): void {
   daemon = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', dataDir, '--bind-address', '127.0.0.1', '--bind-port', String(DAEMON_PORT)],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      dataDir,
+      '--bind-address',
+      '127.0.0.1',
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(DAEMON_PORT),
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   for (const stream of [daemon.stdout, daemon.stderr]) {
@@ -366,6 +377,9 @@ test('the extension joins and the MQTT entities replicate down', async () => {
       message: 'mqttRequests slot missing from replication',
     })
     .toBe(true);
+
+  // The daemon's workspace arrived on this device: it runs no script hook here until it is trusted.
+  await trustWorkspacesJoined(popup, [workspaceId]);
 });
 
 test('the workbench opens on the joined workspace', async () => {
@@ -485,9 +499,22 @@ test('D3 — opt-in ON: the session runs over the delegated socket, scripted in 
   await expect(tag).toContainText(`Sent from ${expectedLabel}`);
 });
 
-// ── D4: a workflow's session through the place ──────────────────────
+// ── D4: a workflow's run through the place ──────────────────────────
 
-test('D4 — a workflow run in the page opens its listen through the server: the answer to this run’s reboot is the match', async () => {
+/** The server's own name as it stamps what it sends — unconfigured here, so the machine's, as D3 reads it. */
+const SENT_FROM = `Sent from ${os.hostname().replace(/\.local$/, '')}`;
+
+/** The "Sent from" tag on a step's Last run card, the step opened by its node on the graph and its panel to that tab. */
+async function lastRunTagOf(stepId: string) {
+  await page.getByTestId('wf-graph-fit').filter({ visible: true }).first().click();
+  await page.getByTestId(`wf-graph-node-${stepId}`).filter({ visible: true }).first().click();
+  const tab = page.getByTestId('wf-step-tab-last-run').filter({ visible: true }).first();
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  return page.getByTestId('wf-step-last-run').filter({ visible: true }).getByTestId('oh-response-executed-on');
+}
+
+test('D4 — a workflow run in the page opens its connections through the server: the answer to this run’s reboot is the match', async () => {
   test.setTimeout(20_000);
   await workbench.showWorkflowsView();
   await page.locator('[data-item-id="workflow-e2emqwf1"]').click();
@@ -504,8 +531,129 @@ test('D4 — a workflow run in the page opens its listen through the server: the
   await expect(row('reboot')).toContainText('202');
   await expect(row('status')).toContainText('Matched after');
 
+  // Each step the server answered says so on its Last run: the listen it opened, the call it sent.
+  await expect(await lastRunTagOf('probe')).toHaveText(SENT_FROM);
+  await expect(await lastRunTagOf('reboot')).toHaveText(SENT_FROM);
+  // A Wait reads the listen's session and sends nothing of its own: its card, open to its message, says no host.
+  const waitTag = await lastRunTagOf('status');
+  await expect(page.getByTestId('wf-run-message').filter({ visible: true }).first()).toBeVisible();
+  await expect(waitTag).toHaveCount(0);
+
   // Back on the request: the next leg reads its chip.
   await workbench.showRequestsView();
+  await openMqttRequest('e2emqtt1');
+});
+
+// ── D4b: the place button on a workflow ─────────────────────────────
+
+/** This device's picks, as kept under the workspace: a uid → a place. */
+function keptPlaces(): Promise<unknown> {
+  return page.evaluate(
+    async (key) => (await chrome.storage.local.get(key))[key],
+    `oh.ws.${workspaceId}.executionPlaces`,
+  );
+}
+
+function placePicker() {
+  return page.getByTestId('execution-place-popover').filter({ visible: true });
+}
+
+/**
+ * Pick the server in the open picker. A pick is kept after a read of the
+ * device's slot, so the option turns a moment after the press.
+ */
+async function pickServer(): Promise<void> {
+  const option = placePicker().locator('[data-testid="execution-place-option"][data-role="workspace-server"]');
+  await option.click();
+  await expect(option).toBeChecked();
+}
+
+test('D4b — a workflow’s place button: a pick is kept on this device at once, Save as it was, and the next run passes', async () => {
+  test.setTimeout(30_000);
+  await workbench.showWorkflowsView();
+  await page.locator('[data-item-id="workflow-e2emqwf2"]').click();
+  const view = page.getByTestId('wf-view').filter({ visible: true }).first();
+  await view.waitFor({ state: 'visible' });
+
+  // Nothing picked: a workflow of calls runs in the browser, the server beside it.
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await placeChip().click();
+  await expect(placePicker()).toContainText('Run workflow on');
+  await pickServer();
+
+  await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
+  await expect(placePicker()).toContainText('Each step is filled in here first');
+  await expect(placePicker().getByTestId('execution-place-reset')).toBeVisible();
+  await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server' });
+  await placeChip().click();
+  await expect(placePicker()).toHaveCount(0);
+  // The pick is the device's, no edit of the workflow: Save has nothing to write.
+  await expect(
+    page
+      .locator('button')
+      .filter({ hasText: /^Saved$/ })
+      .filter({ visible: true })
+      .first(),
+  ).toBeDisabled();
+
+  await page.getByTestId('wf-run').filter({ visible: true }).first().click();
+  await expect(view).toHaveAttribute('data-run-verdict', 'passed', { timeout: 10_000 });
+  await expect(page.getByTestId('wf-run-row-reboot').filter({ visible: true }).first()).toContainText('202');
+  await expect(await lastRunTagOf('reboot')).toHaveText(SENT_FROM);
+
+  // Back on the request: the next leg reads its chip.
+  await workbench.showRequestsView();
+  await openMqttRequest('e2emqtt1');
+});
+
+// ── D4c: the place button on a request ──────────────────────────────
+
+/** A saved request's pill in the editor's tab bar. */
+function requestTab(uid: string) {
+  return page.locator(`.rules-tab[data-tab-id="request-${uid}"]`);
+}
+
+test('D4c — a request’s place button: a pick is kept on this device at once, Save never lights, and the pick outlives its tab closed unsaved', async () => {
+  test.setTimeout(30_000);
+  const saved = () =>
+    page
+      .locator('button')
+      .filter({ hasText: /^Saved$/ })
+      .filter({ visible: true })
+      .first();
+  await workbench.openRequest('e2emqreb');
+
+  // Nothing picked: an HTTP send runs in the browser, the server beside it.
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await expect(saved()).toBeDisabled();
+  await placeChip().click();
+  await pickServer();
+
+  await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
+  await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server', e2emqreb: 'workspace-server' });
+  await placeChip().click();
+  await expect(placePicker()).toHaveCount(0);
+  // The pick is the device's, no edit of the request: Save has nothing to write, the tab wears no unsaved dot.
+  await expect(saved()).toBeDisabled();
+  await expect(requestTab('e2emqreb').locator('.rules-tab-unsaved')).toHaveCount(0);
+
+  // The tab closed with nothing saved, then opened again: the pick is there.
+  await requestTab('e2emqreb').hover();
+  await requestTab('e2emqreb').locator('.rules-tab-close').click();
+  await expect(requestTab('e2emqreb')).toHaveCount(0);
+  await workbench.openRequest('e2emqreb');
+  await expect(placeChip()).toHaveAttribute('aria-label', `Runs remotely: on ${BACKEND_LABEL}`);
+  await expect(saved()).toBeDisabled();
+
+  // The Settings tab's Runs on row is the same pick's second door: it reads it, and its reset clears it at once.
+  await workbench.openEditorTab(/^Settings/);
+  await expect(page.getByTestId('oh-execution-place-select').filter({ visible: true }).first()).toContainText('Server');
+  await page.getByRole('button', { name: 'Reset Runs on to default' }).filter({ visible: true }).click();
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await expect.poll(keptPlaces).toEqual({ e2emqwf2: 'workspace-server' });
+  await expect(saved()).toBeDisabled();
+
+  // Back on the MQTT request: the next leg reads its chip.
   await openMqttRequest('e2emqtt1');
 });
 
@@ -527,4 +675,27 @@ test('D5 — daemon gone: the chip falls back to the companion state and Connect
   await expect(hint.getByTestId('execution-place-hint-choose')).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(hint).toHaveCount(0);
+});
+
+// ── D6: a workflow whose picked place is gone ───────────────────────
+
+test('D6 — daemon gone: a workflow set to the server holds Run off under the hint, never sent from here; Reset is kept at once', async () => {
+  test.setTimeout(40_000);
+  await workbench.showWorkflowsView();
+  await page.locator('[data-item-id="workflow-e2emqwf2"]').click();
+  const run = page.getByTestId('wf-run').filter({ visible: true }).first();
+
+  await expect.poll(async () => placeChip().getAttribute('data-state'), { timeout: 20_000 }).toBe('unsupported');
+  await expect(run).toBeDisabled();
+  await page.mouse.move(0, 0);
+  await run.hover();
+  const hint = page.getByTestId('execution-place-hint').filter({ visible: true });
+  await expect(hint).toContainText('This workflow is set to run on the server.');
+
+  await hint.getByTestId('execution-place-hint-choose').click();
+  await placePicker().getByTestId('execution-place-reset').click();
+
+  await expect(placeChip()).toHaveAttribute('aria-label', 'Runs locally: in this browser extension');
+  await expect(run).toBeEnabled();
+  await expect.poll(keptPlaces).toEqual({});
 });

@@ -172,8 +172,8 @@
   }
 }
 
-/* Scope bar: the origin select takes the full row; the prose note is
- * the first casualty. */
+/* Scope bar: a select takes the full row; the prose note is the first
+ * casualty. */
 @container dt-pane (max-width: 460px) {
   .dt-storage-scope-bar {
     flex-wrap: wrap;
@@ -186,6 +186,14 @@
   }
 
   .dt-storage-scope-note {
+    display: none;
+  }
+}
+
+/* Usage, several stores: the share bar gives way first — a row's origin
+ * and its mark are what say which store it is. */
+@container dt-pane (max-width: 600px) {
+  .dt-storage-quota-store-row .dt-storage-quota-row-bar {
     display: none;
   }
 }

@@ -128,6 +128,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': 'Пакет не найден',
   'workbench.editors.scriptEditor.openPackageLibrary': 'Открыть библиотеку пакетов →',
   'workbench.editors.scriptEditor.saveToPackage': 'Сохранить в библиотеку пакетов',
+  'workbench.editors.scriptEditor.noIntl': 'Здесь у скрипта нет Intl.',
   'workbench.editors.scriptEditor.newPackage': 'Новый пакет',
   'workbench.editors.scriptEditor.newPackageName': 'Имя нового пакета',
   'workbench.editors.scriptEditor.back': 'Назад',

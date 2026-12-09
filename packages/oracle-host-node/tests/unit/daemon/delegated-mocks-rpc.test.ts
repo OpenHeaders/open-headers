@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
   hasCapability: vi.fn((snapshot: { userId: string }, _capability: string, _ctx?: unknown) =>
     h.denied.has(snapshot.userId) ? { allow: false, reason: 'no-workspace-role-assignment' } : { allow: true },
   ),
+  hasAct: vi.fn((snapshot: { userId: string }, _act: string, _ctx?: unknown) =>
+    h.denied.has(snapshot.userId) ? { allow: false, reason: 'no-workspace-role-assignment' } : { allow: true },
+  ),
   audits: [] as Record<string, unknown>[],
 }));
 
@@ -24,6 +27,7 @@ vi.mock('@openheaders/core/identity', () => ({
   resolveDaemonPeerIdentitySnapshot: (userId: string) => h.resolveSnapshot(userId),
   hasCapability: (snapshot: { userId: string }, capability: string, ctx?: unknown) =>
     h.hasCapability(snapshot, capability, ctx),
+  hasAct: (snapshot: { userId: string }, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
   },
@@ -178,22 +182,43 @@ describe('createDelegatedMocksRpc — the gate', () => {
   it.each(WRITES)('%s is gated on workspace.write as the peer, audited', async (type, message) => {
     await call(type, message);
     expect(h.resolveSnapshot).toHaveBeenCalledWith('user-1');
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'mock:run', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: WORKSPACE, decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'mock:run',
+        workspaceId: WORKSPACE,
+        decision: { allow: true },
+      },
     ]);
   });
 
   it.each(READS)('%s is gated on workspace.read as the peer, audited', async (type, message) => {
     await call(type, message);
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'workspace:read', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.read', workspaceId: WORKSPACE, decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.read',
+        act: 'workspace:read',
+        workspaceId: WORKSPACE,
+        decision: { allow: true },
+      },
     ]);
   });
 
   it('a call opened raw needs the tier that may start the mock', async () => {
     await call(DELEGATE_MOCK_CALL_DETAIL_CHANNEL, { ...target, seq: 1, view: 'raw' });
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-1' }, 'mock:calls', { workspaceId: WORKSPACE });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: WORKSPACE, decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'mock:calls',
+        workspaceId: WORKSPACE,
+        decision: { allow: true },
+      },
     ]);
   });
 
@@ -414,7 +439,7 @@ describe('createMockPeerTeller', () => {
       frame: { type: DELEGATED_MOCK_CALLS_CHANGED_FRAME, payload: TICK },
       to: ['peer-user-1'],
     });
-    expect(h.hasCapability).toHaveBeenCalledWith({ userId: 'user-2' }, 'workspace.read', { workspaceId: WORKSPACE });
+    expect(h.hasAct).toHaveBeenCalledWith({ userId: 'user-2' }, 'workspace:read', { workspaceId: WORKSPACE });
   });
 
   it('tells nothing while no server is bound', async () => {

@@ -1,0 +1,99 @@
+/* The row of a part an Add has just written: one pulse of the accent, so
+ * the eye finds the new row where the page brought it into view. */
+.oh-spec-visual-fresh {
+  animation: oh-spec-visual-fresh 1400ms ease-out 1;
+}
+
+@keyframes oh-spec-visual-fresh {
+  from { box-shadow: inset 0 0 0 999px var(--ant-color-primary-bg-hover, rgba(22, 119, 255, 0.2)); }
+  to { box-shadow: inset 0 0 0 999px transparent; }
+}
+
+/* A plain value of an open row: the card's text, and under the pointer
+ * or the keyboard the box of the field a press makes it. The box takes
+ * no room of its own, so the line reads as it does where no value is
+ * pressed. */
+.oh-spec-visual-value {
+  margin: -1px -4px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.oh-spec-visual-value:hover,
+.oh-spec-visual-value:focus-visible {
+  border-color: var(--ant-color-border);
+  background: var(--ant-color-bg-container);
+  outline: none;
+}
+
+.oh-spec-visual-value:focus-visible {
+  border-color: var(--ant-color-primary);
+}
+
+/* The press beside the name of a part a value names: it opens the list
+ * of the parts the value can name. The name is a link of its own. */
+.oh-spec-visual-names {
+  margin: -1px 0 -1px 3px;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
+/* The press after the members of a list: it makes a field a new member
+ * is typed in. */
+.oh-spec-visual-add {
+  margin: -1px 0;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
+/* The press beside a description: it makes the description a field. The
+ * description holds links of its own, so it is no press itself. */
+.oh-spec-visual-edit {
+  flex: none;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
+/* What an open row does with its part, at the end of its line: the
+ * colour of the line's quiet words, a link's under the pointer, and for
+ * a part taken away the colour of that. */
+.oh-spec-visual-tool {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+}
+
+.oh-spec-visual-tool:hover {
+  color: var(--ant-color-link);
+}
+
+.oh-spec-visual-tool-danger:hover {
+  color: var(--ant-color-error);
+}
+
+.oh-spec-visual-tool:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oh-spec-visual-fresh {
+    animation: none;
+  }
+}

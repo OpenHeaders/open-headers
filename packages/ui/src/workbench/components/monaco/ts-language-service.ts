@@ -15,19 +15,23 @@
 
 import type { ScriptKind } from '@openheaders/core/scripts';
 import {
+  getJavaScriptWorker,
   javascriptDefaults,
   ScriptTarget,
   typescriptDefaults,
 } from 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
 import { OH_AMBIENT_DTS, ohAmbientDts } from '../script-editor/oh-types';
-import { SANDBOX_GLOBALS_DTS } from '../script-editor/sandbox-globals';
 import { installScriptAmbientApplier } from './script-ambient';
+import { installScriptDeclarationAsker } from './script-declarations';
+import { installScriptGlobalsWriter } from './script-globals';
 
 // `allowNonTsExtensions: true` + `allowJs: true` let inmemory JS models
 // participate in the TS program alongside the ambient lib. The lib is
 // the ECMAScript builtins alone — a script's host globals are declared
-// by `sandbox-globals.ts` (the runtimes' shared surface), never the
-// browser lib, whose `window` members no runtime of ours offers.
+// by `sandbox-globals.ts` (the runtimes' shared surface, or the engine
+// room's where this host's scripts run in it: `./script-globals`),
+// never the browser lib, whose `window` members no runtime of ours
+// offers.
 const JS_COMPILER_OPTIONS = {
   target: ScriptTarget.ESNext,
   allowNonTsExtensions: true,
@@ -66,8 +70,13 @@ export function configureTsLanguageService(): void {
   // JS / TS model.
   javascriptDefaults.addExtraLib(OH_AMBIENT_DTS, 'file:///oh.d.ts');
   typescriptDefaults.addExtraLib(OH_AMBIENT_DTS, 'file:///oh.d.ts');
-  javascriptDefaults.addExtraLib(SANDBOX_GLOBALS_DTS, 'file:///oh-globals.d.ts');
-  typescriptDefaults.addExtraLib(SANDBOX_GLOBALS_DTS, 'file:///oh-globals.d.ts');
+  // A script's globals: the shared surface now, and the engine room's
+  // written over it at the first editor's mount on a host that declares
+  // its scripts run there. The same lib path, replaced in place.
+  installScriptGlobalsWriter((dts) => {
+    javascriptDefaults.addExtraLib(dts, 'file:///oh-globals.d.ts');
+    typescriptDefaults.addExtraLib(dts, 'file:///oh-globals.d.ts');
+  });
   // The Scripts tab swaps the declaration for the slot kind under edit
   // — the HTTP pair's surface, or a session hook's own (`oh.connect`,
   // `oh.message`, `oh.close`). Re-adding under the SAME lib path
@@ -77,6 +86,23 @@ export function configureTsLanguageService(): void {
     const dts = ohAmbientDts(kind);
     javascriptDefaults.addExtraLib(dts, 'file:///oh.d.ts');
     typescriptDefaults.addExtraLib(dts, 'file:///oh.d.ts');
+  });
+  // A script editor's own checks ask where a name of a buffer is
+  // declared: the language worker's definitions, each by its file and
+  // its kind.
+  installScriptDeclarationAsker(async (resource, offset) => {
+    const worker = await (await getJavaScriptWorker())(resource);
+    const declared: readonly unknown[] = (await worker.getDefinitionAtPosition(resource.toString(), offset)) ?? [];
+    return declared.flatMap((definition) =>
+      typeof definition === 'object' &&
+      definition !== null &&
+      'fileName' in definition &&
+      typeof definition.fileName === 'string' &&
+      'kind' in definition &&
+      typeof definition.kind === 'string'
+        ? [{ file: definition.fileName, kind: definition.kind }]
+        : [],
+    );
   });
 }
 

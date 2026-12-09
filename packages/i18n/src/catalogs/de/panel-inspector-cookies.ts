@@ -215,6 +215,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Speichere oder verwirf deine Änderungen zuerst — das Dokument öffnet sich aus dem Cookie-Glas des Browsers',
   'panel.inspector.cookies.edit.openTitle': 'Dieses Cookie als Dokument-Tab öffnen',
+  'panel.inspector.cookies.edit.discard': 'Verwerfen',
   'panel.inspector.cookies.edit.save': 'Speichern',
   'panel.inspector.cookies.edit.unresolved': 'Löst sich nicht auf — lege die Variable an oder korrigiere die Referenz.',
   'panel.inspector.cookies.edit.writes': 'Schreibt: {value}',
@@ -223,12 +224,13 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.field.hostOnly': 'Host-only',
   'panel.inspector.cookies.edit.namePlaceholder': 'Cookie-Name',
   'panel.inspector.cookies.edit.valuePlaceholder': 'Wert oder {{variable}}',
-  'panel.inspector.cookies.edit.paste.placeholder': 'Cookie-Header einfügen',
+  'panel.inspector.cookies.edit.paste.placeholder': 'Cookie-Header oder Code einfügen',
   'panel.inspector.cookies.edit.paste.hint': 'Optional — füllt die Felder darunter aus',
   'panel.inspector.cookies.edit.paste.filledMark': 'Aus dem Eingefügten ausgefüllt',
-  'panel.inspector.cookies.edit.paste.filledSetCookie': 'Aus einem Set-Cookie-Header ausgefüllt',
+  'panel.inspector.cookies.edit.paste.filledWhole': 'Ganzes Cookie ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name und Value ausgefüllt',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoriert: {list}',
+  'panel.inspector.cookies.edit.paste.unread': 'nicht gelesen: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'bereits abgelaufen',
   'panel.inspector.cookies.edit.paste.undo': 'Rückgängig',
   'panel.inspector.cookies.edit.paste.undoAll': 'Alles rückgängig',
@@ -283,12 +285,17 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.fieldInfo.flagKicker': 'Cookie-Flag',
   'panel.inspector.cookies.fieldInfo.paste.title': 'Cookie einfügen',
   'panel.inspector.cookies.fieldInfo.paste.summary':
-    'Einen kopierten Header einfügen, und das Formular füllt sich selbst aus. Bis zum Speichern erreicht nichts den Browser.',
+    'Einen kopierten Header oder Konsolencode einfügen, und das Formular füllt sich selbst aus. Bis zum Speichern erreicht nichts den Browser.',
   'panel.inspector.cookies.fieldInfo.paste.heading': 'Was sich einfügen lässt',
   'panel.inspector.cookies.fieldInfo.paste.setCookie': 'Ein Cookie mit seinen Attributen — füllt jedes Feld aus.',
   'panel.inspector.cookies.fieldInfo.paste.cookie':
     'Mehrere Namen und Werte — werden zu einer Checkliste, die zusammen gespeichert wird.',
   'panel.inspector.cookies.fieldInfo.paste.pair': 'Ein Name und ein Wert — füllt nur Name und Value aus.',
+  'panel.inspector.cookies.fieldInfo.paste.code': 'Konsolencode oder dessen Ausgabe — wird gelesen, nie ausgeführt.',
+  'panel.inspector.cookies.fieldInfo.paste.request':
+    'Eine kopierte Anfrage — ihre Cookies werden gelesen, nichts wird gesendet.',
+  'panel.inspector.cookies.fieldInfo.paste.file':
+    'Eine Cookie-Liste, ein HAR oder eine cookies.txt — jedes enthaltene Cookie.',
   'panel.inspector.cookies.fieldInfo.templateNote':
     'Akzeptiert {{variable}}-Referenzen, einmal beim Speichern aufgelöst — das Glas speichert den aufgelösten Text.',
   'panel.inspector.cookies.fieldInfo.name.summary':
@@ -429,8 +436,10 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.columnInfo.sec.colorHeading': 'Farbe',
   'panel.inspector.cookies.columnInfo.sec.green': 'grün',
   'panel.inspector.cookies.columnInfo.sec.greenDesc': 'Ein / strikt — abgeriegelt.',
+  'panel.inspector.cookies.columnInfo.sec.plain': 'neutral',
+  'panel.inspector.cookies.columnInfo.sec.plainDesc': 'Lax — bei websiteübergreifenden Top-Level-GETs gesendet.',
   'panel.inspector.cookies.columnInfo.sec.yellow': 'gelb',
-  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'Lax — bei websiteübergreifenden Top-Level-GETs gesendet.',
+  'panel.inspector.cookies.columnInfo.sec.yellowDesc': 'None — bei jeder websiteübergreifenden Anfrage gesendet.',
   'panel.inspector.cookies.columnInfo.sec.red': 'rot',
   'panel.inspector.cookies.columnInfo.sec.redDesc':
     'Fehlt, wo es verlangt wird (SameSite=None ohne Secure, __Host- ohne Secure, …) — der Browser wird es ' +

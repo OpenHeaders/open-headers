@@ -84,8 +84,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': 'Mediu · {name}',
   'shared.templateInput.scope.collectionNamed': 'Colecție · {name}',
   'shared.templateInput.scope.workspace': 'Spațiu de lucru',
-  'shared.templateInput.scope.live': 'Live',
-  'shared.templateInput.scope.liveOverride': 'Live · suprascriere',
   'shared.templateInput.scope.stepNamed': 'Pas · {capture}',
   'shared.templateInput.scope.fileNamed': 'Fișier · {name}',
   'shared.templateInput.scope.dynamic': 'Dinamică',
@@ -106,9 +104,24 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': 'Se rezolvă doar cât timp rulează un lanț de flux de lucru Live.',
   'shared.templateInput.unresolved.envNotSet': 'Nu este setată în mediul „{name}”.',
   'shared.templateInput.unresolved.noActiveEnv': 'Niciun mediu activ nu este selectat.',
-  'shared.templateInput.unresolved.live':
-    'Nu există nicio variabilă Live cu acest nume (sau nu are încă o valoare în cache).',
   'shared.templateInput.unresolved.notDefined': 'Nu este definită în nicio sferă.',
+  'shared.templateInput.live.filledBy': 'Completată de:',
+  'shared.templateInput.live.step': 'pasul {id}',
+  'shared.templateInput.live.noVariable': 'Niciun flux de lucru nu o completează încă.',
+  'shared.templateInput.live.notRun': 'Nu a rulat încă.',
+  'shared.templateInput.live.notRunInEnvironment': 'Nu a rulat încă în {name}.',
+  'shared.templateInput.live.notRunNoEnvironment': 'Nu a rulat încă fără un mediu.',
+  'shared.templateInput.live.running': 'Rulează acum.',
+  'shared.templateInput.live.failed': 'Ultima rulare a eșuat.',
+  'shared.templateInput.live.noValue': 'Ultima rulare nu a găsit nicio valoare pentru această captură.',
+  'shared.templateInput.live.variableOff': 'Variabila este oprită.',
+  'shared.templateInput.live.workflowOff': 'Fluxul de lucru este oprit.',
+  'shared.templateInput.live.workflowUnfinished': 'Fluxul de lucru nu poate rula încă.',
+  'shared.templateInput.live.workflowMissing': 'Fluxul de lucru care o completa nu mai există.',
+  'shared.templateInput.live.overridden': 'Suprascrisă manual. Valoarea fluxului de lucru nu este folosită.',
+  'shared.templateInput.live.override': 'Suprascriere…',
+  'shared.templateInput.live.clearOverride': 'Eliminare suprascriere',
+  'shared.templateInput.live.runAgain': 'Rulare din nou',
   'shared.templateInput.call.filledByCall': 'Se completează la fiecare apel la care răspunde mockul.',
   'shared.templateInput.call.noMember': 'Nu numește nicio valoare a apelului, așa că rămâne cum este scrisă.',
 
@@ -425,6 +438,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Intrare într-o cameră',
   'shared.sampleCollection.noteTopics.name': 'Evenimente pentru notițe, pe subiecte',
   'shared.sampleCollection.noteUpdated.name': 'O notiță este modificată',
+  'shared.sampleCollection.folder.workflow': 'Note într-un flux de lucru',
+  'shared.sampleCollection.createNoteStep.name': 'Creare notă de recitit',
+  'shared.sampleCollection.readCreatedNote.name': 'Citire notă creată',
+  'shared.sampleCollection.inWorkflow.description':
+    'Citește ce au capturat pașii dinaintea sa, deci se trimite ca pas al unui flux de lucru, nu singură.',
+  'shared.sampleCollection.example.name': 'Creați o notă, apoi recitiți-o',
   'shared.sampleCollection.workflow.name': 'Ține tokenul la zi',
   'shared.sampleCollection.add': 'Adăugați colecția exemplu',
   'shared.sampleCollection.menu': 'Colecție exemplu',
@@ -461,19 +480,22 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Documentație',
-  'shared.docs.contents': 'Cuprins',
-  'shared.docs.ariaOpenToc': 'Deschidere cuprins',
-  'shared.docs.ariaCloseToc': 'Închidere cuprins',
-  'shared.docs.filterPlaceholder': 'Filtrare secțiuni',
-  'shared.docs.noMatches': 'Nicio potrivire',
-  'shared.docs.hint.navigate': 'navigare',
-  'shared.docs.hint.open': 'deschidere',
-  'shared.docs.hint.back': 'înapoi',
-  'shared.docs.hint.contents': 'cuprins',
+  'shared.docs.back': 'Înapoi',
+  'shared.docs.searchPlaceholder': 'Căutare în documentație',
+  'shared.docs.noAnswers': 'Nimic nu corespunde cu „{term}”.',
+  'shared.docs.insideAPage': 'În interiorul unei pagini',
+  'shared.docs.partIn': 'în {page}',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} pagină',
+      few: '{count} pagini',
+      other: '{count} de pagini',
+    }),
+  'shared.docs.newArea': 'nou',
   'shared.docs.previous': 'Anterior',
   'shared.docs.next': 'Următor',
-  'shared.docs.previousTooltip': 'Anterior: {title}',
-  'shared.docs.nextTooltip': 'Următor: {title}',
+  'shared.docs.previousPage': 'Anterior: {title}',
+  'shared.docs.nextPage': 'Următor: {title}',
 
   // ── Docs section primitives (shared: workbench + devtools panel).
   //    Callout kind labels, the Example block's structural labels, the
@@ -599,6 +621,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Neinstalată',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Se conectează…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Neconectată',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Actualizați pentru a rula mockuri',
   'shared.executionPlace.roster.reason.noServer': 'Disponibil într-un spațiu de lucru pe server',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Neconectat',
   'shared.executionPlace.roster.reason.notForwarded': 'Indisponibil încă aici',
@@ -620,6 +643,40 @@ export const sharedComponents = {
     'Rularea cererilor pe un server este dezactivată în Setările acestui dispozitiv.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'Locul de rulare setat pentru această solicitare este {place}, indisponibil de aici deocamdată.',
+  'shared.executionPlace.mock.picker.title': 'Rulează mockul pe',
+  'shared.executionPlace.mock.tip.needsPlace': 'Nu poate rula aici: necesită aplicația desktop',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Conectați aplicația desktop pentru a porni acest mock — editarea și salvarea funcționează aici.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Actualizați aplicația desktop pentru a porni acest mock — editarea și salvarea funcționează aici.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Rulează în aplicația desktop. Acest browser îi predă mockul și valorile pe care le numește, iar aplicația desktop de pe acest computer răspunde la apeluri.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock nu poate rula în browser',
+  'shared.executionPlace.mock.hint.cannotRunHere': 'Un mock nu poate rula în browser. Rulați-l în aplicația desktop.',
+  'shared.executionPlace.workflow.picker.title': 'Rulează fluxul de lucru pe',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Un pas al acestui flux de lucru nu poate rula în browser',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'Acest flux de lucru conține un pas care nu poate rula în browser. Rulați-l în aplicația desktop sau pe un server.',
+  'shared.executionPlace.workflow.hint.setTo': 'Acest flux de lucru este setat să ruleze pe {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Locul de rulare setat pentru acest flux de lucru este {place}, indisponibil de aici deocamdată.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Rulează în aplicația desktop. Acest browser completează mai întâi fiecare pas, apoi îl predă aplicației desktop de pe acest computer, care deschide conexiunea.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele, apoi trimis către {place}, care deschide conexiunea.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} valoare dintr-un manager de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+        few: 'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} valori din managerii de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+        other:
+          'Rulează pe {place}. Fiecare pas este completat mai întâi aici, inclusiv variabilele și secretele – printre ele {count} de valori din managerii de secrete –, apoi trimis către {place}, care deschide conexiunea.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Un pas Ascultare al acestui flux de lucru deschide un socket TCP brut (mqtt:// sau mqtts://), pe care browserul nu îl poate deschide. Conectați aplicația desktop sau un server pentru a-l rula.',
   'shared.desktopTeaser.cta': 'Descărcare aplicație desktop',
   'shared.desktopTeaser.openApp': 'Deschidere în aplicația desktop',
   'shared.desktopTeaser.launchApp': 'Deschidere aplicație desktop',

@@ -1,0 +1,390 @@
+/* ── The Docs window ───────────────────────────────────────
+ * Under the panel header: one row (Back, the search box), then home's
+ * cards, a list of pages or one page, and on a page a foot that names
+ * the pages before and after it.
+ */
+.oh-docs-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+
+/* The row: 36px with its border. */
+.oh-docs-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+/* Back keeps its square beside a box that takes the rest. */
+.oh-docs-bar .ant-btn {
+  flex: none;
+}
+.oh-docs-bar .oh-docs-search {
+  height: 24px;
+  font-size: 12px;
+}
+.oh-docs-bar .oh-docs-search .ant-input-prefix {
+  color: var(--ant-color-text-tertiary);
+  font-size: 11px;
+}
+
+/* What scrolls under the row — a list, or a page. */
+.oh-docs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  padding: 12px 16px;
+}
+.oh-docs-page {
+  padding-bottom: 28px;
+}
+
+/* Home: a card an area — its mark in a tile, its name over one line,
+ * and how many pages it holds. */
+.oh-docs-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oh-docs-area:hover {
+  background: var(--ant-color-fill-quaternary);
+}
+/* The area of the page read last. */
+.oh-docs-area--read {
+  border-color: var(--ant-color-primary);
+}
+/* The card under the keys. */
+.oh-docs-area--lit,
+.oh-docs-area--lit:hover {
+  background: var(--ant-color-primary-bg);
+}
+.oh-docs-area-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: 22px;
+}
+/* Dark theme: an area's mark is drawn as the toolbar draws it — the
+ * text's own grey, here on a neutral tile. The accent is left to what
+ * marks a state. A mark that is an image keeps its colours. */
+[data-theme='dark'] .oh-docs-area-mark {
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+}
+.oh-docs-area--lit .oh-docs-area-mark {
+  background: var(--ant-color-bg-container);
+}
+/* A mark that is an image — the app's logo — at the icons' size. */
+.oh-docs-logo-mark {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+.oh-docs-area-text {
+  flex: 1;
+  min-width: 0;
+}
+.oh-docs-area-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.oh-docs-area-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ant-color-text);
+}
+/* An area new to the window. */
+.oh-docs-area-new {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.oh-docs-area--lit .oh-docs-area-new {
+  background: var(--ant-color-bg-container);
+}
+.oh-docs-area-says {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ant-color-text-secondary);
+}
+.oh-docs-area-count {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* An area's own list: the area said over its pages. */
+.oh-docs-area-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.oh-docs-area-head-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--ant-color-primary);
+  font-size: 22px;
+}
+[data-theme='dark'] .oh-docs-area-head-mark {
+  color: var(--ant-color-text);
+}
+.oh-docs-area-head-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ant-color-text);
+}
+.oh-docs-area-head-says {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* A list: small labels, and rows — a page's icon in a tile, its title
+ * over one line of its summary. */
+.oh-docs-group {
+  padding: 9px 8px 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 1px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oh-docs-row:hover {
+  background: var(--ant-color-fill-quaternary);
+}
+.oh-docs-row-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text-secondary);
+  font-size: 14px;
+}
+.oh-docs-row-text {
+  flex: 1;
+  min-width: 0;
+}
+/* The page read last. */
+.oh-docs-row--read {
+  background: var(--ant-color-fill-tertiary);
+}
+.oh-docs-row--read .oh-docs-row-tile {
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+}
+/* The row under the keys. */
+.oh-docs-row--lit,
+.oh-docs-row--lit:hover {
+  background: var(--ant-color-primary-bg);
+}
+.oh-docs-row--lit .oh-docs-row-tile {
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-primary);
+}
+.oh-docs-row-title,
+.oh-docs-row-summary {
+  display: block;
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oh-docs-row-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+.oh-docs-row-in {
+  margin-left: 3px;
+  font-weight: 400;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-row-summary {
+  font-size: 11px;
+  color: var(--ant-color-text-secondary);
+}
+.oh-docs-mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--ant-color-warning-bg-hover);
+  color: inherit;
+}
+.oh-docs-none {
+  padding: 30px 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* A page: its area's mark, as over the area's own list, before what it
+ * is filed under — its area a shade stronger — and its own title. */
+.oh-docs-page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.oh-docs-page-head-text {
+  min-width: 0;
+}
+.oh-docs-kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-docs-kicker-area {
+  color: var(--ant-color-text-secondary);
+}
+.oh-docs-title {
+  margin: 1px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ant-color-text);
+}
+
+/* A card of a page, at the window's text size. */
+.oh-docs-card {
+  margin-bottom: 8px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  background: var(--ant-color-bg-container);
+}
+.oh-docs-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+.oh-docs-card-head .ant-tag {
+  flex: none;
+  margin-inline-end: 0;
+}
+.oh-docs-card-title {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+.oh-docs-card-body {
+  padding: 10px 12px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ant-color-text-secondary);
+}
+
+/* Names the app draws, each over what the app says of it. */
+.oh-docs-terms {
+  margin: 6px 0 0;
+}
+.oh-docs-terms dt {
+  margin-top: 6px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ant-color-text);
+}
+.oh-docs-terms dd {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* The foot of a page: Previous and Next, 36px with its border like the
+ * row above. */
+.oh-docs-pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+.oh-docs-pager-next {
+  margin-left: auto;
+}
+.oh-docs-pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The arrow key beside the word — the onboarding tour's small key
+ * (`.kbd-key`), carried here so it is drawn the same on every host. */
+.oh-docs-pager-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 3px;
+  background: var(--ant-color-bg-layout);
+  box-shadow: 0 1px 0 var(--ant-color-border);
+  color: var(--ant-color-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', monospace;
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1;
+}
+[data-theme='dark'] .oh-docs-pager-key {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
+}

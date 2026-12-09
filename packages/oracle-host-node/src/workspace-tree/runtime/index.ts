@@ -25,7 +25,7 @@ import { OH, type WorkspaceTreeBindingRecord } from '@openheaders/core/storage';
 import { logger } from '@openheaders/core/utils';
 import type { TreeIssue } from '@openheaders/core/workspace-tree';
 import { hostStorage } from '@openheaders/oracle/storage';
-import type { OracleSyncBroadcastEvent } from '@openheaders/oracle/sync';
+import { hasRecentlyApplied, type OracleSyncBroadcastEvent } from '@openheaders/oracle/sync';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -50,6 +50,7 @@ import { createLogHistories } from '../history';
 import type { SweepWorkspaceTreeResult } from '../sweep';
 import type { SwitchDirtyAction } from '../switch';
 import { createTurns } from '../turns';
+import { holdAdoptedWorkspace, holdCollectionsTreeMakes } from './arrival';
 import {
   runCreateBranch,
   runCreateTag,
@@ -61,6 +62,7 @@ import {
 } from './branches';
 import {
   applyCadenceTimers,
+  contributorOf,
   drainIntents,
   enqueueAutoCommit,
   resolveContributors,
@@ -314,7 +316,10 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         .then(() => keepTreeLock(binding, options.hostId));
     },
     buildSnapshot,
-    applyAll,
+    applyAll: async (binding, batches) => {
+      await holdCollectionsTreeMakes(options, binding.record, batches);
+      await applyAll(binding.service, batches);
+    },
     /** Patch one binding's persisted record (cadence, toggles, the §16 watermark) and keep the open binding in step. */
     updateBindingRecord: async (workspaceId, patch) => {
       const record = records.find((entry) => entry.workspaceId === workspaceId);
@@ -365,7 +370,12 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       .map((ws) => ws.id)
       .filter((id) => id !== workspaceId);
 
-  const bind = async (workspaceId: string, rootDir: string): Promise<BindWorkspaceTreeRpcResult> => {
+  /** Bind, the record saying how the folder came: bound to a workspace made here, or adopted. */
+  const bindAs = async (
+    workspaceId: string,
+    rootDir: string,
+    origin: Pick<WorkspaceTreeBindingRecord, 'adopted'>,
+  ): Promise<BindWorkspaceTreeRpcResult> => {
     if (records.some((record) => record.workspaceId === workspaceId)) {
       return { ok: false, reason: 'already-bound' };
     }
@@ -379,7 +389,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
     });
     if (!bound.ok) return bound;
 
-    const record: WorkspaceTreeBindingRecord = { workspaceId, rootDir };
+    const record: WorkspaceTreeBindingRecord = { workspaceId, rootDir, ...origin };
     records = [...records, record];
     await persistRecords();
     const binding = await openBinding(ctx, record);
@@ -435,17 +445,18 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       const binding = open.get(event.envelope.workspaceId);
       if (!binding) return;
       ctx.scheduleMaterialize(binding);
-      const { body, origin } = event.envelope;
+      const { body } = event.envelope;
       if (binding.intents.length < MAX_PENDING_INTENTS) {
         binding.intents.push({ kind: body.kind, entityType: body.type, entityId: body.id });
       }
-      // §23.6: the ingest-stamped credential userId — absent on
-      // locally-minted batches (the operator's own work needs no entry).
-      if (origin.userId !== undefined) binding.contributors.add(origin.userId);
+      // §23.6: the ingest-stamped credential userId of a write that
+      // arrived from another host (the operator's own work needs no entry).
+      const contributor = contributorOf(event, hasRecentlyApplied);
+      if (contributor !== undefined) binding.contributors.add(contributor);
       ctx.scheduleAutoCommit(binding);
     },
 
-    bind,
+    bind: (workspaceId: string, rootDir: string) => bindAs(workspaceId, rootDir, {}),
 
     async adopt(rootDir: string): Promise<AdoptWorkspaceTreeRpcResult> {
       const reserved = await reserveWorkspaceTreeForAdopt({
@@ -457,8 +468,11 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       const { identity } = reserved;
       // The manifest uid IS the workspace id (the clone join key, §4);
       // tenancy is the host's home Org (§5) — the store's own default.
+      // The workspace arrives whole, so it is held before it is minted
+      // (`arrival.ts`); a mark that cannot be kept mints nothing.
       let workspaceId: string;
       try {
+        await holdAdoptedWorkspace(options, identity.workspaceUid);
         const created = await createWorkspace({
           id: identity.workspaceUid,
           name: identity.name,
@@ -469,7 +483,7 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
         await unbindWorkspaceTree(rootDir, options.hostId);
         return { ok: false, reason: 'create-failed', detail: err instanceof Error ? err.message : String(err) };
       }
-      const bound = await bind(workspaceId, rootDir);
+      const bound = await bindAs(workspaceId, rootDir, { adopted: true });
       if (!bound.ok) {
         await deleteWorkspace(workspaceId);
         await unbindWorkspaceTree(rootDir, options.hostId);

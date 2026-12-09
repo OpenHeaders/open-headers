@@ -10,8 +10,10 @@
 import { useEffect, useReducer, useRef } from 'react';
 import {
   getJarCookiesForUrl,
-  getSiteJarCookiesForUrl,
+  hasSiteJarLookup,
   type JarCookie,
+  loadSiteJars,
+  peekSiteJarCookies,
   type SiteJarCookie,
   subscribeCookieJar,
 } from './cookie-jar-cache';
@@ -38,6 +40,7 @@ function jarCookiesEqual(a: readonly JarCookie[], b: readonly JarCookie[]): bool
       c.sameSite === o.sameSite &&
       c.session === o.session &&
       c.partitionKey === o.partitionKey &&
+      c.partitionCrossSite === o.partitionCrossSite &&
       c.storeId === o.storeId
     );
   });
@@ -70,22 +73,57 @@ function siteJarCookiesEqual(a: readonly SiteJarCookie[], b: readonly SiteJarCoo
 }
 
 /**
- * Site-scoped twin of {@link useCookieJarSticky} — the Storage tool
- * window's Cookies section reads the site-wide jar (with per-row
- * `sendable`) through the same hold-through-invalidation and stable-
- * identity discipline.
+ * The site jars of several URLs, read as one set — the Storage tool
+ * window's Cookies section lists every host the page reached. One entry
+ * per URL, in order; `null` until that URL's lookup has settled.
+ *
+ * The same hold-through-invalidation and stable-identity discipline as
+ * {@link useCookieJarSticky}, per URL and for the list as a whole: a
+ * re-read that returns structurally identical jars hands back the very
+ * same arrays, so a polled consumer neither re-renders nor re-derives.
+ * Lookups the cache does not hold (a first mount, a new host, a write's
+ * invalidation) are loaded together, so the consumer hears once.
  */
-export function useSiteCookieJarSticky(url: string): readonly SiteJarCookie[] | null {
+export function useSiteCookieJars(urls: readonly string[]): ReadonlyArray<readonly SiteJarCookie[] | null> {
   const [, force] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => subscribeCookieJar(force), [force]);
-  const live = getSiteJarCookiesForUrl(url);
-  const heldRef = useRef<{ url: string; cookies: readonly SiteJarCookie[] } | null>(null);
+  const urlsRef = useRef(urls);
+  urlsRef.current = urls;
+
+  useEffect(() => {
+    const loadMissing = (): void => {
+      void loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
+    };
+    loadMissing();
+    return subscribeCookieJar(() => {
+      loadMissing();
+      force();
+    });
+  }, []);
+  const urlsKey = urls.join('\n');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the URL set's identity is its joined text
+  useEffect(() => {
+    void loadSiteJars(urlsRef.current.filter((url) => !hasSiteJarLookup(url)));
+  }, [urlsKey]);
+
+  const heldRef = useRef(new Map<string, { live: readonly SiteJarCookie[]; kept: readonly SiteJarCookie[] }>());
+  const listRef = useRef<ReadonlyArray<readonly SiteJarCookie[] | null>>([]);
   const held = heldRef.current;
-  if (live !== null) {
-    if (!(held && held.url === url && siteJarCookiesEqual(held.cookies, live))) {
-      heldRef.current = { url, cookies: live };
+  const next = urls.map((url) => {
+    const live = peekSiteJarCookies(url);
+    const prev = held.get(url);
+    if (live === null) return prev?.kept ?? null;
+    if (prev !== undefined && (prev.live === live || siteJarCookiesEqual(prev.kept, live))) {
+      prev.live = live;
+      return prev.kept;
     }
-    return heldRef.current?.cookies ?? live;
+    held.set(url, { live, kept: live });
+    return live;
+  });
+  if (held.size > urls.length) {
+    for (const url of [...held.keys()]) if (!urls.includes(url)) held.delete(url);
   }
-  return held && held.url === url ? held.cookies : null;
+  const last = listRef.current;
+  if (last.length === next.length && next.every((jar, i) => jar === last[i])) return last;
+  listRef.current = next;
+  return next;
 }

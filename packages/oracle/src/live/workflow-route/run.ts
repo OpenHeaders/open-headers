@@ -28,12 +28,19 @@
  * transport (the workflow runs plan, The model); what the host cannot
  * run is refused before the first step (`../run-check`).
  *
+ * A run has one place: asked of the host once, after that check, and
+ * kept to the run's end — or handed in by a caller that asked already, a
+ * schedule's fire. A place on another backend hands every step that
+ * backend's transports; a place that is not ready refuses the run by its
+ * sentence, and nothing is sent from here instead.
+ *
  * Atomic refresh discipline: either every step succeeds and ALL captures
  * commit as one write, or some step fails and the prior cache row is
  * preserved with the failure context stamped. `runChain` never returns a
  * partial capture set.
  */
 
+import { type WorkflowRunPlace, workflowRunPlaceFault } from '@openheaders/core/execution-place';
 import {
   type ChainRunFailure,
   type ChainRunOutcome,
@@ -41,6 +48,7 @@ import {
   classifyRefreshHealth,
   deriveExpiresAt,
   type RunChainArgs,
+  type RunExecutedOn,
   type RunRefusal,
   type RunTrigger,
   runChain,
@@ -83,15 +91,22 @@ export interface WorkflowRefreshArgs {
   trigger?: RunTrigger;
   /** The caller's own cancel — it aborts when an agent's caller goes away. Read by a registered run alone. */
   cancel?: AbortSignal;
+  /** The run's place where its caller already asked it — a schedule's fire asks before its gates. Absent, the route asks its host. */
+  place?: WorkflowRunPlace;
 }
 
+/** The host that answered a step in this host's place, by step id. */
+export type WorkflowStepAnswerers = Readonly<Record<string, RunExecutedOn>>;
+
+/** `stepExecutedOn` rides only a run another host answered a step of; on a failed run the failing step's is among them. */
 export type WorkflowRefreshResult =
-  | { ok: true; skippedStepIds: readonly string[] }
+  | { ok: true; skippedStepIds: readonly string[]; stepExecutedOn?: WorkflowStepAnswerers }
   | {
       ok: false;
       failedStepId: string;
       failedPhase: ChainRunFailure['failedPhase'] | typeof UNKNOWN_STEP_PHASE;
       message: string;
+      stepExecutedOn?: WorkflowStepAnswerers;
     };
 
 /** A run the person stopped: it neither passed nor failed, and wrote nothing. */
@@ -103,7 +118,7 @@ export interface WorkflowRefreshStopped {
 }
 
 /**
- * Run a workflow once over the host's transports and commit the outcome
+ * Run a workflow once over its place's transports and commit the outcome
  * to the live cache. Returns the outcome for the caller to log and re-arm
  * on; never throws for an ordinary refresh failure (the cache write
  * already records it). A thrown error here is an unexpected store or
@@ -154,7 +169,16 @@ export async function runRegisteredWorkflowRefresh(
   const runId = args.runId ?? generateUid();
   const stopping = new AbortController();
   const stop = (): void => stopping.abort();
-  const unregister = registerStoppableRun(runId, stop);
+  const unregister = registerStoppableRun(
+    {
+      runId,
+      workspaceId: args.workspaceId,
+      workflowUid: args.workflow.uid,
+      environmentId: args.environmentId,
+      trigger: args.trigger,
+    },
+    stop,
+  );
   if (cancel?.aborted === true) stop();
   cancel?.addEventListener('abort', stop, { once: true });
   try {
@@ -179,6 +203,15 @@ async function prepareRun(
     for (const event of runRefusalEvents(workflow, Date.now(), checked.refusals)) onEvent(event);
     return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, checked.refusals[0]) };
   }
+  const place = args.place ?? (await host.runPlaceFor?.(workspaceId, workflow));
+  const placeFault = place === undefined ? null : workflowRunPlaceFault(place);
+  if (placeFault !== null) {
+    // The place is the whole workflow's: its refusal is named on the first step.
+    const refusal: RunRefusal = { stepId: workflow.steps[0].id, reason: placeFault };
+    for (const event of runRefusalEvents(workflow, Date.now(), [refusal])) onEvent(event);
+    return { refused: await refuseRun(workspaceId, workflow, environmentId, bypass, refusal) };
+  }
+  const target = place?.target ?? undefined;
   // Host script capability, consulted per refresh: only steps with
   // `runScripts: true` reach the runner (the adapter gates per step),
   // and it runs under the strict chain contract — read-only `oh.*`
@@ -186,7 +219,7 @@ async function prepareRun(
   // without the capability (the headless daemon) resolves null and
   // opted-in steps run scriptless.
   const scripts = await resolveScriptRunner({ workspaceId, hostContext: 'chain' });
-  const transport = host.requestTransportFor(workspaceId);
+  const transport = host.requestTransportFor(workspaceId, target);
   const adapter = buildChainFetchAdapter({
     workspaceId,
     environmentId,
@@ -197,6 +230,8 @@ async function prepareRun(
     // 401 speaks).
     refreshOAuth: buildRefreshOAuthHook(workspaceId, transport),
   });
+  // One lease a run: every `listen` opens over it, and it says who answered.
+  const mqtt = host.mqttTransportFor(workspaceId, target);
   return {
     chain: {
       workflow: checked.workflow,
@@ -207,7 +242,8 @@ async function prepareRun(
       sessions: createMqttRunSessionHost({
         workspaceId,
         environmentId,
-        transport: host.mqttTransportFor(workspaceId),
+        transport: mqtt.transport,
+        executedOn: () => mqtt.executedOn(),
         findRequest: findMqttRequest,
         // A run's session rides the run's tier, never the editor's.
         resolveScriptHost: () => resolveSessionScriptHost({ workspaceId, hostContext: 'chain' }),
@@ -219,9 +255,11 @@ async function prepareRun(
 /** Write a run's outcome to the live cache, and answer it. */
 async function commitOutcome(args: WorkflowRefreshArgs, outcome: ChainRunOutcome): Promise<WorkflowRefreshResult> {
   const { workspaceId, workflow, environmentId, bypass = false } = args;
+  const answerers =
+    outcome.stepExecutedOn === undefined ? {} : { stepExecutedOn: Object.fromEntries(outcome.stepExecutedOn) };
   if (outcome.ok) {
     await commitSuccess(workspaceId, workflow, environmentId, outcome);
-    return { ok: true, skippedStepIds: outcome.skippedStepIds };
+    return { ok: true, skippedStepIds: outcome.skippedStepIds, ...answerers };
   }
   await commitFailure(workspaceId, workflow, environmentId, outcome, bypass);
   return {
@@ -229,6 +267,7 @@ async function commitOutcome(args: WorkflowRefreshArgs, outcome: ChainRunOutcome
     failedStepId: outcome.failedStepId,
     failedPhase: outcome.failedPhase,
     message: outcome.failedReason,
+    ...answerers,
   };
 }
 

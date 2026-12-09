@@ -1,12 +1,12 @@
 import { hasCapability } from '@openheaders/core/capabilities';
 import type { MessageKey } from '@openheaders/i18n';
-import { Card, theme } from 'antd';
+import { theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { SHORTCUTS, useChordLabel, useShortcutLabel } from '../../../hooks/useWorkspaceShortcuts';
 import { KeyboardRegionsDiagram, ResourceTypesAnatomyDiagram } from '../diagrams';
-import { DiagramFrame, DocParagraph, SurfaceContext } from '../shared';
+import { DiagramFrame, DocCard, DocParagraph, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 import { ResourceTypeTable } from './concepts';
 
 // ── Reference: Resource Types ────────────────────────────────────
@@ -76,7 +76,7 @@ export const KeyboardShortcutsSection: React.FC = () => {
         <KeyboardRegionsDiagram />
       </DiagramFrame>
       {debugAvailable && (
-        <Card size="small" style={{ marginBottom: 8 }} title={t('workbench.shortcuts.allSurfacesTitle')}>
+        <DocCard title={t('workbench.shortcuts.allSurfacesTitle')}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <ChordRow
               label={t('workbench.shortcuts.toggleDebugMode')}
@@ -84,13 +84,13 @@ export const KeyboardShortcutsSection: React.FC = () => {
               codeBg={token.colorFillQuaternary}
             />
           </div>
-        </Card>
+        </DocCard>
       )}
       {(['panels', 'tabs', 'navigation', 'actions'] as const).map((category) => {
         const items = SHORTCUTS.filter((s) => s.category === category);
         if (items.length === 0) return null;
         return (
-          <Card key={category} size="small" style={{ marginBottom: 8 }} title={t(CATEGORY_TITLE_KEYS[category])}>
+          <DocCard key={category} title={t(CATEGORY_TITLE_KEYS[category])}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {items.map((s) => (
                 <ShortcutRow key={s.id} id={s.id} label={t(s.labelKey)} codeBg={token.colorFillQuaternary} />
@@ -103,7 +103,7 @@ export const KeyboardShortcutsSection: React.FC = () => {
                 />
               )}
             </div>
-          </Card>
+          </DocCard>
         );
       })}
     </>

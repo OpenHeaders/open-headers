@@ -153,6 +153,7 @@ describe('availableToolWindows requiresWorkspace gating — the zero-workspace a
     'api-requests',
     'workflows',
     'variables',
+    'spec-preview',
     'var-scope',
     'workflow-status',
     'git',

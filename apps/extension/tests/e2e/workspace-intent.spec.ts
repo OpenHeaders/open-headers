@@ -18,7 +18,7 @@
  */
 
 import path from 'node:path';
-import { type BrowserContext, expect, type Page, test, type Worker } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test, type Worker } from '@playwright/test';
 import { launchExtensionContext } from './fixtures/launch-extension';
 
 const extensionPath = path.resolve(__dirname, '../../dist/chrome');
@@ -86,6 +86,181 @@ test.describe('Workspace Intent — cold start', () => {
     try {
       await expectDocsPanelVisible(page);
       await expectActiveSection(page, 'multi-tab');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('hash #/docs/url-regex opens Conditions at that part of the page', async () => {
+    const page = await openWorkspace('#/docs/url-regex');
+    try {
+      await expectDocsPanelVisible(page);
+      await expectActiveSection(page, 'conditions');
+      await expect(page.locator('.rules-right-panel--docs #url-regex')).toBeInViewport();
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+// ── The Docs window's home ──────────────────────────────────────────
+//
+// The workbench holds several areas, so its Docs window is home to a
+// card an area. A page opened by a hash has its area's list above it
+// and home above that: Back goes up, never to another page.
+
+test.describe('Docs — home by area', () => {
+  test('Back goes up from a page to its area’s list, then to a card an area; a card opens its own list, a card of one page the page', async () => {
+    const page = await openWorkspace('#/docs/conditions');
+    try {
+      await expectActiveSection(page, 'conditions');
+      const docs = page.locator('.rules-right-panel--docs');
+      const back = docs.getByRole('button', { name: 'Back' });
+      const cards = docs.locator('[data-docs-area]');
+      const rows = docs.locator('[data-docs-row]');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Browser Interceptor · Concepts');
+      // The page draws its area's mark before its head.
+      const pageMark = docs.locator('.oh-docs-page-head > .oh-docs-area-head-mark');
+      await expect(pageMark).toBeVisible();
+      await expect(docs.locator('.oh-docs-page-head')).toContainText('Conditions');
+
+      // Back goes up: the page's area's own list, the page read marked.
+      await back.click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('.oh-docs-row--read')).toHaveAttribute('data-docs-row', 'conditions');
+
+      // Home: the areas by the app's own names, every card whole in
+      // view, the area of the page read marked, and no page listed.
+      await back.click();
+      await expect(cards.locator('.oh-docs-area-name')).toHaveText([
+        'Open Headers',
+        'Browser Interceptor',
+        'API Requests',
+        'Workflows',
+        'Variables',
+        'The workbench',
+      ]);
+      for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(docs.locator('.oh-docs-area-new')).toHaveCount(0);
+      // Open Headers' mark is the app's own logo, and its file is found.
+      const logo = docs.locator('[data-docs-area="open-headers"] .oh-docs-area-mark > img.oh-docs-logo-mark');
+      await expect(logo).toBeVisible();
+      expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('[data-docs-area="http-rules"] .oh-docs-area-count')).toHaveText('14 pages ›');
+      await expect(rows).toHaveCount(0);
+      await expect(back).toHaveCount(0);
+
+      // A card opens its area's own list, the keys in the box; they
+      // start from the page read last.
+      await docs.locator('[data-docs-area="http-rules"]').click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(rows).toHaveCount(14);
+      await expect(docs.locator('.oh-docs-row--read .oh-docs-row-title')).toHaveText('Conditions');
+      await expect(docs.getByRole('textbox', { name: 'Search docs' })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(docs.locator('.oh-docs-row--lit .oh-docs-row-title')).toHaveText('Actions');
+      await page.keyboard.press('Enter');
+      await expectActiveSection(page, 'actions');
+
+      // → turns the page; Back goes up from the page shown to the list —
+      // not to the page read before — then to the cards.
+      await page.keyboard.press('ArrowRight');
+      await expectActiveSection(page, 'request-tracking');
+      await back.click();
+      await expect(docs.locator('.oh-docs-area-head-name')).toHaveText('Browser Interceptor');
+      await expect(docs.locator('.oh-docs-row--read')).toHaveAttribute('data-docs-row', 'request-tracking');
+      await back.click();
+      await expect(cards).toHaveCount(6);
+
+      // An area of one page: its card opens the page itself.
+      await expect(docs.locator('[data-docs-area="variables"] .oh-docs-area-count')).toHaveText('1 page ›');
+      await docs.locator('[data-docs-area="variables"]').click();
+      await expectActiveSection(page, 'variables');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Variables');
+      await back.click();
+      await expect(cards).toHaveCount(6);
+
+      // An area new to the window opens on its Overview: a card a part,
+      // and its link to the other new area lands on that area's own.
+      await expect(docs.locator('[data-docs-area="api-requests"] .oh-docs-area-count')).toHaveText('1 page ›');
+      await docs.locator('[data-docs-area="api-requests"]').click();
+      await expectActiveSection(page, 'api-requests-overview');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('API Requests');
+      await expect(docs.locator('.oh-docs-title')).toHaveText('Overview');
+      await expect(docs.locator('.oh-docs-card-title')).toHaveText([
+        'Requests in the sidebar',
+        'Request editor',
+        'What a request can do',
+      ]);
+      await docs.locator('[data-doc-link="workflows-overview"]').click();
+      await expectActiveSection(page, 'workflows-overview');
+      await expect(docs.locator('.oh-docs-kicker')).toHaveText('Workflows');
+      await expect(docs.locator('.oh-docs-card-title')).toHaveText(['Workflows in the sidebar', 'Steps', 'Runs']);
+      // Back goes up from the page shown — alone in its area, so home —
+      // and not to the page that linked to it.
+      await back.click();
+      await expect(cards).toHaveCount(6);
+      await expect(docs.locator('.oh-docs-area--read .oh-docs-area-name')).toHaveText('Workflows');
+      await expect(back).toHaveCount(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('an area’s mark is the text’s own grey in the dark theme and the accent in the light one — before a page, over a list, on a card', async () => {
+    const page = await openWorkspace('#/docs/conditions');
+    try {
+      await expectActiveSection(page, 'conditions');
+      const docs = page.locator('.rules-right-panel--docs');
+      const colour = (selector: string): Promise<string> =>
+        docs
+          .locator(selector)
+          .first()
+          .evaluate((el) => getComputedStyle(el).color);
+      const theme = async (scheme: 'dark' | 'light'): Promise<void> => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expect(page.locator('[data-theme]').first()).toHaveAttribute('data-theme', scheme);
+      };
+      const drawnAsText = async (mark: string, text: string): Promise<void> => {
+        await theme('dark');
+        expect(await colour(mark)).toBe(await colour(text));
+        await theme('light');
+        expect(await colour(mark)).not.toBe(await colour(text));
+      };
+      await drawnAsText('.oh-docs-page-head > .oh-docs-area-head-mark', '.oh-docs-title');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      await drawnAsText('.oh-docs-area-head > .oh-docs-area-head-mark', '.oh-docs-area-head-name');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      await drawnAsText(
+        '[data-docs-area="http-rules"] .oh-docs-area-mark',
+        '[data-docs-area="http-rules"] .oh-docs-area-name',
+      );
+      // The logo keeps its colours in both themes.
+      await theme('dark');
+      const logo = docs.locator('[data-docs-area="open-headers"] img.oh-docs-logo-mark');
+      expect(await logo.evaluate((img) => getComputedStyle(img).filter)).toBe('none');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('Back from the last page of a long area shows that page’s row in view', async () => {
+    const page = await openWorkspace('#/docs/limitations');
+    try {
+      await page.setViewportSize({ width: 1280, height: 640 });
+      await expectActiveSection(page, 'limitations');
+      const docs = page.locator('.rules-right-panel--docs');
+      await docs.getByRole('button', { name: 'Back' }).click();
+      const read = docs.locator('.oh-docs-row--read');
+      await expect(read).toHaveAttribute('data-docs-row', 'limitations');
+      // The list is longer than its window: the row is in view because
+      // it was brought there. Its height is no whole number of pixels,
+      // so the browser counts a fraction of one as out of view.
+      const list = docs.locator('.oh-docs-scroll');
+      expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      await expect(read).toBeInViewport({ ratio: 0.95 });
     } finally {
       await page.close();
     }
@@ -367,6 +542,129 @@ test.describe('Workspace Intent — multi-window navigator', () => {
           { workspaceUrl: `chrome-extension://${extensionId}/workbench.html` },
         )
         .catch(() => {});
+    }
+  });
+});
+
+// ── The jumps a launch surface makes ────────────────────────────────
+//
+// A surface outside the workbench opens one of its areas by the tool
+// window's id, and asks for a new workflow. On a fresh profile the
+// left pane's lower dock shows API Requests, with Workflows behind it.
+
+function toolWindowTab(page: Page, id: 'api-requests' | 'workflows'): Locator {
+  return page.locator(`[data-tool-window="${id}"][role="tab"]`).first();
+}
+
+test.describe('Workspace Intent — the launch jumps', () => {
+  test('hash #/tool-window/workflows fronts Workflows; an ask for API Requests through the navigator fronts that one in the same tab', async () => {
+    const page = await openWorkspace('#/tool-window/workflows');
+    try {
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'false');
+
+      const caller = await context.newPage();
+      await caller.goto(`chrome-extension://${extensionId}/popup.html`);
+      const result = await caller.evaluate(
+        async () =>
+          new Promise<unknown>((resolve) => {
+            chrome.windows.getCurrent((current) => {
+              chrome.runtime.sendMessage(
+                {
+                  type: 'openWorkspaceIntent',
+                  intent: { kind: 'open-tool-window', window: 'api-requests' },
+                  callerContext: { callerWindowId: current.id },
+                },
+                (response) => {
+                  void chrome.runtime.lastError;
+                  resolve(response);
+                },
+              );
+            });
+          }),
+      );
+      await caller.close();
+
+      expect(result).toMatchObject({ ok: true, path: 'warm' });
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'false');
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('the popup’s home: a press on Workflows fronts it, on API Requests that one, and neither opens a second workspace tab', async () => {
+    await serviceWorker.evaluate(
+      async () =>
+        new Promise<void>((resolve) => {
+          chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
+        }),
+    );
+    const page = await openWorkspace();
+    const home = await context.newPage();
+    try {
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await home.goto(`chrome-extension://${extensionId}/popup.html`);
+      await expect(home.locator('.oh-home')).toBeVisible();
+      const workspaceTabs = (): number =>
+        context.pages().filter((each) => each.url().includes('/workbench.html')).length;
+      expect(workspaceTabs()).toBe(1);
+
+      await home.locator('[data-companion="workflows"] > .oh-home-press').click();
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'false');
+
+      await home.bringToFront();
+      await home.locator('[data-pillar="api-requests"] .oh-home-card-face > .oh-home-press').click();
+      await expect(toolWindowTab(page, 'api-requests')).toHaveAttribute('aria-selected', 'true');
+      await expect(toolWindowTab(page, 'workflows')).toHaveAttribute('aria-selected', 'false');
+
+      await home.bringToFront();
+      await home.locator('.oh-home-open-workspace').click();
+      await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
+      expect(workspaceTabs()).toBe(1);
+    } finally {
+      await home.close();
+      await page.close();
+    }
+  });
+
+  test('the popup’s home: the plus beside Workflows opens a new workflow’s draft in the workspace', async () => {
+    const page = await openWorkspace();
+    const home = await context.newPage();
+    try {
+      await home.goto(`chrome-extension://${extensionId}/popup.html`);
+      await home.locator('[data-companion="workflows"] .oh-home-create').click();
+
+      await expect(page.getByTestId('wf-graph-add-step').filter({ visible: true }).first()).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const el = document.activeElement;
+            return el instanceof HTMLInputElement ? el.value : '';
+          }),
+        )
+        .toMatch(/^New Workflow/);
+    } finally {
+      await home.close();
+      await page.close();
+    }
+  });
+
+  test('hash #/create-live-workflow opens a new workflow’s draft, its name ready to type over', async () => {
+    const page = await openWorkspace('#/create-live-workflow');
+    try {
+      await expect(page.getByTestId('wf-graph-add-step').filter({ visible: true }).first()).toBeVisible();
+      await expect
+        .poll(async () =>
+          page.evaluate(() => {
+            const el = document.activeElement;
+            return el instanceof HTMLInputElement ? el.value : '';
+          }),
+        )
+        .toMatch(/^New Workflow/);
+    } finally {
+      await page.close();
     }
   });
 });

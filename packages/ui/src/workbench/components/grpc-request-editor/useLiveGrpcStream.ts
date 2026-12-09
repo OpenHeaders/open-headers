@@ -21,7 +21,7 @@
  */
 
 import { type GrpcStreamEventWire, type GrpcStreamMessageWire, hostBridge } from '@openheaders/core/bridge';
-import type { ExecutedGrpcScriptMark, ExecutedProxyRoute } from '@openheaders/core/types';
+import type { ExecutedGrpcScriptMark, ExecutedProxyRoute, LiveHeldBack } from '@openheaders/core/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Session-only stream timing retained past materialization — joins
@@ -63,6 +63,9 @@ export interface LiveGrpcStream {
   sentMetadata?: Array<{ key: string; value: string }>;
   /** The keys among `sentMetadata` whose values came from a secret manager. */
   sentSecretMetadataKeys?: string[];
+  /** What a call this device holds back went without, off the sent
+   *  frame — the streaming strip's "Not trusted" while it is open. */
+  held?: LiveHeldBack;
   /** Append-only message log; reference-stable, `count` committed. */
   items: GrpcStreamMessageWire[];
   count: number;
@@ -85,6 +88,7 @@ interface GrpcStreamAccumulator {
   sentMetadata?: Array<{ key: string; value: string }>;
   /** The keys among `sentMetadata` whose values came from a secret manager. */
   sentSecretMetadataKeys?: string[];
+  held?: LiveHeldBack;
   settledAt?: number;
   items: GrpcStreamMessageWire[];
   timestamps: number[];
@@ -121,6 +125,7 @@ export function useLiveGrpcStream(): {
       ...(acc.headAtMessage !== undefined ? { headAtMessage: acc.headAtMessage } : {}),
       ...(acc.sentMetadata !== undefined ? { sentMetadata: acc.sentMetadata } : {}),
       ...(acc.sentSecretMetadataKeys !== undefined ? { sentSecretMetadataKeys: acc.sentSecretMetadataKeys } : {}),
+      ...(acc.held !== undefined ? { held: acc.held } : {}),
       items: acc.items,
       count: acc.items.length,
       timestamps: acc.timestamps,
@@ -189,6 +194,7 @@ export function useLiveGrpcStream(): {
         } else if (event.kind === 'sent') {
           acc.sentMetadata = event.metadata;
           acc.sentSecretMetadataKeys = event.secretMetadataKeys;
+          acc.held = event.held;
         } else if (event.kind === 'messages') {
           for (const item of event.items) {
             acc.items.push(item);

@@ -9,8 +9,6 @@
 import type { DelayRuleDraft } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { stableStringify } from '@openheaders/ui/shared/forms';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import DelayMsKnob from '@openheaders/ui/workbench/components/rule-fields/DelayMsKnob';
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
@@ -54,8 +52,6 @@ export function DelayQuickCreate({
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -78,11 +74,9 @@ export function DelayQuickCreate({
     // fallback only satisfies the narrower builder signature.
     buildSeed: () => buildDelayRuleSeed(quickRef.current.delayMs ?? 1000, name, cond.conditionsRef.current),
     destination: dest.forSave,
-    workspaceId,
     // min 1: a 0ms delay makes the rule a no-op (the compiler skips
     // `delayMs === 0`), so it would save but never fire.
     valid: delayMs != null && delayMs >= 1,
-    mutator,
     message,
     onClose,
   });
@@ -105,7 +99,7 @@ export function DelayQuickCreate({
       destination={<QuickDestinationRow api={dest} />}
       conditions={<QuickConditionsRow value={cond.conditions} onChange={cond.setConditions} />}
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

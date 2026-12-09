@@ -203,19 +203,19 @@ describe('runRunCommand', () => {
     expect(logged[0]).toContain('skip  list');
   });
 
-  it('exits 1 on a workflow run a person stopped from the app, saying where, its steps all skipped', async () => {
+  it('exits 1 on a stopped workflow run, saying where, its steps all skipped', async () => {
     stubDaemon({
       ...REPORT,
       target: { kind: 'workflow', uid: 'w1', name: 'orders' },
       ok: false,
       stopped: true,
       stoppedStepId: 'list',
-      message: 'A person stopped the run in the app at step list. Nothing was written.',
+      message: 'The run was stopped at step list. Nothing was written.',
       items: [{ kind: 'step', uid: 's1', name: 'list', status: 'skipped' }],
       totals: { items: 1, passed: 0, failed: 0, skipped: 1 },
     });
     await expect(runRunCommand(['run', 'workflow', 'orders', ...CONN])).rejects.toThrow(
-      new OperationFailedError('stopped — A person stopped the run in the app at step list. Nothing was written.'),
+      new OperationFailedError('stopped — The run was stopped at step list. Nothing was written.'),
     );
     expect(logged[0]).toContain('skip  list');
   });

@@ -5,10 +5,13 @@
  * under it) and the WebSocket format and byte-spelling pickers: the
  * trigger wears the glyph + the label in force + a chevron; the menu
  * lists glyph + label rows with the divider where the host puts it;
- * a pick hands the value back.
+ * a pick hands the value back. On every surface the picker's button
+ * takes focus after a pick, and an option with no glyph is its label
+ * alone.
  */
 
 import { EncodingSelect } from '@openheaders/ui/workbench/components/mqtt-request-editor/compose-parts';
+import { EncodingPicker } from '@openheaders/ui/workbench/components/shared/EncodingPicker';
 import {
   BinaryEncodingSelect,
   MessageFormatSelect,
@@ -75,5 +78,49 @@ describe('encoding picker — the compose bars', () => {
     expect(dividers()).toBe(0);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Base64' }));
     expect(onChange).toHaveBeenCalledWith('base64');
+  });
+});
+
+describe('encoding picker — on every surface', () => {
+  it('gives its own button focus after a pick, so the keyboard stays where it was', async () => {
+    render(<EncodingSelect value="json" onChange={() => {}} testId="mqtt-payload-format" />);
+    const trigger = screen.getByTestId('mqtt-payload-format');
+    expect(document.activeElement).not.toBe(trigger);
+    await openMenu('mqtt-payload-format');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Base64' }));
+
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('takes the key with a pick by Enter, so the key does not press the button that takes focus', async () => {
+    const onChange = vi.fn();
+    render(<EncodingSelect value="json" onChange={onChange} testId="mqtt-payload-format" />);
+    await openMenu('mqtt-payload-format');
+
+    const leftToTheBrowser = fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Base64' }), {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+    });
+
+    expect(onChange).toHaveBeenCalledWith('base64');
+    expect(leftToTheBrowser).toBe(false);
+    expect(document.activeElement).toBe(screen.getByTestId('mqtt-payload-format'));
+  });
+
+  it('draws an option that has no glyph as its label alone, on the trigger and in the menu', async () => {
+    const options = [
+      { value: 'one', label: 'First' },
+      { value: 'two', label: 'Second' },
+    ];
+    render(<EncodingPicker value="one" options={options} onChange={() => {}} testId="plain-picker" />);
+    const trigger = screen.getByTestId('plain-picker');
+    expect(screen.getByTestId('plain-picker-label').textContent).toBe('First');
+    // The chevron is the trigger's only mark.
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1);
+    await openMenu('plain-picker');
+    expect(menuRows()).toEqual(['First', 'Second']);
+    expect(document.querySelectorAll('.ant-dropdown-menu-item svg')).toHaveLength(0);
   });
 });

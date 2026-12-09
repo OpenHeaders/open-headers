@@ -31,8 +31,10 @@
  * assembly that doesn't fit the flat-uid model.
  */
 
+import type { SyncAuthoredPostState } from '@openheaders/core/protocol';
 import type { MaterializedEntity, MutationEnvelope } from '@openheaders/core/sync';
 import type { EntityOracle } from '../oracle';
+import { withRowAuthors } from './row-authors';
 
 /** Minimum oracle surface every flat-entity projector needs. Extras
  *  builders widen this to include `liveSetItems` / `liveOrderedSetItems`
@@ -81,7 +83,7 @@ export function buildVarNamesExtras(
   };
 }
 
-export interface FlatEntityProjectorConfig<O extends FlatProjectorReads, T, R> {
+export interface FlatEntityProjectorConfig<O extends FlatProjectorReads, T, R extends SyncAuthoredPostState> {
   entityType: string;
   /** Domain projector. Tree leaves read their live parent path off the
    *  oracle here (`folder-tree-post-state.resolveLeafParentPath`). */
@@ -94,7 +96,7 @@ export interface FlatEntityProjectors<O extends FlatProjectorReads, R> {
   projectByUid: (oracle: O, uid: string) => R | null;
 }
 
-export function makeFlatEntityProjectors<O extends FlatProjectorReads, T, R>(
+export function makeFlatEntityProjectors<O extends FlatProjectorReads, T, R extends SyncAuthoredPostState>(
   config: FlatEntityProjectorConfig<O, T, R>,
 ): FlatEntityProjectors<O, R> {
   const projectByUid = (oracle: O, uid: string): R | null => {
@@ -102,7 +104,7 @@ export function makeFlatEntityProjectors<O extends FlatProjectorReads, T, R>(
     if (!materialized) return null;
     const entity = config.project(materialized, oracle);
     if (!entity) return null;
-    return config.composeResult(entity, oracle, uid);
+    return withRowAuthors(config.composeResult(entity, oracle, uid), materialized);
   };
 
   const projectPostState = (oracle: O, envelope: MutationEnvelope): R | null => {
@@ -115,7 +117,7 @@ export function makeFlatEntityProjectors<O extends FlatProjectorReads, T, R>(
 
 // ── Singleton variant ────────────────────────────────────────────────
 
-export interface SingletonEntityProjectorConfig<O extends FlatProjectorReads, R> {
+export interface SingletonEntityProjectorConfig<O extends FlatProjectorReads, R extends SyncAuthoredPostState> {
   entityType: string;
   /** Companion singleton types whose envelopes also carry this
    *  post-state (the registry's `companionEntityTypes`); `compose`
@@ -136,13 +138,14 @@ export interface SingletonEntityProjectors<O extends FlatProjectorReads, R> {
   projectSingleton: (oracle: O) => R | null;
 }
 
-export function makeSingletonEntityProjectors<O extends FlatProjectorReads, R>(
+export function makeSingletonEntityProjectors<O extends FlatProjectorReads, R extends SyncAuthoredPostState>(
   config: SingletonEntityProjectorConfig<O, R>,
 ): SingletonEntityProjectors<O, R> {
   const projectSingleton = (oracle: O): R | null => {
     const materialized = oracle.materializeOne(config.entityType, config.entityId);
     if (!materialized) return null;
-    return config.compose(materialized, oracle);
+    const row = config.compose(materialized, oracle);
+    return row === null ? null : withRowAuthors(row, materialized);
   };
 
   const observed: ReadonlySet<string> = new Set([config.entityType, ...(config.companionEntityTypes ?? [])]);

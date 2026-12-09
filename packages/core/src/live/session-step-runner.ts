@@ -177,7 +177,7 @@ export function createSessionStepRunner(deps: {
       };
     }
     if (!opened.value.ok) return { ok: false, phase: 'listen', reason: opened.value.reason };
-    const { session, facts } = opened.value;
+    const { session, facts, executedOn } = opened.value;
     hold.setMatcher((address, message) => session.matchesAddress(address, message));
     const readyAt = now();
     open.set(step.id, { session, readyAt });
@@ -189,6 +189,7 @@ export function createSessionStepRunner(deps: {
         readyMs: readyAt - startedAt,
         captureNames: [],
         ...(facts !== undefined ? { facts } : {}),
+        ...(executedOn !== undefined ? { executedOn } : {}),
       },
     };
   };

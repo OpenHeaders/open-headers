@@ -182,7 +182,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Mode débogage',
   'workbench.docs.body.systemStatus.debugModeSubtitle': "État d'attachement du débogueur",
   'workbench.docs.body.systemStatus.debugMode1':
-    "Reflète le débogueur que le mode débogage attache aux onglets pour corréler exactement les requêtes. Éteint rapporte vert — un défaut n'a pas d'importance tant que l'interrupteur est éteint. Allumé, la ligne compte les onglets attachés ; un onglet dont le navigateur a refusé l'attachement la passe au rouge, un onglet retombé sur le chemin heuristique la passe au jaune.",
+    "Reflète le débogueur que le mode débogage attache aux onglets pour corréler exactement les requêtes. Éteint rapporte vert — un défaut n'a pas d'importance tant que l'interrupteur est éteint. Allumé, la ligne compte les onglets attachés et ceux mis en pause par une annulation sur la bannière de débogage du navigateur ; un onglet dont le navigateur a refusé l'attachement la passe au rouge.",
   'workbench.docs.body.systemStatus.debugMode2':
     "Les navigateurs sans API de débogueur n'installent jamais ce rapporteur : la ligne y reste grise et le chemin heuristique est le seul.",
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Éteint',
@@ -190,9 +190,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'Allumé · N onglets',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     "— l'interrupteur est éteint, ou allumé avec chaque onglet attaché en bonne santé.",
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': "L'onglet N est retombé sur l'heuristique",
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    "— le débogueur s'est détaché de cet onglet (une bannière annulée, par exemple) et l'onglet est corrélé par le chemin heuristique jusqu'au rattachement.",
   'workbench.docs.body.systemStatus.debugModeRedLabel': "Échec de l'attachement à l'onglet N",
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     "— le navigateur a refusé l'attachement, en général parce qu'un autre débogueur tient déjà l'onglet.",

@@ -3,8 +3,7 @@
  * channel family the extension SW and daemon spine already serve, over
  * the same lifted oracle modules. The tab oracle owns the entities the
  * gatherer and the preview differ read, so the read-shaped channels
- * (export, preview, dedup matches, snapshots, script review) answer
- * in-tab.
+ * (export, preview, dedup matches, snapshots) answer in-tab.
  *
  * `importWorkspace` answers in-tab too: the orchestrator emits plan
  * entries as ordinary LOCAL mutation batches through the workspace's
@@ -26,10 +25,6 @@ import {
   serializeWorkspaceExport,
   type WorkspaceExport,
 } from '@openheaders/core/workspace-export';
-import {
-  clearPendingScriptsReview,
-  getPendingScriptsReview,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import { hostStorage, wsKeys } from '@openheaders/oracle/storage';
 import { type ExportGatherScope, gatherWorkspaceExport } from '@openheaders/oracle/workspace/export-gatherer';
 import { getActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
@@ -55,8 +50,6 @@ const EXPORT_IMPORT_CHANNELS = [
   'importWorkspace',
   'getLastImportedSnapshots',
   'findWorkspaceExportImportMatches',
-  'getRequestScriptsReviewPending',
-  'clearRequestScriptsReviewPending',
 ] as const;
 
 export function isExportImportChannel(type: unknown): type is (typeof EXPORT_IMPORT_CHANNELS)[number] {
@@ -172,28 +165,13 @@ export async function dispatchExportImportRpc(
       return { snapshots: {} };
     }
   }
-  if (type === 'findWorkspaceExportImportMatches') {
-    try {
-      return await findExportImportMatches({
-        exportId: message.exportId as string,
-        workspaceUid: message.workspaceUid as string,
-        currentTargetWorkspaceId: message.currentTargetWorkspaceId as string | null,
-      });
-    } catch {
-      return { exportIdSameTarget: [], exportIdOtherTargets: [], workspaceUidMatches: [] };
-    }
-  }
-  if (type === 'getRequestScriptsReviewPending') {
-    try {
-      return { uids: Array.from(getPendingScriptsReview()) };
-    } catch {
-      return { uids: [] };
-    }
-  }
   try {
-    await clearPendingScriptsReview(message.uid as string);
-    return { success: true };
+    return await findExportImportMatches({
+      exportId: message.exportId as string,
+      workspaceUid: message.workspaceUid as string,
+      currentTargetWorkspaceId: message.currentTargetWorkspaceId as string | null,
+    });
   } catch {
-    return { success: false };
+    return { exportIdSameTarget: [], exportIdOtherTargets: [], workspaceUidMatches: [] };
   }
 }

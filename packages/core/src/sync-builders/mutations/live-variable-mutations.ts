@@ -23,7 +23,7 @@ import {
   mintBatch,
   type SideEffectIntent,
 } from '@openheaders/core/sync';
-import type { LiveVariable } from '@openheaders/core/types';
+import type { LiveVariable, LiveVariableOverride } from '@openheaders/core/types';
 import { seedLiveVariable } from '../projections/live-variable-projection';
 
 export interface LiveVariableMutationPayload {
@@ -51,8 +51,8 @@ export function buildDeleteLiveVariableBatch(
 /**
  * Translate a `Partial<Omit<LiveVariable, 'uid' | 'path'>>` patch
  * into a single batch of per-leaf `setField` envelopes. Undefined values
- * skip — the editor uses `unsetField` flow for explicit clears (commit 3
- * write-client).
+ * skip: an explicit clear is an act of its own — a manual override's is
+ * {@link buildLiveVariableOverrideBatch}.
  */
 export function buildUpdateLiveVariableBatch(
   liveVariableUid: string,
@@ -71,5 +71,31 @@ export function buildUpdateLiveVariableBatch(
     });
   }
   const batch = mintBatch(ctx, bodies);
+  return { batch, sideEffects: batch.mutations.flatMap(deriveSideEffectsForEnvelope) };
+}
+
+/**
+ * A manual override set, or cleared: one act applied at once, one
+ * mutation of its own — the whole override as a `setField`, or the
+ * field's `unsetField`. Never an update's patch: an update skips a
+ * cleared field, and a page's update holds a published variable back to
+ * a draft, as it must for a half-typed binding.
+ */
+export function buildLiveVariableOverrideBatch(
+  liveVariableUid: string,
+  override: LiveVariableOverride | null,
+  ctx: MutatorContext,
+): LiveVariableMutationPayload {
+  const body: MutationBody =
+    override === null
+      ? { kind: 'unsetField', type: LIVE_VARIABLE_ENTITY_TYPE, id: liveVariableUid, path: 'manualOverride' }
+      : {
+          kind: 'setField',
+          type: LIVE_VARIABLE_ENTITY_TYPE,
+          id: liveVariableUid,
+          path: 'manualOverride',
+          value: override,
+        };
+  const batch = mintBatch(ctx, [body]);
   return { batch, sideEffects: batch.mutations.flatMap(deriveSideEffectsForEnvelope) };
 }

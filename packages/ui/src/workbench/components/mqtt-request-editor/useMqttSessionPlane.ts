@@ -26,6 +26,11 @@
 
 import { hostBridge, type MqttPublishWire, type MqttSubscriptionWire } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import {
+  type ExecutionPlacePreference,
+  mqttTransportOf,
+  type PageSessionKnob,
+} from '@openheaders/core/execution-place';
 import type { ExecutedMqttSnapshot, MqttRequest as MqttRequestEntity, MqttTopicRow } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getMqttResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/mqtt-response-example-sync-mirror';
@@ -40,12 +45,8 @@ import {
 import { App } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
-import {
-  type ExecutionPlacePreference,
-  mqttTransportOf,
-  type PageSessionKnob,
-} from '../../execution-place/resolve-execution-place';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import {
   capturedMqttRequestFromDraft,
   capturedMqttResponseFromSnapshot,
@@ -74,6 +75,12 @@ interface UseMqttSessionPlaneInput {
   v5: boolean;
   /** "Save Response" landed — open the minted example's viewer tab. */
   onOpenMqttResponseExample?: ((uid: string, name: string, mqttRequestUid: string) => void) | undefined;
+  /** Whether the person may save a response as an example. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the session opens at it; where it would refuse, Connect
+   *  opens nothing, whoever calls it. */
+  maySendAtServer: boolean;
   /** The resolved execution place preference (the per-send pick over
    *  the settings layers); absent = Auto. */
   preference?: ExecutionPlacePreference;
@@ -125,6 +132,8 @@ export function useMqttSessionPlane({
   workspaceId,
   v5,
   onOpenMqttResponseExample,
+  maySaveResponse,
+  maySendAtServer,
   preference,
 }: UseMqttSessionPlaneInput): MqttSessionPlane {
   const { message: toast } = App.useApp();
@@ -249,7 +258,7 @@ export function useMqttSessionPlane({
   }, [liveSession.live, topicRows]);
 
   const handleConnect = useCallback(async () => {
-    if (!entity || inFlight) return;
+    if (!entity || inFlight || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state connects — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const draftEntity: MqttRequestEntity = {
@@ -312,7 +321,7 @@ export function useMqttSessionPlane({
       return;
     }
     setSnapshot(settled);
-  }, [entity, inFlight, draft, v5, pageKnobs, executionPlace, executeMqtt, liveSession, toast, t]);
+  }, [entity, inFlight, draft, v5, pageKnobs, executionPlace, maySendAtServer, executeMqtt, liveSession, toast, t]);
 
   // Disconnect morphs from Connect while the session is open — the
   // clean DISCONNECT; the pending RPC above resolves with the
@@ -406,7 +415,7 @@ export function useMqttSessionPlane({
   // facts; only a session that opened can be captured (the gRPC
   // example's law).
   const handleSaveResponse = useCallback(async () => {
-    if (!entity || !workspaceId || !snapshot || snapshot.outcome.kind !== 'connected') return;
+    if (!maySaveResponse || !entity || !workspaceId || !snapshot || snapshot.outcome.kind !== 'connected') return;
     const response = capturedMqttResponseFromSnapshot(snapshot);
     if (response === null) return;
     const mirror = getMqttResponseExampleSyncMirrorForWorkspace(workspaceId);
@@ -436,9 +445,10 @@ export function useMqttSessionPlane({
           : t('workbench.editors.mqtt.toast.saveExampleFailed'),
       );
     }
-  }, [entity, workspaceId, snapshot, draft, sslVerification, toast, onOpenMqttResponseExample, t]);
+  }, [maySaveResponse, entity, workspaceId, snapshot, draft, sslVerification, toast, onOpenMqttResponseExample, t]);
 
-  const canSaveResponse = workspaceId !== null && snapshot !== null && snapshot.outcome.kind === 'connected';
+  const canSaveResponse =
+    maySaveResponse && workspaceId !== null && snapshot !== null && snapshot.outcome.kind === 'connected';
 
   const live = liveSession.live;
   const reconnecting = inFlight && live !== null && live.open !== null && reconnectingAt(live.items, live.count);

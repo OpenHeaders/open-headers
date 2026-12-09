@@ -71,6 +71,8 @@ import {
 } from '@openheaders/core/sync';
 import { seedRule } from '@openheaders/core/sync-builders/projections/rule-projection';
 import type { DaemonUserRecord, Rule } from '@openheaders/core/types';
+import { holdCollections, holdWorkspace, readArrivalTrust } from '@openheaders/oracle/entity/arrival-trust-store';
+import { ARRIVAL_TRUST_RPC_TYPES } from '@openheaders/oracle/rpc';
 import { __resetMutationStreamBridgeForTests, setOracleHostHooks } from '@openheaders/oracle/sync';
 import { __initGlobalSyncServiceForTests, disposeGlobal } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
@@ -325,6 +327,7 @@ describe('RBAC at the gate — two users over real sockets', () => {
     expect(frame.stateVectorAfter).toEqual({});
     const gate = audits.find((a) => a.capability === 'workspace.read' && a.actorUserId === stranger.user.id);
     expect(gate?.decision).toEqual({ allow: false, reason: 'no-workspace-role-assignment' });
+    expect(gate?.act).toBe('workspace:read');
   });
 
   it('broadcastFrame + makeWorkspaceReadFilter deliver a workspace frame to the granted peer only', async () => {
@@ -540,6 +543,7 @@ describe('per-row __global__ filtering + same-user presence — two users over r
         if (JSON.parse(raw.toString()).type === `${SYNC_AWARENESS_PRESENCE_TYPE}:response`) resolve();
       });
     });
+    const rowsBeforePresence = audits.length;
     aliceDevice1.client.send(
       JSON.stringify({
         type: SYNC_AWARENESS_PRESENCE_TYPE,
@@ -548,6 +552,9 @@ describe('per-row __global__ filtering + same-user presence — two users over r
       }),
     );
     await ingested;
+    expect(audits.slice(rowsBeforePresence).map((a) => [a.actorUserId, a.capability, a.act])).toEqual([
+      [alice.user.id, 'workspace.read', 'workspace:read'],
+    ]);
 
     // Stamp-at-ingest: the hub's store row carries the credential's
     // user + device, regardless of what the frame claimed.
@@ -1032,6 +1039,37 @@ describe('peer admin plane — gated oh.daemon.* over real sockets', () => {
     const probe = await callOverWire(operator, { type: 'oh.daemon.admin.status' });
     expect(probe.payload?.admin).toBe(true);
     expect(got).toEqual(['oh.daemon.admin.status:response']);
+  });
+});
+
+// ── Trust at arrival — a peer never grants ──────────────────────────
+
+describe('trust at arrival — a peer’s frame of the four channels, over real sockets', () => {
+  afterEach(() => {
+    setOracleHostHooks({});
+  });
+
+  it('is answered by nobody, even the operator’s, and the record stands', async () => {
+    // A device a person is at, holding a workspace a join brought it.
+    setOracleHostHooks({ keepsArrivalTrust: true });
+    await holdWorkspace(WS_ID);
+    await holdCollections(WS_ID, ['col00001']);
+    const port = await freePort();
+    server = await startServerWithAdminPlane(port);
+    const operator = await connectOperator(port, 'web-operator');
+
+    const got: string[] = [];
+    operator.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (typeof msg.type === 'string' && msg.type.endsWith(':response')) got.push(msg.type);
+    });
+    for (const type of ARRIVAL_TRUST_RPC_TYPES) {
+      operator.send(JSON.stringify({ type, workspaceId: WS_ID, uid: 'col00001' }));
+    }
+    const probe = await callOverWire(operator, { type: 'oh.daemon.admin.status' });
+    expect(probe.payload?.admin).toBe(true);
+    expect(got).toEqual(['oh.daemon.admin.status:response']);
+    expect(await readArrivalTrust(WS_ID)).toEqual({ workspaceHeld: true, heldCollections: ['col00001'] });
   });
 });
 
@@ -1620,6 +1658,7 @@ describe('workspace members plane — owners manage grants without daemon.admin'
     const grantDeny = audits.find((a) => a.capability === 'daemon.workspace-grant' && !a.decision.allow);
     expect(grantDeny?.actorUserId).toBe(bob.user.id);
     expect(grantDeny?.decision.reason).toBe('insufficient-workspace-role');
+    expect(grantDeny?.act).toBe('member:manage');
     expect(audits.find((a) => a.capability === 'daemon.workspace-revoke' && !a.decision.allow)).toBeDefined();
 
     // An IdP-managed row refuses mutation even from a real owner.

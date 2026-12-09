@@ -1794,7 +1794,7 @@ export const workbenchDocsDiagrams = {
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
     'Debug mode lives in the footer — an inline switch toggles it; the dot and label open a popover with ' +
-    'scope, the per-tab pin, and the attached-tabs list.',
+    "scope, the per-tab pin, and a drawing of the browser's tabs with the attached one ringed.",
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'Debug mode lives in the footer',
   'workbench.docs.diagrams.debugMode.surfaceCaption': 'Switch toggles it · dot + label open the popover.',
   'workbench.docs.diagrams.debugMode.debugMode': 'Debug mode',
@@ -1802,8 +1802,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': 'Inspect',
   'workbench.docs.diagrams.debugMode.scopeBoth': 'Both ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'Include this tab',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'Attached tabs (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': 'Tab #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     'The attached set is derived: the chosen scope unioned with pinned tabs, intersected with the master ' +
     'switch. With debug mode off, nothing attaches.',
@@ -1839,8 +1837,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'debug mode disabled',
   'workbench.docs.diagrams.debugMode.stateOn': 'On · 2 tabs',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'attached & healthy',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Fell back',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'banner dismissed → heuristic',
+  'workbench.docs.diagrams.debugMode.statePaused': 'Paused',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'banner cancelled → resume',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Attach failed',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': "couldn't engage the protocol",
 

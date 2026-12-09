@@ -17,7 +17,18 @@ export type LiveOpeners = Pick<
   | 'openCreateLiveWorkflow'
 >;
 
-export function useLiveOpeners({ allTabs, addTab, switchTab, setPendingRenameTabId }: TabOpenerContext): LiveOpeners {
+export interface UseLiveOpenersOptions {
+  /** Whether the person may make a workflow, and a live variable. Where
+   *  not, the road to that new tab goes quiet: its Save would write
+   *  nothing. */
+  mayCreateWorkflow: boolean;
+  mayCreateLiveVariable: boolean;
+}
+
+export function useLiveOpeners(
+  { mayCreateWorkflow, mayCreateLiveVariable }: UseLiveOpenersOptions,
+  { allTabs, addTab, switchTab, setPendingRenameTabId }: TabOpenerContext,
+): LiveOpeners {
   const t = useT();
   const openLiveVariables = useCallback(() => {
     const id = 'live-vars';
@@ -74,6 +85,7 @@ export function useLiveOpeners({ allTabs, addTab, switchTab, setPendingRenameTab
   );
 
   const openCreateLiveVariable = useCallback(() => {
+    if (!mayCreateLiveVariable) return;
     // Draft ids are timestamp-keyed so multiple new-LV tabs can
     // coexist — same pattern as `openCreateRequestTab`.
     const tabId = `live-var-create-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -85,10 +97,11 @@ export function useLiveOpeners({ allTabs, addTab, switchTab, setPendingRenameTab
       mode: 'live-variable-create',
     });
     setPendingRenameTabId(tabId);
-  }, [addTab, setPendingRenameTabId, t]);
+  }, [mayCreateLiveVariable, addTab, setPendingRenameTabId, t]);
 
   const openCreateLiveWorkflow = useCallback(
     (context?: { seedSteps?: WorkflowSeedStep[]; name?: string }) => {
+      if (!mayCreateWorkflow) return;
       // Pick a unique draft name so multiple "New Workflow" drafts can
       // coexist. Name drafts with a leading base + (2)/(3)/… suffix —
       // same approach as `openCreateRequestTab`. Seeding surfaces may
@@ -118,7 +131,7 @@ export function useLiveOpeners({ allTabs, addTab, switchTab, setPendingRenameTab
       });
       setPendingRenameTabId(tabId);
     },
-    [allTabs, addTab, setPendingRenameTabId, t],
+    [mayCreateWorkflow, allTabs, addTab, setPendingRenameTabId, t],
   );
 
   return {

@@ -22,8 +22,8 @@ interface RequestsSectionProps {
   toggleSection: (key: string) => void;
   requestImportMenuItems: MenuProps['items'];
   requestNodes: TreeNode[];
-  requestDndConfig: TreeDndConfig;
-  createNewRequestCollection: () => Promise<void>;
+  requestDndConfig: TreeDndConfig | null;
+  createNewRequestCollection?: () => Promise<void>;
   onAddSampleCollection?: () => Promise<void>;
   renderTreeDndNodes: SidebarNodeRenderers['renderTreeDndNodes'];
 }
@@ -61,7 +61,7 @@ const RequestsSection: React.FC<RequestsSectionProps> = ({
           {renderTreeDndNodes(
             requestNodes,
             requestDndConfig,
-            () => void createNewRequestCollection(),
+            createNewRequestCollection && (() => void createNewRequestCollection()),
             onAddSampleCollection && {
               label: t('shared.sampleCollection.add'),
               onClick: () => void onAddSampleCollection(),

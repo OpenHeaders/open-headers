@@ -5,6 +5,7 @@
  * auth folding, TOTP usage tracking, and the default Content-Type fill.
  */
 
+import { holdLookups } from '@openheaders/core/arrival-trust';
 import type {
   AsapCredentials,
   AwsSigV4Credentials,
@@ -45,16 +46,23 @@ import {
   resolveRequestSettings,
 } from '@openheaders/oracle/live/request-exec/ancestor-chain';
 import {
+  type HeldResolution,
+  NO_ENTRIES,
+  readLeafHeld,
+  settingsUnderHold,
+} from '@openheaders/oracle/live/request-exec/leaf-hold';
+import {
   pathParamSubstitutions,
   resolvePathParams,
   unresolvedRequestMessage,
 } from '@openheaders/oracle/live/request-exec/resolve-request';
-import { scriptScopeOverResolver } from '@openheaders/oracle/live/request-exec/script-scope';
+import { lookupsOf, scriptScopeOverResolver } from '@openheaders/oracle/live/request-exec/script-scope';
 import { createTotpUsageTracker, type TotpUsage } from '@openheaders/oracle/live/request-exec/totp-usage';
 import {
   batchRefusesSend,
   pathParamsAsWrittenOf,
   sentAsWrittenOf,
+  type TookReference,
 } from '@openheaders/oracle/live/request-exec/unresolved-references';
 import { resolveClientCertificate } from '@openheaders/oracle/live/tls-policy';
 import { getTrustAnchorsForSend } from '@openheaders/oracle/live/trust-anchors';
@@ -292,6 +300,9 @@ export interface ResolvedRequestOutcome {
    *  `oh.vault.get` — the resolver and context above, so a script sees
    *  exactly what a `{{ref}}` in the request would. */
   scope: ScriptVariableScope;
+  /** `null` unless this device holds the send back (the oracle's
+   *  `leaf-hold.ts`); then what its resolution went without. */
+  held: HeldResolution | null;
 }
 
 export async function resolveRequest(
@@ -322,18 +333,32 @@ export async function resolveRequest(
   // inherited bearer's `{{vault.X}}` counts and a disabled row's does
   // not. Nothing else is ever asked of the desktop app.
   const secretNames = collectTemplateVariableNames(collectRequestTemplateStrings(gated));
+  // The collection the leaf lives in, off the same ancestor chain the
+  // auth walk uses — the tree index, never the request's stored path.
+  // Its variables are the send's collection scope, and it is the unit
+  // trust at arrival may hold.
+  const collectionId = collectionUidForRequest(request, scopeWorkspaceId);
+  // Trust at arrival, read ONCE for this send (the oracle's
+  // `leaf-hold.ts`, the oracle resolver's twin): a held send resolves
+  // through the held lookups below, reads no token in `applyAuth`, and
+  // the executor runs no script of it.
+  const held = await readLeafHeld(scopeWorkspaceId, collectionId);
+  // The settings a DELEGATED send's place applies — a held one names no
+  // vault entry by a setting (the oracle's `settingsUnderHold`). A send
+  // on this worker's own socket carries neither entry, held or not.
+  const delegated = options.executionPlace !== undefined ? settingsUnderHold(held, settings) : null;
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId,
     options.stepCaptures,
     secretNames,
     options.environmentId,
+    held,
   );
-  // The collection scope reads off the same ancestor chain the auth
-  // walk uses — the tree index, never the request's stored path.
-  const context = {
-    collectionId: collectionUidForRequest(request, scope.workspaceId),
-    environmentId: options.environmentId,
-  };
+  const context = { collectionId, environmentId: options.environmentId };
+  const hold = held ? holdLookups(lookupsOf(resolver, context)) : null;
+  const lookups = hold ?? lookupsOf(resolver, context);
+  const took: TookReference | undefined =
+    hold === null ? undefined : (error) => hold.took(error.namespace, error.variableName);
 
   // The gate: a `{{ref}}` no scope answers rides AS WRITTEN (the
   // resolver leaves it literal; the send names it in `sentAsWritten`),
@@ -341,24 +366,17 @@ export async function resolveRequest(
   // by reason, the oracle gate's twin. `isRequestResolvable` excludes
   // reserved-namespace errors (`{{dynamic.X}}`); `{{file.X}}` resolves
   // here (the file registry is fed above) and misses only when the
-  // file is missing.
-  const resolvable = isRequestResolvable(
-    gated,
-    (name) => resolver.resolve(name, context),
-    (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-  );
+  // file is missing. A reference a held send's lookups took rides the
+  // same way, under its own line.
+  const resolvable = isRequestResolvable(gated, lookups.flat, lookups.scoped);
   let sentAsWritten: SentAsWrittenReference[] | undefined;
   if (!resolvable) {
     // Every unresolved reference with its reason — a secret manager's
     // typed failure (authorize, fix the reference, connect the desktop
     // app) reads apart from a plain miss; the oracle gate's wording.
-    const errors = collectRequestResolutionErrors(
-      gated,
-      (name) => resolver.resolve(name, context),
-      (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-    );
+    const errors = collectRequestResolutionErrors(gated, lookups.flat, lookups.scoped);
     if (batchRefusesSend(errors)) throw new UnresolvedRequestError(unresolvedRequestMessage(errors));
-    sentAsWritten = sentAsWrittenOf(errors);
+    sentAsWritten = sentAsWrittenOf(errors, took);
   }
 
   // A path parameter the URL names and no row fills rides AS WRITTEN —
@@ -376,11 +394,7 @@ export async function resolveRequest(
   const totp = createTotpUsageTracker(scope.vault);
 
   const resolveStr = (s: string): string => {
-    const result = resolveTemplate(
-      s,
-      (name) => resolver.resolve(name, context),
-      (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-    );
+    const result = resolveTemplate(s, lookups.flat, lookups.scoped);
     totp.observe(result.variables);
     return result.result;
   };
@@ -408,7 +422,7 @@ export async function resolveRequest(
   // api-key-in-query + oauth2 `sendAs:'query'` push onto `enabledParams`,
   // so they ride the structured param list to the wire alongside the
   // user's params.
-  const applied = await applyAuth(effectiveAuth, headers, enabledParams, resolveStr);
+  const applied = await applyAuth(effectiveAuth, headers, enabledParams, resolveStr, held);
 
   // SigV4 credentials resolve here but sign at the wire — see
   // {@link ResolvedRequest.awsSigV4}.
@@ -565,10 +579,10 @@ export async function resolveRequest(
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(settingsAttribution !== undefined ? { inheritedSettings: settingsAttribution } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
-      ...(options.executionPlace !== undefined
+      ...(delegated !== null
         ? {
             delegated: delegatedKnobsOf(
-              settings,
+              delegated.settings,
               scope.vault,
               options.workspaceId ?? getActiveWorkspaceId(),
               resolveStr,
@@ -578,6 +592,7 @@ export async function resolveRequest(
         : {}),
     },
     totpUsed: totp.used,
-    scope: scriptScopeOverResolver(resolver, context, scope.vault, totp),
+    scope: scriptScopeOverResolver(resolver, context, scope.vault, totp, lookups),
+    held: held ? { oauthToken: applied.oauthTokenHeld === true, entries: delegated?.entries ?? NO_ENTRIES } : null,
   };
 }

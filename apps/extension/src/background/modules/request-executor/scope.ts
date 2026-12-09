@@ -27,7 +27,11 @@ import {
   getCollectionsForWorkspace as getRuleCollectionsForWorkspace,
 } from '@openheaders/oracle/entity/rule-store';
 import { getTemplateCollections, getTemplateCollectionsForWorkspace } from '@openheaders/oracle/entity/template-store';
-import { buildSecretManagerRegistry, NO_SECRET_NAMES } from '@openheaders/oracle/live/request-exec/resolver-scope';
+import {
+  buildSecretManagerRegistry,
+  NO_SECRET_NAMES,
+  NO_VAULT,
+} from '@openheaders/oracle/live/request-exec/resolver-scope';
 import {
   getLiveRegistrySnapshot,
   getLiveRegistrySnapshotForWorkspace,
@@ -64,12 +68,18 @@ export interface ResolverContext {
  * one, `null` means none, absent defers to the scope's active pointer.
  * The live scope of a pinned workspace reads that same environment's
  * runs, so `{{live.X}}` and `{{env.X}}` never answer from two.
+ *
+ * `held` is a send this device holds back (the oracle's `leaf-hold.ts`)
+ * — the oracle builder's twin: no TOTP code is minted and no secret
+ * manager is asked, a vault entry stands as "there, not read", and the
+ * context's vault is empty.
  */
 export async function buildResolver(
   workspaceId: string | undefined,
   stepCaptures?: ReadonlyMap<string, ReadonlyMap<string, string>>,
   secretNames: ReadonlySet<string> = NO_SECRET_NAMES,
   environmentId?: string | null,
+  held = false,
 ): Promise<{ resolver: VariableResolver; context: ResolverContext }> {
   const resolver = new VariableResolver();
   const scope = workspaceId ? await readPerWorkspaceScope(workspaceId) : readActiveScope();
@@ -78,20 +88,24 @@ export async function buildResolver(
   resolver.setActiveEnvironmentId(scope.activeEnvironmentId);
   resolver.setDefaultEnvironmentId(scope.defaultEnvironmentId);
   resolver.setWorkspaceVariables(scope.workspaceVariables);
-  // TOTP scope — precompute the current code for every kind:'totp'
-  // vault entry so the resolver's `vault` arm can return them
-  // synchronously. Codes have ~30s lifetime; we compute fresh on every
-  // request execution so the user never sees a stale code. The DNR
-  // compile pipeline does NOT precompute (no TotpRegistry installed
-  // there) — TOTP-kind entries surface as unresolved at compile time
-  // and the rule is dropped, which is the architectural gate keeping
-  // 30s-codes out of static rule values.
-  resolver.setTotpRegistry(await buildTotpRegistry(scope.vault));
-  // Secret-manager scope — the REFERENCED entries batch-resolved through
-  // the installed broker (the desktop app over loopback on this host);
-  // values live only in this per-send registry (L1).
-  const secretManager = await buildSecretManagerRegistry(scope.vault, secretNames);
-  resolver.setSecretManagerRegistry(secretManager.registry, secretManager.failures);
+  if (held) {
+    resolver.setDeferredVaultMode('defer');
+  } else {
+    // TOTP scope — precompute the current code for every kind:'totp'
+    // vault entry so the resolver's `vault` arm can return them
+    // synchronously. Codes have ~30s lifetime; we compute fresh on every
+    // request execution so the user never sees a stale code. The DNR
+    // compile pipeline does NOT precompute (no TotpRegistry installed
+    // there) — TOTP-kind entries surface as unresolved at compile time
+    // and the rule is dropped, which is the architectural gate keeping
+    // 30s-codes out of static rule values.
+    resolver.setTotpRegistry(await buildTotpRegistry(scope.vault));
+    // Secret-manager scope — the REFERENCED entries batch-resolved through
+    // the installed broker (the desktop app over loopback on this host);
+    // values live only in this per-send registry (L1).
+    const secretManager = await buildSecretManagerRegistry(scope.vault, secretNames);
+    resolver.setSecretManagerRegistry(secretManager.registry, secretManager.failures);
+  }
   // Live scope — for an Active-workspace dispatch we read the snapshot
   // that backs the DNR compile pipeline (same mirror the rule engine
   // uses). For a per-workspace dispatch we read the workspace's own
@@ -132,7 +146,7 @@ export async function buildResolver(
     context: {
       workspaceId: workspaceId ?? null,
       environmentId: null,
-      vault: scope.vault,
+      vault: held ? NO_VAULT : scope.vault,
     },
   };
 }

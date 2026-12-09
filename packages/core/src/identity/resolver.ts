@@ -10,6 +10,17 @@
  */
 
 import type { DaemonAdmin, Org, OrgMembership, Principal, User, WorkspaceRoleAssignment } from '../types';
+import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
+import { type Act, isServerAct, type ServerAct, type WorkspaceAct } from './acts/names';
+import type { ServerActEntries } from './acts/server-entries';
+import {
+  isHeldByGrantAlone,
+  serverActsOfDirectoryRole,
+  serverActsOfFunctionalRole,
+  WORKSPACE_ACTS_OF_A_READER,
+  workspaceActsOfRole,
+} from './acts/table';
+import type { WorkspaceActEntries } from './acts/workspace-entries';
 
 /**
  * The capability axis. Slice 1 ships the three privileges the renderer→SW
@@ -25,28 +36,6 @@ export type Capability =
   | 'workspace.create'
   | 'daemon.admin'
   | 'daemon.operator';
-
-/**
- * The `OrgMembership.functionalRoles` entry that grants a directory user
- * `workspace.create`. Toggled per user via the daemon admin surface;
- * `owner`/`admin` primary roles and LocalAdmin hold the capability
- * implicitly.
- */
-export const WORKSPACE_CREATE_FUNCTIONAL_ROLE = 'workspace.create';
-
-/**
- * The `OrgMembership.functionalRoles` entry that grants a directory user
- * `daemon.admin` (the front-door plan §4.4 / O5). Toggled per user via
- * the daemon admin surface, exactly like
- * {@link WORKSPACE_CREATE_FUNCTIONAL_ROLE}; LocalAdmin holds the
- * capability implicitly.
- *
- * Deliberately NOT implied by an `owner`/`admin` primary role the way
- * `workspace.create` is: org role is about the Org, daemon admin is
- * about the box, and every directory user sits in the daemon's single
- * Org — the implication would make everyone an admin.
- */
-export const DAEMON_ADMIN_FUNCTIONAL_ROLE = 'daemon.admin';
 
 export interface CapabilityContext {
   /** Required for `workspace.*` capabilities; ignored for `daemon.*`. */
@@ -91,6 +80,23 @@ export interface IdentitySnapshot {
   /** Workspace-id → WRA for this user's principal. */
   wraByWorkspaceId: ReadonlyMap<string, WorkspaceRoleAssignment>;
   /**
+   * Workspace-id → the acts the back end that speaks for the workspace
+   * said the person holds there (the Permissions plan, section 2: one
+   * record a workspace). An entry is the whole standing on its
+   * workspace — no tier, no operator's branch, no grant. A workspace
+   * with no entry is one the host itself speaks for; the field is absent
+   * where no host handed the registry its workspaces.
+   */
+  saidActsByWorkspaceId?: WorkspaceActEntries;
+  /**
+   * Org-id → the acts of its server the back end bound to the Org said
+   * the person holds: the acts that name no workspace. An entry is the
+   * whole standing on that server. An Org with no entry is one the host
+   * itself speaks for; the field is absent wherever
+   * `saidActsByWorkspaceId` is.
+   */
+  saidServerActsByOrgId?: ServerActEntries;
+  /**
    * The acting principal's resolved kind (`user` | `service`, plus any
    * future value verbatim). Stamped by the daemon peer-snapshot builder;
    * absent (local hosts, pre-F5 constructions) reads as `user` — the
@@ -133,7 +139,7 @@ export function hasCapability(
     // do — it does not put `localAdmin` on the snapshot, so an admin
     // gains no workspace access they lack a WRA for. "Administers the
     // box" and "can read every workspace" are separable (§4.4 / O5).
-    if (snapshot.localAdmin) {
+    if (isOperator(snapshot)) {
       return { allow: true };
     }
     return snapshot.membership.functionalRoles.includes(DAEMON_ADMIN_FUNCTIONAL_ROLE)
@@ -147,7 +153,7 @@ export function hasCapability(
     // administration and have no other path to them: vault plaintext
     // (the vault never syncs, so no grant reaches it), the host-global
     // runtime-active pointer, and subject-less global-scope writes.
-    return snapshot.localAdmin ? { allow: true } : { allow: false, reason: 'not-daemon-operator' };
+    return isOperator(snapshot) ? { allow: true } : { allow: false, reason: 'not-daemon-operator' };
   }
 
   if (capability === 'workspace.list') {
@@ -167,7 +173,7 @@ export function hasCapability(
     // external who sees only explicit grants and is excluded from
     // `internal` visibility — and any future role fall through to the
     // functional-role check and deny by default.
-    if (snapshot.localAdmin) {
+    if (isOperator(snapshot)) {
       return { allow: true };
     }
     const { primaryRole, functionalRoles } = snapshot.membership;
@@ -184,27 +190,18 @@ export function hasCapability(
     if (!workspaceId) {
       return { allow: false, reason: 'workspace-id-required' };
     }
-    if (snapshot.localAdmin) {
+    const standing = workspaceStanding(snapshot, workspaceId);
+    if (standing.said !== undefined) {
+      return heldAsSaid(standing.said, ACT_OF_WORKSPACE_CAPABILITY[capability]);
+    }
+    if (standing.operator) {
       return { allow: true };
     }
-    const wra = snapshot.wraByWorkspaceId.get(workspaceId);
-    if (!wra) {
-      // `internal` visibility (the access-foundation plan §8 F5): a
-      // signed-in directory member reads WITHOUT a WRA row — read ONLY,
-      // never write/observe (visibility never confers write). The arm
-      // is a double allowlist: org role must be member-or-above
-      // (`guest` and unknown future roles fall through — F1's guest
-      // semantics) and the principal must be a human (`kind: 'user'`
-      // exactly — service principals and unknown kinds never inherit
-      // internal read, F3's gate law).
-      if (capability === 'workspace.read' && snapshot.internalReadWorkspaceIds?.has(workspaceId)) {
-        const { primaryRole } = snapshot.membership;
-        const memberOrAbove = primaryRole === 'owner' || primaryRole === 'admin' || primaryRole === 'member';
-        if (memberOrAbove && (snapshot.principalKind ?? 'user') === 'user') {
-          return { allow: true };
-        }
-      }
-      return { allow: false, reason: 'no-workspace-role-assignment' };
+    if (standing.grant === undefined) {
+      // Visibility never confers write or observe — read only.
+      return capability === 'workspace.read' && standing.readsInternally
+        ? { allow: true }
+        : { allow: false, reason: 'no-workspace-role-assignment' };
     }
     if (capability === 'workspace.read') {
       return { allow: true };
@@ -213,12 +210,157 @@ export function hasCapability(
     // observation is a categorically larger grant than a config read,
     // so a viewer's `workspace.read` deliberately does not carry it —
     // the same owner/editor floor as `workspace.write`.
-    return wra.role === 'owner' || wra.role === 'editor'
+    return standing.grant.role === 'owner' || standing.grant.role === 'editor'
       ? { allow: true }
       : { allow: false, reason: 'insufficient-workspace-role' };
   }
 
   return { allow: false, reason: 'unknown-capability' };
+}
+
+/**
+ * Does this snapshot hold an act of the table (the Permissions plan,
+ * section 2)? A workspace's act is judged on `ctx.workspaceId`; the
+ * server's acts name no workspace. The decision reads as
+ * {@link hasCapability}'s does — same shape, same reason codes.
+ */
+export function hasAct(snapshot: IdentitySnapshot | null, act: Act, ctx: CapabilityContext = {}): CapabilityDecision {
+  if (!snapshot) {
+    return { allow: false, reason: 'no-current-user' };
+  }
+
+  if (isServerAct(act)) {
+    if (holdsServerAct(snapshot, act)) {
+      return { allow: true };
+    }
+    return { allow: false, reason: reasonAServerActIsNotHeld(act) };
+  }
+
+  const { workspaceId } = ctx;
+  if (!workspaceId) {
+    return { allow: false, reason: 'workspace-id-required' };
+  }
+  const standing = workspaceStanding(snapshot, workspaceId);
+  if (standing.said !== undefined) {
+    return heldAsSaid(standing.said, act);
+  }
+  if (standing.operator && !isHeldByGrantAlone(act)) {
+    return { allow: true };
+  }
+  if (standing.grant === undefined) {
+    return standing.readsInternally && WORKSPACE_ACTS_OF_A_READER.has(act)
+      ? { allow: true }
+      : { allow: false, reason: 'no-workspace-role-assignment' };
+  }
+  return workspaceActsOfRole(standing.grant.role).has(act)
+    ? { allow: true }
+    : { allow: false, reason: 'insufficient-workspace-role' };
+}
+
+/**
+ * Does this snapshot hold one of the server's acts on the server that
+ * speaks for an Org — what a host asks before it hands that server a
+ * thing only it grants, a new workspace first. Where a back end is bound
+ * to the Org its word is the whole standing; an Org no back end speaks
+ * for is the host's own, judged as {@link hasAct} judges it.
+ */
+export function hasActOnServerOf(snapshot: IdentitySnapshot | null, act: ServerAct, orgId: string): CapabilityDecision {
+  const said = snapshot?.saidServerActsByOrgId?.get(orgId);
+  if (said === undefined) {
+    return hasAct(snapshot, act);
+  }
+  return said.has(act) ? { allow: true } : { allow: false, reason: reasonAServerActIsNotHeld(act) };
+}
+
+function reasonAServerActIsNotHeld(act: ServerAct): CapabilityDenyReason {
+  return act === 'workspace:create' ? 'workspace-create-not-granted' : 'not-daemon-admin';
+}
+
+/**
+ * The role of the person's own grant on a workspace, as stored — what a
+ * surface shows them as their role. `null` with no grant, whatever else
+ * lets them read; never a way to decide what they may do: that is
+ * {@link hasAct}'s.
+ */
+export function ownWorkspaceRole(snapshot: IdentitySnapshot | null, workspaceId: string): string | null {
+  return snapshot?.wraByWorkspaceId.get(workspaceId)?.role ?? null;
+}
+
+/**
+ * Is this the host's own operator — a standing no grant confers and no
+ * list of grants enumerates. A fact about the snapshot, for a caller
+ * that serves the operator differently; never a way to decide what
+ * they may do: that is {@link hasCapability}'s and {@link hasAct}'s.
+ */
+export function isOperator(snapshot: IdentitySnapshot): boolean {
+  return Boolean(snapshot.localAdmin);
+}
+
+/**
+ * The act a workspace's capability reads as where a back end speaks for
+ * the workspace: its word is acts, so a capability asked there is asked
+ * as one.
+ */
+const ACT_OF_WORKSPACE_CAPABILITY = {
+  'workspace.read': 'workspace:read',
+  'workspace.write': 'workspace:update',
+  'workspace.observe': 'workspace:update',
+} as const satisfies Partial<Record<Capability, WorkspaceAct>>;
+
+/** The decision where a back end's word is the whole standing: held as said, and nothing else consulted. */
+function heldAsSaid(said: ReadonlySet<WorkspaceAct>, act: WorkspaceAct): CapabilityDecision {
+  return said.has(act) ? { allow: true } : { allow: false, reason: 'insufficient-workspace-role' };
+}
+
+/**
+ * What a snapshot stands on for one workspace — the one place the back
+ * end's word, the operator's flag, the person's own grant and internal
+ * visibility are read, for a capability and for an act alike.
+ */
+interface WorkspaceStanding {
+  /** What the back end that speaks for the workspace said; where present, the whole standing. */
+  readonly said: ReadonlySet<WorkspaceAct> | undefined;
+  /** The host's own operator. */
+  readonly operator: boolean;
+  /** The person's own grant on the workspace; absent with none. */
+  readonly grant: WorkspaceRoleAssignment | undefined;
+  /** Holds no grant and reads through the workspace's internal visibility. */
+  readonly readsInternally: boolean;
+}
+
+function workspaceStanding(snapshot: IdentitySnapshot, workspaceId: string): WorkspaceStanding {
+  const grant = snapshot.wraByWorkspaceId.get(workspaceId);
+  return {
+    said: snapshot.saidActsByWorkspaceId?.get(workspaceId),
+    operator: isOperator(snapshot),
+    grant,
+    readsInternally: grant === undefined && readsThroughInternalVisibility(snapshot, workspaceId),
+  };
+}
+
+/**
+ * `internal` visibility (the access-foundation plan §8 F5): a signed-in
+ * directory member reads WITHOUT a WRA row. A double allowlist: org
+ * role must be member-or-above (`guest` and unknown future roles fall
+ * through — F1's guest semantics) and the principal must be a human
+ * (`kind: 'user'` exactly — service principals and unknown kinds never
+ * inherit internal read, F3's gate law).
+ */
+function readsThroughInternalVisibility(snapshot: IdentitySnapshot, workspaceId: string): boolean {
+  if (!snapshot.internalReadWorkspaceIds?.has(workspaceId)) return false;
+  const { primaryRole } = snapshot.membership;
+  const memberOrAbove = primaryRole === 'owner' || primaryRole === 'admin' || primaryRole === 'member';
+  return memberOrAbove && (snapshot.principalKind ?? 'user') === 'user';
+}
+
+/** The operator holds every act of the server; a directory user holds what their roles confer. */
+function holdsServerAct(snapshot: IdentitySnapshot, act: ServerAct): boolean {
+  if (isOperator(snapshot)) return true;
+  const { primaryRole, functionalRoles } = snapshot.membership;
+  return (
+    serverActsOfDirectoryRole(primaryRole).has(act) ||
+    functionalRoles.some((role) => serverActsOfFunctionalRole(role).has(act))
+  );
 }
 
 /**

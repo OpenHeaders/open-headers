@@ -10,6 +10,7 @@
  * the scheduler core's truth table lives in the oracle suite.
  */
 
+import type { WorkflowRunPlace } from '@openheaders/core/execution-place';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeLiveSchedule, startLiveRunner, stopLiveRunner } from '../../../src/daemon/live/live-refresh-scheduler';
@@ -45,8 +46,12 @@ const h = vi.hoisted(() => ({
   canScheduleWorkflow: vi.fn(),
   startDefinitionalFreshness: vi.fn(),
   stopDefinitionalFreshness: vi.fn(),
+  // the place gate and its wake (covered at the engine level)
+  gatePlaceForFire: vi.fn(),
+  onBackendConnected: vi.fn(),
   // runner
   runRegisteredWorkflowRefresh: vi.fn(),
+  workflowRunPlaceFor: vi.fn(),
   // status
   recomputeLiveStatus: vi.fn(),
 }));
@@ -99,8 +104,13 @@ vi.mock('@openheaders/oracle/live/definitional-freshness', () => ({
   startDefinitionalFreshness: h.startDefinitionalFreshness,
   stopDefinitionalFreshness: h.stopDefinitionalFreshness,
 }));
+vi.mock('@openheaders/oracle/live/fire-place-gate', () => ({
+  gatePlaceForFire: h.gatePlaceForFire,
+  onBackendConnected: h.onBackendConnected,
+}));
 vi.mock('../../../src/daemon/live/chain-runner', () => ({
   runRegisteredWorkflowRefresh: h.runRegisteredWorkflowRefresh,
+  workflowRunPlaceFor: h.workflowRunPlaceFor,
 }));
 vi.mock('../../../src/daemon/live/live-status', () => ({
   recomputeLiveStatus: h.recomputeLiveStatus,
@@ -159,6 +169,10 @@ beforeEach(() => {
     on.mockReturnValue(() => {});
   }
   h.runRegisteredWorkflowRefresh.mockResolvedValue({ ok: true, skippedStepIds: [] });
+  // A host with one place by default: no place to read, the gate lets every fire through.
+  h.workflowRunPlaceFor.mockResolvedValue(undefined);
+  h.gatePlaceForFire.mockResolvedValue(true);
+  h.onBackendConnected.mockReturnValue(() => {});
   h.recomputeLiveStatus.mockResolvedValue(undefined);
 });
 
@@ -224,7 +238,97 @@ describe('startLiveRunner', () => {
   });
 });
 
+describe('a fire and its workflow’s place', () => {
+  const AT_APP: WorkflowRunPlace = {
+    place: 'desktop-app',
+    placeName: null,
+    state: 'ready',
+    reason: { kind: 'delegated', role: 'desktop-app', knobs: [], secretManagers: 0 },
+    target: { backendId: 'backend-app' },
+  };
+  const APP_AWAY: WorkflowRunPlace = {
+    place: 'desktop-app',
+    placeName: null,
+    state: 'unsupported',
+    reason: { kind: 'preference-unavailable', preferred: 'desktop-app' },
+    target: null,
+  };
+  /** A row whose circuit is open and due: the next fire would be its probe. */
+  const DUE_PROBE = { environmentId: null, circuit: { state: 'open', nextAttemptAt: 0 } };
+
+  it('asks the place first, and a place that is not ready is a wait: no run, the circuit not asked, checked again at the next instant', async () => {
+    h.listCachesForWorkflow.mockResolvedValue([DUE_PROBE]);
+    h.workflowRunPlaceFor.mockResolvedValue(APP_AWAY);
+    h.gatePlaceForFire.mockResolvedValue(false);
+    startLiveRunner({ reportStatus });
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(h.workflowRunPlaceFor).toHaveBeenCalledExactlyOnceWith('ws-1', WF);
+    expect(h.gatePlaceForFire).toHaveBeenCalledExactlyOnceWith({
+      place: APP_AWAY,
+      cache: DUE_PROBE,
+      workflowUid: 'wf-1',
+      environmentId: null,
+      workspaceId: 'ws-1',
+      nowMs: 1000,
+    });
+    expect(h.canAttempt).not.toHaveBeenCalled();
+    expect(h.markProbeStartForRun).not.toHaveBeenCalled();
+    expect(h.runRegisteredWorkflowRefresh).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1000); // the post-fire re-arm's target
+    expect(h.gatePlaceForFire).toHaveBeenCalledTimes(2);
+    expect(h.runRegisteredWorkflowRefresh).not.toHaveBeenCalled();
+  });
+
+  it('runs once the place is ready, and hands the run the place it read', async () => {
+    h.workflowRunPlaceFor.mockResolvedValue(AT_APP);
+    startLiveRunner({ reportStatus });
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(h.workflowRunPlaceFor).toHaveBeenCalledTimes(1);
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledExactlyOnceWith({
+      workspaceId: 'ws-1',
+      workflow: WF,
+      environmentId: null,
+      trigger: 'schedule',
+      place: AT_APP,
+    });
+  });
+
+  it('fires the rows that wait the moment a backend’s wire comes up, and no other row', async () => {
+    h.listCachesForWorkflow.mockResolvedValue([
+      { environmentId: 'env-a', placeWait: { since: 0, place: 'desktop-app', reason: 'preference-unavailable' } },
+      { environmentId: 'env-b' },
+    ]);
+    startLiveRunner({ reportStatus });
+    await vi.advanceTimersByTimeAsync(0); // settle the initial reconcile
+    const wireCameUp = h.onBackendConnected.mock.calls[0]?.[0] as () => void;
+
+    wireCameUp();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(h.runRegisteredWorkflowRefresh).toHaveBeenCalledExactlyOnceWith({
+      workspaceId: 'ws-1',
+      workflow: WF,
+      environmentId: 'env-a',
+      trigger: 'schedule',
+    });
+  });
+});
+
 describe('stopLiveRunner', () => {
+  it('stops hearing of a backend’s wire', () => {
+    const unsubscribe = vi.fn();
+    h.onBackendConnected.mockReturnValue(unsubscribe);
+    startLiveRunner({ reportStatus });
+
+    stopLiveRunner();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('tears down timers + subscriptions so no further fire happens', async () => {
     const unsub = vi.fn();
     h.onWorkspaceStoreChange.mockReturnValue(unsub);

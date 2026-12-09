@@ -66,6 +66,10 @@
  *       every host), and a named Events row filters the timeline to
  *       the listened incoming events (the ack still lands; the
  *       unlisted reply row hides — display only, capture verbatim).
+ *   B15 Generate Collection on the B4 spec: the dialog draws the
+ *       collection it will make (flat, a WebSocket row an operation,
+ *       the typed name on the collection's row) and the sidebar then
+ *       holds those requests in the order drawn.
  *
  * Deliberately NOT here: the node-knob session legs (custom headers /
  * TLS verify-off on the wire, `?push=` param batches, foreign close
@@ -94,6 +98,7 @@ const CONNECT_NEEDS_URL_COPY = 'Enter a ws:// or wss:// URL to connect.';
 const RAW_NAME = 'Probe WS';
 const SIO_NAME = 'Probe SIO';
 const SPEC_NAME = 'Streams AsyncAPI';
+const GENERATED_COLLECTION = 'Streams Generated';
 const WS_URL = 'wss://ws.openheaders.io/live';
 const WS_MESSAGE = 'ping from e2e';
 const WS_SUBPROTOCOL = 'graphql-ws';
@@ -852,4 +857,55 @@ test('B14 — a Before connect script runs in-page at the dial: the greeting car
   await page.getByTestId('ws-session-view-timeline').filter({ visible: true }).first().click();
 
   await disconnectAndAwaitClose();
+});
+
+// ── B15: Generate Collection on the AsyncAPI spec ───────────────────
+
+test('B15 — Generate Collection on the AsyncAPI spec draws the WebSocket requests it will make, and the sidebar then holds them as drawn', async () => {
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  await specRow.waitFor({ state: 'visible', timeout: 5_000 });
+  await specRow.click();
+  await page.getByTestId('spec-generate-collection').filter({ visible: true }).first().click();
+  const nameInput = page.getByTestId('spec-generate-name').filter({ visible: true }).first();
+  await expect(nameInput).toHaveValue(SPEC_NAME);
+  const made = ['sendSubscribe', 'onNoteEvent', 'sendPing'];
+  const drawn = page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label');
+  await expect(drawn).toHaveText([SPEC_NAME, ...made]);
+  await expect(page.getByTestId('planned-collection-counts')).toHaveText('3 WebSocket requests');
+
+  // The name typed is the collection row's.
+  await nameInput.fill(GENERATED_COLLECTION);
+  await expect(drawn.first()).toHaveText(GENERATED_COLLECTION);
+  await page.getByTestId('spec-generate-confirm').filter({ visible: true }).first().click();
+
+  // The spec's button now lists the collection it made.
+  await expect(page.getByTestId('spec-collections-popover').filter({ visible: true }).first()).toHaveText(
+    'Collections (1)',
+  );
+
+  // The sidebar holds what was drawn, in the order it was drawn.
+  const collection = page
+    .locator('[data-item-id^="req-col-"]')
+    .filter({ hasText: GENERATED_COLLECTION })
+    .filter({ visible: true })
+    .first();
+  await collection.waitFor({ state: 'visible', timeout: 10_000 });
+  const leaf = (name: string) =>
+    page.locator('[data-item-id^="websocket-request-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  // A sidebar row toggles: the collection is pressed only while what it holds stays hidden.
+  const shown = await leaf('sendPing')
+    .isVisible()
+    .catch(() => false);
+  if (!shown) await collection.click();
+  await leaf('sendPing').waitFor({ state: 'visible', timeout: 5_000 });
+  const labels = await page
+    .locator('[data-item-id^="websocket-request-"]')
+    .filter({ visible: true })
+    .locator('.rules-sidebar-item-label')
+    .allTextContents();
+  expect(labels.filter((label) => made.includes(label))).toEqual(made);
 });

@@ -6,25 +6,62 @@
  * screenshot, 2026-07-18): Servers (with a protocol chip per server) /
  * Channels (nesting their messages) / Operations (send/receive
  * glyphs) / Components with Schemas and Messages subgroups, with
- * declaration offsets for editor navigation.
+ * declaration offsets for editor navigation. Components lists a
+ * subgroup too for every other kind of reusable part the text holds,
+ * and none for a kind it lacks.
+ *
+ * A group that holds a part stands where its section is declared, so a
+ * caret on the group is on no part of it. A group whose parts are
+ * written under another section — a 2.x document's operations, lifted
+ * from its channels — stands at its first part, and a group with no
+ * part has no place.
+ *
+ * A group of an AsyncAPI 3 document takes a new part, the one its
+ * section's Add writes (`asyncapi-insert`); a 2.x document's takes
+ * none — the parts an Add writes are 3's.
  */
 
-import { type AsyncApiCensus, parseAsyncApi } from '@openheaders/core/asyncapi';
+import { type AsyncApiCensus, asyncApiMajorVersion, parseAsyncApi } from '@openheaders/core/asyncapi';
+import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
+import {
+  type AsyncApiComponentKind,
+  asyncApiChannelKey,
+  asyncApiChannelMessageKey,
+  asyncApiComponentGroupKey,
+  asyncApiComponentKey,
+  asyncApiOperationKey,
+  asyncApiServerKey,
+} from './asyncapi-part-keys';
 import type { SpecOutlineNode } from './spec-outline';
+import type { SpecInsertTarget } from './spec-outline-insert';
 
 function endOf(end: number | null): { end?: number } {
   return end !== null ? { end } : {};
 }
 
-function group(key: string, offset: number | null, children: SpecOutlineNode[]): SpecOutlineNode {
-  return { key, label: key, kind: 'group', offset, children };
-}
-
 /** Census → outline groups, in document-anatomy order. */
 export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[] {
+  const takesParts = asyncApiMajorVersion(census.version) === '3';
+  const group = (
+    key: string,
+    label: string,
+    offset: number | null,
+    children: SpecOutlineNode[],
+    insert?: SpecInsertTarget,
+  ): SpecOutlineNode => ({
+    key,
+    label,
+    kind: 'group',
+    offset,
+    ...(takesParts && insert !== undefined ? { insert } : {}),
+    children,
+  });
+  const placeOf = (section: string, parts: readonly { offset: number }[]): number | null =>
+    parts.length === 0 ? null : (census.sectionOffsets[section] ?? parts[0].offset);
+
   const servers = census.servers.map(
     (server): SpecOutlineNode => ({
-      key: `server:${server.name}`,
+      key: asyncApiServerKey(server.name),
       label: server.name,
       kind: 'server',
       offset: server.offset,
@@ -35,14 +72,14 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
   );
   const channels = census.channels.map(
     (channel): SpecOutlineNode => ({
-      key: `channel:${channel.name}`,
+      key: asyncApiChannelKey(channel.name),
       label: channel.address ?? channel.name,
       kind: 'channel',
       offset: channel.offset,
       ...endOf(channel.end),
       children: channel.messages.map(
         (message): SpecOutlineNode => ({
-          key: `channel:${channel.name}:message:${message.name}`,
+          key: asyncApiChannelMessageKey(channel.name, message.name),
           label: message.name,
           kind: 'message',
           offset: message.offset,
@@ -54,7 +91,7 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
   );
   const operations = census.operations.map(
     (operation): SpecOutlineNode => ({
-      key: `asyncOperation:${operation.name}`,
+      key: asyncApiOperationKey(operation.name),
       label: operation.name,
       kind: 'operation',
       offset: operation.offset,
@@ -65,7 +102,7 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
   );
   const messages = census.componentMessages.map(
     (message): SpecOutlineNode => ({
-      key: `message:${message.name}`,
+      key: asyncApiComponentKey('messages', message.name),
       label: message.name,
       kind: 'message',
       offset: message.offset,
@@ -75,7 +112,7 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
   );
   const schemas = census.componentSchemas.map(
     (schema): SpecOutlineNode => ({
-      key: `schema:${schema.name}`,
+      key: asyncApiComponentKey('schemas', schema.name),
       label: schema.name,
       kind: 'schema',
       offset: schema.offset,
@@ -83,27 +120,42 @@ export function asyncApiOutlineGroups(census: AsyncApiCensus): SpecOutlineNode[]
       children: [],
     }),
   );
-  const componentsOffset = census.componentSchemas[0]?.offset ?? census.componentMessages[0]?.offset ?? null;
+  const kindGroup = (kind: AsyncApiComponentKind, parts: readonly { offset: number }[], children: SpecOutlineNode[]) =>
+    group(
+      asyncApiComponentGroupKey(kind),
+      kind,
+      placeOf(`components.${kind}`, parts),
+      children,
+      asyncApiComponentInsert(kind),
+    );
+  const kinds = [
+    kindGroup('schemas', census.componentSchemas, schemas),
+    kindGroup('messages', census.componentMessages, messages),
+    ...census.componentSections.map((section) =>
+      kindGroup(
+        section.kind,
+        section.parts,
+        section.parts.map(
+          (part): SpecOutlineNode => ({
+            key: asyncApiComponentKey(section.kind, part.name),
+            label: part.name,
+            kind: 'component',
+            offset: part.offset,
+            ...endOf(part.end),
+            children: [],
+          }),
+        ),
+      ),
+    ),
+  ];
+  const held = kinds.flatMap((kind) => (kind.offset === null ? [] : [{ offset: kind.offset }]));
+  const topGroup = (section: AsyncApiTopSection, parts: readonly { offset: number }[], children: SpecOutlineNode[]) =>
+    group(section, section, placeOf(section, parts), children, asyncApiSectionInsert(section));
   return [
-    group('servers', census.servers[0]?.offset ?? null, servers),
-    group('channels', census.channels[0]?.offset ?? null, channels),
-    group('operations', census.operations[0]?.offset ?? null, operations),
-    group('components', componentsOffset, [
-      {
-        key: 'components:schemas',
-        label: 'schemas',
-        kind: 'group',
-        offset: census.componentSchemas[0]?.offset ?? null,
-        children: schemas,
-      },
-      {
-        key: 'components:messages',
-        label: 'messages',
-        kind: 'group',
-        offset: census.componentMessages[0]?.offset ?? null,
-        children: messages,
-      },
-    ]),
+    topGroup('servers', census.servers, servers),
+    topGroup('channels', census.channels, channels),
+    topGroup('operations', census.operations, operations),
+    group('components', 'components', placeOf('components', held), kinds),
   ];
 }
 

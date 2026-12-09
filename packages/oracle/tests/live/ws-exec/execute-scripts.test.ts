@@ -15,7 +15,7 @@
 
 import type { WsStreamEventWire } from '@openheaders/core/bridge';
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
-import type { ExecutedWsScriptMark, WebSocketRequest } from '@openheaders/core/types';
+import type { ExecutedWsScriptMark, Variable, WebSocketRequest } from '@openheaders/core/types';
 import type { SessionScriptHost, SessionScriptInput } from '@openheaders/oracle/live/request-exec/script-hooks';
 import { executeWsSession } from '@openheaders/oracle/live/ws-exec/execute';
 import { closeActiveWsSession, sendActiveWsSessionMessage } from '@openheaders/oracle/live/ws-exec/session-plane';
@@ -234,6 +234,35 @@ describe('executeWsSession — Before connect', () => {
     expect(await scope?.readVariable('nope')).toBeNull();
     // Each read runs the pre-pass over its own template first.
     expect(prepared.at(-1)).toEqual(['{{nope}}']);
+  });
+
+  it("a row a hook's scope takes reaches the injected write half; a host that injects none takes it nowhere", async () => {
+    const row: Variable = { uid: 'var00001', name: 'token', value: 'set-by-hook', type: 'default' };
+    const taken: Variable[] = [];
+    const run = async (sendId: string, takeWorkspaceVariable?: (variable: Variable) => void) => {
+      const t = rig();
+      const host = scriptedHost({});
+      const settled = executeWsSession(makeWsRequest({ scripts: { 'ws-before-connect': 'connect();' } }), {
+        workspaceId: null,
+        environmentId: undefined,
+        transport: t.transport,
+        sendId,
+        resolution: (template) => template,
+        ...(takeWorkspaceVariable !== undefined ? { takeWorkspaceVariable } : {}),
+        scriptChain: [],
+        scriptHost: host.host,
+      });
+      await settleTick();
+      t.open(0);
+      t.closeClean(0);
+      await settled;
+      host.ran[0]?.scope?.takeWorkspaceVariable(row);
+      return host.ran[0]?.scope;
+    };
+    expect(await run('send-scr-take', (variable) => taken.push(variable))).toBeDefined();
+    expect(taken).toEqual([row]);
+    expect(await run('send-scr-take-none')).toBeDefined();
+    expect(taken).toEqual([row]);
   });
 
   it('a Before connect failure is recorded and the dial proceeds unmutated', async () => {

@@ -6,9 +6,10 @@
  * daemon's scriptless posture), the host-context threading, the
  * never-throw runner contract, the host-local mode-slot read with its
  * safe defaults — and the mode branch itself: a developer slot rides
- * the Developer runtime only for a LOCAL INTERACTIVE dispatch, chain
- * and forwarded dispatches stay Safe without consulting the slot, and
- * a developer slot with no Developer runtime falls back to Safe.
+ * the Developer runtime only for a send or session asked for in this
+ * host's own window; another host's, a script's own and a chain
+ * dispatch stay Safe without consulting the slot, and a developer slot
+ * with no Developer runtime falls back to Safe.
  */
 
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
@@ -29,6 +30,7 @@ import {
   readScriptExecutionModeSlot,
   resolveScriptRunner,
   resolveSessionScriptHost,
+  scriptSeamsOf,
   setHostScriptCapabilities,
 } from '../../../src/daemon/script-capability';
 
@@ -62,7 +64,9 @@ describe('capability registry', () => {
   it('starts empty and resolveScriptRunner returns null — the daemon posture', async () => {
     expect(getHostScriptCapability()).toBeNull();
     expect(getHostScriptCapability('developer')).toBeNull();
-    expect(await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' })).toBeNull();
+    expect(
+      await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' }),
+    ).toBeNull();
   });
 
   it('set/clear round-trips per mode', () => {
@@ -90,14 +94,18 @@ describe('resolveScriptRunner', () => {
     await chain?.runner(input);
     expect(runScript).toHaveBeenCalledWith(expect.objectContaining({ hostContext: 'chain', kind: 'pre-request' }));
 
-    const interactive = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    const interactive = await resolveScriptRunner({
+      workspaceId: 'ws1',
+      hostContext: 'interactive',
+      asker: 'own-window',
+    });
     await interactive?.runner(input);
     expect(runScript).toHaveBeenLastCalledWith(expect.objectContaining({ hostContext: 'interactive' }));
   });
 
   it('reports the capability mode for snapshot attribution', async () => {
     setHostScriptCapabilities({ safe: { mode: 'safe', runScript: async () => okResult(), endSession: () => {} } });
-    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
     expect(resolved?.mode).toBe('safe');
   });
 
@@ -118,13 +126,16 @@ describe('resolveScriptRunner', () => {
     expect(result?.error?.name).toBe('ScriptRuntimeError');
   });
 
-  it('consults the host-local mode slot for a local interactive dispatch', async () => {
+  it("consults the host-local mode slot for a send from this host's own window", async () => {
     setHostScriptCapabilities({ safe: { mode: 'safe', runScript: async () => okResult(), endSession: () => {} } });
-    await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
     expect(h.storageGet).toHaveBeenCalled();
   });
 
-  it('a peer-forwarded send never consults the slot — Safe unconditionally', async () => {
+  it.each([
+    ["another host's send", 'other-host'],
+    ["a script's own send", 'script'],
+  ] as const)('%s never consults the slot — Safe unconditionally', async (_who, asker) => {
     const safeRun = vi.fn(async () => okResult());
     const devRun = vi.fn(async () => okResult());
     setHostScriptCapabilities({
@@ -132,11 +143,11 @@ describe('resolveScriptRunner', () => {
       developer: { mode: 'developer', runScript: devRun, endSession: () => {} },
     });
     h.storageGet.mockResolvedValue({ ws1: 'developer' });
-    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', forwarded: true });
+    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker });
     expect(resolved?.mode).toBe('safe');
     expect(h.storageGet).not.toHaveBeenCalled();
     await resolved?.runner(input);
-    expect(safeRun).toHaveBeenCalled();
+    expect(safeRun).toHaveBeenCalledWith(expect.objectContaining({ hostContext: 'interactive' }));
     expect(devRun).not.toHaveBeenCalled();
   });
 
@@ -156,7 +167,7 @@ describe('resolveScriptRunner', () => {
     expect(devRun).not.toHaveBeenCalled();
   });
 
-  it('a developer slot rides the Developer runtime for a local interactive dispatch', async () => {
+  it("a developer slot rides the Developer runtime for a send from this host's own window", async () => {
     const safeRun = vi.fn(async () => okResult());
     const devRun = vi.fn(async () => okResult());
     setHostScriptCapabilities({
@@ -164,7 +175,7 @@ describe('resolveScriptRunner', () => {
       developer: { mode: 'developer', runScript: devRun, endSession: () => {} },
     });
     h.storageGet.mockResolvedValue({ ws1: 'developer' });
-    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
     expect(resolved?.mode).toBe('developer');
     await resolved?.runner(input);
     expect(devRun).toHaveBeenCalledWith(expect.objectContaining({ hostContext: 'interactive' }));
@@ -177,15 +188,52 @@ describe('resolveScriptRunner', () => {
       developer: { mode: 'developer', runScript: async () => okResult(), endSession: () => {} },
     });
     h.storageGet.mockResolvedValue({ other: 'developer' });
-    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
     expect(resolved?.mode).toBe('safe');
   });
 
   it('a developer slot with no Developer runtime falls back to Safe — recorded honestly', async () => {
     setHostScriptCapabilities({ safe: { mode: 'safe', runScript: async () => okResult(), endSession: () => {} } });
     h.storageGet.mockResolvedValue({ ws1: 'developer' });
-    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive' });
+    const resolved = await resolveScriptRunner({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
     expect(resolved?.mode).toBe('safe');
+  });
+});
+
+describe('scriptSeamsOf — the seams one door hands the routes', () => {
+  function bothRuntimes(): void {
+    setHostScriptCapabilities({
+      safe: { mode: 'safe', runScript: async () => okResult(), endSession: () => {} },
+      developer: { mode: 'developer', runScript: async () => okResult(), endSession: () => {} },
+    });
+  }
+
+  it("the own window's seams ride the setting of the workspace the send reads under", async () => {
+    bothRuntimes();
+    h.storageGet.mockResolvedValue({ ws1: 'developer' });
+    const seams = scriptSeamsOf('own-window');
+    expect((await seams.resolveScriptRunner({ workspaceId: 'ws1' }))?.mode).toBe('developer');
+    expect((await seams.resolveScriptHost({ workspaceId: 'ws1' }))?.mode).toBe('developer');
+    expect((await seams.resolveScriptRunner({ workspaceId: 'ws2' }))?.mode).toBe('safe');
+  });
+
+  it.each(['other-host', 'script'] as const)(
+    'the seams of %s answer Safe for a send and for a session, whatever the setting',
+    async (asker) => {
+      bothRuntimes();
+      h.storageGet.mockResolvedValue({ ws1: 'developer' });
+      const seams = scriptSeamsOf(asker);
+      expect((await seams.resolveScriptRunner({ workspaceId: 'ws1' }))?.mode).toBe('safe');
+      expect((await seams.resolveScriptHost({ workspaceId: 'ws1' }))?.mode).toBe('safe');
+      expect(h.storageGet).not.toHaveBeenCalled();
+    },
+  );
+
+  it('every door answers null on a host with no script room', async () => {
+    for (const asker of ['own-window', 'other-host', 'script'] as const) {
+      expect(await scriptSeamsOf(asker).resolveScriptRunner({ workspaceId: 'ws1' })).toBeNull();
+      expect(await scriptSeamsOf(asker).resolveScriptHost({ workspaceId: 'ws1' })).toBeNull();
+    }
   });
 });
 
@@ -216,14 +264,20 @@ describe('resolveSessionScriptHost', () => {
   };
 
   it('is null without a capability — the session runs scriptless', async () => {
-    expect(await resolveSessionScriptHost({ workspaceId: 'ws1' })).toBeNull();
+    expect(
+      await resolveSessionScriptHost({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' }),
+    ).toBeNull();
   });
 
   it('runs a hook call through the capability as an interactive session execution and ends the session on it', async () => {
     const runScript = vi.fn(async (_opts: HostScriptRunOptions) => okResult('hook'));
     const endSession = vi.fn();
     setHostScriptCapabilities({ safe: { mode: 'safe', runScript, endSession } });
-    const host = await resolveSessionScriptHost({ workspaceId: 'ws1' });
+    const host = await resolveSessionScriptHost({
+      workspaceId: 'ws1',
+      hostContext: 'interactive',
+      asker: 'own-window',
+    });
     expect(host?.mode).toBe('safe');
     const result = await host?.run({ kind: 'ws-on-message', source: 'x();', sessionId: 'send-1', hook });
     expect(result?.executionId).toBe('hook');
@@ -238,13 +292,19 @@ describe('resolveSessionScriptHost', () => {
     expect(endSession).toHaveBeenCalledWith('send-1');
   });
 
-  it('a local session rides the developer slot; a forwarded one stays Safe', async () => {
+  it("a session from this host's own window rides the developer slot; another host's stays Safe", async () => {
     const safe = { mode: 'safe' as const, runScript: vi.fn(async () => okResult()), endSession: vi.fn() };
     const developer = { mode: 'developer' as const, runScript: vi.fn(async () => okResult()), endSession: vi.fn() };
     setHostScriptCapabilities({ safe, developer });
     h.storageGet.mockResolvedValue({ ws1: 'developer' });
-    expect((await resolveSessionScriptHost({ workspaceId: 'ws1' }))?.mode).toBe('developer');
-    expect((await resolveSessionScriptHost({ workspaceId: 'ws1', forwarded: true }))?.mode).toBe('safe');
+    const own = await resolveSessionScriptHost({ workspaceId: 'ws1', hostContext: 'interactive', asker: 'own-window' });
+    expect(own?.mode).toBe('developer');
+    const other = await resolveSessionScriptHost({
+      workspaceId: 'ws1',
+      hostContext: 'interactive',
+      asker: 'other-host',
+    });
+    expect(other?.mode).toBe('safe');
   });
 
   it('never throws — a broker fault folds into a failed hook result', async () => {
@@ -257,7 +317,11 @@ describe('resolveSessionScriptHost', () => {
         endSession: () => {},
       },
     });
-    const host = await resolveSessionScriptHost({ workspaceId: 'ws1' });
+    const host = await resolveSessionScriptHost({
+      workspaceId: 'ws1',
+      hostContext: 'interactive',
+      asker: 'own-window',
+    });
     const result = await host?.run({ kind: 'ws-on-message', source: 'x();', sessionId: 'send-2', hook });
     expect(result).toMatchObject({ succeeded: false, error: { name: 'ScriptRuntimeError', message: 'runtime gone' } });
   });

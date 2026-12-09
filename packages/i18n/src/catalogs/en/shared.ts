@@ -14,6 +14,7 @@ export const shared = {
   'shared.action.copy': 'Copy',
   'shared.action.remove': 'Remove',
   'shared.action.openWindowsSettings': 'Open Windows Settings',
+  'shared.permissions.readOnlyLine': 'You can only read this workspace. Changes here are not saved.',
   'shared.toast.copiedToClipboard': 'Copied to clipboard',
   'shared.toast.copyFailed': 'Clipboard access denied — copy the value manually',
   'shared.count.rules': ({ count }, locale) =>

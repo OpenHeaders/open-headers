@@ -49,13 +49,18 @@
  * across a simulated restart.
  */
 
+import { workspaceListed, workspacesListed } from '@openheaders/core/arrival-trust';
 import {
   authorizedOrgIds,
   emitAuditEntry,
   getIdentitySnapshot,
   grantWorkspaceRole,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
+  isServerAloneKind,
+  type WorkspaceAct,
 } from '@openheaders/core/identity';
 import { resolveWorkspaceVisibility } from '@openheaders/core/schemas';
 import {
@@ -71,6 +76,7 @@ import {
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
 
+import { holdWorkspace } from '../entity/arrival-trust-store';
 import { getWorkspace } from '../workspace/extension-workspace-store';
 import { makeOracleInverseAccess } from './activity/activity-inverse-builder';
 import { rememberPriorForMutation } from './activity/activity-priors';
@@ -137,14 +143,21 @@ export interface InboundMutationActor {
   readonly userId: string;
 }
 
+/** What a client's own person is asked before the host applies a batch its back end sent. */
+const RECEIVED_BY_ITS_OWN_PERSON: WorkspaceAct = 'workspace:read';
+
 /**
- * Per-batch inbound workspace.write gate (Phase U2.3 / Phase 5 slice 2)
- * — symmetric with the extension SW receiver's `isReceiveAllowed`. The
- * subject is the `actor` when the caller resolved one (a hub gating a
- * peer), otherwise the local user; either must hold `workspace.write`
- * on the envelope's workspaceId before this host applies a peer-sourced
- * envelope. LocalAdmin allows; a directory user resolves through their
- * WRA grants.
+ * Per-batch inbound gate (Phase U2.3 / Phase 5 slice 2), audited as
+ * `workspace.write` on the envelope's workspaceId. Who is judged decides
+ * what is asked:
+ *
+ *   - a hub gating a peer (the caller resolved an `actor`) asks whether
+ *     the peer may WRITE the workspace — LocalAdmin allows; a directory
+ *     user resolves through their WRA grants;
+ *   - a client taking its back end's batch (no actor) asks whether its
+ *     own person READS the workspace (the Permissions plan, section 2):
+ *     what the server sends down is theirs to receive whether or not
+ *     they may write it.
  *
  * Deny is silent + audited — a single disallowed batch never tears the
  * socket down (a future newer-protocol sender may ship a workspace the
@@ -153,10 +166,13 @@ export interface InboundMutationActor {
  */
 function isReceiveAllowed(workspaceId: string, actor?: InboundMutationActor): boolean {
   const snapshot = actor ? actor.snapshot : getIdentitySnapshot();
-  const decision = hasCapability(snapshot, 'workspace.write', { workspaceId });
+  const decision = actor
+    ? hasCapability(snapshot, 'workspace.write', { workspaceId })
+    : hasAct(snapshot, RECEIVED_BY_ITS_OWN_PERSON, { workspaceId });
   emitAuditEntry({
     actorUserId: actor?.userId ?? snapshot?.user.id ?? 'unknown',
     capability: 'workspace.write',
+    ...(actor ? {} : { act: RECEIVED_BY_ITS_OWN_PERSON }),
     workspaceId,
     decision,
   });
@@ -187,7 +203,20 @@ function globalScopeWriteSubject(body: MutationBody): string | null {
  * WRA can exist yet) instead of `workspace.write` on the slotted id.
  */
 function isGlobalScopeCreate(body: MutationBody, subject: string): boolean {
-  return body.kind === 'addToSet' && getWorkspace(subject) === null;
+  return workspaceListed(body) === subject && getWorkspace(subject) === null;
+}
+
+/**
+ * The workspaces a batch brings to a device that keeps trust at arrival
+ * (`@openheaders/core/arrival-trust`): each one it lists that this host
+ * does not hold — joined from a server, or made in the person's other
+ * app on this machine. A row for a workspace held here (a rename, the
+ * echo of an own create) brings none, and a host that keeps no trust (a
+ * server by itself) is brought none to hold.
+ */
+function workspacesToHold(batch: MutationBatch): string[] {
+  if (getOracleHostHooks().keepsArrivalTrust !== true) return [];
+  return workspacesListed(batch.mutations).filter((workspaceId) => getWorkspace(workspaceId) === null);
 }
 
 interface GlobalScopeGateResult {
@@ -252,15 +281,11 @@ function gateGlobalScopeBatch(batch: MutationBatch, actor: InboundMutationActor)
       const next = resolveWorkspaceVisibility(slotVisibility(env.body.item));
       const prev = resolveWorkspaceVisibility(getWorkspace(subject)?.visibility);
       if (next !== prev) {
-        const isOwner =
-          actor.snapshot !== null &&
-          (actor.snapshot.localAdmin !== undefined || actor.snapshot.wraByWorkspaceId.get(subject)?.role === 'owner');
-        const flip = isOwner
-          ? ({ allow: true } as const)
-          : ({ allow: false, reason: 'insufficient-workspace-role' } as const);
+        const flip = hasAct(actor.snapshot, 'workspace:visibility', { workspaceId: subject });
         emitAuditEntry({
           actorUserId: actor.userId,
           capability: 'daemon.workspace-visibility',
+          act: 'workspace:visibility',
           workspaceId: subject,
           decision: flip,
         });
@@ -292,7 +317,7 @@ async function grantOwnerOnCreatedWorkspaces(
   actor: InboundMutationActor,
   createdWorkspaceIds: readonly string[],
 ): Promise<void> {
-  if (!actor.snapshot || actor.snapshot.localAdmin || createdWorkspaceIds.length === 0) return;
+  if (!actor.snapshot || isOperator(actor.snapshot) || createdWorkspaceIds.length === 0) return;
   for (const workspaceId of createdWorkspaceIds) {
     try {
       await grantWorkspaceRole({ principalId: actor.snapshot.principal.id, workspaceId, role: 'owner' });
@@ -347,11 +372,9 @@ export async function applyInboundMutationEnvelope(
  * is what would otherwise materialize a peer's workspace as a bare
  * duplicate on a Coexist "keep both" mode-switch.
  *
- * **Receiver-side workspace.write gate (Phase U2.3).** After the org
- * filter, the surviving batch is gated on the local user's
- * `workspace.write` capability for its workspace — symmetric with the
- * extension SW receiver. Synthetic LocalAdmin always allows today; the
- * gate becomes load-bearing once per-WRA gating lands post-promotion.
+ * **Receiver-side gate (Phase U2.3).** After the org filter, the
+ * surviving batch is gated for its workspace as {@link isReceiveAllowed}
+ * says: a peer's write on a hub, the own person's read on a client.
  *
  * The highest inbound HLC folds into the scope's sequencer at the
  * oracle's commit point (`onBatchApplied`, Phase C C12), for the
@@ -375,11 +398,21 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   // Host-local UI state (layout) never rides the wire — mirror of the
   // outbound gate's floor, so a peer that predates the rule (or a
   // hostile one) can't overwrite this host's layout.
-  const accepted = orgAccepted.filter((env) => !isHostLocalMutation(env));
-  if (accepted.length < orgAccepted.length) {
+  const wireAccepted = orgAccepted.filter((env) => !isHostLocalMutation(env));
+  if (wireAccepted.length < orgAccepted.length) {
     logger.info(
       'MutationStreamBridge',
-      `inbound batch ${input.batchId}: dropped ${orgAccepted.length - accepted.length} host-local envelope(s)`,
+      `inbound batch ${input.batchId}: dropped ${orgAccepted.length - wireAccepted.length} host-local envelope(s)`,
+    );
+  }
+  // A record the server writes by itself is no peer's to write, the
+  // operator's included. A client host is handed no actor and takes
+  // the record from its back end as sent.
+  const accepted = actor ? wireAccepted.filter((env) => !isServerAloneKind(env.body.type)) : wireAccepted;
+  if (accepted.length < wireAccepted.length) {
+    logger.info(
+      'MutationStreamBridge',
+      `inbound batch ${input.batchId}: dropped ${wireAccepted.length - accepted.length} envelope(s) of a record the server writes by itself`,
     );
   }
   if (accepted.length === 0) return;
@@ -411,6 +444,11 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
     return;
   }
 
+  // A workspace that arrives is held whole on this device before its row
+  // lands. A mark that cannot be kept throws: the batch is not applied,
+  // the seen set is untouched, and a redelivery tries again.
+  for (const workspaceId of workspacesToHold(batch)) await holdWorkspace(workspaceId);
+
   capturePriorsForActivity(batch);
   // Side effects are HOST-LOCAL runtime concerns (active-flip →
   // per-workspace store swap; workspace remove → per-workspace data
@@ -419,7 +457,7 @@ export async function applyInboundMutationBatch(input: MutationBatch, actor?: In
   // commits, so a replayed frame enqueues nothing.
   for (const env of batch.mutations) INBOUND_IN_FLIGHT.add(env.mutationId);
   try {
-    const response = await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+    const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
     if (!response.ok) return;
     for (const env of batch.mutations) rememberApplied(env);
     if (actor && createdWorkspaceIds.length > 0) {

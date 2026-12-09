@@ -1,10 +1,11 @@
 /**
  * Compose-bar leaves shared by every MQTT publish compose surface —
  * the Message tab, the Last Will tab and the response example's
- * message tab: the ENCODING dropdown, the compact QoS knob (integer;
- * the opened menu explains the levels), the narrow topic field with
- * its statement placeholder + muted example line, and the honest
- * encoding-error line under the bar. One anatomy, testids by prop.
+ * message tab: the bar's own row, the ENCODING dropdown, the compact
+ * QoS knob (integer; the opened menu explains the levels), the narrow
+ * topic field with its statement placeholder + muted example line, and
+ * the honest encoding-error line under the bar. One anatomy, testids by
+ * prop.
  */
 
 import type { MqttPayloadFormat, MqttRequestQos } from '@openheaders/core/types';
@@ -25,6 +26,28 @@ export const payloadPlaceholder = (t: Translate, format: MqttPayloadFormat, text
     : format === 'hex'
       ? t('workbench.editors.mqtt.payloadPlaceholderHex')
       : textPlaceholder;
+
+/** The bar's row: the ENCODING picker at the left edge, the knobs at
+ *  the right. In a pane too narrow for one row the knobs wrap onto the
+ *  next, still at the right — a knob keeps its width, none is squeezed. */
+export const ComposeBar: React.FC<{ encoding: React.ReactNode; children: React.ReactNode }> = ({
+  encoding,
+  children,
+}) => (
+  <div
+    style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'flex-start', gap: '6px 8px' }}
+  >
+    {encoding}
+    <span style={{ flex: 1 }} />
+    {children}
+  </div>
+);
+
+/** Controls that wrap as one — a label with its knob, the topic with
+ *  its Send. */
+export const ComposeUnit: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 8, flex: 'none' }}>{children}</span>
+);
 
 /** The ENCODING picker — the body viewers' picker dress (glyph + label
  *  + chevron, a menu of glyph + label rows): the grammars (Text, JSON)
@@ -61,7 +84,7 @@ export const CompactQosSelect: React.FC<{
 }> = ({ value, onChange, info, testId }) => {
   const t = useT();
   return (
-    <>
+    <ComposeUnit>
       {/* The bar's own text color and size — the Retain checkbox's
         label is the reference; a smaller secondary caption read high
         beside it. */}
@@ -91,7 +114,7 @@ export const CompactQosSelect: React.FC<{
         )}
         data-testid={testId}
       />
-    </>
+    </ComposeUnit>
   );
 };
 
@@ -107,7 +130,7 @@ export const TopicField: React.FC<{
   info?: InfoPopoverContent;
   testId: string;
 }> = ({ value, onChange, placeholder, example, info, testId }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, width: 200 }}>
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, width: 200, flex: 'none' }}>
     <TemplateInput
       size="small"
       flagUnresolved
@@ -117,8 +140,11 @@ export const TopicField: React.FC<{
       onChange={onChange}
       data-testid={testId}
     />
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-      <Text type="secondary" style={{ fontSize: 11 }}>
+    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <Text
+        type="secondary"
+        style={{ fontSize: 11, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+      >
         {example}
       </Text>
       {info && <InfoTrigger content={info} />}

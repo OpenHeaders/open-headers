@@ -1866,8 +1866,7 @@ export const workbenchDocsDiagrams = {
 
   // ── Debug mode ──────────────────────────────────────────────────────
   'workbench.docs.diagrams.debugMode.surfaceAria':
-    'Der Debug-Modus wohnt in der Fußzeile — ein Inline-Schalter schaltet ihn um; Punkt und Label öffnen ' +
-    'ein Popover mit Scope, Pro-Tab-Pin und der Liste angehängter Tabs.',
+    'Der Debug-Modus wohnt in der Fußzeile — ein Inline-Schalter schaltet ihn um; Punkt und Label öffnen ein Popover mit Scope, Pro-Tab-Pin und einer Zeichnung der Browser-Tabs, in der der angehängte Tab umrandet ist.',
   'workbench.docs.diagrams.debugMode.surfaceTitle': 'Der Debug-Modus wohnt in der Fußzeile',
   'workbench.docs.diagrams.debugMode.surfaceCaption': 'Der Schalter schaltet um · Punkt + Label öffnen das Popover.',
   'workbench.docs.diagrams.debugMode.debugMode': 'Debug-Modus',
@@ -1875,8 +1874,6 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.inspectLabel': 'Inspizieren',
   'workbench.docs.diagrams.debugMode.scopeBoth': 'Beide ▾',
   'workbench.docs.diagrams.debugMode.includeThisTab': 'Diesen Tab einbeziehen',
-  'workbench.docs.diagrams.debugMode.attachedTabs': 'Angehängte Tabs (1)',
-  'workbench.docs.diagrams.debugMode.tabRow': 'Tab #11 · example.com',
   'workbench.docs.diagrams.debugMode.scopeAria':
     'Die angehängte Menge wird abgeleitet: der gewählte Scope vereint mit gepinnten Tabs, geschnitten mit ' +
     'dem Hauptschalter. Ist der Debug-Modus aus, hängt sich nichts an.',
@@ -1913,8 +1910,8 @@ export const workbenchDocsDiagrams = {
   'workbench.docs.diagrams.debugMode.stateOffMsg': 'Debug-Modus deaktiviert',
   'workbench.docs.diagrams.debugMode.stateOn': 'An · 2 Tabs',
   'workbench.docs.diagrams.debugMode.stateOnMsg': 'angehängt & gesund',
-  'workbench.docs.diagrams.debugMode.stateFellBack': 'Zurückgefallen',
-  'workbench.docs.diagrams.debugMode.stateFellBackMsg': 'Banner weggeklickt → Heuristik',
+  'workbench.docs.diagrams.debugMode.statePaused': 'Pausiert',
+  'workbench.docs.diagrams.debugMode.statePausedMsg': 'Banner abgebrochen → fortsetzen',
   'workbench.docs.diagrams.debugMode.stateFailed': 'Attach fehlgeschlagen',
   'workbench.docs.diagrams.debugMode.stateFailedMsg': 'Protokoll ließ sich nicht aktivieren',
 

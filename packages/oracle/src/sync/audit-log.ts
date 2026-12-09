@@ -16,6 +16,8 @@ export interface AuditLogAppendInput {
   orgId: string;
   actorUserId: string;
   capability: AuditLogEntry['capability'];
+  /** The act judged, on a decision made by act. */
+  act?: string;
   workspaceId?: string;
   decision: AuditLogEntry['decision'];
   /** ISO timestamp; injected by callers for determinism in tests. */
@@ -62,6 +64,7 @@ export class InMemoryAuditLog implements AuditLog {
       seq: next,
       actorUserId: input.actorUserId,
       capability: input.capability,
+      ...(input.act ? { act: input.act } : {}),
       ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
       decision: input.decision,
       occurredAt: input.occurredAt,

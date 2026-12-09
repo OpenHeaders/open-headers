@@ -200,34 +200,6 @@ export const workbenchEditorsRule = {
   'workbench.editors.rule.actionIssue.injectTriggerRequiresFilter':
     'Внедрение после совпавшего сообщения требует фильтра сообщений.',
 
-  // ── Resolution banner ──────────────────────────────────────────────
-  'workbench.editors.rule.resolution.header': ({ count }, locale) =>
-    plural(locale, Number(count), {
-      one: '{count} неразрешённая переменная в этом правиле',
-      few: '{count} неразрешённые переменные в этом правиле',
-      many: '{count} неразрешённых переменных в этом правиле',
-      other: '{count} неразрешённых переменных в этом правиле',
-    }),
-  'workbench.editors.rule.resolution.reason.unresolved': 'не разрешена',
-  'workbench.editors.rule.resolution.reason.unsetInScope': 'не в области',
-  'workbench.editors.rule.resolution.reason.unknownNamespace': 'неизвестное пространство имён',
-  'workbench.editors.rule.resolution.reason.stepOutOfContext': 'ссылка на шаг вне области',
-  'workbench.editors.rule.resolution.reason.callOutOfContext': 'ссылка на вызов вне области',
-  'workbench.editors.rule.resolution.reason.empty': 'пустая',
-  'workbench.editors.rule.resolution.reason.invalidResolvedValue': 'недопустимое значение',
-  'workbench.editors.rule.resolution.reason.secretAuthorizationRequired': 'требуется авторизация',
-  'workbench.editors.rule.resolution.reason.secretNotFound': 'секрет не найден',
-  'workbench.editors.rule.resolution.reason.secretUnavailable': 'менеджер недоступен',
-  'workbench.editors.rule.resolution.reason.secretBrokerUnreachable': 'настольное приложение не подключено',
-  'workbench.editors.rule.resolution.hint.noCacheForEnv':
-    'нет кешированного запуска для окружения «{envName}» — откройте рабочий процесс и нажмите «Запустить» в этом окружении, чтобы заполнить',
-  'workbench.editors.rule.resolution.hint.disabledLv':
-    'переменная Live выключена — включите её в редакторе переменных Live',
-  'workbench.editors.rule.resolution.hint.draftLv':
-    'переменная Live — черновик: откройте её и нажмите «Сохранить», чтобы опубликовать',
-  'workbench.editors.rule.resolution.noEnvironment': 'Без окружения',
-  'workbench.editors.rule.resolution.activeEnvFallback': 'активное окружение',
-
   // ── Rule fields — cross-type vocabulary ────────────────────────────
   'workbench.editors.rule.fields.actionsTitle': 'Действия',
   'workbench.editors.rule.fields.addAction': 'Добавить действие',

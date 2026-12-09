@@ -38,10 +38,11 @@ import type { McpToolDefinition } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-devices';
 const WORKFLOW_UID = 'wfdevice';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const VERSION = MQTT_PROTOCOL_VERSIONS.v311;
 const DEVICE_ACK_MS = 30;
 const DEVICE_STORE_MS = 150;
@@ -186,7 +187,7 @@ async function saveProbe(overrides: Partial<MqttRequest> = {}): Promise<void> {
     userProperties: [],
     ...overrides,
   };
-  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId), null));
+  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null), CTX);
 }
 
 const LISTEN: WorkflowStep = {
@@ -248,15 +249,16 @@ async function seedWorkflow(
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
   return workflow;
 }
 
 const run = (workflow: LiveWorkflow) => runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });
@@ -284,6 +286,18 @@ describe('a reboot commanded over HTTP, acknowledged over MQTT', () => {
     expect(cache?.stepCaptures).toEqual({ probe: {}, reboot: { command: 'reboot' }, status: { state: 'rebooting' } });
     expect(cache?.stepOutcomes).toEqual({ probe: 'completed', reboot: 'completed', status: 'completed' });
     expect(Object.keys(cache?.stepResponseBytes ?? {})).toEqual(['reboot']);
+    expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
+  });
+
+  it('passes the same on a schedule of its own: the run stamps when it is due again', async () => {
+    await saveProbe();
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep()], { kind: 'interval', seconds: 60 });
+
+    expect(await run(workflow)).toEqual({ ok: true, skippedStepIds: [] });
+
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepOutcomes).toEqual({ probe: 'completed', reboot: 'completed', status: 'completed' });
+    expect(cache?.expiresAt).toBe((cache?.extractedAt ?? 0) + 60_000);
     expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
   });
 
@@ -387,13 +401,13 @@ describe('a run this host refuses before its first step', () => {
 
   it('refuses what the model’s validator refuses, by its sentence', async () => {
     await saveProbe();
-    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep()], { kind: 'interval', seconds: 60 });
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), statusStep({ on: 'reboot' })]);
 
     expect(await run(workflow)).toMatchObject({
       ok: false,
-      failedStepId: 'probe',
+      failedStepId: 'status',
       failedPhase: 'unsupported',
-      message: 'A workflow with a session step is refreshed by hand; this one\'s refresh policy is "interval".',
+      message: 'Step "status" names "reboot" as its session, which is not a listen step.',
     });
     expect(seen).toEqual([]);
   });

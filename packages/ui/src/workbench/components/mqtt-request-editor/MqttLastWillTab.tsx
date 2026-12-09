@@ -27,7 +27,9 @@ import EditorViewMenu from '../shared/EditorViewMenu';
 import { PAYLOAD_FORMAT_LANGUAGE, payloadFormatForLanguage } from './compose';
 import {
   CompactQosSelect,
+  ComposeBar,
   ComposeLabel,
+  ComposeUnit,
   EncodingErrorLine,
   EncodingSelect,
   payloadPlaceholder,
@@ -101,13 +103,15 @@ const MqttLastWillTab: React.FC<MqttLastWillTabProps> = ({
           />
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <EncodingSelect
-          value={draft.lastWill.format}
-          onChange={(format) => setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, format } }))}
-          testId="mqtt-will-format"
-        />
-        <span style={{ flex: 1 }} />
+      <ComposeBar
+        encoding={
+          <EncodingSelect
+            value={draft.lastWill.format}
+            onChange={(format) => setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, format } }))}
+            testId="mqtt-will-format"
+          />
+        }
+      >
         <MessagePropertiesPopover
           value={draft.lastWill.properties}
           onChange={(properties) => setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, properties } }))}
@@ -117,34 +121,39 @@ const MqttLastWillTab: React.FC<MqttLastWillTabProps> = ({
           onSwitchToV5={onSwitchToV5}
           testId="mqtt-will-props"
         />
-        {/* The bar's own text color and size, as the Retain label and
-          the Message bar's QoS. */}
-        <span style={{ whiteSpace: 'nowrap', lineHeight: '24px' }}>
-          <ComposeLabel text={t('workbench.editors.mqtt.will.delayLabel')} info={mqttSettingsRowInfo(t, 'willDelay')} />
-        </span>
-        {/* The empty knob means the default in effect — its stated
-          default reads at full text contrast, the Settings-tab
-          discipline. */}
-        <ConfigProvider theme={{ components: { Select: { colorTextPlaceholder: token.colorText } } }}>
-          <Tooltip title={v5 ? undefined : t('workbench.editors.mqtt.will.delayHelp')}>
-            <span className="oh-stated-default" style={{ display: 'inline-flex' }}>
-              <ComboKnob
-                value={draft.lastWill.willDelayInterval}
-                onChange={(willDelayInterval) =>
-                  setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, willDelayInterval } }))
-                }
-                presets={WILL_DELAY_PRESETS}
-                interpret={interpretWillDelay}
-                format={formatDurationSeconds}
-                placeholder={t('workbench.editors.mqtt.will.delayPlaceholder')}
-                disabled={!v5}
-                ariaLabel={t('workbench.editors.mqtt.will.delayLabel')}
-                style={{ width: 130 }}
-                testId="mqtt-will-delay"
-              />
-            </span>
-          </Tooltip>
-        </ConfigProvider>
+        <ComposeUnit>
+          {/* The bar's own text color and size, as the Retain label and
+            the Message bar's QoS. */}
+          <span style={{ whiteSpace: 'nowrap', lineHeight: '24px' }}>
+            <ComposeLabel
+              text={t('workbench.editors.mqtt.will.delayLabel')}
+              info={mqttSettingsRowInfo(t, 'willDelay')}
+            />
+          </span>
+          {/* The empty knob means the default in effect — its stated
+            default reads at full text contrast, the Settings-tab
+            discipline. */}
+          <ConfigProvider theme={{ components: { Select: { colorTextPlaceholder: token.colorText } } }}>
+            <Tooltip title={v5 ? undefined : t('workbench.editors.mqtt.will.delayHelp')}>
+              <span className="oh-stated-default" style={{ display: 'inline-flex' }}>
+                <ComboKnob
+                  value={draft.lastWill.willDelayInterval}
+                  onChange={(willDelayInterval) =>
+                    setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, willDelayInterval } }))
+                  }
+                  presets={WILL_DELAY_PRESETS}
+                  interpret={interpretWillDelay}
+                  format={formatDurationSeconds}
+                  placeholder={t('workbench.editors.mqtt.will.delayPlaceholder')}
+                  disabled={!v5}
+                  ariaLabel={t('workbench.editors.mqtt.will.delayLabel')}
+                  style={{ width: 130 }}
+                  testId="mqtt-will-delay"
+                />
+              </span>
+            </Tooltip>
+          </ConfigProvider>
+        </ComposeUnit>
         <Checkbox
           checked={draft.lastWill.retain}
           onChange={(e) => setDraft((d) => ({ ...d, lastWill: { ...d.lastWill, retain: e.target.checked } }))}
@@ -166,7 +175,7 @@ const MqttLastWillTab: React.FC<MqttLastWillTabProps> = ({
           info={mqttSettingsRowInfo(t, 'willTopic')}
           testId="mqtt-will-topic"
         />
-      </div>
+      </ComposeBar>
       <EncodingErrorLine error={encodingError} testId="mqtt-will-encoding-error" />
     </div>
   );

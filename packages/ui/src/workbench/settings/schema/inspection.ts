@@ -35,6 +35,24 @@ registerSetting({
 });
 
 registerSetting({
+  key: 'inspection.cdpAskBeforeEnable',
+  subcategory: 'protocol',
+  type: 'boolean',
+  // ON by default: a press that turns Debug mode on first shows the banner
+  // the browser will draw, and waits for the word. The card's own tick
+  // writes this off; this row is the way back.
+  default: true,
+  schema: v.boolean(),
+  labelKey: 'workbench.settings.def.inspection.cdpAskBeforeEnable.label',
+  descriptionKey: 'workbench.settings.def.inspection.cdpAskBeforeEnable.description',
+  category: 'inspection',
+  tags: ['inspection', 'debugging', 'devtools', 'banner', 'confirm'],
+  scope: 'user',
+  requiresCapability: 'cdpInspection',
+  capabilityUnavailableHintKey: 'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint',
+});
+
+registerSetting({
   key: 'inspection.cdpScope',
   subcategory: 'protocol',
   type: 'enum',
@@ -69,6 +87,7 @@ registerSetting({
 declare module '@openheaders/ui/workbench/settings/types' {
   interface SettingsMap {
     'inspection.cdpEnabled': boolean;
+    'inspection.cdpAskBeforeEnable': boolean;
     'inspection.cdpScope': CdpScopeMode;
   }
 }

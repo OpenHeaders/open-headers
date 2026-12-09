@@ -34,8 +34,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': '指示条位于每个界面的页脚，紧挨在',
   'workbench.docs.body.debugMode.systemStatusLink': '系统状态',
   'workbench.docs.body.debugMode.control1Suffix':
-    '左侧。内嵌开关负责开启和关闭，彩色圆点跟踪它的健康状况，点击圆点 + 标签会打开一个弹出框，包含其余的一切' +
-    '——范围、按标签页固定，以及当前已附加标签页的列表。',
+    '左侧。内嵌开关负责开启和关闭，彩色圆点跟踪它的健康状况，点击圆点 + 标签会打开一个弹出框，包含其余的一切——范围、按标签页固定，以及一幅浏览器窗口的示意图，其中已附加的标签页带有圈框。',
   'workbench.docs.body.debugMode.surfaceCaption': '内嵌开关负责开启；圆点 + 标签打开弹出框，处理其余的一切。',
   'workbench.docs.body.debugMode.scopeHeading': '选择要检查的对象',
   'workbench.docs.body.debugMode.scope1Prefix': '下拉框',
@@ -53,11 +52,8 @@ export const workbenchDocsDebugMode = {
     '对浏览器横幅的同意——没有单独的提示。当前标签页尚未被该范围覆盖时，会出现一个',
   'workbench.docs.body.debugMode.includeTabPin': '包含此浏览器标签页',
   'workbench.docs.body.debugMode.consent1Suffix': '固定项，让你附加这一个标签页，而不必为其他一切扩大范围。',
-  'workbench.docs.body.debugMode.attached1Prefix': '列表',
-  'workbench.docs.body.debugMode.attachedTabs': '已附加的标签页',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    '展示调试模式当前正在驱动的每个标签页，各自带有跳转到该标签页的操作。已附加集合始终根据你的范围、你的固定' +
-    '项以及哪些面板处于打开状态重新计算——它反映的是当下，绝不是陈旧的快照。',
+  'workbench.docs.body.debugMode.drawn1':
+    '弹出框会画出浏览器的窗口及其标签页：调试模式当前正在驱动的标签页带绿色圈框，已暂停的带黄色圈框，点击画出的标签页即可切换到它。已附加集合始终根据你的范围、你的固定项以及哪些面板处于打开状态重新计算——它反映的是当下，绝不是陈旧的快照。',
   'workbench.docs.body.debugMode.scopeCaption': '已附加集合每次都重新推导——重新附加会重放它，不存储任何东西。',
   'workbench.docs.body.debugMode.bannerCalloutTitle': '横幅是浏览器全局的',
   'workbench.docs.body.debugMode.banner1Prefix':
@@ -98,8 +94,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': '且干净地完成附加。（关闭时圆点就是灰色。）',
   'workbench.docs.body.debugMode.stateYellowLabel': '黄色',
   'workbench.docs.body.debugMode.stateYellowPrefix': '某个标签页',
-  'workbench.docs.body.debugMode.stateYellowTerm': '回退到了启发式',
-  'workbench.docs.body.debugMode.stateYellowSuffix': '——通常是因为浏览器的调试横幅被关掉了，于是该标签页退回标准观察。',
+  'workbench.docs.body.debugMode.stateYellowTerm': '已暂停',
+  'workbench.docs.body.debugMode.stateYellowSuffix':
+    '——在浏览器的调试横幅上点了取消，于是该标签页退回标准观察，直到你恢复它。系统状态中的那一行保持绿色。',
   'workbench.docs.body.debugMode.stateRedLabel': '红色',
   'workbench.docs.body.debugMode.stateRedPrefix': '某个标签页',
   'workbench.docs.body.debugMode.stateRedTerm': '附加失败',

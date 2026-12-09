@@ -95,52 +95,12 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'Всплывающее окно — Справка по сочетаниям',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Показать или скрыть шпаргалку по сочетаниям клавиш всплывающего окна.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Всплывающее окно — Меню параметров',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'Открыть или закрыть выпадающее меню параметров в футере.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Всплывающее окно — Перейти к поиску',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'Перевести фокус клавиатуры в поле поиска активной вкладки.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Всплывающее окно — Предыдущая страница',
-  'workbench.settings.def.keyboard.popup.prevPage.description':
-    'Перейти к предыдущей странице правил в активной вкладке.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Всплывающее окно — Следующая страница',
-  'workbench.settings.def.keyboard.popup.nextPage.description':
-    'Перейти к следующей странице правил в активной вкладке.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Всплывающее окно — Вниз',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Перейти к следующей строке. ArrowDown всегда доступна как синоним.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Всплывающее окно — Вверх',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Перейти к предыдущей строке. ArrowUp всегда доступна как синоним.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Всплывающее окно — Развернуть / войти в подстроки',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Развернуть строку в фокусе. ArrowRight и Enter всегда доступны как синонимы.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Всплывающее окно — Свернуть / выйти из подстрок',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Свернуть строку в фокусе. ArrowLeft всегда доступна как синоним.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Всплывающее окно — Включить / выключить',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'Включить или выключить правило в фокусе. По умолчанию — клавиша пробела.',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Всплывающее окно — Изменить правило',
-  'workbench.settings.def.keyboard.popup.editRow.description':
-    'Открыть правило в фокусе в редакторе рабочего пространства.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Всплывающее окно — Копировать значение',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Скопировать основное значение строки в фокусе в буфер обмена.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Всплывающее окно — Удалить',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Пометить строку в фокусе к удалению. Нажмите ещё раз (или Enter), чтобы подтвердить.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Всплывающее окно — Добавить новое правило',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Создать новое правило из всплывающего окна.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label':
     'Всплывающее окно — Приостановить / возобновить все правила',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Приостановить или возобновить все правила во всех коллекциях.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'Всплывающее окно — Приостановить / возобновить коллекцию или папку',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    'Приостановить или возобновить коллекцию или папку в фокусе на вкладке «Коллекции». Не действует на отдельные строки правил — правила переключаются выключателем включения (Space).',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Всплывающее окно — Сменить тему',
   'workbench.settings.def.keyboard.popup.cycleTheme.description':
     'Переключаться по кругу между светлой, тёмной и автоматической темой.',
@@ -149,15 +109,14 @@ export const workbenchSettingsDefsKeyboard = {
     'Переключать всплывающее окно между компактной и просторной плотностью.',
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'Всплывающее окно — Открыть рабочее пространство',
   'workbench.settings.def.keyboard.popup.openWorkspace.description': 'Открыть полную вкладку рабочего пространства.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'Всплывающее окно — Открыть Браузерный перехватчик',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    'Открыть Браузерный перехватчик в рабочем пространстве.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Всплывающее окно — Открыть API-запросы',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description': 'Открыть API-запросы в рабочем пространстве.',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Всплывающее окно — Открыть настройки',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     'Открыть страницу настроек в новой вкладке рабочего пространства. Совпадает с сочетанием рабочего пространства.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Всплывающее окно — Вкладка «Эта страница»',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': 'Открыть вкладку правил «Эта страница».',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Всплывающее окно — Вкладка «Все правила»',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': 'Открыть вкладку «Все правила».',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Всплывающее окно — Вкладка «Коллекции»',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': 'Открыть вкладку «Коллекции».',
   'workbench.settings.def.keyboard.popup.toggleSurface.label':
     'Всплывающее окно — Переключить всплывающее окно / боковую панель',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
@@ -165,4 +124,13 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Всплывающее окно — Открыть экскурсию',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Повторить приветственную экскурсию с любой вкладки всплывающего окна.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Учитывать регистр',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Только слово целиком',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Регулярное выражение',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',
 } as const satisfies Catalog;

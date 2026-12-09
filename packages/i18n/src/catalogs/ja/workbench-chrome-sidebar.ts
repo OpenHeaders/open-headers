@@ -90,6 +90,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': '変数を編集',
   'workbench.sidebar.menu.createWorkflow': 'ワークフローを作成…',
   'workbench.sidebar.menu.export': 'エクスポート…',
+  'workbench.sidebar.menu.stopTrusting': 'このデバイスで信頼をやめる',
   'workbench.sidebar.menu.delete': '削除',
   'workbench.sidebar.menu.duplicate': '複製',
   'workbench.sidebar.menu.copyAs': '形式を指定してコピー',
@@ -113,10 +114,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': '要更新',
   'workbench.sidebar.badge.duplicateKey': 'キーが重複',
   'workbench.sidebar.badge.scratch': 'スクラッチ',
-  'workbench.sidebar.badge.scripts': 'スクリプト',
+  'workbench.sidebar.badge.notTrusted': '信頼されていません',
   'workbench.sidebar.badge.specDrift': '変更あり',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'このインポートされたリクエストは実行時に JavaScript を実行します。開いてスクリプトを確認してください。',
   'workbench.sidebar.badge.dirtyAria': '未保存の変更',
   'workbench.sidebar.rule.enable': 'ルールを有効化',
   'workbench.sidebar.rule.disable': 'ルールを無効化',
@@ -163,6 +162,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'ワークスペース変数',
   'workbench.sidebar.singleton.liveVariables': 'ライブ変数',
   'workbench.sidebar.singleton.packageLibrary': 'パッケージライブラリ',
+  'workbench.sidebar.singleton.rulesFile': 'ルールファイル',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -184,6 +184,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': '仕様の作成に失敗しました',
   'workbench.sidebar.toast.renameSpecFailed': '仕様の名前変更に失敗しました',
   'workbench.sidebar.toast.deleteSpecFailed': '仕様の削除に失敗しました',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'ルールファイルの削除に失敗しました',
   'workbench.sidebar.toast.createMockFailed': 'モックの作成に失敗しました',
   'workbench.sidebar.toast.renameMockFailed': 'モックの名前変更に失敗しました',
   'workbench.sidebar.toast.duplicateMockFailed': 'モックの複製に失敗しました',

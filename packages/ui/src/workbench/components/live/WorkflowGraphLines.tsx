@@ -6,9 +6,13 @@
  * capsule where the lines of a step with a run condition meet.
  *
  * A line the last run took is dark and its label bold; one it did not
- * take is dashed and its label struck. The lines of the selected step,
- * a selected line and the line under the pointer wear the accent, on
- * top of the others.
+ * take is dashed and its label struck. A highlighted line is drawn
+ * again over all the others, in the strong line colour and a little
+ * thicker — never in the accent, which is the selected step's border
+ * alone: the lines of the selected step, a selected line and the line
+ * under the pointer; and, while a step's path is shown, the lines on
+ * that path alone, the rest fading (`graph-path.ts`). The highlight is
+ * always in the page and only shown or hidden, so the change is eased.
  *
  * The lines lie under the nodes and their labels over them, so the
  * nodes are handed in as children and drawn between the two.
@@ -20,6 +24,7 @@ import { Tooltip } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
 import type { GraphLineState, LineTruth } from './graph-lines';
+import { FADE_TRANSITION, FADED_OPACITY, type GraphPath } from './graph-path';
 import { arrowHeadPath, type RoutedCapsule, type RoutedLine } from './graph-routing';
 
 export interface GraphLineView extends RoutedLine {
@@ -46,6 +51,8 @@ interface WorkflowGraphLinesProps {
   capsules: readonly GraphCapsuleView[];
   selectedStepId: string | null;
   selectedEdge: GraphEdgeRef | null;
+  /** The path the graph is showing — `null` while it shows none. */
+  path: GraphPath | null;
   /** Present on a graph that can be edited: a press on a line selects it. */
   onSelectEdge?: (edge: GraphEdgeRef) => void;
   onRemoveEdge?: (edge: GraphEdgeRef) => void;
@@ -54,7 +61,10 @@ interface WorkflowGraphLinesProps {
 }
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
-const ACCENT = 'var(--oh-wf-accent)';
+const TAKEN_INK = 'var(--oh-wf-line-taken)';
+const LIT_INK = TAKEN_INK;
+const LINE_W = 1.5;
+const LIT_LINE_W = 2;
 const LABEL_MAX_WIDTH = 118;
 const CAPSULE_MIN_W = 30;
 const CAPSULE_H = 16;
@@ -62,19 +72,72 @@ const CAPSULE_H = 16;
 const sameEdge = (a: GraphEdgeRef | null, b: GraphEdgeRef): boolean =>
   a !== null && a.from === b.from && a.to === b.to;
 
-const inkOf = (truth: LineTruth, hot: boolean): string =>
-  hot ? ACCENT : truth === 'taken' ? 'var(--oh-wf-line-taken)' : 'var(--oh-wf-line)';
+const inkOf = (truth: LineTruth): string => (truth === 'taken' ? TAKEN_INK : 'var(--oh-wf-line)');
 
 const dashOf = (truth: LineTruth): string | undefined => (truth === 'not-taken' ? '3 4' : undefined);
 
-/** Drawn last is drawn on top: the accent over a taken line over the rest. */
-const rankOf = (truth: LineTruth, hot: boolean): number => (hot ? 2 : truth === 'taken' ? 1 : 0);
+/** Drawn last is drawn on top: a taken line over the rest. */
+const rankOf = (truth: LineTruth): number => (truth === 'taken' ? 1 : 0);
+
+const fadedStyle = (faded: boolean): React.CSSProperties => ({
+  opacity: faded ? FADED_OPACITY : 1,
+  transition: FADE_TRANSITION,
+});
+
+const shownStyle = (shown: boolean): React.CSSProperties => ({ opacity: shown ? 1 : 0, transition: FADE_TRANSITION });
 
 const LABEL_INK: Record<GraphLineState['label'], React.CSSProperties> = {
   unknown: { color: 'var(--oh-wf-text-secondary)' },
   true: { color: 'var(--oh-wf-text)', fontWeight: 600 },
   false: { color: 'var(--oh-wf-text-secondary)', textDecoration: 'line-through' },
 };
+
+interface Emphasis {
+  lit: boolean;
+  faded: boolean;
+}
+
+/** A line's ink: its run, the port dot where it leaves a step, the arrowhead where it enters one. */
+const LineInk: React.FC<{
+  line: GraphLineView;
+  width: number;
+  /** Set on the line's own ink, which says its state to whoever reads the page. */
+  own?: Emphasis & { selected: boolean };
+}> = ({ line, width, own }) => (
+  <>
+    <path
+      data-testid={own && `wf-graph-edge-${line.from}-${line.to}`}
+      data-selected={own?.selected ? 'true' : undefined}
+      data-highlight={own?.lit ? 'true' : undefined}
+      data-faded={own?.faded ? 'true' : undefined}
+      data-truth={own && line.state.line}
+      d={line.d}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeDasharray={dashOf(line.state.line)}
+    />
+    <circle cx={line.port.x} cy={line.port.y} r={2.7} fill="currentColor" />
+    {line.arrow !== undefined && <path d={arrowHeadPath(line.arrow)} fill="currentColor" />}
+  </>
+);
+
+/** The arrow from a capsule into its step. */
+const CapsuleInk: React.FC<{ capsule: GraphCapsuleView; width: number }> = ({ capsule, width }) => (
+  <>
+    <path
+      d={capsule.d}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={width}
+      strokeLinecap="round"
+      strokeDasharray={dashOf(capsule.state)}
+    />
+    <path d={arrowHeadPath(capsule.arrow)} fill="currentColor" />
+  </>
+);
 
 const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
   width,
@@ -83,6 +146,7 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
   capsules,
   selectedStepId,
   selectedEdge,
+  path,
   onSelectEdge,
   onRemoveEdge,
   children,
@@ -90,14 +154,26 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
   const t = useT();
   const [hovered, setHovered] = useState<GraphEdgeRef | null>(null);
 
-  const drawn = lines
-    .map((line) => {
-      const selected = sameEdge(selectedEdge, line);
-      const hot =
-        selected || sameEdge(hovered, line) || line.from === selectedStepId || line.to === selectedStepId;
-      return { line, selected, hot };
-    })
-    .sort((a, b) => rankOf(a.line.state.line, a.hot) - rankOf(b.line.state.line, b.hot));
+  // While a path is shown it alone is highlighted, and what is off it fades.
+  const emphasisOfLine = (line: GraphLineView): Emphasis => {
+    const faded = path !== null && !path.holdsLine(line.from, line.to);
+    const lit =
+      !faded &&
+      (path !== null ||
+        sameEdge(selectedEdge, line) ||
+        sameEdge(hovered, line) ||
+        line.from === selectedStepId ||
+        line.to === selectedStepId);
+    return { lit, faded };
+  };
+  const emphasisOfCapsule = (capsule: GraphCapsuleView): Emphasis => {
+    const faded = path !== null && !path.steps.has(capsule.stepId);
+    return { lit: !faded && (path !== null || capsule.stepId === selectedStepId), faded };
+  };
+
+  const drawn = [...lines]
+    .sort((a, b) => rankOf(a.state.line) - rankOf(b.state.line))
+    .map((line) => ({ line, emphasis: emphasisOfLine(line) }));
 
   return (
     <>
@@ -112,36 +188,14 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
             key={capsule.stepId}
             data-testid={`wf-graph-capsule-arrow-${capsule.stepId}`}
             data-truth={capsule.state}
-            style={{ color: inkOf(capsule.state, capsule.stepId === selectedStepId) }}
+            style={{ color: inkOf(capsule.state), ...fadedStyle(emphasisOfCapsule(capsule).faded) }}
           >
-            <path
-              d={capsule.d}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeDasharray={dashOf(capsule.state)}
-            />
-            <path d={arrowHeadPath(capsule.arrow)} fill="currentColor" />
+            <CapsuleInk capsule={capsule} width={LINE_W} />
           </g>
         ))}
-        {drawn.map(({ line, selected, hot }) => (
-          <g key={`${line.from}->${line.to}`} style={{ color: inkOf(line.state.line, hot) }}>
-            <path
-              data-testid={`wf-graph-edge-${line.from}-${line.to}`}
-              data-selected={selected ? 'true' : undefined}
-              data-highlight={hot ? 'true' : undefined}
-              data-truth={line.state.line}
-              d={line.d}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={selected ? 2 : 1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={dashOf(line.state.line)}
-            />
-            <circle cx={line.port.x} cy={line.port.y} r={2.7} fill="currentColor" />
-            {line.arrow !== undefined && <path d={arrowHeadPath(line.arrow)} fill="currentColor" />}
+        {drawn.map(({ line, emphasis }) => (
+          <g key={`${line.from}->${line.to}`} style={{ color: inkOf(line.state.line), ...fadedStyle(emphasis.faded) }}>
+            <LineInk line={line} width={LINE_W} own={{ ...emphasis, selected: sameEdge(selectedEdge, line) }} />
             {/* Widened transparent twin — what the pointer meets. SVG
                 pointer-events re-enable under a none parent. */}
             <path
@@ -161,6 +215,19 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
             />
           </g>
         ))}
+        {/* The highlight, over every line's own ink. */}
+        <g style={{ color: LIT_INK }}>
+          {capsules.map((capsule) => (
+            <g key={capsule.stepId} style={shownStyle(emphasisOfCapsule(capsule).lit)}>
+              <CapsuleInk capsule={capsule} width={LIT_LINE_W} />
+            </g>
+          ))}
+          {lines.map((line) => (
+            <g key={`${line.from}->${line.to}`} style={shownStyle(emphasisOfLine(line).lit)}>
+              <LineInk line={line} width={LIT_LINE_W} />
+            </g>
+          ))}
+        </g>
       </svg>
       {children}
       {capsules.map((capsule) => (
@@ -186,6 +253,7 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
             lineHeight: '14px',
             fontWeight: 600,
             pointerEvents: 'none',
+            ...fadedStyle(emphasisOfCapsule(capsule).faded),
           }}
         >
           {t('workbench.editors.live.graph.capsuleAll')}
@@ -219,6 +287,7 @@ const WorkflowGraphLines: React.FC<WorkflowGraphLinesProps> = ({
               lineHeight: '15px',
               whiteSpace: 'nowrap',
               cursor: onSelectEdge ? 'pointer' : undefined,
+              ...fadedStyle(emphasisOfLine(line).faded),
             }}
           >
             <span

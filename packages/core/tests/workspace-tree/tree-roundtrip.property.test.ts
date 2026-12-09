@@ -170,6 +170,7 @@ function generateState(rng: Rng): { state: WorkspaceTreeState; unknowns: TreeUnk
       workspaceVariables,
       vault,
       trustedRoots: null,
+      specRules: null,
       specs: [spec],
       mocks: [mock],
       liveWorkflows: [liveWorkflow],

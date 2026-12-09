@@ -62,6 +62,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -69,6 +70,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -100,8 +102,12 @@ export interface WorkspaceSnapshot {
   vault: SyncVaultPostState[];
   /** Workspace trust list. Not sensitive — rides every transport. */
   trustedRoots: SyncTrustedRootsPostState[];
+  /** The workspace's rules file. Not sensitive — rides every transport. */
+  specRules: SyncSpecRulesPostState[];
   /** Collection order of the three trees. Not sensitive — rides every transport. */
   workspaceRoots: SyncWorkspaceRootsPostState[];
+  /** Who the workspace's work is by. Not sensitive; the server's alone to write. */
+  people: SyncPeoplePostState[];
   folders: SyncFolderPostState[];
   requests: SyncRequestPostState[];
   requestCollections: SyncRequestCollectionPostState[];
@@ -169,7 +175,9 @@ export const WorkspaceSnapshotSchema = v.object({
   specs: v.optional(v.array(v.unknown()), []),
   mocks: v.optional(v.array(v.unknown()), []),
   trustedRoots: v.optional(v.array(v.unknown()), []),
+  specRules: v.optional(v.array(v.unknown()), []),
   workspaceRoots: v.optional(v.array(v.unknown()), []),
+  people: v.optional(v.array(v.unknown()), []),
   templates: v.array(v.unknown()),
   templateCollections: v.array(v.unknown()),
   templateFolders: v.array(v.unknown()),
@@ -289,5 +297,30 @@ export type HostLocalSnapshotKey = (typeof HOST_LOCAL_SNAPSHOT_KEYS)[number];
 export function redactHostLocalSnapshotKeys(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
   const out = { ...snapshot };
   for (const key of HOST_LOCAL_SNAPSHOT_KEYS) out[key] = [];
+  return out;
+}
+
+/**
+ * Snapshot keys carrying a record the server writes by itself — the
+ * people record. Not a secrecy boundary: an authorship one. A host that
+ * replays a snapshot as writes of its own must not replay these, since
+ * no person's write to them is accepted. Mirrors `isServerAloneKind` in
+ * `@openheaders/core/identity` at the snapshot-array granularity.
+ */
+export const SERVER_ALONE_SNAPSHOT_KEYS = ['people'] as const satisfies ReadonlyArray<keyof WorkspaceSnapshot>;
+
+export type ServerAloneSnapshotKey = (typeof SERVER_ALONE_SNAPSHOT_KEYS)[number];
+
+/**
+ * Return a copy of `snapshot` with every {@link SERVER_ALONE_SNAPSHOT_KEYS}
+ * array replaced by an empty array. Pure; the input is not mutated.
+ *
+ * Call sites: the public copy, and a workspace's duplicate. The wire
+ * path does not call it: a joining host is sent the record as the
+ * server wrote it.
+ */
+export function redactServerAloneSnapshotKeys(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
+  const out = { ...snapshot };
+  for (const key of SERVER_ALONE_SNAPSHOT_KEYS) out[key] = [];
   return out;
 }

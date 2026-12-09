@@ -54,6 +54,9 @@ export interface MqttTabItemsInput {
   /** Does the request hold an own value on any knob — the Settings
    *  label's neutral has-content dot. */
   ownSettings: boolean;
+  /** The Scripts label's chip, between its text and its dot (the HTTP
+   *  catalog's `scriptsExtra`). */
+  scriptsExtra?: React.ReactNode;
 }
 
 /** A grid tab's marks: the neutral count badge while the grid has
@@ -88,6 +91,7 @@ export function buildMqttTabItems({
   unresolved = NO_UNRESOLVED_MQTT_SECTIONS,
   unsavedSettings = NO_UNSAVED_MQTT_SETTINGS,
   ownSettings,
+  scriptsExtra,
 }: MqttTabItemsInput): { key: MqttTabKey; label: React.ReactNode }[] {
   // The grid badges count the rows the user owns: a topic row with a
   // filter (the grid's trailing ghost never counts), a CONNECT user
@@ -139,7 +143,10 @@ export function buildMqttTabItems({
       label: tabLabel(
         'scripts',
         t('workbench.editors.mqtt.tab.scripts'),
-        toneDot(false, anyMqttScriptUnsaved(unsaved.scripts), anyScript),
+        <>
+          {scriptsExtra}
+          {toneDot(false, anyMqttScriptUnsaved(unsaved.scripts), anyScript)}
+        </>,
         t,
       ),
     },

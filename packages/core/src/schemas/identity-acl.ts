@@ -243,6 +243,11 @@ export const AuditDecisionSchema = v.object({
  *
  * `actorUserId` is immutable — the display layer always resolves
  * through `User.displayName` at view time (§9.3).
+ *
+ * `act` is the act the resolver was asked, on a row whose decision was
+ * made by act (the Permissions plan, section 2). Open text, not the
+ * list of names: acts are only ever added, and a row a newer build
+ * wrote reads as written.
  */
 export const AuditLogEntrySchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
@@ -250,6 +255,7 @@ export const AuditLogEntrySchema = v.object({
   seq: v.pipe(v.number(), v.integer(), v.minValue(1)),
   actorUserId: v.pipe(v.string(), v.minLength(1)),
   capability: CapabilitySchema,
+  act: v.optional(v.pipe(v.string(), v.minLength(1))),
   workspaceId: v.optional(UuidV7Schema),
   decision: AuditDecisionSchema,
   occurredAt: v.string(),

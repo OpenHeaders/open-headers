@@ -1,0 +1,296 @@
+/**
+ * A spec part's card — its shapes, whatever format the part is of.
+ *
+ * A name that is a part of the same text carries that part's outline
+ * key, so the card can lead there; a key is given only for a part the
+ * text holds. A reference to another file is named as written and never
+ * read. A plain value says where it is written by the names down to it,
+ * never by a place in the text, and so does a name whose reference a
+ * page can write anew, and a fact a field says beside its type; a value
+ * the card draws as its mark, its box or its quiet line says so as a
+ * field too (`lineFields`), and one it draws as its title or as the
+ * whole of its quiet line beside it (`titleAt`, `subtitleAt`); a
+ * description says so too, however many lines the text writes it over
+ * (`descriptionAt`) — a part's, and a field's own. A list
+ * of names the part writes itself says where it is written the same
+ * way (`listAt`), for a page that ticks them: on the section that
+ * lists the names, or on the field that does; so does a list of plain
+ * values — the values a schema allows — on the fact or the field that
+ * reads it, for a page that adds one and takes one. A field its schema can
+ * require says where that schema lists the names it requires
+ * (`requiredAt`), for a page that marks it; a field its part writes
+ * itself says where (`at`), for a page that writes under it what it
+ * does not say yet. The card
+ * holds no sentence of its own: a fixed heading or note is a label the
+ * view words, everything else is what the document wrote.
+ */
+
+import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+
+/** A run of a declared type: plain text, or a part's name. */
+export interface SpecCardTypePart {
+  text: string;
+  /** The outline key of the part this names, when the text holds it. */
+  outlineKey?: string;
+  /** A reference to another file — named as written, not read. */
+  external?: boolean;
+  /** The web address the run leads to, where the document wrote one beside it: an http or https one alone. */
+  href?: string;
+  /** What the document says of the run's name, said when the pointer rests on it: a tag's description. */
+  detail?: string;
+  /**
+   * Where the text writes this run, when the run is a plain value of
+   * the part's own that a page can write anew: the names from the
+   * text's root down to it. For a part's name it is where the
+   * reference to that part is written.
+   */
+  at?: readonly string[];
+}
+
+/** One thing the document says beside a type: a format, a default, the allowed values. */
+export interface SpecCardFact {
+  /** The document's keyword the fact is said after; absent for one that reads by itself. */
+  keyword?: string;
+  text: string;
+  /**
+   * Where the text writes the fact, when it is a plain value of the
+   * part's own that a page can write anew: the names from the text's
+   * root down to it.
+   */
+  at?: readonly string[];
+  /**
+   * Where the text writes the list the fact reads — the values a schema
+   * allows — when the part writes it itself and a page can add a value
+   * to it and take one from it: the names from the text's root down to
+   * its key.
+   */
+  listAt?: readonly string[];
+}
+
+/** A fact as one text: after its keyword, or by itself. */
+export function factText({ keyword, text }: SpecCardFact): string {
+  return keyword !== undefined ? `${keyword}: ${text}` : text;
+}
+
+export interface SpecCardField {
+  name: string;
+  type: SpecCardTypePart[];
+  /** What the document says beside the type, in its own keywords. */
+  facts: SpecCardFact[];
+  required: boolean;
+  deprecated: boolean;
+  /** The type's runs are names of a list, each a mark of its own: the tags a part has. */
+  marks?: true;
+  /**
+   * Where the text writes the field, when the part writes it itself and
+   * a page can write under it what the field can say and does not yet:
+   * the names from the text's root down to it.
+   */
+  at?: readonly string[];
+  /** Markdown, as the document wrote it. */
+  description?: string;
+  /**
+   * Where the text writes the description, when the part writes the
+   * field itself and a page can write it anew: the names from the
+   * text's root down to it.
+   */
+  descriptionAt?: readonly string[];
+  /**
+   * Where the text writes the list the type reads — the names it lists,
+   * the values a schema allows — when the part writes it itself and a
+   * page can add to it and take from it: the names from the text's root
+   * down to its key. A field with no type that says it is the list's
+   * place alone.
+   */
+  listAt?: readonly string[];
+  /**
+   * Where the text writes the list that says whether the field is
+   * required — its schema's, of its properties' names — when a page can
+   * add the field's name to it and take it out: the names from the
+   * text's root down to the list's key, which may not be written yet.
+   */
+  requiredAt?: readonly string[];
+}
+
+export interface SpecCardLink {
+  label: string;
+  /** The part's outline key; absent for a name the text holds no part for. */
+  outlineKey?: string;
+  /** The outline key of the group this names — worded as the sidebar words it. */
+  group?: string;
+  /** An operation's method. */
+  method?: string;
+  /** An operation's direction, where it has one in place of a method. */
+  action?: AsyncApiOperationAction;
+  /** Quiet text after the label: a declared type, a count, the scopes asked. */
+  detail?: string;
+  /** A reference to another file — named as written, not read. */
+  external?: boolean;
+}
+
+export type SpecCardHeadingLabel =
+  | 'authorization'
+  | 'pathParameters'
+  | 'queryParameters'
+  | 'headerParameters'
+  | 'cookieParameters'
+  | 'body'
+  | 'payload'
+  | 'example'
+  | 'responses'
+  | 'reply'
+  | 'operations'
+  | 'variables'
+  | 'usedBy';
+
+export type SpecCardHeading =
+  /** A fixed heading, worded by the view. */
+  | { kind: 'label'; label: SpecCardHeadingLabel }
+  /** A group's name, worded as the sidebar words it; `text` where it has no wording. */
+  | { kind: 'group'; outlineKey: string; text: string }
+  /** What the document wrote: a path, a flow, a place, a keyword. */
+  | { kind: 'text'; text: string };
+
+/** A fixed sentence under a heading, worded by the view. */
+export type SpecCardNote = 'everyServer' | 'everyMessage' | 'madeFromSchema';
+
+interface SpecCardSectionBase {
+  heading: SpecCardHeading | null;
+  /** The outline key of the part the heading names, when the text holds it. */
+  headingKey?: string;
+  /** Marks beside the heading: a media type. */
+  chips: string[];
+  /** The reusable part the section's own stands for, where the document wrote a reference. */
+  ref?: SpecCardTypePart;
+  /** One line under the heading, as the document wrote it. */
+  summary?: string;
+  note?: SpecCardNote;
+}
+
+export type SpecCardSection =
+  | (SpecCardSectionBase & {
+      kind: 'fields';
+      /** The schema the fields are of, when it has a name. */
+      of: SpecCardTypePart[];
+      fields: SpecCardField[];
+      /**
+       * The fields are what the part itself says, each named by the
+       * document's own keyword and not by a name its author chose: a
+       * view draws them as a label and its value.
+       */
+      keywords?: true;
+    })
+  | (SpecCardSectionBase & {
+      kind: 'links';
+      links: SpecCardLink[];
+      /**
+       * Where the text writes the list the links are the items of, when
+       * the part writes it itself and a page can add to it and take
+       * from it: the names from the text's root down to its key. A
+       * section with no link and no note that says it is the list's
+       * place alone.
+       */
+      listAt?: readonly string[];
+    })
+  /** Lines of text kept as they are: the part's own lines of the file, or an example. */
+  | (SpecCardSectionBase & { kind: 'lines'; text: string });
+
+export interface SpecCardCrumb {
+  text: string;
+  /** The outline key of the group this crumb is — worded as the sidebar words it. */
+  group?: string;
+}
+
+export interface SpecCard {
+  /** Where the part sits, from its outermost group down; empty for the document's head. */
+  where: SpecCardCrumb[];
+  /** The part's name; empty where the document's head gives none. */
+  title: string;
+  /**
+   * Where the text writes the title, when it is a plain value a page
+   * can write anew: the document's own. A part's title is its name,
+   * which is no value.
+   */
+  titleAt?: readonly string[];
+  /** The outline key of the group the card is of — its title is worded as the sidebar words it. */
+  titleGroup?: string;
+  method?: string;
+  /** An operation's direction, where it has one in place of a method. */
+  action?: AsyncApiOperationAction;
+  chip?: string;
+  /** The reusable part this one stands for, where the document wrote a reference. */
+  ref?: SpecCardTypePart;
+  deprecated: boolean;
+  /** One quiet line under the title: a version, an operation's id, a schema's own facts. */
+  subtitle?: string;
+  /** Where the text writes the quiet line, when it is one plain value a page can write anew: the document's version. */
+  subtitleAt?: readonly string[];
+  url?: string;
+  /**
+   * The plain values the marks, the box and the quiet line are drawn
+   * from, each a field under its own keyword: a server's host, pathname
+   * and protocol, a channel's address, an operation's direction, a
+   * schema's type and what it says beside it. A view that draws the
+   * marks, the box and the quiet line says them there alone; a page
+   * whose row has a line of its own lists them first among the part's
+   * fields, where it writes one anew, and draws no quiet line over
+   * them.
+   */
+  lineFields?: SpecCardField[];
+  /** Markdown, as the document wrote it. */
+  description?: string;
+  /**
+   * Where the text writes the description, when the part writes it
+   * itself and a page can write it anew: the names from the text's root
+   * down to it.
+   */
+  descriptionAt?: readonly string[];
+  sections: SpecCardSection[];
+  /** The card names a reference to another file. */
+  external: boolean;
+}
+
+/** A card before the door says where its part sits. */
+export type SpecCardBody = Omit<SpecCard, 'where' | 'external'>;
+
+export function fieldsSection(
+  heading: SpecCardHeading | null,
+  fields: SpecCardField[],
+  more: { chips?: string[]; of?: SpecCardTypePart[] } = {},
+): SpecCardSection {
+  return { kind: 'fields', heading, chips: more.chips ?? [], of: more.of ?? [], fields };
+}
+
+/** What a part itself says, each value a field under the document's keyword for it. */
+export function factsSection(
+  heading: SpecCardHeading | null,
+  fields: SpecCardField[],
+  more: { of?: SpecCardTypePart[] } = {},
+): SpecCardSection {
+  return { kind: 'fields', heading, chips: [], of: more.of ?? [], fields, keywords: true };
+}
+
+export function linksSection(
+  heading: SpecCardHeading | null,
+  links: SpecCardLink[],
+  headingKey?: string,
+  listAt?: readonly string[],
+): SpecCardSection {
+  return {
+    kind: 'links',
+    heading,
+    chips: [],
+    links,
+    ...(headingKey !== undefined ? { headingKey } : {}),
+    ...(listAt !== undefined ? { listAt } : {}),
+  };
+}
+
+export function linesSection(heading: SpecCardHeading | null, lines: string): SpecCardSection {
+  return { kind: 'lines', heading, chips: [], text: lines };
+}
+
+/** A field that says a plain value and nothing of a schema. */
+export function plainField(name: string, more: Partial<Omit<SpecCardField, 'name'>> = {}): SpecCardField {
+  return { name, type: [], facts: [], required: false, deprecated: false, ...more };
+}

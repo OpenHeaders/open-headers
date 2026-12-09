@@ -3,9 +3,10 @@
  * (`hostContext: 'chain'`) gets a READ-ONLY `oh.*` surface: the host
  * refuses `sendRequest` + `variables.set` while that execution is in
  * flight, and the gate is scoped to the execution id (interactive runs
- * are untouched; the id is unregistered after the run settles). The
- * read ops answer off the execution's variable scope when the run
- * carries one, else off the active workspace's mirrors.
+ * are untouched). The read ops answer off the execution's variable
+ * scope when the run carries one, else off the active workspace's
+ * mirrors. Once the run settles its id is answered nothing, and neither
+ * is an id the host never started.
  */
 
 import type {
@@ -14,6 +15,7 @@ import type {
   ScriptHostResponse,
   ScriptVariableScope,
 } from '@openheaders/core/scripts';
+import { EXECUTION_ENDED_MESSAGE } from '@openheaders/core/scripts/execution-ledger';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@openheaders/oracle/entity/environment-store', () => ({
@@ -50,15 +52,18 @@ vi.mock('@/background/modules/observability-log', () => ({
   recordLog: vi.fn(),
 }));
 
-import { handleScriptHostRequest, runScript } from '@/background/modules/offscreen-host';
+import { answerRoomCall, runScript } from '@/background/modules/offscreen-host';
 
-/** Replies collected by the fake sandbox while its script is running. */
+/** Replies collected by the fake document while its script is running. */
 let midRunReplies: ScriptHostResponse[];
 
-/** Execution id the last script.execute ran under. */
+/** What the host threw under a call the fake document fired mid-run, in place of a reply. */
+let midRunAccidents: unknown[];
+
+/** Execution id the last script.run ran under. */
 let lastExecutionId: string;
 
-/** Host ops the fake sandbox fires mid-run, echoing the execution id. */
+/** Host ops the fake document fires mid-run, echoing the execution id. */
 let midRunOps: Array<ScriptHostRequest['op']>;
 
 function hostRequest(executionId: string, op: ScriptHostRequest['op']): ScriptHostRequest {
@@ -92,6 +97,7 @@ function hostRequest(executionId: string, op: ScriptHostRequest['op']): ScriptHo
 
 beforeEach(() => {
   midRunReplies = [];
+  midRunAccidents = [];
   midRunOps = [];
   vi.stubGlobal('chrome', {
     offscreen: {
@@ -100,14 +106,18 @@ beforeEach(() => {
       hasDocument: vi.fn(async () => true),
     },
     runtime: {
-      // Fake sandbox: on script.execute, fire the configured host RPCs
-      // with the request's own execution id (exactly what the real
-      // sandbox does mid-script), then reply with a success result.
+      // Fake document: on script.run, fire the configured host RPCs
+      // with the request's own execution id (exactly what a run in a
+      // room does mid-script), then reply with a success result.
       sendMessage: vi.fn(async (msg: { type: string; request: { executionId: string } }) => {
-        if (msg.type !== 'script.execute') throw new Error(`unexpected message ${msg.type}`);
+        if (msg.type !== 'script.run') throw new Error(`unexpected message ${msg.type}`);
         lastExecutionId = msg.request.executionId;
         for (const op of midRunOps) {
-          midRunReplies.push(await handleScriptHostRequest(hostRequest(msg.request.executionId, op)));
+          try {
+            midRunReplies.push(await answerRoomCall(hostRequest(msg.request.executionId, op)));
+          } catch (accident) {
+            midRunAccidents.push(accident);
+          }
         }
         const result: ScriptExecutionResult = {
           executionId: msg.request.executionId,
@@ -161,13 +171,12 @@ describe('chain-context host-RPC gate', () => {
   it('does not gate interactive executions', async () => {
     midRunOps = ['sendRequest'];
     await runScript(scriptInput);
-    expect(midRunReplies).toHaveLength(1);
-    const reply = midRunReplies[0];
-    expect(reply.ok).toBe(false);
-    // The interactive path fails differently here (no executor wired in
-    // this harness) — asserting the message proves the chain gate did
-    // NOT fire for an interactive run.
-    if (!reply.ok) expect(reply.error).toMatch(/request executor not wired/);
+    // The gate refused nothing: the call went on to the servicing, which
+    // has no executor wired in this harness — an accident inside the
+    // host, thrown and not answered.
+    expect(midRunReplies).toEqual([]);
+    expect(midRunAccidents).toHaveLength(1);
+    expect(String(midRunAccidents[0])).toMatch(/request executor not wired/);
   });
 
   it("serves the read ops off the run's variable scope while it is in flight, and forgets it after", async () => {
@@ -175,20 +184,27 @@ describe('chain-context host-RPC gate', () => {
     const scope: ScriptVariableScope = {
       readVariable: async (reference) =>
         reference === 'X' ? 'scoped-x' : reference === 'vault.X' ? 'scoped-vault' : null,
+      takeWorkspaceVariable: () => {},
     };
     await runScript({ ...scriptInput, hostContext: 'chain', scope });
     expect(midRunReplies.map((reply) => (reply.ok ? reply.value : reply.error))).toEqual(['scoped-x', 'scoped-vault']);
-    const after = await handleScriptHostRequest(hostRequest(lastExecutionId, 'variables.get'));
-    expect(after).toMatchObject({ ok: true, value: null });
+    const after = await answerRoomCall(hostRequest(lastExecutionId, 'variables.get'));
+    expect(after).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 
-  it('unregisters the execution id after the chain run settles', async () => {
+  it('answers nothing under the execution id once the chain run settled', async () => {
     midRunOps = [];
     await runScript({ ...scriptInput, hostContext: 'chain' });
-    // The SAME id that was gated mid-run is no longer gated post-run —
-    // the refusal message gives way to the ungated failure mode.
-    const reply = await handleScriptHostRequest(hostRequest(lastExecutionId, 'sendRequest'));
-    expect(reply.ok).toBe(false);
-    if (!reply.ok) expect(reply.error).toMatch(/request executor not wired/);
+    // A call made after the run is not served outside the run's tier:
+    // the same id that was read-only mid-run is answered nothing at all.
+    for (const op of ['sendRequest', 'variables.set', 'vault.get'] as const) {
+      const reply = await answerRoomCall(hostRequest(lastExecutionId, op));
+      expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
+    }
+  });
+
+  it('answers nothing under an id this host never started', async () => {
+    const reply = await answerRoomCall(hostRequest('forged-by-sibling', 'vault.get'));
+    expect(reply).toMatchObject({ ok: false, error: EXECUTION_ENDED_MESSAGE });
   });
 });

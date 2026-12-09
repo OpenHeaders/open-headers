@@ -13,6 +13,8 @@ export const shared = {
   'shared.action.copy': 'Copier',
   'shared.action.remove': 'Retirer',
   'shared.action.openWindowsSettings': 'Ouvrir les paramètres Windows',
+  'shared.permissions.readOnlyLine':
+    'Vous pouvez seulement lire cet espace de travail. Les modifications faites ici ne sont pas enregistrées.',
   'shared.toast.copiedToClipboard': 'Copié dans le presse-papiers',
   'shared.toast.copyFailed': 'Accès au presse-papiers refusé — copiez la valeur manuellement',
   'shared.count.rules': ({ count }, locale) =>

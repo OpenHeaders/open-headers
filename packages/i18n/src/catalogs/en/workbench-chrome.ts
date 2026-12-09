@@ -37,6 +37,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Don’t save',
   'workbench.tabbar.closeGuard.cancel': 'Cancel',
   'workbench.tabbar.closeGuard.save': 'Save changes',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Close this tab?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'has changes that are not saved.',
+  'workbench.tabbar.closeGuard.closeTab': 'Close tab',
   'workbench.tabbar.closeGuard.draftTitle': 'Discard draft?',
   'workbench.tabbar.closeGuard.draftBody':
     'hasn’t been published yet. Discarding deletes the draft; keeping leaves it in your sidebar to finish later.',
@@ -96,6 +99,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Open Trusted Certificates',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Open Live Variables',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Open Package Library',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Open Rules File',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Open Environment: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -342,6 +346,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Notifications',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Spec Preview',
   'workbench.toolWindows.varScope': 'Variable Scope',
   'workbench.toolWindows.variables': 'Variables',
   'workbench.toolWindows.workflowStatus': 'Workflow Status',
@@ -370,6 +375,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'In-app documentation for rules, variables, workflows, and the workbench itself — browse without leaving ' +
     'the app.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'The part of the open spec your caret is in, read as documentation from the text as it stands.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'The variables the active tab references and every scope they resolve against. A bare',
   'workbench.toolWindows.info.varScope.summaryMiddle': 'falls through the priority order below; namespaced refs like',
@@ -1255,10 +1262,17 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'as the modifier key.',
   'workbench.shortcuts.regionsCaption': 'Four chords park your focus in one of four shell regions.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'The workbench',
+  'workbench.docs.nav.area.openHeaders.summary': 'What the product is, how it compares, and what has shipped.',
+  'workbench.docs.nav.area.httpRules.summary': 'Rules that change the requests and responses of the pages you browse.',
+  'workbench.docs.nav.area.variables.summary': 'Values that rules, requests and workflows all read.',
+  'workbench.docs.nav.area.workbench.summary': 'The window itself: its tabs, its status, its keys.',
+  'workbench.docs.nav.area.apiRequests.summary': 'Requests you build and send yourself, saved in collections.',
+  'workbench.docs.nav.area.workflows.summary': 'Saved requests chained into steps, run by hand or on a schedule.',
   'workbench.docs.nav.group.concepts': 'Concepts',
   'workbench.docs.nav.group.modifyRequests': 'Modify Requests',
   'workbench.docs.nav.group.modifyResponses': 'Modify Responses',
@@ -1279,6 +1293,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Actions',
   'workbench.docs.nav.actions.summary':
     'The "do" half of a rule — modify request, modify response, or run code. Pairs with conditions.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Overview',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Where requests are kept, what one is set up with, and what it can do.',
+  'workbench.docs.nav.workflowsOverview.title': 'Overview',
+  'workbench.docs.nav.workflowsOverview.summary': 'What a workflow is, what a step does, and how a run reads.',
   'workbench.docs.nav.variables.title': 'Variables',
   'workbench.docs.nav.variables.summary':
     'Five variable scopes — vault, environment, collection, workspace, live — and how references resolve.',

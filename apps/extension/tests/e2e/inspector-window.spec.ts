@@ -1,0 +1,598 @@
+/**
+ * The Inspect window — the panel in a window of its own, held on one tab.
+ *
+ * The spec sends the ask the popup's "Inspect this tab" button sends
+ * (`openInspectorWindow`) from an extension page, for two tabs of a site
+ * it serves itself:
+ *
+ *   1. The ask opens one window on the first tab: the background holds
+ *      that tab, the window names it in the line above its toolbar and in
+ *      its title, and lists a request the tab makes.
+ *   2. The ask for the second tab moves that window there without loading
+ *      its page again: no second window, the same document, its address
+ *      and the hold on the second tab, no row of the first tab left; a
+ *      request the second tab makes is listed, one the first tab makes
+ *      is not.
+ *   3. The ask for the first tab again moves it back the same way.
+ *   4. Following the tab in front is off in a new window and is the
+ *      window's own choice: the switch on its page turns it on, another
+ *      extension page and a panel address typed by hand — which shows no
+ *      such switch — do not, and a move to another tab keeps it as chosen.
+ *   5. With following on the window moves, in place, to a web page that
+ *      comes in front; it stays on its tab, and says so, while a page the
+ *      browser will not let it enter is in front; when its tab closes it
+ *      stays open on no tab, says so and waits, and takes the next web page
+ *      that comes in front.
+ *   6. With following on, a tab the window comes back to shows the list
+ *      it left and the requests the tab made meanwhile. A new turn-on of
+ *      following starts every tab over but the one the window is on.
+ *   7. With Debug mode on, the tab a following window holds is debugged
+ *      under one ask that moves with it, and the window says so: the tab
+ *      it leaves is let go, and with following turned off the tab it is
+ *      left on stays debugged under that ask.
+ *   8. While its page says it holds an unsaved edit — a word taken only
+ *      from the window's own page, sent here as the page sends it — the
+ *      window stays on its tab and says why: a web page that comes in front
+ *      does not take it, nor does the ask for another tab. Once the edit is
+ *      saved it goes to the tab in front.
+ *   9. The Follow switch's label opens a card that says how following
+ *      stands and draws the browser from what is there: every browser
+ *      window but the Inspect window, the one last in front marked, the tab
+ *      the window is on ringed with its site's icon; it is gone again when
+ *      the pointer leaves.
+ *  10. Debug mode's card, opened from the window's footer, draws the same
+ *      browser in place of a list: the debugged tab is ringed as attached,
+ *      the window's own tab is not pressed, and a press on another drawn
+ *      tab switches the browser to it.
+ *  11. A line typed in the Console and not run stays with its tab: the tab
+ *      the window moves to has a line of its own, the tab it comes back to
+ *      shows the line it left, and Enter runs it in that tab.
+ *
+ * Run headless, the browser names the active tab of the window made last
+ * as the one in front, so leg 5 brings its pages in front in a browser
+ * window it makes after the Inspect window, and legs 6 and 7 in that one.
+ */
+
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { launchExtensionContext } from './fixtures/launch-extension';
+import { WorkbenchPage } from './pages/workbench-page';
+
+const extensionPath = path.resolve(__dirname, '../../dist/chrome');
+const HOLD_KEY = 'oh.inspectorWindow';
+
+/** The site's icon: one transparent pixel. */
+const SITE_ICON = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title>
+<link rel="icon" type="image/png" href="/favicon.png"></head><body>
+<script>
+  document.title = 'Site ' + location.pathname;
+  window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
+</script></body></html>`;
+
+declare global {
+  interface Window {
+    ohRequest(marker: string): Promise<unknown>;
+  }
+}
+
+interface Hold {
+  windowId: number;
+  windowTabId: number;
+  tabId: number | null;
+  token: string | null;
+  follow: boolean;
+  followId: string | null;
+  followFrom: { tabId: number; token: string } | null;
+  incognito: boolean;
+  unsaved: boolean;
+}
+
+let server: http.Server;
+let origin: string;
+let context: BrowserContext;
+let workbench: WorkbenchPage;
+let workbenchPage: Page;
+let first: { page: Page; id: number };
+let second: { page: Page; id: number };
+let windowPage: Page;
+let windowDocument: number;
+
+async function siteTab(pathname: string): Promise<{ page: Page; id: number }> {
+  const page = await context.newPage();
+  await page.goto(`${origin}${pathname}`);
+  return { page, id: await workbench.tabIdForUrl(`${origin}${pathname}`) };
+}
+
+function hold(): Promise<Hold | null> {
+  return workbenchPage.evaluate(
+    async (key) => ((await chrome.storage.session.get(key))[key] as Hold | undefined) ?? null,
+    HOLD_KEY,
+  );
+}
+
+function rowsOf(marker: string): Locator {
+  return windowPage.locator('.dt-row').filter({ hasText: `oh-case=${marker}` });
+}
+
+/** The window's page is the document it was, on the tab asked for. */
+async function expectMovedInPlace(tabId: number): Promise<void> {
+  await expect.poll(() => windowPage.evaluate(() => window.location.search)).toBe(`?ohInspectTabId=${tabId}`);
+  expect(await windowPage.evaluate(() => performance.timeOrigin)).toBe(windowDocument);
+  expect(context.pages().filter((page) => page.url().includes('/panel.html'))).toHaveLength(1);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  test.setTimeout(90_000);
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname.startsWith('/api/')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ name: 'John Doe', case: url.searchParams.get('oh-case') }));
+      return;
+    }
+    if (url.pathname === '/favicon.png') {
+      res.writeHead(200, { 'content-type': 'image/png' });
+      res.end(SITE_ICON);
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(SITE_PAGE);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  context = await launchExtensionContext('', extensionPath, ['--silent-debugger-extension-api']);
+  const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  const extensionId = sw.url().split('/')[2]!;
+  workbenchPage = await context.newPage();
+  workbench = await WorkbenchPage.open(workbenchPage, extensionId);
+  // The panel's tour would lie over the list on a fresh profile.
+  await workbenchPage.evaluate(() => chrome.storage.local.set({ panelOnboardingCompleted: true }));
+  // The ask waits for the background's start; the start has its own budget here.
+  await expect(async () => {
+    const res = await workbench.rpc<{ snapshot?: { cdp?: object } }>('getStatusSnapshot');
+    expect(res?.snapshot?.cdp).toBeTruthy();
+  }).toPass({ timeout: 30_000 });
+
+  first = await siteTab('/first');
+  second = await siteTab('/second');
+});
+
+test.afterAll(async () => {
+  await context?.close();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+test('the ask opens one window, held on the tab asked for', async () => {
+  const arriving = context.waitForEvent('page');
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  windowPage = await arriving;
+  await expect(windowPage.locator('.dt-panel-root')).toBeVisible({ timeout: 15_000 });
+  expect(new URL(windowPage.url()).search).toBe(`?ohInspectTabId=${first.id}`);
+  windowDocument = await windowPage.evaluate(() => performance.timeOrigin);
+  expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
+
+  // The window says which tab it is on, in the page's own words, and offers to follow.
+  const strip = windowPage.getByTestId('held-window-strip');
+  // The line stands at the top of the window, above the toolbar.
+  const lineBottom = await strip.evaluate((line) => line.getBoundingClientRect().bottom);
+  const toolbarTop = await windowPage.locator('.dt-toolbar').evaluate((bar) => bar.getBoundingClientRect().top);
+  expect(await strip.evaluate((line) => line.getBoundingClientRect().top)).toBe(0);
+  expect(lineBottom).toBeLessThanOrEqual(toolbarTop);
+  await expect(strip.locator('> *').first()).toHaveClass('dt-held-strip-follow');
+  await expect(strip.locator('> *').first()).toContainText('Follow the focused tab');
+  await expect(strip.getByTestId('held-window-tab')).toContainText('Site /first');
+  await expect(strip.getByTestId('held-window-tab')).toContainText(new URL(origin).host);
+  await expect(strip.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(windowPage).toHaveTitle('Site /first — Open Headers');
+
+  await first.page.evaluate(() => window.ohRequest('first-a'));
+  await expect(rowsOf('first-a')).toHaveCount(1, { timeout: 10_000 });
+});
+
+test('the ask for another tab moves the window there without loading its page again', async () => {
+  const before = await hold();
+  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
+
+  await expectMovedInPlace(second.id);
+  const after = await hold();
+  expect(after).toMatchObject({ windowId: before?.windowId, windowTabId: before?.windowTabId, tabId: second.id });
+  expect(after?.token).not.toBe(before?.token);
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /second');
+  await expect(rowsOf('first-a')).toHaveCount(0);
+
+  await first.page.evaluate(() => window.ohRequest('stray-a'));
+  await second.page.evaluate(() => window.ohRequest('second-b'));
+  await expect(rowsOf('second-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('stray-a')).toHaveCount(0);
+});
+
+test('the ask for the first tab again moves it back the same way', async () => {
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+
+  await expectMovedInPlace(first.id);
+  expect(await hold()).toMatchObject({ tabId: first.id });
+  await expect(rowsOf('second-b')).toHaveCount(0);
+
+  await second.page.evaluate(() => window.ohRequest('stray-b'));
+  await first.page.evaluate(() => window.ohRequest('back-a'));
+  await expect(rowsOf('back-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('stray-b')).toHaveCount(0);
+});
+
+/** A page of the extension asks for following; the background says whether it took the ask. */
+function askFollow(page: Page, follow: boolean): Promise<{ ok: boolean }> {
+  return page.evaluate((on) => chrome.runtime.sendMessage({ type: 'setInspectorWindowFollow', follow: on }), follow);
+}
+
+test('following is the window’s own choice, off until its own page turns it on', async () => {
+  expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
+
+  // Another extension page, and a panel address typed by hand, are not the window.
+  expect(await askFollow(workbenchPage, true)).toEqual({ ok: false });
+  const typed = await context.newPage();
+  await typed.goto(windowPage.url());
+  await expect(typed.locator('.dt-panel-root')).toBeVisible({ timeout: 15_000 });
+  await expect(typed.getByTestId('held-window-strip')).toHaveCount(0);
+  expect(await askFollow(typed, true)).toEqual({ ok: false });
+  await typed.close();
+  expect(await hold()).toMatchObject({ follow: false });
+
+  // The window's own switch turns it on, and shows what the background kept.
+  const follow = windowPage.getByTestId('held-window-strip').getByRole('switch');
+  await follow.click();
+  await expect.poll(hold).toMatchObject({ tabId: first.id, follow: true });
+  await expect(follow).toHaveAttribute('aria-checked', 'true');
+
+  // A move to another tab keeps the choice.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
+  await expectMovedInPlace(second.id);
+  expect(await hold()).toMatchObject({ tabId: second.id, follow: true });
+
+  await expect(follow).toHaveAttribute('aria-checked', 'true');
+  await follow.click();
+  await expect.poll(hold).toMatchObject({ tabId: second.id, follow: false });
+  await expect(follow).toHaveAttribute('aria-checked', 'false');
+});
+
+/** The tab the browser names as the one in front. */
+function tabInFront(): Promise<number | undefined> {
+  return workbenchPage.evaluate(
+    async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id,
+  );
+}
+
+/** A new tab comes in front in a browser window; says its id. */
+function bringInFront(windowId: number, url: string): Promise<number> {
+  return workbenchPage.evaluate(
+    async ([inWindow, address]) =>
+      (await chrome.tabs.create({ windowId: inWindow, url: address, active: true })).id ?? -1,
+    [windowId, url] as const,
+  );
+}
+
+test('with following on, the window moves with the tab in front and outlives its tab', async () => {
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+
+  // A web page in a browser window made now is the tab in front.
+  let arriving = context.waitForEvent('page');
+  const front = await workbenchPage.evaluate(async (url) => {
+    const created = await chrome.windows.create({ url });
+    return { windowId: created?.id ?? -1, tabId: created?.tabs?.[0]?.id ?? -1 };
+  }, `${origin}/front`);
+  const frontPage = await arriving;
+  await expectMovedInPlace(front.tabId);
+  expect(await hold()).toMatchObject({ tabId: front.tabId, follow: true });
+  await frontPage.waitForLoadState('load');
+  await frontPage.evaluate(() => window.ohRequest('front-a'));
+  await expect(rowsOf('front-a')).toHaveCount(1, { timeout: 10_000 });
+
+  // A page the browser will not let it enter comes in front: the window stays on the tab it has.
+  const browserPage = await bringInFront(front.windowId, 'chrome://version/');
+  await expect.poll(tabInFront).toBe(browserPage);
+  await windowPage.waitForTimeout(1_000);
+  expect(await hold()).toMatchObject({ tabId: front.tabId });
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Still on');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /front');
+  await expect(windowPage.getByTestId('held-window-stays')).toHaveText('The focused tab can’t be inspected.');
+
+  // Its tab closes: the window stays open, the same document, on no tab.
+  await workbenchPage.evaluate((tabId) => chrome.tabs.remove(tabId), front.tabId);
+  await expect.poll(hold).toMatchObject({ tabId: null, token: null, follow: true });
+  expect(windowPage.isClosed()).toBe(false);
+  expect(await windowPage.evaluate(() => performance.timeOrigin)).toBe(windowDocument);
+  await expect(windowPage.getByTestId('held-window-no-tab')).toHaveText('No tab to inspect');
+  await expect(windowPage.getByTestId('held-window-stays')).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-waiting')).toContainText('Waiting for a tab');
+  await expect(windowPage.getByRole('button', { name: 'Reload page' })).toHaveCount(0);
+  await expect(windowPage).toHaveTitle('No tab to inspect — Open Headers');
+
+  // A web page comes in front again: the window takes it.
+  arriving = context.waitForEvent('page');
+  const next = await bringInFront(front.windowId, `${origin}/next`);
+  const nextPage = await arriving;
+  await expectMovedInPlace(next);
+  expect(await hold()).toMatchObject({ tabId: next, follow: true });
+  await nextPage.waitForLoadState('load');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /next');
+  await expect(windowPage.getByTestId('held-window-no-tab')).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-waiting')).toHaveCount(0);
+  await expect(windowPage).toHaveTitle('Site /next — Open Headers');
+  await nextPage.evaluate(() => window.ohRequest('next-a'));
+  await expect(rowsOf('next-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('front-a')).toHaveCount(0);
+});
+
+/** A tab that is there comes in front again. */
+function bringBack(tabId: number): Promise<void> {
+  return workbenchPage.evaluate(async (id) => {
+    await chrome.tabs.update(id, { active: true });
+  }, tabId);
+}
+
+test('with following on, a tab the window comes back to shows the list it left and what the tab did meanwhile', async () => {
+  const held = await hold();
+  const home = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true });
+  const homePage = context.pages().find((page) => page.url() === `${origin}/next`);
+  if (!homePage) throw new Error('the tab the window is on has no page');
+  await expect(rowsOf('next-a')).toHaveCount(1);
+
+  // Another web page comes in front: the window leaves, and the tab it left goes on making requests.
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, home);
+  const arriving = context.waitForEvent('page');
+  const away = await bringInFront(windowId, `${origin}/away`);
+  const awayPage = await arriving;
+  await expectMovedInPlace(away);
+  await awayPage.waitForLoadState('load');
+  await awayPage.evaluate(() => window.ohRequest('away-a'));
+  await homePage.evaluate(() => window.ohRequest('next-meanwhile'));
+  await expect(rowsOf('away-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(0);
+  await expect(rowsOf('next-meanwhile')).toHaveCount(0);
+
+  // The tab it left comes in front again: the same session of it, its rows and the one made meanwhile.
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  expect(await hold()).toMatchObject({ tabId: home, token: held?.token });
+  await expect(rowsOf('next-meanwhile')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(1);
+  await expect(rowsOf('away-a')).toHaveCount(0);
+
+  // A new turn-on of following: the tab the window is on keeps its list, the other starts over.
+  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+  await expect(rowsOf('next-a')).toHaveCount(1);
+  await bringBack(away);
+  await expectMovedInPlace(away);
+  await awayPage.evaluate(() => window.ohRequest('away-b'));
+  await expect(rowsOf('away-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('away-a')).toHaveCount(0);
+
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  await expect(rowsOf('next-meanwhile')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('next-a')).toHaveCount(1);
+});
+
+/** The tabs Debug mode is attached to. */
+async function debuggedTabs(): Promise<number[]> {
+  const res = await workbench.rpc<{ snapshot?: { cdp?: { context?: { tabs?: Array<{ tabId: number }> } } } }>(
+    'getStatusSnapshot',
+  );
+  return (res?.snapshot?.cdp?.context?.tabs ?? []).map((tab) => tab.tabId);
+}
+
+test('with Debug mode on, a following window’s tab is debugged under one ask that moves with it', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true, followId: expect.any(String) });
+
+  await workbenchPage.evaluate(async () => {
+    const kept = await chrome.storage.local.get('oh.settings.user');
+    await chrome.storage.local.set({
+      'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': true },
+    });
+  });
+  await expect.poll(debuggedTabs).toEqual([heldTab]);
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveText(
+    'Debug mode is on: each tab it follows is debugged.',
+  );
+
+  // Another web page comes in front: the ask moves with the window.
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, heldTab);
+  const after = await bringInFront(windowId, `${origin}/after`);
+  await expectMovedInPlace(after);
+  await expect.poll(debuggedTabs).toEqual([after]);
+  expect(await hold()).toMatchObject({ tabId: after, followId: held?.followId });
+
+  // Following turned off: the tab the window is left on stays debugged, under the same ask.
+  expect(await askFollow(windowPage, false)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: after, follow: false, followId: held?.followId });
+  await windowPage.waitForTimeout(500);
+  expect(await debuggedTabs()).toEqual([after]);
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveCount(0);
+});
+
+/** A page of the extension says whether it holds an unsaved edit; the background says whether it took the word. */
+function sayUnsaved(page: Page, unsaved: boolean): Promise<{ ok: boolean }> {
+  return page.evaluate((on) => chrome.runtime.sendMessage({ type: 'setInspectorWindowUnsaved', unsaved: on }), unsaved);
+}
+
+test('an unsaved edit keeps the window on its tab until it is saved', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: false, unsaved: false });
+  const stays = windowPage.getByTestId('held-window-stays');
+
+  // The word is the window's own: another extension page's is not taken.
+  expect(await sayUnsaved(workbenchPage, true)).toEqual({ ok: false });
+  expect(await sayUnsaved(windowPage, true)).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: heldTab, unsaved: true });
+  await expect(stays).toHaveCount(0);
+
+  // With following on, a web page that comes in front does not take the window: it says why it stays.
+  expect(await askFollow(windowPage, true)).toEqual({ ok: true });
+  const windowId = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, heldTab);
+  const other = await bringInFront(windowId, `${origin}/other`);
+  await expect.poll(tabInFront).toBe(other);
+  await windowPage.waitForTimeout(1_000);
+  expect(await hold()).toMatchObject({ tabId: heldTab, token: held?.token, unsaved: true });
+  await expect(stays).toHaveText('An unsaved edit keeps the window on this tab.');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Still on');
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /after');
+  await expect(windowPage.getByTestId('held-window-debugged')).toHaveCount(0);
+
+  // The ask for another tab is held back the same way.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  expect(await hold()).toMatchObject({ tabId: heldTab, token: held?.token });
+  expect(new URL(windowPage.url()).search).toBe(`?ohInspectTabId=${heldTab}`);
+  await expect(stays).toHaveText('An unsaved edit keeps the window on this tab.');
+
+  // Saved: the window goes to the tab in front, and says it no more.
+  expect(await sayUnsaved(windowPage, false)).toEqual({ ok: true });
+  await expectMovedInPlace(other);
+  expect(await hold()).toMatchObject({ tabId: other, unsaved: false });
+  await expect(stays).toHaveCount(0);
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText('Site /other');
+});
+
+test('the Follow label opens a card that draws the browser, with the window’s tab ringed', async () => {
+  const held = await hold();
+  expect(held).toMatchObject({ follow: true });
+  const { windows, focused } = await workbenchPage.evaluate(async (inspectWindowId) => {
+    const all = await chrome.windows.getAll({ populate: true });
+    const key = 'oh.inspectorWindow.focused';
+    return {
+      windows: all.filter((each) => each.id !== inspectWindowId).map((each) => (each.tabs ?? []).length),
+      focused: (await chrome.storage.session.get(key))[key] as number | undefined,
+    };
+  }, held?.windowId ?? -1);
+  const heldWindow = await workbenchPage.evaluate(
+    async (tabId) => (await chrome.tabs.get(tabId)).windowId,
+    held?.tabId ?? -1,
+  );
+  // Following, the window is on the tab in front: the browser window last in front is its tab's.
+  expect(focused).toBe(heldWindow);
+
+  const card = windowPage.getByTestId('held-window-card');
+  await expect(card).toHaveCount(0);
+  await windowPage.getByTestId('held-window-follow-label').hover();
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId('held-window-card-now')).toHaveText(
+    'On: the window is on the focused tab, “Site /other”.',
+  );
+
+  // Every browser window but the Inspect window itself, each with the count of its tabs.
+  const drawn = card.getByTestId('mini-browser-window');
+  await expect(drawn).toHaveCount(windows.length);
+  for (const [index, tabs] of windows.entries()) {
+    await expect(drawn.nth(index).locator('.oh-mini-browser-count')).toHaveText(tabs === 1 ? '1 tab' : `${tabs} tabs`);
+  }
+
+  // The window's tab is ringed, in the browser window marked as the one last clicked into, with its site's icon.
+  const ringed = card.locator('[data-testid="mini-browser-tab"][data-ring="inspected"]');
+  await expect(ringed).toHaveCount(1);
+  await expect(ringed).toHaveText('Site /other');
+  const marked = card.locator('[data-testid="mini-browser-window"][data-front]');
+  await expect(marked).toHaveCount(1);
+  await expect(marked.locator('.oh-mini-browser-front')).toHaveText('last clicked into');
+  await expect(marked.locator('[data-ring="inspected"]')).toHaveCount(1);
+  await expect
+    .poll(() => ringed.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  expect(await ringed.locator('img').getAttribute('src')).toContain('/_favicon/?pageUrl=');
+
+  // The line carries the same icon beside the tab's name.
+  await expect(windowPage.getByTestId('held-window-tab').locator('img')).toHaveCount(1);
+
+  // The pointer leaves: the card is gone.
+  await windowPage.mouse.move(700, 500);
+  await expect(card).toHaveCount(0);
+});
+
+test('Debug mode’s card draws the browser, rings the debugged tab, and a press on a drawn tab switches to it', async () => {
+  const held = await hold();
+  const heldTab = held?.tabId ?? -1;
+  await expect.poll(debuggedTabs).toEqual([heldTab]);
+  const windows = await workbenchPage.evaluate(
+    async (inspectWindowId) => (await chrome.windows.getAll()).filter((each) => each.id !== inspectWindowId).length,
+    held?.windowId ?? -1,
+  );
+
+  await windowPage.getByRole('button', { name: 'Debug mode controls' }).hover();
+  const browser = windowPage.getByTestId('debug-mode-browser');
+  await expect(browser).toBeVisible();
+  await expect(browser.getByTestId('mini-browser-window')).toHaveCount(windows);
+  await expect(browser.locator('.oh-mini-browser-legend')).toHaveText('attachedpausedactive in its window');
+
+  // The tab the window is on is the debugged one: ringed, and not pressed — the window is already on it.
+  const attached = browser.locator('[data-testid="mini-browser-tab"][data-ring="attached"]');
+  await expect(attached).toHaveCount(1);
+  await expect(attached).toHaveText('Site /other');
+  expect(await attached.evaluate((tab) => tab.tagName)).toBe('SPAN');
+
+  // A press on another drawn tab — one that is not its window's active tab — switches the browser to it.
+  const isActive = (tabId: number): Promise<boolean> =>
+    workbenchPage.evaluate(async (id) => (await chrome.tabs.get(id)).active, tabId);
+  const target = (await isActive(first.id))
+    ? { id: second.id, name: 'Site /second' }
+    : { id: first.id, name: 'Site /first' };
+  expect(await isActive(target.id)).toBe(false);
+  const drawn = browser.getByRole('button', { name: target.name, exact: true });
+  await expect(drawn).toHaveAttribute('title', `Switch to ${target.name}`);
+  await drawn.click();
+  await expect.poll(() => isActive(target.id)).toBe(true);
+});
+
+test('a line typed in the Console stays with its tab, and runs there alone', async () => {
+  const held = await hold();
+  const home = held?.tabId ?? -1;
+  expect(held).toMatchObject({ follow: true });
+  await expect.poll(debuggedTabs).toEqual([home]);
+  const homeTab = await workbenchPage.evaluate(async (tabId) => {
+    const tab = await chrome.tabs.get(tabId);
+    return { windowId: tab.windowId, title: tab.title ?? '' };
+  }, home);
+
+  const consoleTab = windowPage.locator('[data-tool-window="console"]').first();
+  if ((await consoleTab.getAttribute('aria-selected')) !== 'true') await consoleTab.click();
+  const prompt = windowPage.locator('.dt-console-prompt-input');
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await prompt.fill('document.title');
+
+  // Another web page comes in front: the window moves, and its Console has no line of the tab it left.
+  const arriving = context.waitForEvent('page');
+  const away = await bringInFront(homeTab.windowId, `${origin}/typed`);
+  const awayPage = await arriving;
+  await expectMovedInPlace(away);
+  await awayPage.waitForLoadState('load');
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await expect(prompt).toHaveValue('');
+  await prompt.fill('location.pathname');
+
+  // The tab it left comes in front again: its line is there, and Enter runs it in that tab.
+  await bringBack(home);
+  await expectMovedInPlace(home);
+  await expect(prompt).toBeEnabled({ timeout: 10_000 });
+  await expect(prompt).toHaveValue('document.title');
+  await prompt.press('Enter');
+  await expect(
+    windowPage.locator('.dt-console-row[data-source="result"]').filter({ hasText: homeTab.title }),
+  ).toHaveCount(1, { timeout: 10_000 });
+  await expect(prompt).toHaveValue('');
+
+  // The other tab kept its own.
+  await bringBack(away);
+  await expectMovedInPlace(away);
+  await expect(prompt).toHaveValue('location.pathname');
+});

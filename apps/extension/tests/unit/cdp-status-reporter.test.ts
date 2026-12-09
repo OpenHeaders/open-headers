@@ -25,7 +25,7 @@ function flush(): Promise<void> {
 }
 
 function state(overrides: Partial<CdpAttachState> = {}): CdpAttachState {
-  return { enabled: false, attachedTabs: [], pinnedTabs: [], lastFault: null, ...overrides };
+  return { enabled: false, attachedTabs: [], pausedTabs: [], pinnedTabs: [], lastFault: null, ...overrides };
 }
 
 /** Default tab resolver — title/url/window keyed off the id. */
@@ -68,9 +68,15 @@ describe('describeCdpStatus', () => {
       state({ enabled: true, lastFault: { kind: 'attach-failed', tabId: 5 } }),
       { state: 'red', message: 'Tab 5 attach failed' },
     ],
+    [state({ enabled: true, pausedTabs: [7] }), { state: 'green', message: 'On · paused on 1 tab' }],
+    [state({ enabled: true, pausedTabs: [7, 8] }), { state: 'green', message: 'On · paused on 2 tabs' }],
     [
-      state({ enabled: true, attachedTabs: [1, 2], lastFault: { kind: 'fell-back', tabId: 7 } }),
-      { state: 'yellow', message: 'Tab 7 fell back to heuristic' },
+      state({ enabled: true, attachedTabs: [1, 2], pausedTabs: [7] }),
+      { state: 'green', message: 'On · 2 tabs · paused on 1' },
+    ],
+    [
+      state({ enabled: true, pausedTabs: [7], lastFault: { kind: 'attach-failed', tabId: 5 } }),
+      { state: 'red', message: 'Tab 5 attach failed' },
     ],
   ])('maps %o → %o', (input, expected) => {
     const entry = describeCdpStatus(input);
@@ -92,10 +98,32 @@ describe('describeCdpStatus', () => {
     expect(entry.context).toMatchObject({ enabled: true, attachedCount: 1, tabs: roster, pinnedTabs: [2] });
   });
 
+  it('carries the resolved paused tabs in context.pausedTabs, apart from the roster', () => {
+    const roster = [
+      { tabId: 2, windowId: 11, index: 0, title: 'Docs', url: 'https://openheaders.io/docs', pinned: false },
+    ];
+    const paused = [
+      { tabId: 7, windowId: 11, index: 1, title: 'Cart', url: 'https://openheaders.io/cart', pinned: false },
+    ];
+    expect(
+      describeCdpStatus(state({ enabled: true, attachedTabs: [2], pausedTabs: [7] }), roster, paused).context,
+    ).toEqual({ enabled: true, attachedCount: 1, tabs: roster, pausedTabs: paused, pinnedTabs: [] });
+    expect(describeCdpStatus(state({ enabled: true, pausedTabs: [7] }), [], paused).context).toEqual({
+      enabled: true,
+      attachedCount: 0,
+      tabs: [],
+      pausedTabs: paused,
+      pinnedTabs: [],
+    });
+    const failed = state({ enabled: true, pausedTabs: [7], lastFault: { kind: 'attach-failed', tabId: 5 } });
+    expect(describeCdpStatus(failed, [], paused).context).toMatchObject({ faultTabId: 5, pausedTabs: paused });
+  });
+
   it('carries pinnedTabs even while OFF (so the control reflects the pin pre-enable)', () => {
     expect(describeCdpStatus(state({ enabled: false, pinnedTabs: [4] })).context).toEqual({
       enabled: false,
       tabs: [],
+      pausedTabs: [],
       pinnedTabs: [4],
     });
   });
@@ -104,12 +132,14 @@ describe('describeCdpStatus', () => {
     expect(describeCdpStatus(state({ enabled: false })).context).toEqual({
       enabled: false,
       tabs: [],
+      pausedTabs: [],
       pinnedTabs: [],
     });
     expect(describeCdpStatus(state({ enabled: true, attachedTabs: [] })).context).toEqual({
       enabled: true,
       attachedCount: 0,
       tabs: [],
+      pausedTabs: [],
       pinnedTabs: [],
     });
   });
@@ -128,7 +158,7 @@ describe('installCdpStatusReporter', () => {
     expect(report).toHaveBeenCalledWith({
       state: 'green',
       message: 'Off',
-      context: { enabled: false, tabs: [], pinnedTabs: [] },
+      context: { enabled: false, tabs: [], pausedTabs: [], pinnedTabs: [] },
     });
   });
 
@@ -170,6 +200,7 @@ describe('installCdpStatusReporter', () => {
       context: {
         enabled: true,
         attachedCount: 2,
+        pausedTabs: [],
         pinnedTabs: [2],
         tabs: [
           { tabId: 1, windowId: 101, index: 1, title: 'Tab 1', url: 'https://openheaders.io/1', pinned: false },
@@ -224,7 +255,7 @@ describe('installCdpStatusReporter', () => {
     expect(lastTabs.map((t) => t.tabId)).toEqual([1, 2, 3]);
   });
 
-  it('forwards a fell-back fault as yellow', async () => {
+  it('forwards a paused tab as green, resolved like a roster tab, with nothing attached', async () => {
     const report = vi.fn();
     const obs = fakeObservable(state({ enabled: true, attachedTabs: [1] }));
     installCdpStatusReporter({
@@ -235,14 +266,44 @@ describe('installCdpStatusReporter', () => {
       isPinned: obs.isPinned,
     });
 
-    obs.push(state({ enabled: true, attachedTabs: [], lastFault: { kind: 'fell-back', tabId: 4 } }));
+    obs.push(state({ enabled: true, attachedTabs: [], pausedTabs: [4] }));
     await flush();
 
     expect(report).toHaveBeenLastCalledWith({
-      state: 'yellow',
-      message: 'Tab 4 fell back to heuristic',
-      context: { enabled: true, attachedCount: 0, faultTabId: 4, tabs: [], pinnedTabs: [] },
+      state: 'green',
+      message: 'On · paused on 1 tab',
+      context: {
+        enabled: true,
+        attachedCount: 0,
+        tabs: [],
+        pausedTabs: [
+          { tabId: 4, windowId: 104, index: 4, title: 'Tab 4', url: 'https://openheaders.io/4', pinned: false },
+        ],
+        pinnedTabs: [],
+      },
     });
+  });
+
+  it('drops a paused tab that fails to resolve, and still counts it in the message', async () => {
+    const report = vi.fn();
+    const obs = fakeObservable(state({ enabled: false }));
+    installCdpStatusReporter({
+      report,
+      getState: obs.getState,
+      onChange: obs.onChange,
+      resolveTab: vi.fn(async () => null),
+      isPinned: obs.isPinned,
+    });
+
+    obs.push(state({ enabled: true, pausedTabs: [4] }));
+    await flush();
+
+    expect(report).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        message: 'On · paused on 1 tab',
+        context: expect.objectContaining({ pausedTabs: [] }),
+      }),
+    );
   });
 
   it('stops forwarding after dispose', async () => {

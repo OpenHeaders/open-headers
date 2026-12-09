@@ -13,7 +13,7 @@
  * to that user's connected sockets as ordinary live mutation frames.
  *
  * The read authorization is the handshake's own resolution — a fresh
- * per-call identity snapshot judged by `workspace.read`, exactly like
+ * per-call identity snapshot judged by `workspace:read`, exactly like
  * the catch-up row filter and the live-plane peer filter — never a
  * parallel computation. Envelopes the peer already holds are absorbed
  * by its durable `mutationId` dedup. Best-effort by design: a failed
@@ -26,7 +26,7 @@
  * the next join's redundant reveal of a few rows is the cheaper side.
  */
 
-import { hasCapability, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import { hostLogger as logger } from '@openheaders/core/logger';
 import { SYNC_MUTATION_TYPE, type SyncMutationMessage } from '@openheaders/core/protocol';
 import {
@@ -58,7 +58,7 @@ export async function offerWorkspaceRowsToUserPeers(
 
     const snapshot = await resolveDaemonPeerIdentitySnapshot(userId);
     const admitted = new Set(
-      workspaceIds.filter((workspaceId) => hasCapability(snapshot, 'workspace.read', { workspaceId }).allow),
+      workspaceIds.filter((workspaceId) => hasAct(snapshot, 'workspace:read', { workspaceId }).allow),
     );
     if (admitted.size === 0) return 0;
 

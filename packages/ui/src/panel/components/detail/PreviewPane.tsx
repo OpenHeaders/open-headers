@@ -138,7 +138,7 @@ interface PreviewPaneProps {
  */
 export default function PreviewPane({ state, mime, size, action }: PreviewPaneProps) {
   const t = useT();
-  const captureControl = useBodyCaptureControl();
+  const captureOffer = useBodyCaptureControl();
   const textContent = useMemo(() => {
     if (state.kind === 'text') return state.content;
     if (state.kind === 'binary') {
@@ -194,11 +194,12 @@ export default function PreviewPane({ state, mime, size, action }: PreviewPanePr
     );
   }
   if (state.kind === 'unavailable') {
+    const feedClosed = state.reason === 'feed-closed';
     return shell(
       <PreviewNotice
         title={unavailableTitle(t, state.reason)}
-        detail={unavailableMessage(t, state.reason)}
-        action={state.reason === 'feed-closed' ? captureControl : undefined}
+        detail={(feedClosed && captureOffer?.detail) || unavailableMessage(t, state.reason)}
+        action={feedClosed ? captureOffer?.control : undefined}
       />,
     );
   }

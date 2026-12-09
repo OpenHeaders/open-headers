@@ -227,3 +227,64 @@ describe('a workflow with session steps', () => {
     );
   });
 });
+
+// ── A workflow whose steps another place sent ───────────────────────
+
+describe('a workflow whose steps another place sent', () => {
+  const executedOn = { kind: 'backend', name: 'Acme' };
+  const passed = makeReport({
+    target: { kind: 'workflow', uid: 'wfdevice', name: 'Reboot' },
+    scripts: undefined,
+    ok: true,
+    items: [
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'passed', executedOn },
+      { kind: 'step', uid: 'stpcall0', name: 'reboot', status: 'passed', executedOn },
+      { kind: 'step', uid: 'stpexpct', name: 'status', action: 'expect', status: 'passed' },
+    ],
+    totals: { items: 3, passed: 3, failed: 0, skipped: 0 },
+  });
+  const failed = makeReport({
+    target: { kind: 'workflow', uid: 'wfdevice', name: 'Reboot' },
+    scripts: undefined,
+    items: [
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'skipped' },
+      {
+        kind: 'step',
+        uid: 'stpcall0',
+        name: 'reboot',
+        status: 'failed',
+        error: 'fetch: Connection refused by 127.0.0.1.',
+        executedOn,
+      },
+    ],
+    totals: { items: 2, passed: 0, failed: 1, skipped: 1 },
+  });
+
+  it('ends the line of a step that place sent with its name, and leaves every other line as it was', () => {
+    expect(formatRunHuman(passed)).toEqual([
+      'pass  listen probe · sent from Acme',
+      'pass  reboot · sent from Acme',
+      'pass  expect status',
+      'workflow "Reboot" — 3 passed · 0 failed · 4.2 s · workspace ws-1',
+    ]);
+  });
+
+  it('says it on a failed step’s line, its reason beneath as ever', () => {
+    expect(formatRunHuman(failed)).toEqual([
+      'skip  listen probe',
+      'FAIL  reboot · sent from Acme',
+      '      fetch: Connection refused by 127.0.0.1.',
+      'workflow "Reboot" — 0 passed · 1 failed · 1 skipped · 4.2 s · workspace ws-1',
+    ]);
+  });
+
+  it('leaves the JUnit file as it is', () => {
+    const sentFromHere = (report: RunReport): RunReport => ({
+      ...report,
+      items: report.items.map(({ executedOn: _sentBy, ...item }) => item),
+    });
+    expect(formatRunJUnit(passed)).toBe(formatRunJUnit(sentFromHere(passed)));
+    expect(formatRunJUnit(failed)).toBe(formatRunJUnit(sentFromHere(failed)));
+    expect(formatRunJUnit(passed)).not.toContain('Acme');
+  });
+});

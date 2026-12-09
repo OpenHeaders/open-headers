@@ -24,8 +24,10 @@
  *   can replace the draft tab with a fresh edit tab. Optional `seedSteps`
  *   preseeds the draft's steps in declared order (one from the Request
  *   editor's "Use response in workflow" action, many from the request
- *   tree's "Create Workflow…" picker). It has run nowhere; Run is in
- *   view and off, with an (i) that says a save comes first.
+ *   tree's "Create Workflow…" picker). With none the draft holds no step
+ *   and the graph offers the ways to begin; a save waits for the first
+ *   one. It has run nowhere; Run is in view and off, with an (i) that
+ *   says a save comes first.
  *
  * The header is the screen's toolbar in both modes (the workflows
  * redesign, Screen layout): after the name one phrase for the run the
@@ -33,6 +35,17 @@
  * of schedule and sets one in place — and Run. A going run that Run's
  * own Stop does not reach has, after its phrase, the words that lead
  * to its Workflow Status row.
+ *
+ * After Save, where Run can run the workflow, the place button says
+ * where a run opens its connections on this device ("Run workflow on",
+ * `use-workflow-place.ts`): a pick is this device's, kept at once, and
+ * no edit of the workflow. While that place is not ready Run is off
+ * under the hint that opens the picker — a run is never sent from here
+ * instead.
+ *
+ * Run, its Stop and the place button are drawn only for who may run a
+ * workflow, and the schedule's Pause is listed only for who may pause
+ * one: the tab's opener hands in both answers.
  *
  * A workflow that holds a step of an action the model does not know
  * (the workflow runs plan, Laws) opens read-only in edit mode: one
@@ -61,17 +74,15 @@ import { useLiveWorkflowCache } from '@openheaders/ui/shared/hooks/readers/useLi
 import { useLiveVariables } from '@openheaders/ui/shared/hooks/readers/useLiveVariables';
 import { useLiveWorkflows } from '@openheaders/ui/shared/hooks/readers/useLiveWorkflows';
 import {
-  type DraftStep,
   type DraftWorkflow,
   draftFromWorkflow as draftFromWorkflowCore,
   isWorkflowComplete,
-  newDraftCapture,
+  isWorkflowSchedulePaused,
   planLiveVariableReconcile,
   stripDraftSteps,
   workflowNeedsUpdate,
 } from '@openheaders/core/live';
 import { canonicalJson, LIVE_WORKFLOW_ENTITY_TYPE } from '@openheaders/core/sync';
-import { generateUid } from '@openheaders/core/utils';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { EntityConflictBanner, EntityConflictDialog, hasDialogOnlyConflict } from '@openheaders/ui/shared/conflicts';
@@ -79,15 +90,19 @@ import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell'
 import { useLiveWorkflowConflictResolution } from './use-live-workflow-conflict-resolution';
 import { applyLiveWorkflowPublish } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
+import { useSchedulePause } from './use-schedule-pause';
+import { useSchedulePausedBy } from './use-schedule-paused-by';
 import type { WorkflowSeedStep } from '../../types';
 import type { LiveWorkflow } from '@openheaders/core/types';
 import { Alert, App, Button, Tag, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { executionPlaceCopy, type WorkflowPlaceSubject } from '../../execution-place/execution-place-copy';
+import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
+import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
 import EditorHeader from '../shell/EditorHeader';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
-import { appendDraftStep } from './graph-edit';
 import { classifyRun, pickActiveRun, statusColor } from './live-display';
 import {
   canRunWorkflowHere,
@@ -105,7 +120,9 @@ import StopInStatusLink, { stopsOnStatusRow } from './StopInStatusLink';
 import { useArrangedDraft } from './use-arranged-draft';
 import { keepNodePlaces, useKeptNodePlaces } from './use-kept-node-places';
 import { useRunByHand } from './use-run-by-hand';
+import { useWorkflowPlace } from './use-workflow-place';
 import { useShownWorkflowRun } from './use-workflow-run';
+import { stageSeedSteps } from './workflow-seed';
 import WorkflowStopButton, { heldLabel } from './WorkflowStopButton';
 import WorkflowView from './WorkflowView';
 
@@ -133,27 +150,24 @@ function fingerprint(d: Draft): string {
 }
 
 function emptyDraft(seedSteps?: readonly WorkflowSeedStep[]): Draft {
-  // One step per seed (tree order), each with the same whole-body
-  // default capture step 1 always started with; no seeds = one blank step.
-  const seeds = seedSteps && seedSteps.length > 0 ? seedSteps : [undefined];
-  const steps: DraftStep[] = seeds.map((seed, i) => ({
-    uid: generateUid(),
-    id: `step${i + 1}`,
-    requestUid: seed?.requestUid ?? '',
-    captures: [newDraftCapture('capture1', { kind: 'whole-body' })],
-  }));
-  return {
+  // No seeds = no step: the graph offers the ways to begin. One step per
+  // seed otherwise (tree order), a call with its whole response captured.
+  const blank: Draft = {
     name: '',
     description: '',
-    steps,
+    steps: [],
     refresh: { kind: 'manual' },
     enabled: true,
     waitBetweenCallsMs: 0,
   };
+  return seedSteps && seedSteps.length > 0 ? stageSeedSteps(blank, seedSteps, { captureBody: true }) : blank;
 }
 
 // Re-aliased to match existing component call sites.
 const draftFromWorkflow = draftFromWorkflowCore;
+
+/** The place button's words on this header are a workflow's. */
+const WORKFLOW_SUBJECT: WorkflowPlaceSubject = { kind: 'workflow' };
 
 // ── The header's Run (both modes) ──────────────────────────────────
 
@@ -194,6 +208,10 @@ interface EditProps {
    * per tab mount.
    */
   seedSteps?: WorkflowSeedStep[];
+  /** Run, its Stop and the place button are drawn only for who may run a workflow. */
+  mayRun: boolean;
+  /** The schedule's Pause and Resume are listed only for who may pause one. */
+  mayPauseSchedule: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** What opens a request's own tab — a step's panel opens the request the step names. */
@@ -207,6 +225,10 @@ interface CreateProps {
   /** Optional preseeded steps — the Request editor's Extract flow
    *  (one) or the request tree's "Create Workflow…" picker (many). */
   seedSteps?: WorkflowSeedStep[];
+  /** The header's Run, off until a save, is drawn only for who may run a workflow. */
+  mayRun: boolean;
+  /** Whether the person may add the sample collection: the start's example adds it where the workspace holds none. */
+  mayAddSample?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** Called when the draft persists. Host replaces the tab with an edit tab. */
@@ -231,6 +253,8 @@ export default LiveWorkflowEditor;
 const EditMode: React.FC<EditProps> = ({
   workflowUid,
   seedSteps,
+  mayRun,
+  mayPauseSchedule,
   onDirtyChange,
   registerSaveRef,
   requestOpeners,
@@ -248,6 +272,11 @@ const EditMode: React.FC<EditProps> = ({
   const needsUpdate = workflow !== null && workflowNeedsUpdate(workflow);
   const runsHere = workflowRunsHere();
   const canRun = workflow !== null && canRunWorkflowHere(workflow);
+  // Where a run of the saved workflow opens its connections on this
+  // device. A place that is not ready holds Run off, never replaced.
+  const runPlace = useWorkflowPlace(editingWorkspaceId, workflow);
+  const placeBlocked = canRun && runPlace.resolved.state !== 'ready';
+  const [placeOpen, setPlaceOpen] = useState(false);
   const boundVars = useMemo(() => variables.filter((v) => v.workflowUid === workflowUid), [variables, workflowUid]);
 
   // The user's edits go through `editDraft` and can be undone; what
@@ -305,12 +334,7 @@ const EditMode: React.FC<EditProps> = ({
       baselineLiveWorkflowRef.current = e;
       if (!seedSteps || seedSteps.length === 0 || seedAppliedRef.current || workflowNeedsUpdate(e)) return;
       seedAppliedRef.current = true;
-      replaceDraft((d) => {
-        if (!d) return d;
-        let next = d;
-        for (const seed of seedSteps) next = appendDraftStep(next, seed.requestUid).draft;
-        return next;
-      });
+      replaceDraft((d) => (d ? stageSeedSteps(d, seedSteps, { captureBody: false }) : d));
     },
   });
   const isDirty = reprime.isDirty;
@@ -490,7 +514,7 @@ const EditMode: React.FC<EditProps> = ({
   });
 
   const handleRefreshNow = useCallback(async () => {
-    if (!workflow) return;
+    if (!workflow || !mayRun) return;
     const resp = await pressRun((runId) => refreshNow(workflow.uid, activeEnvironmentId, runId));
     // A run the person stopped neither passed nor failed: the header says it, no toast does.
     if (resp.success) {
@@ -498,10 +522,12 @@ const EditMode: React.FC<EditProps> = ({
     } else if ('error' in resp) {
       message.error(t('workbench.editors.live.workflow.runFailed', { error: resp.error ?? 'unknown error' }));
     }
-  }, [workflow, pressRun, refreshNow, activeEnvironmentId, message, t]);
+  }, [workflow, mayRun, pressRun, refreshNow, activeEnvironmentId, message, t]);
 
   const run = useMemo(() => pickActiveRun(runs, activeEnvironmentId ?? null), [runs, activeEnvironmentId]);
   const level = classifyRun(run);
+  const schedulePause = useSchedulePause(editingWorkspaceId, mayPauseSchedule);
+  const schedulePausedBy = useSchedulePausedBy(editingWorkspaceId, workflowUid);
 
   if (!workflow) {
     return (
@@ -515,6 +541,8 @@ const EditMode: React.FC<EditProps> = ({
 
   // The banner speaks for a workflow that was refused; the phrase is a run's.
   const runStatus = runsHere && shownRun !== null && !shownRun.refused ? describeRunStatus(shownRun.record, t) : null;
+  // The pause is the saved workflow's, applied at once: never the draft's.
+  const schedulePaused = isWorkflowSchedulePaused(workflow);
 
   const editHeaderTitle = (
     <>
@@ -531,6 +559,11 @@ const EditMode: React.FC<EditProps> = ({
         {workflow.name}
       </Title>
       {!draft.enabled && <Tag style={{ marginInlineEnd: 0 }}>{t('workbench.editors.live.workflow.disabledTag')}</Tag>}
+      {schedulePaused && (
+        <Tag data-testid="wf-header-paused" style={{ marginInlineEnd: 0 }}>
+          {t('workbench.editors.live.workflow.pausedTag')}
+        </Tag>
+      )}
       {runStatus !== null && (
         <Text
           type={runStatus.tone}
@@ -541,9 +574,39 @@ const EditMode: React.FC<EditProps> = ({
           {runStatus.text}
         </Text>
       )}
-      {runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
+      {mayRun && runStatus !== null && shownRun !== null && stopsOnStatusRow(shownRun.record, byHand, runs) && (
         <StopInStatusLink workflowUid={workflow.uid} environmentId={shownRun.record.environmentId} />
       )}
+    </>
+  );
+
+  // The header's Run, the Stop it turns into, and the (i) that says why a Run is off.
+  const runActions = (
+    <>
+      {byHand.stoppableRunId !== null ? (
+        <WorkflowStopButton
+          testId="wf-stop"
+          disabled={byHand.stopping}
+          onStop={byHand.stop}
+          runWord={t('workbench.editors.live.workflow.run')}
+        />
+      ) : (
+        <PlaceRequiredHint
+          active={placeBlocked}
+          resolution={runPlace.resolved}
+          reason={executionPlaceCopy(runPlace.resolved, t, WORKFLOW_SUBJECT).reason}
+          onChoose={() => setPlaceOpen(true)}
+          subject={WORKFLOW_SUBJECT}
+        >
+          <RunButton
+            disabled={!canRun || placeBlocked}
+            running={byHand.pressed}
+            onRun={() => void handleRefreshNow()}
+            stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
+          />
+        </PlaceRequiredHint>
+      )}
+      {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
     </>
   );
 
@@ -553,25 +616,34 @@ const EditMode: React.FC<EditProps> = ({
         draft={draft}
         onChange={(refresh) => editDraft({ ...draft, refresh })}
         readOnly={needsUpdate}
+        pause={
+          mayPauseSchedule
+            ? {
+                paused: schedulePaused,
+                pausedAt: workflow.schedulePausedAt,
+                pausedBy: schedulePausedBy,
+                pressing: schedulePause.pressing,
+                onPress: () => void schedulePause.press(workflow.uid, !schedulePaused),
+              }
+            : undefined
+        }
       />
-      {byHand.stoppableRunId !== null ? (
-        <WorkflowStopButton
-          testId="wf-stop"
-          disabled={byHand.stopping}
-          onStop={byHand.stop}
-          runWord={t('workbench.editors.live.workflow.run')}
-        />
-      ) : (
-        <RunButton
-          disabled={!canRun}
-          running={byHand.pressed}
-          onRun={() => void handleRefreshNow()}
-          stopWord={byHand.stopsHere ? t('workbench.editors.live.workflow.stop') : undefined}
-        />
-      )}
-      {!runsHere ? <RunUnavailableInfo /> : sessionRunsElsewhere(workflow) && <SessionRunElsewhereInfo />}
+      {mayRun && runActions}
     </>
   );
+
+  // Shown where Run can run this workflow: a button that sets a place no run would follow says nothing true.
+  const editHeaderTrailing = canRun && mayRun ? (
+    <ExecutionPlaceControl
+      kind="workflow"
+      resolution={runPlace.resolved}
+      roster={runPlace.resolved.roster}
+      preference={runPlace.preference}
+      onPick={runPlace.pick}
+      open={placeOpen}
+      onOpenChange={setPlaceOpen}
+    />
+  ) : undefined;
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -580,7 +652,12 @@ const EditMode: React.FC<EditProps> = ({
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
     >
-      <EditorHeader title={editHeaderTitle} actions={editHeaderActions} shell={shell.headerProps} />
+      <EditorHeader
+        title={editHeaderTitle}
+        actions={editHeaderActions}
+        trailing={editHeaderTrailing}
+        shell={shell.headerProps}
+      />
       <EntityConflictBanner
         count={allConflicts.size}
         forceVisible={hasDialogOnlyConflict(allConflicts)}
@@ -632,6 +709,8 @@ const EditMode: React.FC<EditProps> = ({
 const CreateMode: React.FC<CreateProps> = ({
   draftName,
   seedSteps,
+  mayRun,
+  mayAddSample = false,
   onDirtyChange,
   registerSaveRef,
   onCreated,
@@ -662,6 +741,11 @@ const CreateMode: React.FC<CreateProps> = ({
   const isDirty = useMemo(() => fingerprint(draft) !== seedFp, [draft, seedFp]);
 
   const handleSave = useCallback(async () => {
+    // A workflow of no steps cannot be stored: the save says so.
+    if (draft.steps.length === 0) {
+      message.error(t('workbench.editors.live.workflow.noSteps'));
+      return;
+    }
     // A step with nothing picked cannot be stored: the save says which.
     const unpicked = firstStepWithNothingPicked(draft.steps);
     if (unpicked !== undefined) {
@@ -742,8 +826,12 @@ const CreateMode: React.FC<CreateProps> = ({
   const createHeaderActions = (
     <>
       <ScheduleDropdown draft={draft} onChange={(refresh) => editDraft({ ...draft, refresh })} />
-      <RunButton disabled />
-      <SaveToRunInfo />
+      {mayRun && (
+        <>
+          <RunButton disabled />
+          <SaveToRunInfo />
+        </>
+      )}
     </>
   );
 
@@ -759,6 +847,7 @@ const CreateMode: React.FC<CreateProps> = ({
         onMovePlaces={movePlaces}
         selectedStepUid={selectedStepUid}
         onSelectStep={setSelectedStepUid}
+        mayAddSample={mayAddSample}
         requestOpeners={requestOpeners}
       />
     </div>

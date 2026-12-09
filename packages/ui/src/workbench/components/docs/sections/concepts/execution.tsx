@@ -5,7 +5,7 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ExecutionDnrReachDiagram, ExecutionScriptReachDiagram, ExecutionStackDiagram } from '../../diagrams';
-import { Callout, DiagramFrame, DocHeading, DocParagraph, EngineTag, SurfaceContext } from '../../shared';
+import { Callout, DiagramFrame, DocHeading, DocParagraph, EngineTag, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const ExecutionSection: React.FC = () => {
   const t = useT();

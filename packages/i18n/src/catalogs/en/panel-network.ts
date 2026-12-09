@@ -23,7 +23,7 @@ export const panelNetwork = {
   // metric names (Start time / Response time / End time / Total duration
   // / Latency) plus their header tags (ST / RT / ET / TD / L). The menu
   // chrome AROUND them localizes; the vocabulary itself does not.
-  'panel.network.filterSyntaxHelp': 'Filter syntax help',
+  'panel.network.filterInfo.properties': 'This filter also takes key:value terms, such as status-code:404.',
   'panel.network.aboutTypeFilters': 'About request type filters',
   'panel.network.aboutSorting': 'About sorting',
 

@@ -17,7 +17,7 @@ import {
   buildInspectorTab,
   type InspectorTab,
 } from '@openheaders/ui/panel/data/inspector-tab';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 beforeAll(() => {
@@ -52,6 +52,7 @@ const REQUEST_TAB = buildInspectorTab({
 // The wire embeds quotes and backslash escapes — exactly the ids that
 // blew up the attribute selector.
 const IDB_TAB = buildIdbRecordTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   database: 'offline_cache::john-doe',
   store: 'queries',
@@ -61,6 +62,7 @@ const IDB_TAB = buildIdbRecordTab({
 });
 
 const DOM_TAB = buildDomStorageEntryTab({
+  storeKey: 'https://openheaders.io',
   frameId: 0,
   area: 'session',
   entryKey: 'oh-session-state',
@@ -159,6 +161,7 @@ describe('InspectorTabBar tab kinds', () => {
 
   it('renders the cache-entry pill with its CS chip and URL-tail label, never a dirty dot', () => {
     const cacheTab = buildCacheEntryTab({
+      storeKey: 'https://openheaders.io',
       frameId: 0,
       cache: 'oh-assets-v1',
       url: 'https://openheaders.io/assets/logo.gif',
@@ -170,5 +173,48 @@ describe('InspectorTabBar tab kinds', () => {
     expect(screen.getByText('logo.gif')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'database' })).toBeTruthy();
     expect(screen.queryByLabelText('Unsaved changes')).toBeNull();
+  });
+});
+
+describe('InspectorTabBar — two stores holding one key', () => {
+  const APP = 'https://app.openheaders.io';
+  const entry = (storeKey: string, entryKey = 'oh_token') =>
+    buildDomStorageEntryTab({ storeKey, frameId: 0, area: 'local', entryKey, timestamp: 1_770_000_000_000 });
+  const PAGE_ENTRY = entry(APP);
+  const NESTED_ENTRY = entry(`${APP} ^https://docs.openheaders.io`);
+  const AUTH_ENTRY = entry('https://auth.openheaders.io');
+
+  const pill = (container: HTMLElement, tab: InspectorTab) =>
+    [...container.querySelectorAll<HTMLElement>('.dt-editor-tab')].find((el) => el.dataset.tabId === tab.id);
+  const store = (container: HTMLElement, tab: InspectorTab) =>
+    pill(container, tab)?.querySelector('.dt-editor-tab-store');
+
+  it('a pill says nothing of its store while no other open document reads alike', () => {
+    const { container } = renderBar([PAGE_ENTRY, entry(APP, 'oh_theme'), REQUEST_TAB], PAGE_ENTRY.id);
+    expect(container.querySelector('.dt-editor-tab-store')).toBeNull();
+  });
+
+  it('pills that would read alike each say their store: the host, and the mark of a store kept apart', () => {
+    const { container } = renderBar([PAGE_ENTRY, AUTH_ENTRY, NESTED_ENTRY, DOM_TAB], PAGE_ENTRY.id);
+
+    expect(store(container, PAGE_ENTRY)?.textContent).toBe('app.openheaders.io');
+    expect(store(container, AUTH_ENTRY)?.textContent).toBe('auth.openheaders.io');
+    expect(store(container, NESTED_ENTRY)?.textContent).toBe('app.openheaders.iopartitioned');
+    expect(
+      store(container, NESTED_ENTRY)?.querySelector('.dt-storage-partition-chip')?.getAttribute('title'),
+    ).toContain('https://docs.openheaders.io');
+    // Another key's document, and the same key's hover title, need no hint.
+    expect(store(container, DOM_TAB)).toBeNull();
+    expect(pill(container, NESTED_ENTRY)?.getAttribute('title')).toBe(`${APP} › localStorage › oh_token`);
+  });
+
+  it('the tab search list says the same stores', () => {
+    const { container } = renderBar([PAGE_ENTRY, NESTED_ENTRY], PAGE_ENTRY.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Search tabs' }));
+    const items = [...container.querySelectorAll('.dt-tab-search-item')];
+    expect(items.map((item) => item.querySelector('.dt-editor-tab-store')?.textContent)).toEqual([
+      'app.openheaders.io',
+      'app.openheaders.iopartitioned',
+    ]);
   });
 });

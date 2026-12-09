@@ -26,7 +26,7 @@ import {
 import type { EntityState, FieldOrigin, MutatorOutcome } from '../mutators/types';
 import { EMPTY_ENTITY_SCHEMA_REGISTRY, type EntitySchemaRegistry } from '../schema';
 import { canonicalJson } from './canonical';
-import { type MaterializedEntity, materializeEntity } from './materialize';
+import { collectLiveFieldAuthors, type MaterializedEntity, materializeEntity } from './materialize';
 
 const entityKey = (type: EntityType, id: string): string => `${type}:${id}`;
 
@@ -154,6 +154,20 @@ export class InMemoryDocumentStore {
     const state = this.entities.get(entityKey(type, id));
     if (!state) return null;
     return materializeEntity(state, this.schemas.get(type));
+  }
+
+  /**
+   * Every user id a field this store shows was last written by — the
+   * union of what each entity's `fieldAuthors` would hold. A scan over
+   * the entity states: nothing is materialized and nothing sorted, so a
+   * pass at a scope's load can afford it.
+   */
+  liveFieldAuthors(): Set<string> {
+    const authors = new Set<string>();
+    for (const state of this.entities.values()) {
+      collectLiveFieldAuthors(state, this.schemas.get(state.type), authors);
+    }
+    return authors;
   }
 
   /** Materialized, deletion-filtered snapshot list, sorted by (type, id). */

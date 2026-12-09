@@ -9,6 +9,7 @@
  * wake = kalter Aufwachvorgang.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -31,20 +32,31 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Anhängen an',
   'shared.chrome.debug.includeThisTab': 'Diesen Browser-Tab einbeziehen',
   'shared.chrome.debug.pinThisTabAria': 'Diesen Browser-Tab anheften',
-  'shared.chrome.debug.attachedTabs': 'Angehängte Tabs',
-  'shared.chrome.debug.noTabsAttached': 'Noch keine Tabs angehängt',
   'shared.chrome.debug.bannerNote':
     'Solange der Debug-Modus eingeschaltet ist, zeigt der Browser das Banner „OH started debugging this ' +
     'browser“ auf jedem Tab an — nicht nur auf denen, an die er angehängt ist.',
-  'shared.chrome.debug.tabNumber': 'Tab #{number}',
   'shared.chrome.debug.tabFallback': 'Tab {id}',
-  'shared.chrome.debug.onThisTab': 'Du bist auf diesem Tab',
   'shared.chrome.debug.switchTo': 'Zu {target} wechseln',
   'shared.chrome.debug.dormantTooltip':
     'Der Debug-Modus ist eingeschaltet, aber dieser Tab liegt außerhalb seiner Reichweite — die nav- / worker- ' +
     '/ OOPIF-Effekte deiner Debug-Stufen-Regeln ruhen hier. Hole ihn über den Debug-Modus in die Reichweite ' +
     '(ändere die Reichweite oder hefte diesen Tab an). Über Seitenanfragen (xhr/fetch) laufen sie weiterhin.',
   'shared.chrome.debug.tabOutOfScope': 'Tab außerhalb der Reichweite',
+  'shared.chrome.debug.pausedOnTab': 'Der Debug-Modus ist auf diesem Tab pausiert.',
+  'shared.chrome.debug.pausedShort': 'Auf diesem Tab pausiert',
+  'shared.chrome.debug.resume': 'Fortsetzen',
+  'shared.chrome.debug.pausedOn': 'Pausiert auf „{tab}“',
+  'shared.chrome.debug.browserWindow': 'Fenster {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} Tab', other: '{count} Tabs' }),
+  'shared.chrome.debug.legendAttached': 'angehängt',
+  'shared.chrome.debug.legendPaused': 'pausiert',
+  'shared.chrome.debug.legendActive': 'in seinem Fenster aktiv',
+  'shared.chrome.debug.ask.title': 'Debug-Modus einschalten?',
+  'shared.chrome.debug.ask.body':
+    'Solange der Debug-Modus eingeschaltet ist, zeigt der Browser dieses Banner in jedem Tab an.',
+  'shared.chrome.debug.ask.turnOn': 'Einschalten',
+  'shared.chrome.debug.ask.dontShow': 'Nicht mehr anzeigen',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'System',

@@ -7,8 +7,6 @@ import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-sc
 import { RecordStartIcon, RecordStopIcon } from '@openheaders/ui/shared/icons';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
-import EnvironmentSelector from '@openheaders/ui/workbench/components/shell/EnvironmentSelector';
 import { useSetting, useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { SettingsGearMenu } from '@openheaders/ui/shared/settings-menu';
 import { Dropdown, type MenuProps, Tooltip, theme } from 'antd';
@@ -19,6 +17,7 @@ import type { FilterConfig } from '../data/filter-engine';
 import type { PanelToolWindowId } from '../data/tool-windows';
 import type { PanelViewState } from '../data/use-panel-tool-layout';
 import { DebugControlsCluster } from './DebugControlsCluster';
+import { PanelEnvironmentSelector } from './PanelEnvironmentSelector';
 import { PanelWorkspaceSelector } from './PanelWorkspaceSelector';
 import { getPreserveLogInfo } from './preserve-log-info';
 import { RuleExecutionsHint } from './RuleExecutions';
@@ -100,8 +99,8 @@ export interface PanelToolbarProps {
    *  layout chrome lives at the top across both surfaces. */
   tl: DockLayoutApi<PanelToolWindowId>;
   perTab: EditingScopeViewStateApi<PanelViewState>;
-  /** Environment list + active uid + switch handler for the slim
-   *  env-switcher dropdown. Mirrors the workspace env selector. */
+  /** Environment list + active uid + switch handler for the panel's
+   *  environment list (`PanelEnvironmentSelector`). */
   environments: Environment[];
   activeEnvironmentId: string | null;
   onSwitchEnvironment: (uid: string | null) => void;
@@ -331,40 +330,10 @@ export const PanelToolbar: React.FC<PanelToolbarProps> = ({
               essential right-group control (the workbench remains the
               editing surface) — it yields so workspace + gear stay. */}
           <span className="dt-toolbar-env dt-resp-hide-xs">
-          <EnvironmentSelector
-            compact
+          <PanelEnvironmentSelector
             environments={environments}
             activeEnvironmentId={activeEnvironmentId}
             onSwitch={onSwitchEnvironment}
-            // Devpanel is a viewer surface — it has no collection
-            // context, so the pinned/default-collection affordances
-            // collapse to no-ops. Editing actions route to the
-            // workbench via WorkspaceIntent so the user lands on the
-            // right page; the navigator handles focus-or-create.
-            activeCollectionId={null}
-            activeCollectionPinnedEnvIds={[]}
-            activeCollectionDefaultEnvId={null}
-            onSetCollectionPinnedEnvs={() => Promise.resolve(true)}
-            onCreateEnvironment={() => {
-              void openWorkspace({ kind: 'create-environment' }, 'devpanel');
-            }}
-            onOpenEnvironment={(uid) => {
-              void openWorkspace({ kind: 'edit-environment', uid }, 'devpanel');
-            }}
-            onOpenWorkspaceVariables={() => {
-              void openWorkspace({ kind: 'open-workspace-vars' }, 'devpanel');
-            }}
-            onOpenCollectionVariables={() => {
-              // No collection context in the devpanel — no-op. The
-              // selector hides the "Collection variables" footer when
-              // `activeCollectionId === null`.
-            }}
-            onOpenVault={() => {
-              void openWorkspace({ kind: 'open-vault' }, 'devpanel');
-            }}
-            onOpenLiveVariables={() => {
-              void openWorkspace({ kind: 'open-live-variables' }, 'devpanel');
-            }}
           />
           </span>
           {showPanelToggles && (

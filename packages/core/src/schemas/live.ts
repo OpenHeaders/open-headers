@@ -562,6 +562,14 @@ export const LiveWorkflowSchema = v.object({
    * a `listen`, a `send` or an `expect`, whose deadline already counts.
    */
   waitBetweenCallsMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_WAIT_BETWEEN_CALLS_MS))),
+  /**
+   * A person paused the workflow's schedule, at this wall-clock ms: no
+   * host starts a run nobody asked for while the field is there —
+   * `isWorkflowSchedulePaused`. Resume removes it. It syncs with the
+   * workflow and is never in its file. One scalar, so a build that
+   * predates it holds it as one leaf a removal still reaches.
+   */
+  schedulePausedAt: v.optional(v.number()),
 });
 
 // ── LiveVariable ──────────────────────────────────────────────────

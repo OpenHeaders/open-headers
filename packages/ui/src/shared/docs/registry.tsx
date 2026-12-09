@@ -1,72 +1,102 @@
 /**
- * Shared docs-registry types + lookup helpers.
+ * The Docs window's pages: what a host lists, and how an id finds its
+ * place in that list.
  *
- * Each surface (workbench, panel) builds its own `DocGroup[]` and
- * passes it to `<DocsPanel groups={…} />`. Sections are looked up
- * by stable id, and `openDocs(id)` deep-links resolve through the
- * surface's local registry.
- *
- * Copy is raw-or-key (dock-layout `ToolWindowDef` idiom): converted
- * surfaces (workbench) mint `titleKey`/`summaryKey`/`labelKey`,
- * unconverted registries keep raw `title`/`summary`/`label`. Render
- * sites resolve either shape through the `resolveDoc*` helpers below
- * instead of reading the fields directly.
+ * Each host (workbench, DevTools panel) writes its own areas — the main
+ * parts of the app a reader knows by name — and the pages about each,
+ * and hands them to the window. A page names its own parts — the
+ * headings a link can land on — once, here; the window's index, the
+ * page's "On this page" list and the ids a caller may ask for are all
+ * read from that one list.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
-import type { Translate } from '@openheaders/ui/context/LocaleContext';
 
-export type DocSection = {
+/** A heading inside a page that a link can land on. The page draws it
+ *  with `<Anchor id>`. */
+export interface DocPart {
   id: string;
-  group: string;
+  /** The heading as the page draws it. */
+  titleKey: MessageKey;
+  /** The part this one sits under, when it is a sub-heading: listed
+   *  nowhere on its own, still a place a link lands on. */
+  within?: string;
+}
+
+export interface DocSection {
+  id: string;
+  titleKey: MessageKey;
+  /** One line for a reader who has never opened the page. */
+  summaryKey: MessageKey;
+  /** Drawn beside the page's title wherever the page is listed. */
   icon: React.ReactNode;
   Component: React.FC;
-} & (
-  | {
-      title: string;
-      titleKey?: never;
-      /**
-       * One-line orientation, written for a reader who has never opened
-       * this section. Surfaces as a subtitle under each TOC row and as
-       * additional text the filter matches against.
-       */
-      summary: string;
-      summaryKey?: never;
-    }
-  | { title?: never; titleKey: MessageKey; summary?: never; summaryKey: MessageKey }
-);
+  parts?: readonly DocPart[];
+}
 
-export type DocGroup = {
+/** Pages of an area that are read together, under a small label where
+ *  the area holds more than one such run. */
+export interface DocGroup {
+  labelKey?: MessageKey;
+  sections: readonly DocSection[];
+}
+
+/** A main part of the app, by the name the app itself gives it, and the
+ *  pages about it. */
+export interface DocArea {
   id: string;
-  sections: DocSection[];
-} & ({ label: string; labelKey?: never } | { label?: never; labelKey: MessageKey });
-
-/** Display title for a section — keyed defs translate, raw defs pass through. */
-export function resolveDocTitle(section: DocSection, t: Translate): string {
-  return section.titleKey ? t(section.titleKey) : (section.title ?? '');
+  nameKey: MessageKey;
+  /** One line on what the area is, for a reader choosing among areas. */
+  summaryKey: MessageKey;
+  /** The mark the app draws for the area — its tool's own badge where
+   *  it has one. */
+  mark: React.ReactNode;
+  /** The area's pages are new to the window: home says so beside its name. */
+  isNew?: boolean;
+  groups: readonly DocGroup[];
 }
 
-/** TOC subtitle / filter text for a section — keyed defs translate, raw defs pass through. */
-export function resolveDocSummary(section: DocSection, t: Translate): string {
-  return section.summaryKey ? t(section.summaryKey) : (section.summary ?? '');
+/** Where an id lands: a page, and the part of it when the id names one. */
+export interface DocTarget {
+  area: DocArea;
+  group: DocGroup;
+  section: DocSection;
+  part: DocPart | null;
 }
 
-/** Display label for a group — keyed defs translate, raw defs pass through. */
-export function resolveDocGroupLabel(group: DocGroup, t: Translate): string {
-  return group.labelKey ? t(group.labelKey) : (group.label ?? '');
+export interface DocIndex {
+  /** Every page, in reading order. */
+  sections: readonly DocSection[];
+  /** The page or part `docId` names; `null` when these areas hold neither. */
+  find: (docId: string) => DocTarget | null;
 }
 
-/** Flatten a list of groups into a single section array, preserving order. */
-export function flattenGroups(groups: readonly DocGroup[]): readonly DocSection[] {
-  return groups.flatMap((g) => g.sections);
+export function buildDocIndex(areas: readonly DocArea[]): DocIndex {
+  const targets = new Map<string, DocTarget>();
+  for (const area of areas) {
+    for (const group of area.groups) {
+      for (const section of group.sections) {
+        targets.set(section.id, { area, group, section, part: null });
+        for (const part of section.parts ?? []) targets.set(part.id, { area, group, section, part });
+      }
+    }
+  }
+  return {
+    sections: areas.flatMap((area) => area.groups.flatMap((group) => group.sections)),
+    find: (docId) => targets.get(docId) ?? null,
+  };
 }
 
-/**
- * Build a `id → section` lookup over a list of groups. Cache the
- * result at the call site if the groups array is stable, so we don't
- * rebuild on every render.
- */
-export function buildSectionIndex(groups: readonly DocGroup[]): Map<string, DocSection> {
-  return new Map(flattenGroups(groups).map((s) => [s.id, s]));
+/** What a page is filed under, widest first: its area, then its group's
+ *  label where the group has one. */
+export function docFilingKeys(target: Pick<DocTarget, 'area' | 'group'>): readonly MessageKey[] {
+  return target.group.labelKey === undefined ? [target.area.nameKey] : [target.area.nameKey, target.group.labelKey];
 }
+
+type SectionOf<A extends readonly DocArea[]> = A[number]['groups'][number]['sections'][number];
+type PartIdOf<S> = S extends { readonly parts: readonly { readonly id: infer Id }[] } ? Id : never;
+
+/** Every id a list of areas answers to — its pages' and their parts' —
+ *  for a list written `as const`. */
+export type DocIdOf<A extends readonly DocArea[]> = SectionOf<A>['id'] | PartIdOf<SectionOf<A>>;

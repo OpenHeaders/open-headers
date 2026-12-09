@@ -66,6 +66,7 @@ interface LabelInput {
   unsaved?: Partial<MqttUnsavedSections>;
   unsavedSettings?: MqttSettingsKnobKey[];
   ownSettings?: boolean;
+  scriptsExtra?: React.ReactNode;
 }
 
 const ALL_TABS: readonly MqttTabKey[] = [
@@ -87,6 +88,7 @@ function labelNode(tab: MqttTabKey, input: LabelInput = {}): React.ReactNode {
     unsaved: { ...NO_UNSAVED_MQTT_SECTIONS, ...input.unsaved },
     unsavedSettings: new Set(input.unsavedSettings ?? []),
     ownSettings: input.ownSettings ?? false,
+    scriptsExtra: input.scriptsExtra,
   });
   return items.find((i) => i.key === tab)?.label;
 }
@@ -175,6 +177,33 @@ describe('mqtt tab items — tones', () => {
     const unsaved = label('settings', { ownSettings: true, unsavedSettings: ['keepAlive'] });
     expect(has(unsaved, 'oh-section-unsaved')).toBe(true);
     expect(has(unsaved, 'oh-section-content')).toBe(false);
+  });
+});
+
+describe("mqtt tab items — the Scripts label's chip", () => {
+  const chip = <span data-testid="scripts-chip" />;
+
+  it('sits between the text and the dot, ahead of the (i)', () => {
+    const c = label('scripts', {
+      draft: draftOf({ scripts: { 'mqtt-before-connect': 'oh.log(1)' } }),
+      scriptsExtra: chip,
+    });
+    const row = Array.from(c.querySelector('.oh-info-hover-host')?.children ?? []);
+    expect(row.map((el) => el.getAttribute('data-testid') ?? el.className)).toEqual([
+      'scripts-chip',
+      'oh-section-content',
+      expect.stringContaining('oh-info-trigger'),
+    ]);
+    expect(text(c)).toBe('Scripts');
+  });
+
+  it('is on no other label, and the Scripts label is as it was with none', () => {
+    for (const tab of ALL_TABS.filter((key) => key !== 'scripts')) {
+      expect(has(label(tab, { scriptsExtra: chip }), 'scripts-chip'), tab).toBe(false);
+      cleanup();
+    }
+    const bare = label('scripts');
+    expect(bare.querySelector('.oh-info-hover-host')?.children).toHaveLength(1);
   });
 });
 

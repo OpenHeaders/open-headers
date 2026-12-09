@@ -21,10 +21,9 @@ import {
 } from '@openheaders/core/oauth';
 import { dpopNonceFor, rememberDpopNonce } from '@openheaders/oracle/live/request-exec/dpop-nonces';
 import type { TransportHeader, TransportRequest } from '@openheaders/oracle/live/request-exec/transport';
-import type { Dispatcher } from 'undici';
 import type { CookieJar } from '../cookie-jar';
 import { captureJarCookies, withJarCookie } from './jar-leg';
-import type { Deadline, HopResponse, HopState, NodeFetchFn, NodeRequestFn, WireLeg } from './seam';
+import type { Deadline, HopDial, HopResponse, HopState, NodeFetchFn, NodeRequestFn } from './seam';
 import { wireHop } from './wire-hops';
 
 const hasAuthorization = (headers: ReadonlyArray<TransportHeader>): boolean =>
@@ -69,9 +68,8 @@ export async function dpopRetryHop(
   hop: HopState,
   response: HopResponse,
   deadline: Deadline,
-  dispatcher: Dispatcher | undefined,
+  dial: HopDial,
   jar: CookieJar | undefined,
-  leg: WireLeg | null,
 ): Promise<{ hop: HopState; response: HopResponse; jarAttached?: string; jarCaptured: string[] } | null> {
   if (request.dpop === undefined) return null;
   const issued = dpopNonceOf(headerPairs(response));
@@ -90,7 +88,7 @@ export async function dpopRetryHop(
     sendHop = { ...provenHop, headers };
     jarAttached = attached;
   }
-  const retryResponse = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dispatcher, leg);
+  const retryResponse = await wireHop(fetchFn, requestFn, request, sendHop, deadline, dial);
   rememberDpopNonce(hop.url, dpopNonceOf(headerPairs(retryResponse)));
   const jarCaptured = jar !== undefined ? captureJarCookies(jar, provenHop.url, retryResponse.headers) : [];
   return {

@@ -1,7 +1,6 @@
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
 import { hostLogger as logger } from '@openheaders/core/logger';
-import { hostStorage, UI } from '@openheaders/core/storage';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import {
   EnvironmentProvider,
@@ -18,6 +17,7 @@ import {
 } from '@openheaders/ui/context';
 import { AwarenessIdentityProvider, type SurfaceIdentityHandle } from '@openheaders/ui/shared/awareness';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { noteFeatureUsed, noteViewportSeen } from '@openheaders/ui/shared/product-telemetry';
 import {
   useAppUpdateNotification,
@@ -28,7 +28,7 @@ import {
 import { useSurface } from '@openheaders/ui/shared/surface';
 import { VariablePopoverProvider } from '@openheaders/ui/workbench/components/template-input/VariablePopoverHost';
 import WhatsNewModal from '@openheaders/ui/workbench/components/whats-new/WhatsNewModal';
-import { ReportIssueDialog } from '@openheaders/ui/workbench/support';
+import { ReportIssueDialog, useReportIssueDialog } from '@openheaders/ui/workbench/support';
 import { EnvSwitcherProvider } from '@openheaders/ui/workbench/services/env-switcher';
 import { ConfigProvider, Layout } from 'antd';
 import type React from 'react';
@@ -37,7 +37,10 @@ import Footer from './components/Footer';
 import Header from './components/Header';
 import KeyboardShortcutsOverlay from './components/KeyboardShortcutsOverlay';
 import OnboardingTour from './components/OnboardingTour';
-import RulesList from './components/RulesList';
+import Home from './home/Home';
+import { PopupOffersProvider } from './offers/PopupOffersContext';
+import { popupOffersOf } from './offers/popup-offers';
+import { usePopupDialogRoom } from './room/PopupRoom';
 import { KeyboardNavProvider, useKeyboardNav } from './shortcuts/KeyboardNavContext';
 
 const { Content } = Layout;
@@ -52,7 +55,7 @@ interface AppInnerProps {
 const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
   const { isDarkMode } = useTheme();
   const surface = useSurface();
-  const { containerRef, isShortcutsOverlayVisible, setIsShortcutsOverlayVisible } = useKeyboardNav();
+  const { isShortcutsOverlayVisible, setIsShortcutsOverlayVisible } = useKeyboardNav();
   // Popups (dropdown, tooltip, popover, select) portal into the clipped
   // shell instead of `body`, so they can never extend the document and
   // trip the popup window's preferred-size re-measure.
@@ -70,11 +73,11 @@ const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const openWhatsNew = useCallback(() => setWhatsNewOpen(true), []);
   useUpdatedNotification(openWhatsNew);
+  usePopupDialogRoom(whatsNewOpen);
+  usePopupDialogRoom(useReportIssueDialog().open);
 
   return (
     <div
-      ref={containerRef}
-      tabIndex={-1}
       data-surface={surface.mode}
       className={`oh-surface oh-surface-${surface.mode}`}
       style={{ outline: 'none', height: '100%' }}
@@ -83,9 +86,7 @@ const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
         <Layout ref={shellRef} className="app-container" data-theme={isDarkMode ? 'dark' : 'light'}>
           <Header />
           <Content className="content">
-            <div className="entries-list">
-              <RulesList />
-            </div>
+            <Home />
           </Content>
           <Footer />
         </Layout>
@@ -114,7 +115,6 @@ interface AppContentProps {
 const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
   const { themeMode, setThemeMode, toggleCompactMode } = useTheme();
   const surface = useSurface();
-  const [activeTab, setActiveTab] = useState<string | null>(null);
   const [tourOpen, setTourOpen] = useState<boolean | null>(null);
   const handleTourClose = useCallback(() => setTourOpen(null), []);
   const handleOpenTour = useCallback(() => setTourOpen(true), []);
@@ -124,19 +124,6 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
     const nextIndex = (currentIndex + 1) % THEME_CYCLE.length;
     setThemeMode(THEME_CYCLE[nextIndex]);
   }, [themeMode, setThemeMode]);
-
-  // Load persisted tab on mount
-  useEffect(() => {
-    void hostStorage.get(UI.activePopupTab).then((saved) => {
-      setActiveTab(saved ?? 'all-workbench');
-    });
-  }, []);
-
-  // Persist tab changes
-  const handleTabChange = useCallback((key: string) => {
-    setActiveTab(key);
-    void hostStorage.set(UI.activePopupTab, key);
-  }, []);
 
   useEffect(() => {
     // Presence port: the background's tab-listeners watches for either
@@ -157,7 +144,8 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
     // Opening the toolbar surface (popup or side panel) is the
     // engagement gesture most installs make and nothing else records;
     // its size class says how much room the surface really gets (the
-    // popup is fixed, the side panel is whatever the browser gives).
+    // popup is the home's height, the side panel whatever the browser
+    // gives).
     noteFeatureUsed('popup');
     noteViewportSeen(surface.mode, window.innerWidth, window.innerHeight);
 
@@ -174,6 +162,10 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
   // popup / side panel is open (design § 4.0.7). Both surfaces always
   // read Active per § 4.0.3 — no per-tab editing scope here.
   const lifelineWorkspaceId = useActiveWorkspaceId();
+  // The surface's one read of what the person may make: both surfaces
+  // open the active workspace alone.
+  const heldActs = useHeldActs(lifelineWorkspaceId);
+  const offers = useMemo(() => popupOffersOf(heldActs), [heldActs]);
 
   return (
     <ErrorBoundary>
@@ -188,19 +180,19 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
                       <RequestsProvider surfaceId={ruleSurfaceId}>
                         <FilesProvider>
                           <OAuthBundlesProvider surfaceId={ruleSurfaceId}>
-                            <KeyboardNavProvider
-                              activeTab={activeTab}
-                              onTabChange={handleTabChange}
-                              onCycleTheme={cycleTheme}
-                              onToggleCompactMode={toggleCompactMode}
-                              onOpenTour={handleOpenTour}
-                            >
-                              <EnvSwitcherProvider>
-                                <VariablePopoverProvider>
-                                  <AppInner tourOpen={tourOpen} onTourClose={handleTourClose} />
-                                </VariablePopoverProvider>
-                              </EnvSwitcherProvider>
-                            </KeyboardNavProvider>
+                            <PopupOffersProvider offers={offers}>
+                              <KeyboardNavProvider
+                                onCycleTheme={cycleTheme}
+                                onToggleCompactMode={toggleCompactMode}
+                                onOpenTour={handleOpenTour}
+                              >
+                                <EnvSwitcherProvider>
+                                  <VariablePopoverProvider>
+                                    <AppInner tourOpen={tourOpen} onTourClose={handleTourClose} />
+                                  </VariablePopoverProvider>
+                                </EnvSwitcherProvider>
+                              </KeyboardNavProvider>
+                            </PopupOffersProvider>
                           </OAuthBundlesProvider>
                         </FilesProvider>
                       </RequestsProvider>

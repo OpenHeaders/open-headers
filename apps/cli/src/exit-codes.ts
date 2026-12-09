@@ -3,7 +3,8 @@
  * 1 operation failed, 2 usage error, 3 daemon unreachable or MCP
  * disabled, 4 auth or tier denial. Each non-zero class has a dedicated
  * error type; `exitCodeFor` is the single classification point. Outside
- * the five: 130, a person's interrupt of a call in flight.
+ * the five, an end by a signal `oh` heard, 128 + the signal's number:
+ * 130 an interrupt, 143 a terminate, 129 a hang-up.
  */
 
 export const EXIT_OK = 0;
@@ -13,6 +14,10 @@ export const EXIT_UNREACHABLE = 3;
 export const EXIT_AUTH = 4;
 /** 128 + SIGINT, the shell convention for an interrupt. */
 export const EXIT_INTERRUPTED = 130;
+/** 128 + SIGTERM. */
+export const EXIT_TERMINATED = 143;
+/** 128 + SIGHUP. */
+export const EXIT_HUNG_UP = 129;
 
 /** Caller mistake: unknown command, missing argument, bad flag. */
 export class UsageError extends Error {
@@ -63,8 +68,28 @@ export class InterruptedError extends Error {
   }
 }
 
+/** The ends `oh` hears while stoppable work goes (`./stop`). */
+export type StopSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
+
+const STOP_ENDS: Record<StopSignal, { exitCode: number; sentence: string }> = {
+  SIGINT: { exitCode: EXIT_INTERRUPTED, sentence: 'interrupted' },
+  SIGTERM: { exitCode: EXIT_TERMINATED, sentence: 'terminated' },
+  SIGHUP: { exitCode: EXIT_HUNG_UP, sentence: 'hung up' },
+};
+
+/** A signal stopped the command while its work went: the work is ended and the exit is the signal's. */
+export class StoppedError extends Error {
+  readonly exitCode: number;
+  constructor(signal: StopSignal) {
+    super(STOP_ENDS[signal].sentence);
+    this.name = 'StoppedError';
+    this.exitCode = STOP_ENDS[signal].exitCode;
+  }
+}
+
 export function exitCodeFor(err: unknown): number {
   if (err instanceof InterruptedError) return EXIT_INTERRUPTED;
+  if (err instanceof StoppedError) return err.exitCode;
   if (err instanceof UsageError) return EXIT_USAGE;
   if (err instanceof UnreachableError) return EXIT_UNREACHABLE;
   if (err instanceof AuthError) return EXIT_AUTH;

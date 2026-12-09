@@ -1,0 +1,2 @@
+# The build's inputs are held to a hash: their bytes are the same on every checkout.
+* -text

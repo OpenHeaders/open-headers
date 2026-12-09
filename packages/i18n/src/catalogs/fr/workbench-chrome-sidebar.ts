@@ -90,6 +90,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Modifier les variables',
   'workbench.sidebar.menu.createWorkflow': 'Créer un workflow…',
   'workbench.sidebar.menu.export': 'Exporter…',
+  'workbench.sidebar.menu.stopTrusting': 'Ne plus faire confiance sur cet appareil',
   'workbench.sidebar.menu.delete': 'Supprimer',
   'workbench.sidebar.menu.duplicate': 'Dupliquer',
   'workbench.sidebar.menu.copyAs': 'Copier en',
@@ -113,10 +114,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'mise à jour requise',
   'workbench.sidebar.badge.duplicateKey': 'clé en double',
   'workbench.sidebar.badge.scratch': 'provisoire',
-  'workbench.sidebar.badge.scripts': 'scripts',
+  'workbench.sidebar.badge.notTrusted': 'non approuvée',
   'workbench.sidebar.badge.specDrift': 'modifiée',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Cette requête importée exécutera du JavaScript lors de son exécution. Ouvrez-la pour examiner les scripts.',
   'workbench.sidebar.badge.dirtyAria': 'modifications non enregistrées',
   'workbench.sidebar.rule.enable': 'Activer la règle',
   'workbench.sidebar.rule.disable': 'Désactiver la règle',
@@ -171,6 +170,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': "Variables d'espace de travail",
   'workbench.sidebar.singleton.liveVariables': 'Variables Live',
   'workbench.sidebar.singleton.packageLibrary': 'Bibliothèque de packages',
+  'workbench.sidebar.singleton.rulesFile': 'Fichier de règles',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   'workbench.sidebar.defaults.newFolder': 'Nouveau dossier',
@@ -189,6 +189,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Impossible de créer la spécification',
   'workbench.sidebar.toast.renameSpecFailed': 'Impossible de renommer la spécification',
   'workbench.sidebar.toast.deleteSpecFailed': 'Impossible de supprimer la spécification',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Impossible de supprimer le fichier de règles',
   'workbench.sidebar.toast.createMockFailed': 'Impossible de créer le mock',
   'workbench.sidebar.toast.renameMockFailed': 'Impossible de renommer le mock',
   'workbench.sidebar.toast.duplicateMockFailed': 'Impossible de dupliquer le mock',

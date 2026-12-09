@@ -38,9 +38,10 @@ import type {
   TrafficWaitResult,
 } from '../../src/traffic';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const WS = 'ws-traffic-tools';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const UID = 'browser-tab:ext-node-1:7';
 const UID_A = 'browser-tab:ext-node-1:8';
 const UID_B = 'browser-tab:ext-node-1:9';
@@ -436,9 +437,10 @@ function call(name: string, args: Record<string, unknown>): Promise<Record<strin
   return tool.handler({ workspaceId: WS, ...args }, CTX) as Promise<Record<string, unknown>>;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(WS);
   tap = makeFakeTap();
   observeEnabled = true;

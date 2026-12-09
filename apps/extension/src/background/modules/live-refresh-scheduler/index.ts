@@ -9,8 +9,9 @@
  * core (`@openheaders/oracle/scheduling`), armed through the
  * `chrome.alarms` timer adapter (`./refresh-scheduler`). Live owns the
  * cadence math (delegated to `@openheaders/core/live/refresh-cadence`),
- * the gate (`canScheduleWorkflow` — enabled + ≥1 enabled LV bound), the
- * per-env alarm expansion (one alarm per `(workflow, env)` because each
+ * the gate (`canScheduleWorkflow` — published, enabled, complete, not
+ * paused — and what this worker's runner runs whole), the per-env alarm
+ * expansion (one alarm per `(workflow, env)` because each
  * env has its own cache row), and the refresh delegation (to
  * `live-chain-adapter` via the adapter port). Everything else — key
  * codec, reconcile-on-wake, orphan sweep, store-change subscription,
@@ -20,8 +21,13 @@
  * What is NOT scheduled:
  *   • Workflows with `refresh.kind === 'manual'` — user-triggered only.
  *     `computeNextFireAt` returns null → scheduler declines.
- *   • Workflows that are `enabled: false` or whose bound LVs are all
- *     disabled — `canScheduleWorkflow` → false.
+ *   • Workflows that are `enabled: false`, unpublished, incomplete or
+ *     paused — `canScheduleWorkflow` → false. What reads a workflow's
+ *     captures is not asked.
+ *   • Workflows that hold a session step — a run is whole at one place,
+ *     and a session lives with a page, never with this worker
+ *     (`LiveRefreshAdapter.runsWhole`). The desktop app or a server
+ *     fires such a workflow's schedule.
  *
  * Cadence:
  *   • Healthy path: `computeNextFireAt(workflow, cache, now)` from

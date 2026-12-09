@@ -6,14 +6,18 @@
  * same seam every send rides, so the proxy and trust planes cover it)
  * and an ad-hoc `oh.sendRequest` draft goes through this host's own
  * workbench-Send route, sharing its transport, dispatcher cache and
- * cookie jars.
+ * cookie jars — as a send a SCRIPT asked for: whatever room the asking
+ * script runs in, a script its send would run rides Safe. The draft
+ * rides the route's run and not the channel's answer, so a send that
+ * failed unexpectedly reaches the servicing as the accident it was,
+ * never as a refusal's words.
  */
 
 import { createScriptHostRequestHandler } from '@openheaders/oracle/live/script-host/host-rpc';
 import { createNodeRequestTransport } from '../live/node-request-transport';
-import { handleExecuteRequestRpc } from './execute-request-rpc';
+import { runExecuteRequestThroughDoor } from './execute-request-rpc';
 
 export const handleScriptHostRequest = createScriptHostRequestHandler({
   refreshTransport: createNodeRequestTransport(),
-  sendRequest: (draft) => handleExecuteRequestRpc({ draft }),
+  sendRequest: (draft) => runExecuteRequestThroughDoor({ draft }, { asker: 'script' }),
 });

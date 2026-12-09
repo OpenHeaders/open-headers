@@ -18,6 +18,7 @@
  * no distinct brand mark falls back to the generic host-kind glyph.
  */
 
+import type { ExecutionPlaceRole } from '@openheaders/core/execution-place';
 import { describeOrg } from '@openheaders/core/identity';
 import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
 import { browserGlyph, detectedBrowser, detectedPlatform, platformGlyph } from '@openheaders/ui/shared/host-glyph';
@@ -25,7 +26,6 @@ import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import { hostKindIcon } from '@openheaders/ui/shared/workspace-org/org-scope-vocabulary';
 import { OrgIcon } from '@openheaders/ui/shared/workspace-org/OrgIcon';
 import type React from 'react';
-import type { ExecutionPlaceRole } from './resolve-execution-place';
 import { useEditingScopeOrgId, useWorkspaceServer } from './useWorkspaceServer';
 
 type IconComponent = React.ComponentType<{ style?: React.CSSProperties }>;

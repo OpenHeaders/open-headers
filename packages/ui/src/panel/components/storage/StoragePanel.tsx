@@ -1,24 +1,30 @@
 /**
  * Storage tool window — application-storage inspector for the inspected
  * tab. The locked layout (the storage-panel plan §4) is a storage-type
- * rail on the left and the active section's view on the right; the
- * scope bar (origin select + partition chip) is shared across sections.
+ * rail on the left and the active section's view on the right, under a
+ * scope bar that says which of the page's places the section lists.
+ *
+ * A section lists a SET of places — all, a few, or the page's alone:
+ * Cookies by host (cookies belong to hosts), the other five by store (an
+ * origin's, and a frame's embedded by another site). The rows of the
+ * listed places are one list.
  *
  * DOM storage rides the standard data plane (SW injection) with
  * visibility-gated polling; writes ride the same plane and refetch
- * through the read path. Cookies reuse the shipped jar plane — the poll
- * tick invalidates the jar cache and the sticky hook refetches.
- * IndexedDB, Cache Storage and Usage (quota) ride their own hooks.
+ * through the read path. Cookies reuse the shipped jar plane.
+ * IndexedDB, Cache Storage and Usage ride their own hooks.
  */
 
-import { ReloadOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { MessageKey } from '@openheaders/i18n';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
+import { RefreshIcon } from '@openheaders/ui/shared/icons';
+import { useAskedRead, useAskedWrite, WorkingLine } from '@openheaders/ui/shared/working-line';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConfirmPopover } from '../ConfirmPopover';
 import { PlaneCollapseCaret } from '../PlaneCollapseCaret';
-import { emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import {
   clearSiteJarCookies,
   isCookieJarReadable,
@@ -33,11 +39,14 @@ import {
   writeJarCookies,
 } from '../../data/cookies/cookie-jar-cache';
 import type { CookieRevealTarget } from '../../data/cookies/cookie-reveal';
-import { useSiteCookieJarSticky } from '../../data/cookies/use-cookie-jar';
+import type { ScopedJarCookie } from '../../data/cookies/site-jar-union';
+import { useCookieScope } from '../../data/cookies/use-cookie-scope';
 import { cacheEntryTabId, cookieTabId, domStorageEntryTabId, idbRecordTabId } from '../../data/inspector-tab';
 import { buildStorageFooterStatus, type StorageFooterStatus } from '../../data/footer-status';
 import { setStorageFooterStatus } from '../../data/stores/footer-status-store';
-import type { DomStorageArea, DomStorageEntry, SiteDataType } from '../../data/storage/storage-inspector-host';
+import type { DomStorageArea, SiteDataType } from '../../data/storage/storage-inspector-host';
+import type { StorageSection } from '../../data/storage/storage-section';
+import { jumpStore, type StorageStore, type StoreAddress, storeAddress } from '../../data/storage/storage-stores';
 import {
   cacheEntryMatches,
   cacheMatches,
@@ -46,27 +55,32 @@ import {
   domEntryMatches,
   idbRecordMatches,
 } from '../../data/storage/storage-filter';
-import { parseStorageKey } from '../../data/storage/storage-key';
-import { useDomAreaSnapshot } from '../../data/storage/use-dom-area-snapshot';
 import { useCacheBrowser } from '../../data/storage/use-cache-browser';
+import { type DomStorageSetState, type StoredDomEntry, useDomStorageSet } from '../../data/storage/use-dom-storage-set';
 import { useIdbBrowser } from '../../data/storage/use-idb-browser';
-import { useStorageQuota } from '../../data/storage/use-storage-quota';
-import {
-  type StorageInspectorState,
-  type StorageSection,
-  useStorageInspector,
-} from '../../data/storage/use-storage-inspector';
+import { useStorageScopes } from '../../data/storage/use-storage-scopes';
+import { useStorageUsage } from '../../data/storage/use-storage-usage';
+import { useStoreScope } from '../../data/storage/use-store-scope';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
+import { formatSize } from '../traffic/formatters';
 import { type FilterHiddenHint, FilterHiddenNote } from '../FilterHiddenNote';
 import { FilterInput } from '../FilterInput';
+import { ColumnWidthsProvider } from '../held-column-widths';
 import { CacheStorageSection } from './CacheStorageSection';
 import { CookiesSection } from './CookiesSection';
 import { IndexedDbSection, type OpenIdbRecordRequest } from './IndexedDbSection';
+import { ScopeMenu, type ScopeMenuLabels } from './ScopeMenu';
 import { StorageGrid } from './StorageGrid';
 import { CookieIcon, DatabaseIcon, TableIcon, UsagePieIcon } from './StorageNavIcons';
 import { ClearSiteDataControl, StorageQuotaCard } from './StorageQuotaCard';
 import { useActiveRowScroll } from './use-active-row-scroll';
+import {
+  useAskedCacheWrites,
+  useAskedDomWrites,
+  useAskedIdbWrites,
+  useAskedUsageWrites,
+} from './use-asked-storage-writes';
 
 /** An editor-tab "Reveal in Storage" jump target — back to the record's
  *  IndexedDB store, the entry's DOM storage area, the Cookies section,
@@ -76,22 +90,31 @@ import { useActiveRowScroll } from './use-active-row-scroll';
  *  (`dom`), the jar cookie row key (`cookies`), the record's wire key
  *  (`idb`), or `method + ' ' + url` (`cache`). A cookies `highlight`
  *  (a header row's "Show in Storage") marks its rows instead — no
- *  document opens, no row turns active. */
+ *  document opens, no row turns active.
+ *
+ *  A jump names the place it lands in, which joins the listed ones: the
+ *  store of the page (`storeKey`), or for a cookie the origin of the
+ *  host it was read through (`origin`). One that names none means the
+ *  page's own. */
 export type StorageRevealRequest =
-  | { kind: 'idb'; database: string; store: string; row?: string }
-  | { kind: 'dom'; area: DomStorageArea; row?: string }
-  | { kind: 'cookies'; row?: string; highlight?: CookieRevealTarget }
-  | { kind: 'cache'; cache: string; row?: string };
+  | { kind: 'idb'; database: string; store: string; storeKey?: string; row?: string }
+  | { kind: 'dom'; area: DomStorageArea; storeKey?: string; row?: string }
+  | { kind: 'cookies'; origin?: string; row?: string; highlight?: CookieRevealTarget }
+  | { kind: 'cache'; cache: string; storeKey?: string; row?: string };
 
-/** What an editor-tab open needs from a DOM storage row (plus the
- *  scope's frame, which the panel shell adds). */
+/** The reveals that open a drill-in — an object store's records, a
+ *  cache's entries. */
+type StorageDrillReveal = Extract<StorageRevealRequest, { kind: 'idb' | 'cache' }>;
+
+/** What an editor-tab open needs from a DOM storage row (plus its
+ *  store's address, which the Storage window adds). */
 export interface OpenDomStorageEntryRequest {
   area: DomStorageArea;
   entryKey: string;
 }
 
 /** What an editor-tab open needs from a cookie row — the jar cookie
- *  plus the scope URL its site-jar lookup rode (the tab's re-fetch
+ *  plus the host URL its site-jar lookup rode (the tab's re-fetch
  *  scope). */
 export interface OpenCookieRequest {
   cookie: SiteJarCookie;
@@ -99,7 +122,7 @@ export interface OpenCookieRequest {
 }
 
 /** What an editor-tab open needs from a Cache Storage entry row (plus
- *  the scope's frame, which the panel shell adds). */
+ *  its store's address, which the Storage window adds). */
 export interface OpenCacheEntryRequest {
   cache: string;
   url: string;
@@ -112,14 +135,21 @@ interface StoragePanelProps {
    *  caret collapses the plane to its strip row; the host CSS drops the
    *  − cluster. */
   collapseToggle?: () => void;
-  /** Open one IndexedDB record as an editor tab (scope frame attached). */
-  onOpenIdbRecord: (request: OpenIdbRecordRequest & { frameId: number }) => void;
+  /** Open one IndexedDB record as an editor tab (its store's address attached). */
+  onOpenIdbRecord: (request: OpenIdbRecordRequest & StoreAddress) => void;
   /** Open one localStorage/sessionStorage entry as an editor tab. */
-  onOpenDomEntry: (request: OpenDomStorageEntryRequest & { frameId: number }) => void;
+  onOpenDomEntry: (request: OpenDomStorageEntryRequest & StoreAddress) => void;
   /** Open one jar cookie as an editor tab. */
   onOpenCookie: (request: OpenCookieRequest) => void;
+  /** Open a cookie's document carrying its edit popover's unsaved
+   *  fields — a host whose tabs take a hand-off. Without it the
+   *  popover's link waits for a clean form. */
+  onOpenCookieWithEdits?: (request: OpenCookieRequest, form: CookieEditFormValues) => void;
+  /** Move the Add cookie form into a draft document tab — a host whose
+   *  tabs hold a cookie no jar has yet. Without it Add draws no link. */
+  onOpenCookieDraft?: (form: CookieEditFormValues, scopeUrl: string) => void;
   /** Open one Cache Storage entry's stored response as an editor tab. */
-  onOpenCacheEntry: (request: OpenCacheEntryRequest & { frameId: number }) => void;
+  onOpenCacheEntry: (request: OpenCacheEntryRequest & StoreAddress) => void;
   /** Pending editor-tab jump back into a storage section — consumed
    *  exactly once via `onRevealConsumed` (a re-mount or section
    *  round-trip must not replay it). */
@@ -128,7 +158,14 @@ interface StoragePanelProps {
   /** Id of the ACTIVE storage-document editor tab (null when the active
    *  tab is another kind) — exactly that row renders highlighted. */
   activeStorageTabId?: string | null;
+  /** The origins the page's requests reached — hosts the Cookies section
+   *  lists beside the page's frames. A surface with no request list
+   *  passes none and lists the frames' hosts alone. */
+  requestOrigins?: readonly string[];
 }
+
+const NO_REQUEST_ORIGINS: readonly string[] = [];
+const NO_DOM_ENTRIES: readonly StoredDomEntry[] = [];
 
 const SECTIONS: ReadonlyArray<{ value: StorageSection; labelKey: MessageKey; icon: React.ReactNode }> = [
   { value: 'local', labelKey: 'panel.storage.nav.local', icon: <TableIcon /> },
@@ -143,21 +180,35 @@ function areaName(section: StorageSection): string {
   return section === 'session' ? 'sessionStorage' : 'localStorage';
 }
 
-export function StoragePanel({
+/** The Storage tool window. The grids' dragged column widths are held
+ *  here, above the sections — a section unmounts when another is shown. */
+export function StoragePanel(props: StoragePanelProps) {
+  return (
+    <ColumnWidthsProvider>
+      <StoragePanelWindow {...props} />
+    </ColumnWidthsProvider>
+  );
+}
+
+function StoragePanelWindow({
   onHide,
   collapseToggle,
   onOpenIdbRecord,
   onOpenDomEntry,
   onOpenCookie,
+  onOpenCookieWithEdits,
+  onOpenCookieDraft,
   onOpenCacheEntry,
   reveal,
   onRevealConsumed,
   activeStorageTabId,
+  requestOrigins = NO_REQUEST_ORIGINS,
 }: StoragePanelProps) {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide }), [onHide]);
   const [section, setSection] = useState<StorageSection>('local');
-  const inspector = useStorageInspector(section);
+  const { available, scopes, refresh: refreshScopes } = useStorageScopes();
+  const hasScopes = scopes.length > 0;
   const [textFilter, setTextFilter] = useState('');
   const [filterConfig, setFilterConfig] = useState<TextMatchConfig>(DEFAULT_TEXT_MATCH_CONFIG);
   const [adding, setAdding] = useState(false);
@@ -166,6 +217,9 @@ export function StoragePanel({
   // per-kind effects below resolve it to a document open (which makes
   // the grid row active) and bring the row into view.
   const [pendingRow, setPendingRow] = useState<(StorageRevealRequest & { row: string }) | null>(null);
+  // A reveal's object store or cache, parked until the page's stores
+  // are known — its drill-in opens in the store the reveal lands in.
+  const [pendingDrill, setPendingDrill] = useState<StorageDrillReveal | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const revealActiveRow = useActiveRowScroll(rootRef);
   // Jar rows a header row's "Show in Storage" pointed at — marked, never
@@ -174,6 +228,9 @@ export function StoragePanel({
   // parks the scroll to the first one until the scope's jar is in.
   const [highlightedCookies, setHighlightedCookies] = useState<ReadonlySet<string> | null>(null);
   const [pendingHighlight, setPendingHighlight] = useState(false);
+  // The host the pointing header's request went to: until its jar is
+  // read, nothing is known of the rows the header names.
+  const [highlightOrigin, setHighlightOrigin] = useState<string | null>(null);
   const revealHighlightedRow = useActiveRowScroll(rootRef, '.dt-storage-row--highlighted');
   // The user moving to another section abandons the parked row —
   // resolving it later would tear them right back out of where they
@@ -182,12 +239,25 @@ export function StoragePanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: section identity is the reset trigger
   useEffect(() => {
     setPendingRow(null);
+    setPendingDrill(null);
     setHighlightedCookies(null);
+    setHighlightOrigin(null);
     setPendingHighlight(false);
   }, [section]);
 
   const filterPredicate = useMemo(() => buildTextPredicate(textFilter, filterConfig), [textFilter, filterConfig]);
   const filterActive = !filterPredicate.empty;
+
+  // The Cookies section is scoped by hosts, the others by stores. While
+  // a filter is typed every section's data is wanted — the nav rail's
+  // match counts.
+  const cookieScope = useCookieScope(scopes, requestOrigins, section === 'cookies' || filterActive);
+  const stores = useStoreScope(scopes);
+  const domArea: DomStorageArea = section === 'session' ? 'session' : 'local';
+  const domShown = section === 'local' || section === 'session';
+  const local = useDomStorageSet('local', stores.roster, stores.selected, section === 'local' || filterActive);
+  const session = useDomStorageSet('session', stores.roster, stores.selected, section === 'session' || filterActive);
+  const dom = domArea === 'session' ? session : local;
 
   // "Revealed but filtered" note: a search jump opened a row's document
   // but the panel's filter hides that grid row. The filter is never
@@ -208,37 +278,52 @@ export function StoragePanel({
   // biome-ignore lint/correctness/useExhaustiveDependencies: selection identity is the reset trigger
   useEffect(() => {
     setAdding(false);
-  }, [inspector.selectedOrigin, section]);
+  }, [stores.selection, section]);
 
-  const entries = inspector.snapshot?.entries ?? [];
-  const filtered = useMemo<ReadonlyArray<DomStorageEntry>>(() => {
+  const entries = dom.entries ?? NO_DOM_ENTRIES;
+  const filtered = useMemo<ReadonlyArray<StoredDomEntry>>(() => {
     if (filterPredicate.empty) return entries;
     return entries.filter((e) => domEntryMatches(e, filterPredicate));
   }, [entries, filterPredicate]);
 
-  // Partition evidence (CDP tier): the selected scope's storage key, when
-  // the browser reported one and it carries partition components.
-  const selectedScope = inspector.scopes.find((s) => s.origin === inspector.selectedOrigin) ?? null;
-  const partition = selectedScope?.storageKey ? parseStorageKey(selectedScope.storageKey) : null;
+  // The one store the scope bar names, when a store section lists one.
+  const namedStore = section === 'cookies' ? null : stores.sole;
 
   // ── IndexedDB / Cache Storage / Usage section data (own hooks, own polls) ──
   // While a filter is typed, the sectioned stores' hooks activate too:
   // the nav rail's match-count badges need every section's data, not
   // just the active one's. Idle (no filter) keeps today's gating.
-  const idb = useIdbBrowser(section === 'indexeddb' || filterActive, selectedScope?.frameId ?? null);
-  const cacheStorage = useCacheBrowser(section === 'cachestorage' || filterActive, selectedScope?.frameId ?? null);
-  const quota = useStorageQuota(section === 'quota', selectedScope?.frameId ?? null);
+  const idb = useIdbBrowser(stores.roster, stores.selected, section === 'indexeddb' || filterActive);
+  const cacheStorage = useCacheBrowser(stores.roster, stores.selected, section === 'cachestorage' || filterActive);
+  const usage = useStorageUsage(stores.roster, stores.selected, section === 'quota');
 
-  // Scope-bar sweeps for the sectioned stores — every enumerated
-  // database/cache through the same per-name delete the row lanes use.
-  const clearIdbDatabases = useCallback(async () => {
-    for (const db of idb.databases ?? []) idb.deleteDatabase(db.name);
-    return true;
-  }, [idb.databases, idb.deleteDatabase]);
-  const clearCacheStorage = useCallback(async () => {
-    for (const c of cacheStorage.caches ?? []) cacheStorage.deleteCache(c.name);
-    return true;
-  }, [cacheStorage.caches, cacheStorage.deleteCache]);
+  // The header's Refresh: the page's stores and the shown section read
+  // again. The press is answered with the window's working line for as
+  // long as those reads are out — the polls' own reads say nothing.
+  const refreshDom = dom.refresh;
+  const refreshCookies = cookieScope.refresh;
+  const refreshIdb = idb.refresh;
+  const refreshCaches = cacheStorage.refresh;
+  const refreshUsage = usage.refresh;
+  const readShownAgain = useCallback(async (): Promise<void> => {
+    await Promise.allSettled([
+      refreshScopes(),
+      domShown ? refreshDom() : null,
+      section === 'cookies' ? refreshCookies() : null,
+      section === 'indexeddb' ? refreshIdb() : null,
+      section === 'cachestorage' ? refreshCaches() : null,
+      section === 'quota' ? refreshUsage() : null,
+    ]);
+  }, [section, domShown, refreshScopes, refreshDom, refreshCookies, refreshIdb, refreshCaches, refreshUsage]);
+  const refreshAsked = useAskedRead(readShownAgain);
+
+  // A write the person pressed for — an add, an edit, a delete, a Clear
+  // — plays the same line and lands on it: it went in, or it failed.
+  const { ask: askWrite, asked: writeAsked, landing: writeLanding } = useAskedWrite();
+  const domAsked = useAskedDomWrites(dom, askWrite);
+  const idbAsked = useAskedIdbWrites(idb, askWrite);
+  const cacheAsked = useAskedCacheWrites(cacheStorage, askWrite);
+  const usageAsked = useAskedUsageWrites(usage, askWrite);
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
@@ -258,7 +343,7 @@ export function StoragePanel({
   useEffect(() => {
     if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
     setSectionClearOutcome(null);
-  }, [section, inspector.selectedOrigin]);
+  }, [section, stores.selection]);
   useEffect(
     () => () => {
       if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
@@ -293,10 +378,10 @@ export function StoragePanel({
   }, [clearHovered, clearExcluded]);
 
   // Editor-tab "Reveal in Storage": switch to the target section, then
-  // (for IndexedDB) select the target store and hand the request back
-  // as consumed. Two effects because activating a section resets the
-  // idb hook's selection (its own scope-reset effect runs first — hook
-  // call order — so the select lands after it).
+  // park the target's drill-in (IndexedDB, Cache Storage) and hand the
+  // request back as consumed. Two effects because activating a section
+  // resets the browser hooks' drill-in (their own reset effect runs
+  // first — hook call order — so the open lands after it).
   const revealSection: StorageSection | null =
     reveal === null
       ? null
@@ -312,106 +397,130 @@ export function StoragePanel({
   }, [revealSection]);
   const selectIdbStore = idb.selectStore;
   const selectCache = cacheStorage.selectCache;
-  const { scopes, selectOrigin } = inspector;
+  const pageStore = stores.page;
+  const storeRoster = stores.roster;
+  const includeStore = stores.includeStore;
+  const { includeOrigin: includeCookieOrigin, includePage: includeCookiePage } = cookieScope;
   useEffect(() => {
     if (!reveal || section !== revealSection) return;
-    if (reveal.kind === 'idb') selectIdbStore(reveal.database, reveal.store);
-    if (reveal.kind === 'cache') selectCache(reveal.cache);
-    if (reveal.kind === 'cookies' && reveal.highlight !== undefined) {
-      const { rows, origin } = reveal.highlight;
-      setHighlightedCookies(new Set(rows));
-      setPendingHighlight(true);
-      // Show them under the request's own origin when the page has a
-      // frame on it; any other request keeps the scope the user chose.
-      if (scopes.some((s) => s.origin === origin)) selectOrigin(origin);
-    }
+    setPendingDrill(reveal.kind === 'idb' || reveal.kind === 'cache' ? reveal : null);
     const row = reveal.row;
     const hasRow = row !== undefined && row !== '';
+    if (reveal.kind === 'cookies') {
+      if (reveal.highlight !== undefined) {
+        const { rows, origin } = reveal.highlight;
+        setHighlightedCookies(new Set(rows));
+        setHighlightOrigin(origin);
+        setPendingHighlight(true);
+        // The request's own host joins the listed hosts — every cookie
+        // the header names is in its jar; the hosts the user chose stay.
+        includeCookieOrigin(origin);
+      }
+      // A jump's cookie was read through one host, which joins the
+      // listed ones; a row with no host named is one of the page's own.
+      if (reveal.origin !== undefined) includeCookieOrigin(reveal.origin);
+      else if (hasRow) includeCookiePage();
+    }
     setPendingRow(hasRow ? { ...reveal, row } : null);
     // An editor tab's own "Reveal in Storage" names no row — its document
     // IS the active row, so the section alone isn't the answer: bring
     // that row into view (the scroll waits for the section's data).
-    if (!hasRow && !(reveal.kind === 'cookies' && reveal.highlight !== undefined)) revealActiveRow();
+    if (!hasRow && !(reveal.kind === 'cookies' && reveal.highlight !== undefined)) {
+      // The entry's store joins the listed ones, or its row is not there
+      // to bring into view (a drill-in lists its store as it opens).
+      if (reveal.kind === 'dom' && reveal.storeKey !== undefined) includeStore(reveal.storeKey);
+      revealActiveRow();
+    }
     onRevealConsumed();
   }, [
     reveal,
     revealSection,
     section,
-    selectIdbStore,
-    selectCache,
     onRevealConsumed,
-    scopes,
-    selectOrigin,
+    includeStore,
+    includeCookieOrigin,
+    includeCookiePage,
     revealActiveRow,
   ]);
 
-  const selectedFrameId = selectedScope?.frameId ?? null;
+  // A record's and a cache entry's document is its store's: it opens
+  // through the frame of the store the drill-in was opened in, and its
+  // row lights by the store's key — whatever frame the store is read
+  // through by now.
+  const idbStore = idb.selection?.store ?? null;
   const openIdbRecord = useCallback(
     (request: OpenIdbRecordRequest) => {
-      if (selectedFrameId === null) return;
-      onOpenIdbRecord({ ...request, frameId: selectedFrameId });
+      if (idbStore === null) return;
+      onOpenIdbRecord({ ...request, ...storeAddress(idbStore) });
     },
-    [onOpenIdbRecord, selectedFrameId],
+    [onOpenIdbRecord, idbStore],
   );
   const isIdbRecordActive = useCallback(
     (database: string, store: string, primaryKeyWire: string) =>
-      selectedFrameId !== null &&
+      idbStore !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === idbRecordTabId(selectedFrameId, database, store, primaryKeyWire),
-    [activeStorageTabId, selectedFrameId],
+      activeStorageTabId === idbRecordTabId(idbStore.key, database, store, primaryKeyWire),
+    [activeStorageTabId, idbStore],
   );
-  const selectedCacheName = cacheStorage.selectedCache;
+  const cacheStore = cacheStorage.selection?.store ?? null;
+  const selectedCacheName = cacheStorage.selection?.cache ?? null;
   const openCacheEntry = useCallback(
     (url: string, method: string) => {
-      if (selectedFrameId === null || selectedCacheName === null) return;
-      onOpenCacheEntry({ cache: selectedCacheName, url, method, frameId: selectedFrameId });
+      if (cacheStore === null || selectedCacheName === null) return;
+      onOpenCacheEntry({ cache: selectedCacheName, url, method, ...storeAddress(cacheStore) });
     },
-    [onOpenCacheEntry, selectedFrameId, selectedCacheName],
+    [onOpenCacheEntry, cacheStore, selectedCacheName],
   );
   const isCacheEntryActive = useCallback(
     (url: string, method: string) =>
-      selectedFrameId !== null &&
+      cacheStore !== null &&
       selectedCacheName !== null &&
       activeStorageTabId != null &&
-      activeStorageTabId === cacheEntryTabId(selectedFrameId, selectedCacheName, url, method),
-    [activeStorageTabId, selectedFrameId, selectedCacheName],
+      activeStorageTabId === cacheEntryTabId(cacheStore.key, selectedCacheName, url, method),
+    [activeStorageTabId, cacheStore, selectedCacheName],
   );
-  const domArea: DomStorageArea = section === 'session' ? 'session' : 'local';
+  // A row's document is its store's: it opens through the frame the row
+  // was read through.
   const openDomEntry = useCallback(
-    (entryKey: string) => {
-      if (selectedFrameId === null) return;
-      onOpenDomEntry({ area: domArea, entryKey, frameId: selectedFrameId });
+    (entry: StoredDomEntry) => {
+      onOpenDomEntry({ area: domArea, entryKey: entry.key, ...storeAddress(entry.store) });
     },
-    [onOpenDomEntry, selectedFrameId, domArea],
+    [onOpenDomEntry, domArea],
   );
   const isDomEntryActive = useCallback(
-    (entryKey: string) =>
-      selectedFrameId !== null &&
+    (entry: StoredDomEntry) =>
       activeStorageTabId != null &&
-      activeStorageTabId === domStorageEntryTabId(selectedFrameId, domArea, entryKey),
-    [activeStorageTabId, selectedFrameId, domArea],
+      activeStorageTabId === domStorageEntryTabId(entry.store.key, domArea, entry.key),
+    [activeStorageTabId, domArea],
   );
 
   // ── Cookies section data + write plumbing (jar plane reuse) ────────
-  const scopeUrl = selectedScope?.url ?? '';
   const openCookie = useCallback(
-    (cookie: SiteJarCookie) => {
-      onOpenCookie({ cookie, scopeUrl });
+    (cookie: ScopedJarCookie) => {
+      onOpenCookie({ cookie, scopeUrl: cookie.scopeUrl });
     },
-    [onOpenCookie, scopeUrl],
+    [onOpenCookie],
+  );
+  const openCookieWithEdits = useMemo(
+    () =>
+      onOpenCookieWithEdits === undefined
+        ? undefined
+        : (cookie: ScopedJarCookie, form: CookieEditFormValues) =>
+            onOpenCookieWithEdits({ cookie, scopeUrl: cookie.scopeUrl }, form),
+    [onOpenCookieWithEdits],
   );
   const isCookieActive = useCallback(
     (cookie: SiteJarCookie) => activeStorageTabId != null && activeStorageTabId === cookieTabId(jarCookieToKey(cookie)),
     [activeStorageTabId],
   );
-  const jar = useSiteCookieJarSticky(section === 'cookies' || filterActive ? scopeUrl : '');
-  const sortedCookies = useMemo<ReadonlyArray<SiteJarCookie> | null>(() => {
+  const jar = cookieScope.cookies;
+  const sortedCookies = useMemo<ReadonlyArray<ScopedJarCookie> | null>(() => {
     if (!jar) return jar;
     return [...jar].sort(
       (a, b) => a.name.localeCompare(b.name) || a.domain.localeCompare(b.domain) || a.path.localeCompare(b.path),
     );
   }, [jar]);
-  const filteredCookies = useMemo<ReadonlyArray<SiteJarCookie>>(() => {
+  const filteredCookies = useMemo<ReadonlyArray<ScopedJarCookie>>(() => {
     if (!sortedCookies) return [];
     if (filterPredicate.empty) return sortedCookies;
     return sortedCookies.filter((c) => cookieMatches(c, filterPredicate));
@@ -422,39 +531,66 @@ export function StoragePanel({
   // opening the row's document is what makes the grid row active (the
   // grids' single-click semantics), and the reveal scroll brings it
   // into view. A row that no longer exists resolves to the plain
-  // section reveal — live storage may have moved since the search ran.
+  // section reveal — live storage may have moved since the search ran,
+  // and so may the page's stores: a jump whose store has left the page
+  // resolves the same way. The page's own store is the sign the roster
+  // is in.
+  const pendingAreaEntries = pendingRow?.kind === 'dom' ? (pendingRow.area === 'session' ? session : local).entries : null;
   useEffect(() => {
-    if (pendingRow?.kind !== 'dom' || selectedFrameId === null) return;
-    onOpenDomEntry({ area: pendingRow.area, entryKey: pendingRow.row, frameId: selectedFrameId });
+    if (pendingRow?.kind !== 'dom' || pageStore === null) return;
+    const landing = jumpStore(storeRoster, pendingRow.storeKey);
+    if (landing === null) {
+      setPendingRow(null);
+      return;
+    }
+    // The jump's store joins the listed ones and its entry opens
+    // through that store's frame.
+    includeStore(landing.key);
+    onOpenDomEntry({ area: pendingRow.area, entryKey: pendingRow.row, ...storeAddress(landing) });
     revealActiveRow();
     if (filterActive) {
-      // Best-effort: the dom open doesn't wait for the snapshot; when
-      // it's already in, note a row the filter hides.
-      const entry = inspector.snapshot?.entries.find((e) => e.key === pendingRow.row);
+      // Best-effort: the dom open doesn't wait for the read; when it's
+      // already in, note a row the filter hides.
+      const entry = pendingAreaEntries?.find((e) => e.store.key === landing.key && e.key === pendingRow.row);
       if (entry !== undefined && !domEntryMatches(entry, filterPredicate)) noteRowHiddenByFilter();
     }
     setPendingRow(null);
   }, [
     pendingRow,
-    selectedFrameId,
+    pageStore,
+    storeRoster,
+    includeStore,
     onOpenDomEntry,
     revealActiveRow,
     filterActive,
-    inspector.snapshot,
+    pendingAreaEntries,
     filterPredicate,
     noteRowHiddenByFilter,
   ]);
 
+  const cookieJarRead = cookieScope.hasRead;
   useEffect(() => {
     if (pendingRow?.kind !== 'cookies' || sortedCookies === null) return;
     const cookie = sortedCookies.find((c) => jarCookieRowKey(c) === pendingRow.row);
+    // The host the jump named may still be reading: its cookie joins the
+    // list with that jar.
+    if (cookie === undefined && pendingRow.origin !== undefined && !cookieJarRead(pendingRow.origin)) return;
     if (cookie !== undefined) {
       openCookie(cookie);
       revealActiveRow();
       if (filterActive && !cookieMatches(cookie, filterPredicate)) noteRowHiddenByFilter();
     }
     setPendingRow(null);
-  }, [pendingRow, sortedCookies, openCookie, revealActiveRow, filterActive, filterPredicate, noteRowHiddenByFilter]);
+  }, [
+    pendingRow,
+    sortedCookies,
+    cookieJarRead,
+    openCookie,
+    revealActiveRow,
+    filterActive,
+    filterPredicate,
+    noteRowHiddenByFilter,
+  ]);
 
   // A highlight reveal scrolls to its first row once the jar is in; the
   // filter is never auto-cleared — a highlighted row it hides gets the
@@ -482,6 +618,7 @@ export function StoragePanel({
     (cookie: SiteJarCookie) => highlightedCookies?.has(jarCookieRowKey(cookie)) ?? false,
     [highlightedCookies],
   );
+  const highlightJarRead = highlightOrigin !== null && cookieJarRead(highlightOrigin);
   const highlightedInScope = useMemo(
     () =>
       highlightedCookies === null || sortedCookies === null
@@ -490,9 +627,30 @@ export function StoragePanel({
     [highlightedCookies, sortedCookies],
   );
 
+  // A reveal's drill-in opens in the store the reveal lands in, which
+  // joins the listed ones — as a jump's entry does. With that store
+  // gone from the page there is nothing to open, nor a row to wait for.
   useEffect(() => {
-    if (pendingRow?.kind !== 'idb') return;
-    if (idb.selection?.database !== pendingRow.database || idb.selection.store !== pendingRow.store) return;
+    if (pendingDrill === null || pageStore === null) return;
+    const landing = jumpStore(storeRoster, pendingDrill.storeKey);
+    setPendingDrill(null);
+    if (landing === null) {
+      setPendingRow(null);
+      return;
+    }
+    includeStore(landing.key);
+    if (pendingDrill.kind === 'idb') selectIdbStore(landing.key, pendingDrill.database, pendingDrill.store);
+    else selectCache(landing.key, pendingDrill.cache);
+  }, [pendingDrill, pageStore, storeRoster, includeStore, selectIdbStore, selectCache]);
+
+  // A parked record or entry waits for the drill-in of ITS store: an
+  // object store or cache of the same names may be open in another.
+  const pendingDrillRowStore =
+    pendingRow?.kind === 'idb' || pendingRow?.kind === 'cache' ? jumpStore(storeRoster, pendingRow.storeKey) : null;
+  useEffect(() => {
+    if (pendingRow?.kind !== 'idb' || pendingDrill !== null) return;
+    if (idb.selection?.store.key !== pendingDrillRowStore?.key) return;
+    if (idb.selection?.database !== pendingRow.database || idb.selection.objectStore !== pendingRow.store) return;
     if (idb.recordsPage === null) return;
     const record = idb.recordsPage.records.find((r) => r.primaryKeyWire === pendingRow.row);
     if (record !== undefined) {
@@ -508,6 +666,8 @@ export function StoragePanel({
     setPendingRow(null);
   }, [
     pendingRow,
+    pendingDrill,
+    pendingDrillRowStore,
     idb.selection,
     idb.recordsPage,
     openIdbRecord,
@@ -518,8 +678,9 @@ export function StoragePanel({
   ]);
 
   useEffect(() => {
-    if (pendingRow?.kind !== 'cache') return;
-    if (cacheStorage.selectedCache !== pendingRow.cache || cacheStorage.entriesPage === null) return;
+    if (pendingRow?.kind !== 'cache' || pendingDrill !== null) return;
+    if (cacheStore?.key !== pendingDrillRowStore?.key) return;
+    if (selectedCacheName !== pendingRow.cache || cacheStorage.entriesPage === null) return;
     // The row key is `method + ' ' + url` — methods are space-free tokens.
     const sep = pendingRow.row.indexOf(' ');
     const method = pendingRow.row.slice(0, sep);
@@ -533,7 +694,10 @@ export function StoragePanel({
     setPendingRow(null);
   }, [
     pendingRow,
-    cacheStorage.selectedCache,
+    pendingDrill,
+    pendingDrillRowStore,
+    cacheStore,
+    selectedCacheName,
     cacheStorage.entriesPage,
     openCacheEntry,
     revealActiveRow,
@@ -544,17 +708,13 @@ export function StoragePanel({
 
   // ── Nav-rail match badges (settings-sidebar idiom) ────────────────
   // While a filter is typed, every section tab shows how many of its
-  // rows match. The non-active DOM area rides a read-only sibling
-  // snapshot; everything else reuses the data the hooks above already
-  // load once `filterActive` ungates them.
-  const domSection: DomStorageArea | null = section === 'local' ? 'local' : section === 'session' ? 'session' : null;
-  const localSibling = useDomAreaSnapshot(filterActive && domSection !== 'local', selectedFrameId, 'local');
-  const sessionSibling = useDomAreaSnapshot(filterActive && domSection !== 'session', selectedFrameId, 'session');
+  // rows match — each from the data its hook already loads once
+  // `filterActive` ungates it.
+  const localEntries = local.entries;
+  const sessionEntries = session.entries;
   const navMatchCounts = useMemo<Partial<Record<StorageSection, number>>>(() => {
     if (filterPredicate.empty) return {};
     const counts: Partial<Record<StorageSection, number>> = {};
-    const localEntries = domSection === 'local' ? inspector.snapshot?.entries : localSibling?.entries;
-    const sessionEntries = domSection === 'session' ? inspector.snapshot?.entries : sessionSibling?.entries;
     if (localEntries) counts.local = localEntries.filter((e) => domEntryMatches(e, filterPredicate)).length;
     if (sessionEntries) counts.session = sessionEntries.filter((e) => domEntryMatches(e, filterPredicate)).length;
     if (sortedCookies) counts.cookies = sortedCookies.filter((c) => cookieMatches(c, filterPredicate)).length;
@@ -563,18 +723,9 @@ export function StoragePanel({
       counts.cachestorage = cacheStorage.caches.filter((c) => cacheMatches(c, filterPredicate)).length;
     }
     return counts;
-  }, [
-    filterPredicate,
-    domSection,
-    inspector.snapshot,
-    localSibling,
-    sessionSibling,
-    sortedCookies,
-    idb.databases,
-    cacheStorage.caches,
-  ]);
+  }, [filterPredicate, localEntries, sessionEntries, sortedCookies, idb.databases, cacheStorage.caches]);
 
-  const cookiesWritable = isCookieJarWritable() && inspector.scopes.length > 0;
+  const cookiesWritable = isCookieJarWritable() && hasScopes;
   const [cookieWriteFailed, setCookieWriteFailed] = useState(false);
 
   // ── Focused-tool footer status (published to the status bar) ──────
@@ -586,8 +737,10 @@ export function StoragePanel({
     () => Object.values(navMatchCounts).filter((count) => count > 0).length,
     [navMatchCounts],
   );
+  const usedStores = usage.stores;
+  const soleStore = stores.sole;
   const footerStatus = useMemo<StorageFooterStatus | null>(() => {
-    if (inspector.scopes.length === 0) return null;
+    if (!hasScopes) return null;
     const common = { section, filterActive, matchingSections };
     if (section === 'cookies') {
       if (!sortedCookies) return null;
@@ -617,7 +770,9 @@ export function StoragePanel({
       });
     }
     if (section === 'quota') {
-      if (quota.quota === null) return null;
+      if (usedStores === null) return null;
+      // One store has a quota to read its usage against; several draw
+      // on pools that do not add up.
       return buildStorageFooterStatus(t, {
         ...common,
         filteredCount: null,
@@ -625,26 +780,26 @@ export function StoragePanel({
         writeFailed: false,
         deleteFailed: false,
         readFailed: false,
-        quotaUsage: quota.quota.usage,
-        quotaTotal: quota.quota.quota,
+        quotaUsage: usedStores.reduce((sum, entry) => sum + entry.quota.usage, 0),
+        quotaTotal: soleStore !== null && usedStores.length === 1 ? usedStores[0].quota.quota : null,
       });
     }
-    if (inspector.snapshot === null) return null;
+    if (dom.entries === null) return null;
     return buildStorageFooterStatus(t, {
       ...common,
       filteredCount: filtered.length,
       totalCount: entries.length,
-      writeFailed: inspector.writeFailed,
+      writeFailed: dom.writeFailed,
       deleteFailed: false,
-      readFailed: inspector.readFailed,
+      readFailed: dom.readFailed,
       quotaUsage: null,
       quotaTotal: null,
     });
   }, [
-    inspector.scopes.length,
-    inspector.snapshot,
-    inspector.writeFailed,
-    inspector.readFailed,
+    hasScopes,
+    dom.entries,
+    dom.writeFailed,
+    dom.readFailed,
     section,
     filterActive,
     matchingSections,
@@ -655,7 +810,8 @@ export function StoragePanel({
     idb.mutationFailed,
     cacheStorage.caches,
     cacheStorage.mutationFailed,
-    quota.quota,
+    usedStores,
+    soleStore,
     filtered,
     entries,
     t,
@@ -665,49 +821,64 @@ export function StoragePanel({
   }, [footerStatus]);
   useEffect(() => () => setStorageFooterStatus(null), []);
 
-  const applyCookieEdit = useCallback(async (edit: JarCookieEdit): Promise<boolean> => {
-    const { cookie } = await writeJarCookie(edit);
-    setCookieWriteFailed(cookie === null);
-    return cookie !== null;
-  }, []);
+  const applyCookieEdit = useCallback(
+    (edit: JarCookieEdit): Promise<boolean> =>
+      askWrite(async () => {
+        const { cookie } = await writeJarCookie(edit);
+        setCookieWriteFailed(cookie === null);
+        return cookie !== null;
+      }),
+    [askWrite],
+  );
 
   // A pasted batch from the Add popover — the scope bar's "write failed"
   // note answers for the whole run; the popover lists the rows that failed.
+  const cookieWriteUrl = cookieScope.writeUrl;
   const addCookieBatch = useMemo(
     () => ({
-      scopeUrl,
+      scopeUrl: cookieWriteUrl,
       onSubmit: async (edits: readonly JarCookieEdit[]) => {
-        const results = await writeJarCookies(edits);
+        const writing = writeJarCookies(edits);
+        void askWrite(async () => (await writing).every((result) => result.cookie !== null));
+        const results = await writing;
         setCookieWriteFailed(results.some((result) => result.cookie === null));
         return results;
       },
     }),
-    [scopeUrl],
+    [cookieWriteUrl, askWrite],
   );
 
-  const deleteCookie = useCallback((cookie: JarCookie) => {
-    void removeJarCookie(jarCookieToKey(cookie)).then((ok) => {
-      setCookieWriteFailed(!ok);
-    });
-  }, []);
+  const deleteCookie = useCallback(
+    (cookie: JarCookie) => {
+      void askWrite(async () => {
+        const ok = await removeJarCookie(jarCookieToKey(cookie));
+        setCookieWriteFailed(!ok);
+        return ok;
+      });
+    },
+    [askWrite],
+  );
 
+  // Clears what is listed: each selected host's jar, one after another.
+  const cookieClearUrls = cookieScope.selectedUrls;
   const clearCookies = useCallback(async (): Promise<boolean> => {
-    const ok = await clearSiteJarCookies(scopeUrl);
+    let ok = true;
+    for (const url of cookieClearUrls) ok = (await clearSiteJarCookies(url)) && ok;
     setCookieWriteFailed(!ok);
     return ok;
-  }, [scopeUrl]);
+  }, [cookieClearUrls]);
 
   const addCookieCanonical = useMemo(() => {
     let domain = '';
     try {
-      domain = new URL(scopeUrl).hostname;
+      domain = new URL(cookieWriteUrl).hostname;
     } catch {
       domain = '';
     }
-    return emptyEditForm({ domain, secure: scopeUrl.startsWith('https:') });
-  }, [scopeUrl]);
+    return emptyEditForm({ domain, secure: cookieWriteUrl.startsWith('https:') });
+  }, [cookieWriteUrl]);
 
-  const canWrite = inspector.available && inspector.scopes.length > 0 && inspector.snapshot !== null;
+  const canWrite = available && dom.entries !== null && stores.selected.length > 0;
 
   // The active section's scope-bar clear gesture, `null` when there is
   // nothing to clear (or nothing visible to clear yet).
@@ -718,16 +889,16 @@ export function StoragePanel({
         : null
       : section === 'indexeddb'
         ? (idb.databases?.length ?? 0) > 0
-          ? clearIdbDatabases
+          ? idb.clearListed
           : null
         : section === 'cachestorage'
           ? (cacheStorage.caches?.length ?? 0) > 0
-            ? clearCacheStorage
+            ? cacheStorage.clearListed
             : null
           : section === 'quota'
             ? null
             : canWrite && entries.length > 0
-              ? inspector.clearArea
+              ? dom.clearListed
               : null;
 
   // The scope-bar note — the same keyed count/alert vocabulary the
@@ -750,14 +921,42 @@ export function StoragePanel({
               cacheStorage.caches ? t('panel.storage.count.caches', { count: cacheStorage.caches.length }) : '',
               cacheStorage.mutationFailed ? ` · ${t('panel.storage.note.deleteFailed')}` : '',
             ].join('')
-          : [
-              inspector.snapshot
-                ? t('panel.storage.count.itemsOf', { shown: filtered.length, count: entries.length })
-                : '',
-              inspector.snapshot?.truncated ? ` · ${t('panel.storage.note.truncated')}` : '',
-              inspector.readFailed ? ` · ${t('panel.storage.note.readFailed')}` : '',
-              inspector.writeFailed ? ` · ${t('panel.storage.note.writeFailed')}` : '',
-            ].join('');
+          : section === 'quota'
+            ? ''
+            : [
+                dom.entries ? t('panel.storage.count.itemsOf', { shown: filtered.length, count: entries.length }) : '',
+                dom.truncated ? ` · ${t('panel.storage.note.truncated')}` : '',
+                dom.readFailed ? ` · ${t('panel.storage.note.readFailed')}` : '',
+                dom.writeFailed ? ` · ${t('panel.storage.note.writeFailed')}` : '',
+              ].join('');
+
+  const hostMenuLabels = useMemo<ScopeMenuLabels>(
+    () => ({
+      title: t('panel.storage.cookies.hosts.title'),
+      all: t('panel.storage.cookies.hosts.all'),
+      some: t('panel.storage.cookies.hosts.some'),
+    }),
+    [t],
+  );
+  const originMenuLabels = useMemo<ScopeMenuLabels>(
+    () => ({
+      title: t('panel.storage.origins.title'),
+      all: t('panel.storage.origins.all'),
+      some: t('panel.storage.origins.some'),
+    }),
+    [t],
+  );
+  const partitionedChip = (store: StorageStore): React.ReactNode =>
+    store.partitioned ? (
+      <span
+        className="dt-storage-partition-chip"
+        title={t('panel.storage.partitionedTitle', {
+          site: store.scope.partition?.topLevelSite ?? t('panel.storage.partitionFallback'),
+        })}
+      >
+        {t('panel.storage.partitionedChip')}
+      </span>
+    ) : null;
 
   return (
     <div className="dt-panel" ref={rootRef}>
@@ -783,20 +982,16 @@ export function StoragePanel({
             <button
               type="button"
               className="dt-toolbar-icon"
-              onClick={() => {
-                inspector.refresh();
-                if (section === 'indexeddb') idb.refresh();
-                if (section === 'cachestorage') cacheStorage.refresh();
-                if (section === 'quota') quota.refresh();
-              }}
-              title={t('panel.storage.refreshTitle')}
+              onClick={refreshAsked.ask}
+              data-hover-name={t('panel.storage.refreshTitle')}
               aria-label={t('panel.storage.refreshAria')}
             >
-              <ReloadOutlined />
+              <RefreshIcon />
             </button>
           </div>
         }
       />
+      <WorkingLine active={refreshAsked.asked || writeAsked} landing={writeLanding} />
       <FilterHiddenNote
         hint={filterHint}
         message={t('panel.storage.revealedHidden')}
@@ -835,47 +1030,59 @@ export function StoragePanel({
         </nav>
 
         <div className="dt-storage-main">
-          {inspector.scopes.length > 0 && (
+          {hasScopes && (
             <div className="dt-storage-scope-bar">
-              <select
-                className="dt-storage-scope-select"
-                value={inspector.selectedOrigin ?? ''}
-                onChange={(e) => inspector.selectOrigin(e.target.value)}
-                aria-label={t('panel.storage.originAria')}
-              >
-                {inspector.scopes.map((s) => (
-                  <option key={s.origin} value={s.origin}>
-                    {s.origin}
-                    {s.isMainFrame ? '' : ' (iframe)'}
-                  </option>
-                ))}
-              </select>
-              {partition?.partitioned && (
-                <span
-                  className="dt-storage-partition-chip"
-                  title={t('panel.storage.partitionedTitle', {
-                    site: partition.topLevelSite ?? t('panel.storage.partitionFallback'),
-                    raw: partition.raw,
-                  })}
-                >
-                  {t('panel.storage.partitionedChip')}
-                  {partition.topLevelSite ? ` · ${partition.topLevelSite}` : ''}
-                </span>
+              {section === 'cookies' ? (
+                <ScopeMenu
+                  roster={cookieScope.roster}
+                  selection={cookieScope.selection}
+                  counts={cookieScope.counts}
+                  labels={hostMenuLabels}
+                  onToggle={cookieScope.toggleHost}
+                  onToggleAll={cookieScope.toggleAll}
+                />
+              ) : (
+                // A store's count is what the section lists of it: its
+                // rows — or, for Usage, the bytes it uses.
+                <ScopeMenu
+                  roster={stores.roster}
+                  selection={stores.selection}
+                  counts={
+                    section === 'quota'
+                      ? usage.counts
+                      : section === 'indexeddb'
+                        ? idb.counts
+                        : section === 'cachestorage'
+                          ? cacheStorage.counts
+                          : dom.counts
+                  }
+                  formatCount={section === 'quota' ? formatSize : undefined}
+                  labels={originMenuLabels}
+                  onToggle={stores.toggleStore}
+                  onToggleAll={stores.toggleAll}
+                  renderTag={partitionedChip}
+                />
               )}
+              {namedStore !== null && partitionedChip(namedStore)}
               <span className="dt-storage-scope-note">{scopeNote}</span>
-              {section === 'cookies' && highlightedCookies !== null && (
+              {/* A header may name a cookie the jar does not hold — one the
+                  browser dropped, or one gone since. Its host's jar read,
+                  the chip says so rather than count no rows. */}
+              {section === 'cookies' && highlightedCookies !== null && (highlightedInScope > 0 || highlightJarRead) && (
                 <button
                   type="button"
                   className="dt-storage-highlight-chip"
                   title={t('panel.storage.cookies.clearHighlight')}
                   onClick={() => setHighlightedCookies(null)}
                 >
-                  {t('panel.storage.cookies.highlighted', { count: highlightedInScope })}
+                  {highlightedInScope > 0
+                    ? t('panel.storage.cookies.highlighted', { count: highlightedInScope })
+                    : t('panel.storage.cookies.notInJar')}
                   <span aria-hidden="true"> ×</span>
                 </button>
               )}
               {section === 'quota' ? (
-                <ClearSiteDataControl quota={quota} excluded={clearExcluded} onHoverChange={setClearHovered} />
+                <ClearSiteDataControl usage={usageAsked} excluded={clearExcluded} onHoverChange={setClearHovered} />
               ) : (
                 // Clear, then Add at the edge — Add holds its place as
                 // Clear comes and goes with the rows.
@@ -892,7 +1099,10 @@ export function StoragePanel({
                       {sectionClear !== null &&
                         sectionClearOutcome !== 'pending' &&
                         sectionClearOutcome !== 'ok' && (
-                          <ClearAllButton section={section} onClear={() => runSectionClear(sectionClear)} />
+                          <ClearAllButton
+                            section={section}
+                            onClear={() => askWrite(() => runSectionClear(sectionClear))}
+                          />
                         )}
                     </span>
                   )}
@@ -902,6 +1112,9 @@ export function StoragePanel({
                         mode="add"
                         canonical={addCookieCanonical}
                         batch={addCookieBatch}
+                        onOpenDraft={
+                          onOpenCookieDraft ? (form) => onOpenCookieDraft(form, cookieWriteUrl) : undefined
+                        }
                         onSubmit={applyCookieEdit}
                       >
                         <button type="button" className="dt-storage-add" title={t('panel.storage.add.cookieTitle')}>
@@ -927,36 +1140,40 @@ export function StoragePanel({
           <div className="dt-storage-body">
             {section === 'cookies' ? (
               <CookiesBody
-                inspector={inspector}
+                ready={available && hasScopes}
                 cookies={sortedCookies}
                 filteredCookies={filteredCookies}
-                scopeUrl={scopeUrl}
+                soleHost={cookieScope.soleHost}
                 writable={cookiesWritable}
                 onApplyEdit={applyCookieEdit}
                 onDelete={deleteCookie}
                 onOpen={openCookie}
+                onOpenWithEdits={openCookieWithEdits}
                 isActive={isCookieActive}
                 isHighlighted={isCookieHighlighted}
               />
             ) : section === 'indexeddb' || section === 'cachestorage' || section === 'quota' ? (
-              inspector.available && inspector.scopes.length > 0 ? (
+              available && hasScopes ? (
                 section === 'indexeddb' ? (
                   <IndexedDbSection
-                    idb={idb}
+                    idb={idbAsked}
+                    stores={stores.selected}
                     filter={filterPredicate}
                     onOpenRecord={openIdbRecord}
                     isRecordActive={isIdbRecordActive}
                   />
                 ) : section === 'cachestorage' ? (
                   <CacheStorageSection
-                    cache={cacheStorage}
+                    cache={cacheAsked}
+                    stores={stores.selected}
                     filter={filterPredicate}
                     onOpenEntry={openCacheEntry}
                     isEntryActive={isCacheEntryActive}
                   />
                 ) : (
                   <StorageQuotaCard
-                    quota={quota}
+                    usage={usageAsked}
+                    single={stores.sole !== null}
                     excluded={clearExcluded}
                     onToggleType={toggleClearType}
                     highlightTargets={clearHovered}
@@ -970,7 +1187,10 @@ export function StoragePanel({
               )
             ) : (
               <StorageBody
-                inspector={inspector}
+                available={available}
+                hasScopes={hasScopes}
+                dom={domAsked}
+                stores={stores.selected}
                 section={section}
                 entries={filtered}
                 totalCount={entries.length}
@@ -1020,44 +1240,46 @@ const CLEAR_ALL_KEYS: Partial<
   },
 };
 
+/** A section's Clear — it asks in the panel's small question before it
+ *  empties what is listed. */
 function ClearAllButton({ section, onClear }: { section: StorageSection; onClear: () => Promise<boolean> }) {
   const t = useT();
-  const [armed, setArmed] = useState(false);
   const keys = CLEAR_ALL_KEYS[section] ?? CLEAR_ALL_KEYS.local;
   if (!keys) return null;
   return (
-    <button
-      type="button"
-      className={`dt-storage-clear${armed ? ' dt-storage-clear--armed' : ''}`}
-      title={armed ? t(keys.armedTitle) : t(keys.title)}
-      onClick={() => {
-        if (!armed) {
-          setArmed(true);
-          return;
-        }
-        setArmed(false);
-        void onClear();
-      }}
-      onBlur={() => setArmed(false)}
+    <ConfirmPopover
+      title={t('panel.storage.confirmClear')}
+      description={t(keys.armedTitle)}
+      okText={t(keys.label)}
+      onConfirm={() => void onClear()}
     >
-      {armed ? t('panel.storage.confirmClear') : t(keys.label)}
-    </button>
+      <button type="button" className="dt-storage-clear" title={t(keys.title)}>
+        {t(keys.label)}
+      </button>
+    </ConfirmPopover>
   );
 }
 
 interface StorageBodyProps {
-  inspector: StorageInspectorState;
+  available: boolean;
+  hasScopes: boolean;
+  dom: DomStorageSetState;
+  /** The listed stores — the ones the rows come from. */
+  stores: ReadonlyArray<StorageStore>;
   section: StorageSection;
-  entries: ReadonlyArray<DomStorageEntry>;
+  entries: ReadonlyArray<StoredDomEntry>;
   totalCount: number;
   adding: boolean;
   onCloseAdd: () => void;
-  onOpenEntry: (key: string) => void;
-  isEntryActive: (key: string) => boolean;
+  onOpenEntry: (entry: StoredDomEntry) => void;
+  isEntryActive: (entry: StoredDomEntry) => boolean;
 }
 
 function StorageBody({
-  inspector,
+  available,
+  hasScopes,
+  dom,
+  stores,
   section,
   entries,
   totalCount,
@@ -1067,9 +1289,7 @@ function StorageBody({
   isEntryActive,
 }: StorageBodyProps) {
   const t = useT();
-  const { available, loading, selectedOrigin: origin } = inspector;
-  const hasScopes = inspector.scopes.length > 0;
-  const hasSnapshot = inspector.snapshot !== null;
+  const origin = stores.length === 1 ? stores[0].label : null;
 
   if (!available) {
     return (
@@ -1087,10 +1307,10 @@ function StorageBody({
       </div>
     );
   }
-  if (loading && !hasSnapshot) {
+  if (dom.entries === null) {
     return <div className="dt-empty">{t('panel.storage.empty.loading')}</div>;
   }
-  if (!hasSnapshot) {
+  if (dom.unreadable) {
     return (
       <div className="dt-empty-hero">
         <strong>{t('panel.storage.empty.unavailableTitle')}</strong>
@@ -1103,7 +1323,9 @@ function StorageBody({
   if (totalCount === 0 && !adding) {
     return (
       <div className="dt-empty">
-        {t('panel.storage.empty.noItems', { area: areaName(section), origin: origin ?? '' })}
+        {origin === null
+          ? t('panel.storage.empty.noItemsOrigins', { area: areaName(section) })
+          : t('panel.storage.empty.noItems', { area: areaName(section), origin })}
       </div>
     );
   }
@@ -1114,11 +1336,12 @@ function StorageBody({
     <StorageGrid
       area={section === 'session' ? 'session' : 'local'}
       entries={entries}
+      stores={stores}
       adding={adding}
       onCloseAdd={onCloseAdd}
-      onCommit={inspector.applyEdit}
-      onRemove={inspector.removeEntry}
-      fetchFullValue={inspector.fetchFullValue}
+      onCommit={dom.applyEdit}
+      onRemove={dom.removeEntry}
+      fetchFullValue={dom.fetchFullValue}
       onOpenEntry={onOpenEntry}
       isEntryActive={isEntryActive}
     />
@@ -1126,33 +1349,36 @@ function StorageBody({
 }
 
 interface CookiesBodyProps {
-  inspector: StorageInspectorState;
+  /** A host is installed and the page has a frame to read cookies for. */
+  ready: boolean;
   /** `null` while the first jar lookup for this scope is in flight. */
-  cookies: ReadonlyArray<SiteJarCookie> | null;
-  filteredCookies: ReadonlyArray<SiteJarCookie>;
-  scopeUrl: string;
+  cookies: ReadonlyArray<ScopedJarCookie> | null;
+  filteredCookies: ReadonlyArray<ScopedJarCookie>;
+  /** The one listed host, `null` when several (or none) are. */
+  soleHost: string | null;
   writable: boolean;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
   onDelete: (cookie: JarCookie) => void;
-  onOpen: (cookie: SiteJarCookie) => void;
+  onOpen: (cookie: ScopedJarCookie) => void;
+  onOpenWithEdits?: (cookie: ScopedJarCookie, form: CookieEditFormValues) => void;
   isActive: (cookie: SiteJarCookie) => boolean;
   isHighlighted: (cookie: SiteJarCookie) => boolean;
 }
 
 function CookiesBody({
-  inspector,
+  ready,
   cookies,
   filteredCookies,
-  scopeUrl,
+  soleHost,
   writable,
   onApplyEdit,
   onDelete,
   onOpen,
+  onOpenWithEdits,
   isActive,
   isHighlighted,
 }: CookiesBodyProps) {
   const t = useT();
-  const hasScopes = inspector.scopes.length > 0;
 
   if (!isCookieJarReadable()) {
     return (
@@ -1162,7 +1388,7 @@ function CookiesBody({
       </div>
     );
   }
-  if (!inspector.available || !hasScopes) {
+  if (!ready) {
     return (
       <div className="dt-empty-hero">
         <strong>{t('panel.storage.empty.noOriginsTitle')}</strong>
@@ -1175,7 +1401,11 @@ function CookiesBody({
   }
   if (cookies.length === 0) {
     return (
-      <div className="dt-empty">{t('panel.storage.empty.noCookies', { origin: inspector.selectedOrigin ?? '' })}</div>
+      <div className="dt-empty">
+        {soleHost === null
+          ? t('panel.storage.empty.noCookiesHosts')
+          : t('panel.storage.empty.noCookies', { origin: soleHost })}
+      </div>
     );
   }
   if (filteredCookies.length === 0) {
@@ -1184,11 +1414,11 @@ function CookiesBody({
   return (
     <CookiesSection
       cookies={filteredCookies}
-      scopeUrl={scopeUrl}
       writable={writable}
       onApplyEdit={onApplyEdit}
       onDelete={onDelete}
       onOpen={onOpen}
+      onOpenWithEdits={onOpenWithEdits}
       isActive={isActive}
       isHighlighted={isHighlighted}
     />

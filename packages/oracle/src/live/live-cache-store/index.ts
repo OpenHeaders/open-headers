@@ -58,6 +58,7 @@ export {
   markWorkflowDefinitionallyStale,
 } from './invalidation';
 export { onLiveCacheStoreChange } from './listeners';
+export { clearPlaceWaitForRun, markPlaceWaitForRun } from './place-wait';
 export {
   applySyncedLiveValues,
   type LiveValuePropagator,

@@ -6,7 +6,8 @@
  *   - unregister falls back to the next-most-recent slot
  *   - empty stack publishes a clearing state (entityFocus = null)
  *   - republish on demand for SW reconnect recovery
- *   - identical claims dedup; context change forces re-publish
+ *   - identical claims dedup; a context or navigation change forces
+ *     re-publish
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,11 +28,16 @@ vi.mock('@utils/logger', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import type { PresenceIdentity } from '@openheaders/core/protocol';
+import type { NavigationHandle, PresenceIdentity } from '@openheaders/core/protocol';
 import { createAwarenessCoordinator } from '@openheaders/ui/shared/awareness/awareness-coordinator';
 import type { SurfaceIdentityHandle } from '@openheaders/ui/shared/awareness/surface-identity';
 
-function makeIdentityHandle(): SurfaceIdentityHandle {
+interface TestIdentityHandle extends SurfaceIdentityHandle {
+  /** The surface's jump target is resolved again to another place. */
+  moveNavigation(navigation: NavigationHandle): void;
+}
+
+function makeIdentityHandle(): TestIdentityHandle {
   let identity: PresenceIdentity = {
     instanceId: 'workbench-A',
     surfaceKind: 'workbench',
@@ -39,6 +45,7 @@ function makeIdentityHandle(): SurfaceIdentityHandle {
     labelContext: 'Workbench',
   };
   const contextListeners = new Set<(context: string) => void>();
+  const navigationListeners = new Set<() => void>();
   return {
     current: () => identity,
     setContext: (context) => {
@@ -49,6 +56,14 @@ function makeIdentityHandle(): SurfaceIdentityHandle {
     onContextChange: (l) => {
       contextListeners.add(l);
       return () => contextListeners.delete(l);
+    },
+    onNavigationChange: (l) => {
+      navigationListeners.add(l);
+      return () => navigationListeners.delete(l);
+    },
+    moveNavigation: (navigation) => {
+      identity = { ...identity, navigation };
+      for (const l of navigationListeners) l();
     },
     dispose: () => contextListeners.clear(),
   };
@@ -226,6 +241,24 @@ describe('awareness coordinator', () => {
     const before = mockCall.mock.calls.length;
     id.setContext('Workbench — Updated');
     expect(mockCall.mock.calls.length).toBe(before + 1);
+  });
+
+  it('navigation change re-publishes the winning claim with the new handle', () => {
+    const id = makeIdentityHandle();
+    // biome-ignore lint/suspicious/noExplicitAny: minimal ctx stub for tests
+    const coordinator = createAwarenessCoordinator({ identity: id, resolveContext: () => makeCtx() as any });
+    coordinator.register({
+      workspaceId: 'ws',
+      entityFocus: { type: 'rule', id: 'r1' },
+      fieldFocus: null,
+      dirtyFields: [],
+    });
+    const before = mockCall.mock.calls.length;
+    id.moveNavigation({ kind: 'devtools-inspected-tab', inspectedTabId: 34 });
+    expect(mockCall.mock.calls.length).toBe(before + 1);
+    const published = mockCall.mock.calls[before][1] as { state: { identity: PresenceIdentity; entityFocus: unknown } };
+    expect(published.state.identity.navigation).toEqual({ kind: 'devtools-inspected-tab', inspectedTabId: 34 });
+    expect(published.state.entityFocus).toEqual({ type: 'rule', id: 'r1' });
   });
 
   it('after dispose, no further publishes happen', () => {

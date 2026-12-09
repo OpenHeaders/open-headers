@@ -3,7 +3,8 @@
  * over a staged mini-bundle: index at `/`, SPA fallback on
  * extension-less paths, immutable caching under `/assets/`, asset-miss
  * 404s (never HTML under a `.js` URL), traversal/dotfile refusal, the
- * GET/HEAD method gate.
+ * GET/HEAD method gate, and the bundle's page policy on every file
+ * served.
  */
 
 import * as fs from 'node:fs';
@@ -11,6 +12,7 @@ import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { SERVED_PAGE_POLICY_FILE } from '@openheaders/core/scripts/page-policy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStaticWebHandler } from '../../../src/daemon/static-web';
 
@@ -121,5 +123,35 @@ describe('createStaticWebHandler', () => {
     const post = await fetch(`${baseUrl}/`, { method: 'POST' });
     expect(post.status).toBe(405);
     expect(post.headers.get('allow')).toBe('GET, HEAD');
+  });
+
+  describe('the bundle’s page policy', () => {
+    const POLICY = "default-src 'none'; script-src 'self' 'sha256-of-the-frame' 'wasm-unsafe-eval'";
+    // The document, a client-side route, a hashed script, the service
+    // worker (a worker takes the policy of its own response) and a picture.
+    const SERVED = ['/', '/workbench/rules', '/assets/index-abc123.js', '/sw.js', '/favicon.svg'];
+
+    async function policyOf(urlPath: string, method = 'GET'): Promise<string | null> {
+      const res = await fetch(`${baseUrl}${urlPath}`, { method });
+      await res.arrayBuffer();
+      return res.headers.get('content-security-policy');
+    }
+
+    it('rides no response of a bundle that holds none', async () => {
+      for (const urlPath of SERVED) expect(await policyOf(urlPath), urlPath).toBeNull();
+    });
+
+    it('rides every file served of a bundle that holds one, and is picked up without a restart', async () => {
+      const policyFile = path.join(rootDir, SERVED_PAGE_POLICY_FILE);
+      fs.writeFileSync(policyFile, POLICY);
+      try {
+        for (const urlPath of SERVED) expect(await policyOf(urlPath), urlPath).toBe(POLICY);
+        expect(await policyOf('/', 'HEAD')).toBe(POLICY);
+        expect(await policyOf('/assets/index-stalehash.js')).toBeNull();
+      } finally {
+        fs.rmSync(policyFile);
+      }
+      expect(await policyOf('/')).toBeNull();
+    });
   });
 });

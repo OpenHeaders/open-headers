@@ -10,7 +10,8 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
+import { useWorkbenchDocs } from '../../hooks/useWorkbenchDocs';
+import type { WorkbenchDocId } from '../docs/registry';
 
 export interface SectionInfoProps {
   content: InfoPopoverContent;
@@ -19,7 +20,7 @@ export interface SectionInfoProps {
    *  docs target depends on live form state (e.g. inject css vs
    *  script). Omit for topics that have no docs section yet — no link
    *  shows. */
-  docId?: string | (() => string);
+  docId?: WorkbenchDocId | (() => WorkbenchDocId);
   /** Passed through to the InfoTrigger — e.g. `vp-scope-reveal` for
    *  hover-revealed triggers in the Scope panel. */
   className?: string;
@@ -28,7 +29,7 @@ export interface SectionInfoProps {
 
 const SectionInfo: React.FC<SectionInfoProps> = ({ content, docId, className, ariaLabel }) => {
   const t = useT();
-  const { openDocs } = useInspectorNav();
+  const { openDocs } = useWorkbenchDocs();
   return (
     <InfoTrigger
       className={className}

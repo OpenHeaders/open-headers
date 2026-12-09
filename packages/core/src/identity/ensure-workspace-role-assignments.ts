@@ -5,7 +5,15 @@
  *
  * Semantics:
  *
- *   - For every workspace id in the input set where the SYNTHETIC
+ *   - A workspace a back end speaks for (the Permissions plan, section
+ *     2: one record a workspace) holds no row of the SYNTHETIC
+ *     principal: none is minted, and one already there is dropped — what
+ *     that back end said is the person's whole standing there. Which
+ *     workspaces those are is read through the host's handed-in list
+ *     (`workspace-orgs-provider.ts`) and the stored Org bindings, the
+ *     same two the snapshot's fold reads; a context that handed in no
+ *     list has none, and every workspace is the host's own.
+ *   - For every other workspace id in the input set where the SYNTHETIC
  *     principal has no WRA → mint one with `role='owner'`. The mint
  *     check is principal-scoped: another principal's grant on a
  *     workspace (a daemon directory user's WRA, Phase 5) never
@@ -34,6 +42,9 @@ import type { Principal, WorkspaceRoleAssignment } from '../types';
 import { createMutex } from '../utils/mutex';
 import { deriveSyntheticUuidV7, SYNTHETIC_SEEDS } from './derive-uuid';
 import { ensureDaemonConfig } from './ensure-daemon-config';
+import { readOrgBackendBindingsFromHostStorage } from './registry';
+import { readWorkspaceOrgs } from './workspace-orgs-provider';
+import { speakersOfWorkspaces } from './workspace-speakers';
 
 /**
  * Serializes every `OH.workspaceRoleAssignments` read-modify-write. Both
@@ -77,7 +88,12 @@ async function reconcileWorkspaceRoleAssignments(
   const persisted = (await hostStorage.get(OH.workspaceRoleAssignments)) ?? [];
 
   const liveSet = new Set(workspaceIds);
-  const kept = persisted.filter((wra) => liveSet.has(wra.workspaceId));
+  const spokenFor = await workspacesABackEndSpeaksFor();
+  // Another principal's grant where a back end speaks is not this
+  // reconcile's to drop — only the host's own row gives way to the word.
+  const kept = persisted.filter(
+    (wra) => liveSet.has(wra.workspaceId) && !(wra.principalId === principal.id && spokenFor.has(wra.workspaceId)),
+  );
   // Mint-decision set is scoped to the SYNTHETIC principal's rows —
   // another principal's grant must not suppress the operator's owner WRA.
   const haveWorkspaceIds = new Set(
@@ -86,6 +102,7 @@ async function reconcileWorkspaceRoleAssignments(
 
   const additions: WorkspaceRoleAssignment[] = [];
   for (const workspaceId of workspaceIds) {
+    if (spokenFor.has(workspaceId)) continue;
     // `haveWorkspaceIds` also absorbs ids minted in this pass so a
     // duplicated entry in `workspaceIds` mints exactly one WRA.
     if (haveWorkspaceIds.has(workspaceId)) continue;
@@ -105,6 +122,17 @@ async function reconcileWorkspaceRoleAssignments(
     await hostStorage.set(OH.workspaceRoleAssignments, next);
   }
   return next;
+}
+
+/**
+ * The workspaces a back end speaks for, of those the host handed in.
+ * The bindings are read as stored, not off the mirror: the boot
+ * reconcile runs ahead of the first refresh.
+ */
+async function workspacesABackEndSpeaksFor(): Promise<ReadonlySet<string>> {
+  const orgOfWorkspace = readWorkspaceOrgs();
+  if (orgOfWorkspace === null) return new Set();
+  return new Set(speakersOfWorkspaces(orgOfWorkspace, await readOrgBackendBindingsFromHostStorage()).keys());
 }
 
 async function readSyntheticPrincipalOrThrow(): Promise<Principal> {

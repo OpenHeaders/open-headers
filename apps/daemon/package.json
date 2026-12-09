@@ -10,24 +10,25 @@
     "ohd": "./dist/cli.js"
   },
   "scripts": {
-    "build": "vite build && vite build --config vite.config.runner.ts",
+    "build": "vite build && vite build --config vite.config.room-thread.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "pack": "vite build && vite build --config vite.config.runner.ts && node scripts/pack.mjs",
-    "pack:sea": "vite build --config vite.config.sea.ts && node scripts/pack-sea.mjs",
+    "pack": "vite build && vite build --config vite.config.room-thread.ts && node scripts/pack.mjs",
+    "pack:sea": "vite build --config vite.config.sea.ts && vite build --config vite.config.room-thread.ts --mode sea && node scripts/pack-sea.mjs",
     "clean": "rm -rf dist dist-package dist-sea"
   },
   "dependencies": {
     "@openheaders/core": "workspace:*",
     "@openheaders/oracle": "workspace:*",
     "@openheaders/oracle-host-node": "workspace:*",
+    "@openheaders/script-room": "workspace:*",
     "better-sqlite3": "^12.10.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.19.15",
     "postject": "^1.0.0-alpha.6",
-    "terser": "^5.46.1",
+    "terser": "^5.51.3",
     "typescript": "^5.9.3",
     "vite": "^7.3.7",
     "vitest": "^4.1.12"

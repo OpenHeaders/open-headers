@@ -5,7 +5,8 @@
  * the step's name, its kind in a word at the band's end — and under it
  * the step's state glyph beside three lines that never wrap: what it
  * does, its key setting, and what the last run made of it. A selected
- * node wears the accent ring, whatever its state.
+ * node wears the accent ring, whatever its state; a node off the path
+ * the graph is showing fades.
  *
  * Its sizes are one step under the workflows redesign's: the whole
  * workflow view is drawn that much smaller, to hold more.
@@ -30,6 +31,7 @@ import type React from 'react';
 import { type RequestKind, requestKindMeta } from '../../request-kind-menu';
 import { codeBadge } from '../shared/code-badge';
 import { REQUEST_KIND_COLORS } from '../sidebar/icons';
+import { FADE_TRANSITION, FADED_OPACITY } from './graph-path';
 import { STEP_MARK_INK } from './StepGlyph';
 import StepRunMark from './StepRunMark';
 import { KindTag } from './StepTags';
@@ -69,6 +71,8 @@ interface WorkflowGraphNodeProps {
   x: number;
   y: number;
   selected: boolean;
+  /** The graph is showing a path the step is not on. */
+  faded: boolean;
   /** Present where the node can be moved by its body. */
   drag?: NodeDragHandlers;
   /** The node is being moved: it is drawn over the others. */
@@ -108,6 +112,7 @@ const WorkflowGraphNode: React.FC<WorkflowGraphNodeProps> = ({
   x,
   y,
   selected,
+  faded,
   drag,
   moving = false,
   start,
@@ -181,6 +186,7 @@ const WorkflowGraphNode: React.FC<WorkflowGraphNodeProps> = ({
       data-graph-interactive=""
       data-needs-update={needsUpdate ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
+      data-faded={faded ? 'true' : undefined}
       data-cycle-target={cycleWarn ? 'true' : undefined}
       data-moving={moving ? 'true' : undefined}
       onClick={onSelect}
@@ -201,6 +207,8 @@ const WorkflowGraphNode: React.FC<WorkflowGraphNodeProps> = ({
         background: 'var(--oh-wf-surface)',
         color: 'var(--oh-wf-text)',
         boxShadow: ring,
+        opacity: faded ? FADED_OPACITY : 1,
+        transition: FADE_TRANSITION,
         cursor: moving ? 'grabbing' : onSelect ? 'pointer' : undefined,
         // A touch on a node that can be moved moves it, and scrolls nothing.
         touchAction: drag ? 'none' : undefined,

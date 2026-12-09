@@ -11,6 +11,7 @@
 import {
   BookOutlined,
   CodeOutlined,
+  FileTextOutlined,
   FundViewOutlined,
   ScanOutlined,
   SisternodeOutlined,
@@ -41,8 +42,9 @@ export type ToolWindowDef = GenericToolWindowDef<ToolWindowId>;
  *   - Left pane hosts the authoring surfaces: `http-rules` (core) on
  *     `left-top`, with `api-requests` and `workflows` on `left-bottom`.
  *   - Right pane hosts the inspectors that annotate the active tab:
- *     `right-top` stacks `notifications` and `docs`; `right-bottom`
- *     stacks `var-scope` and `variables` (collapsed by default).
+ *     `right-top` stacks `notifications`, `docs` and `spec-preview`;
+ *     `right-bottom` stacks `var-scope` and `variables` (collapsed by
+ *     default).
  *
  * `var-scope` is the inspector that shows variables referenced in the
  * active rule + all scopes resolved against current env/workspace/vault
@@ -117,8 +119,8 @@ export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
     requiresWorkspace: true,
   },
   // Registry order within a slot is the slot's tab order on first
-  // open. `right-top` runs `notifications` then `docs`; `right-bottom`
-  // runs `var-scope` (active by default) then `variables`.
+  // open. `right-top` runs `notifications`, `docs`, then `spec-preview`;
+  // `right-bottom` runs `var-scope` (active by default) then `variables`.
   {
     id: 'notifications',
     labelKey: 'workbench.toolWindows.notifications',
@@ -129,6 +131,19 @@ export const TOOL_WINDOWS: readonly ToolWindowDef[] = [
     defaultSlot: 'right-top',
   },
   { id: 'docs', labelKey: 'workbench.toolWindows.docs', icon: <BookOutlined />, core: false, defaultSlot: 'right-top' },
+  // The card of the part an open spec's caret is in. It follows the
+  // focused spec tab as `var-scope` follows the focused entity, and
+  // wears a spec's own mark. On the rail from the start, dormant until
+  // opened.
+  {
+    id: 'spec-preview',
+    labelKey: 'workbench.toolWindows.specPreview',
+    icon: <FileTextOutlined />,
+    core: false,
+    defaultSlot: 'right-top',
+    openByDefault: false,
+    requiresWorkspace: true,
+  },
   {
     id: 'var-scope',
     labelKey: 'workbench.toolWindows.varScope',

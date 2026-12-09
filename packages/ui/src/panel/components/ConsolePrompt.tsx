@@ -4,7 +4,9 @@
  * (the echo pair arrives back on the console stream, so submission only
  * dispatches); ↑/↓ walk the history ring, with the draft preserved when
  * stepping off its bottom. The ring lives in the console-prefs store, so
- * it survives tool-window switches like every other console pref.
+ * it survives tool-window switches like every other console pref. The
+ * typed line is kept there too, per inspected tab: it comes back with the
+ * row on its own tab and never shows on another.
  *
  * Eager evaluation: while the setting is on, the typed text previews on a
  * grey line under the input — a silent, side-effect-free evaluation the
@@ -22,9 +24,16 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { pushConsolePromptHistory, useConsolePrefs } from '../data/console-prefs';
+import {
+  consolePromptDraft,
+  pushConsolePromptHistory,
+  setConsolePromptDraft,
+  useConsolePrefs,
+} from '../data/console-prefs';
 
 export interface ConsolePromptProps {
+  /** The inspected tab the typed line belongs to; the mount is keyed by it. */
+  tabId: number | null;
   /** The selector's effective context — evaluation target (null = none yet). */
   contextKey: string | null;
   onSubmit: (expression: string) => void;
@@ -37,9 +46,12 @@ const PREVIEW_DEBOUNCE_MS = 150;
 /** No eager evaluation past this length (the browser's cap). */
 const MAX_EAGER_EXPRESSION = 2_000;
 
-export function ConsolePrompt({ contextKey, onSubmit, onPreview }: ConsolePromptProps) {
+export function ConsolePrompt({ tabId, contextKey, onSubmit, onPreview }: ConsolePromptProps) {
   const t = useT();
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(() => consolePromptDraft(tabId));
+  useEffect(() => {
+    setConsolePromptDraft(tabId, value);
+  }, [tabId, value]);
   const prefs = useConsolePrefs();
   const history = prefs.promptHistory;
   /** Index into the history ring while browsing; null = at the live draft. */

@@ -12,20 +12,28 @@
  * provider stack; the tab body hands the editing-scope workspaceId
  * down as a prop. Dirty derives from draft-vs-canonical equality and
  * flows to the tab chrome via `onDirtyChange`.
+ *
+ * A draft is the person's own; only its Save needs an act — the
+ * package's create for a new one, its update for one that exists. A
+ * person who does not hold it gets no Save and reads the line instead.
  */
 
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { SCRIPT_PACKAGE_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { ScriptPackage } from '@openheaders/core/types';
 import { App, Button, Empty, Input, Popconfirm, Typography, theme } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type EffectCallback, useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { ReadOnlyWorkspaceLine } from '@openheaders/ui/shared/permissions/ReadOnlyWorkspaceLine';
+import { useSaveStanding } from '@openheaders/ui/shared/permissions/useSaveStanding';
 import { useScriptPackages } from '../../../shared/hooks/readers/useScriptPackages';
 import {
   applyScriptPackageCreate,
   applyScriptPackageDelete,
   applyScriptPackageUpdate,
 } from '../../../shared/sync/script-package-write-client';
+import { useScriptEngineRoom } from '../script-editor/use-script-engine-room';
 import CodeEditor from '../shared/CodeEditor';
 
 const { Text } = Typography;
@@ -51,16 +59,29 @@ function draftsEqual(a: PackageDraft, b: PackageDraft): boolean {
 interface PackageLibraryProps {
   workspaceId: string | null;
   onDirtyChange?: (dirty: boolean) => void;
-  registerSaveRef?: (save: () => void) => void;
+  /** Registers the tab's save for the keyboard and the close prompt;
+   *  what it hands back withdraws it. */
+  registerSaveRef?: (save: () => void) => ReturnType<EffectCallback>;
+  /** New is drawn only for who may make a package: its draft would have no Save otherwise. */
+  mayCreate: boolean;
+  /** Delete is drawn only for who may delete a package. */
+  mayDelete: boolean;
 }
 
 type Selection = { kind: 'none' } | { kind: 'create' } | { kind: 'edit'; uid: string };
 
-const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyChange, registerSaveRef }) => {
+const PackageLibrary: React.FC<PackageLibraryProps> = ({
+  workspaceId,
+  onDirtyChange,
+  registerSaveRef,
+  mayCreate,
+  mayDelete,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
   const { message, modal } = App.useApp();
   const packages = useScriptPackages(workspaceId);
+  const scriptEngineRoom = useScriptEngineRoom(workspaceId);
 
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [draft, setDraft] = useState<PackageDraft>(EMPTY_DRAFT);
@@ -85,6 +106,8 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  const saveStanding = useSaveStanding(SCRIPT_PACKAGE_ENTITY_TYPE, selection.kind === 'edit', workspaceId);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -148,16 +171,18 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
     );
   }, [workspaceId, isDirty, draft, selection, message, t]);
 
-  // Cmd+S routes through the tab shell's save registry.
+  // Cmd+S and the close prompt route through the tab's save registry,
+  // which holds this save only while the person may save.
   useEffect(() => {
-    registerSaveRef?.(() => {
+    if (saveStanding !== 'held') return;
+    return registerSaveRef?.(() => {
       void save();
     });
-  }, [registerSaveRef, save]);
+  }, [registerSaveRef, save, saveStanding]);
 
   const remove = useCallback(
     async (uid: string) => {
-      if (!workspaceId) return;
+      if (!workspaceId || !mayDelete) return;
       const result = await applyScriptPackageDelete(uid, { workspaceId, surfaceId: SURFACE_ID });
       if (result.ok) {
         message.success(t('workbench.scriptPackages.deleted'));
@@ -173,7 +198,7 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
           : t('workbench.scriptPackages.deleteFailed'),
       );
     },
-    [workspaceId, selection, message, t],
+    [workspaceId, mayDelete, selection, message, t],
   );
 
   const codeBlock = (code: string) => (
@@ -227,10 +252,12 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
           aria-label={t('workbench.scriptPackages.descriptionAria')}
           style={{ flex: 1 }}
         />
-        <Button type="primary" disabled={!isDirty} onClick={() => void save()}>
-          {t('workbench.scriptPackages.save')}
-        </Button>
-        {selection.kind === 'edit' && (
+        {saveStanding === 'held' && (
+          <Button type="primary" disabled={!isDirty} onClick={() => void save()}>
+            {t('workbench.scriptPackages.save')}
+          </Button>
+        )}
+        {selection.kind === 'edit' && mayDelete && (
           <Popconfirm
             title={t('workbench.scriptPackages.deleteTitle')}
             description={t('workbench.scriptPackages.deleteDescription')}
@@ -255,13 +282,14 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
           minHeight={320}
           placeholder={t('workbench.scriptPackages.sourcePlaceholder')}
           variableAutoComplete={false}
+          scriptEngineRoom={scriptEngineRoom}
         />
       </div>
     </div>
   );
 
-  return (
-    <div style={{ display: 'flex', gap: 16, height: '100%', minHeight: 400, padding: 16 }}>
+  const library = (
+    <div style={{ display: 'flex', gap: 16, flex: 1, minHeight: 0, padding: 16 }}>
       <div
         style={{
           display: 'flex',
@@ -274,14 +302,16 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text strong>{t('workbench.scriptPackages.title')}</Text>
-          <Button
-            size="small"
-            type="text"
-            icon={<PlusOutlined />}
-            onClick={() => select({ kind: 'create' }, EMPTY_DRAFT)}
-          >
-            {t('workbench.scriptPackages.new')}
-          </Button>
+          {mayCreate && (
+            <Button
+              size="small"
+              type="text"
+              icon={<PlusOutlined />}
+              onClick={() => select({ kind: 'create' }, EMPTY_DRAFT)}
+            >
+              {t('workbench.scriptPackages.new')}
+            </Button>
+          )}
         </div>
         <Input
           size="small"
@@ -338,6 +368,13 @@ const PackageLibrary: React.FC<PackageLibraryProps> = ({ workspaceId, onDirtyCha
           editorPane
         )}
       </div>
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 400 }}>
+      {saveStanding === 'not-held' && <ReadOnlyWorkspaceLine />}
+      {library}
     </div>
   );
 };

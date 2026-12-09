@@ -20,6 +20,8 @@
  * modules and declared in the respective module — not registered here.
  */
 
+import type { ArrivalTrustRecord } from '../arrival-trust';
+import type { KeptActs } from '../identity/acts/kept';
 import type { BackendReach } from '../protocol';
 import type { ScriptExecutionMode, ScriptSlotRecord } from '../scripts';
 import type { TelemetryInstallContext } from '../telemetry/client';
@@ -48,6 +50,7 @@ import type {
   MqttRequest,
   MqttResponseExample,
   Org,
+  People,
   ProxyCaptureSettings,
   ProxyCaRecord,
   ProxyTrustChange,
@@ -57,6 +60,7 @@ import type {
   ScriptPackage,
   SecretManagerConnections,
   Spec,
+  SpecRules,
   SyntheticIdentityRecord,
   SystemProxySettings,
   Template,
@@ -277,6 +281,14 @@ export interface BackendIdentityChange {
 export interface WorkspaceTreeBindingRecord {
   workspaceId: string;
   rootDir: string;
+  /**
+   * The folder was opened as a workspace someone else made (an adopt),
+   * not bound to one made on this host. Such a workspace arrives whole
+   * and is trusted as a whole, so what its tree brings later is not
+   * held collection by collection (`@openheaders/core/arrival-trust`).
+   * Absent = bound to a workspace of this host's own.
+   */
+  adopted?: true;
   /**
    * Commit cadence for the git plane (the git-sync plan §3.2 / §6.5):
    * commit is an explicit act by default; every other value opts into
@@ -573,6 +585,17 @@ export const OH = {
    */
   backendIdentityChanges: storageKey<BackendIdentityChange[]>('oh.backendIdentityChanges'),
   /**
+   * What each backend's server last told this host the person may do
+   * ({@link KeptActs}), by the id of the wire that delivered it — an
+   * `OH.backends` record id, or the web tab's one fixed id. Durable: the
+   * server's last word stands across a disconnect and a restart, a whole
+   * message replaces an entry, a WELCOME that does not say the server
+   * tells acts clears it, and removing the record drops it. Names no
+   * person and no role. The writers live in `@openheaders/core/backends`
+   * (`acts.ts`).
+   */
+  backendActs: storageKey<Record<string, KeptActs>>('oh.backendActs'),
+  /**
    * Per-workspace script execution mode — `workspaceId → 'safe' |
    * 'developer'`. Deliberately a HOST-LOCAL global slot (not a
    * workspace-scoped synced key): the mode is a trust decision about
@@ -649,8 +672,6 @@ export const OH = {
 export const UI = {
   /** Popup filter/sort UI state. Kept global because it's a per-user view pref. */
   popupState: storageKey<PersistedPopupState>('popupState'),
-  /** Active tab key in the popup ("all-workbench", "this-page", etc.). */
-  activePopupTab: storageKey<string>('activePopupTab'),
   /** Boolean flag set once the onboarding tour has been completed. */
   onboardingCompleted: storageKey<boolean>('onboardingCompleted'),
   /** Boolean flag set once the DevTools panel tour has been completed.
@@ -688,6 +709,10 @@ export interface WorkspaceKeys {
   workspaceVars: StorageKey<WorkspaceVariables>;
   vault: StorageKey<Vault>;
   trustedRoots: StorageKey<TrustedRoots>;
+  /** The workspace's rules file — the spec-rules singleton's projection; absent where the workspace has none. */
+  specRules: StorageKey<SpecRules>;
+  /** Who the workspace's work is by — the people singleton's projection. */
+  people: StorageKey<People>;
   /** Collection order of the three trees — the workspace-roots singleton's projection. */
   workspaceRoots: StorageKey<WorkspaceRoots>;
   /** Child order of every container of the three trees — the sets' projection, read back at restart. */
@@ -795,13 +820,18 @@ export interface WorkspaceKeys {
    */
   variableRecents: StorageKey<unknown>;
   /**
-   * Per-workspace set of imported request uids whose `preRequestScript`
-   * or `postResponseScript` the user hasn't yet reviewed in the
-   * inspector. Surfaces as a "scripts" badge on the request row in the
-   * sidebar; cleared on first inspector open. Persisted as a flat
-   * string array; an empty / missing value means nothing pending.
+   * Retired: the uids an earlier build's sidebar marked "scripts" after
+   * an import. Nothing reads or writes it; it is named so a removed
+   * workspace's purge takes what that build left.
    */
   requestScriptsReviewPending: StorageKey<string[]>;
+  /**
+   * What THIS device holds back of the workspace until the person there
+   * trusts it — see `ArrivalTrustRecord`. Never synced, never in a tree
+   * file or an export; purged on workspace delete. Read through
+   * `readArrivalTrustRecord`: absent holds nothing.
+   */
+  arrivalTrust: StorageKey<ArrivalTrustRecord>;
   /**
    * Per-entity YAML snapshots from the most recent workspace import,
    * keyed by entity uid. Singletons live under
@@ -898,6 +928,8 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     workspaceVars: storageKey<WorkspaceVariables>(`${p}.workspaceVars`),
     vault: storageKey<Vault>(`${p}.vault`, { sensitive: true }),
     trustedRoots: storageKey<TrustedRoots>(`${p}.trustedRoots`),
+    specRules: storageKey<SpecRules>(`${p}.specRules`),
+    people: storageKey<People>(`${p}.people`),
     workspaceRoots: storageKey<WorkspaceRoots>(`${p}.workspaceRoots`),
     treeOrder: storageKey<TreeOrderRecord>(`${p}.treeOrder`),
     pauseMarkers: storageKey<PauseMarkersRecord>(`${p}.pauseMarkers`),
@@ -922,6 +954,7 @@ export function wsKeys(workspaceId: string): WorkspaceKeys {
     liveFallbackPriority: storageKey<LiveFallbackPrioritySnapshot>(`${p}.liveFallbackPriority`),
     variableRecents: storageKey<unknown>(`${p}.variableRecents`),
     requestScriptsReviewPending: storageKey<string[]>(`${p}.requestScriptsReviewPending`),
+    arrivalTrust: storageKey<ArrivalTrustRecord>(`${p}.arrivalTrust`),
     lastImportedSnapshots: storageKey<Record<string, string>>(`${p}.lastImportedSnapshots`),
     collectionEnvOverrides: storageKey<Record<string, string | null>>(`${p}.collectionEnvOverrides`),
     manualEnvId: storageKey<string | null>(`${p}.manualEnvId`),

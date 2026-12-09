@@ -13,15 +13,15 @@
 
 import { parseSetCookieLine, responseJarCandidates } from './cookie-enrich';
 import { jarCookieRowKey, type SiteJarCookie } from './cookie-jar-cache';
-import { readCookiePaste } from './cookie-paste';
+import { readCookieHeaders } from './cookie-paste-header';
 
 export type CookieHeaderDirection = 'request' | 'response';
 
 export interface CookieRevealTarget {
   /** Jar row keys ({@link jarCookieRowKey}) to highlight. */
   rows: readonly string[];
-  /** The request's origin — the Storage scope to show them under, when
-   *  the page has a frame on it. */
+  /** The request's origin — its host joins the hosts the Cookies
+   *  section lists, so every row named here is in the list. */
   origin: string;
 }
 
@@ -48,6 +48,6 @@ export function cookieRevealTarget(
     const row = parseSetCookieLine(value);
     return { rows: row === null ? [] : responseJarCandidates(siteJar, row).map(jarCookieRowKey), origin };
   }
-  const names = new Set(readCookiePaste(`Cookie: ${value}`).map((cookie) => cookie.name));
+  const names = new Set(readCookieHeaders(`Cookie: ${value}`).map((cookie) => cookie.name));
   return { rows: siteJar.filter((c) => c.sendable && names.has(c.name)).map(jarCookieRowKey), origin };
 }

@@ -9,6 +9,7 @@ import {
   stripDraftSteps,
   toDraftCapture,
 } from '../../src/live/editor-draft';
+import { capturingStepsOf, isKnownStep } from '../../src/live/step-actions';
 import { callStepsOf } from '../../src/live/unknown-step';
 import type { Capture, LiveVariable, LiveWorkflow } from '../../src/types/live';
 
@@ -131,6 +132,68 @@ describe('draftFromWorkflow + stripDraftSteps', () => {
         expect(c).not.toHaveProperty('liveUid');
       }
     }
+  });
+});
+
+// ── A session step's captures: exposed as a call's ─────────────────
+
+describe('a session step in the draft', () => {
+  const session = wf({
+    steps: [
+      {
+        uid: 'stplistn',
+        id: 'probe',
+        action: 'listen',
+        sessionRequestUid: 'mqttreq1',
+        timeoutMs: 10_000,
+        captures: [],
+      },
+      { uid: 'stpstep1', id: 'step1', requestUid: 'reqxxxxx', captures: [cap('token')] },
+      {
+        uid: 'stpexpct',
+        id: 'status',
+        action: 'expect',
+        on: 'probe',
+        after: 'step1',
+        match: [],
+        timeoutMs: 10_000,
+        captures: [cap('state'), cap('uptime')],
+      },
+    ],
+  });
+  const stateLv = lv({ uid: 'lvstate1', name: 'deviceState', stepId: 'status', captureName: 'state' });
+
+  it('pairs each of its captures with the live variable bound to it, and leaves the others unexposed', () => {
+    const draft = draftFromWorkflow(session, [stateLv]);
+    expect(capturingStepsOf(draft).map((step) => step.captures)).toEqual([
+      [{ ...cap('token'), exposed: false, liveName: 'token' }],
+      [
+        { ...cap('state'), exposed: true, liveName: 'deviceState', liveUid: 'lvstate1' },
+        { ...cap('uptime'), exposed: false, liveName: 'uptime' },
+      ],
+    ]);
+  });
+
+  it('round-trips to the stored steps with the draft-only fields gone', () => {
+    expect(stripDraftSteps(draftFromWorkflow(session, [stateLv]).steps)).toEqual(session.steps);
+  });
+
+  it('plans a live variable for a capture switched on, and its removal for one switched off', () => {
+    const draft = draftFromWorkflow(session, [stateLv]);
+    const flipped: DraftWorkflow = {
+      ...draft,
+      steps: draft.steps.map((step) =>
+        isKnownStep(step) ? { ...step, captures: step.captures.map((c) => ({ ...c, exposed: !c.exposed })) } : step,
+      ),
+    };
+    expect(planLiveVariableReconcile('wfxxxxxx', flipped, [stateLv])).toEqual({
+      creates: [
+        { stepId: 'step1', captureName: 'token', liveName: 'token' },
+        { stepId: 'status', captureName: 'uptime', liveName: 'uptime' },
+      ],
+      updates: [],
+      deletes: ['lvstate1'],
+    });
   });
 });
 

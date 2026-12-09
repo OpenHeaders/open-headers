@@ -18,6 +18,7 @@ import {
   isFallbackEligibleForWorkflow,
 } from '@openheaders/oracle/live/execution-policy-resolver';
 import { gateCircuitForFire } from '@openheaders/oracle/live/fire-circuit-gate';
+import { gatePlaceForFire } from '@openheaders/oracle/live/fire-place-gate';
 import {
   listCachesForWorkflow,
   markExclusiveDegradedForRun,
@@ -25,10 +26,7 @@ import {
   recordRefreshError,
   type WorkflowRunCache,
 } from '@openheaders/oracle/live/live-cache-store';
-import {
-  getLiveVariablesForWorkflowInWorkspace,
-  onLiveVariableStoreChange,
-} from '@openheaders/oracle/live/live-variable-store';
+import { onLiveVariableStoreChange } from '@openheaders/oracle/live/live-variable-store';
 import { getLiveWorkflowInWorkspace, onLiveWorkflowStoreChange } from '@openheaders/oracle/live/live-workflow-store';
 import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { canScheduleWorkflow } from '@openheaders/oracle/live/scheduling-gate';
@@ -52,6 +50,7 @@ import {
   isNetworkOnline,
   LiveSchedulerNotReadyError,
   OfflineError,
+  PlaceWaitError,
 } from './errors';
 import { applyDeferOverride, isBackendConnected, isBackendEvicted, readFallbackPriority } from './probes';
 import { recomputeLiveStatus } from './status';
@@ -83,20 +82,21 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // missing → null → cancel) while unblocking (2) cleanly.
     const workflow = getLiveWorkflowInWorkspace(payload.u, payload.w);
     if (!workflow) return null;
-    const boundVariables = getLiveVariablesForWorkflowInWorkspace(payload.u, payload.w);
     const runs = await listCachesForWorkflow(payload.u, payload.w);
     const cache = runs.find((r) => r.environmentId === payload.e) ?? null;
     return {
       workspaceId: payload.w,
       workflow,
-      boundVariables,
       cache,
       environmentId: payload.e,
     };
   },
   computeNextFireAt: (entry, nowMs) =>
     applyDeferOverride(entry.cache, computeNextFireAtCore(entry.workflow, toCacheSummary(entry.cache), nowMs), nowMs),
-  canSchedule: (entry) => canScheduleWorkflow(entry.workflow, entry.boundVariables),
+  // The shared gate, then this host's own: a timer only for a workflow
+  // the worker's runner runs whole. With no runner installed the fire
+  // itself says so (`LiveSchedulerNotReadyError`).
+  canSchedule: (entry) => canScheduleWorkflow(entry.workflow) && (refreshAdapter?.runsWhole(entry.workflow) ?? true),
   computeDependencies: (entries) => computeWorkflowDependencies(entries, (w, u, e) => codec.encode({ w, u, e })),
   async refresh(entry, payload) {
     if (!refreshAdapter) {
@@ -220,6 +220,23 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
         }
       }
     }
+    // This host is the runner: the fire asks its run's place before its
+    // circuit. A place that is not ready is a wait — nothing sent,
+    // nothing counted — and a fire that waits moves no probe; the gate
+    // keeps the row's mark of the wait and lifts it once the place is
+    // back (`gatePlaceForFire`, shared by both hosts' live providers).
+    const place = await refreshAdapter.runPlaceFor?.(entry.workspaceId, entry.workflow);
+    const placeOk = await gatePlaceForFire({
+      place,
+      cache: entry.cache,
+      workflowUid: payload.u,
+      environmentId: payload.e,
+      workspaceId: payload.w,
+      nowMs: now,
+    });
+    if (!placeOk) {
+      throw new PlaceWaitError(`place-wait: workflow ${payload.u} — its place is not ready`);
+    }
     // Circuit-aware attempt gate + open→half-open probe-start — the
     // shared dispatch semantics both hosts' live providers run
     // (`gateCircuitForFire`). A refused dispatch throws a neutral
@@ -244,7 +261,16 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // person stops it from the page that sees it.
     const runId = generateUid();
     const stopping = new AbortController();
-    const unregister = registerStoppableRun(runId, () => stopping.abort());
+    const unregister = registerStoppableRun(
+      {
+        runId,
+        workspaceId: entry.workspaceId,
+        workflowUid: entry.workflow.uid,
+        environmentId: entry.environmentId,
+        trigger: 'schedule',
+      },
+      () => stopping.abort(),
+    );
     try {
       await refreshAdapter.refreshWorkflow({
         workspaceId: entry.workspaceId,
@@ -253,6 +279,8 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
         trigger: 'schedule',
         runId,
         stop: stopping.signal,
+        // The place the gate read rides into the run: a fire asks it once.
+        ...(place !== undefined ? { place } : {}),
       });
     } catch (err) {
       if (err instanceof ManualRunStopped) {
@@ -283,9 +311,12 @@ export const provider: RefreshProvider<LiveAlarmPayload, LiveEntry, WorkflowRunC
     // rejected this peer; banner clears once a fresh value syncs in
     // after re-pairing). A fire a person stopped (`FireStoppedError`)
     // ran and wrote nothing: the row stays due, so the re-arm lands at
-    // the alarm floor.
+    // the alarm floor. A fire that waits for its place
+    // (`PlaceWaitError`) sent nothing and counted nothing — the gate's
+    // mark of the wait is the row's only change — and re-arms the same.
     if (
       err instanceof FireStoppedError ||
+      err instanceof PlaceWaitError ||
       err instanceof CircuitBlockedError ||
       err instanceof OfflineError ||
       err instanceof DeferredError ||

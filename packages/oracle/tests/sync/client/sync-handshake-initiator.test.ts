@@ -42,7 +42,9 @@ function emptySnapshot(workspaceId: string): WorkspaceSnapshot {
     workspaceVariables: [],
     vault: [],
     trustedRoots: [],
+    specRules: [],
     workspaceRoots: [],
+    people: [],
     folders: [],
     requests: [],
     requestCollections: [],
@@ -214,6 +216,15 @@ describe('createSyncHandshakeInitiator — WELCOME → __global__ catch-up', () 
     await initiator.handle({ ...welcomeAccept, org: TEST_BACKEND_ORG });
     expect(onJoinedOrg).toHaveBeenCalledTimes(1);
     expect(initiator.state()).toBe('welcomed');
+  });
+
+  it('WELCOME (accept) hands the wiring whether the backend tells acts', async () => {
+    const onTellsActs = vi.fn();
+    const { deps } = makeDeps({ onTellsActs });
+    const initiator = createSyncHandshakeInitiator(deps);
+    await initiator.start();
+    await initiator.handle({ ...welcomeAccept, tellsActs: true });
+    expect(onTellsActs).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('WELCOME (reject) transitions to rejected + fires onRejected with the reason', async () => {

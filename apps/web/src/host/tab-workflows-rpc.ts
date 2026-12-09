@@ -41,7 +41,7 @@ export function isTabWorkflowsChannel(type: unknown): type is LiveWorkflowRpcTyp
 /** The tab's seam into the shared workflow route — see the module doc. */
 export const webWorkflowRouteHost: WorkflowRouteHost = {
   requestTransportFor: (workspaceId) => webRequestRouteHost.transportFor(undefined, workspaceId),
-  mqttTransportFor: (workspaceId) => webSessionRouteHost.mqttTransportFor(undefined, workspaceId).transport,
+  mqttTransportFor: (workspaceId) => webSessionRouteHost.mqttTransportFor(undefined, workspaceId),
 };
 
 const runInTab: LiveWorkflowRunner = (args, stop) => runStoppableWorkflowRefresh(args, webWorkflowRouteHost, stop);

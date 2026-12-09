@@ -10,7 +10,7 @@
 
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { TOGGLE_GLYPHS } from '../FilterInput';
+import { TEXT_MATCH_GLYPHS } from '@openheaders/ui/shared/search';
 
 export interface ExampleRequest {
   id: 'users' | 'login' | 'app' | 'font' | 'pixel';
@@ -123,9 +123,9 @@ export const FilterExample: React.FC<FilterExampleProps> = ({ filter, toggles, v
         <span style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--ant-color-text)', flex: 1, minWidth: 0 }}>
           {filter}
         </span>
-        <ToggleChip label={TOGGLE_GLYPHS.matchCase} active={toggles?.matchCase === true} />
-        <ToggleChip label={TOGGLE_GLYPHS.wholeWord} active={toggles?.wholeWord === true} />
-        <ToggleChip label={TOGGLE_GLYPHS.regexMode} active={toggles?.regexMode === true} />
+        <ToggleChip label={TEXT_MATCH_GLYPHS.matchCase} active={toggles?.matchCase === true} />
+        <ToggleChip label={TEXT_MATCH_GLYPHS.wholeWord} active={toggles?.wholeWord === true} />
+        <ToggleChip label={TEXT_MATCH_GLYPHS.regexMode} active={toggles?.regexMode === true} />
       </div>
 
       <div

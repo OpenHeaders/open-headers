@@ -34,7 +34,13 @@
  * that already implements it for the scheduler.
  */
 
-import { keptServerWaitUntil, serverWaitLeft, serverWaitRefusal, serverWaitUntil } from '@openheaders/core/live';
+import {
+  keptServerWaitUntil,
+  type RunExecutedOn,
+  serverWaitLeft,
+  serverWaitRefusal,
+  serverWaitUntil,
+} from '@openheaders/core/live';
 import type { OAuth2DeviceState, OAuth2TokenBundle } from '@openheaders/core/oauth';
 import type { LiveWorkflow, OAuth2Auth, Request } from '@openheaders/core/types';
 import { getTokenBundle } from '@openheaders/oracle/entity/oauth-token-store';
@@ -51,10 +57,12 @@ import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oau
 import { withRefreshRateLimit } from '@openheaders/oracle/live/request-exec/rate-limiter';
 import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-request';
 import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
-import { snapshotLiveVariablePostStates, snapshotLiveWorkflowPostStates } from '@openheaders/oracle/sync/service';
+import { snapshotLiveVariablePostStates } from '@openheaders/oracle/sync/service';
 import { type McpToolDefinition, McpToolInputError } from '../registry';
 import {
   findRequest,
+  findWorkflow,
+  personActedFor,
   requireStringArg,
   requireWorkspace,
   resolveEnvironmentArg,
@@ -94,17 +102,25 @@ export interface McpWorkflowRunArgs {
 
 /** Outcome contract of the injected runner. Mirrors the desktop chain
  *  runner's result: failure is a value (already committed to the live
- *  cache by the runner), not an exception. A run a person stopped from
- *  the app is a third value: it wrote nothing. */
+ *  cache by the runner), not an exception. A run stopped while it went
+ *  is a third value: it wrote nothing. `stepExecutedOn` names
+ *  the host that answered a step in this host's place, by step id —
+ *  present only where one did. */
 export type McpWorkflowRunOutcome =
-  | { ok: true; skippedStepIds: readonly string[] }
-  | { ok: false; failedStepId: string; failedPhase: string; message: string }
+  | { ok: true; skippedStepIds: readonly string[]; stepExecutedOn?: Readonly<Record<string, RunExecutedOn>> }
+  | {
+      ok: false;
+      failedStepId: string;
+      failedPhase: string;
+      message: string;
+      stepExecutedOn?: Readonly<Record<string, RunExecutedOn>>;
+    }
   | { ok: false; stopped: true; stoppedStepId: string | null };
 
-/** What a stopped run's report says at its head (the workflow runs plan, Decisions log, S57). */
+/** What a stopped run's report says at its head, whoever stopped it (the workflow runs plan, Decisions log, S82). */
 export function workflowStoppedMessage(stoppedStepId: string | null): string {
   const where = stoppedStepId === null ? 'between two steps' : `at step ${stoppedStepId}`;
-  return `A person stopped the run in the app ${where}. Nothing was written.`;
+  return `The run was stopped ${where}. Nothing was written.`;
 }
 
 export interface McpExecuteToolDeps {
@@ -144,14 +160,6 @@ function tokenFacts(bundle: OAuth2TokenBundle | null) {
 const NEEDS_BROWSER =
   'the authorization code grant needs a browser on the host running the app — run Get new access token from the ' +
   'desktop app or the extension, or switch the request to the device code grant';
-
-function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
-  const match = snapshotLiveWorkflowPostStates(workspaceId).find((ps) => ps.workflow.uid === uid);
-  if (!match) {
-    throw new McpToolInputError(`no workflow with uid '${uid}' in workspace '${workspaceId}' — see workflows_list`);
-  }
-  return match.workflow;
-}
 
 /**
  * The server's wait a workflow's cache row still holds, and what an
@@ -260,6 +268,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
             ? { serverWait: serverWaitRefusal(asked - answeredAt), serverWaitUntil: waitUntil }
             : {}),
           ...(snapshot.sentAsWritten !== undefined ? { sentAsWritten: snapshot.sentAsWritten } : {}),
+          ...(snapshot.heldBack !== undefined ? { heldBack: snapshot.heldBack } : {}),
           response: {
             status: snapshot.status,
             statusText: snapshot.statusText,
@@ -294,7 +303,7 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, ctx) => {
         const workspaceId = requireWorkspace(args);
         const request = findRequest(workspaceId, requireStringArg(args, 'uid'));
         const auth = requireOAuth2Auth(workspaceId, request);
@@ -307,18 +316,19 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         try {
           switch (auth.flow) {
             case 'device-code': {
-              const state = await startDeviceFlow(auth, workspaceId, deps.transport);
+              const state = await startDeviceFlow(auth, workspaceId, deps.transport, await personActedFor(ctx));
               return { ...base, outcome: 'pending', state };
             }
             case 'client-credentials':
             case 'password-credentials':
             case 'jwt-bearer': {
+              const by = await personActedFor(ctx);
               const bundle =
                 auth.flow === 'client-credentials'
-                  ? await performClientCredentialsFlow(auth, workspaceId, deps.transport)
+                  ? await performClientCredentialsFlow(auth, workspaceId, deps.transport, by)
                   : auth.flow === 'password-credentials'
-                    ? await performPasswordCredentialsFlow(auth, workspaceId, deps.transport)
-                    : await performJwtBearerFlow(auth, workspaceId, deps.transport);
+                    ? await performPasswordCredentialsFlow(auth, workspaceId, deps.transport, by)
+                    : await performJwtBearerFlow(auth, workspaceId, deps.transport, by);
               return { ...base, outcome: 'granted', token: tokenFacts(bundle) };
             }
             default:
@@ -378,9 +388,9 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'A failure on a 429 or 503 whose Retry-After asks for a wait is answered with serverWaitUntil; ' +
         'until that time (at most an hour) the workflow is not run again under that environment — the ' +
         'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again. ' +
-        'A person can stop the run from the app while it goes: the call then answers ok: false, ' +
-        'stopped: true and stoppedStepId, and nothing was written. A call whose caller goes away while ' +
-        'the run goes — its connection closes — is stopped the same way: nothing is written.',
+        'The run can be stopped while it goes, by a person in the app or by workflows_stop: the call then ' +
+        'answers ok: false, stopped: true and stoppedStepId, and nothing was written. A call whose caller ' +
+        'goes away while the run goes — its connection closes — is stopped the same way: nothing is written.',
       inputSchema: {
         type: 'object',
         properties: {

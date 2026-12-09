@@ -32,9 +32,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': 'se trouve dans le pied de page de chaque surface, juste à gauche de',
   'workbench.docs.body.debugMode.systemStatusLink': 'État du système',
   'workbench.docs.body.debugMode.control1Suffix':
-    ". L'interrupteur intégré l'active et le désactive, le point coloré suit sa santé, et le point + libellé " +
-    'ouvrent un popover avec tout le reste — périmètre, épingles par onglet et liste des onglets actuellement ' +
-    'attachés.',
+    ". L'interrupteur intégré l'active et le désactive, le point coloré suit sa santé, et le point + libellé ouvrent un popover avec tout le reste — périmètre, épingles par onglet et un dessin des fenêtres du navigateur où les onglets attachés sont entourés.",
   'workbench.docs.body.debugMode.surfaceCaption':
     "L'interrupteur intégré l'active ; le point + libellé ouvrent le popover pour tout le reste.",
   'workbench.docs.body.debugMode.scopeHeading': 'Choisir quoi inspecter',
@@ -56,12 +54,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'Inclure cet onglet du navigateur',
   'workbench.docs.body.debugMode.consent1Suffix':
     'apparaît, pour attacher ce seul onglet sans élargir le périmètre pour tout le reste.',
-  'workbench.docs.body.debugMode.attached1Prefix': 'La liste',
-  'workbench.docs.body.debugMode.attachedTabs': 'Onglets attachés',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'montre chaque onglet que le mode débogage pilote actuellement, chacun avec une action pour y accéder. ' +
-    "L'ensemble attaché est toujours recalculé à partir de votre périmètre, de vos épingles et des panneaux " +
-    'ouverts — il reflète le présent, jamais un instantané périmé.',
+  'workbench.docs.body.debugMode.drawn1':
+    "Le popover dessine les fenêtres du navigateur et leurs onglets : un onglet que le mode débogage pilote actuellement est entouré de vert, un onglet en pause de jaune, et un clic sur un onglet dessiné y bascule. L'ensemble attaché est toujours recalculé à partir de votre périmètre, de vos épingles et des panneaux ouverts — il reflète le présent, jamais un instantané périmé.",
   'workbench.docs.body.debugMode.scopeCaption':
     "L'ensemble attaché est dérivé à chaque fois — se rattacher le rejoue, rien n'est stocké.",
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'Le bandeau est global au navigateur',
@@ -117,10 +111,9 @@ export const workbenchDocsDebugMode = {
     'et attaché proprement. (Quand il est désactivé, le point est simplement gris.)',
   'workbench.docs.body.debugMode.stateYellowLabel': 'jaune',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'Un onglet',
-  'workbench.docs.body.debugMode.stateYellowTerm': "est retombé sur l'heuristique",
+  'workbench.docs.body.debugMode.stateYellowTerm': 'est en pause',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    '— généralement parce que le bandeau de débogage du navigateur a été fermé ; cet onglet revient alors à ' +
-    "l'observation standard.",
+    '— « Annuler » a été cliqué sur le bandeau de débogage du navigateur ; cet onglet revient à l’observation standard jusqu’à ce que vous le repreniez. La ligne État du système reste verte.',
   'workbench.docs.body.debugMode.stateRedLabel': 'rouge',
   'workbench.docs.body.debugMode.stateRedPrefix': 'Un onglet',
   'workbench.docs.body.debugMode.stateRedTerm': "n'a pas pu s'attacher",

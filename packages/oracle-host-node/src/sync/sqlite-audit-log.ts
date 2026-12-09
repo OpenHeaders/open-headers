@@ -18,6 +18,7 @@
  *       allow_byte    INTEGER NOT NULL,
  *       deny_reason   TEXT,
  *       occurred_at   TEXT NOT NULL,      -- ISO 8601
+ *       act           TEXT,               -- the act judged, on a decision by act
  *       PRIMARY KEY (org_id, seq)
  *     );
  *     CREATE TABLE audit_counters (
@@ -67,6 +68,7 @@ const SCHEMA_STATEMENTS = [
     allow_byte    INTEGER NOT NULL,
     deny_reason   TEXT,
     occurred_at   TEXT NOT NULL,
+    act           TEXT,
     PRIMARY KEY (org_id, seq)
   )`,
   `CREATE INDEX IF NOT EXISTS audit_log_by_occurred_at
@@ -77,15 +79,26 @@ const SCHEMA_STATEMENTS = [
   )`,
 ] as const;
 
-/** Idempotent — safe to call on every open. */
+/**
+ * Idempotent — safe to call on every open. A table created before the
+ * `act` column gains it in place; its rows keep none, since a
+ * capability does not say which act was asked.
+ */
 export function ensureAuditLogSchema(db: Database.Database): void {
-  for (const stmt of SCHEMA_STATEMENTS) db.exec(stmt);
+  db.exec(SCHEMA_STATEMENTS[0]);
+  const columns = db.pragma('table_info(audit_log)') as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === 'act')) {
+    db.exec(`ALTER TABLE audit_log ADD COLUMN act TEXT`);
+  }
+  for (const stmt of SCHEMA_STATEMENTS.slice(1)) db.exec(stmt);
 }
 
 interface AuditStatements {
   getCounter: Database.Statement<[string]>;
   putCounter: Database.Statement<[string, number]>;
-  insert: Database.Statement<[string, number, string, string, string, string | null, number, string | null, string]>;
+  insert: Database.Statement<
+    [string, number, string, string, string, string | null, number, string | null, string, string | null]
+  >;
   listBySeq: Database.Statement<[string, number]>;
   pruneOrgBefore: Database.Statement<[string, string]>;
   pruneAllBefore: Database.Statement<[string]>;
@@ -100,8 +113,8 @@ function prepareStatements(db: Database.Database): AuditStatements {
     ),
     insert: db.prepare(
       `INSERT INTO audit_log
-        (org_id, seq, entry_id, actor_user_id, capability, workspace_id, allow_byte, deny_reason, occurred_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (org_id, seq, entry_id, actor_user_id, capability, workspace_id, allow_byte, deny_reason, occurred_at, act)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     listBySeq: db.prepare(
       `SELECT * FROM audit_log
@@ -140,6 +153,8 @@ interface Row {
   allow_byte: number;
   deny_reason: string | null;
   occurred_at: string;
+  /** Absent on a table the report surface reads from before the column. */
+  act?: string | null;
 }
 
 type AuditDenyReason = NonNullable<AuditLogEntry['decision']['reason']>;
@@ -151,6 +166,7 @@ function rowToEntry(row: Row): AuditLogEntry {
     seq: row.seq,
     actorUserId: row.actor_user_id,
     capability: row.capability as AuditLogEntry['capability'],
+    ...(typeof row.act === 'string' ? { act: row.act } : {}),
     ...(row.workspace_id !== null ? { workspaceId: row.workspace_id } : {}),
     decision: {
       allow: row.allow_byte === 1,
@@ -177,6 +193,7 @@ export class SqliteAuditLog implements AuditLog {
         seq,
         actorUserId: input.actorUserId,
         capability: input.capability,
+        ...(input.act ? { act: input.act } : {}),
         ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
         decision: input.decision,
         occurredAt: input.occurredAt,
@@ -191,6 +208,7 @@ export class SqliteAuditLog implements AuditLog {
         entry.decision.allow ? 1 : 0,
         entry.decision.reason ?? null,
         entry.occurredAt,
+        entry.act ?? null,
       );
       return entry;
     });

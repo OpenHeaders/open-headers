@@ -15,6 +15,11 @@
  * the prune button is the append-only list's only removal path. "This
  * browser" is highlighted via the identity snapshot's principal id —
  * matching the offline election's `selfPrincipalId`.
+ *
+ * Both gestures write to the workspace at once. Each is offered only
+ * where the person holds its act on the workspace the row writes to:
+ * without it a host has no grip and does not drag, or has no Remove.
+ * The ranked list stays.
  */
 
 import { HolderOutlined } from '@ant-design/icons';
@@ -25,6 +30,8 @@ import type { LiveFallbackPriorityMember } from '@openheaders/core/types';
 import { getActiveRendererContext, getLiveFallbackPrioritySyncMirrorForWorkspace } from '@openheaders/ui/context';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
+import { pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { App as AntApp, Button, Popconfirm, Tag, theme, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
@@ -47,6 +54,9 @@ const OfflineFallbackOrderRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   const { message } = AntApp.useApp();
   const t = useT();
   const workspaceId = useActiveWorkspaceId();
+  const heldActs = useHeldActs(workspaceId);
+  const mayMove = pressOffered(heldActs, 'fallback-order.move');
+  const mayRemove = pressOffered(heldActs, 'fallback-order.remove');
   const selfPrincipalId = useIdentitySnapshot()?.principal.id ?? null;
   const [members, setMembers] = useState<LiveFallbackPriorityMember[]>([]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -121,6 +131,8 @@ const OfflineFallbackOrderRow: React.FC<{ def: SettingDef }> = ({ def }) => {
                     member={member}
                     rank={index + 1}
                     isSelf={member.principalId === selfPrincipalId}
+                    mayMove={mayMove}
+                    mayRemove={mayRemove}
                     onPrune={() => handlePrune(member.principalId)}
                     tokenColorBorder={token.colorBorderSecondary}
                     tokenColorBg={token.colorBgElevated}
@@ -141,6 +153,10 @@ interface FallbackHostRowProps {
   member: LiveFallbackPriorityMember;
   rank: number;
   isSelf: boolean;
+  /** Whether the host has its grip and drags. */
+  mayMove: boolean;
+  /** Whether the host has its Remove. */
+  mayRemove: boolean;
   onPrune: () => void;
   tokenColorBorder: string;
   tokenColorBg: string;
@@ -152,6 +168,8 @@ const FallbackHostRow: React.FC<FallbackHostRowProps> = ({
   member,
   rank,
   isSelf,
+  mayMove,
+  mayRemove,
   onPrune,
   tokenColorBorder,
   tokenColorBg,
@@ -161,6 +179,7 @@ const FallbackHostRow: React.FC<FallbackHostRowProps> = ({
   const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: member.principalId,
+    disabled: !mayMove,
   });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -183,23 +202,25 @@ const FallbackHostRow: React.FC<FallbackHostRowProps> = ({
         borderRadius: 6,
       }}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label={t('workbench.settings.backendPane.fallback.dragAria')}
-        style={{
-          cursor: 'grab',
-          color: tokenColorTextTertiary,
-          display: 'inline-flex',
-          alignItems: 'center',
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-        }}
-      >
-        <HolderOutlined />
-      </button>
+      {mayMove && (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={t('workbench.settings.backendPane.fallback.dragAria')}
+          style={{
+            cursor: 'grab',
+            color: tokenColorTextTertiary,
+            display: 'inline-flex',
+            alignItems: 'center',
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+          }}
+        >
+          <HolderOutlined />
+        </button>
+      )}
 
       <Typography.Text type="secondary" style={{ fontSize: 12, minWidth: 18 }}>
         {rank}
@@ -219,18 +240,20 @@ const FallbackHostRow: React.FC<FallbackHostRowProps> = ({
         )}
       </div>
 
-      <Popconfirm
-        title={t('workbench.settings.backendPane.fallback.pruneTitle')}
-        description={t('workbench.settings.backendPane.fallback.pruneBody')}
-        okText={t('shared.action.remove')}
-        cancelText={t('shared.action.cancel')}
-        okButtonProps={{ danger: true }}
-        onConfirm={onPrune}
-      >
-        <Button type="link" size="small" danger>
-          {t('shared.action.remove')}
-        </Button>
-      </Popconfirm>
+      {mayRemove && (
+        <Popconfirm
+          title={t('workbench.settings.backendPane.fallback.pruneTitle')}
+          description={t('workbench.settings.backendPane.fallback.pruneBody')}
+          okText={t('shared.action.remove')}
+          cancelText={t('shared.action.cancel')}
+          okButtonProps={{ danger: true }}
+          onConfirm={onPrune}
+        >
+          <Button type="link" size="small" danger>
+            {t('shared.action.remove')}
+          </Button>
+        </Popconfirm>
+      )}
     </div>
   );
 };

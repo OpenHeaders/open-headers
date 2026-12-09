@@ -9,8 +9,10 @@
 import type { RequestMutation, RequestSnapshot, ResponseSnapshot } from '@openheaders/core/scripts';
 import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
 import { getRequest, getRequestInWorkspace } from '@openheaders/oracle/entity/request-store';
+import { chainForSend, NO_SCRIPTS, withHeldBack } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import {
   collectScriptChain,
+  type RequestScriptChain,
   runPostResponseChain,
   runPreRequestChain,
 } from '@openheaders/oracle/live/request-exec/script-chain';
@@ -108,7 +110,21 @@ export async function executeRequestDraft(
     if (err instanceof UnresolvedRequestError) return errorSnapshot(err.message);
     throw err;
   }
+  // The chain the send would run — composed only where scripts run at
+  // all (missing scripts / Firefox fallback / `skipScripts` are no-ops)
+  // — and none of it when this device holds the send back; the
+  // snapshot then names what did not run.
+  const scriptsEnabled = !options.skipScripts && isOffscreenSupported();
+  const composed = scriptsEnabled ? collectScriptChain(request, options.workspaceId ?? null) : NO_SCRIPTS;
+  const { chain, heldBack } = chainForSend(composed, outcome.held);
+  return withHeldBack(await sendResolved(outcome, chain, options), heldBack);
+}
 
+async function sendResolved(
+  outcome: ResolvedRequestOutcome,
+  chain: RequestScriptChain,
+  options: ExecuteRequestOptions,
+): Promise<ExecutedRequestSnapshot> {
   // ── TOTP cooldown gate ─────────────────────────────────────────
   // If the resolved request reuses a TOTP code that was already used
   // inside the same window, refuse to send. Most providers reject the
@@ -127,11 +143,8 @@ export async function executeRequestDraft(
   // Collection pre → folder pre → request pre, each level its own
   // sandbox run with mutations feeding the next — run BEFORE the wire
   // fetch, on top of the resolved request (after variable
-  // substitution). Missing scripts / Firefox fallback / empty sources
-  // are all no-ops; a failed level applies nothing and the remaining
+  // substitution). A failed level applies nothing and the remaining
   // levels still run (interactive semantics).
-  const scriptsEnabled = !options.skipScripts && isOffscreenSupported();
-  const chain = scriptsEnabled ? collectScriptChain(request, options.workspaceId ?? null) : { pre: [], post: [] };
   let scriptOutcome: ExecutedRequestSnapshot['scripts'] = null;
   const finalResolved: ResolvedRequest = { ...outcome.resolved };
 

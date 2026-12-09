@@ -10,7 +10,7 @@ import {
   RequestTrackingPhasesDiagram,
   RequestTrackingUiDiagram,
 } from '../../diagrams';
-import { DiagramFrame, DocHeading, DocLink, DocParagraph, SurfaceContext } from '../../shared';
+import { DiagramFrame, DocHeading, DocLink, DocParagraph, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const RequestTrackingSection: React.FC = () => {
   const t = useT();

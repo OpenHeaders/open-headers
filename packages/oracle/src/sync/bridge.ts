@@ -19,6 +19,7 @@ import { SYNC_BROADCAST_TYPE } from '@openheaders/core/protocol';
 import type { MutationEnvelope } from '@openheaders/core/sync';
 import type { BroadcastEvent, MutationBroadcast } from './broadcast';
 import type { EntityOracle } from './oracle';
+import type { WriteSource } from './write-source';
 
 /**
  * Per-envelope post-state attachment a projector contributes to a
@@ -60,7 +61,9 @@ export type EntityPostState = Partial<
     | 'liveFallbackPriorityPostState'
     | 'oauthBundlePostState'
     | 'pauseMarkersPostState'
+    | 'peoplePostState'
     | 'trustedRootsPostState'
+    | 'specRulesPostState'
     | 'workspaceRootsPostState'
     | 'layoutStatePostState'
     | 'filesPostState'
@@ -99,8 +102,12 @@ export function composeProjectors(...projectors: BroadcastProjector[]): Broadcas
 }
 
 /** Glue: oracle apply result → on-the-wire {@link SyncApplyResponse}. */
-export async function handleSyncApply(oracle: EntityOracle, request: SyncApplyRequest): Promise<SyncApplyResponse> {
-  const result = await oracle.apply(request.batch, request.applyOrigin);
+export async function handleSyncApply(
+  oracle: EntityOracle,
+  request: SyncApplyRequest,
+  source: WriteSource,
+): Promise<SyncApplyResponse> {
+  const result = await oracle.apply(request.batch, source);
   if (result.ok) {
     return { ok: true, outcomes: result.outcomes };
   }

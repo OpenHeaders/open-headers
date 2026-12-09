@@ -41,6 +41,7 @@
  */
 
 import { CaretRightOutlined, ReloadOutlined } from '@ant-design/icons';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { collectMqttTemplateGroups } from '@openheaders/core/live';
 import { MQTT_REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { MqttRequest as MqttRequestEntity } from '@openheaders/core/types';
@@ -58,18 +59,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import KeyValueTable from '../request-editor/KeyValueTable';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { composePublishWire } from './compose';
@@ -130,6 +128,10 @@ export interface MqttRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may save a response as an example — the session pane's Save Response. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the session opens at it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -142,6 +144,8 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -214,20 +218,15 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // (per-knob settings dots, per-section tab tones). Advances on every
   // prime, so the salmon tones clear the moment a save echoes back;
   // null before the first prime reads all-clean.
-  const [savedEntity, setSavedEntity] = useState<WithLocalPlace<MqttRequestEntity> | null>(null);
+  const [savedEntity, setSavedEntity] = useState<MqttRequestEntity | null>(null);
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: MQTT_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
-    signature: (e: WithLocalPlace<MqttRequestEntity>) => stableStringify(canonicalMqttRequestProjection(e)),
-    populate: (e: WithLocalPlace<MqttRequestEntity>) => rawSetDraft(draftFromMqttRequest(e)),
+    signature: (e: MqttRequestEntity) => stableStringify(canonicalMqttRequestProjection(e)),
+    populate: (e: MqttRequestEntity) => rawSetDraft(draftFromMqttRequest(e)),
     onPrimed: setSavedEntity,
   });
   const isDirty = reprime.isDirty;
@@ -261,6 +260,9 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         : undefined,
     [draftUpdates, savedUpdates],
   );
+  // The request's own place on this device — kept at once by the place
+  // button and the Settings tab's Runs on row, no part of the draft.
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const tabItems = useMemo(
     () =>
       buildMqttTabItems({
@@ -269,9 +271,20 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         unsaved: unsavedSections,
         unresolved: mqttUnresolvedSections(unresolvedGroups),
         unsavedSettings,
-        ownSettings: anyOwnMqttSetting(draftUpdates),
+        ownSettings: anyOwnMqttSetting(draftUpdates) || place.own !== undefined,
+        scriptsExtra: <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />,
       }),
-    [draft, t, unsavedSections, unresolvedGroups, unsavedSettings, draftUpdates],
+    [
+      draft,
+      t,
+      unsavedSections,
+      unresolvedGroups,
+      unsavedSettings,
+      draftUpdates,
+      place.own,
+      workspaceId,
+      ancestry?.collection.uid,
+    ],
   );
 
   const v5 = draft.protocolVersion === '5.0';
@@ -303,17 +316,22 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   }, [entity.uid, setDraft]);
 
   // ── Session plane + compose aids ─────────────────────────────────
-  // The request's own place is the draft's knob (the HTTP editor's twin).
+  // The request's own place is this device's pick (the HTTP editor's twin).
   const globalPlace = useSettingValue('requests.executionPlace');
   const session = useMqttSessionPlane({
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
     entity,
     draft,
     inherited: inheritedSettings,
     workspaceId,
     v5,
     onOpenMqttResponseExample,
+    maySaveResponse,
+    maySendAtServer,
   });
+  // A session the workspace's server would refuse the person is not
+  // offered: no Connect, and no other road into it.
+  const maySend = sendOfferedAt(session.executionPlace, maySendAtServer);
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useMqttComposeAids({ specLink: draft.specLink, workspaceId, setDraft, onApplied: onExampleApplied });
 
@@ -333,7 +351,8 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
   // as the Connect button, and the same MORPH: while the session is
   // in flight the chord disconnects. ⌘/Ctrl+Shift+Enter publishes the
   // compose — a dead key outside an open session or on a malformed
-  // payload. Capture phase so the chords win inside Monaco too.
+  // payload. Capture phase so the chords win inside Monaco too. Where
+  // no session is offered the chord stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
@@ -344,6 +363,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
         void session.handlePublish(composePublishWire(draft));
         return;
       }
+      if (!maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (session.inFlight) {
@@ -353,18 +373,14 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
       if (session.connectDisabledReason !== null) return;
       void session.handleConnect();
     },
-    [session, encodingError, draft],
+    [session, encodingError, draft, maySend],
   );
 
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildMqttRequestUpdates(draft));
-    const result = await updateMqttRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateMqttRequest(entity.uid, buildMqttRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.mqtt.toast.deletedOtherTab'));
     } else {
@@ -374,7 +390,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
           : t('workbench.editors.mqtt.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateMqttRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateMqttRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -488,13 +504,13 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     </PlaceRequiredHint>
   );
 
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={session.executionPlace}
       roster={session.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -658,6 +674,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
                           <MqttSettingsTab
                             draft={draft}
                             setDraft={setDraft}
+                            place={place}
                             v5={v5}
                             inherited={inheritedSettings}
                             unsaved={unsavedSettings}
@@ -670,20 +687,22 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
               </Allotment.Pane>
               <Allotment.Pane minSize={120}>
                 {session.live !== null || session.snapshot !== null ? (
-                  <MqttSessionPane
-                    live={session.live}
-                    publishing={session.publishing}
-                    publishFailures={session.publishFailures}
-                    snapshot={session.snapshot}
-                    timing={session.timing}
-                    protocolVersion={draft.protocolVersion}
-                    hostNotice={session.hostNotice}
-                    onClear={session.handleClearSession}
-                    subscribedTopicsCount={subscribedTopicsCount}
-                    onShowTopics={handleShowTopics}
-                    onReconnect={() => void session.handleConnect()}
-                    {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
-                  />
+                  <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                    <MqttSessionPane
+                      live={session.live}
+                      publishing={session.publishing}
+                      publishFailures={session.publishFailures}
+                      snapshot={session.snapshot}
+                      timing={session.timing}
+                      protocolVersion={draft.protocolVersion}
+                      hostNotice={session.hostNotice}
+                      onClear={session.handleClearSession}
+                      subscribedTopicsCount={subscribedTopicsCount}
+                      onShowTopics={handleShowTopics}
+                      {...(maySend ? { onReconnect: () => void session.handleConnect() } : {})}
+                      {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
+                    />
+                  </ResponseLeafProvider>
                 ) : (
                   // Always-attached response pane before the first
                   // session — the gRPC empty-state posture verbatim:

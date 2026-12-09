@@ -14,7 +14,7 @@
  */
 
 import { CookiesSection } from '@openheaders/ui/panel/components/storage/CookiesSection';
-import type { SiteJarCookie } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
+import type { ScopedJarCookie } from '@openheaders/ui/panel/data/cookies/site-jar-union';
 // The edit popover's save chord reads `keyboard.save` from the settings
 // registry — import the schema barrel for its side effects.
 import '@openheaders/ui/workbench/settings/schema';
@@ -61,9 +61,7 @@ vi.mock('@openheaders/ui/shared/hooks/variables/useVariableResolver', () => ({
 
 afterEach(cleanup);
 
-const SCOPE_URL = 'https://openheaders.io/';
-
-function cookie(name: string, over: Partial<SiteJarCookie> = {}): SiteJarCookie {
+function cookie(name: string, over: Partial<ScopedJarCookie> = {}): ScopedJarCookie {
   return {
     name,
     value: `${name}-value`,
@@ -76,6 +74,7 @@ function cookie(name: string, over: Partial<SiteJarCookie> = {}): SiteJarCookie 
     session: true,
     sendable: true,
     storeId: '0',
+    scopeUrl: 'https://openheaders.io/',
     ...over,
   };
 }
@@ -86,7 +85,7 @@ function Harness({
   cookies,
   onOpenSpy,
 }: {
-  cookies: ReadonlyArray<SiteJarCookie>;
+  cookies: ReadonlyArray<ScopedJarCookie>;
   onOpenSpy: (name: string) => void;
 }) {
   // The production highlight derives from which cookie document is the
@@ -97,7 +96,6 @@ function Harness({
     <AntApp>
       <CookiesSection
         cookies={cookies}
-        scopeUrl={SCOPE_URL}
         writable
         onApplyEdit={vi.fn().mockResolvedValue(true)}
         onDelete={vi.fn()}
@@ -111,7 +109,7 @@ function Harness({
   );
 }
 
-function renderSection(cookies: ReadonlyArray<SiteJarCookie> = THREE) {
+function renderSection(cookies: ReadonlyArray<ScopedJarCookie> = THREE) {
   const onOpenSpy = vi.fn();
   const { container } = render(<Harness cookies={cookies} onOpenSpy={onOpenSpy} />);
   const grid = screen.getByRole('grid', { name: 'Cookies' }) as HTMLDivElement;

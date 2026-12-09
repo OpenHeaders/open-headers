@@ -6,8 +6,8 @@
  * snapshot; the entity and its linked spec load from the read
  * workspace's slots (the spec is the CONTEXT's — the executor gets it,
  * whatever place opens the session); the pin rules verbatim (unpinned
- * on the active workspace, pinned on a foreign one — a forwarded call
- * — and on an explicit No-environment); the script host and the OAuth
+ * on the active workspace, pinned on any other one and on an explicit
+ * No-environment); the script host and the OAuth
  * renewal are the seam's; a host without an active workspace and no
  * stated one answers an error snapshot; uid over draft, a missing uid
  * an error snapshot; a throw past the gates is `success: false`.
@@ -94,18 +94,18 @@ function grpcRequest(overrides: Partial<GrpcRequest> = {}): GrpcRequest {
  *  delegated lease when the frame names a place. */
 function fakeHost(): GrpcRouteHost & {
   leases: { placeBackendId: string | undefined; workspaceId: string }[];
-  scriptAsks: { workspaceId: string; forwarded: boolean }[];
+  scriptAsks: { workspaceId: string }[];
   refreshAsks: string[];
 } {
   const host = {
     leases: [] as { placeBackendId: string | undefined; workspaceId: string }[],
-    scriptAsks: [] as { workspaceId: string; forwarded: boolean }[],
+    scriptAsks: [] as { workspaceId: string }[],
     refreshAsks: [] as string[],
     transportFor(placeBackendId: string | undefined, workspaceId: string): SessionTransportLease<GrpcTransport> {
       host.leases.push({ placeBackendId, workspaceId });
       return placeBackendId !== undefined ? { transport: OWN, executedOn: () => STAMP } : ownTransportLease(OWN);
     },
-    async resolveScriptHost(input: { workspaceId: string; forwarded: boolean }) {
+    async resolveScriptHost(input: { workspaceId: string }) {
       host.scriptAsks.push(input);
       return null;
     },
@@ -161,15 +161,12 @@ describe('the gRPC route — the host seam', () => {
     expect(host.leases[2].placeBackendId).toBeUndefined();
   });
 
-  it("asks the seam for the script host by the read workspace and the forwarded flag, and renews OAuth through the seam's transport", async () => {
+  it("asks the seam for the script host by the read workspace alone, and renews OAuth through the seam's transport", async () => {
     const host = fakeHost();
     h.slots.set('ws-peer:specs', [SPEC]);
     await executeGrpcRequestRoute({ draft: grpcRequest() }, host);
     await executeGrpcRequestRoute({ draft: grpcRequest(), workspaceId: 'ws-peer' }, host);
-    expect(host.scriptAsks).toEqual([
-      { workspaceId: 'ws-active', forwarded: false },
-      { workspaceId: 'ws-peer', forwarded: true },
-    ]);
+    expect(host.scriptAsks).toEqual([{ workspaceId: 'ws-active' }, { workspaceId: 'ws-peer' }]);
     expect(host.refreshAsks).toEqual(['ws-active', 'ws-peer']);
     expect(h.refreshHooks).toEqual([
       { workspaceId: undefined, transport: REFRESH },

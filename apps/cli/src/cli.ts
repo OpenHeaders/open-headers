@@ -29,6 +29,7 @@ import { EXEC_COMMANDS, findExecCommand } from './exec-commands';
 import { EXIT_OPERATION_FAILED, EXIT_USAGE, exitCodeFor, OperationFailedError } from './exit-codes';
 import { bootCliProductTelemetry, type CliProductTelemetry } from './product-telemetry';
 import { findReadCommand, READ_COMMANDS } from './read-commands';
+import { RULES_ROOM_WORD } from './rules-room-word';
 import { RUN_COMMANDS, runRunCommand } from './run-commands';
 import { runTui } from './tui/run';
 import { bootUpdateNotify } from './update-check';
@@ -65,6 +66,7 @@ Commands:
   upgrade [--channel <line>]    Download and install the newest release of this binary
   autoupdate [on|off]           Show or set background self-update (binary installs only; default on)
   changelog                     Show this release's notes (embedded at build; works offline)
+  spec lint <file>              Check an OpenAPI, AsyncAPI, Protobuf or GraphQL file; the first two also against their workspace's rules file, else the built-in rules (on this machine; no daemon)
   completion bash|zsh           Print a shell completion script (source it from your profile)
   tui                           Open the terminal dashboard (early preview)
 ${readLines.join('\n')}
@@ -83,9 +85,10 @@ Options:
   --none                    env switch only: select "No environment"
   --collection <uid>        vars set only: target that collection's variable scope
   --secret                  vars set only: store the value as a masked secret
-  --env <name-or-uid>       request send / workflow run / run: environment to resolve variables under
-  --reporter <format>       run only: human (default), json, or junit
-  --output <file>           run only: write the report to a file (summary stays on stderr)
+  --env <name-or-uid>       request send / workflow run / run: resolve variables under it; workflow stop: its runs alone
+  --reporter <format>       run / spec lint: human (default), json, or junit
+  --output <file>           run / spec lint: write the report to a file (summary stays on stderr)
+  --ruleset <file>          spec lint only: the rules file to check an OpenAPI or AsyncAPI file against (default: .spectral.yaml beside the nearest workspace.yaml above the file)
   --bail                    run only: stop at the first failure; the rest report skipped
   --channel <stable|beta>   upgrade only: release line to install from (persists like oh channel)
   --no-color                tui only: disable color output (NO_COLOR is honored too)
@@ -93,6 +96,7 @@ Options:
 
 Exit codes: 0 ok · 1 operation failed · 2 usage · 3 daemon unreachable or MCP disabled · 4 auth/tier denied
             130 interrupted (Ctrl-C while a command waits on the daemon; a going workflow run is stopped there)
+            143 terminated · 129 hung up (spec lint only: its check is ended with the command, as at 130)
 `;
 }
 
@@ -118,6 +122,25 @@ function installFatalHandlers(telemetry: CliProductTelemetry): void {
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [first] = argv;
+
+  // `oh` as the rules' room, a second process of a check (`./rules-room`):
+  // answered before every boot below, so the room reads no config,
+  // counts no session and asks no feed.
+  if (first === RULES_ROOM_WORD) {
+    const { answerAsRulesRoom } = await import('./rules-room');
+    await answerAsRulesRoom();
+    return;
+  }
+  // The word anywhere else is a room started wrongly: a build whose
+  // constant is wrong hands the word after a path (`./self-start`). It
+  // is no room, and it does not go on as an ordinary `oh` either — a
+  // room's environment was emptied, so a person's switches are not in
+  // it. Refused here, above the boots, like the room.
+  if (argv.includes(RULES_ROOM_WORD)) {
+    console.error(`oh: ${RULES_ROOM_WORD} is oh's own first word`);
+    process.exitCode = EXIT_USAGE;
+    return;
+  }
 
   // Anonymous usage counting (the telemetry plan §2) and crash and error
   // reports (the error reports plan, fork 4): one invocation is one
@@ -189,6 +212,10 @@ async function runCommand(argv: string[], first: string | undefined, telemetry: 
     lines = await commandAutoUpdate(argv.slice(1));
   } else if (first === 'changelog') {
     lines = commandChangelog(argv.slice(1));
+  } else if (first === 'spec' && argv[1] === 'lint') {
+    // Loaded on demand: a spec's readers and the rules' process are this command's alone.
+    const { commandSpecLint } = await import('./spec-lint/command');
+    lines = await commandSpecLint(argv.slice(2));
   } else if (first === 'upgrade') {
     lines = await commandUpgrade(argv.slice(1));
   } else if (first === 'request' && argv[1] === 'authorize') {

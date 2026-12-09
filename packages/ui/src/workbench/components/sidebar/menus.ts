@@ -11,7 +11,7 @@ import {
   SisternodeOutlined,
 } from '@ant-design/icons';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { RollbackIcon } from '@openheaders/ui/shared/icons';
+import { RollbackIcon, ShieldAlertIcon } from '@openheaders/ui/shared/icons';
 import type { ItemType } from 'antd/es/menu/interface';
 import { createElement } from 'react';
 import { type RequestKindAddMenuOptions, requestKindAddMenuItems } from '../../request-kind-menu';
@@ -34,11 +34,15 @@ export function ruleTypeSubmenu(onAddRule: (type: string) => void, t: Translate)
  * Keeping the two sets in separate helpers avoids the old mistake of
  * filtering a single big list per-button, which let modify actions leak
  * into `+` and create actions leak into `⋯`.
+ *
+ * An entry that writes is drawn only where its handler is handed in: a
+ * tree builder leaves out what the person is not offered, and a menu
+ * left with no entry is not drawn at all.
  */
 export interface ContainerAddMenuOptions extends RequestKindAddMenuOptions {
   /** Rules side — emits a submenu of rule types. */
   onAddRule?: (type: string) => void;
-  onAddFolder: () => void;
+  onAddFolder?: () => void;
 }
 
 export function containerAddMenuItems(
@@ -63,18 +67,20 @@ export function containerAddMenuItems(
       children: kinds,
     });
   }
-  items.push({
-    key: 'add-folder',
-    icon: createElement(FolderOutlined),
-    label: t('workbench.sidebar.menu.addFolder'),
-    onClick: onAddFolder,
-  });
+  if (onAddFolder) {
+    items.push({
+      key: 'add-folder',
+      icon: createElement(FolderOutlined),
+      label: t('workbench.sidebar.menu.addFolder'),
+      onClick: onAddFolder,
+    });
+  }
   return items;
 }
 
 export interface ContainerActionMenuOptions {
-  onRename: () => void;
-  onDelete: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
   kind: 'collection' | 'folder';
   /** Pause controls — only surfaced when callers wire them (Rules side). */
   effectivelyPaused?: boolean;
@@ -94,6 +100,10 @@ export interface ContainerActionMenuOptions {
    *  the request picker that seeds a Live Workflow draft from this
    *  container's requests. */
   onCreateWorkflow?: () => void;
+  /** "Stop trusting on this device" entry — wired on a request
+   *  collection this device trusts. It changes the device's own record
+   *  and nothing of the workspace, so it is no act anyone is offered. */
+  onStopTrusting?: () => void;
 }
 
 export function containerActionMenuItems(
@@ -110,6 +120,7 @@ export function containerActionMenuItems(
     onExport,
     onOpenVariables,
     onCreateWorkflow,
+    onStopTrusting,
   }: ContainerActionMenuOptions,
   t: Translate,
 ): ItemType[] {
@@ -146,12 +157,14 @@ export function containerActionMenuItems(
     }
     items.push({ type: 'divider' as const, key: 'div-pause' });
   }
-  items.push({
-    key: 'rename',
-    icon: createElement(EditOutlined),
-    label: t('workbench.sidebar.menu.rename'),
-    onClick: onRename,
-  });
+  if (onRename) {
+    items.push({
+      key: 'rename',
+      icon: createElement(EditOutlined),
+      label: t('workbench.sidebar.menu.rename'),
+      onClick: onRename,
+    });
+  }
   if (isCollection && onOpenVariables) {
     items.push({
       key: 'edit-variables',
@@ -176,20 +189,31 @@ export function containerActionMenuItems(
       onClick: onExport,
     });
   }
-  items.push({
-    key: 'delete',
-    icon: createElement(DeleteOutlined),
-    label: t('workbench.sidebar.menu.delete'),
-    danger: true,
-    onClick: onDelete,
-  });
+  if (onStopTrusting) {
+    items.push({
+      key: 'stop-trusting',
+      icon: createElement(ShieldAlertIcon),
+      label: t('workbench.sidebar.menu.stopTrusting'),
+      onClick: onStopTrusting,
+    });
+  }
+  if (onDelete) {
+    items.push({
+      key: 'delete',
+      icon: createElement(DeleteOutlined),
+      label: t('workbench.sidebar.menu.delete'),
+      danger: true,
+      onClick: onDelete,
+    });
+  }
   return items;
 }
 
-// `+` on a template collection only adds children. Modify-actions
-// (Rename / Edit Variables / Export / Delete) belong on the `⋯`
-// menu, wired via `containerActionMenuItems` by the tree builder.
-export function templateCollectionMenuItems(onAddFolder: () => void, t: Translate): ItemType[] {
+// `+` on a template collection or folder only adds children.
+// Modify-actions (Rename / Edit Variables / Export / Delete) belong on
+// the `⋯` menu, wired via `containerActionMenuItems` by the tree builder.
+export function templateContainerAddMenuItems(onAddFolder: (() => void) | undefined, t: Translate): ItemType[] {
+  if (!onAddFolder) return [];
   return [
     {
       key: 'add-folder',
@@ -198,39 +222,4 @@ export function templateCollectionMenuItems(onAddFolder: () => void, t: Translat
       onClick: onAddFolder,
     },
   ];
-}
-
-export function templateFolderMenuItems(
-  onAddFolder: () => void,
-  onRename: () => void,
-  onDelete: () => void,
-  onExport: (() => void) | undefined,
-  t: Translate,
-): ItemType[] {
-  const items: ItemType[] = [
-    {
-      key: 'add-folder',
-      icon: createElement(FolderOutlined),
-      label: t('workbench.sidebar.menu.addFolder'),
-      onClick: onAddFolder,
-    },
-    { type: 'divider' as const, key: 'div' },
-    { key: 'rename', icon: createElement(EditOutlined), label: t('workbench.sidebar.menu.rename'), onClick: onRename },
-  ];
-  if (onExport) {
-    items.push({
-      key: 'export',
-      icon: createElement(ExportOutlined),
-      label: t('workbench.sidebar.menu.export'),
-      onClick: onExport,
-    });
-  }
-  items.push({
-    key: 'delete',
-    icon: createElement(DeleteOutlined),
-    label: t('workbench.sidebar.menu.delete'),
-    danger: true,
-    onClick: onDelete,
-  });
-  return items;
 }

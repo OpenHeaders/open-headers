@@ -220,6 +220,25 @@ describe('yaml codec — round-trip parity', () => {
     expect(cleared.collectionYaml).toBe(raw);
   });
 
+  it('_collection.yaml with specLink choices — kept under the link, round-trips', () => {
+    const raw = loadFixture('_collection.yaml');
+    const parsed = parseCollection(raw, { path: 'requests/auth-c0ll1111' });
+    const specLink = {
+      specUid: 'spec1234',
+      sourceHash: 'sha256:0123abcd',
+      choices: { requestNames: 'path' as const, folders: 'paths' as const },
+    };
+    const out = serializeCollection(
+      mergePatch(parsed, (draft) => {
+        draft.specLink = specLink;
+      }),
+    );
+    expect(out.collectionYaml).toContain('    folders: paths');
+    const reparsed = parseCollection(out.collectionYaml, { path: 'requests/auth-c0ll1111' });
+    expect(reparsed.value.specLink).toEqual(specLink);
+    expect(serializeCollection(reparsed).collectionYaml).toBe(out.collectionYaml);
+  });
+
   it('_folder.yaml', () => {
     const raw = loadFixture('_folder.yaml');
     const parsed = parseFolder(raw, { path: 'requests/auth-c0ll1111/tokens-f0ld3r12' });

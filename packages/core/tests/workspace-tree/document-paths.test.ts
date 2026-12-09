@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { treeDocumentPaths } from '../../src/workspace-tree/document-paths';
+import { SPEC_RULES_FILE } from '../../src/workspace-tree/layout';
 
 const REQUEST_DIR = 'requests/probes-c0000001/health-r0000001';
 
@@ -30,6 +31,7 @@ describe('treeDocumentPaths', () => {
       'workspace-vars.yaml',
       'workspace-vars.secret.yaml',
       'trusted-roots.yaml',
+      SPEC_RULES_FILE,
       'environments/staging-e0000001.yaml',
       'environments/staging-e0000001.secret.yaml',
       'environments/staging-e0000001.secret.yaml.template',

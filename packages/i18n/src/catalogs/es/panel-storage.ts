@@ -42,11 +42,9 @@ export const panelStorage = {
   'panel.storage.add.item': 'Añadir un elemento',
   'panel.storage.refreshTitle': 'Actualizar',
   'panel.storage.refreshAria': 'Actualizar el almacenamiento',
-  'panel.storage.originAria': 'Origen del almacenamiento',
   'panel.storage.partitionedChip': 'particionado',
   'panel.storage.partitionedTitle':
-    'Almacenamiento particionado — los datos de este origen aquí se indexan bajo {site}.\nClave de ' +
-    'almacenamiento: {raw}',
+    'Almacenamiento particionado — los datos de este origen aquí se indexan bajo {site}.',
   'panel.storage.partitionFallback': 'una partición',
   // Count lines — shared by the scope note and the footer status line.
   'panel.storage.count.items': ({ count }, locale) =>
@@ -127,21 +125,39 @@ export const panelStorage = {
     'El marco de {origin} no se puede leer ahora mismo — puede que haya navegado a otra parte.',
   'panel.storage.thisOrigin': 'este origen',
   'panel.storage.empty.noItems': 'No hay elementos en {area} para {origin}.',
+  'panel.storage.empty.noItemsOrigins': 'No hay elementos en {area} para los orígenes mostrados.',
   'panel.storage.empty.noItemsMatch': 'Ningún elemento coincide con tu filtro.',
   'panel.storage.empty.cookiesUnavailableTitle': 'Las cookies no están disponibles aquí',
   'panel.storage.empty.cookiesUnavailableSub': 'Este host no expone el tarro de cookies del navegador.',
   'panel.storage.empty.noCookies': 'No hay cookies para {origin}.',
+  'panel.storage.empty.noCookiesHosts': 'No hay cookies para los hosts mostrados.',
   'panel.storage.empty.noCookiesMatch': 'Ninguna cookie coincide con tu filtro.',
   // Jar cookie grid column headers — parity-shaped headers stay raw.
   'panel.storage.cookies.col.name': 'Name',
   'panel.storage.cookies.col.value': 'Value',
   'panel.storage.cookies.col.scope': 'Domain · Path',
+  'panel.storage.cookies.col.partition': 'Partition',
   'panel.storage.cookies.col.sec': 'Sec',
   'panel.storage.cookies.highlighted': 'Resaltadas: {count}',
+  'panel.storage.cookies.notInJar': 'No está en el tarro',
   'panel.storage.cookies.clearHighlight': 'Quitar el resaltado',
+  // The Cookies section's hosts menu — which of the page's hosts are listed.
+  'panel.storage.cookies.hosts.title': 'Hosts cuyas cookies se muestran',
+  'panel.storage.cookies.hosts.all': 'Todos los hosts',
+  'panel.storage.cookies.hosts.some': 'Hosts',
+  // The store sections' origins menu — which of the page's stores are listed.
+  'panel.storage.origins.title': 'Orígenes cuyo almacenamiento se muestra',
+  'panel.storage.origins.all': 'Todos los orígenes',
+  'panel.storage.origins.some': 'Orígenes',
+  // Both menus' groups — a place by its relation to the page.
+  'panel.storage.scope.page': 'Esta página',
+  'panel.storage.scope.frames': 'Marcos',
+  'panel.storage.scope.site': 'Mismo sitio',
+  'panel.storage.scope.other': 'Otros sitios',
   // DOM storage grid.
   'panel.storage.grid.col.key': 'Key',
   'panel.storage.grid.col.value': 'Value',
+  'panel.storage.grid.col.origin': 'Origen',
   'panel.storage.grid.keyPlaceholder': 'Key',
   'panel.storage.grid.valuePlaceholder': 'Value',
   'panel.storage.grid.aria': 'Entradas de almacenamiento',
@@ -152,6 +168,7 @@ export const panelStorage = {
   'panel.storage.grid.deleteAria': 'Eliminar {key}',
   'panel.storage.grid.newKeyAria': 'Clave de la entrada nueva',
   'panel.storage.grid.newValueAria': 'Valor de la entrada nueva',
+  'panel.storage.grid.newOriginAria': 'Origen de la entrada nueva',
   'panel.storage.grid.keyAria': 'Clave de la entrada',
   'panel.storage.grid.valueAria': 'Valor de la entrada',
   'panel.storage.grid.addSaveHint': 'Escribir la entrada nueva en el almacenamiento',
@@ -166,8 +183,8 @@ export const panelStorage = {
   'panel.storage.save.label': 'Guardar',
   'panel.storage.save.noChanges': 'No hay cambios que guardar',
   // Cookies section (jar grid rows).
-  'panel.storage.cookieRow.notSentTitle': 'No enviada a esta página — {reason}',
-  'panel.storage.cookieRow.notSentAria': 'La Cookie {name} no se envía a esta página: {reason}',
+  'panel.storage.cookieRow.notSentTitle': 'No enviada a {host} — {reason}',
+  'panel.storage.cookieRow.notSentAria': 'La Cookie {name} no se envía a {host}: {reason}',
   'panel.storage.cookieRow.partitionedUnder': 'Particionada bajo {key}',
   'panel.storage.cookieRow.editTitle': 'Editar esta cookie en el tarro del navegador',
   'panel.storage.cookieRow.editAria': 'Editar la cookie {name}',
@@ -178,6 +195,7 @@ export const panelStorage = {
   'panel.storage.idb.cantReadSub':
     'Este marco no expone sus bases de datos ahora mismo — puede que haya navegado a otra parte.',
   'panel.storage.idb.noDatabases': 'No hay bases de datos IndexedDB para este origen.',
+  'panel.storage.idb.noDatabasesOrigins': 'No hay bases de datos IndexedDB para los orígenes mostrados.',
   'panel.storage.idb.versionTitle': 'Versión {version} de la base de datos',
   'panel.storage.idb.storeCount': ({ count }, locale) =>
     plural(locale, Number(count), { one: '{count} almacén', many: '{count} almacenes', other: '{count} almacenes' }),
@@ -219,6 +237,7 @@ export const panelStorage = {
   'panel.storage.cache.cantReadSub':
     'La API solo existe en contextos seguros (https) — o este marco no se puede leer ahora mismo.',
   'panel.storage.cache.noCaches': 'No hay cachés para este origen.',
+  'panel.storage.cache.noCachesOrigins': 'No hay cachés para los orígenes mostrados.',
   'panel.storage.cache.noCachesMatch': 'Ninguna caché coincide con tu filtro.',
   'panel.storage.cache.openTitle': 'Abrir la caché {name}',
   'panel.storage.cache.deleteTitle': 'Eliminar la caché {name}',
@@ -241,17 +260,25 @@ export const panelStorage = {
   'panel.storage.quota.cantReadSub':
     'La API solo existe en contextos seguros (https) — o este marco no se puede leer ahora mismo.',
   'panel.storage.quota.used': '{size} usados',
+  'panel.storage.quota.byOrigins': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'por {count} origen',
+      many: 'por {count} orígenes',
+      other: 'por {count} orígenes',
+    }),
   'panel.storage.quota.ofTotal': 'de {size} ({percent}%)',
   'panel.storage.quota.type.serviceWorkers': 'Service workers',
   'panel.storage.quota.type.fileSystems': 'Sistemas de archivos',
   'panel.storage.quota.type.other': 'Otro',
   'panel.storage.quota.noBreakdown': 'No se informa de uso por tipo para este origen.',
   'panel.storage.quota.debugHint': 'Activa el modo de depuración para ver el desglose por tipo.',
+  'panel.storage.quota.partitionedHint':
+    'El navegador no ofrece desglose ni cuota simulada para el almacenamiento particionado.',
   'panel.storage.quota.sessionNote':
     'El almacenamiento de sesión es por pestaña — esto borra el marco de la pestaña inspeccionada',
   'panel.storage.quota.targetsCaption': 'Objetivos de «Borrar todo»',
   'panel.storage.quota.targetsTitle':
-    'Borrar todo (arriba a la derecha) elimina exactamente los tipos de datos marcados para este origen',
+    'Borrar todo (arriba a la derecha) elimina exactamente los tipos de datos marcados para los orígenes mostrados',
   'panel.storage.quota.simulateLabel': 'Simular una cuota personalizada',
   'panel.storage.quota.simulateTitle':
     'Hacer que el navegador informe y aplique una cuota más pequeña para este origen — para probar cómo se ' +
@@ -263,8 +290,8 @@ export const panelStorage = {
   'panel.storage.quota.simulateRange': 'introduce 0–{max} MB',
   'panel.storage.quota.simulateFailed': 'fallo de la simulación',
   'panel.storage.quota.clearEverything': 'Borrar todo',
-  'panel.storage.quota.clearArmedTitle': 'Elimina los tipos de datos marcados para este origen',
-  'panel.storage.quota.clearTitle': 'Borrar los tipos de datos marcados para este origen',
+  'panel.storage.quota.clearArmedTitle': 'Elimina los tipos de datos marcados para los orígenes mostrados',
+  'panel.storage.quota.clearTitle': 'Borrar los tipos de datos marcados para los orígenes mostrados',
   // Column (i) corpora — titles stay raw column nouns; kickers reuse
   // the nav keys; example payloads ride raw.
   'panel.storage.domCol.exampleCaption': 'Ejemplo de escritura',
@@ -281,6 +308,9 @@ export const panelStorage = {
     'La cuadrícula muestra una vista previa de una línea y recorta los valores muy largos — abrir o editar ' +
     'una entrada recupera el texto completo. Haz clic en una fila para abrirla como pestaña de editor; el ' +
     'doble clic (o el lápiz) edita en línea.',
+  'panel.storage.domCol.origin.summary': 'El origen cuyo {area} contiene la entrada.',
+  'panel.storage.domCol.origin.description':
+    'Un marco incrustado por otro sitio tiene su propio almacén, aparte del de su origen — marcado «particionado».',
   'panel.storage.cookieCol.name.summary':
     'El identificador de la cookie. Los navegadores indexan por (name, domain, path) — el mismo nombre con ' +
     'otro ámbito es una cookie distinta.',
@@ -299,6 +329,10 @@ export const panelStorage = {
     'Una cookie de todo el dominio (almacenada con un punto inicial) fluye también hacia los subdominios; una ' +
     'cookie host-only queda fijada exactamente a su host. La ruta es un prefijo — /api significa que solo la ' +
     'llevan las solicitudes bajo /api.',
+  'panel.storage.cookieCol.partition.summary':
+    'El sitio de nivel superior bajo el que se guarda esta cookie — vacío para una cookie normal.',
+  'panel.storage.cookieCol.partition.description':
+    'Una cookie establecida con Partitioned se almacena una vez por sitio de nivel superior (el de la barra de direcciones): el mismo host incrustado en otro sitio recibe una cookie aparte.',
   'panel.storage.cookieCol.expires.summary':
     'Cuándo elimina el navegador la cookie, mostrado en relación con ahora — pasa el cursor para ver la fecha ' +
     'absoluta.',

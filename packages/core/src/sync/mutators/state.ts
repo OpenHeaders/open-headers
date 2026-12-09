@@ -35,10 +35,11 @@ export function writeFieldIfNewer(
   value: unknown,
   hlc: HLC,
   origin: FieldOrigin,
+  author: string | undefined,
 ): boolean {
   const existing = state.fieldValues.get(path);
   if (existing && compareHlc(hlc, existing.hlc) <= 0) return false;
-  state.fieldValues.set(path, { value, hlc, origin });
+  state.fieldValues.set(path, author === undefined ? { value, hlc, origin } : { value, hlc, origin, author });
   return true;
 }
 

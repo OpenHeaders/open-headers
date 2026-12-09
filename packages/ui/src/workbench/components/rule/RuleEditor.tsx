@@ -110,10 +110,15 @@ interface RuleEditorProps {
    *  form is hydrated from it on first mount, then behaves like any
    *  other scratch draft. Honored in create mode only. */
   seedRuleContent?: Omit<Rule, 'uid' | 'path'>;
+  /** Whether the person may flip the Enabled switch — it stays, greyed, where they may not. */
+  maySwitch: boolean;
+  /** Whether the person may make a template: the "⋯" menu's Save as Template. */
+  maySaveAsTemplate: boolean;
+  /** Whether the person may bring back a rule deleted from elsewhere. */
+  mayRestore: boolean;
   onSaved?: (uid: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (saveFn: () => void) => void;
-  registerSaveAsTemplateRef?: (fn: () => void) => void;
   /** Publishes a snapshot fn that projects the live form into content-
    *  only rule data (minus identity) — read by "Duplicate Tab" to seed
    *  a fresh scratch. Works in both edit and create modes. */
@@ -132,10 +137,12 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   initialTemplateKey,
   initialDraft,
   seedRuleContent,
+  maySwitch,
+  maySaveAsTemplate,
+  mayRestore,
   onSaved,
   onDirtyChange,
   registerSaveRef,
-  registerSaveAsTemplateRef,
   registerDuplicateRef,
 }) => {
   const isCreateMode = mode === 'rule-create';
@@ -254,7 +261,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   // `applyTemplate` (from the template hook above) threads in so
   // `onPrimed` needs no forward reference; the two baseline refs thread
   // in as the shared coordination layer.
-  const { formValues, isDirty, populateFormFromRule } = useRuleForm({
+  const { formValues, isDirty, nothingTyped, populateFormFromRule } = useRuleForm({
     liveRule,
     ruleUid,
     isCreateMode,
@@ -497,6 +504,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
     entityType: RULE_ENTITY_TYPE,
     entityId: ruleUid ?? null,
     isDirty,
+    nothingTyped,
     isPublished,
     isComplete: liveRule ? isRuleComplete(liveRule) : undefined,
     onSave: handleSaveSync,
@@ -538,11 +546,8 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
   }, [activeWorkspaceId, localCollections, message, onSaved, t]);
 
   const openSaveAsTemplate = useCallback(() => setSaveAsTemplateOpen(true), []);
-  useEffect(() => {
-    registerSaveAsTemplateRef?.(openSaveAsTemplate);
-  }, [registerSaveAsTemplateRef, openSaveAsTemplate]);
 
-  // Collection the rule belongs to — used by the resolution banner so
+  // Collection the rule belongs to — the fields' suggestion context, so
   // collection-scoped `{{collection.X}}` references resolve correctly.
   const bannerCollectionId = useMemo<string | undefined>(() => {
     if (liveRule) {
@@ -659,23 +664,31 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
       />
     </>
   );
+  // The switch writes at once, so it can be flipped only while there is
+  // a rule to flip — not in a new rule's tab, not once the rule is gone —
+  // and only by who may. It shows a state, so it stays for everyone.
   const headerActions = (
     <Switch
       size="small"
       checked={isEnabled}
+      disabled={liveRule === undefined || !maySwitch}
       onChange={handleToggleEnabled}
       checkedChildren={t('workbench.editors.rule.enabled')}
       unCheckedChildren={t('workbench.editors.rule.disabled')}
     />
   );
   const overflowItems = [
-    {
-      key: 'save-as-template',
-      icon: <FileOutlined />,
-      label: t('workbench.editors.rule.saveAsTemplate'),
-      onClick: openSaveAsTemplate,
-    },
-    { type: 'divider' as const },
+    ...(maySaveAsTemplate
+      ? [
+          {
+            key: 'save-as-template',
+            icon: <FileOutlined />,
+            label: t('workbench.editors.rule.saveAsTemplate'),
+            onClick: openSaveAsTemplate,
+          },
+          { type: 'divider' as const },
+        ]
+      : []),
     ...layoutMenuItems,
   ];
 
@@ -695,9 +708,11 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
           title={t('workbench.editors.rule.deleted.message')}
           description={t('workbench.editors.rule.deleted.description')}
           action={
-            <Button size="small" type="primary" onClick={() => void handleUndelete()}>
-              {t('workbench.editors.rule.deleted.restore')}
-            </Button>
+            mayRestore && (
+              <Button size="small" type="primary" onClick={() => void handleUndelete()}>
+                {t('workbench.editors.rule.deleted.restore')}
+              </Button>
+            )
           }
         />
       )}
@@ -855,6 +870,7 @@ const RuleEditor: React.FC<RuleEditorProps> = ({
 
                 <SaveAsTemplateModal
                   open={saveAsTemplateOpen}
+                  mayCreateTemplate={maySaveAsTemplate}
                   ruleType={selectedType ?? 'header'}
                   conditions={form.getFieldValue('conditions') ?? []}
                   formValues={(() => {

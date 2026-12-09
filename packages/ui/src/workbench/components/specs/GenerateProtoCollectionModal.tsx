@@ -10,20 +10,22 @@
  * more than one, one GrpcRequest per rpc with the example message
  * pre-filled, then record the collection's `specLink`
  * ({specUid, sourceHash} — the root file's saved-content hash, the
- * same identity the drift judge compares against). Write-path failures
- * count into an honest partial toast; unparseable files surface as
- * warnings while what resolved still generates.
+ * same identity the drift judge compares against). The tree beside the
+ * name is that plan, drawn as it will land. Write-path failures count
+ * into an honest partial toast; unparseable files surface as warnings
+ * while what resolved still generates.
  */
 
-import { ImportOutlined } from '@ant-design/icons';
 import { hashImportSource } from '@openheaders/core/import';
 import type { Spec } from '@openheaders/core/types';
-import { Alert, App as AntApp, Button, Input, Modal, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, App as AntApp, Typography } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
-import { buildProtoCollectionPlan, type ProtoCollectionPlan } from './proto-collection-plan';
+import PlannedCollectionTreeView from '../import/PlannedCollectionTreeView';
+import { GenerateCollectionFrame, GenerateColumns, GenerateNameField } from './GenerateCollectionFrame';
+import { buildProtoCollectionPlan, type ProtoCollectionPlan, plannedProtoTree } from './proto-collection-plan';
 
 interface GenerateProtoCollectionModalProps {
   open: boolean;
@@ -33,6 +35,8 @@ interface GenerateProtoCollectionModalProps {
   /** The editor buffer has unsaved changes — surfaces the hint that
    *  generation reads the saved document. */
   editorDirty: boolean;
+  /** The opener's answer: nothing is written once it is lost. */
+  mayGenerate: boolean;
   onCancel: () => void;
   onGenerated?: (collectionUid: string) => void;
 }
@@ -42,6 +46,7 @@ const GenerateProtoCollectionModal: React.FC<GenerateProtoCollectionModalProps> 
   spec,
   content,
   editorDirty,
+  mayGenerate,
   onCancel,
   onGenerated,
 }) => {
@@ -60,16 +65,18 @@ const GenerateProtoCollectionModal: React.FC<GenerateProtoCollectionModalProps> 
     setBusy(false);
   }, [open, spec]);
 
+  const tree = useMemo(() => (plan === null ? null : plannedProtoTree(plan)), [plan]);
   const canGenerate = plan !== null && plan.methodCount > 0 && !busy && name.trim().length > 0;
 
   const handleGenerate = useCallback(async () => {
-    if (plan === null || plan.methodCount === 0 || busy) return;
+    if (!mayGenerate || plan === null || plan.methodCount === 0 || busy) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) return;
     setBusy(true);
     try {
       const sourceHash = await hashImportSource(content);
-      const coll = await requestsApi.createCollection(trimmed);
+      // Made from a spec, not by hand: it arrives, held until trusted.
+      const coll = await requestsApi.createCollection(trimmed, { arrival: true });
       if (!coll) {
         message.error(t('workbench.editors.spec.generate.failed'));
         return;
@@ -78,7 +85,7 @@ const GenerateProtoCollectionModal: React.FC<GenerateProtoCollectionModalProps> 
       let failed = 0;
       for (const service of plan.services) {
         let parentPath = coll.path;
-        if (plan.services.length > 1) {
+        if (plan.foldered) {
           const folder = await requestsApi.createFolder(service.service, coll.path);
           if (folder) parentPath = folder.path;
           else failed++;
@@ -110,94 +117,66 @@ const GenerateProtoCollectionModal: React.FC<GenerateProtoCollectionModalProps> 
     } finally {
       setBusy(false);
     }
-  }, [plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
+  }, [mayGenerate, plan, busy, name, content, requestsApi, spec.uid, message, t, onGenerated, onCancel]);
 
   return (
-    <Modal
+    <GenerateCollectionFrame
       open={open}
-      title={
-        <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5 }}>
-          {t('workbench.editors.spec.generate.modalTitle')}
-        </span>
-      }
+      editorDirty={editorDirty}
+      busy={busy}
+      canGenerate={canGenerate}
       onCancel={onCancel}
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button onClick={onCancel} size="small" disabled={busy}>
-            {t('shared.action.cancel')}
-          </Button>
-          <Tooltip title={canGenerate ? undefined : t('workbench.editors.spec.generate.nameRequired')}>
-            <span>
-              <Button
-                type="primary"
-                size="small"
-                icon={<ImportOutlined />}
-                onClick={() => void handleGenerate()}
-                disabled={!canGenerate}
-                loading={busy}
-                data-testid="spec-generate-confirm"
-              >
-                {t('workbench.editors.spec.generate.action')}
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
-      }
-      width={640}
-      destroyOnHidden
+      onGenerate={() => void handleGenerate()}
     >
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 12 }}>
-        {t('workbench.editors.spec.generateProto.blurb')}
-      </Typography.Paragraph>
-
-      {editorDirty && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('workbench.editors.spec.generate.dirtyHint')}
-          style={{ marginBottom: 12 }}
-        />
-      )}
-
       {plan !== null && plan.methodCount === 0 && (
         <Alert
           type="warning"
           showIcon
           title={t('workbench.editors.spec.generateProto.empty')}
-          style={{ marginBottom: 12 }}
           data-testid="spec-generate-proto-empty"
         />
       )}
 
-      {plan !== null && plan.methodCount > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-          <Input
-            size="small"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onPressEnter={() => void handleGenerate()}
-            placeholder={t('workbench.editors.spec.generate.namePlaceholder')}
-            style={{ fontSize: 12, maxWidth: 280 }}
-            data-testid="spec-generate-name"
-          />
-          <Space size={6} wrap>
-            <Tag>{t('workbench.editors.spec.generateProto.requestsCount', { count: plan.methodCount })}</Tag>
-            <Tag>{t('workbench.editors.spec.generateProto.servicesCount', { count: plan.services.length })}</Tag>
-          </Space>
-        </div>
+      {plan !== null && tree !== null && plan.methodCount > 0 && (
+        <GenerateColumns
+          fields={
+            <>
+              <GenerateNameField value={name} onChange={setName} onPressEnter={() => void handleGenerate()} />
+              <Typography.Paragraph type="secondary" style={{ fontSize: 11, margin: '7px 0 0' }}>
+                {t('workbench.editors.spec.generateProto.blurb')}
+              </Typography.Paragraph>
+            </>
+          }
+          tree={
+            <PlannedCollectionTreeView
+              name={name}
+              namePlaceholder={t('workbench.editors.spec.generate.namePlaceholder')}
+              tree={tree}
+              caption={t('workbench.editors.spec.generate.treeCaption')}
+              counts={[
+                t('workbench.editors.spec.generateProto.requestsCount', { count: tree.requestCount }),
+                ...(tree.folderCount > 0
+                  ? [t('workbench.editors.spec.generate.foldersCount', { count: tree.folderCount })]
+                  : []),
+              ].join(' · ')}
+            />
+          }
+        />
       )}
 
-      {plan !== null &&
-        plan.parseFailures.map((failure) => (
-          <Alert
-            key={failure.path}
-            type="warning"
-            showIcon
-            title={t('workbench.editors.grpc.spec.parseFailure', { path: failure.path, message: failure.message })}
-            style={{ marginTop: 8 }}
-          />
-        ))}
-    </Modal>
+      {plan !== null && plan.parseFailures.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+          {plan.parseFailures.map((failure) => (
+            <Alert
+              key={failure.path}
+              type="warning"
+              showIcon
+              title={t('workbench.editors.grpc.spec.parseFailure', { path: failure.path, message: failure.message })}
+            />
+          ))}
+        </div>
+      )}
+    </GenerateCollectionFrame>
   );
 };
 

@@ -1,0 +1,48 @@
+name: Script Engine
+
+# Path-gated rebuild check: whenever an input of the script engine's
+# build moves — the pinned engine release, the compiler image, this
+# repo's C side, the build script — or the committed outputs do, build
+# the engine again from the pinned inputs and hold the committed
+# outputs to it, byte for byte. No ordinary build compiles the engine;
+# this is where a committed file that the inputs do not make is caught.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/script-engine/**'
+      - 'packages/script-room/src/engine/built/**'
+      - 'scripts/build-script-engine.mjs'
+      - 'scripts/lib/script-engine-c-side.mjs'
+      - '.github/workflows/script-engine.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/script-engine/**'
+      - 'packages/script-room/src/engine/built/**'
+      - 'scripts/build-script-engine.mjs'
+      - 'scripts/lib/script-engine-c-side.mjs'
+      - '.github/workflows/script-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.x
+
+      - name: Rebuild the engine and compare with the committed outputs
+        run: node scripts/build-script-engine.mjs --check

@@ -22,8 +22,17 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type EditorTabDragData, LayoutMenuIcon } from '@openheaders/ui/shared/dock-layout';
 import { useDragIntent } from '../data/drag-intent';
 import type { ClosedTab, InspectorTab } from '../data/inspector-tab';
-import { tabIsDirty, tabPillLabel, tabSearchText, tabTitle } from '../data/inspector-tab';
+import {
+  storeAmbiguousTabIds,
+  tabIsDirty,
+  tabPillLabel,
+  tabSearchText,
+  tabStoreKey,
+  tabTitle,
+} from '../data/inspector-tab';
+import { storeKeyParts } from '../data/storage/storage-stores';
 import { tabBadge } from './method-color';
+import { buildStoreOriginLabels, PartitionMark, type StoreOriginLabels } from './storage/StoreOrigin';
 import { TabToolIcon } from './TabToolIcon';
 
 // ── Label helpers ───────────────────────────────────────────────
@@ -34,6 +43,28 @@ function truncateMiddle(text: string, max: number): string {
   if (text.length <= max) return text;
   const half = Math.floor((max - 1) / 2);
   return `${text.slice(0, half)}…${text.slice(text.length - half)}`;
+}
+
+function originHost(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
+}
+
+/** The store of a storage document, said beside its label where two
+ *  open documents of different stores would otherwise read alike. */
+function TabStoreHint({ tab, labels }: { tab: InspectorTab; labels: StoreOriginLabels }) {
+  const storeKey = tabStoreKey(tab);
+  if (storeKey === null) return null;
+  const { origin, partitionSite } = storeKeyParts(storeKey);
+  return (
+    <span className="dt-editor-tab-store">
+      <span className="dt-editor-tab-store-name">{truncateMiddle(originHost(origin), TAB_LABEL_MAX)}</span>
+      {partitionSite !== null && <PartitionMark site={partitionSite} labels={labels} />}
+    </span>
+  );
 }
 
 // ── Menu icon wrapper ───────────────────────────────────────────
@@ -67,12 +98,22 @@ interface SortableTabProps {
   leafId: string;
   tab: InspectorTab;
   isActive: boolean;
+  /** Set when the pill says its document's store (see `TabStoreHint`). */
+  storeLabels: StoreOriginLabels | null;
   contextMenu: { items: ItemType[] };
   onSwitch: (id: string) => void;
   onClose: (id: string) => void;
 }
 
-const SortableTab: React.FC<SortableTabProps> = ({ leafId, tab, isActive, contextMenu, onSwitch, onClose }) => {
+const SortableTab: React.FC<SortableTabProps> = ({
+  leafId,
+  tab,
+  isActive,
+  storeLabels,
+  contextMenu,
+  onSwitch,
+  onClose,
+}) => {
   const t = useT();
   const dragIntent = useDragIntent();
   const data: EditorTabDragData = { kind: 'editor-tab', leafId, tabId: tab.id };
@@ -115,6 +156,7 @@ const SortableTab: React.FC<SortableTabProps> = ({ leafId, tab, isActive, contex
         {tabBadge(tab).text}
       </span>
       <span className="dt-editor-tab-label">{truncateMiddle(tabPillLabel(tab), TAB_LABEL_MAX)}</span>
+      {storeLabels !== null && <TabStoreHint tab={tab} labels={storeLabels} />}
       {tab.kind === 'request' && tab.statusCode != null && (
         <span className={`dt-editor-tab-status${tab.statusCode >= 400 ? ' error' : ''}`}>{tab.statusCode}</span>
       )}
@@ -169,6 +211,9 @@ interface TabSearchProps {
   onClose: () => void;
   tabs: InspectorTab[];
   activeTabId: string | null;
+  /** The open tabs that say their store, and the words they say it with. */
+  storeAmbiguous: ReadonlySet<string>;
+  storeLabels: StoreOriginLabels;
   onSwitch: (tabId: string) => void;
   recentlyClosed: ClosedTab[];
   onReopen: (closed: ClosedTab) => void;
@@ -179,6 +224,8 @@ const TabSearchDropdown: React.FC<TabSearchProps> = ({
   onClose,
   tabs,
   activeTabId,
+  storeAmbiguous,
+  storeLabels,
   onSwitch,
   recentlyClosed,
   onReopen,
@@ -276,6 +323,7 @@ const TabSearchDropdown: React.FC<TabSearchProps> = ({
                 {tabBadge(tab).text}
               </span>
               <span className="dt-tab-search-item-label">{tab.label}</span>
+              {storeAmbiguous.has(tab.id) && <TabStoreHint tab={tab} labels={storeLabels} />}
               {tabIsDirty(tab) && (
                 <span className="dt-editor-tab-dirty" aria-label={t('panel.inspector.tabBar.unsavedChanges')} />
               )}
@@ -577,6 +625,8 @@ const InspectorTabBar: React.FC<InspectorTabBarProps> = ({
   );
 
   const sortableIds = useMemo(() => tabs.map((t) => `${leafId}::${t.id}`), [tabs, leafId]);
+  const storeAmbiguous = useMemo(() => storeAmbiguousTabIds(tabs), [tabs]);
+  const storeLabels = useMemo(() => buildStoreOriginLabels(t), [t]);
 
   const dragIntentForBar = useDragIntent();
   const insertionIndex = dragIntentForBar.insertion?.leafId === leafId ? dragIntentForBar.insertion.index : null;
@@ -593,6 +643,7 @@ const InspectorTabBar: React.FC<InspectorTabBarProps> = ({
                 leafId={leafId}
                 tab={tab}
                 isActive={tab.id === activeTabId}
+                storeLabels={storeAmbiguous.has(tab.id) ? storeLabels : null}
                 contextMenu={buildContextMenu(tab, index)}
                 onSwitch={onSwitch}
                 onClose={onClose}
@@ -619,6 +670,8 @@ const InspectorTabBar: React.FC<InspectorTabBarProps> = ({
           onClose={() => setTabSearchOpen(false)}
           tabs={tabs}
           activeTabId={activeTabId}
+          storeAmbiguous={storeAmbiguous}
+          storeLabels={storeLabels}
           onSwitch={onSwitch}
           recentlyClosed={recentlyClosed}
           onReopen={onReopenTab}

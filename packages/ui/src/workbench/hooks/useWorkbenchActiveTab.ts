@@ -9,6 +9,8 @@ import {
   RESPONSE_EXAMPLE_ENTITY_TYPE,
   RULE_ENTITY_TYPE,
   SPEC_ENTITY_TYPE,
+  SPEC_RULES_ENTITY_TYPE,
+  SPEC_RULES_ID,
   TEMPLATE_ENTITY_TYPE,
   VAULT_ENTITY_TYPE,
   VAULT_ID,
@@ -189,6 +191,8 @@ export function useWorkbenchActiveTab({
         return { entityType: WORKSPACE_VARIABLES_ENTITY_TYPE, entityId: WORKSPACE_VARIABLES_ID };
       case 'vault':
         return { entityType: VAULT_ENTITY_TYPE, entityId: VAULT_ID };
+      case 'rules-file':
+        return { entityType: SPEC_RULES_ENTITY_TYPE, entityId: SPEC_RULES_ID };
       // Create-mode tabs (no minted uid yet) deliberately return null.
       default:
         return null;

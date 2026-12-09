@@ -10,7 +10,7 @@ import {
   DebugModeStatesDiagram,
   DebugModeSurfaceDiagram,
 } from '../../diagrams';
-import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph, StateRow, SurfaceContext } from '../../shared';
+import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph, StateRow, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const DebugModeSection: React.FC = () => {
   const t = useT();
@@ -52,11 +52,7 @@ export const DebugModeSection: React.FC = () => {
         <strong>{t('workbench.docs.body.debugMode.includeTabPin')}</strong>{' '}
         {t('workbench.docs.body.debugMode.consent1Suffix')}
       </DocParagraph>
-      <DocParagraph>
-        {t('workbench.docs.body.debugMode.attached1Prefix')}{' '}
-        <strong>{t('workbench.docs.body.debugMode.attachedTabs')}</strong>{' '}
-        {t('workbench.docs.body.debugMode.attached1Suffix')}
-      </DocParagraph>
+      <DocParagraph>{t('workbench.docs.body.debugMode.drawn1')}</DocParagraph>
       <DiagramFrame caption={t('workbench.docs.body.debugMode.scopeCaption')}>
         <DebugModeScopeDiagram />
       </DiagramFrame>

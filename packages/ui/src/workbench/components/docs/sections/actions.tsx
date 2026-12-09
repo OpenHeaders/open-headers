@@ -1,5 +1,4 @@
-import { Card, Tag, theme } from 'antd';
-import type { MessageKey } from '@openheaders/i18n';
+import { Tag, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
@@ -53,21 +52,16 @@ import {
   Anchor,
   Callout,
   DiagramFrame,
+  DocCard,
   DocHeading,
   DocLink,
   DocParagraph,
   EngineTag,
   OnThisPage,
   SurfaceContext,
-} from '../shared';
+} from '@openheaders/ui/shared/docs/shared';
 
 // ── Actions overview (concept page that unites all action pages) ───
-
-const ACTION_ANCHORS: { id: string; titleKey: MessageKey }[] = [
-  { id: 'modify-request', titleKey: 'workbench.docs.body.actions.modifyRequestTitle' },
-  { id: 'modify-response', titleKey: 'workbench.docs.body.actions.modifyResponseTitle' },
-  { id: 'run-code', titleKey: 'workbench.docs.body.actions.runCodeTitle' },
-];
 
 export const ActionsSection: React.FC = () => {
   const t = useT();
@@ -100,13 +94,12 @@ export const ActionsSection: React.FC = () => {
       <DiagramFrame caption={t('workbench.docs.body.actions.taxonomyCaption')}>
         <ActionsTaxonomyDiagram />
       </DiagramFrame>
-      <OnThisPage entries={ACTION_ANCHORS.map((a) => ({ id: a.id, title: t(a.titleKey) }))} />
+      <OnThisPage />
 
       <Anchor id="modify-request">
-        <Card
+        <DocCard
           title={t('workbench.docs.body.actions.modifyRequestTitle')}
           extra={<Tag color="blue">{t('workbench.docs.body.actions.tagRequest')}</Tag>}
-          style={{ marginBottom: 8 }}
         >
           <DocParagraph>{t('workbench.docs.body.actions.modifyRequest1')}</DocParagraph>
           <ul style={{ marginTop: 6, marginBottom: 0, paddingLeft: 22 }}>
@@ -131,14 +124,13 @@ export const ActionsSection: React.FC = () => {
               {t('workbench.docs.body.actions.liRequestBody')}
             </li>
           </ul>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="modify-response">
-        <Card
+        <DocCard
           title={t('workbench.docs.body.actions.modifyResponseTitle')}
           extra={<Tag color="green">{t('workbench.docs.body.actions.tagResponse')}</Tag>}
-          style={{ marginBottom: 8 }}
         >
           <DocParagraph>{t('workbench.docs.body.actions.modifyResponse1')}</DocParagraph>
           <ul style={{ marginTop: 6, marginBottom: 0, paddingLeft: 22 }}>
@@ -151,14 +143,13 @@ export const ActionsSection: React.FC = () => {
               {t('workbench.docs.body.actions.liResponse')}
             </li>
           </ul>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Anchor id="run-code">
-        <Card
+        <DocCard
           title={t('workbench.docs.body.actions.runCodeTitle')}
           extra={<Tag color="purple">{t('workbench.docs.body.actions.tagRunCode')}</Tag>}
-          style={{ marginBottom: 8 }}
         >
           <DocParagraph>{t('workbench.docs.body.actions.runCode1')}</DocParagraph>
           <ul style={{ marginTop: 6, marginBottom: 0, paddingLeft: 22 }}>
@@ -171,7 +162,7 @@ export const ActionsSection: React.FC = () => {
               {t('workbench.docs.body.actions.liDelay')}
             </li>
           </ul>
-        </Card>
+        </DocCard>
       </Anchor>
 
       <Callout kind="tip" title={t('workbench.docs.body.actions.oneActionTitle')}>

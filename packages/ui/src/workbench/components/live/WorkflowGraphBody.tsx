@@ -19,7 +19,9 @@
  * Selection: a click selects a node, and the view's panel shows that
  * step; a click on the empty canvas deselects. Selection is ephemeral UI
  * state owned by `LiveWorkflowEditor` — it never touches the draft. A
- * step selected from elsewhere is brought into view.
+ * step selected from elsewhere is brought into view. The pointer over a
+ * node keeps that step's path at full strength and fades the rest
+ * (`graph-path.ts`), on any graph, editable or not.
  *
  * Run marks: every node wears its step's mark (`step-mark.ts`). While
  * the page keeps a run of the workflow (`run`) a mark is that run's own
@@ -45,13 +47,17 @@
  *     the label removes the dependency.
  *   - add step: the pane's "+ Step" opens the step picker
  *     (`StepPicker`); the step taken there is added and selected.
+ *   - begin: while the draft holds no step the pane offers the ways to
+ *     begin (`WorkflowStart`) — the picker, or steps made from a
+ *     collection's requests.
  * Rubber-banding is component-local state; only the drop mutates the
  * draft, so `isDirty` (a fingerprint comparison) can never move on a
  * gesture that didn't commit.
  *
  * Canvas chrome: a pan/zoom viewport (drag the background to pan,
  * wheel/pinch to zoom around the cursor — `graph-zoom.ts` holds the
- * rates and the stops —, and three groups of controls along the pane's
+ * rates and the stops —, a ground of dots that moves and spreads with
+ * the view (`graph-ground.ts`), and three groups of controls along the pane's
  * foot (the workflow runs plan, Decisions log, S39): at the left the
  * draft's undo and redo with the legend's button, a legend naming every
  * gesture; in the middle, a size up, Re-center and — where a node can be
@@ -80,7 +86,6 @@ import {
   EditOutlined,
   ExportOutlined,
   PlusOutlined,
-  QuestionCircleOutlined,
   ZoomInOutlined,
   ZoomOutOutlined,
 } from '@ant-design/icons';
@@ -91,7 +96,6 @@ import {
   isListenStep,
   isSessionStep,
   isUnknownStep,
-  toDraftCapture,
   validateSessionRequests,
   validateSessionSteps,
   validateStepRequestsExist,
@@ -103,12 +107,18 @@ import type { WorkflowNodePlaces } from '@openheaders/core/utils';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useTheme } from '@openheaders/ui/context/ThemeContext';
 import { RollbackIcon, RollforwardIcon } from '@openheaders/ui/shared/icons';
-import { Button, Popover, Tooltip, theme } from 'antd';
+import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatChord } from '../../hooks/useWorkspaceShortcuts';
+import type { WorkflowSeedStep } from '../../types';
 import { stepRequestTemplates } from './capture-uses';
-import GraphControlGroup, { controlGroupSize, LARGE_CONTROL, stackedGroupSize } from './GraphControlGroup';
+import GraphControlGroup, {
+  controlGroupSize,
+  GRAPH_CHROME_CLASS,
+  LARGE_CONTROL,
+  stackedGroupSize,
+} from './GraphControlGroup';
 import {
   addGraphDependency,
   addPickedStep,
@@ -116,6 +126,9 @@ import {
   removeDraftStep,
   removeGraphDependency,
 } from './graph-edit';
+import GraphLegend from './GraphLegend';
+import { groundStyleOf } from './graph-ground';
+import type { LegendFacts } from './graph-legend';
 import { buildWorkflowGraphLayout } from './graph-layout';
 import {
   capsuleArrowState,
@@ -129,6 +142,7 @@ import {
   stepOwnTemplates,
 } from './graph-lines';
 import { type Point, type Rect, type Size, viewportCentredOn } from './graph-minimap';
+import { FADE_TRANSITION, FADED_OPACITY, graphPathOf, PATH_LINGER_MS } from './graph-path';
 import { boundsOfNodes, freezePlaces, type PlacedStep, placedPositions, snapPlace } from './graph-places';
 import { routeGraph } from './graph-routing';
 import { fittedScale, wheelZoomFactor, zoomedScale, zoomOutStopOf } from './graph-zoom';
@@ -144,6 +158,7 @@ import {
 } from './step-facts';
 import type { StepPick, StepPickerChoices } from './step-picker';
 import { type DraftHistoryControls, REDO_HINT_CHORD, UNDO_CHORD } from './use-draft-history';
+import { useLingering } from './use-lingering';
 import { useStepRequests } from './use-step-requests';
 import { useWaitClock } from './use-wait-clock';
 import type { ShownWorkflowRun } from './use-workflow-run';
@@ -155,6 +170,8 @@ import WorkflowGraphLines, {
 } from './WorkflowGraphLines';
 import WorkflowGraphMinimap, { MINIMAP_BESIDE_GAP, MINIMAP_OFFSET, MINIMAP_SIZE } from './WorkflowGraphMinimap';
 import WorkflowGraphNode, { GRAPH_NODE_H, GRAPH_NODE_W, type NodeDragHandlers } from './WorkflowGraphNode';
+import WorkflowStart from './WorkflowStart';
+import { stageSeedSteps } from './workflow-seed';
 
 const NODE_W = GRAPH_NODE_W;
 const NODE_H = GRAPH_NODE_H;
@@ -224,12 +241,17 @@ interface WorkflowGraphBodyProps {
   boundVars?: LiveVariable[];
   /** What the step picker lists. */
   stepChoices: StepPickerChoices;
+  /** Whether the person may add the sample collection: the start's example adds it where the workspace holds none. */
+  mayAddSample?: boolean;
   /** What opens a request's own tab — absent on a surface that opens none. */
   requestOpeners?: StepRequestOpeners;
 }
 
-/** The door the step picker is open at: the pane's button, a point of the canvas, the bar of the selected step. */
-type PickerDoor = 'button' | 'point' | 'bar';
+/**
+ * The door the step picker is open at: the pane's button, a point of the
+ * canvas, the bar of the selected step, the start of a workflow with no step.
+ */
+type PickerDoor = 'button' | 'point' | 'bar' | 'start';
 
 interface ConnectDrag {
   from: string;
@@ -312,6 +334,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
   cacheRun,
   boundVars,
   stepChoices,
+  mayAddSample = false,
   requestOpeners,
 }) => {
   const { token } = theme.useToken();
@@ -329,7 +352,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
   const [drag, setDrag] = useState<ConnectDrag | null>(null);
   // Edge selection for the remove affordance — graph-only UI state.
   const [selectedEdge, setSelectedEdge] = useState<GraphEdgeRef | null>(null);
-  // The node under the pointer shows its connect ring.
+  // The node under the pointer: the graph shows its path, and where it
+  // can be edited the node shows its connect ring.
   const [hoveredStepId, setHoveredStepId] = useState<string | null>(null);
   // Right-click context menu — graph-only UI state, pane coordinates.
   const [menu, setMenu] = useState<GraphMenu | null>(null);
@@ -472,6 +496,15 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     return set;
   }, [drag, layout]);
 
+  // The path of the step under the pointer, held a moment after the
+  // pointer leaves it. A connection being drawn or a node being moved
+  // shows none: the pointer is at work there, not looking.
+  const pathStepId = useLingering(drag === null && move === null ? hoveredStepId : null, PATH_LINGER_MS);
+  const path = useMemo(
+    () => (pathStepId === null ? null : graphPathOf(layout.nodes, pathStepId)),
+    [layout, pathStepId],
+  );
+
   // Selected edge survives only while the layout still has it — an
   // edit that drops the edge drops the selection with it (derived).
   const activeEdge =
@@ -540,6 +573,19 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     const width = paneRef.current?.getBoundingClientRect().width ?? 0;
     if (width > 0) setViewport(firstViewRef.current(width));
   }, [places]);
+
+  // A workflow that held no step had no graph to place the view by.
+  // When its first steps land — from its start — the view is shown as a
+  // first view is, around them: there was no view of the user's to keep.
+  const hadStepsRef = useRef(draft.steps.length > 0);
+  useLayoutEffect(() => {
+    const hasSteps = draft.steps.length > 0;
+    if (hasSteps === hadStepsRef.current) return;
+    hadStepsRef.current = hasSteps;
+    if (!hasSteps || !firstViewShownRef.current) return;
+    const width = paneRef.current?.getBoundingClientRect().width ?? 0;
+    if (width > 0) setViewport(firstViewRef.current(width));
+  }, [draft.steps.length]);
 
   // A step selected from elsewhere — a row of the panel — is brought
   // into view by the shortest pan; one already in view stays put.
@@ -750,6 +796,20 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
     setPicker(null);
   };
 
+  // Requests were ticked at the start of a workflow with no step: a step is staged for each.
+  const handleSeedSteps = (seeds: WorkflowSeedStep[]) => {
+    if (!setDraft) return;
+    rootRef.current?.focus({ preventScroll: true });
+    setDraft(stageSeedSteps(draft, seeds, { captureBody: true }));
+  };
+
+  // The start's example was taken: its steps are the workflow's.
+  const handleExampleSteps = (steps: DraftStep[]) => {
+    if (!setDraft) return;
+    rootRef.current?.focus({ preventScroll: true });
+    setDraft({ ...draft, steps });
+  };
+
   const handleDuplicateStep = (stepUid: string) => {
     if (!setDraft) return;
     const copied = duplicateDraftStep(draft, stepUid);
@@ -890,14 +950,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
       .filter((each) => isSessionStep(each) && !isListenStep(each) && each.on === listenId)
       .map((each) => each.id);
 
-  // A session step's captures carry no exposure: they read as a call's
-  // unexposed ones do.
   const capturesOf = (step: DraftStep | undefined): DraftCapture[] =>
-    step === undefined || !isKnownStep(step)
-      ? []
-      : isSessionStep(step)
-        ? step.captures.map((capture) => toDraftCapture(capture, null))
-        : step.captures;
+    step === undefined || !isKnownStep(step) ? [] : step.captures;
 
   // ── What a line says ───────────────────────────────────────────────
 
@@ -975,6 +1029,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
             <Button
               size="small"
               icon={<PlusOutlined />}
+              className={GRAPH_CHROME_CLASS}
+              data-open={picker === 'button' ? 'true' : undefined}
               data-testid="wf-graph-add-step"
               style={{ position: 'absolute', top: 8, right: 12, zIndex: 3 }}
             >
@@ -996,6 +1052,17 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
               style={{ position: 'absolute', left: pickerPoint.x, top: pickerPoint.y, width: 0, height: 0 }}
             />
           </StepPickerPopover>
+          {draft.steps.length === 0 && (
+            <WorkflowStart
+              choices={stepChoices}
+              pickerOpen={picker === 'start'}
+              onPickerOpenChange={(open) => setPicker(open ? 'start' : null)}
+              onPick={handlePickStep}
+              onSeed={handleSeedSteps}
+              mayAddSample={mayAddSample}
+              onExample={handleExampleSteps}
+            />
+          )}
         </>
       )}
       <WorkflowGraphActionBar
@@ -1053,7 +1120,8 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
           overflow: 'clip',
           height: '100%',
           position: 'relative',
-          background: 'var(--oh-wf-bg)',
+          backgroundColor: 'var(--oh-wf-bg)',
+          ...groundStyleOf(viewport),
           cursor: panning ? 'grabbing' : undefined,
           userSelect: 'none',
         }}
@@ -1090,6 +1158,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
           capsules={capsuleViews}
           selectedStepId={selectedStepId ?? null}
           selectedEdge={activeEdge}
+          path={path}
           onSelectEdge={editable ? setSelectedEdge : undefined}
           onRemoveEdge={editable ? (edge) => removeEdge(edge.from, edge.to) : undefined}
         >
@@ -1110,6 +1179,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
               x={pos.x}
               y={pos.y}
               selected={selectedStepId === step.id}
+              faded={path !== null && !path.steps.has(step.id)}
               drag={movable ? dragOf(step.id) : undefined}
               moving={move?.stepId === step.id}
               start={node.parents.length === 0}
@@ -1123,9 +1193,7 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
                   : undefined
               }
               onContextMenu={handleNodeContextMenu(step)}
-              onHover={
-                editable ? (over) => setHoveredStepId((id) => (over ? step.id : id === step.id ? null : id)) : undefined
-              }
+              onHover={(over) => setHoveredStepId((id) => (over ? step.id : id === step.id ? null : id))}
               protocol={protocolOfStep(step, draft.steps, stepRequests)}
               kind={action !== undefined ? t(STEP_KIND_WORD[action]) : ''}
               does={doesOfStep(step, draft.steps, stepRequests, t)}
@@ -1196,7 +1264,9 @@ const WorkflowGraphBody: React.FC<WorkflowGraphBodyProps> = ({
                   borderRadius: '50%',
                   border: '2px solid var(--oh-wf-accent)',
                   background: 'var(--oh-wf-surface)',
-                  opacity: shown ? 1 : 0,
+                  // The selected step's ring fades with its node.
+                  opacity: !shown ? 0 : path !== null && !path.steps.has(id) ? FADED_OPACITY : 1,
+                  transition: FADE_TRANSITION,
                   cursor: 'crosshair',
                   touchAction: 'none',
                   zIndex: 2,
@@ -1283,17 +1353,10 @@ const GraphMenuRow: React.FC<{ action: GraphAction; onDone: () => void }> = ({ a
   );
 };
 
-/** What the legend names depends on: whether the graph takes an edit, a move, and has its map. */
-interface LegendFacts {
-  editable: boolean;
-  movable: boolean;
-  withMap: boolean;
-}
-
 /** The draft's controls, one group in the pane's bottom-left corner: undo, redo, and the legend's button. */
 const GraphDraftControls: React.FC<{ history: DraftHistoryControls; legend: LegendFacts }> = ({ history, legend }) => (
   <div style={{ position: 'absolute', bottom: MINIMAP_OFFSET.bottom, left: MINIMAP_OFFSET.right, zIndex: 3 }}>
-    <GraphControlGroup>
+    <GraphControlGroup resting>
       <GraphHistoryControls history={history} />
       <GraphLegend {...legend} />
     </GraphControlGroup>
@@ -1304,7 +1367,7 @@ const GraphDraftControls: React.FC<{ history: DraftHistoryControls; legend: Lege
 const GraphZoomControls: React.FC<{ onZoomIn: () => void; onZoomOut: () => void }> = ({ onZoomIn, onZoomOut }) => {
   const t = useT();
   return (
-    <GraphControlGroup stacked>
+    <GraphControlGroup stacked resting>
       <Tooltip title={t('workbench.editors.live.graph.zoomIn')}>
         <Button type="text" size="small" data-testid="wf-graph-zoom-in" icon={<ZoomInOutlined />} onClick={onZoomIn} />
       </Tooltip>
@@ -1346,7 +1409,7 @@ const GraphViewControls: React.FC<{
         zIndex: 3,
       }}
     >
-      <GraphControlGroup>
+      <GraphControlGroup resting>
         <Tooltip title={t('workbench.editors.live.graph.recenter')}>
           <Button
             type="text"
@@ -1413,159 +1476,6 @@ const GraphHistoryControls: React.FC<{ history: DraftHistoryControls }> = ({ his
         />
       </Tooltip>
     </>
-  );
-};
-
-/** A row of the legend: what is done, and how — in words, or by a key drawn as its cap. */
-interface LegendRow {
-  action: string;
-  how: string;
-  cap?: boolean;
-}
-
-/**
- * The legend of the graph's gestures, behind the last button of the
- * draft's group (the workflow runs plan, Decisions log, S39): a titled
- * list in three groups — the steps, the view, the draft's history —,
- * each row what is done and then how. A row is there only where its
- * gesture is: a read-only graph has no connect, a graph of one step no
- * map.
- */
-const GraphLegend: React.FC<LegendFacts> = ({ editable, movable, withMap }) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  // A key is drawn raw, as its cap; a gesture is said in words.
-  const groups: { title: string; rows: LegendRow[] }[] = [
-    {
-      title: t('workbench.editors.live.graph.legendGroupSteps'),
-      rows: [
-        {
-          action: t('workbench.editors.live.graph.legendOpen'),
-          how: t('workbench.editors.live.graph.legendOpenHow'),
-        },
-        ...(editable
-          ? [
-              {
-                action: t('workbench.editors.live.graph.legendActions'),
-                how: t('workbench.editors.live.graph.legendActionsHow'),
-              },
-              {
-                action: t('workbench.editors.live.graph.legendConnect'),
-                how: t('workbench.editors.live.graph.legendConnectHow'),
-              },
-            ]
-          : []),
-        ...(movable
-          ? [
-              {
-                action: t('workbench.editors.live.graph.legendMove'),
-                how: t('workbench.editors.live.graph.legendMoveHow'),
-              },
-            ]
-          : []),
-        ...(editable
-          ? [{ action: t('workbench.editors.live.graph.legendDelete'), how: '⌫', cap: true }]
-          : []),
-      ],
-    },
-    {
-      title: t('workbench.editors.live.graph.legendGroupView'),
-      rows: [
-        {
-          action: t('workbench.editors.live.graph.legendPan'),
-          how: withMap
-            ? t('workbench.editors.live.graph.legendPanHowMap')
-            : t('workbench.editors.live.graph.legendPanHow'),
-        },
-        {
-          action: t('workbench.editors.live.graph.legendZoom'),
-          how: t('workbench.editors.live.graph.legendZoomHow'),
-        },
-      ],
-    },
-    {
-      title: t('workbench.editors.live.graph.legendGroupHistory'),
-      rows: [
-        { action: t('workbench.editors.live.graph.undo'), how: formatChord(UNDO_CHORD), cap: true },
-        { action: t('workbench.editors.live.graph.redo'), how: formatChord(REDO_HINT_CHORD), cap: true },
-      ],
-    },
-  ];
-  const legend = (
-    <div
-      data-testid="wf-graph-legend"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'max-content auto',
-        columnGap: 16,
-        rowGap: 4,
-        alignItems: 'baseline',
-        fontSize: 12,
-        lineHeight: '18px',
-        color: token.colorText,
-      }}
-    >
-      <b
-        style={{
-          gridColumn: '1 / -1',
-          paddingBottom: 5,
-          borderBottom: `1px solid ${token.colorBorderSecondary}`,
-        }}
-      >
-        {t('workbench.editors.live.graph.legendTitle')}
-      </b>
-      {groups.map((group) => (
-        <Fragment key={group.title}>
-          <span
-            style={{
-              gridColumn: '1 / -1',
-              paddingTop: 4,
-              fontSize: 10,
-              fontWeight: 600,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              color: token.colorTextTertiary,
-            }}
-          >
-            {group.title}
-          </span>
-          {group.rows.map((row) => (
-            <Fragment key={row.action}>
-              <span>{row.action}</span>
-              {row.cap ? (
-                <span>
-                  <kbd
-                    style={{
-                      padding: '0 5px',
-                      borderRadius: 3,
-                      border: `1px solid ${token.colorBorderSecondary}`,
-                      background: token.colorFillTertiary,
-                      // A cap reads at the size of the words beside it, in their face.
-                      font: 'inherit',
-                    }}
-                  >
-                    {row.how}
-                  </kbd>
-                </span>
-              ) : (
-                <span style={{ color: token.colorTextSecondary }}>{row.how}</span>
-              )}
-            </Fragment>
-          ))}
-        </Fragment>
-      ))}
-    </div>
-  );
-  return (
-    <Popover content={legend} placement="topLeft">
-      <Button
-        type="text"
-        size="small"
-        data-testid="wf-graph-legend-toggle"
-        aria-label={t('workbench.editors.live.graph.legendTitle')}
-        icon={<QuestionCircleOutlined />}
-      />
-    </Popover>
   );
 };
 

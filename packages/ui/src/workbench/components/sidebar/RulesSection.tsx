@@ -6,7 +6,8 @@
  * user-template dnd tree side-by-side under one header, collapsing to a
  * single empty-state when both lists are empty. Owns only its own
  * `theme.useToken()` read; nodes, dnd configs, menus, and create actions
- * arrive as props.
+ * arrive as props. A `+` and an empty state's Create are drawn only where
+ * their create is handed in; a tree with no dnd config is not moved.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -24,12 +25,12 @@ interface RulesSectionProps {
   toggleSection: (key: string) => void;
   createMenuItems: MenuProps['items'];
   rulesNodes: TreeNode[];
-  rulesDndConfig: TreeDndConfig;
-  createNewCollection: () => Promise<void>;
+  rulesDndConfig: TreeDndConfig | null;
+  createNewCollection?: () => Promise<void>;
   systemTemplateNodes: TreeNode[];
   templateNodes: TreeNode[];
-  templateDndConfig: TreeDndConfig;
-  createNewTemplateCollection: () => Promise<void>;
+  templateDndConfig: TreeDndConfig | null;
+  createNewTemplateCollection?: () => Promise<void>;
   renderTreeNodeRow: SidebarNodeRenderers['renderTreeNodeRow'];
   renderEmptyState: SidebarNodeRenderers['renderEmptyState'];
   renderTreeDndNodes: SidebarNodeRenderers['renderTreeDndNodes'];
@@ -59,17 +60,24 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         expanded={sectionsExpanded.rules}
         onToggle={() => toggleSection('rules')}
         actions={
-          <Dropdown menu={{ items: createMenuItems }} trigger={['click']} placement="bottomRight">
-            <PlusOutlined
-              style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
-              onClick={(e) => e.stopPropagation()}
-            />
-          </Dropdown>
+          createMenuItems &&
+          createMenuItems.length > 0 && (
+            <Dropdown menu={{ items: createMenuItems }} trigger={['click']} placement="bottomRight">
+              <PlusOutlined
+                style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
+                onClick={(e) => e.stopPropagation()}
+              />
+            </Dropdown>
+          )
         }
       />
       {sectionsExpanded.rules && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderTreeDndNodes(rulesNodes, rulesDndConfig, () => void createNewCollection())}
+          {renderTreeDndNodes(
+            rulesNodes,
+            rulesDndConfig,
+            createNewCollection && (() => void createNewCollection()),
+          )}
         </div>
       )}
 
@@ -78,15 +86,17 @@ const RulesSection: React.FC<RulesSectionProps> = ({
         expanded={sectionsExpanded.templates}
         onToggle={() => toggleSection('templates')}
         actions={
-          <Tooltip title={t('workbench.sidebar.header.newTemplateCollection')} placement="bottom">
-            <PlusOutlined
-              style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                void createNewTemplateCollection();
-              }}
-            />
-          </Tooltip>
+          createNewTemplateCollection && (
+            <Tooltip title={t('workbench.sidebar.header.newTemplateCollection')} placement="bottom">
+              <PlusOutlined
+                style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void createNewTemplateCollection();
+                }}
+              />
+            </Tooltip>
+          )
         }
       />
       {sectionsExpanded.templates && (
@@ -99,7 +109,7 @@ const RulesSection: React.FC<RulesSectionProps> = ({
             // section-level empty-state instead of one per list —
             // otherwise the section flashes "No items in this section"
             // twice in a row, which reads like a layout bug.
-            const createUserCollection = () => void createNewTemplateCollection();
+            const createUserCollection = createNewTemplateCollection && (() => void createNewTemplateCollection());
             if (systemTemplateNodes.length === 0 && templateNodes.length === 0) {
               return renderEmptyState(createUserCollection);
             }

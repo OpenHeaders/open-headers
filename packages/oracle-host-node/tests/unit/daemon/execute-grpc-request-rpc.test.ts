@@ -65,6 +65,10 @@ vi.mock('@openheaders/oracle/workspace/extension-workspace-store', () => ({
   getActiveWorkspaceId: () => 'ws-active',
   peekActiveWorkspaceId: () => 'ws-active',
 }));
+// Trust at arrival: nothing is held here (the oracle's `held-session.test.ts` has the held sessions).
+vi.mock('@openheaders/oracle/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('@openheaders/oracle/storage', () => ({
   wsKeys: (ws: string) => ({
     grpcRequests: { key: `oh.ws.${ws}.grpcRequests` },
@@ -76,7 +80,22 @@ vi.mock('@openheaders/oracle/storage', () => ({
 }));
 
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
-import { handleExecuteGrpcRequestRpc } from '../../../src/daemon/execute-grpc-request-rpc';
+import {
+  handleExecuteGrpcRequestRpc as grpcRequestThroughDoor,
+  type NodeGrpcDoor,
+} from '../../../src/daemon/execute-grpc-request-rpc';
+
+/** Every case of this suite speaks through one door: this host's own window. */
+const handleExecuteGrpcRequestRpc = (
+  message: Record<string, unknown>,
+  transport: GrpcTransport,
+  emitStreamEvent?: NonNullable<NodeGrpcDoor['emitStreamEvent']>,
+) =>
+  grpcRequestThroughDoor(message, {
+    asker: 'own-window',
+    ownTransport: transport,
+    ...(emitStreamEvent ? { emitStreamEvent } : {}),
+  });
 
 const PROTO = `syntax = "proto3";
 package library.v1;

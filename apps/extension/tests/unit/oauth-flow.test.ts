@@ -112,6 +112,7 @@ describe('launchAuthorizationCodeFlow', () => {
     expect(putTokenBundleMock).toHaveBeenCalledWith(
       'oauth2-cred-test',
       expect.objectContaining({ accessToken: 'at-new' }),
+      'person',
       expect.objectContaining({ type: 'oauth2', credentialRef: 'oauth2-cred-test' }),
       undefined,
     );
@@ -194,11 +195,15 @@ describe('launchAuthorizationCodeFlow — plain authorization-code (no PKCE)', (
 describe('performClientCredentialsFlow', () => {
   it('POSTs grant_type=client_credentials + client_secret and stores the bundle', async () => {
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    const result = await performClientCredentialsFlow(makeConfig({ flow: 'client-credentials', clientSecret: 'shhh' }));
+    const result = await performClientCredentialsFlow(
+      makeConfig({ flow: 'client-credentials', clientSecret: 'shhh' }),
+      'person',
+    );
     expect(result.accessToken).toBe('at-new');
     expect(putTokenBundleMock).toHaveBeenCalledWith(
       'oauth2-cred-test',
       expect.objectContaining({ accessToken: 'at-new' }),
+      'person',
       expect.objectContaining({ type: 'oauth2', flow: 'client-credentials' }),
       undefined,
     );
@@ -210,7 +215,7 @@ describe('performClientCredentialsFlow', () => {
 
   it('rejects when flow !== client-credentials', async () => {
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    await expect(performClientCredentialsFlow(makeConfig())).rejects.toThrow(/flow=client-credentials/);
+    await expect(performClientCredentialsFlow(makeConfig(), 'person')).rejects.toThrow(/flow=client-credentials/);
   });
 });
 
@@ -228,11 +233,12 @@ describe('performPasswordCredentialsFlow', () => {
 
   it('POSTs grant_type=password with username + password and stores the bundle', async () => {
     const { performPasswordCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    const result = await performPasswordCredentialsFlow(passwordConfig());
+    const result = await performPasswordCredentialsFlow(passwordConfig(), 'person');
     expect(result.accessToken).toBe('at-new');
     expect(putTokenBundleMock).toHaveBeenCalledWith(
       'oauth2-cred-test',
       expect.objectContaining({ accessToken: 'at-new' }),
+      'person',
       expect.objectContaining({ type: 'oauth2', flow: 'password-credentials' }),
       undefined,
     );
@@ -246,12 +252,14 @@ describe('performPasswordCredentialsFlow', () => {
 
   it('rejects when flow !== password-credentials', async () => {
     const { performPasswordCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    await expect(performPasswordCredentialsFlow(makeConfig())).rejects.toThrow(/flow=password-credentials/);
+    await expect(performPasswordCredentialsFlow(makeConfig(), 'person')).rejects.toThrow(/flow=password-credentials/);
   });
 
   it('rejects when username or password is missing', async () => {
     const { performPasswordCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    await expect(performPasswordCredentialsFlow(passwordConfig({ password: undefined }))).rejects.toThrow(/password/);
+    await expect(performPasswordCredentialsFlow(passwordConfig({ password: undefined }), 'person')).rejects.toThrow(
+      /password/,
+    );
     expect(putTokenBundleMock).not.toHaveBeenCalled();
   });
 });
@@ -281,6 +289,13 @@ describe('refreshCredential — password-credentials dispatch', () => {
     const [, init] = fetchMock.mock.calls[0];
     const body = (init as RequestInit).body as URLSearchParams;
     expect(body.get('grant_type')).toBe('refresh_token');
+    expect(putTokenBundleMock).toHaveBeenLastCalledWith(
+      'oauth2-cred-test',
+      expect.anything(),
+      'host',
+      expect.anything(),
+      undefined,
+    );
   });
 
   it('re-runs the password exchange when no refresh token exists', async () => {
@@ -296,6 +311,13 @@ describe('refreshCredential — password-credentials dispatch', () => {
     const [, init] = fetchMock.mock.calls[0];
     const body = (init as RequestInit).body as URLSearchParams;
     expect(body.get('grant_type')).toBe('password');
+    expect(putTokenBundleMock).toHaveBeenLastCalledWith(
+      'oauth2-cred-test',
+      expect.anything(),
+      'host',
+      expect.anything(),
+      undefined,
+    );
   });
 });
 
@@ -313,7 +335,7 @@ describe('performRefresh', () => {
     };
     getTokenBundleMock.mockResolvedValue(current);
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    const result = await performRefresh(makeConfig());
+    const result = await performRefresh(makeConfig(), 'person');
     expect(result.accessToken).toBe('at-new');
     const [, init] = fetchMock.mock.calls[0];
     const body = (init as RequestInit).body as URLSearchParams;
@@ -333,11 +355,12 @@ describe('performRefresh', () => {
     getTokenBundleMock.mockResolvedValue(current);
     fetchMock.mockResolvedValue(jsonResponse({ access_token: 'at-new', expires_in: 3600 }));
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    const result = await performRefresh(makeConfig());
+    const result = await performRefresh(makeConfig(), 'person');
     expect(result.refreshToken).toBe('rf-persist');
     expect(putTokenBundleMock).toHaveBeenCalledWith(
       'oauth2-cred-test',
       expect.objectContaining({ refreshToken: 'rf-persist' }),
+      'person',
       expect.objectContaining({ type: 'oauth2' }),
       undefined,
     );
@@ -352,7 +375,7 @@ describe('performRefresh', () => {
       expiresAt: 2,
     });
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    await expect(performRefresh(makeConfig())).rejects.toThrow(/No refresh_token available/);
+    await expect(performRefresh(makeConfig(), 'person')).rejects.toThrow(/No refresh_token available/);
   });
 
   it('POSTs to refreshEndpoint when the config overrides it (Okta-style distinct endpoint)', async () => {
@@ -366,7 +389,7 @@ describe('performRefresh', () => {
     };
     getTokenBundleMock.mockResolvedValue(current);
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    await performRefresh(makeConfig({ refreshEndpoint: 'https://auth.openheaders.io/oauth/refresh' }));
+    await performRefresh(makeConfig({ refreshEndpoint: 'https://auth.openheaders.io/oauth/refresh' }), 'person');
     const [url] = fetchMock.mock.calls[0];
     expect(url).toBe('https://auth.openheaders.io/oauth/refresh');
   });
@@ -382,7 +405,7 @@ describe('performRefresh', () => {
     };
     getTokenBundleMock.mockResolvedValue(current);
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    await performRefresh(makeConfig({ clientAuthentication: 'basic-header', clientSecret: 'shh' }));
+    await performRefresh(makeConfig({ clientAuthentication: 'basic-header', clientSecret: 'shh' }), 'person');
     const [, init] = fetchMock.mock.calls[0];
     const authHeader = (init as RequestInit).headers as Record<string, string>;
     // base64("client-123:shh") = Y2xpZW50LTEyMzpzaGg=
@@ -428,6 +451,7 @@ describe('client assertion on the token POST', () => {
         assertionPrivateKey: P256_PEM,
         assertionKeyId: 'key-1',
       }),
+      'person',
     );
     const body = sentBody();
     expect(body.get('grant_type')).toBe('client_credentials');
@@ -456,7 +480,7 @@ describe('client assertion on the token POST', () => {
       expiresAt: 2,
     } satisfies OAuth2TokenBundle);
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    await performRefresh(makeConfig({ clientAuthentication: 'client-secret-jwt', clientSecret: 'shh' }));
+    await performRefresh(makeConfig({ clientAuthentication: 'client-secret-jwt', clientSecret: 'shh' }), 'person');
     const body = sentBody();
     expect(body.get('grant_type')).toBe('refresh_token');
     expect(body.has('client_secret')).toBe(false);
@@ -468,6 +492,7 @@ describe('client assertion on the token POST', () => {
     await expect(
       performClientCredentialsFlow(
         makeConfig({ flow: 'client-credentials', clientAuthentication: 'private-key-jwt', assertionPrivateKey: '' }),
+        'person',
       ),
     ).rejects.toMatchObject({ step: 'client_credentials', message: /private key is required/ });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -488,7 +513,7 @@ describe('performJwtBearerFlow', () => {
   it('POSTs grant_type=jwt-bearer with the signed assertion (iss / aud / scope) and stores the bundle', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ access_token: 'at-jwt', token_type: 'Bearer', expires_in: 3600 }));
     const { performJwtBearerFlow } = await import('@/background/modules/oauth-flow');
-    const bundle = await performJwtBearerFlow(grant(), 'ws-1');
+    const bundle = await performJwtBearerFlow(grant(), 'person', 'ws-1');
     expect(bundle.accessToken).toBe('at-jwt');
     expect(bundle.refreshToken).toBeUndefined();
     const body = sentBody();
@@ -504,6 +529,7 @@ describe('performJwtBearerFlow', () => {
     expect(putTokenBundleMock).toHaveBeenCalledWith(
       'oauth2-cred-test',
       expect.objectContaining({ accessToken: 'at-jwt' }),
+      'person',
       expect.objectContaining({ flow: 'jwt-bearer' }),
       'ws-1',
     );
@@ -511,8 +537,8 @@ describe('performJwtBearerFlow', () => {
 
   it('rejects when flow !== jwt-bearer, and a blank issuer before any fetch', async () => {
     const { performJwtBearerFlow } = await import('@/background/modules/oauth-flow');
-    await expect(performJwtBearerFlow(makeConfig())).rejects.toThrow(/flow=jwt-bearer/);
-    await expect(performJwtBearerFlow(grant({ assertionIssuer: undefined }))).rejects.toMatchObject({
+    await expect(performJwtBearerFlow(makeConfig(), 'person')).rejects.toThrow(/flow=jwt-bearer/);
+    await expect(performJwtBearerFlow(grant({ assertionIssuer: undefined }), 'person')).rejects.toMatchObject({
       step: 'precondition',
       message: /assertion issuer/,
     });
@@ -574,7 +600,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
   it('the POST carries a proof under a fresh ES256 key and the DPoP token comes back bound to it', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ access_token: 'at-bound', token_type: 'DPoP', expires_in: 3600 }));
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    const bundle = await performClientCredentialsFlow(dpopConfig());
+    const bundle = await performClientCredentialsFlow(dpopConfig(), 'person');
     const proof = proofOf(0);
     expect(segment(proof, 0)).toMatchObject({ typ: 'dpop+jwt', alg: 'ES256', jwk: { kty: 'EC', crv: 'P-256' } });
     expect(segment(proof, 1)).toMatchObject({ htm: 'POST', htu: 'https://auth.openheaders.io/token' });
@@ -582,12 +608,12 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
     expect(verifiesUnderHeaderJwk(proof)).toBe(true);
     expect(bundle.tokenType).toBe('DPoP');
     expect(bundle.dpop).toMatchObject({ algorithm: 'ES256', publicJwk: segment(proof, 0).jwk });
-    expect(putTokenBundleMock).toHaveBeenCalledWith('oauth2-cred-test', bundle, expect.anything(), undefined);
+    expect(putTokenBundleMock).toHaveBeenCalledWith('oauth2-cred-test', bundle, 'person', expect.anything(), undefined);
   });
 
   it('a provider that answers Bearer ignored the binding — the bundle stays plain', async () => {
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    const bundle = await performClientCredentialsFlow(dpopConfig());
+    const bundle = await performClientCredentialsFlow(dpopConfig(), 'person');
     expect(proofOf(0)).toBeTruthy();
     expect(bundle.dpop).toBeUndefined();
   });
@@ -603,19 +629,19 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
       // A fresh Response per call — a body reads once.
       .mockImplementation(async () => jsonResponse({ access_token: 'at-bound', token_type: 'DPoP', expires_in: 3600 }));
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    const bundle = await performClientCredentialsFlow(dpopConfig());
+    const bundle = await performClientCredentialsFlow(dpopConfig(), 'person');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(segment(proofOf(0), 1)).not.toHaveProperty('nonce');
     expect(segment(proofOf(1), 1)).toMatchObject({ nonce: 'n-1' });
     expect(segment(proofOf(1), 0).jwk).toEqual(segment(proofOf(0), 0).jwk);
     expect(bundle.accessToken).toBe('at-bound');
-    await performClientCredentialsFlow(dpopConfig());
+    await performClientCredentialsFlow(dpopConfig(), 'person');
     expect(segment(proofOf(2), 1)).toMatchObject({ nonce: 'n-1' });
   });
 
   it('Send In: query is refused before any wire activity', async () => {
     const { performClientCredentialsFlow, OAuth2FlowError } = await import('@/background/modules/oauth-flow');
-    await expect(performClientCredentialsFlow({ ...dpopConfig(), sendAs: 'query' })).rejects.toBeInstanceOf(
+    await expect(performClientCredentialsFlow({ ...dpopConfig(), sendAs: 'query' }, 'person')).rejects.toBeInstanceOf(
       OAuth2FlowError,
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -634,7 +660,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
     } satisfies OAuth2TokenBundle);
     fetchMock.mockResolvedValue(jsonResponse({ access_token: 'at-new', token_type: 'DPoP', expires_in: 3600 }));
     const { performRefresh } = await import('@/background/modules/oauth-flow');
-    const bundle = await performRefresh(makeConfig({ tokenBinding: 'dpop' }));
+    const bundle = await performRefresh(makeConfig({ tokenBinding: 'dpop' }), 'person');
     expect(segment(proofOf(0), 0).jwk).toEqual(key.publicJwk);
     expect(bundle.dpop).toBe(key);
     expect(bundle.refreshToken).toBe('rf-1');
@@ -642,7 +668,7 @@ describe('DPoP-bound exchange (tokenBinding: dpop)', () => {
 
   it('a bearer config sends no proof', async () => {
     const { performClientCredentialsFlow } = await import('@/background/modules/oauth-flow');
-    await performClientCredentialsFlow(makeConfig({ flow: 'client-credentials', clientSecret: 'shh' }));
+    await performClientCredentialsFlow(makeConfig({ flow: 'client-credentials', clientSecret: 'shh' }), 'person');
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect((init.headers as Record<string, string>).DPoP).toBeUndefined();
   });

@@ -6,6 +6,7 @@
  * before any HTML script runs.
  */
 
+import type { ExecutionPlaceMarkers } from '@openheaders/core/execution-place';
 import { ipcRenderer } from 'electron';
 
 export type StartupData = {
@@ -21,6 +22,7 @@ export type StartupData = {
   packageSwitch: boolean;
   packageDataTakenIn: boolean;
   packageDataLeftAt: string | null;
+  placeMarkers: ExecutionPlaceMarkers;
 };
 
 export const startupData = ipcRenderer.sendSync('oh:startup-data') as StartupData;

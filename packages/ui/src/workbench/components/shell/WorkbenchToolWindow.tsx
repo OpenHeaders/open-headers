@@ -26,6 +26,7 @@ import ActivityFeedPanel from '../panels/ActivityFeedPanel';
 import DocsPanel from '../panels/DocsPanel';
 import ServerAdminPanel from '../server-admin/ServerAdminPanel';
 import { NotificationsPanel } from '@openheaders/ui/shared/notifications';
+import SpecPreviewPanel from '../panels/spec-preview/SpecPreviewPanel';
 import VariablesPanel from '../panels/variables-panel';
 import Sidebar from '../sidebar/Sidebar';
 
@@ -87,8 +88,10 @@ interface WorkbenchToolWindowProps {
   openTemplateFolderOverview: UseTabOpenersApi['openTemplateFolderOverview'];
   openEnvironmentEdit: UseTabOpenersApi['openEnvironmentEdit'];
   openSpecEdit: UseTabOpenersApi['openSpecEdit'];
+  openRulesFile: UseTabOpenersApi['openRulesFile'];
   openMockEdit: UseTabOpenersApi['openMockEdit'];
-  openCreateEnvironment: () => void;
+  /** Handed in where an environment may be made in the shown workspace. */
+  openCreateEnvironment?: () => void;
   openWorkspaceVariables: UseTabOpenersApi['openWorkspaceVariables'];
   openVault: UseTabOpenersApi['openVault'];
   openScriptPackages: UseTabOpenersApi['openScriptPackages'];
@@ -137,7 +140,6 @@ interface WorkbenchToolWindowProps {
   // Decoration sets (useEntityStatusSets).
   dirtyRuleUids: EntityStatusSets['dirtyRuleUids'];
   dirtyRequestUids: EntityStatusSets['dirtyRequestUids'];
-  scriptsReviewPendingUids: EntityStatusSets['scriptsReviewPendingUids'];
   dirtyWorkflowUids: EntityStatusSets['dirtyWorkflowUids'];
   unresolvableWorkflowUids: EntityStatusSets['unresolvableWorkflowUids'];
 
@@ -167,6 +169,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   openTemplateFolderOverview,
   openEnvironmentEdit,
   openSpecEdit,
+  openRulesFile,
   openMockEdit,
   openCreateEnvironment,
   openWorkspaceVariables,
@@ -208,7 +211,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
   sidebarSearchRefs,
   dirtyRuleUids,
   dirtyRequestUids,
-  scriptsReviewPendingUids,
   dirtyWorkflowUids,
   unresolvableWorkflowUids,
   sidebarState,
@@ -236,6 +238,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
     openEnvironmentEdit,
     openWorkspaceVariables,
     openVault,
+    openRulesFile,
     openCollectionOverview,
     openRequestCollectionOverview,
     openTemplateCollectionOverview,
@@ -289,6 +292,7 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           onOpenTemplateFolderOverview={openTemplateFolderOverview}
           onSelectEnvironment={openEnvironmentEdit}
           onSelectSpec={openSpecEdit}
+          onOpenRulesFile={openRulesFile}
           onSelectMock={openMockEdit}
           onOpenWorkspaceVariables={openWorkspaceVariables}
           onOpenVault={openVault}
@@ -322,7 +326,6 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
           }}
           dirtyRuleUids={dirtyRuleUids}
           dirtyRequestUids={dirtyRequestUids}
-          scriptsReviewPendingUids={scriptsReviewPendingUids}
           dirtyWorkflowUids={dirtyWorkflowUids}
           unresolvableWorkflowUids={unresolvableWorkflowUids}
           allTabs={allTabs}
@@ -402,6 +405,15 @@ const WorkbenchToolWindow: React.FC<WorkbenchToolWindowProps> = ({
       );
     case 'docs':
       return <DocsPanel info={getToolWindowInfo('docs', t)} onClose={() => tl.toggleWindow('docs')} />;
+    case 'spec-preview':
+      return (
+        <SpecPreviewPanel
+          info={getToolWindowInfo('spec-preview', t)}
+          onClose={() => tl.toggleWindow('spec-preview')}
+          activeTab={activeTab ?? null}
+          active={tl.state.docks[slot].active === 'spec-preview'}
+        />
+      );
     case 'var-scope':
       return (
         <VariablesPanel

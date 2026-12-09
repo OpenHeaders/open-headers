@@ -75,7 +75,7 @@ async function applyLiveValueMutation(
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
   try {
-    const result = await oracle.apply(batch);
+    const result = await oracle.apply(batch, 'host');
     if (!result.ok) {
       logger.info(
         'LiveValueStore',

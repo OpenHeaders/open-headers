@@ -1326,7 +1326,7 @@ export const workbenchEditorsRequest = {
     '10 240 KB (10 MB) para cargas mayores, o bájalo para probar cómo se ve una respuesta truncada.',
   'workbench.editors.request.settings.executionPlace': 'Se ejecuta en',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Dónde se abre la conexión de esta solicitud: Automático, o uno de los lugares que este dispositivo conoce, tal como los nombra la lista. Se guarda con la solicitud solo en este dispositivo — nunca se sincroniza con nadie más. Automático la ejecuta aquí cuando este dispositivo puede y, si no, en el único lugar que puede. El botón de lugar junto a Guardar edita la misma elección.',
+    'Dónde se abre la conexión de esta solicitud: Automático, o uno de los lugares que este dispositivo conoce, tal como los nombra la lista. Se conserva solo en este dispositivo — nunca se sincroniza con nadie más. Automático la ejecuta aquí cuando este dispositivo puede y, si no, en el único lugar que puede. El botón de lugar junto a Guardar edita la misma elección.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Automático',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1465,6 +1465,72 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Se aplica a todas las solicitudes de este espacio de trabajo, solo en este dispositivo — la elección ' +
     'nunca se sincroniza.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'No es de confianza en este dispositivo',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Los scripts de esta colección no se ejecutan y sus solicitudes no leen ningún secreto guardado en este dispositivo hasta que confíes en ella.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Los scripts de este espacio de trabajo no se ejecutan y sus solicitudes no leen ningún secreto guardado en este dispositivo hasta que confíes en él; lo que sus editores cambien después también será de confianza.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Este espacio de trabajo ejecuta los scripts en modo desarrollador: una vez de confianza, tendrán acceso total al sistema.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script en esta colección, sus carpetas y sus solicitudes',
+      many: '{count} scripts en esta colección, sus carpetas y sus solicitudes',
+      other: '{count} scripts en esta colección, sus carpetas y sus solicitudes',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script en las colecciones, carpetas y solicitudes de este espacio de trabajo',
+      many: '{count} scripts en las colecciones, carpetas y solicitudes de este espacio de trabajo',
+      other: '{count} scripts en las colecciones, carpetas y solicitudes de este espacio de trabajo',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Ninguno',
+  'workbench.editors.request.arrivalTrust.note': 'Solo en este dispositivo — la elección nunca se sincroniza.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Confiar en esta colección',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Confiar en este espacio de trabajo',
+  'workbench.editors.request.arrivalTrust.failed': 'No se pudo guardar la elección. Inténtalo de nuevo.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'No es de confianza · {count} script sin ejecutar',
+      many: 'No es de confianza · {count} scripts sin ejecutar',
+      other: 'No es de confianza · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'No es de confianza',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Enviada antes de ser de confianza',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Enviada antes de confiar · {count} script sin ejecutar',
+      many: 'Enviada antes de confiar · {count} scripts sin ejecutar',
+      other: 'Enviada antes de confiar · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Enviada antes de confiar',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Esta solicitud se ejecutó sin sus scripts y sin los secretos de este dispositivo: no era de confianza en este dispositivo.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Sin ejecutar',
+  'workbench.editors.request.arrivalTrust.notRead': 'Sin leer',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Token de OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Certificado de cliente',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Credenciales del proxy',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Confía y vuelve a intentarlo.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Ya es de confianza: vuelve a intentarlo.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Enviar de nuevo',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'Esta solicitud se está ejecutando sin sus scripts y sin los secretos de este dispositivo: no era de confianza en este dispositivo cuando se inició.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Confía y vuelve a iniciarla.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Ya es de confianza: vuelve a iniciarla.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Iniciada antes de ser de confianza',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Iniciada antes de confiar · {count} script sin ejecutar',
+      many: 'Iniciada antes de confiar · {count} scripts sin ejecutar',
+      other: 'Iniciada antes de confiar · {count} scripts sin ejecutar',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Iniciada antes de confiar',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

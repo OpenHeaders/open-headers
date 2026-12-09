@@ -51,6 +51,7 @@ import {
   type Page,
   test,
 } from '@playwright/test';
+import { trustWorkspacesJoined } from '../../../web/tests/e2e/fixtures/served-tab';
 import { launchDesktopApp } from './fixtures/launch-app';
 import { type Rig, startHttpRig } from './request-settings-rigs';
 
@@ -60,6 +61,10 @@ const APP_ROOT = path.resolve(__dirname, '../..');
 const DAEMON_PORT = 19237;
 const ORIGIN = `http://127.0.0.1:${DAEMON_PORT}`;
 const MCP_URL = `${ORIGIN}/mcp`;
+// The serving desktop app runs on this same machine and goes by its own
+// name everywhere — "Sent from", the place button, the raw stamp: the
+// machine's name as its first boot read it (`main/os-hostname.ts`).
+const SERVER_NAME = hostname().replace(/\.local$/, '');
 
 const INITIALIZE_PARAMS = {
   protocolVersion: '2025-06-18',
@@ -147,8 +152,9 @@ async function invokeDesktop<T>(message: Record<string, unknown>): Promise<T> {
 
 /** Admit the directory user the tab signs in as: an editor grant on the
  *  desktop's active workspace (the forwarded Send needs the write
- *  capability) and a password — admission confers access, one act. */
-async function admitTabUser(): Promise<void> {
+ *  capability) and a password — admission confers access, one act.
+ *  Returns that workspace's id. */
+async function admitTabUser(): Promise<string> {
   const active = await invokeDesktop<{ activeWorkspaceId: string | null }>({ type: 'getActiveWorkspaceId' });
   expect(active.activeWorkspaceId).toBeTruthy();
   const created = await invokeDesktop<{ ok: boolean; userId?: string; error?: string }>({
@@ -164,6 +170,7 @@ async function admitTabUser(): Promise<void> {
     password: USER_PASSWORD,
   });
   expect(passworded.ok, passworded.error).toBe(true);
+  return active.activeWorkspaceId as string;
 }
 
 /** Seed one saved request desktop-side via the real MCP write tool; the
@@ -360,7 +367,7 @@ test.beforeAll(async () => {
   // The directory user admitted BEFORE the tab loads: the gate is a
   // pure function of server state, and an admitted account with a
   // password turns the unclaimed setup card into the sign-in card.
-  await admitTabUser();
+  const workspaceId = await admitTabUser();
 
   browser = await chromium.launch();
   // A desktop-window viewport: the editor's tab strip overflows at the
@@ -378,6 +385,8 @@ test.beforeAll(async () => {
   await page.fill(PASSWORD_INPUT, USER_PASSWORD);
   await page.click('[data-testid=login-gate-password-submit]');
   await page.waitForSelector('[data-testid=login-gate]', { state: 'detached', timeout: 10_000 });
+  // The app's workspace arrived on this device: the tab runs no script of it until John trusts it.
+  await trustWorkspacesJoined(page, [workspaceId]);
 });
 
 test.afterAll(async () => {
@@ -439,22 +448,19 @@ test('flipping backend.allowLocalPeerExecute on lets the same Send return a real
 // plan, Phase W).
 
 test('the response meta strip attributes the run to the serving host', async () => {
-  // The serving desktop runs in this same test process's machine — its
-  // hostname label is computable here.
-  const expectedLabel = hostname().split('.')[0]?.trim().toLowerCase() ?? '';
   const tag = page.getByTestId('oh-response-executed-on').filter({ visible: true });
   await tag.waitFor({ state: 'visible', timeout: 5_000 });
-  await expect(tag).toContainText(`Sent from ${expectedLabel}`);
+  await expect(tag).toContainText(`Sent from ${SERVER_NAME}`);
 });
 
 test('the place control names the connected back-end before the first send', async () => {
   const placeChip = page.getByTestId('execution-place-chip').filter({ visible: true }).first();
-  await expect(placeChip).toHaveAttribute('aria-label', `Runs remotely: on 127.0.0.1:${DAEMON_PORT}`);
+  await expect(placeChip).toHaveAttribute('aria-label', `Runs remotely: on ${SERVER_NAME}`);
   await expect(placeChip).toHaveAttribute('data-place', 'workspace-server');
   await placeChip.click();
   const popover = page.getByTestId('execution-place-popover').filter({ visible: true });
   await expect(popover).toContainText(
-    `Runs on 127.0.0.1:${DAEMON_PORT}. The request is filled in here first, variables and secrets included`,
+    `Runs on ${SERVER_NAME}. The request is filled in here first, variables and secrets included`,
   );
   // Close the popover so it never occludes later legs.
   await page.keyboard.press('Escape');
@@ -566,12 +572,12 @@ test("a scripted Send runs in the tab's Safe sandbox, the socket opens on the se
   ]);
   // Egress attribution rides the raw channel too, not only the UI path.
   expect(snapshot?.executedOn?.kind).toBe('backend');
-  expect(snapshot?.executedOn?.name).toBe(hostname().split('.')[0]?.trim().toLowerCase());
+  expect(snapshot?.executedOn?.name).toBe(SERVER_NAME);
 
-  // The scripts ran in the tab: the shared iframe transport mounted the
-  // bundled sandbox document INLINE — sandboxed by the frame, reached
+  // The scripts ran in the tab: its script rooms' frame is the bundled
+  // sandbox document mounted INLINE — sandboxed by the frame, reached
   // by no URL, needing no network (an offline tab runs it the same).
-  const sandbox = page.getByTestId('oh-page-script-sandbox');
+  const sandbox = page.getByTestId('oh-script-rooms-frame');
   await expect(sandbox).toHaveCount(1);
   await expect(sandbox).toHaveAttribute('sandbox', 'allow-scripts');
   expect(await sandbox.getAttribute('src')).toBeNull();
@@ -632,7 +638,7 @@ test('a scripted WebSocket session runs its hooks in the tab and opens its socke
   expect(snapshot?.scripts?.mode).toBe('safe');
   expect(snapshot?.scripts?.beforeConnect?.dials).toBe(1);
   expect(snapshot?.executedOn?.kind).toBe('backend');
-  expect(snapshot?.executedOn?.name).toBe(hostname().split('.')[0]?.trim().toLowerCase());
+  expect(snapshot?.executedOn?.name).toBe(SERVER_NAME);
 });
 
 test("the Settings tab states the tab's Safe-only script posture as a fact row", async () => {
@@ -725,9 +731,6 @@ test('the read-shaped import channels answer in-tab', async () => {
   });
   expect(matches.exportIdSameTarget).toEqual([]);
   expect(matches.exportIdOtherTargets).toEqual([]);
-
-  const review = await invokeTab<{ uids: string[] }>({ type: 'getRequestScriptsReviewPending' });
-  expect(review.uids).toEqual([]);
 });
 
 test('an in-tab import syncs up the wire — the daemon sees the imported request', async () => {

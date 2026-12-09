@@ -93,6 +93,12 @@
   /* Clear-everything reach highlight — a muted dark-leaning yellow so the
      "about to be wiped" tint reads as caution, distinct from selection blue. */
   --dt-row-clear-target: #f3e6b0;
+  /* Rows a "Show in Storage" pointed at, and the chip that counts them —
+     the search-match yellow as a wash, with its solid bar. The chip is a
+     button: under the pointer its wash deepens. */
+  --dt-row-highlighted: rgba(253, 216, 53, 0.3);
+  --dt-row-highlighted-hover: rgba(253, 216, 53, 0.5);
+  --dt-row-highlighted-bar: #fdd835;
   --dt-row-zebra: #f8f8f8;
   --dt-row-attributed: #eef3fc;
   /* Removed-row tint — soft red so "the page never saw this" reads at a
@@ -122,6 +128,9 @@
   --dt-console-error-text: #410e0b;
   --dt-console-error-bg: #fcebeb;
   --dt-status-orange: #e68a00;
+  /* Caution that is not a fault — a "3rd-party" chip, an expiry within
+     the day. Deep enough that a 9px chip word reads on its own tint. */
+  --dt-status-yellow: #855b00;
   --dt-sidebar-bg: #f5f5f5;
   --dt-sidebar-active: #e8f0fe;
   --dt-tab-active-border: #1a73e8;
@@ -163,6 +172,9 @@
   --dt-row-hover: #2a2a2a;
   --dt-row-selected: #062e61;
   --dt-row-clear-target: #4a3d12;
+  --dt-row-highlighted: rgba(253, 216, 53, 0.16);
+  --dt-row-highlighted-hover: rgba(253, 216, 53, 0.3);
+  --dt-row-highlighted-bar: #fdd835;
   --dt-row-zebra: #222;
   --dt-row-attributed: #23314a;
   --dt-row-attributed-removed: #3a1f1f;
@@ -184,6 +196,7 @@
   --dt-console-error-text: #f9dedc;
   --dt-console-error-bg: #4e3534;
   --dt-status-orange: #ffb74d;
+  --dt-status-yellow: #e3b341;
   --dt-sidebar-bg: #252525;
   --dt-sidebar-active: #062e61;
   --dt-tab-active-border: #8ab4f8;

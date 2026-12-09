@@ -23,7 +23,6 @@
 
 import type { WsScriptKind } from '@openheaders/core/scripts';
 import type {
-  ExecutionPlaceRole,
   ProxyMode,
   SocketIoProtocol,
   TlsVersion,
@@ -39,7 +38,6 @@ import type {
   WebSocketSpecLink,
 } from '@openheaders/core/types';
 import { decodeBase64Bytes, parseUrlQuery, splitUrlPath } from '@openheaders/core/utils';
-import type { WithLocalPlace } from '../../execution-place/local-place';
 import { type KeyValueRow, makeKvRow } from '../request-editor/KeyValueTable';
 
 /** The WebSocket request's slot record — its own kind's keys. */
@@ -120,7 +118,6 @@ export interface WebSocketDraft {
   /** `undefined` = inherit or verify-on (the safe default the transport
    *  applies); an explicit value is the request's own either way. */
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   /** The rest of the TLS policy — `undefined` = the runtime default. */
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
@@ -168,7 +165,6 @@ export interface WebSocketRequestUpdates {
   heartbeatMessage: string | undefined;
   heartbeatIntervalMs: number | undefined;
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
   tlsMaxVersion: TlsVersion | undefined;
@@ -274,7 +270,7 @@ export function splitSocketIoUrl(
   return { url: split.authority, namespace: namespace !== '' ? namespace : split.path };
 }
 
-export function draftFromWebSocketRequest(req: WithLocalPlace<WebSocketRequest>): WebSocketDraft {
+export function draftFromWebSocketRequest(req: WebSocketRequest): WebSocketDraft {
   // Split any `?…` suffix off the stored URL into structured params so
   // the URL⇄params sync works from a clean base; stored rows keep their
   // metadata and follow the URL-derived ones (URL first, table after).
@@ -329,7 +325,6 @@ export function draftFromWebSocketRequest(req: WithLocalPlace<WebSocketRequest>)
     heartbeatMessage: req.heartbeatMessage,
     heartbeatIntervalMs: req.heartbeatIntervalMs,
     sslVerification: req.sslVerification,
-    executionPlace: req.executionPlace,
     clientCertificateRef: req.clientCertificateRef,
     tlsMinVersion: req.tlsMinVersion,
     tlsMaxVersion: req.tlsMaxVersion,
@@ -338,7 +333,7 @@ export function draftFromWebSocketRequest(req: WithLocalPlace<WebSocketRequest>)
   };
 }
 
-export function buildWebSocketRequestUpdates(draft: WebSocketDraft): WithLocalPlace<WebSocketRequestUpdates> {
+export function buildWebSocketRequestUpdates(draft: WebSocketDraft): WebSocketRequestUpdates {
   return {
     description: draft.description,
     url: draft.url,
@@ -376,7 +371,6 @@ export function buildWebSocketRequestUpdates(draft: WebSocketDraft): WithLocalPl
     heartbeatMessage: draft.heartbeatMessage,
     heartbeatIntervalMs: draft.heartbeatIntervalMs,
     sslVerification: draft.sslVerification,
-    executionPlace: draft.executionPlace,
     clientCertificateRef: draft.clientCertificateRef,
     tlsMinVersion: draft.tlsMinVersion,
     tlsMaxVersion: draft.tlsMaxVersion,
@@ -388,9 +382,7 @@ export function buildWebSocketRequestUpdates(draft: WebSocketDraft): WithLocalPl
 /** Project a live `WebSocketRequest` into the same shape
  *  `buildWebSocketRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */
-export function canonicalWebSocketRequestProjection(
-  req: WithLocalPlace<WebSocketRequest>,
-): WithLocalPlace<WebSocketRequestUpdates> {
+export function canonicalWebSocketRequestProjection(req: WebSocketRequest): WebSocketRequestUpdates {
   return buildWebSocketRequestUpdates(draftFromWebSocketRequest(req));
 }
 

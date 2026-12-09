@@ -30,10 +30,14 @@ interface GraphqlSchemaTabProps {
   specs: GraphqlSpecBindingState;
   /** The endpoint is set — introspection has somewhere to go. */
   hasUrl: boolean;
+  /** Fetches the schema. Handed in only where that send is offered: the
+   *  tab has no Introspect or Refresh without it. */
+  onIntrospect?: () => void;
   /** Clears the request's own link (the introspection pick). */
   onUnlinkSpec: () => void;
-  /** Opens the editor's schema file picker. */
-  onImportSchema: () => void;
+  /** Opens the editor's schema file picker. Handed in only where the
+   *  person may make a spec: the tab has no import row without it. */
+  onImportSchema?: () => void;
   /** Switches the editor to the Spec tab — where the link is set. */
   onOpenSpecTab: () => void;
 }
@@ -42,6 +46,7 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
   state,
   specs,
   hasUrl,
+  onIntrospect,
   onUnlinkSpec,
   onImportSchema,
   onOpenSpecTab,
@@ -111,25 +116,27 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
               {t('workbench.editors.graphql.schema.introspectFailed', { message: introspection.message })}
             </Text>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Button
-              size="small"
-              type="primary"
-              loading={introspection.kind === 'loading'}
-              disabled={!hasUrl}
-              onClick={() => void state.introspect()}
-              data-testid="graphql-schema-introspect"
-            >
-              {fetchedAt !== null
-                ? t('workbench.editors.graphql.schema.refresh')
-                : t('workbench.editors.graphql.explorer.introspect')}
-            </Button>
-            {!hasUrl && (
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                {t('workbench.editors.graphql.explorer.needsUrl')}
-              </Text>
-            )}
-          </div>
+          {onIntrospect && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                size="small"
+                type="primary"
+                loading={introspection.kind === 'loading'}
+                disabled={!hasUrl}
+                onClick={onIntrospect}
+                data-testid="graphql-schema-introspect"
+              >
+                {fetchedAt !== null
+                  ? t('workbench.editors.graphql.schema.refresh')
+                  : t('workbench.editors.graphql.explorer.introspect')}
+              </Button>
+              {!hasUrl && (
+                <Text type="secondary" style={{ fontSize: 11 }}>
+                  {t('workbench.editors.graphql.explorer.needsUrl')}
+                </Text>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -186,14 +193,16 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text type="secondary" style={{ fontSize: 11 }}>
-          {t('workbench.editors.graphql.schema.or')}
-        </Text>
-        <Button size="small" onClick={onImportSchema} data-testid="graphql-schema-import">
-          {t('workbench.editors.graphql.explorer.importSchema')}
-        </Button>
-      </div>
+      {onImportSchema && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <Text type="secondary" style={{ fontSize: 11 }}>
+            {t('workbench.editors.graphql.schema.or')}
+          </Text>
+          <Button size="small" onClick={onImportSchema} data-testid="graphql-schema-import">
+            {t('workbench.editors.graphql.explorer.importSchema')}
+          </Button>
+        </div>
+      )}
 
       {summary !== null && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }} data-testid="graphql-schema-summary">

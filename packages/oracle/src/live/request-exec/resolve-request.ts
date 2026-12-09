@@ -13,6 +13,7 @@
  * that omits the hook attaches the last-synced bundle as-is.
  */
 
+import { holdLookups } from '@openheaders/core/arrival-trust';
 import type {
   AsapCredentials,
   AwsSigV4Credentials,
@@ -54,15 +55,18 @@ import { resolveProxyCredential } from '../dial-policy';
 import { resolveClientCertificate } from '../tls-policy';
 import { getTrustAnchorsForSend } from '../trust-anchors';
 import { collectionUidForRequest, resolveRequestAuth, resolveRequestSettings } from './ancestor-chain';
+import { type HeldResolution, readLeafHeld, settingsUnderHold } from './leaf-hold';
 import { acquireOAuth2Bundle, type OAuthRefreshFn, oauth2AuthorizationValue } from './oauth2-bundle';
 import { buildResolver } from './resolver-scope';
-import { scriptScopeOverResolver } from './script-scope';
+import { lookupsOf, scriptScopeOverResolver } from './script-scope';
 import { createTotpUsageTracker, type TotpUsage } from './totp-usage';
 import {
   batchRefusesSend,
   pathParamsAsWrittenOf,
   sentAsWrittenOf,
+  type TookReference,
   UNRESOLVED_REQUEST_LEAD,
+  underHeldHint,
   unresolvedReferenceLines,
 } from './unresolved-references';
 
@@ -275,6 +279,9 @@ export interface ResolvedRequestOutcome {
    *  `oh.vault.get` — the resolver and context above, so a script sees
    *  exactly what a `{{ref}}` in the request would. */
   scope: ScriptVariableScope;
+  /** `null` unless this device holds the send back (`leaf-hold.ts`);
+   *  then what its resolution went without, for the runner to say. */
+  held: HeldResolution | null;
 }
 
 export type { OAuthRefreshFn } from './oauth2-bundle';
@@ -363,37 +370,41 @@ export async function resolveRequest(
     options.resolveSecretManager === false
       ? undefined
       : collectTemplateVariableNames(collectRequestTemplateStrings(gated));
+  // The collection the leaf lives in, off the same ancestor chain the
+  // auth walk uses — the tree index, never the request's stored path.
+  // Its variables are the send's collection scope, and it is the unit
+  // trust at arrival may hold.
+  const collectionId = collectionUidForRequest(request, scopeWorkspaceId);
+  // Trust at arrival, read ONCE for this send (`leaf-hold.ts`): a held
+  // send resolves through the held lookups below, reads no token in
+  // `applyAuth`, names no vault entry by a setting, and its runner runs
+  // no script of it.
+  const held = await readLeafHeld(scopeWorkspaceId, collectionId);
+  const dial = settingsUnderHold(held, settings);
   const { resolver, context: scope } = await buildResolver(
     options.workspaceId,
     options.stepCaptures,
     secretNames,
     options.environmentId,
+    held,
   );
-  // The collection scope reads off the same ancestor chain the auth
-  // walk uses — the tree index, never the request's stored path.
-  const context = {
-    collectionId: collectionUidForRequest(request, scope.workspaceId),
-    environmentId: options.environmentId,
-  };
+  const context = { collectionId, environmentId: options.environmentId };
+  const hold = held ? holdLookups(lookupsOf(resolver, context)) : null;
+  const lookups = hold ?? lookupsOf(resolver, context);
+  const took: TookReference | undefined =
+    hold === null ? undefined : (error) => hold.took(error.namespace, error.variableName);
 
   // The gate: a `{{ref}}` no scope answers rides AS WRITTEN (the
   // resolver leaves it literal; the send names it in `sentAsWritten`
   // and the response says what the server made of it), while a secret
   // manager's typed failure refuses the send — one rule by reason, the
-  // core resolver's `refusesSend`, the session kinds' too.
-  const resolvable = isRequestResolvable(
-    gated,
-    (name) => resolver.resolve(name, context),
-    (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-  );
+  // core resolver's `refusesSend`, the session kinds' too. A reference
+  // a held send's lookups took rides the same way, under its own line.
+  const resolvable = isRequestResolvable(gated, lookups.flat, lookups.scoped);
   const secretManagerReferencesKept: string[] = [];
   let sentAsWritten: SentAsWrittenReference[] | undefined;
   if (!resolvable) {
-    const errors = collectRequestResolutionErrors(
-      gated,
-      (name) => resolver.resolve(name, context),
-      (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-    );
+    const errors = collectRequestResolutionErrors(gated, lookups.flat, lookups.scoped);
     // The copy-as-command path never resolves a secret-manager entry:
     // its references stay literal and gate nothing on their own (the
     // copied command carries the reference, never the value); beside a
@@ -408,12 +419,14 @@ export async function resolveRequest(
       (error.namespace === 'vault' || error.namespace === null) && keptUnresolved.has(error.variableName);
     const refuses = copying ? errors.some((error) => !isKept(error)) : batchRefusesSend(errors);
     if (refuses) {
-      throw new UnresolvedRequestError(unresolvedRequestMessage(errors, keptUnresolved), errors);
+      // A refusal names a reference the hold took under the hold's line.
+      const named = took === undefined ? errors : underHeldHint(errors, took);
+      throw new UnresolvedRequestError(unresolvedRequestMessage(named, keptUnresolved), named);
     }
     if (copying) {
       for (const error of errors) secretManagerReferencesKept.push(error.reference);
     } else {
-      sentAsWritten = sentAsWrittenOf(errors);
+      sentAsWritten = sentAsWrittenOf(errors, took);
     }
   }
 
@@ -431,11 +444,7 @@ export async function resolveRequest(
   const totp = createTotpUsageTracker(scope.vault);
 
   const resolveStr = (s: string): string => {
-    const result = resolveTemplate(
-      s,
-      (name) => resolver.resolve(name, context),
-      (name, ns) => resolver.resolveScopedWithDiagnostics(name, ns, context),
-    );
+    const result = resolveTemplate(s, lookups.flat, lookups.scoped);
     totp.observe(result.variables);
     return result.result;
   };
@@ -459,6 +468,7 @@ export async function resolveRequest(
   const applied = await applyAuth(effectiveAuth, headers, enabledParams, resolveStr, {
     workspaceId: scope.workspaceId ?? undefined,
     refreshOAuth: options.refreshOAuth,
+    held,
   });
 
   // SigV4 credentials resolve here but sign at execute time — see
@@ -589,13 +599,13 @@ export async function resolveRequest(
   resolvedUrl = appendQueryParams(resolvedUrl, enabledParams);
 
   // ── Client certificate (ref → PEM against the local vault) ──
-  const clientCertificate = resolveClientCertificate(settings.clientCertificateRef, scope.vault);
+  const clientCertificate = resolveClientCertificate(dial.settings.clientCertificateRef, scope.vault);
   // ── SNI override — a template like the URL; an empty resolution
   //    reads as no override ──
   const sniServerName = settings.sniServerName !== undefined ? resolveStr(settings.sniServerName).trim() : '';
 
   // ── Proxy credential (ref → user:password against the local vault) ──
-  const proxyCredential = resolveProxyCredential(settings.proxyCredentialRef, scope.vault);
+  const proxyCredential = resolveProxyCredential(dial.settings.proxyCredentialRef, scope.vault);
 
   // ── Trust anchors (the workspace the run resolved against + this device) ──
   // Same workspace pin the cookie jar keys on: an unpinned send
@@ -673,7 +683,8 @@ export async function resolveRequest(
     },
     totpUsed: totp.used,
     secretManagerReferencesKept,
-    scope: scriptScopeOverResolver(resolver, context, scope.vault, totp),
+    scope: scriptScopeOverResolver(resolver, context, scope.vault, totp, lookups),
+    held: held ? { oauthToken: applied.oauthTokenHeld === true, entries: dial.entries } : null,
   };
 }
 
@@ -707,12 +718,16 @@ export function pathParamSubstitutions(
 interface ApplyAuthOptions {
   workspaceId?: string;
   refreshOAuth?: OAuthRefreshFn;
+  /** The send is held back on this device: its OAuth token is not read. */
+  held?: boolean;
 }
 
 /** What `applyAuth` hands back beyond the folded headers / params:
- *  the DPoP proof material when the oauth2 bundle is key-bound. */
+ *  the DPoP proof material when the oauth2 bundle is key-bound, and
+ *  the word that a held send's token was not read. */
 export interface AppliedAuth {
   dpop?: OAuth2DpopProofMaterial;
+  oauthTokenHeld?: true;
 }
 
 /**
@@ -816,7 +831,9 @@ export async function applyAuth(
     // <access_token>`. The hook owns its failure semantics: returning
     // `null` means a recoverable refresh failure (we attach the stale
     // bundle so the target's 401 is the actionable signal); throwing
-    // means an unexpected error the caller should surface.
+    // means an unexpected error the caller should surface. A held send
+    // reads no bundle at all and goes with no token.
+    if (opts.held) return { oauthTokenHeld: true };
     const bundle = await acquireOAuth2Bundle(auth, {
       ...(opts.workspaceId !== undefined ? { workspaceId: opts.workspaceId } : {}),
       ...(opts.refreshOAuth !== undefined ? { refreshOAuth: opts.refreshOAuth } : {}),

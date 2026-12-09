@@ -55,7 +55,7 @@ function answersOf(key: string): Map<string, FormerFile | null> {
 
 /** The wire's entity as the listing takes it; the workspace's one-file pages are never former. */
 function formerEntityOf(ref: WorkspaceTreeEntityRefWire): FormerEntity | null {
-  if (ref.kind === 'workspace-variables' || ref.kind === 'vault') return null;
+  if (ref.kind === 'workspace-variables' || ref.kind === 'vault' || ref.kind === 'spec-rules') return null;
   return {
     kind: ref.kind,
     uid: ref.uid,

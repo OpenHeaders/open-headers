@@ -255,3 +255,42 @@
   color: var(--dt-text-muted);
   font-size: 11px;
 }
+
+/* ── The panel's question before a destructive act ─────────────
+ * A small popover hung from the control that asked (a cookie's bin, a
+ * Storage section's Clear), in the panel's own text size rather than
+ * the library's. */
+.dt-confirm-popover {
+  max-width: 250px;
+  overflow-wrap: anywhere;
+}
+.dt-confirm-popover .ant-popover-container {
+  padding: 8px 10px;
+}
+.dt-confirm-popover .ant-popconfirm-message {
+  margin-bottom: 8px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.dt-confirm-popover .ant-popconfirm-message-icon {
+  font-size: 12px;
+  line-height: 16px;
+}
+.dt-confirm-popover .ant-popconfirm-message-icon .anticon {
+  font-size: 12px;
+}
+.dt-confirm-popover .ant-popconfirm-title {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.dt-confirm-popover .ant-popconfirm-description {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.dt-confirm-popover .ant-popconfirm-buttons .ant-btn {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+}

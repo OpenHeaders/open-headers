@@ -203,7 +203,16 @@ describe('DialRows — on every Settings tab', () => {
   it('the WebSocket tab seats the rows between the subprotocols and the socket path and merges the value', () => {
     const setDraft = vi.fn();
     const draft = draftFromWebSocketRequest(websocketRequest);
-    render(scoped(<WebSocketSettingsTab draft={draft} setDraft={setDraft} socketioFlavor={false} />));
+    render(
+      scoped(
+        <WebSocketSettingsTab
+          draft={draft}
+          setDraft={setDraft}
+          place={{ own: undefined, pick: () => {} }}
+          socketioFlavor={false}
+        />,
+      ),
+    );
     const subprotocols = screen.getByTestId('websocket-subprotocols');
     const pin = screen.getByTestId('websocket-resolve-to-address');
     const socket = screen.getByTestId('websocket-unix-socket');
@@ -220,6 +229,7 @@ describe('DialRows — on every Settings tab', () => {
         <GrpcSettingsTab
           draft={draftFromGrpcRequest(grpcRequest)}
           setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
           sendInvalidMessage={false}
           onSendInvalidMessageChange={() => {}}
         />,
@@ -227,7 +237,16 @@ describe('DialRows — on every Settings tab', () => {
     );
     expect(screen.getByTestId('grpc-proxy-mode')).toBeTruthy();
     cleanup();
-    render(scoped(<MqttSettingsTab draft={draftFromMqttRequest(mqttRequest)} setDraft={() => {}} v5 />));
+    render(
+      scoped(
+        <MqttSettingsTab
+          draft={draftFromMqttRequest(mqttRequest)}
+          setDraft={() => {}}
+          place={{ own: undefined, pick: () => {} }}
+          v5
+        />,
+      ),
+    );
     expect(screen.getByTestId('mqtt-proxy-mode')).toBeTruthy();
     const pin = screen.getByTestId('mqtt-resolve-to-address');
     const timeout = screen.getByTestId('mqtt-timeout');

@@ -31,6 +31,7 @@ import { buildAddEnvironmentBatch, buildDeleteEnvironmentBatch } from '../../src
 import {
   buildAddLiveVariableBatch,
   buildDeleteLiveVariableBatch,
+  buildLiveVariableOverrideBatch,
   buildUpdateLiveVariableBatch,
 } from '../../src/sync-builders/mutations/live-variable-mutations';
 import {
@@ -143,6 +144,14 @@ const cases: Array<{ label: string; payload: MutatorIntent }> = [
     label: 'liveVariable.buildUpdateLiveVariableBatch (empty patch)',
     payload: buildUpdateLiveVariableBatch('lv-1', {}, ctx()),
   },
+  {
+    label: 'liveVariable.buildLiveVariableOverrideBatch (set)',
+    payload: buildLiveVariableOverrideBatch('lv-1', { value: 'typed' }, ctx()),
+  },
+  {
+    label: 'liveVariable.buildLiveVariableOverrideBatch (clear)',
+    payload: buildLiveVariableOverrideBatch('lv-1', null, ctx()),
+  },
   { label: 'liveWorkflow.buildAddLiveWorkflowBatch', payload: buildAddLiveWorkflowBatch(liveWorkflow(), ctx()) },
   { label: 'liveWorkflow.buildDeleteLiveWorkflowBatch', payload: buildDeleteLiveWorkflowBatch('wf-1', ctx()) },
   {
@@ -233,12 +242,30 @@ describe('sync-builders side effects — content', () => {
       buildAddLiveVariableBatch(liveVariable(), ctx()),
       buildDeleteLiveVariableBatch('lv-1', ctx()),
       buildUpdateLiveVariableBatch('lv-1', { enabled: false }, ctx()),
+      buildLiveVariableOverrideBatch('lv-1', { value: 'typed' }, ctx()),
+      buildLiveVariableOverrideBatch('lv-1', null, ctx()),
     ]) {
       expect(payload.sideEffects.length).toBeGreaterThan(0);
       for (const intent of payload.sideEffects) {
         expect(intent).toEqual({ kind: INVALIDATE_RESOLVER, key: 'lv-1', hlc });
       }
     }
+  });
+
+  it('a live variable override is one mutation of its own: the whole override set, or the field unset', () => {
+    const until = 1_800_000_000_000;
+    const set = buildLiveVariableOverrideBatch('lv-1', { value: 'typed', until }, ctx());
+    expect(set.batch.mutations.map((envelope) => envelope.body)).toEqual([
+      { kind: 'setField', type: 'live-variable', id: 'lv-1', path: 'manualOverride', value: { value: 'typed', until } },
+    ]);
+    const cleared = buildLiveVariableOverrideBatch('lv-1', null, ctx());
+    expect(cleared.batch.mutations.map((envelope) => envelope.body)).toEqual([
+      { kind: 'unsetField', type: 'live-variable', id: 'lv-1', path: 'manualOverride' },
+    ]);
+  });
+
+  it('an update of a live variable skips a field given as cleared', () => {
+    expect(buildUpdateLiveVariableBatch('lv-1', { manualOverride: undefined }, ctx()).batch.mutations).toEqual([]);
   });
 
   it('an empty live-variable update derives no side effect', () => {

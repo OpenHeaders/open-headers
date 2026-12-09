@@ -4,7 +4,7 @@
  */
 
 import type { ResourceTimingEntry } from '../resource-timing';
-import type { RequestMutation, ScriptConsoleEntry, ScriptExecutionMode, TestAssertion } from '../scripts';
+import type { RequestMutation, ScriptConsoleEntry, ScriptExecutionMode, ScriptKind, TestAssertion } from '../scripts';
 import type { InheritableSettingKey } from './collection';
 import type { ConcreteAuthConfig, CredentialsMode } from './request';
 
@@ -248,13 +248,59 @@ export interface InheritedSettingSource {
  * gates speak. A send carries the list beside its other resolve-time
  * attributions, on success and error alike; absent when every token
  * resolved. A secret manager's typed failure never lands here — that
- * reference refuses the send instead.
+ * reference refuses the send instead. A `{{reference}}` the device
+ * would have answered and held back (`kind: 'held'`, see
+ * {@link ExecutedHeldBack}) rides the same way, under its own hint.
  */
 export interface SentAsWrittenReference {
   reference: string;
   hint: string;
-  /** Absent for a `{{reference}}`; `'path-param'` for a `:name` segment. */
-  kind?: 'path-param';
+  /** Absent for a `{{reference}}` nothing answered; `'path-param'` for a
+   *  `:name` segment; `'held'` for a `{{reference}}` held back. */
+  kind?: 'path-param' | 'held';
+}
+
+/** One script a held send carries and did not run — its slot and its level of the chain. */
+export interface HeldBackScript {
+  kind: ScriptKind;
+  level: 'collection' | 'folder' | 'request';
+  uid: string;
+  name: string;
+}
+
+/**
+ * What a send went without because this device has not yet trusted the
+ * collection (or the workspace) it lives in — trust at arrival, the
+ * core's `arrival-trust`. The send goes all the same: none of its
+ * scripts ran, and nothing the device keeps secret was read for it.
+ * The references held back ride `sentAsWritten` under `kind: 'held'`;
+ * this names the rest. Absent when the send is not held, and when a
+ * held send had no script to run and nothing to read.
+ */
+export interface ExecutedHeldBack {
+  /** The chain's scripts, none of them run, in the order they would have. */
+  scripts: HeldBackScript[];
+  /** The send's OAuth 2.0 token was not read off this device. */
+  oauthToken?: true;
+  /** The vault entry the send's client-certificate setting names: not read, and the send went with no certificate. */
+  clientCertificate?: string;
+  /** The vault entry the send's proxy-credentials setting names: not read, and the send went to its proxy with none. */
+  proxyCredential?: string;
+}
+
+/** The vault entries a held send names by a setting and does not read. */
+export type HeldBackEntries = Pick<ExecutedHeldBack, 'clientCertificate' | 'proxyCredential'>;
+
+/**
+ * What a live frame says a held session went without while it is still
+ * open — the snapshot's {@link ExecutedHeldBack} and the references
+ * among its Connect-time `sentAsWritten` that were held back, as they
+ * will stand. Known where the hold is read, at Connect; display-only,
+ * superseded by the snapshot.
+ */
+export interface LiveHeldBack {
+  heldBack?: ExecutedHeldBack;
+  sentAsWritten?: SentAsWrittenReference[];
 }
 
 /**
@@ -488,6 +534,8 @@ export interface ExecutedRequestSnapshot {
    * resolved. Stamped at resolve time on success and error alike.
    */
   sentAsWritten?: SentAsWrittenReference[];
+  /** What this send went without, held back — see {@link ExecutedHeldBack}. */
+  heldBack?: ExecutedHeldBack;
   /**
    * The `Cookie` header value the runtime's cookie jar attached to the
    * FIRST hop of this send (the per-request `cookieJar` opt-in, honored

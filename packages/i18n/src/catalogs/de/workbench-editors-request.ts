@@ -1338,7 +1338,7 @@ export const workbenchEditorsRequest = {
     'Antwort aussieht.',
   'workbench.editors.request.settings.executionPlace': 'Ausführung auf',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Wo die Verbindung dieser Anfrage geöffnet wird: Automatisch oder einer der Orte, die dieses Gerät kennt, so wie die Liste sie nennt. Wird nur auf diesem Gerät mit der Anfrage gespeichert — nie mit anderen synchronisiert. Automatisch führt sie hier aus, wenn dieses Gerät es kann, sonst am einzigen Ort, der es kann. Die Ort-Schaltfläche neben Speichern bearbeitet dieselbe Wahl.',
+    'Wo die Verbindung dieser Anfrage geöffnet wird: Automatisch oder einer der Orte, die dieses Gerät kennt, so wie die Liste sie nennt. Bleibt nur auf diesem Gerät — nie mit anderen synchronisiert. Automatisch führt sie hier aus, wenn dieses Gerät es kann, sonst am einzigen Ort, der es kann. Die Ort-Schaltfläche neben Speichern bearbeitet dieselbe Wahl.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Automatisch',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1480,6 +1480,67 @@ export const workbenchEditorsRequest = {
     'Nur verwenden, wenn du allen vertraust, die die Scripts dieses Arbeitsbereichs bearbeiten können',
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Gilt für jede Anfrage in diesem Arbeitsbereich, nur auf diesem Gerät — die Wahl synchronisiert nie.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Auf diesem Gerät nicht vertraut',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripts in dieser Sammlung laufen nicht, und ihre Anfragen lesen kein auf diesem Gerät gespeichertes Geheimnis, bis du ihr vertraust.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripts in diesem Arbeitsbereich laufen nicht, und seine Anfragen lesen kein auf diesem Gerät gespeichertes Geheimnis, bis du ihm vertraust; was seine Bearbeiter später ändern, gilt dann ebenfalls als vertraut.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Dieser Arbeitsbereich führt Scripts im Entwicklermodus aus: Sobald du vertraust, erhalten sie vollen Systemzugriff.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Script in dieser Sammlung, ihren Ordnern und ihren Anfragen',
+      other: '{count} Scripts in dieser Sammlung, ihren Ordnern und ihren Anfragen',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Script in den Sammlungen, Ordnern und Anfragen dieses Arbeitsbereichs',
+      other: '{count} Scripts in den Sammlungen, Ordnern und Anfragen dieses Arbeitsbereichs',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Keine',
+  'workbench.editors.request.arrivalTrust.note': 'Nur auf diesem Gerät — die Wahl synchronisiert nie.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Dieser Sammlung vertrauen',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Diesem Arbeitsbereich vertrauen',
+  'workbench.editors.request.arrivalTrust.failed': 'Die Wahl konnte nicht gespeichert werden. Versuch es erneut.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Nicht vertraut · {count} Script nicht ausgeführt',
+      other: 'Nicht vertraut · {count} Scripts nicht ausgeführt',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Nicht vertraut',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Vor dem Vertrauen gesendet',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Vor dem Vertrauen gesendet · {count} Script nicht ausgeführt',
+      other: 'Vor dem Vertrauen gesendet · {count} Scripts nicht ausgeführt',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Vor dem Vertrauen gesendet',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    'Diese Anfrage lief ohne ihre Scripts und ohne die Geheimnisse dieses Geräts: Ihr wurde auf diesem Gerät nicht vertraut.',
+  'workbench.editors.request.arrivalTrust.notRun': 'Nicht ausgeführt',
+  'workbench.editors.request.arrivalTrust.notRead': 'Nicht gelesen',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth-2.0-Token',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Client-Zertifikat',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Proxy-Anmeldedaten',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Erst vertrauen, dann erneut versuchen.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Jetzt vertraut: Versuch es erneut.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Erneut senden',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    'Diese Anfrage läuft ohne ihre Scripts und ohne die Geheimnisse dieses Geräts: Ihr wurde beim Start auf diesem Gerät nicht vertraut.',
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Erst vertrauen, dann neu starten.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Jetzt vertraut: Starte sie neu.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Vor dem Vertrauen gestartet',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Vor dem Vertrauen gestartet · {count} Script nicht ausgeführt',
+      other: 'Vor dem Vertrauen gestartet · {count} Scripts nicht ausgeführt',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Vor dem Vertrauen gestartet',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

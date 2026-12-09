@@ -14,11 +14,16 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': 'Sintaxis de los filtros',
-  'panel.docs.nav.filterSyntax.summary':
-    'Tokens de texto, filtros de propiedad y los conmutadores de coincidencia — cada tarjeta filtra una misma ' +
-    'captura de ejemplo compartida.',
+  'panel.docs.nav.filterSyntax.summary': 'Lo que lee un campo de filtro.',
+  'panel.docs.nav.filterText.summary':
+    'Palabras sueltas, un signo menos inicial para excluir y comillas para una frase exacta.',
+  'panel.docs.nav.filterProperties.summary':
+    'Tokens key:value que comprueban un atributo de la solicitud — dominio, estado, método, tipo, encabezado, tamaño, caché.',
+  'panel.docs.nav.filterToggles.summary':
+    'Mayúsculas y minúsculas, palabra completa y regex — los tres conmutadores de cada campo de filtro y sus teclas.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Las claves de propiedad de los filtros de Headers, Cookies e Initiator, y qué comparan los campos de texto simple.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'El filtro de tráfico combina texto libre,',
@@ -41,7 +46,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'La captura de ejemplo',
   'panel.docs.filterSyntax.headingProperty': 'Filtros de propiedad',
   'panel.docs.filterSyntax.headingToggles': 'Conmutadores de coincidencia',
-  'panel.docs.filterSyntax.headingElsewhere': 'En cualquier otra parte',
 
   'panel.docs.filterSyntax.textTitle': 'Texto',
   'panel.docs.filterSyntax.text1':
@@ -129,7 +133,7 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     'son el mismo filtro. Activado, el término debe coincidir con las mayúsculas y minúsculas exactas de la URL.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'Con Aa activado, «Users» no coincide con nada — todas las URL de la captura están en minúsculas.',
+    'Con {glyph} activado, «Users» no coincide con nada — todas las URL de la captura están en minúsculas.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Palabra completa',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'El término solo coincide en los límites de palabra —',
@@ -137,7 +141,7 @@ export const panelDocs = {
     'y compañía cuentan como límites. Úsalo cuando un término corto queda enterrado dentro de palabras más ' +
     'largas.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '«user» ya no coincide dentro de «users» — con ab desactivado, la solicitud #7 coincidiría.',
+    '«user» ya no coincide dentro de «users» — con {glyph} desactivado, la solicitud #7 coincidiría.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

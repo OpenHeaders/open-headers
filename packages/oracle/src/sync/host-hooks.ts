@@ -29,6 +29,7 @@ import type {
   SyncRequestFolderPostState,
   SyncRequestPostState,
   SyncRulePostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -39,7 +40,7 @@ import type {
   SyncWorkspaceVariablesPostState,
 } from '@openheaders/core/protocol';
 import type { FieldOrigin, MutationEnvelope, MutatorOutcome } from '@openheaders/core/sync';
-import type { LogEntry, Rule } from '@openheaders/core/types';
+import type { LogEntry, Person, Rule } from '@openheaders/core/types';
 import type { PausedUids } from '@openheaders/core/utils';
 import type { SecretManagerFailures, SecretManagerRegistry, TotpRegistry } from '@openheaders/core/variables';
 
@@ -82,6 +83,7 @@ export interface OracleSyncBroadcastEvent {
   oauthBundlePostState?: SyncOAuthBundlePostState;
   pauseMarkersPostState?: SyncPauseMarkersPostState;
   trustedRootsPostState?: SyncTrustedRootsPostState;
+  specRulesPostState?: SyncSpecRulesPostState;
   workspaceRootsPostState?: SyncWorkspaceRootsPostState;
   layoutStatePostState?: SyncLayoutStatePostState;
   filesPostState?: SyncFilesPostState;
@@ -214,6 +216,24 @@ export interface OracleHostHooks {
    * workspace's rule view.
    */
   onWorkspaceSwitched?: (nextRules: readonly Rule[], pausedUids: PausedUids) => void;
+  /**
+   * Who a user id is, as a row of a workspace's people record — `null`
+   * for an id this host does not know. Installed by the hosts that hold
+   * a directory of the people they admit (the shared daemon spine); its
+   * presence is what makes a host write that record for the workspaces
+   * it speaks for (`people-writer.ts`). Absent = this host answers no
+   * names and writes no row.
+   */
+  resolvePerson?: (userId: string) => Promise<Person | null>;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a person is at it to trust what
+   * arrives, so a workspace a wire brings here is held until they do
+   * (the inbound bridge). A browser host says so always; the shared
+   * daemon spine hands on its config's option. Absent = off: a server by
+   * itself keeps no trust and marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 export interface OracleStatusReport {

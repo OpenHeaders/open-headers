@@ -13,7 +13,8 @@
 
 /** No-op: the TS language service is omitted from the Firefox build —
  *  no ambient declaration applier installs, so the Scripts tab's kind
- *  writes stay inert. */
+ *  writes stay inert, no globals writer, and no declaration asker, so a
+ *  script editor's own checks mark nothing. */
 export function configureTsLanguageService(): void {}
 
 /** No worker: Firefox ships no TS language service, so `getWorker` falls

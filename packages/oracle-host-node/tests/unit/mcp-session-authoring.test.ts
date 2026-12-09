@@ -30,9 +30,10 @@ import { type McpToolDefinition, McpToolInputError } from '../../src/mcp/registr
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-session-authoring';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 const MINTED_UID = /^[a-z0-9]{8}$/;
 
 const tools = new Map<string, McpToolDefinition>(
@@ -74,7 +75,7 @@ async function saveProbe(overrides: Partial<MqttRequest> = {}): Promise<void> {
     userProperties: [],
     ...overrides,
   };
-  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId), null));
+  await applyMcpMutation(buildMqttAddBatch(probe, mintMcpContext(wsId, CTX), null), CTX);
 }
 
 const LISTEN = { id: 'probe', action: 'listen', sessionRequestUid: 'mqttprob', timeoutMs: 5_000, captures: [] };
@@ -108,9 +109,10 @@ async function rebootSteps(): Promise<Record<string, unknown>[]> {
 
 const stored = (): LiveWorkflow[] => snapshotLiveWorkflowPostStates(wsId).map((ps) => ps.workflow);
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
 });
 
@@ -206,52 +208,91 @@ describe('what the model refuses, the save tool refuses by the same sentence', (
     );
   });
 
-  it('refuses a refresh policy other than manual, at the create and on a patch', async () => {
+  it('takes a refresh policy like any other workflow, at the create and on a patch', async () => {
     const steps = await rebootSteps();
-    const sentence =
-      'invalid workflow: A workflow with a session step is refreshed by hand; this one\'s refresh policy is "interval".';
 
-    await expect(
-      call('workflows_save', { workflow: { name: 'Reboot', steps, refresh: { kind: 'interval', seconds: 60 } } }),
-    ).rejects.toThrow(sentence);
-    const created = (await call('workflows_save', { workflow: { name: 'Reboot', steps } })) as {
-      workflow: { uid: string };
-    };
-    await expect(
-      call('workflows_save', { uid: created.workflow.uid, workflow: { refresh: { kind: 'interval', seconds: 60 } } }),
-    ).rejects.toThrow(sentence);
-    expect(stored()[0].refresh).toEqual({ kind: 'manual' });
+    const created = (await call('workflows_save', {
+      workflow: { name: 'Reboot', steps, refresh: { kind: 'interval', seconds: 60 } },
+    })) as { workflow: { uid: string } };
+    expect(stored()[0].refresh).toEqual({ kind: 'interval', seconds: 60 });
+
+    await call('workflows_save', {
+      uid: created.workflow.uid,
+      workflow: { refresh: { kind: 'interval', seconds: 300 } },
+    });
+    expect(stored()[0].refresh).toEqual({ kind: 'interval', seconds: 300 });
   });
 });
 
-describe('a workflow that holds a session gives a verdict', () => {
-  const sentence =
-    "'exposes' cannot bind — a workflow with session steps gives a verdict; its captures are not exposed as live variables.";
+describe('a workflow that holds a session exposes its captures like any other', () => {
+  // A snapshot is listed by uid, and a binding's uid is minted at random: the bindings are read by name.
+  const bindings = () =>
+    snapshotLiveVariablePostStates(wsId)
+      .map(({ liveVariable: { name, stepId, captureName } }) => ({ name, stepId, captureName }))
+      .sort((a, b) => a.name.localeCompare(b.name));
 
-  it('takes no exposes at the create, and saves nothing', async () => {
-    const authoring = call('workflows_save', {
+  it('binds a call’s capture and an expect’s at the create', async () => {
+    const result = (await call('workflows_save', {
       workflow: { name: 'Reboot', steps: await rebootSteps() },
-      exposes: [{ name: 'rebootCommand', stepId: 'reboot', captureName: 'command' }],
-    });
+      exposes: [
+        { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
+        { name: 'deviceState', stepId: 'status', captureName: 'state' },
+      ],
+    })) as { liveVariables: Array<{ reference: string }> };
 
-    await expect(authoring).rejects.toThrow(sentence);
-    expect(stored()).toEqual([]);
-    expect(snapshotLiveVariablePostStates(wsId)).toEqual([]);
+    expect(result.liveVariables.map((each) => each.reference)).toEqual([
+      '{{live.rebootCommand}}',
+      '{{live.deviceState}}',
+    ]);
+    expect(bindings()).toEqual([
+      { name: 'deviceState', stepId: 'status', captureName: 'state' },
+      { name: 'rebootCommand', stepId: 'reboot', captureName: 'command' },
+    ]);
   });
 
-  it('takes none on a patch either', async () => {
+  it('binds one on a patch', async () => {
     const created = (await call('workflows_save', { workflow: { name: 'Reboot', steps: await rebootSteps() } })) as {
       workflow: { uid: string };
     };
 
+    await call('workflows_save', {
+      uid: created.workflow.uid,
+      workflow: {},
+      exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+    });
+
+    expect(bindings()).toEqual([{ name: 'deviceState', stepId: 'status', captureName: 'state' }]);
+  });
+
+  it('refuses a capture the session step does not declare, and one on a listen, which captures nothing', async () => {
+    const steps = await rebootSteps();
+
     await expect(
       call('workflows_save', {
-        uid: created.workflow.uid,
-        workflow: {},
-        exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+        workflow: { name: 'Reboot', steps },
+        exposes: [{ name: 'uptime', stepId: 'status', captureName: 'uptime' }],
       }),
-    ).rejects.toThrow(sentence);
-    expect(snapshotLiveVariablePostStates(wsId)).toEqual([]);
+    ).rejects.toThrow("'exposes[0]' references unknown capture 'uptime' on step 'status'");
+    await expect(
+      call('workflows_save', {
+        workflow: { name: 'Reboot', steps },
+        exposes: [{ name: 'ready', stepId: 'probe', captureName: 'ready' }],
+      }),
+    ).rejects.toThrow("'exposes[0]' references unknown capture 'ready' on step 'probe'");
+    expect(stored()).toEqual([]);
+    expect(bindings()).toEqual([]);
+  });
+
+  it('refuses a patch that removes the capture a live variable is bound to on a session step', async () => {
+    const created = (await call('workflows_save', {
+      workflow: { name: 'Reboot', steps: await rebootSteps() },
+      exposes: [{ name: 'deviceState', stepId: 'status', captureName: 'state' }],
+    })) as { workflow: { uid: string } };
+    const without = stored()[0].steps.map((step) => (isExpectStep(step) ? { ...step, captures: [] } : step));
+
+    await expect(call('workflows_save', { uid: created.workflow.uid, workflow: { steps: without } })).rejects.toThrow(
+      'this patch removes the step/capture behind {{live.deviceState}}',
+    );
   });
 });
 
@@ -276,7 +317,7 @@ describe('a step of an action the model does not know', () => {
       enabled: true,
       published: true,
     });
-    await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+    await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
 
     await call('workflows_save', { uid: 'wfdevice', workflow: { name: 'Probe dev-1' } });
     await expect(call('workflows_save', { uid: 'wfdevice', workflow: { steps: [LISTEN] } })).rejects.toThrow(

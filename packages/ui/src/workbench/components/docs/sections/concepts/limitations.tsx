@@ -5,7 +5,7 @@
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { LimitationsOverviewDiagram } from '../../diagrams';
-import { Callout, DiagramFrame, DocParagraph, SurfaceContext } from '../../shared';
+import { Callout, DiagramFrame, DocParagraph, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 export const LimitationsSection: React.FC = () => {
   const t = useT();

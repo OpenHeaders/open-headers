@@ -3,7 +3,8 @@
  * thin, request-free counterpart of the detail tab's CookieRow (no
  * direction, HAR joins, attribution chips or override CTA; those only
  * mean something on a captured request). Columns: Name · Value ·
- * Domain·Path · Expires · Sec, with the grid's hover edit/delete lane.
+ * Domain·Path · Partition · Expires · Sec, with the grid's hover
+ * edit/delete lane.
  * A single click opens the cookie as a full editor-tab document; the
  * pencil's CookieEditPopover stays for quick edits.
  */
@@ -13,11 +14,12 @@ import { type Translate, useLocale } from '@openheaders/ui/context/LocaleContext
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
 import { useMemo } from 'react';
 import { introspectWithAuthScheme } from '../../data/auth-scheme';
-import { jarCookieToEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, jarCookieToEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry } from '../../data/cookies/cookie-format';
 import type { JarCookie, JarCookieEdit } from '../../data/cookies/cookie-jar-cache';
 import { introspectionDetected, introspectionHint } from '../../data/value-introspect';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
+import { CookieDeleteConfirm } from '../detail/cookies/CookieDeleteConfirm';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { SecurityGlyphs } from '../detail/cookies/SecurityGlyphs';
 
@@ -26,8 +28,9 @@ import { SecurityGlyphs } from '../detail/cookies/SecurityGlyphs';
 // as raw holes inside the keyed sentences.
 export function buildCookieRowLabels(t: Translate) {
   return {
-    notSentTitle: (reason: string) => t('panel.storage.cookieRow.notSentTitle', { reason }),
-    notSentAria: (name: string, reason: string) => t('panel.storage.cookieRow.notSentAria', { name, reason }),
+    notSentTitle: (host: string, reason: string) => t('panel.storage.cookieRow.notSentTitle', { host, reason }),
+    notSentAria: (name: string, host: string, reason: string) =>
+      t('panel.storage.cookieRow.notSentAria', { name, host, reason }),
     partitionedUnder: (key: string) => t('panel.storage.cookieRow.partitionedUnder', { key }),
     editTitle: t('panel.storage.cookieRow.editTitle'),
     editAria: (name: string) => t('panel.storage.cookieRow.editAria', { name }),
@@ -42,14 +45,15 @@ interface CookieJarRowProps {
   /** Position in the section's display order — the grid's keyboard
    *  reveal finds the row through it (`data-entry-index`). */
   entryIndex: number;
-  /** The inspected scope's URL — the edit popover's live jar sync
-   *  reads through it. */
+  /** The URL of the host the cookie was read through — the edit
+   *  popover's live jar sync reads through it. */
   scopeUrl: string;
   writable: boolean;
   now: number;
   /** Set on site-jar rows the browser would NOT attach to a request to
-   *  the inspected scope — renders the not-sent badge with this reason. */
-  notSentReason?: string;
+   *  the host they were read through — renders the not-sent badge
+   *  naming that host and this reason. */
+  notSent?: { host: string; reason: string };
   /** This cookie is the ACTIVE editor tab's document — the row renders
    *  highlighted. */
   active?: boolean;
@@ -58,7 +62,11 @@ interface CookieJarRowProps {
   highlighted?: boolean;
   /** Open the cookie as an editor-tab document (single-click gesture). */
   onOpen?: (cookie: JarCookie) => void;
+  /** The same from the edit popover's link, carrying its unsaved fields
+   *  — a host whose tabs take a hand-off. */
+  onOpenWithEdits?: (cookie: JarCookie, form: CookieEditFormValues) => void;
   onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  /** Runs once the bin's own question is answered. */
   onDelete: (cookie: JarCookie) => void;
   labels: CookieRowLabels;
 }
@@ -69,10 +77,11 @@ export function CookieJarRow({
   scopeUrl,
   writable,
   now,
-  notSentReason,
+  notSent,
   active,
   highlighted,
   onOpen,
+  onOpenWithEdits,
   onApplyEdit,
   onDelete,
   labels,
@@ -91,9 +100,7 @@ export function CookieJarRow({
   });
   const hasView = 'viewTooltip' in viewProps;
   const scope = `${cookie.domain}${cookie.path && cookie.path !== '/' ? ` ${cookie.path}` : ''}`;
-  const scopeTitle = `${cookie.domain}${cookie.path || '/'}${
-    cookie.partitionKey ? `\n${labels.partitionedUnder(cookie.partitionKey)}` : ''
-  }`;
+  const scopeTitle = `${cookie.domain}${cookie.path || '/'}`;
   return (
     <>
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: grid row doubles as the open affordance */}
@@ -107,11 +114,11 @@ export function CookieJarRow({
         onClick={() => onOpen?.(cookie)}
       >
         <span className="dt-storage-key" role="gridcell" title={cookie.name}>
-          {notSentReason !== undefined && (
+          {notSent !== undefined && (
             <WarningOutlined
               className="dt-storage-cookie-warn"
-              title={labels.notSentTitle(notSentReason)}
-              aria-label={labels.notSentAria(cookie.name, notSentReason)}
+              title={labels.notSentTitle(notSent.host, notSent.reason)}
+              aria-label={labels.notSentAria(cookie.name, notSent.host, notSent.reason)}
             />
           )}
           {cookie.name}
@@ -124,6 +131,13 @@ export function CookieJarRow({
         </span>
         <span className="dt-storage-cookie-scope" role="gridcell" title={scopeTitle}>
           {scope}
+        </span>
+        <span
+          className="dt-storage-cookie-partition"
+          role="gridcell"
+          title={cookie.partitionKey ? labels.partitionedUnder(cookie.partitionKey) : undefined}
+        >
+          {cookie.partitionKey}
         </span>
         <span
           className="dt-storage-cookie-exp"
@@ -143,7 +157,7 @@ export function CookieJarRow({
                 <button
                   type="button"
                   className="dt-storage-action"
-                  title={viewProps.viewTooltip}
+                  data-hover-name={viewProps.viewTooltip}
                   aria-label={viewProps.viewTooltip}
                 >
                   <EyeOutlined />
@@ -158,27 +172,29 @@ export function CookieJarRow({
                     scopeUrl,
                     cookieKey: jarCookieToKey(cookie),
                     ...(onOpen ? { onOpen: () => onOpen(cookie) } : {}),
+                    ...(onOpenWithEdits ? { onOpenWithEdits: (form) => onOpenWithEdits(cookie, form) } : {}),
                   }}
                   onSubmit={onApplyEdit}
                 >
                   <button
                     type="button"
                     className="dt-storage-action"
-                    title={labels.editTitle}
+                    data-hover-name={labels.editTitle}
                     aria-label={labels.editAria(cookie.name)}
                   >
                     <EditOutlined />
                   </button>
                 </CookieEditPopover>
-                <button
-                  type="button"
-                  className="dt-storage-action"
-                  title={labels.deleteTitle}
-                  aria-label={labels.deleteAria(cookie.name)}
-                  onClick={() => onDelete(cookie)}
-                >
-                  <DeleteOutlined />
-                </button>
+                <CookieDeleteConfirm name={cookie.name} onConfirm={() => onDelete(cookie)}>
+                  <button
+                    type="button"
+                    className="dt-storage-action"
+                    data-hover-name={labels.deleteTitle}
+                    aria-label={labels.deleteAria(cookie.name)}
+                  >
+                    <DeleteOutlined />
+                  </button>
+                </CookieDeleteConfirm>
               </>
             )}
           </span>

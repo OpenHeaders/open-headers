@@ -263,7 +263,10 @@ export const liveHandlers: HandlerMap = {
     // The run's id is the caller's, or minted here: its facts carry it, and its stop names it.
     const runId = req.runId ?? generateUid();
     const stopping = new AbortController();
-    const unregister = registerStoppableRun(runId, () => stopping.abort());
+    const unregister = registerStoppableRun(
+      { runId, workspaceId: wsId, workflowUid: req.workflowUid, environmentId: envId, trigger: 'manual' },
+      () => stopping.abort(),
+    );
     void answerWithRunRow(respond, wsId, req.workflowUid, envId, () =>
       refreshLiveWorkflowByUser(wsId, req.workflowUid, envId, runId, stopping.signal),
     ).finally(unregister);

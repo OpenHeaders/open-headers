@@ -15,6 +15,7 @@
 
 import { IndexedDbSection, type OpenIdbRecordRequest } from '@openheaders/ui/panel/components/storage/IndexedDbSection';
 import type { IdbRecord } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
+import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
 import type { IdbBrowserState } from '@openheaders/ui/panel/data/storage/use-idb-browser';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -45,6 +46,11 @@ function record(key: string, over: Partial<IdbRecord> = {}): IdbRecord {
 
 const THREE = [record('alpha'), record('beta'), record('gamma')];
 
+const STORES = storageStoreRoster([
+  { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true },
+]);
+const [PAGE] = STORES;
+
 function makeIdbState(records: ReadonlyArray<IdbRecord>, over: Partial<IdbBrowserState> = {}): IdbBrowserState {
   return {
     databases: [
@@ -52,10 +58,12 @@ function makeIdbState(records: ReadonlyArray<IdbRecord>, over: Partial<IdbBrowse
         name: 'app-db',
         version: 1,
         objectStores: [{ name: 'sessions', keyPath: 'id', autoIncrement: false, indexNames: [] }],
+        store: PAGE,
       },
     ],
-    loading: false,
-    selection: { database: 'app-db', store: 'sessions' },
+    counts: new Map(),
+    unreadable: false,
+    selection: { store: PAGE, database: 'app-db', objectStore: 'sessions' },
     selectStore: vi.fn(),
     closeStore: vi.fn(),
     index: null,
@@ -68,6 +76,7 @@ function makeIdbState(records: ReadonlyArray<IdbRecord>, over: Partial<IdbBrowse
     deleteRecord: vi.fn(),
     clearStore: vi.fn(),
     deleteDatabase: vi.fn(),
+    clearListed: vi.fn(() => Promise.resolve(true)),
     ...over,
   };
 }
@@ -85,6 +94,7 @@ function Harness({
   return (
     <IndexedDbSection
       idb={makeIdbState(records)}
+      stores={STORES}
       filter={filterOf('')}
       onOpenRecord={(request) => {
         onOpenSpy(request);

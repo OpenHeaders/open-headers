@@ -17,10 +17,15 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Панель',
   'panel.docs.nav.filterSyntax.title': 'Синтаксис фильтра',
-  'panel.docs.nav.filterSyntax.summary':
-    'Текстовые токены, фильтры по свойствам и переключатели совпадения — каждая карточка фильтрует один общий пример захвата.',
+  'panel.docs.nav.filterSyntax.summary': 'Что читает поле фильтра.',
+  'panel.docs.nav.filterText.summary': 'Простые слова, ведущий минус для исключения и кавычки для точной фразы.',
+  'panel.docs.nav.filterProperties.summary':
+    'Токены key:value, которые проверяют один атрибут запроса — домен, статус, метод, тип, заголовок, размер, кеш.',
+  'panel.docs.nav.filterToggles.summary':
+    'Учёт регистра, слово целиком и regex — три переключателя в каждом поле фильтра и их клавиши.',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Ключи свойств фильтров в Headers, Cookies и Initiator и то, что сравнивают поля с простым текстом.',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   'panel.docs.filterSyntax.intro1Prefix': 'Фильтр трафика сочетает свободный текст,',
@@ -43,7 +48,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': 'Пример захвата',
   'panel.docs.filterSyntax.headingProperty': 'Фильтры по свойствам',
   'panel.docs.filterSyntax.headingToggles': 'Переключатели совпадения',
-  'panel.docs.filterSyntax.headingElsewhere': 'Везде остальное',
 
   'panel.docs.filterSyntax.textTitle': 'Текст',
   'panel.docs.filterSyntax.text1':
@@ -126,14 +130,14 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Suffix':
     '— один и тот же фильтр. Когда включено, термин должен совпасть с точным регистром URL-адреса.',
   'panel.docs.filterSyntax.matchCaseCaption':
-    'С включённым Aa «Users» не совпадает ни с чем — каждый URL-адрес в захвате в нижнем регистре.',
+    'С включённым {glyph} «Users» не совпадает ни с чем — каждый URL-адрес в захвате в нижнем регистре.',
 
   'panel.docs.filterSyntax.wholeWordTitle': 'Слово целиком',
   'panel.docs.filterSyntax.wholeWord1Prefix': 'Термин совпадает только на границах слов —',
   'panel.docs.filterSyntax.wholeWord1Suffix':
     'и подобные символы считаются границами. Пригодится, когда короткий термин прячется внутри длинных слов.',
   'panel.docs.filterSyntax.wholeWordCaption':
-    '«user» больше не совпадает внутри «users» — с выключенным ab запрос #7 совпал бы.',
+    '«user» больше не совпадает внутри «users» — с выключенным {glyph} запрос #7 совпал бы.',
 
   'panel.docs.filterSyntax.regexTitle': 'Regex',
   'panel.docs.filterSyntax.regex1':

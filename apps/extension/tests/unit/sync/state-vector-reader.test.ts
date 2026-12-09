@@ -77,9 +77,9 @@ describe('readWorkspaceStateVector', () => {
       { kind: 'delete', type: RULE_ENTITY_TYPE, id: 'never-existed' },
     ]);
 
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seed1 });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seed2 });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: fromDesktop });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seed1 }, 'person');
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seed2 }, 'person');
+    await applySyncRequest({ type: 'oh.sync.apply', batch: fromDesktop }, 'person');
 
     const vector = await readWorkspaceStateVector(wsId);
     expect(Object.keys(vector).sort()).toEqual(['desktop-main', 'sw']);
@@ -90,7 +90,10 @@ describe('readWorkspaceStateVector', () => {
   it('a read over a freshly materialized service appends nothing: the replay is the hydration', async () => {
     const log = new InMemoryMutationLog();
     __initSyncServiceForTests(wsId, { log });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(1_000, 'sw')) });
+    await applySyncRequest(
+      { type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(1_000, 'sw')) },
+      'person',
+    );
     const rows = await countRows(log);
 
     // A restart: the service is fresh, the log is the same. The handshake's
@@ -104,7 +107,10 @@ describe('readWorkspaceStateVector', () => {
   });
 
   it('unions a logged snapshot watermark: the vector covers the sender up to the snapshot', async () => {
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(1_000, 'receiver')) });
+    await applySyncRequest(
+      { type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(1_000, 'receiver')) },
+      'person',
+    );
     const takenAtHlc = { hub: { physicalMs: 900, logical: 3, nodeId: 'hub' } };
     await recordWorkspaceSnapshotWatermark(
       { workspaceId: wsId, takenAtHlc },
@@ -126,8 +132,14 @@ describe('readWorkspaceStateVector', () => {
       { workspaceId: wsId, takenAtHlc },
       { makeContext: () => ctx(1_000, 'receiver') },
     );
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(2_000, 'hub')) });
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(100, 'far')) });
+    await applySyncRequest(
+      { type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(2_000, 'hub')) },
+      'person',
+    );
+    await applySyncRequest(
+      { type: 'oh.sync.apply', batch: seedRule(makeRule(generateUid()), ctx(100, 'far')) },
+      'person',
+    );
 
     const vector = await readWorkspaceStateVector(wsId);
     expect(vector.hub?.physicalMs).toBe(2_000);

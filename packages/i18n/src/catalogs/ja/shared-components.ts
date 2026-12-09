@@ -71,8 +71,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': '環境 · {name}',
   'shared.templateInput.scope.collectionNamed': 'コレクション · {name}',
   'shared.templateInput.scope.workspace': 'ワークスペース',
-  'shared.templateInput.scope.live': 'ライブ',
-  'shared.templateInput.scope.liveOverride': 'ライブ · オーバーライド',
   'shared.templateInput.scope.stepNamed': 'ステップ · {capture}',
   'shared.templateInput.scope.fileNamed': 'ファイル · {name}',
   'shared.templateInput.scope.dynamic': '動的',
@@ -93,9 +91,24 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': 'ライブワークフローのチェーンの実行中にのみ解決されます。',
   'shared.templateInput.unresolved.envNotSet': '環境「{name}」に設定されていません。',
   'shared.templateInput.unresolved.noActiveEnv': 'アクティブな環境が選択されていません。',
-  'shared.templateInput.unresolved.live':
-    'その名前のライブ変数はありません（またはキャッシュされた値がまだありません）。',
   'shared.templateInput.unresolved.notDefined': 'どのスコープにも定義されていません。',
+  'shared.templateInput.live.filledBy': '値の供給元:',
+  'shared.templateInput.live.step': 'ステップ {id}',
+  'shared.templateInput.live.noVariable': 'この値を供給するワークフローはまだありません。',
+  'shared.templateInput.live.notRun': 'まだ実行されていません。',
+  'shared.templateInput.live.notRunInEnvironment': '{name} ではまだ実行されていません。',
+  'shared.templateInput.live.notRunNoEnvironment': '環境なしではまだ実行されていません。',
+  'shared.templateInput.live.running': '実行中です。',
+  'shared.templateInput.live.failed': '前回の実行は失敗しました。',
+  'shared.templateInput.live.noValue': '前回の実行では、このキャプチャの値が見つかりませんでした。',
+  'shared.templateInput.live.variableOff': '変数はオフになっています。',
+  'shared.templateInput.live.workflowOff': 'ワークフローはオフになっています。',
+  'shared.templateInput.live.workflowUnfinished': 'ワークフローはまだ実行できません。',
+  'shared.templateInput.live.workflowMissing': 'この値を供給していたワークフローはもうありません。',
+  'shared.templateInput.live.overridden': '手動で上書きされています。ワークフローの値は使われません。',
+  'shared.templateInput.live.override': '上書き…',
+  'shared.templateInput.live.clearOverride': '上書きを解除',
+  'shared.templateInput.live.runAgain': '再実行',
   'shared.templateInput.call.filledByCall': 'モックが応答する呼び出しごとに値が入ります。',
   'shared.templateInput.call.noMember': '呼び出しのどの値も指していないため、入力のまま残ります。',
 
@@ -398,6 +411,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'ルームに参加する',
   'shared.sampleCollection.noteTopics.name': 'トピック別のノートのイベント',
   'shared.sampleCollection.noteUpdated.name': 'ノートが更新された',
+  'shared.sampleCollection.folder.workflow': 'ワークフロー内のノート',
+  'shared.sampleCollection.createNoteStep.name': '読み戻すノートを作成',
+  'shared.sampleCollection.readCreatedNote.name': '作成したノートを読む',
+  'shared.sampleCollection.inWorkflow.description':
+    '前のステップがキャプチャした値を読むため、単独ではなくワークフローのステップとして送信されます。',
+  'shared.sampleCollection.example.name': 'ノートを作成して読み戻す',
   'shared.sampleCollection.workflow.name': 'トークンを最新に保つ',
   'shared.sampleCollection.add': 'サンプルコレクションを追加',
   'shared.sampleCollection.menu': 'サンプルコレクション',
@@ -428,19 +447,17 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': 'ドキュメント',
-  'shared.docs.contents': '目次',
-  'shared.docs.ariaOpenToc': '目次を開く',
-  'shared.docs.ariaCloseToc': '目次を閉じる',
-  'shared.docs.filterPlaceholder': 'セクションを絞り込む',
-  'shared.docs.noMatches': '一致なし',
-  'shared.docs.hint.navigate': '移動',
-  'shared.docs.hint.open': '開く',
-  'shared.docs.hint.back': '戻る',
-  'shared.docs.hint.contents': '目次',
+  'shared.docs.back': '戻る',
+  'shared.docs.searchPlaceholder': 'ドキュメントを検索',
+  'shared.docs.noAnswers': '「{term}」に一致するものはありません。',
+  'shared.docs.insideAPage': 'ページ内',
+  'shared.docs.partIn': '{page} 内',
+  'shared.docs.pageCount': ({ count }, locale) => plural(locale, Number(count), { other: '{count} ページ' }),
+  'shared.docs.newArea': '新規',
   'shared.docs.previous': '前へ',
   'shared.docs.next': '次へ',
-  'shared.docs.previousTooltip': '前：{title}',
-  'shared.docs.nextTooltip': '次：{title}',
+  'shared.docs.previousPage': '前：{title}',
+  'shared.docs.nextPage': '次：{title}',
 
   // ── Docs section primitives ────────────────────────────────────────
   'shared.docs.callout.note': 'メモ',
@@ -545,6 +562,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'インストールされていません',
   'shared.executionPlace.roster.reason.desktopConnecting': '接続中…',
   'shared.executionPlace.roster.reason.desktopUnavailable': '未接続',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'モックを実行するには更新してください',
   'shared.executionPlace.roster.reason.noServer': 'サーバーのワークスペースで利用できます',
   'shared.executionPlace.roster.reason.serverNotConnected': '未接続',
   'shared.executionPlace.roster.reason.notForwarded': 'ここではまだ利用できません',
@@ -565,6 +583,39 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'サーバーでのリクエスト実行は、このデバイスの設定でオフになっています。',
   'shared.executionPlace.reason.preferenceUnavailable':
     'このリクエストは{place}で実行するように設定されていますが、ここからはまだ実行できません。',
+  'shared.executionPlace.mock.picker.title': 'モックの実行場所',
+  'shared.executionPlace.mock.tip.needsPlace': 'ここでは実行できません：デスクトップアプリが必要です',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'このモックを開始するにはデスクトップアプリを接続してください。編集と保存はここでできます。',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'このモックを開始するにはデスクトップアプリを更新してください。編集と保存はここでできます。',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'デスクトップアプリで実行します。このブラウザーがモックとそれが参照する値をこのコンピューター上のデスクトップアプリに渡し、そこで呼び出しに応答します。',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'モックはブラウザーでは実行できません',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'モックはブラウザーでは実行できません。デスクトップアプリで実行してください。',
+  'shared.executionPlace.workflow.picker.title': 'ワークフローの実行場所',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'このワークフローにはブラウザーで実行できないステップがあります',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'このワークフローにはブラウザーで実行できないステップがあります。デスクトップアプリまたはサーバーで実行してください。',
+  'shared.executionPlace.workflow.hint.setTo': 'このワークフローは {place} で実行するよう設定されています。',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'このワークフローは{place}で実行するように設定されていますが、ここからはまだ実行できません。',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'デスクトップアプリで実行します。このブラウザーがまず各ステップを組み立て、このコンピューター上のデスクトップアプリに渡し、そこで接続が開かれます。',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    '{place} で実行します。各ステップはまずここで変数やシークレットを含めて組み立てられ、その後 {place} に送られ、そこで接続が開かれます。',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        other:
+          '{place} で実行します。各ステップはまずここで変数やシークレット（シークレットマネージャーの値 {count} 件を含む）を含めて組み立てられ、その後 {place} に送られ、そこで接続が開かれます。',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'このワークフローの待ち受けステップは、ブラウザーでは開けない生の TCP ソケット（mqtt:// または mqtts://）を開きます。実行するにはデスクトップアプリまたはサーバーを接続してください。',
   'shared.desktopTeaser.cta': 'デスクトップアプリをダウンロード',
   'shared.desktopTeaser.openApp': 'デスクトップアプリで開く',
   'shared.desktopTeaser.launchApp': 'デスクトップアプリを開く',

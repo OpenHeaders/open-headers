@@ -26,6 +26,8 @@
 import type { CommitChangeDocument, CommitChangeResolved } from './commit-change';
 import {
   environmentFilePath,
+  SPEC_RULES_DOC_KEY,
+  SPEC_RULES_FILE,
   TRUSTED_ROOTS_DOC_KEY,
   TRUSTED_ROOTS_FILE,
   VAULT_DOC_KEY,
@@ -93,6 +95,7 @@ const SINGLETON_FILES: ReadonlyArray<readonly [string, string]> = [
   [WORKSPACE_VARS_DOC_KEY, WORKSPACE_VARS_FILE],
   [VAULT_DOC_KEY, VAULT_FILE],
   [TRUSTED_ROOTS_DOC_KEY, TRUSTED_ROOTS_FILE],
+  [SPEC_RULES_DOC_KEY, SPEC_RULES_FILE],
 ];
 
 function split(path: string): { dir: string; name: string } {
@@ -131,6 +134,7 @@ function documentUids(state: TreeState): Set<string> {
   if (state.workspaceVariables !== null) uids.add(WORKSPACE_VARS_DOC_KEY);
   if (state.vault !== null) uids.add(VAULT_DOC_KEY);
   if (state.trustedRoots !== null) uids.add(TRUSTED_ROOTS_DOC_KEY);
+  if (state.specRules !== null) uids.add(SPEC_RULES_DOC_KEY);
   return uids;
 }
 

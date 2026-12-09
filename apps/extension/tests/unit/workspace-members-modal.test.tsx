@@ -1,19 +1,57 @@
 /**
- * WorkspaceMembersModal affordances (the access-foundation plan §8 F4)
- * — an owner sees role selects + remove on exactly the rows the plane
- * can touch (manual editor/viewer rows of directory principals) and
- * the add picker; owner rows, the operator row, managed rows, and an
- * unknown future role all render as immutable verbatim tags (the
- * forward-tolerant decode law); a non-owner gets the read-only list.
+ * WorkspaceMembersModal affordances (the access-foundation plan §8 F4),
+ * mounted on a browser joined to a team's server. The person is seated
+ * by what the server said they hold on the team's workspace.
+ *
+ * Pins:
+ *   - who holds the members' act sees role selects + remove on exactly
+ *     the rows the plane can touch (manual editor/viewer rows of
+ *     directory principals) and the add picker; owner rows, the operator
+ *     row, managed rows, and an unknown future role all render as
+ *     immutable verbatim tags (the forward-tolerant decode law);
+ *   - who does not hold it gets the read-only list;
+ *   - the visibility switch asks the flip's two acts, and the public
+ *     link's section the share's — each alone, whatever else is held;
+ *   - the role's name the server's list carries decides none of it.
  */
 
 import type { WorkspaceMembersListResult } from '@openheaders/core/capabilities';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
+import {
+  clearIdentitySnapshot,
+  refreshIdentitySnapshotFromHostStorage,
+  setWorkspaceOrgsProvider,
+  type WorkspaceAct,
+} from '@openheaders/core/identity';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
-import WorkspaceMembersModal from '@openheaders/ui/workbench/components/workspace/WorkspaceMembersModal';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@openheaders/core/bridge', async (importActual) => ({
+  ...(await importActual<typeof import('@openheaders/core/bridge')>()),
+  hostBridge: {
+    call: vi.fn(() => new Promise(() => undefined)),
+    subscribe: vi.fn(() => () => undefined),
+    broadcast: vi.fn(),
+    presence: vi.fn(),
+  },
+}));
+
+import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+import { PRESS_ACTS } from '@openheaders/ui/shared/permissions/press-acts';
+import WorkspaceMembersModal from '@openheaders/ui/workbench/components/workspace/WorkspaceMembersModal';
+import { installBackingStorage } from '../helpers/chrome-storage-backing';
+import {
+  A_READERS,
+  seedBrowserJoinedToTheTeam,
+  settled,
+  TEAM_ORG,
+  TEAM_WORKSPACE,
+  theWorkerKeeps,
+  workspaceOf,
+  workspaceOrgsOf,
+} from '../helpers/said-acts';
 
 window.matchMedia = ((query: string) => ({
   matches: false,
@@ -26,16 +64,25 @@ window.matchMedia = ((query: string) => ({
   dispatchEvent: () => false,
 })) as typeof window.matchMedia;
 
-const WORKSPACE = { id: 'ws-team', name: 'Team A', kind: 'team', orgId: 'org-1' } as unknown as ExtensionWorkspace;
+const WORKSPACE: ExtensionWorkspace = { ...workspaceOf(TEAM_WORKSPACE, TEAM_ORG.id), name: 'Team A', kind: 'team' };
+
+const WHO_MANAGES_MEMBERS: readonly WorkspaceAct[] = ['workspace:read', 'member:manage'];
+const WHO_FLIPS_VISIBILITY: readonly WorkspaceAct[] = ['workspace:read', ...PRESS_ACTS['workspace.visibility']];
+const WHO_ONLY_UPDATES: readonly WorkspaceAct[] = ['workspace:read', 'workspace:update'];
+const WHO_SHARES: readonly WorkspaceAct[] = ['workspace:read', 'workspace:share'];
+
+type Visibility = 'private' | 'internal' | 'public';
 
 const mockList = vi.fn<() => Promise<WorkspaceMembersListResult>>();
 const mockGrant = vi.fn();
 const mockRevoke = vi.fn();
+const onVisibilityChange = vi.fn<(visibility: Visibility) => Promise<boolean>>();
 
-function membersFixture(): WorkspaceMembersListResult {
+/** The server's list, as it answers whoever asks: the role's name it carries is the one given. */
+function membersFixture(callerRole: string): WorkspaceMembersListResult {
   return {
     ok: true,
-    callerRole: 'owner',
+    callerRole,
     members: [
       { userId: 'op-1', displayName: 'Operator', email: null, kind: 'user', role: 'owner', operator: true },
       { userId: 'u-owner', displayName: 'Alice', email: 'alice@openheaders.io', kind: 'user', role: 'owner' },
@@ -56,27 +103,52 @@ function membersFixture(): WorkspaceMembersListResult {
   };
 }
 
-beforeEach(() => {
+interface Shown {
+  visibility?: string;
+  /** Hand the window the write of the visibility, as the Workspace Manager does. */
+  wired?: boolean;
+}
+
+/** The team's server said `acts` of its workspace, and the window is opened on it. */
+async function windowFor(acts: readonly WorkspaceAct[], { visibility, wired = false }: Shown = {}): Promise<void> {
+  await theWorkerKeeps(acts);
+  await refreshIdentitySnapshotFromHostStorage();
+  render(
+    <AntApp>
+      <WorkspaceMembersModal
+        workspace={visibility === undefined ? WORKSPACE : { ...WORKSPACE, visibility }}
+        onClose={() => undefined}
+        {...(wired ? { onVisibilityChange } : {})}
+      />
+    </AntApp>,
+  );
+  await act(settled);
+}
+
+beforeEach(async () => {
+  installBackingStorage();
+  clearIdentitySnapshot();
+  setCurrentHost('extension');
   mockList.mockReset();
   mockGrant.mockReset();
   mockRevoke.mockReset();
   registerCapability('workspaceMembers', () => ({ list: mockList, grant: mockGrant, revoke: mockRevoke }));
+  const record = await seedBrowserJoinedToTheTeam();
+  setWorkspaceOrgsProvider(() => workspaceOrgsOf(record));
 });
 
 afterEach(() => {
   cleanup();
   unregisterCapability('workspaceMembers');
+  unregisterCapability('workspacePublicShare');
+  clearIdentitySnapshot();
   vi.restoreAllMocks();
 });
 
 describe('WorkspaceMembersModal', () => {
-  it('an owner gets mutation affordances on exactly the touchable rows, plus the add picker', async () => {
-    mockList.mockResolvedValue(membersFixture());
-    render(
-      <AntApp>
-        <WorkspaceMembersModal workspace={WORKSPACE} onClose={() => undefined} />
-      </AntApp>,
-    );
+  it("who holds the members' act gets controls on exactly the touchable rows, plus the add picker", async () => {
+    mockList.mockResolvedValue(membersFixture('editor'));
+    await windowFor(WHO_MANAGES_MEMBERS);
     // Manual editor/viewer rows of directory principals are mutable —
     // the service account included (grantable is the F3 point).
     expect(await screen.findByTestId('workspace-members-role-u-editor')).toBeTruthy();
@@ -94,19 +166,13 @@ describe('WorkspaceMembersModal', () => {
     expect(screen.getByText('Managed')).toBeTruthy();
     expect(screen.getByText('Server operator')).toBeTruthy();
     expect(screen.getByText('Service')).toBeTruthy();
-    // The add picker is present for the owner.
     expect(screen.getByTestId('workspace-members-add-select')).toBeTruthy();
     expect(screen.getByTestId('workspace-members-add-btn')).toBeTruthy();
   });
 
-  it('a non-owner gets the read-only list — no controls, no picker, the honest hint', async () => {
-    const fixture = membersFixture();
-    mockList.mockResolvedValue({ ...fixture, callerRole: 'editor', candidates: undefined });
-    render(
-      <AntApp>
-        <WorkspaceMembersModal workspace={WORKSPACE} onClose={() => undefined} />
-      </AntApp>,
-    );
+  it('who does not hold it gets the read-only list — no controls, no picker, the honest hint', async () => {
+    mockList.mockResolvedValue(membersFixture('owner'));
+    await windowFor(WHO_ONLY_UPDATES);
     expect(await screen.findByTestId('workspace-members-row-u-editor')).toBeTruthy();
     expect(screen.queryByTestId('workspace-members-role-u-editor')).toBeNull();
     expect(screen.queryByTestId('workspace-members-remove-u-editor')).toBeNull();
@@ -116,76 +182,69 @@ describe('WorkspaceMembersModal', () => {
 
   it("a refused list renders the server's error verbatim", async () => {
     mockList.mockResolvedValue({ ok: false, reason: 'not-granted', error: 'you hold no grant on this workspace' });
-    render(
-      <AntApp>
-        <WorkspaceMembersModal workspace={WORKSPACE} onClose={() => undefined} />
-      </AntApp>,
-    );
+    await windowFor(A_READERS);
     expect(await screen.findByText('you hold no grant on this workspace')).toBeTruthy();
   });
 
   describe('visibility section (F5)', () => {
-    const onVisibilityChange = vi.fn<(visibility: 'private' | 'internal' | 'public') => Promise<boolean>>();
-
     it('renders nothing without the onVisibilityChange wiring', async () => {
-      mockList.mockResolvedValue(membersFixture());
-      render(
-        <AntApp>
-          <WorkspaceMembersModal workspace={WORKSPACE} onClose={() => undefined} />
-        </AntApp>,
-      );
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowFor(WHO_FLIPS_VISIBILITY);
       await screen.findByTestId('workspace-members-row-u-editor');
       expect(screen.queryByTestId('workspace-members-visibility')).toBeNull();
     });
 
-    it('an owner gets the Private|Internal control with the matching hint', async () => {
-      mockList.mockResolvedValue(membersFixture());
-      render(
-        <AntApp>
-          <WorkspaceMembersModal
-            workspace={{ ...WORKSPACE, visibility: 'internal' } as ExtensionWorkspace}
-            onClose={() => undefined}
-            onVisibilityChange={onVisibilityChange}
-          />
-        </AntApp>,
-      );
+    it("who holds the flip's two acts gets the Private|Internal control with the matching hint", async () => {
+      mockList.mockResolvedValue(membersFixture('editor'));
+      await windowFor(WHO_FLIPS_VISIBILITY, { visibility: 'internal', wired: true });
       expect(await screen.findByTestId('workspace-members-visibility-segmented')).toBeTruthy();
       expect(
         screen.getByText('Every member of this server can view this workspace. Only members you add can edit.'),
       ).toBeTruthy();
     });
 
-    it('a non-owner sees the current visibility as a static tag', async () => {
-      mockList.mockResolvedValue({ ...membersFixture(), callerRole: 'editor', candidates: undefined });
-      render(
-        <AntApp>
-          <WorkspaceMembersModal
-            workspace={WORKSPACE}
-            onClose={() => undefined}
-            onVisibilityChange={onVisibilityChange}
-          />
-        </AntApp>,
-      );
+    it('who holds the update alone sees the current visibility as a static tag', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowFor(WHO_ONLY_UPDATES, { wired: true });
       await screen.findByTestId('workspace-members-row-u-editor');
       expect(screen.queryByTestId('workspace-members-visibility-segmented')).toBeNull();
       expect(screen.getByTestId('workspace-members-visibility-tag').textContent).toBe('Private');
       expect(screen.getByText('Only invited members can see this workspace.')).toBeTruthy();
     });
 
-    it('an unknown visibility value renders verbatim as an immutable tag even for the owner', async () => {
-      mockList.mockResolvedValue(membersFixture());
-      render(
-        <AntApp>
-          <WorkspaceMembersModal
-            workspace={{ ...WORKSPACE, visibility: 'public' } as ExtensionWorkspace}
-            onClose={() => undefined}
-            onVisibilityChange={onVisibilityChange}
-          />
-        </AntApp>,
-      );
+    it('an unknown visibility value renders verbatim as an immutable tag even for who holds the flip', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowFor(WHO_FLIPS_VISIBILITY, { visibility: 'public', wired: true });
       await screen.findByTestId('workspace-members-row-u-editor');
       expect(screen.queryByTestId('workspace-members-visibility-segmented')).toBeNull();
       expect(screen.getByTestId('workspace-members-visibility-tag').textContent).toBe('public');
+    });
+  });
+
+  describe("the public link's section (F5b), on a host whose server answers the share", () => {
+    beforeEach(() => {
+      registerCapability('workspacePublicShare', () => ({
+        status: () => Promise.resolve({ ok: true, enabled: true, publishedAt: null }),
+        preview: () => new Promise(() => undefined),
+        publish: () => new Promise(() => undefined),
+        unpublish: () => new Promise(() => undefined),
+      }));
+    });
+
+    it('is drawn for who holds the share, on a public workspace', async () => {
+      mockList.mockResolvedValue(membersFixture('editor'));
+      await windowFor(WHO_SHARES, { visibility: 'public', wired: true });
+      expect(await screen.findByTestId('workspace-public-share')).toBeTruthy();
+    });
+
+    it('is not drawn for who holds everything of the list but the share', async () => {
+      mockList.mockResolvedValue(membersFixture('owner'));
+      await windowFor([...WHO_MANAGES_MEMBERS, ...PRESS_ACTS['workspace.visibility']], {
+        visibility: 'public',
+        wired: true,
+      });
+      await screen.findByTestId('workspace-members-row-u-editor');
+      expect(screen.queryByTestId('workspace-public-share')).toBeNull();
     });
   });
 });

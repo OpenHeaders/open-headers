@@ -20,6 +20,10 @@ const vault = vi.fn<() => Vault>(() => ({ schemaVersion: 5, secrets: [] }));
 const checkCooldown = vi.fn(() => ({ inCooldown: false }) as { inCooldown: boolean; remainingSeconds?: number });
 const recordUsage = vi.fn();
 
+// Trust at arrival: nothing is held here (`held-session.test.ts` has the held sessions).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('../../../src/entity/environment-store', () => ({
   getActiveEnvironmentId: () => null,
   getDefaultEnvironmentId: () => null,
@@ -110,6 +114,20 @@ describe('buildOracleSessionResolution — a workflow run’s captures', () => {
     const outside = await buildOracleSessionResolution(REQUEST, { workspaceId: null, environmentId: undefined });
     expect(outside.resolve('{{step.reboot.command}}', unresolved)).toBe('{{step.reboot.command}}');
     expect(unresolved.get('step.reboot.command')?.reason).toBe('step-out-of-context');
+  });
+});
+
+describe('buildOracleSessionResolution — a hook’s write', () => {
+  it('takes a workspace variable into the layer the session’s later templates resolve through', async () => {
+    const resolution = await buildOracleSessionResolution(REQUEST, { workspaceId: null, environmentId: undefined });
+    const unresolved: UnresolvedReferences = new Map();
+    expect(resolution.resolve('Bearer {{token}}', unresolved)).toBe('Bearer {{token}}');
+
+    resolution.takeWorkspaceVariable({ uid: 'var00001', name: 'token', value: 'set-by-hook', type: 'default' });
+    const after: UnresolvedReferences = new Map();
+    expect(resolution.resolve('Bearer {{token}}', after)).toBe('Bearer set-by-hook');
+    expect(resolution.resolve('{{workspace.token}}', after)).toBe('set-by-hook');
+    expect(after.size).toBe(0);
   });
 });
 

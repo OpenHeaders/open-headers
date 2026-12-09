@@ -18,7 +18,16 @@ import { buildEmptyRule, type DraftUrlStrategy, type RuleSeed } from '@openheade
 import { useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { Form, type FormInstance } from 'antd';
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   applyQueryParamDraftOverlay,
   applyRequestBodyDraftOverlay,
@@ -60,6 +69,9 @@ export interface RuleForm {
   /** Live form snapshot (`Form.useWatch`) — feeds the conflict tracker. */
   formValues: Record<string, unknown> | undefined;
   isDirty: boolean;
+  /** Create mode: the form equals a blank rule of the type the tab opened
+   *  with — nothing typed, picked or seeded. */
+  nothingTyped: boolean;
   /** Seeds the form from a persisted rule (or a `buildEmptyRule` seed).
    *  Exposed so the conflict tracker's merge-editor commit path can replay
    *  a resolved rule through it. */
@@ -121,7 +133,7 @@ export function useRuleForm({
     [formValues, ruleName, isEnabled],
   );
   const canonicalProjection = useCallback(
-    (rule: Rule) =>
+    (rule: RuleSeed) =>
       stableStringify({
         name: rule.name,
         enabled: rule.enabled,
@@ -341,6 +353,17 @@ export function useRuleForm({
   // form-vs-canonical equality (BC1 by construction in `useReprime`).
   const isDirty = isCreateMode ? true : reprime.isDirty;
 
+  // Create mode: what a blank rule of the opening type and name projects
+  // to. The form's fingerprint equals it until something is typed, picked,
+  // seeded or renamed — the equality that reads a just-created rule as
+  // clean.
+  const [openingName] = useState(ruleName);
+  const blankFingerprint = useMemo(
+    () => (isCreateMode ? canonicalProjection(buildEmptyRule(seedRuleType ?? 'header', openingName)) : null),
+    [isCreateMode, seedRuleType, openingName, canonicalProjection],
+  );
+  const nothingTyped = formFingerprint === blankFingerprint;
+
   // Create-mode bootstrap. `useReprime` stays disabled (no liveRule),
   // so its `onPrimed` overlay path never fires — instead we seed the
   // form here from `seedRuleType` and run the same template / draft
@@ -421,5 +444,5 @@ export function useRuleForm({
     setDefaultHeaderTab,
   ]);
 
-  return { formValues, isDirty, populateFormFromRule };
+  return { formValues, isDirty, nothingTyped, populateFormFromRule };
 }

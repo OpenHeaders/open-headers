@@ -1,4 +1,4 @@
-import { parse as parseYaml } from 'yaml';
+import { parse as parseYaml, YAMLParseError } from 'yaml';
 import type { AuthConfig, PathParam, QueryParam, RequestHeader } from '../../types/request';
 import { parsePathParamNames } from '../../utils/url';
 import { generateUid } from '../../utils/workspace';
@@ -6,6 +6,7 @@ import type { CurlRequest } from '../curl';
 import { isRecord } from '../data-scan/json';
 import { createReport, type ImportReport, recordDrop, recordTransform } from '../report';
 import { buildOpenApiBody } from './body';
+import { type ResolvedSpecGenerationChoices, resolveSpecGenerationChoices } from './choices';
 import { buildResponseExamples } from './examples';
 import { createRefResolver, type RefFailure, type RefResolver } from './ref';
 import { buildSecuritySchemes, resolveSecurityRequirements, type SecuritySchemeTable } from './security';
@@ -43,7 +44,9 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * schemes map onto AuthConfig arms with document-level security
  * landing as the collection's default auth (`security.ts`), and
  * documented responses mint Response Example payloads under
- * `options.responseExamples` (`examples.ts`).
+ * `options.responseExamples` (`examples.ts`). `options.choices`
+ * reshapes the names, the folders, the optional rows, the deprecated
+ * operations and where the authorization sits (`choices.ts`).
  */
 export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): OpenApiParseResult {
   const doc = parseDocument(input);
@@ -75,19 +78,24 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   const variables = new Map<string, OpenApiCollectionVariable>();
   variables.set('baseUrl', { name: 'baseUrl', value: readRootBaseUrl(doc.servers, report), type: 'default' });
 
+  const choices = resolveSpecGenerationChoices(options.choices);
   const securitySchemes = buildSecuritySchemes(doc, resolver, report);
-  const collectionAuth = Array.isArray(doc.security)
+  const documentAuth = Array.isArray(doc.security)
     ? resolveSecurityRequirements(doc.security, securitySchemes, 'security', report)
     : undefined;
+  // Written on every request, the document's requirement is not also the collection's.
+  const collectionAuth = choices.authorization === 'inherited' ? documentAuth : undefined;
 
   const assembly: Assembly = {
     report,
     resolver,
     options,
+    choices,
     securitySchemes,
+    documentAuth,
     variables,
     folders: [],
-    folderTags: new Set<string>(),
+    folderKeys: new Set<string>(),
     tagDescriptions: readTagDescriptions(doc.tags),
     requests: [],
     cookieParams: 0,
@@ -134,6 +142,7 @@ function parseDocument(input: string): Record<string, unknown> {
     } catch (err) {
       throw new OpenApiParseError(
         `OpenAPI document is not valid JSON or YAML: ${err instanceof Error ? err.message : String(err)}`,
+        err instanceof YAMLParseError ? err.pos[0] : null,
       );
     }
   }
@@ -218,10 +227,14 @@ interface Assembly {
   report: ImportReport;
   resolver: RefResolver;
   options: OpenApiParseOptions;
+  choices: ResolvedSpecGenerationChoices;
   securitySchemes: SecuritySchemeTable;
+  /** The document-level requirement, resolved once — its notes are recorded once. */
+  documentAuth: AuthConfig | undefined;
   variables: Map<string, OpenApiCollectionVariable>;
   folders: OpenApiParsedFolder[];
-  folderTags: Set<string>;
+  /** Folder paths already declared, each joined by `/`. */
+  folderKeys: Set<string>;
   tagDescriptions: Map<string, string>;
   requests: OpenApiParsedRequest[];
   cookieParams: number;
@@ -280,6 +293,7 @@ function walkPathItem(pathKey: string, rawItem: unknown, assembly: Assembly): vo
       recordDrop(report, { path: opPath, reason: 'Operation is not an object — skipped.' });
       continue;
     }
+    if (rawOp.deprecated === true && assembly.choices.deprecatedOperations === 'left-out') continue;
     convertOperation(pathKey, method, rawOp as OpenApiOperation, pathParameters, pathServers, opPath, assembly);
   }
 }
@@ -378,7 +392,8 @@ function convertOperation(
   const summary = typeof op.summary === 'string' && op.summary.trim() !== '' ? op.summary.trim() : undefined;
   const operationId =
     typeof op.operationId === 'string' && op.operationId.trim() !== '' ? op.operationId.trim() : undefined;
-  const name = summary ?? operationId ?? `${method} ${pathKey}`;
+  // By path the name is the path alone: the method is the request's own.
+  const name = assembly.choices.requestNames === 'path' ? pathKey : (summary ?? operationId ?? `${method} ${pathKey}`);
 
   const descriptionParts: string[] = [];
   if (typeof op.description === 'string' && op.description.trim() !== '') descriptionParts.push(op.description.trim());
@@ -426,7 +441,7 @@ function convertOperation(
       key: paramName,
       value,
       ...(rowDescription !== undefined ? { description: rowDescription } : {}),
-      ...(param.required === true ? {} : { enabled: false }),
+      ...(param.required === true || assembly.choices.optionalParameters === 'on' ? {} : { enabled: false }),
     };
     switch (param.in) {
       case 'path':
@@ -463,36 +478,21 @@ function convertOperation(
   // applies — that's `inherit`, resolving the collection default at
   // send time. An authored list maps through the scheme table;
   // `security: []` (opt-out) and an unmappable authored list land
-  // `none` — never `inherit` in place of authored security.
+  // `none` — never `inherit` in place of authored security. Written on
+  // every request, the document-level requirement is each request's
+  // own copy instead.
   let auth: AuthConfig = { type: 'inherit' };
   if (Array.isArray(op.security)) {
     auth = resolveSecurityRequirements(op.security, assembly.securitySchemes, `${jsonPath}.security`, report) ?? {
       type: 'none',
     };
+  } else if (assembly.choices.authorization === 'each-request' && assembly.documentAuth !== undefined) {
+    auth = ownAuthCopy(assembly.documentAuth);
   }
 
   if (isRecord(op.callbacks)) assembly.callbacks += Object.keys(op.callbacks).length;
 
-  // Folder: the first tag. Additional tags can't be represented — a
-  // request lives in one folder — so they're named in a transform.
-  const tags = Array.isArray(op.tags) ? op.tags.filter((t): t is string => typeof t === 'string' && t !== '') : [];
-  const folderPath: string[] = tags.length > 0 ? [tags[0]] : [];
-  if (tags.length > 0 && !assembly.folderTags.has(tags[0])) {
-    assembly.folderTags.add(tags[0]);
-    const tagDescription = assembly.tagDescriptions.get(tags[0]);
-    assembly.folders.push({
-      path: [tags[0]],
-      ...(tagDescription !== undefined ? { description: tagDescription } : {}),
-    });
-  }
-  if (tags.length > 1) {
-    recordTransform(report, {
-      path: `${jsonPath}.tags`,
-      from: `tags ${tags.join(', ')}`,
-      to: `folder "${tags[0]}"`,
-      reason: 'A request lives in one folder — the first tag became the folder; the others are not represented.',
-    });
-  }
+  const folderPath = operationFolderPath(pathKey, op, jsonPath, assembly);
 
   const request: CurlRequest = {
     name,
@@ -528,6 +528,55 @@ function convertOperation(
     }
   }
   assembly.requests.push(parsed);
+}
+
+/** A request's own copy of the document-level auth — an OAuth 2.0 config keeps its credentials per request. */
+function ownAuthCopy(auth: AuthConfig): AuthConfig {
+  const copy = structuredClone(auth);
+  if (copy.type === 'oauth2') copy.credentialRef = generateUid();
+  return copy;
+}
+
+/**
+ * The folder an operation's request lives in, declared on first use.
+ * By tag: the first tag — a request lives in one folder, so the others
+ * are named in a transform. By path: a folder for each step of the
+ * path, as the document writes it. None: the collection itself.
+ */
+function operationFolderPath(pathKey: string, op: OpenApiOperation, jsonPath: string, assembly: Assembly): string[] {
+  if (assembly.choices.folders === 'none') return [];
+
+  if (assembly.choices.folders === 'paths') {
+    const steps = pathKey.split('/').filter((step) => step !== '');
+    for (let depth = 1; depth <= steps.length; depth++) {
+      const path = steps.slice(0, depth);
+      const key = path.join('/');
+      if (assembly.folderKeys.has(key)) continue;
+      assembly.folderKeys.add(key);
+      assembly.folders.push({ path });
+    }
+    return steps;
+  }
+
+  const tags = Array.isArray(op.tags) ? op.tags.filter((t): t is string => typeof t === 'string' && t !== '') : [];
+  if (tags.length === 0) return [];
+  if (!assembly.folderKeys.has(tags[0])) {
+    assembly.folderKeys.add(tags[0]);
+    const tagDescription = assembly.tagDescriptions.get(tags[0]);
+    assembly.folders.push({
+      path: [tags[0]],
+      ...(tagDescription !== undefined ? { description: tagDescription } : {}),
+    });
+  }
+  if (tags.length > 1) {
+    recordTransform(assembly.report, {
+      path: `${jsonPath}.tags`,
+      from: `tags ${tags.join(', ')}`,
+      to: `folder "${tags[0]}"`,
+      reason: 'A request lives in one folder — the first tag became the folder; the others are not represented.',
+    });
+  }
+  return [tags[0]];
 }
 
 /**

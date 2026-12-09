@@ -23,6 +23,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as path from 'node:path';
 import { PUBLIC_WORKSPACE_PATH_PREFIX, parsePublicWorkspacePath } from '@openheaders/core/protocol';
 import type { SqlitePublishedSnapshotStore } from '../sync/sqlite-published-snapshots';
+import { pagePolicyHeaders } from './page-policy-headers';
 
 /** Same composition contract as the other handlers: `true` = response owned. */
 export type PublicWorkspaceHttpHandler = (req: IncomingMessage, res: ServerResponse) => boolean;
@@ -49,7 +50,13 @@ function respondNotFound(res: ServerResponse): void {
 }
 
 export function createPublicWorkspaceHttpHandler(options: PublicWorkspaceHttpOptions): PublicWorkspaceHttpHandler {
-  const indexPath = options.webRootDir !== null ? path.join(path.resolve(options.webRootDir), 'index.html') : null;
+  const viewer =
+    options.webRootDir !== null
+      ? {
+          indexPath: path.join(path.resolve(options.webRootDir), 'index.html'),
+          policyHeaders: pagePolicyHeaders(options.webRootDir),
+        }
+      : null;
 
   return (req, res) => {
     const rawPath = (req.url ?? '').split('?', 1)[0];
@@ -81,14 +88,14 @@ export function createPublicWorkspaceHttpHandler(options: PublicWorkspaceHttpOpt
     }
 
     // The viewer page — the SPA entry document, same no-cache posture
-    // as the static handler's fallback.
-    if (indexPath === null) {
+    // and the same page policy as the static handler's fallback.
+    if (viewer === null) {
       respondNotFound(res);
       return true;
     }
     let body: Buffer;
     try {
-      body = fs.readFileSync(indexPath);
+      body = fs.readFileSync(viewer.indexPath);
     } catch {
       respondNotFound(res);
       return true;
@@ -98,6 +105,7 @@ export function createPublicWorkspaceHttpHandler(options: PublicWorkspaceHttpOpt
       'content-length': body.byteLength,
       'cache-control': 'no-cache',
       'x-content-type-options': 'nosniff',
+      ...viewer.policyHeaders(),
     });
     res.end(req.method === 'HEAD' ? undefined : body);
     return true;

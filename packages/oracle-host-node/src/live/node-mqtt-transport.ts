@@ -48,10 +48,17 @@ import type {
 import { MqttTransportError } from '@openheaders/oracle/live/mqtt-exec/transport';
 import {
   type ClassifiedDialFailure,
+  classifyEgressRefusal,
   classifyPinnedDialFailure,
   classifyProxyLegFailure,
-  pinnedLookupOptionsFor,
+  dialLookupOptionsFor,
+  proxyLegLookupOptionsFor,
+  type SendEgress,
+  sessionEgressFor,
+  writtenDialRefusal,
 } from './dial-policy';
+import { egressRule } from './egress-rule/registry';
+import type { EgressRule } from './egress-rule/rule';
 import { createNodeWsTransport } from './node-ws-transport';
 import { dialConnectTunnel } from './request-transport/connect-tunnel';
 import { systemProxyResolver } from './system-proxy/registry';
@@ -71,6 +78,11 @@ export interface NodeMqttTransportOptions {
    *  off for this transport; omitted = the host's registered resolver
    *  (see `system-proxy/registry`). */
   systemProxy?: SystemProxyResolver | null;
+  /** The egress rule this transport's sessions dial under. Omitted =
+   *  the host's registered rule, read at each connect (see
+   *  `egress-rule/registry`). `null` = outside the rule; a rule handed
+   *  in is for unit rigs. */
+  egressRule?: EgressRule | null;
 }
 
 const MQTT_DEFAULT_PORT = 1883;
@@ -102,6 +114,8 @@ function classifyMqttDialFailure(
   const host = hostLabelOf(request.url);
   const certRef = request.clientCertificateRef;
   const code = mqttFailureCode(err);
+  const refused = classifyEgressRefusal(err);
+  if (refused !== undefined) return refused;
   // A proxied dial classifies against the PROXY leg (the shared prose
   // names the plane that sent it there); a pinned dial names the
   // resolve-to-address setting. Target-leg failures past the tunnel
@@ -168,6 +182,7 @@ function connectTcp(
   callbacks: MqttStreamCallbacks,
   secure: boolean,
   resolver: SystemProxyResolver | null,
+  rule: EgressRule | null,
   signal?: AbortSignal,
 ): MqttStreamWriter {
   let ended = false;
@@ -270,16 +285,24 @@ function connectTcp(
   // The socket for one attempt: a direct dial (`mqtts:` handshake with
   // the policy bag, the pinned lookup seat) or the CONNECT tunnel to
   // the broker with the `mqtts:` handshake run over the tunnel socket.
-  // A cleartext tunnel IS the connection — it already connected.
-  const dialSocket = async (attempt: SessionProxyAttempt): Promise<{ sock: net.Socket; established: boolean }> => {
+  // A cleartext tunnel IS the connection — it already connected. Under
+  // the host's egress rule the direct dial resolves through the checked
+  // lookup, and a proxy the request named has its own leg's checked.
+  const dialSocket = async (
+    attempt: SessionProxyAttempt,
+    egress: SendEgress | null,
+  ): Promise<{ sock: net.Socket; established: boolean }> => {
     if (attempt.proxy === undefined) {
-      const lookup = pinnedLookupOptionsFor(request);
+      const lookup = dialLookupOptionsFor(request, rule);
       return {
         sock: secure ? tls.connect({ host, port, ...lookup, ...tlsOptions() }) : net.connect({ host, port, ...lookup }),
         established: false,
       };
     }
-    const tunnel = await dialConnectTunnel({ hostname: host, port }, { proxy: attempt.proxy, signal: walk.signal });
+    const tunnel = await dialConnectTunnel(
+      { hostname: host, port },
+      { proxy: { ...attempt.proxy, ...proxyLegLookupOptionsFor(egress) }, signal: walk.signal },
+    );
     return secure
       ? { sock: tls.connect({ socket: tunnel, ...tlsOptions() }), established: false }
       : { sock: tunnel, established: true };
@@ -289,10 +312,10 @@ function connectTcp(
   // pre-connect close resolves the attempt as a failure (the walker
   // decides fall-through); everything after the stream establishes
   // settles through the shared paths.
-  const dialAttempt = async (attempt: SessionProxyAttempt): Promise<MqttAttemptOutcome> => {
+  const dialAttempt = async (attempt: SessionProxyAttempt, egress: SendEgress | null): Promise<MqttAttemptOutcome> => {
     let dialed: { sock: net.Socket; established: boolean };
     try {
-      dialed = await dialSocket(attempt);
+      dialed = await dialSocket(attempt, egress);
     } catch (err) {
       return { settled: false, failure: err };
     }
@@ -356,7 +379,20 @@ function connectTcp(
       if (ended) return;
       const attempt = attempts[i];
       activeAttempt = attempt;
-      const outcome = await dialAttempt(attempt);
+      // The attempt as it is WRITTEN, before any socket — a refusal
+      // ends the connect; the chain does not walk on from it. An MQTT
+      // request names no local socket.
+      const egress = sessionEgressFor(rule, attempt);
+      const refusal = writtenDialRefusal(egress, {
+        unixSocketPath: undefined,
+        hostname: host,
+        proxyUrl: attempt.proxy?.url,
+      });
+      if (refusal !== undefined) {
+        settleError(refusal.message);
+        return;
+      }
+      const outcome = await dialAttempt(attempt, egress);
       if (outcome.settled) return;
       socket = null;
       // Chain walking: a dial-level failure REACHING a system-plane
@@ -394,9 +430,10 @@ function connectWs(
   request: MqttTransportRequest,
   callbacks: MqttStreamCallbacks,
   resolver: SystemProxyResolver | null,
+  rule: EgressRule | null,
   signal?: AbortSignal,
 ): MqttStreamWriter {
-  const wsTransport = createNodeWsTransport({ systemProxy: resolver });
+  const wsTransport = createNodeWsTransport({ systemProxy: resolver, egressRule: rule });
   const danglingCertificate = danglingClientCertificateError(request);
   if (danglingCertificate !== null) {
     queueMicrotask(() => callbacks.onEnd(new MqttTransportError(danglingCertificate)));
@@ -441,10 +478,13 @@ function connectWs(
 export function createNodeMqttTransport(options: NodeMqttTransportOptions = {}): MqttByteTransport {
   const resolverFor = (): SystemProxyResolver | null =>
     options.systemProxy !== undefined ? options.systemProxy : systemProxyResolver();
+  // The host's egress rule, read per connect like the resolver: a
+  // server registers its own after this transport was made.
+  const ruleFor = (): EgressRule | null => (options.egressRule !== undefined ? options.egressRule : egressRule());
   return {
     connect(request: MqttTransportRequest, callbacks: MqttStreamCallbacks, signal?: AbortSignal): MqttStreamWriter {
-      if (/^wss?:\/\//i.test(request.url)) return connectWs(request, callbacks, resolverFor(), signal);
-      return connectTcp(request, callbacks, /^mqtts:\/\//i.test(request.url), resolverFor(), signal);
+      if (/^wss?:\/\//i.test(request.url)) return connectWs(request, callbacks, resolverFor(), ruleFor(), signal);
+      return connectTcp(request, callbacks, /^mqtts:\/\//i.test(request.url), resolverFor(), ruleFor(), signal);
     },
   };
 }

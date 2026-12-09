@@ -342,6 +342,11 @@ export const workbenchSettingsDefs = {
     'Inspect and modify requests with the same depth as your browser’s built-in developer tools — page loads, workers, and iframes, not just page-level fetches. The browser shows a debugging banner on each attached tab while this is on; it’s off by default, and you can turn it on any time.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Debug mode is available in Chrome and Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Ask before turning Debug mode on',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Shows the browser’s debugging banner and asks first, each time Debug mode is turned on.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Debug mode is available in Chrome and Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'Attach to which tabs',
   'workbench.settings.def.inspection.cdpScope.description':
     'Which tabs debug mode attaches to while it’s on. “Where DevTools is open” attaches to browser tabs with their developer tools open. “The focused tab” follows the active browser tab without needing developer tools open — switching to a new-tab or internal page leaves the prior tab attached rather than thrashing. “Both” combines the two. Individual browser tabs can also be pinned in from the footer regardless of this choice.',
@@ -453,7 +458,7 @@ export const workbenchSettingsDefs = {
     'How much of a response body the executor keeps for display. Larger bodies are truncated at this limit — the full size is still measured and reported. Raising the limit increases memory use per open request tab.',
   'workbench.settings.def.requests.executionPlace.label': 'Execution place',
   'workbench.settings.def.requests.executionPlace.description':
-    'Where API requests open their connection on this device unless a request sets its own.',
+    'Where API requests and workflows open their connections on this device unless one sets its own.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automatic',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'Runs here when this device can, else on the one place that can.',
@@ -465,7 +470,7 @@ export const workbenchSettingsDefs = {
     'The server providing the workspace opens the connection; the resolved values travel to it.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Run requests on a server',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'Let a request from this device run on the workspace’s server when the server is chosen or nothing else can run it — the request is filled in here first, variables and secrets included, then sent to the server. Off keeps every request from this device off any server; the Server place then reads Turned off in Settings.',
+    'Let a request or a workflow step from this device run on the workspace’s server when the server is chosen or nothing else can run it — it is filled in here first, variables and secrets included, then sent to the server. Off keeps every request and workflow step from this device off any server; the Server place then reads Turned off in Settings.',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Newest First',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Order of the Server-Sent Events list — newest events at the top. Turn off to read oldest first. The list toolbar changes this same setting.',

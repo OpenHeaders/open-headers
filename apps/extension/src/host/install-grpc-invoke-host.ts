@@ -51,10 +51,12 @@ import {
   endActiveGrpcClientStream,
   sendActiveGrpcStreamMessage,
 } from '@openheaders/oracle/live/grpc-exec/stream-plane';
+import { readLeafHeld } from '@openheaders/oracle/live/request-exec/leaf-hold';
 import { stopActiveSend } from '@openheaders/oracle/live/request-exec/send-stream';
 import { getGrpcPageInvokeFactory } from '@openheaders/ui/workbench/components/grpc-request-editor/grpc-page-invoke';
 import { pageDelegatedGrpcWireFor } from '@/host/delegated-grpc-wire';
 import { getPageScriptHost, setPageScriptScope } from '@/host/page-script-host';
+import { injectedSessionHalves } from '@/host/page-session-halves';
 
 // The session hosts' decorated bridge — installed by the import order
 // above; everything this module does not answer delegates to it.
@@ -107,7 +109,9 @@ async function runPageGrpcInvoke(
     };
   }
   try {
-    const scope = await factory(draft);
+    // The device's word on the leaf is this host's to read; the scope
+    // is built under it (`page-session-hold.ts`).
+    const scope = await factory(draft, readLeafHeld);
     if (scope.workspaceId === null) {
       return {
         success: true,
@@ -134,13 +138,8 @@ async function runPageGrpcInvoke(
       spec: scope.spec,
       ...(sendId !== undefined ? { sendId } : {}),
       emitStreamEvent: deliverGrpcStreamEventLocally,
-      resolution: scope.resolve,
-      prepareResolution: scope.prepare,
-      referencesSecret: scope.referencesSecret,
-      totp: scope.totp,
-      authChain: scope.authChain,
-      settingsChain: scope.settingsChain,
-      scriptChain: scope.scriptChain,
+      ...injectedSessionHalves(scope),
+      takeWorkspaceVariable: scope.takeWorkspaceVariable,
       ...(pageScriptHost !== null ? { scriptHost: pageScriptHost } : {}),
     });
     // The answering host's stamp — where the session opened.

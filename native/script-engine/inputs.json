@@ -1,0 +1,16 @@
+{
+  "binding": {
+    "tag": "v0.32.0"
+  },
+  "engine": {
+    "release": "v0.18.0",
+    "archive": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/quickjs-amalgam.zip",
+    "sha256": "6c05066a6b62b483e2ba0f83d7a16688c6958182b214bfd693529434cef84a9e"
+  },
+  "toolchain": {
+    "image": "emscripten/emsdk",
+    "version": "5.0.1",
+    "platform": "linux/amd64",
+    "digest": "sha256:40a30b0e22be2b1fce570a5fcbf8124c4ccb22962b49850546863da07d374a51"
+  }
+}

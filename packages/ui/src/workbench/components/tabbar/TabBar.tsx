@@ -22,18 +22,18 @@ import type React from 'react';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { ApiRequestsIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
 import { usePopoverViewportFit } from '@openheaders/ui/shared/popover';
 import { useDragIntent } from '../../drag-intent';
 import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
-import { type RequestKind, buildRequestKindMenuItems } from '../../request-kind-menu';
-import { buildRuleTypeMenuItems } from '../../rule-type-menu';
+import type { CreateOffers } from '../../offers/create-offers';
+import type { RequestKind } from '../../request-kind-menu';
 import type { ClosedTab, WorkbenchTab } from '../../types';
 import CappedMenuPopup from '../shared/CappedMenuPopup';
 import CrossLeafInsertionMarker from './CrossLeafInsertionMarker';
 import OverlayScrollThumb from './OverlayScrollThumb';
 import SortableTab from './SortableTab';
 import TabSearchDropdown from './TabSearchDropdown';
+import { buildCreateMenuItems } from './build-create-menu';
 import { buildTabContextMenu } from './build-tab-context-menu';
 import { EMPTY_SET } from './tab-format';
 
@@ -89,6 +89,11 @@ interface TabBarProps {
   /** "Create API Request" branch of the + create menu — the picked
    *  protocol decides which request family the new tab holds. */
   onCreateRequest: (kind: RequestKind) => void;
+  /** What the person may make — the + menu and a tab's Duplicate hold
+   *  only what is offered. */
+  createOffers: CreateOffers;
+  /** Whether a request of the kind may be started with no place named. */
+  offersRequestKind: (kind: RequestKind) => boolean;
   onCloseOther: (tabId: string) => void;
   onCloseAll: () => void;
   onCloseUnmodified: () => void;
@@ -155,6 +160,8 @@ const TabBar: React.FC<TabBarProps> = ({
   onDuplicate,
   onCreateRule,
   onCreateRequest,
+  createOffers,
+  offersRequestKind,
   onCloseOther,
   onCloseAll,
   onCloseUnmodified,
@@ -254,6 +261,7 @@ const TabBar: React.FC<TabBarProps> = ({
           tabIndex,
           tabCount: tabs.length,
           onDuplicate,
+          mayDuplicateRule: createOffers.rule,
           onClose,
           onCloseOther,
           onCloseAll,
@@ -278,6 +286,7 @@ const TabBar: React.FC<TabBarProps> = ({
     [
       tabs.length,
       onDuplicate,
+      createOffers.rule,
       onClose,
       onCloseOther,
       onCloseAll,
@@ -325,24 +334,7 @@ const TabBar: React.FC<TabBarProps> = ({
     setCreateMenuPlacement(window.innerWidth - rect.left >= CREATE_MENU_WIDTH_PX ? 'bottomLeft' : 'bottomRight');
   }, [createMenuOpen, measureCreateMenu, createTriggerRef]);
 
-  // Two layers: the create menu names the two families a new tab can
-  // hold, each expanding into its own kinds. Flattening the rule types
-  // into the top level (as this menu once did) made the API request —
-  // the more common gesture — one row among twelve.
-  const createMenuItems: ItemType[] = [
-    {
-      key: 'api-request',
-      icon: <ApiRequestsIcon />,
-      label: t('workbench.tabbar.createApiRequest'),
-      children: buildRequestKindMenuItems(onCreateRequest, t),
-    },
-    {
-      key: 'rule',
-      icon: <RequestRulesIcon />,
-      label: t('workbench.tabbar.createRule'),
-      children: buildRuleTypeMenuItems(onCreateRule, t),
-    },
-  ];
+  const createMenuItems = buildCreateMenuItems({ onCreateRule, onCreateRequest, createOffers, offersRequestKind }, t);
   const sortableIds = tabs.map((t) => `${leafId}::${t.id}`);
 
   // Track whether the tabs strip is actually overflowing so the

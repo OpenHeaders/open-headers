@@ -50,6 +50,7 @@ export type {
   DraftCallStep,
   DraftCapture,
   DraftKnownStep,
+  DraftSessionStep,
   DraftStep,
   DraftWorkflow,
   LvCreateOp,
@@ -101,6 +102,8 @@ export {
 } from './offline-fallback-election';
 export type { PriorityValue } from './priority-evaluator';
 export { comparePriority, PRIORITY_LAST, priorityValue } from './priority-evaluator';
+export type { LiveReferenceIdleCause, LiveReferenceInput, LiveReferenceState } from './reference-state';
+export { liveNameOfReference, liveReferenceState, liveReferenceStates, liveRegistryOf } from './reference-state';
 export type { CacheSummary } from './refresh-cadence';
 export {
   computeDeferredFireAt,
@@ -150,6 +153,7 @@ export {
   serverWaitUntil,
 } from './server-wait';
 export type {
+  RunExecutedOn,
   RunSession,
   SessionHost,
   SessionMessage,
@@ -165,6 +169,7 @@ export { formatWait, SESSION_CLOSE_DEADLINE_MS } from './session-step-runner';
 export { validateSessionSteps } from './session-step-validation';
 export { RUN_WINDOW_MAX_BYTES, RUN_WINDOW_MAX_MESSAGES } from './session-window';
 export {
+  capturingStepsOf,
   isCallStep,
   isChainWorkflow,
   isExpectStep,
@@ -201,6 +206,8 @@ export {
   isWorkflowComplete,
   isWorkflowDraft,
   isWorkflowEffective,
+  isWorkflowSchedulePaused,
+  withoutSchedulePause,
   workflowHoldsSession,
   workflowNeedsUpdate,
   workflowStepsResolvable,

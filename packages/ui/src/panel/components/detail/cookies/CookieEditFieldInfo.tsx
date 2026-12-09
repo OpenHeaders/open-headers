@@ -39,7 +39,10 @@ const EX = {
   samesite: 'SameSite=Lax',
 } as const;
 
-export type CookieExampleToken = keyof typeof EX;
+/** Drawn only where it is the lit slice — the form has no such field. */
+const PARTITIONED = 'Partitioned';
+
+export type CookieExampleToken = keyof typeof EX | 'partitioned';
 
 /** Which token(s) of the example each field lights up. Host-only is the
  *  ABSENCE of a Domain attribute, so it lights the Domain token — its
@@ -88,6 +91,12 @@ export function CookieExampleCard({ highlight }: { highlight: readonly CookieExa
           {tok('httponly', EX.httponly)}
           <span className="dt-col-eg-sep">; </span>
           {tok('samesite', EX.samesite)}
+          {lit.has('partitioned') && (
+            <>
+              <span className="dt-col-eg-sep">; </span>
+              {tok('partitioned', PARTITIONED)}
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -191,7 +200,7 @@ function cookieEditFieldInfo(t: Translate, key: CookieEditFieldKey): InfoPopover
 const EVERY_TOKEN = Object.keys(EX) as CookieExampleToken[];
 
 /** The paste row's `(i)` — the whole example lit, since a pasted line
- *  carries all of it — and the three shapes the row reads. */
+ *  carries all of it — and the shapes the row reads. */
 function cookiePasteInfo(t: Translate): InfoPopoverContent {
   return {
     diagram: <CookieExampleCard highlight={EVERY_TOKEN} />,
@@ -204,6 +213,9 @@ function cookiePasteInfo(t: Translate): InfoPopoverContent {
           { label: 'Set-Cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.setCookie') },
           { label: 'Cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.cookie') },
           { label: 'name=value', desc: t('panel.inspector.cookies.fieldInfo.paste.pair') },
+          { label: 'document.cookie', desc: t('panel.inspector.cookies.fieldInfo.paste.code') },
+          { label: 'curl', desc: t('panel.inspector.cookies.fieldInfo.paste.request') },
+          { label: 'JSON', desc: t('panel.inspector.cookies.fieldInfo.paste.file') },
         ],
       },
     ],

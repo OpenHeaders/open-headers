@@ -14,7 +14,8 @@
  */
 
 import { StorageGrid } from '@openheaders/ui/panel/components/storage/StorageGrid';
-import type { DomStorageEntry } from '@openheaders/ui/panel/data/storage/storage-inspector-host';
+import { storageStoreRoster } from '@openheaders/ui/panel/data/storage/storage-stores';
+import { domEntryRowId, type StoredDomEntry } from '@openheaders/ui/panel/data/storage/use-dom-storage-set';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -29,8 +30,12 @@ beforeAll(() => {
 
 afterEach(cleanup);
 
-function entry(key: string, value: string): DomStorageEntry {
-  return { key, value, valueLength: value.length };
+const [PAGE] = storageStoreRoster([
+  { frameId: 0, origin: 'https://app.openheaders.io', url: 'https://app.openheaders.io/', isMainFrame: true },
+]);
+
+function entry(key: string, value: string): StoredDomEntry {
+  return { key, value, valueLength: value.length, store: PAGE };
 }
 
 const THREE = [entry('alpha', '1'), entry('beta', '2'), entry('gamma', '3')];
@@ -40,32 +45,33 @@ function Harness({
   adding = false,
   onOpenSpy,
 }: {
-  entries: ReadonlyArray<DomStorageEntry>;
+  entries: ReadonlyArray<StoredDomEntry>;
   adding?: boolean;
   onOpenSpy: (key: string) => void;
 }) {
   // The production highlight derives from which entry document is the
   // ACTIVE editor tab; opening an entry activates it. Model exactly that.
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [activeRow, setActiveRow] = useState<string | null>(null);
   return (
     <StorageGrid
       area="local"
       entries={entries}
+      stores={[PAGE]}
       adding={adding}
       onCloseAdd={() => {}}
       onCommit={vi.fn().mockResolvedValue(true)}
       onRemove={vi.fn().mockResolvedValue(true)}
       fetchFullValue={vi.fn().mockResolvedValue(null)}
-      onOpenEntry={(key) => {
-        onOpenSpy(key);
-        setActiveKey(key);
+      onOpenEntry={(row) => {
+        onOpenSpy(row.key);
+        setActiveRow(domEntryRowId(row));
       }}
-      isEntryActive={(key) => key === activeKey}
+      isEntryActive={(row) => domEntryRowId(row) === activeRow}
     />
   );
 }
 
-function renderGrid(entries: ReadonlyArray<DomStorageEntry> = THREE, adding = false) {
+function renderGrid(entries: ReadonlyArray<StoredDomEntry> = THREE, adding = false) {
   const onOpenSpy = vi.fn();
   const { container } = render(<Harness entries={entries} adding={adding} onOpenSpy={onOpenSpy} />);
   const grid = screen.getByRole('grid', { name: 'Storage entries' }) as HTMLDivElement;

@@ -41,8 +41,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'простой',
   'workbench.editors.live.circuit.idleHint': 'Кеша ещё нет — запустите рабочий процесс, чтобы заполнить его.',
-  'workbench.editors.live.circuit.pausedLabel': 'на паузе',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'повтор отложен',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Выключатель разомкнут после {count} сбоя подряд. Автоматический повтор отложен. Нажмите «Повторить сейчас», чтобы обойти задержку.',
       few: 'Выключатель разомкнут после {count} сбоев подряд. Автоматический повтор отложен. Нажмите «Повторить сейчас», чтобы обойти задержку.',
@@ -372,6 +372,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'Выделенный запуск — тот, что показан на графе.',
   'workbench.editors.live.history.shownRun': 'Показан запуск от {when}',
   'workbench.editors.live.history.backToLatest': 'Вернуться к последнему',
+  'workbench.editors.live.history.clearView': 'Очистить вид',
+  'workbench.editors.live.history.noRunShown': 'Запуск не показан',
   'workbench.editors.live.workflow.run': 'Запустить',
   'workbench.editors.live.workflow.stop': 'Остановить',
   'workbench.editors.live.workflow.stopInStatus': 'Остановить в «Состояние рабочих процессов»',
@@ -384,6 +386,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Каждые {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'До истечения',
   'workbench.editors.live.workflow.disabledTag': 'Выключено',
+  'workbench.editors.live.workflow.pausedTag': 'На паузе',
+  'workbench.editors.live.workflow.pauseSchedule': 'Приостановить расписание',
+  'workbench.editors.live.workflow.resumeSchedule': 'Возобновить расписание',
   'workbench.editors.live.workflow.notFound': 'Рабочий процесс не найден.',
   'workbench.editors.live.workflow.needsUpdate':
     'В этом рабочем процессе есть шаги, для которых нужна более новая версия OpenHeaders. Обновите приложение, чтобы изменить или запустить его.',
@@ -399,7 +404,7 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': 'Новый рабочий процесс',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': 'Шаг',
+  'workbench.editors.live.form.addStepButton': 'Добавить шаг',
   'workbench.editors.live.form.enabledAria': 'Рабочий процесс включён',
   'workbench.editors.live.form.enabled': 'Включено',
   'workbench.editors.live.form.disabled': 'Выключено',
@@ -407,10 +412,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'В v1 только последовательно. Параллельное выполнение появится в одном из следующих выпусков.',
   'workbench.editors.live.form.runsSection': 'Запуск',
-  'workbench.editors.live.form.sessionPolicyInfo':
-    'Рабочий процесс с шагами сеанса выполняется, когда вы нажимаете «Запустить».',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'Рабочий процесс с шагами сеанса выносит вердикт; его захваты не раскрываются как переменные Live.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'Рабочий процесс с шагами сеанса выполняется по расписанию в настольном приложении или на сервере.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'Для этого шага нужна более новая версия OpenHeaders.',
@@ -554,23 +557,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': 'Отменить',
   'workbench.editors.live.graph.redo': 'Повторить',
   'workbench.editors.live.graph.autoArrange': 'Расставить автоматически',
-  'workbench.editors.live.graph.legendGroupSteps': 'Шаги',
-  'workbench.editors.live.graph.legendGroupView': 'Вид',
-  'workbench.editors.live.graph.legendGroupHistory': 'История',
-  'workbench.editors.live.graph.legendOpen': 'Открыть шаг',
-  'workbench.editors.live.graph.legendOpenHow': 'Щёлкните его',
-  'workbench.editors.live.graph.legendActions': 'Действия с шагом',
-  'workbench.editors.live.graph.legendActionsHow': 'Щёлкните его правой кнопкой',
-  'workbench.editors.live.graph.legendConnect': 'Соединить два шага',
-  'workbench.editors.live.graph.legendConnectHow': 'Тяните от кольца под шагом',
-  'workbench.editors.live.graph.legendMove': 'Переместить шаг',
-  'workbench.editors.live.graph.legendMoveHow': 'Перетащите его',
-  'workbench.editors.live.graph.legendDelete': 'Удалить шаг или линию',
-  'workbench.editors.live.graph.legendPan': 'Прокрутить холст',
-  'workbench.editors.live.graph.legendPanHow': 'Тяните фон',
-  'workbench.editors.live.graph.legendPanHowMap': 'Тяните фон или карту',
-  'workbench.editors.live.graph.legendZoom': 'Масштаб',
-  'workbench.editors.live.graph.legendZoomHow': 'Колесо мыши или щипок',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': 'Шаг',
+  'workbench.editors.live.graph.legendCardConnection': 'Связь',
+  'workbench.editors.live.graph.legendCardView': 'Вид',
+  'workbench.editors.live.graph.legendClick': 'Щелчок',
+  'workbench.editors.live.graph.legendRightClick': 'Правый щелчок',
+  'workbench.editors.live.graph.legendDrag': 'Перетаскивание',
+  'workbench.editors.live.graph.legendScroll': 'Колесо',
+  'workbench.editors.live.graph.legendPinch': 'Щипок',
+  'workbench.editors.live.graph.legendOr': 'или',
+  'workbench.editors.live.graph.legendOpens': 'открывает его',
+  'workbench.editors.live.graph.legendShowsActions': 'его действия',
+  'workbench.editors.live.graph.legendMoves': 'перемещает его',
+  'workbench.editors.live.graph.legendConnects': 'кольцо: соединяет',
+  'workbench.editors.live.graph.legendDeletes': 'удаляет выбранное',
+  'workbench.editors.live.graph.legendPans': 'фон: прокручивает холст',
+  'workbench.editors.live.graph.legendPansMap': 'фон или карта: прокручивает холст',
+  'workbench.editors.live.graph.legendZooms': 'масштаб',
   'workbench.editors.live.graph.requestNotFound': 'Запрос не найден',
   'workbench.editors.live.graph.noRequestSelected': 'Запрос не выбран',
   'workbench.editors.live.graph.capturesPrefix': 'захватывает',
@@ -587,6 +591,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Неизвестное окружение',
   'workbench.editors.live.status.activeSuffix': '(активно)',
   'workbench.editors.live.status.pillPaused': 'НА ПАУЗЕ',
+  'workbench.editors.live.status.pillBackingOff': 'ПОВТОР ОТЛОЖЕН',
+  'workbench.editors.live.status.pausedSince': 'на паузе · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'на паузу поставил(а) {name} · {when}',
+  'workbench.editors.live.status.pauseFailed': 'Не удалось приостановить расписание.',
+  'workbench.editors.live.status.resumeFailed': 'Не удалось возобновить расписание.',
   'workbench.editors.live.status.pillProbing': 'ПРОВЕРКА',
   'workbench.editors.live.status.pillRetrying': 'ПОВТОР',
   'workbench.editors.live.status.pillHealthy': 'ИСПРАВНО',
@@ -594,6 +603,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} с повтором',
   'workbench.editors.live.status.summaryProbing': '{count} на проверке',
   'workbench.editors.live.status.summaryPaused': '{count} на паузе',
+  'workbench.editors.live.status.summaryBackingOff': '{count} с отложенным повтором',
   'workbench.editors.live.status.loading': 'Загрузка…',
   'workbench.editors.live.status.empty':
     'Запусков рабочих процессов пока нет. Создайте рабочий процесс и нажмите «Запустить».',
@@ -604,6 +614,13 @@ export const workbenchLive = {
     'Сколько раз выключатель переходил в разомкнутое состояние в текущем цикле. Уменьшается вдвое после давнего восстановления и на единицу — после недавнего.',
   'workbench.editors.live.status.nextAttempt': 'следующая попытка {countdown}',
   'workbench.editors.live.status.serverWait': 'Сервер попросил подождать · следующая попытка {countdown}',
+  'workbench.editors.live.status.pillWaiting': 'ОЖИДАЕТ',
+  'workbench.editors.live.status.summaryWaiting': '{count} в ожидании',
+  'workbench.editors.live.status.waitDesktopApp': 'Ожидает настольное приложение {duration} · не подключено',
+  'workbench.editors.live.status.waitServer': 'Ожидает сервер {duration} · не подключён',
+  'workbench.editors.live.status.waitNoServer': 'Ожидает сервер {duration} · в этом рабочем пространстве его нет',
+  'workbench.editors.live.status.waitServerOff': 'Ожидает сервер {duration} · выключено в настройках',
+  'workbench.editors.live.status.waitPlace': 'Ожидает {duration} место, где его можно выполнить',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Реальное время следующей автоматической проверки. Нажмите «Запустить сейчас», чтобы не ждать.',
   'workbench.editors.live.status.runNow': 'Запустить сейчас',
@@ -624,10 +641,29 @@ export const workbenchLive = {
     'Рабочий процесс или разрешаемые им входные данные изменились после извлечения этого значения — запустите его снова, чтобы извлечь заново.',
   'workbench.editors.live.status.neverRunForEnv':
     'в этом окружении ещё не запускался — нажмите «Запустить», чтобы заполнить',
-  'workbench.editors.live.status.notRunYet': 'ещё не запускался — нажмите «Запустить»',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Создать рабочий процесс из «{name}»',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': 'В этом рабочем процессе пока нет шагов',
+  'workbench.editors.live.start.addStepDesc': 'Вид шага или сохранённый запрос',
+  'workbench.editors.live.start.addStepDescNoRequests': 'Вид шага',
+  'workbench.editors.live.start.fromCollection': 'Из коллекции',
+  'workbench.editors.live.start.fromCollectionDesc': 'Каждый отмеченный запрос становится шагом',
+  'workbench.editors.live.start.fromCollectionNone': 'Сохранённых запросов пока нет',
+  'workbench.editors.live.start.example': 'Пример: {name}',
+  'workbench.editors.live.start.exampleDesc': 'Шаги на примере коллекции «{collection}»',
+  'workbench.editors.live.start.exampleDescAdds': 'Добавляет пример коллекции, затем его шаги',
+  'workbench.editors.live.overview.stepsNone': 'Шагов пока нет.',
+  'workbench.editors.live.workflow.noSteps': 'Добавьте шаг перед сохранением.',
+  'workbench.editors.live.picker.kindSoon': '{kind} — скоро',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Добавить {count} шаг',
+      few: 'Добавить {count} шага',
+      many: 'Добавить {count} шагов',
+      other: 'Добавить {count} шагов',
+    }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Создать рабочий процесс ({count} шаг)',

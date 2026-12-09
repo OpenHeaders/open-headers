@@ -1,6 +1,12 @@
 export { BackendConnectionSchema } from './backend-connection';
 export { CliProvisionRecordSchema } from './cli-provision';
-export { AuthPoolEntrySchema, CollectionSchema, FolderSchema, SpecLinkSchema } from './collection';
+export {
+  AuthPoolEntrySchema,
+  CollectionSchema,
+  FolderSchema,
+  SpecGenerationChoicesSchema,
+  SpecLinkSchema,
+} from './collection';
 export { MIN_SCHEMA_VERSION, RelativePathSchema, SchemaVersionSchema, UidSchema, UuidV7Schema } from './common';
 export { DaemonConfigSchema } from './daemon-config';
 export { DaemonPrincipalKindSchema, DaemonUserRecordSchema } from './daemon-users';
@@ -156,6 +162,7 @@ export {
 } from './mqtt-response-example';
 export type { ParseEntityOptions } from './parse';
 export { describeSchemaIssues, parseEntity, parseEntityArray, schemaParseError } from './parse';
+export { PeopleSchema, PersonSchema } from './people';
 export { ProxyCaptureSettingsSchema } from './proxy-capture';
 export { ProxyCaRecordSchema, ProxyTrustChangeSchema, ProxyTrustStoreIdSchema } from './proxy-trust';
 export {
@@ -290,6 +297,7 @@ export {
   WEBSOCKET_AUTH_TYPES,
 } from './session-auth';
 export { SPEC_FORMATS, SpecFileNameSchema, SpecFileSchema, SpecFormatSchema, SpecSchema } from './spec';
+export { SPEC_RULES_TEXT_MAX_LENGTH, SpecRulesSchema } from './spec-rules';
 export {
   DESKTOP_SYSTEM_PROXY_MODES,
   isValidPacFilePath,

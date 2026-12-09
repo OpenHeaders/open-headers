@@ -12,6 +12,7 @@ import {
   isExpectStep,
   isKnownStep,
   isListenStep,
+  type RunExecutedOn,
   type WorkflowRunStepRow,
 } from '@openheaders/core/live';
 import type { MessageKey } from '@openheaders/i18n';
@@ -65,6 +66,8 @@ export interface StepLastRun {
   /** The `(i)` beside the word, where the state wants a why: a call that waits its turn. */
   wordInfo?: WorkflowSection;
   sentence: string;
+  /** The host that sent the step in this device's place — absent where this device sent it. */
+  executedOn?: RunExecutedOn;
   figures: LastRunFigure[];
   timing?: LastRunTiming;
 }
@@ -107,6 +110,15 @@ function sentenceOf({ mark, row, runButton }: StepLastRunInput, t: Translate): s
     default:
       return mark.text;
   }
+}
+
+/** Who sent the step, by the stamp its settle carries: a call's answer or failure, a listen's ready. */
+function executedOnOf({ row }: StepLastRunInput): RunExecutedOn | undefined {
+  if (row === undefined || row.state !== 'settled') return undefined;
+  const { settlement } = row;
+  return settlement.state === 'passed' || settlement.state === 'failed' || settlement.state === 'ready'
+    ? settlement.executedOn
+    : undefined;
 }
 
 function figuresOf({ step, row }: StepLastRunInput, word: string, t: Translate): LastRunFigure[] {
@@ -222,11 +234,13 @@ export function describeStepLastRun(input: StepLastRunInput, t: Translate): Step
   const wordInfo: WorkflowSection | undefined =
     mark.kind === 'held' && mark.heldBy === undefined ? 'heldByTurn' : undefined;
   const timing = timingOf(input, t);
+  const executedOn = executedOnOf(input);
   return {
     kind: mark.kind,
     word,
     ...(wordInfo !== undefined ? { wordInfo } : {}),
     sentence: sentenceOf(input, t),
+    ...(executedOn !== undefined ? { executedOn } : {}),
     figures: figuresOf(input, word, t),
     ...(timing !== undefined ? { timing } : {}),
   };

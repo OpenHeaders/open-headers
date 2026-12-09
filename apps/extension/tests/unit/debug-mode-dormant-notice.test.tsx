@@ -1,13 +1,15 @@
 /**
  * DebugModeDormantNotice — the surface-agnostic "never-silent" dormancy chip.
  *
- * Renders "Tab out of scope" only when Debug mode is on, a realizable
- * debug-tier rule exists, and the surface's tab is OUTSIDE the live CDP
- * roster. The tab is resolved from `tabSource`: the panel inspects a fixed
+ * Renders "Paused on this tab" whenever the surface's tab is among the
+ * paused tabs — whatever rules exist — with the way back in its card, and
+ * "Tab out of scope" only when Debug mode is on, a realizable debug-tier
+ * rule exists, and the surface's tab is OUTSIDE the live CDP roster. The tab is resolved from `tabSource`: the panel inspects a fixed
  * tab (`inspected`), the popup / side panel follow the active tab (`active`).
  * Pins both tab-source paths plus every silencing gate.
  */
 
+import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/inspection';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import { type HostNavigation, setHostNavigation } from '@openheaders/core/navigation';
@@ -20,10 +22,11 @@ import {
   initSettingsStore,
   set,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOTICE_TEXT = 'Tab out of scope';
+const PAUSED_TEXT = 'Paused on this tab';
 
 const { mockCall, mockSubscribe } = vi.hoisted(() => ({
   mockCall: vi.fn(),
@@ -55,6 +58,11 @@ function rosterTab(tabId: number): CdpRosterTab {
 /** The live `cdp` Status roster the SW reports back; an empty list ⇒ out of scope. */
 function installRoster(tabIds: number[]): void {
   mockCall.mockResolvedValue({ snapshot: { cdp: { context: { tabs: tabIds.map(rosterTab) } } } });
+}
+
+/** The tabs the user's Cancel keeps out; none of them is in the roster. */
+function installPaused(tabIds: number[]): void {
+  mockCall.mockResolvedValue({ snapshot: { cdp: { context: { tabs: [], pausedTabs: tabIds.map(rosterTab) } } } });
 }
 
 /** Resolve the same id for both the inspected (panel) and active (popup) paths. */
@@ -114,6 +122,44 @@ describe('DebugModeDormantNotice', () => {
       await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
       await waitFor(() => expect(screen.queryByText(NOTICE_TEXT)).toBeNull());
     });
+  });
+
+  describe.each<DebugModeTabSource>(['inspected', 'active'])('paused, tabSource=%s', (tabSource) => {
+    it('shows the paused chip alone — with no rule to be dormant, and in place of the out-of-scope chip', async () => {
+      installPaused([7]);
+      const { unmount } = render(<DebugModeDormantNotice tabSource={tabSource} hasRealizableRule={false} />);
+      expect(await screen.findByText(PAUSED_TEXT)).toBeTruthy();
+      unmount();
+
+      render(<DebugModeDormantNotice tabSource={tabSource} hasRealizableRule />);
+      expect(await screen.findByText(PAUSED_TEXT)).toBeTruthy();
+      expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
+    });
+
+    it('its card says the pause and resumes this tab', async () => {
+      installPaused([7]);
+      render(<DebugModeDormantNotice tabSource={tabSource} hasRealizableRule={false} />);
+      fireEvent.click(await screen.findByText(PAUSED_TEXT));
+
+      expect(await screen.findByText('Debug mode is paused on this tab.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+      expect(mockCall).toHaveBeenCalledWith('resumeCdpTab', { tabId: 7 });
+    });
+
+    it('says nothing of a pause on another tab', async () => {
+      installPaused([9]);
+      render(<DebugModeDormantNotice tabSource={tabSource} hasRealizableRule={false} />);
+      await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+      await waitFor(() => expect(screen.queryByText(PAUSED_TEXT)).toBeNull());
+    });
+  });
+
+  it('a paused tab is silent on a host without the cdpInspection capability', async () => {
+    installPaused([7]);
+    unregisterCapability('cdpInspection');
+    render(<DebugModeDormantNotice tabSource="active" hasRealizableRule />);
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+    expect(screen.queryByText(PAUSED_TEXT)).toBeNull();
   });
 
   it('stays silent on a host without the cdpInspection capability', async () => {

@@ -22,15 +22,8 @@
  * (aria-disabled is an ARIA state) without touching AntD's class names.
  */
 
-import type { DraftCallStep, DraftKnownStep, StructuralError } from '@openheaders/core/live';
-import type {
-  Criterion,
-  ExpectWorkflowStep,
-  ListenWorkflowStep,
-  MqttRequest,
-  SendWorkflowStep,
-  StepGate,
-} from '@openheaders/core/types';
+import type { DraftCallStep, DraftKnownStep, DraftSessionStep, StructuralError } from '@openheaders/core/live';
+import type { Criterion, MqttRequest, StepGate } from '@openheaders/core/types';
 import StepIdentityCard from '@openheaders/ui/workbench/components/live/StepIdentityCard';
 import type { StepMiniFacts } from '@openheaders/ui/workbench/components/live/StepMiniRow';
 import type { StepMark } from '@openheaders/ui/workbench/components/live/step-mark';
@@ -565,6 +558,10 @@ describe('WorkflowStepEditor — a call’s sections', () => {
 // action, and a listen, a send and an expect each have their own fields
 // under the head and the sections every step shares.
 
+type ListenWorkflowStep = Extract<DraftSessionStep, { action: 'listen' }>;
+type SendWorkflowStep = Extract<DraftSessionStep, { action: 'send' }>;
+type ExpectWorkflowStep = Extract<DraftSessionStep, { action: 'expect' }>;
+
 const LISTEN: ListenWorkflowStep = {
   uid: 'stplistn',
   id: 'probe',
@@ -760,17 +757,44 @@ describe('WorkflowStepEditor — a send', () => {
     });
   });
 
-  it('captures the message as sent: no status code among its extractors', () => {
+  it('captures the message as sent: no status code among its extractors, and a new capture is exposed as a call’s is', () => {
     const { onChange } = renderSession(SEND);
     fireEvent.click(screen.getByRole('button', { name: 'Add capture' }));
     expect(onChange).toHaveBeenCalledWith({
       ...SEND,
-      captures: [{ uid: expect.any(String), name: 'capture1', extractor: { kind: 'whole-body' } }],
+      captures: [
+        {
+          uid: expect.any(String),
+          name: 'capture1',
+          extractor: { kind: 'whole-body' },
+          exposed: true,
+          liveName: 'capture1',
+        },
+      ],
     });
     cleanup();
-    renderSession({ ...SEND, captures: [{ uid: 'capname0', name: 'sent', extractor: { kind: 'whole-body' } }] });
+    renderSession({
+      ...SEND,
+      captures: [
+        { uid: 'capname0', name: 'sent', extractor: { kind: 'whole-body' }, exposed: false, liveName: 'sent' },
+      ],
+    });
     expect(screen.getByText('Whole payload')).toBeTruthy();
-    expect(screen.queryByRole('switch', { name: /Expose capture/i })).toBeNull();
+  });
+
+  it('carries the exposure line on each capture: the switch makes it a live variable under the name typed', () => {
+    const held: SendWorkflowStep = {
+      ...SEND,
+      captures: [
+        { uid: 'capname0', name: 'sent', extractor: { kind: 'whole-body' }, exposed: false, liveName: 'sent' },
+      ],
+    };
+    const { onChange } = renderSession(held);
+    fireEvent.click(screen.getByRole('switch', { name: /Expose capture/i }));
+    expect(onChange).toHaveBeenCalledWith({
+      ...held,
+      captures: [{ ...held.captures[0], exposed: true }],
+    });
   });
 
   it('says a listen it cannot be on, on its field; a message not picked yet marks nothing', () => {
@@ -908,17 +932,12 @@ describe('WorkflowStepEditor — a call in a workflow that holds a session step'
     ],
   });
 
-  it('offers no exposure on its captures, and adds one that is not exposed', () => {
-    const { onChange } = renderStep(captured, { exposable: false });
-    expect(screen.queryByRole('switch', { name: /Expose capture/i })).toBeNull();
+  it('keeps the exposure row on its captures, and adds one that is exposed, as in any workflow', () => {
+    const { onChange } = renderSession(captured);
+    expect(screen.getByRole('switch', { name: 'Expose capture token as live variable' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add capture' }));
     const last = onChange.mock.calls.at(-1)?.[0] as DraftCallStep;
-    expect(last.captures[1]).toMatchObject({ name: 'capture2', exposed: false });
-  });
-
-  it('keeps the exposure row everywhere else', () => {
-    renderStep(captured);
-    expect(screen.getByRole('switch', { name: 'Expose capture token as live variable' })).toBeTruthy();
+    expect(last.captures[1]).toMatchObject({ name: 'capture2', exposed: true, liveName: 'capture2' });
   });
 });
 

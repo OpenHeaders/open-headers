@@ -100,11 +100,12 @@ import type {
   MqttRequest,
   WebSocketRequest,
 } from '@openheaders/core/types';
-import type { LocalFolder, PlanEntry } from '@openheaders/core/workspace-export';
+import type { LocalFolder, PlanEntry, PlanSpecRules } from '@openheaders/core/workspace-export';
 import {
   environmentFilePath,
   environmentSecretFilePath,
   environmentSecretTemplateFilePath,
+  SPEC_RULES_FILE,
   type TreeReadResult,
   WORKSPACE_MANIFEST_FILE,
   type WorkspaceTreeState,
@@ -297,6 +298,14 @@ export function synthesizeWorkspaceTreeDelta(args: WorkspaceTreeDeltaArgs): Emis
       : trustedRootsFileRemoved && prev.trustedRoots !== null
         ? { action: 'replace' as const, roots: [] }
         : { action: 'skip' as const, roots: [] };
+  // The rules file by the same rule: its text where the file changed
+  // and read, none where the materializer's own file was removed.
+  const specRules: PlanSpecRules =
+    changedPaths.has(SPEC_RULES_FILE) && next.specRules !== null
+      ? { action: 'replace', text: next.specRules.text }
+      : removedPaths.has(SPEC_RULES_FILE) && prev.specRules !== null
+        ? { action: 'replace', text: null }
+        : { action: 'skip' };
 
   const toLocalFolders = (folders: readonly Folder[]): LocalFolder[] => folders as unknown as LocalFolder[];
   const requestCollections = planEntries(next.requestCollections, prev.requestCollections);
@@ -330,6 +339,7 @@ export function synthesizeWorkspaceTreeDelta(args: WorkspaceTreeDeltaArgs): Emis
           workspaceVars: wsVars,
           vault,
           trustedRoots,
+          specRules,
           uidRemap: {},
         },
         ruleCollections: planEntries(next.collections, prev.collections),
@@ -357,6 +367,7 @@ export function synthesizeWorkspaceTreeDelta(args: WorkspaceTreeDeltaArgs): Emis
         ...(prev.workspaceVariables !== null ? { workspaceVars: prev.workspaceVariables } : {}),
         ...(prev.vault !== null ? { vault: prev.vault } : {}),
         ...(prev.trustedRoots !== null ? { trustedRoots: prev.trustedRoots } : {}),
+        ...(prev.specRules !== null ? { specRules: prev.specRules } : {}),
       },
       emissionDeps,
     ),

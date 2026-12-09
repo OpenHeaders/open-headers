@@ -249,7 +249,7 @@ describe('a per-workspace scope boots from its log', () => {
   it('a log that holds the rules wins over a stale key, and the key is rewritten from the oracle', async () => {
     await boot();
     const live = makeRule('rul0live', 'rules/x');
-    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(live, ctx()) });
+    await applySyncRequest({ type: 'oh.sync.apply', batch: seedRule(live, ctx()) }, 'person');
     await flush();
     const rows = await rowCount(rig.log);
     const key = wsKeys(wsId).rules.key;

@@ -609,7 +609,7 @@ describe('tree slot reconciler — conflict healing', () => {
     expect(entries).toEqual([]);
 
     const coll = makeCollection('col00001');
-    await oracle.apply(seedCollection(coll, ctxFactory()), 'local');
+    await oracle.apply(seedCollection(coll, ctxFactory()), 'person');
     await new Promise((resolve) => setTimeout(resolve, 80));
     // Runtime: the orphan waits out the grace, so nothing moves yet — but the pass ran.
     expect(ruleSlots(COLLECTION_ENTITY_TYPE, coll.uid)).toEqual([]);
@@ -775,7 +775,10 @@ describe('tree slot reconciler — response examples', () => {
       }),
       'inbound',
     );
-    await oracle.apply(mintBatch(ctxFactory(), [{ kind: 'delete', type: REQUEST_ENTITY_TYPE, id: 'req00001' }]));
+    await oracle.apply(
+      mintBatch(ctxFactory(), [{ kind: 'delete', type: REQUEST_ENTITY_TYPE, id: 'req00001' }]),
+      'person',
+    );
   }
 
   /** The request back as the tree restores it: its create marked, in its collection, applied as a local write. */
@@ -794,6 +797,7 @@ describe('tree slot reconciler — response examples', () => {
         ],
         () => true,
       )[0].batch,
+      'person',
     );
 
   it('keeps an example whose request is deleted, through the grace and a hydration pass', async () => {

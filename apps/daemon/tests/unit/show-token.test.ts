@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { EMPTY_PRIVATE_ALLOW_LIST } from '@openheaders/oracle-host-node/live/egress-rule';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mintBootstrapToken } from '../../src/cli/show-token';
 import type { DaemonConfig } from '../../src/config';
@@ -40,6 +41,7 @@ function makeConfig(overrides: Partial<DaemonConfig> = {}): DaemonConfig {
     licenseRefresh: true,
     personalSeats: true,
     systemProxy: null,
+    egress: { allowPrivate: EMPTY_PRIVATE_ALLOW_LIST, allowOwnMachine: false },
     configPath: path.join(dataDir, 'daemon.json'),
     ...overrides,
   };

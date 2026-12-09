@@ -42,6 +42,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -49,6 +50,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -534,6 +536,11 @@ export interface BridgeBroadcastContract {
      */
     trustedRootsPostState?: SyncTrustedRootsPostState;
     /**
+     * Post-commit projection for spec-rules envelopes — the workspace's
+     * rules file, or that it has none. Singleton entity.
+     */
+    specRulesPostState?: SyncSpecRulesPostState;
+    /**
      * Post-commit projection for workspace-roots envelopes — the three
      * trees' collection order. Singleton entity.
      */
@@ -676,6 +683,11 @@ export interface BridgeBroadcastContract {
      * + sync transports carry it freely.
      */
     pauseMarkersPostState?: SyncPauseMarkersPostState;
+    /**
+     * Post-commit projection for people envelopes. Singleton entity —
+     * a name and a kind for each person a write of the workspace names.
+     */
+    peoplePostState?: SyncPeoplePostState;
     /**
      * Post-commit projection for layout-state envelopes (Phase B).
      * Singleton entity. Pure UX state, not secrets — broadcast + sync

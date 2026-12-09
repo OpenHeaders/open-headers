@@ -48,6 +48,12 @@
  *     address-pinned connect makes the ambient proxy stand down
  *     (recorded); the winning route reports through `onOpen` as wire
  *     truth.
+ *   - The host's egress rule (a server's; `dial-policy.ts`): a local
+ *     socket and a proxy the request named are checked as written
+ *     before any socket, each hop's host at its dispatch (a followed
+ *     redirect's among them), and a name by the lookup its dial is
+ *     handed — the target's on a direct dial, the proxy's own on a
+ *     proxy the request named.
  *   - Frame types honest: `binaryType = 'arraybuffer'`; a text frame
  *     crosses the seam as its UTF-8 bytes with `binary: false`.
  *   - The Close event verbatim (`code`, `reason`, `wasClean`) — the
@@ -66,6 +72,7 @@
  * names the credentials, a refused dial names the proxy).
  */
 
+import type { LookupFunction } from 'node:net';
 import type { TrustCertificateErrorHint } from '@openheaders/core/types';
 import {
   type WsProxyRoute,
@@ -78,10 +85,20 @@ import {
 import { Agent, buildConnector, type Dispatcher, interceptors, WebSocket as UndiciWebSocket } from 'undici';
 import {
   type ClassifiedDialFailure,
+  classifyEgressRefusal,
   classifyPinnedDialFailure,
   classifyProxyLegFailure,
-  pinnedLookupOptionsFor,
+  dialLookupOptionsFor,
+  proxyLegLookupOptionsFor,
+  type SendEgress,
+  sessionEgressFor,
+  writtenDialRefusal,
+  writtenHostnameOf,
+  writtenHostRefusal,
 } from './dial-policy';
+import { type EgressRefusedError, egressRefusalOf } from './egress-rule/refusal';
+import { egressRule } from './egress-rule/registry';
+import type { EgressRule } from './egress-rule/rule';
 import { createDialConnector } from './instrumented-connector';
 import { buildSocks5Agent } from './request-transport/dispatcher';
 import type { ConnectOptions } from './request-transport/seam';
@@ -104,6 +121,12 @@ export interface NodeWsTransportOptions {
    *  plane off for this transport; omitted = the host's registered
    *  resolver (see `system-proxy/registry`). */
   systemProxy?: SystemProxyResolver | null;
+  /** The egress rule this transport's sessions dial under. Omitted =
+   *  the host's registered rule, read at each connect (see
+   *  `egress-rule/registry`). `null` = outside the rule; a rule handed
+   *  in is for unit rigs and for a transport that dials on another's
+   *  behalf (MQTT over WebSocket). */
+  egressRule?: EgressRule | null;
 }
 
 /** The failure's meaningful code, walking the `cause` chain (undici
@@ -128,6 +151,8 @@ function classifyWsFailure(
   const socketPath = request.unixSocketPath;
   const host = hostLabelOf(url);
   const code = wsFailureCode(err);
+  const refused = classifyEgressRefusal(err);
+  if (refused !== undefined) return refused;
   // A socket-pinned session never dials TCP, so every dial-level
   // failure is about the socket itself — name the setting and the path
   // (the HTTP classifier's socket prose). Codes outside this set (TLS
@@ -241,12 +266,15 @@ interface HandshakeRedirect {
  * non-101 to one bare error — the fact would be lost). Following on:
  * the fetch's `maxRedirections: 0` pin lifted, then undici's redirect
  * interceptor (the LAST composed interceptor runs first, so the lift
- * sits outside the redirect).
+ * sits outside the redirect). `held` is the host's egress check of
+ * every hop ({@link hopRefusalInterceptor}), composed innermost; empty
+ * on a host with no rule.
  */
 function composeHandshakeDispatcher(
   dispatcher: Dispatcher,
   request: WsTransportRequest,
   onRedirect: (fact: HandshakeRedirect) => void,
+  held: readonly Dispatcher.DispatcherComposeInterceptor[],
 ): Dispatcher {
   const observer = (handler: Dispatcher.DispatchHandler): Dispatcher.DispatchHandler => ({
     onRequestStart: (controller, context) => handler.onRequestStart?.(controller, context),
@@ -265,7 +293,7 @@ function composeHandshakeDispatcher(
   });
   const observe: Dispatcher.DispatcherComposeInterceptor = (dispatch) => (opts, handler) =>
     dispatch(opts, observer(handler));
-  if (request.followRedirects !== true) return dispatcher.compose(observe);
+  if (request.followRedirects !== true) return dispatcher.compose(...held, observe);
   const liftPin: Dispatcher.DispatcherComposeInterceptor = (dispatch) => (opts, handler) => {
     // The pin is a fetch-internal extension of the dispatch options —
     // untyped, so it leaves through the reflective delete.
@@ -274,10 +302,51 @@ function composeHandshakeDispatcher(
     return dispatch(rest, handler);
   };
   return dispatcher.compose(
+    ...held,
     observe,
     interceptors.redirect({ maxRedirections: request.maxRedirects ?? DEFAULT_MAX_REDIRECTS }),
     liftPin,
   );
+}
+
+/**
+ * The egress rule's check of a hop's host as WRITTEN, as the innermost
+ * interceptor of the handshake's dispatcher: every hop's dispatch
+ * passes it right before the wire — a followed redirect's too, and
+ * under a proxy agent, where no connector of ours ever sees the target
+ * (probed). A name is the lookup's to check, at the dial. The WebSocket
+ * layer reduces whatever fails a handshake to one bare error, so the
+ * refusal is handed to `onRefused` before it is thrown.
+ */
+function hopRefusalInterceptor(
+  rule: EgressRule,
+  onRefused: (refusal: EgressRefusedError) => void,
+): Dispatcher.DispatcherComposeInterceptor {
+  return (dispatch) => (opts, handler) => {
+    const hostname = opts.origin !== undefined ? writtenHostnameOf(String(opts.origin)) : undefined;
+    const refusal = hostname !== undefined ? writtenHostRefusal(rule, hostname) : undefined;
+    if (refusal !== undefined) {
+      onRefused(refusal);
+      throw refusal;
+    }
+    return dispatch(opts, handler);
+  };
+}
+
+/**
+ * A proxy leg's checked lookup that hands `onRefused` the refusal it
+ * answers. The SOCKS agent dials its proxy inside the library, past any
+ * connector of this transport, and the WebSocket layer reduces that
+ * failed dial to the same bare error.
+ */
+function refusalNotingLookup(lookup: LookupFunction, onRefused: (refusal: EgressRefusedError) => void): LookupFunction {
+  return (hostname, options, callback) => {
+    lookup(hostname, options, (err, address, family) => {
+      const refusal = egressRefusalOf(err);
+      if (refusal !== undefined) onRefused(refusal);
+      callback(err, address, family);
+    });
+  };
 }
 
 /** The refusal prose for a 3xx that reached the handshake. */
@@ -338,7 +407,9 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
           settleError('Session stopped before it connected.');
           return;
         }
-        if (handshakeRedirect !== null) {
+        // A hop the egress rule refused is the whole story — read before
+        // the redirect that led to it.
+        if (handshakeRedirect !== null && egressRefusalOf(err) === undefined) {
           const redirect = classifyHandshakeRedirect(request, handshakeRedirect);
           settleError(redirect.message, undefined, redirect.advice);
           return;
@@ -401,20 +472,36 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
       // expectation); a SOCKS5 attempt seats undici's agent. The
       // connector wrap captures the REAL dial error (undici's
       // WebSocket layer swallows it into a bare event — probed live).
-      const mintDispatcher = (attempt: SessionProxyAttempt, onDialError: (err: unknown) => void): Dispatcher => {
+      // Under the host's egress rule a direct dial resolves through the
+      // checked lookup, and a proxy the request named has its own leg's
+      // lookup checked (the tunnel's dial, the SOCKS agent's connector).
+      const mintDispatcher = (
+        attempt: SessionProxyAttempt,
+        egress: SendEgress | null,
+        onDialError: (err: unknown) => void,
+        onRefused: (refusal: EgressRefusedError) => void,
+      ): Dispatcher => {
         const connectBag: ConnectOptions = { ...tlsPolicyOptionsFor(request) };
+        const proxyLeg = proxyLegLookupOptionsFor(egress);
         if (attempt.proxy !== undefined && isSocks5ProxyUrl(attempt.proxy.url)) {
-          return buildSocks5Agent(attempt.proxy, connectBag);
+          return buildSocks5Agent(
+            {
+              ...attempt.proxy,
+              ...(proxyLeg.lookup !== undefined ? { lookup: refusalNotingLookup(proxyLeg.lookup, onRefused) } : {}),
+            },
+            connectBag,
+          );
         }
         const inner =
           attempt.proxy !== undefined
             ? createDialConnector(connectBag, { alpnProtocols: ['http/1.1'], pinH2: false }, () => {}, undefined, {
                 url: attempt.proxy.url,
                 ...(attempt.proxy.credential !== undefined ? { credential: attempt.proxy.credential } : {}),
+                ...proxyLeg,
               })
             : buildConnector({
                 ...connectBag,
-                ...pinnedLookupOptionsFor(request),
+                ...dialLookupOptionsFor(request, egress?.rule ?? null),
                 ...(request.unixSocketPath !== undefined ? { socketPath: request.unixSocketPath } : {}),
               });
         return new Agent({
@@ -441,20 +528,32 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
       // the session events. A pre-open close resolves the attempt as a
       // failure (the walker decides fall-through); everything after
       // `open` settles through the shared paths.
-      const dialAttempt = (attempt: SessionProxyAttempt): Promise<WsAttemptOutcome> =>
+      const dialAttempt = (attempt: SessionProxyAttempt, egress: SendEgress | null): Promise<WsAttemptOutcome> =>
         new Promise<WsAttemptOutcome>((resolveAttempt) => {
           let dialError: unknown = null;
           let lastError: unknown = null;
+          // What the egress rule refused where the WebSocket layer would
+          // lose it: a hop at its dispatch, a SOCKS proxy on its leg.
+          let refused: EgressRefusedError | null = null;
+          const onRefused = (refusal: EgressRefusedError): void => {
+            refused = refusal;
+          };
           let ws: UndiciWebSocket;
           try {
             dispatcher = composeHandshakeDispatcher(
-              mintDispatcher(attempt, (err) => {
-                dialError = err;
-              }),
+              mintDispatcher(
+                attempt,
+                egress,
+                (err) => {
+                  dialError = err;
+                },
+                onRefused,
+              ),
               request,
               (fact) => {
                 handshakeRedirect = fact;
               },
+              egress !== null ? [hopRefusalInterceptor(egress.rule, onRefused)] : [],
             );
             ws = new UndiciWebSocket(request.url, {
               protocols: [...request.subprotocols],
@@ -501,7 +600,8 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
             if (!opened) {
               resolveAttempt({
                 settled: false,
-                failure: dialError ?? lastError ?? new Error(`the handshake failed (close code ${event.code})`),
+                failure:
+                  refused ?? dialError ?? lastError ?? new Error(`the handshake failed (close code ${event.code})`),
               });
               return;
             }
@@ -513,6 +613,9 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
 
       const runConnect = async (): Promise<void> => {
         const resolver = options.systemProxy !== undefined ? options.systemProxy : systemProxyResolver();
+        // The host's egress rule, read per connect like the resolver: a
+        // server registers its own after this transport was made.
+        const rule = options.egressRule !== undefined ? options.egressRule : egressRule();
         const resolved = await resolveSessionProxyAttempts(
           { ...sessionRouteFieldsOf(request), capability: 'socks5-dialable' },
           resolver,
@@ -529,7 +632,21 @@ export function createNodeWsTransport(options: NodeWsTransportOptions = {}): WsT
           if (ended) return;
           const attempt = attempts[i];
           activeAttempt = attempt;
-          const outcome = await dialAttempt(attempt);
+          // The attempt as it is WRITTEN, before any socket — a refusal
+          // ends the connect; the chain does not walk on from it. The
+          // target is every hop's own to say, at its dispatch
+          // (`hopRefusalInterceptor`).
+          const egress = sessionEgressFor(rule, attempt);
+          const refusal = writtenDialRefusal(egress, {
+            unixSocketPath: request.unixSocketPath,
+            hostname: undefined,
+            proxyUrl: attempt.proxy?.url,
+          });
+          if (refusal !== undefined) {
+            settleError(refusal.message);
+            return;
+          }
+          const outcome = await dialAttempt(attempt, egress);
           if (outcome.settled) return;
           active = null;
           // Chain walking: a dial-level failure REACHING an

@@ -8,15 +8,38 @@
  * labels and reasons live here too.
  */
 
-import type { MessageKey } from '@openheaders/i18n';
-import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import type {
   ExecutionPlaceResolution,
   ExecutionPlaceRole,
   ExecutionPlaceRosterReason,
+  ExecutionPlaceRosterRow,
   PageSessionKnob,
-} from './resolve-execution-place';
+} from '@openheaders/core/execution-place';
+import type { MessageKey } from '@openheaders/i18n';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { getCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
+
+/**
+ * A mock's words on the same button: a mock is started, not sent, and
+ * runs on no browser. Its roster rides along — the row of a connected
+ * desktop app that runs no mocks is what tells "update" from "connect".
+ * Absent, the words are a request's.
+ */
+export interface MockPlaceSubject {
+  kind: 'mock';
+  roster: readonly ExecutionPlaceRosterRow[];
+}
+
+/**
+ * A workflow's words on the same button: every step's connection opens
+ * at the one place, so a sentence speaks of its steps.
+ */
+export interface WorkflowPlaceSubject {
+  kind: 'workflow';
+}
+
+/** What the button's words are about; absent, a request. */
+export type PlaceSubject = MockPlaceSubject | WorkflowPlaceSubject;
 
 export interface ExecutionPlaceCopy {
   /** The hover line — the button's accessible name. */
@@ -51,11 +74,51 @@ export function executionPlaceRosterLabel(role: ExecutionPlaceRole, t: Translate
   return t(executionPlaceRosterLabelKey(role));
 }
 
+type SubjectKind = 'request' | PlaceSubject['kind'];
+
+function kindOf(subject: PlaceSubject | undefined): SubjectKind {
+  return subject?.kind ?? 'request';
+}
+
+/** The sentences every subject says in its own words. */
+const PICKER_TITLE_KEY = {
+  request: 'shared.executionPlace.picker.title',
+  mock: 'shared.executionPlace.mock.picker.title',
+  workflow: 'shared.executionPlace.workflow.picker.title',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
+const KIND_NOT_HERE_KEY = {
+  request: 'shared.executionPlace.roster.reason.kindNotHere',
+  mock: 'shared.executionPlace.mock.roster.reason.kindNotHere',
+  workflow: 'shared.executionPlace.workflow.roster.reason.kindNotHere',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
+const CANNOT_RUN_HERE_KEY = {
+  request: 'shared.executionPlace.hint.cannotRunHere',
+  mock: 'shared.executionPlace.mock.hint.cannotRunHere',
+  workflow: 'shared.executionPlace.workflow.hint.cannotRunHere',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
+const DELEGATED_DESKTOP_APP_KEY = {
+  request: 'shared.executionPlace.reason.delegatedDesktopApp',
+  mock: 'shared.executionPlace.mock.reason.delegatedDesktopApp',
+  workflow: 'shared.executionPlace.workflow.reason.delegatedDesktopApp',
+} as const satisfies Record<SubjectKind, MessageKey>;
+
+/** The title over the picker's rows. */
+export function executionPlacePickerTitle(t: Translate, subject?: PlaceSubject): string {
+  return t(PICKER_TITLE_KEY[kindOf(subject)]);
+}
+
 /** Why a roster row is disabled, in one short line. */
-export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t: Translate): string {
+export function executionPlaceRosterReason(
+  reason: ExecutionPlaceRosterReason,
+  t: Translate,
+  subject?: PlaceSubject,
+): string {
   switch (reason) {
     case 'kind-not-here':
-      return t('shared.executionPlace.roster.reason.kindNotHere');
+      return t(KIND_NOT_HERE_KEY[kindOf(subject)]);
     case 'desktop-not-running':
       return t('shared.executionPlace.roster.reason.desktopNotRunning');
     case 'desktop-not-paired':
@@ -66,6 +129,8 @@ export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t
       return t('shared.executionPlace.roster.reason.desktopConnecting');
     case 'desktop-unavailable':
       return t('shared.executionPlace.roster.reason.desktopUnavailable');
+    case 'desktop-no-mocks':
+      return t('shared.executionPlace.roster.reason.desktopNoMocks');
     case 'no-server':
       return t('shared.executionPlace.roster.reason.noServer');
     case 'server-not-connected':
@@ -85,12 +150,19 @@ export function executionPlaceRosterReason(reason: ExecutionPlaceRosterReason, t
  *  cannot run names the way around; a chosen place the surface cannot
  *  honour names the choice — the request CAN run here, the user said
  *  elsewhere. */
-export function executionPlaceHintTitle(resolution: ExecutionPlaceResolution, t: Translate): string {
+export function executionPlaceHintTitle(
+  resolution: ExecutionPlaceResolution,
+  t: Translate,
+  subject?: PlaceSubject,
+): string {
   const { reason } = resolution;
   if (reason.kind === 'server-off' || reason.kind === 'preference-unavailable') {
-    return t('shared.executionPlace.hint.setTo', { place: roleName(resolution.place, resolution.placeName, t) });
+    return t(
+      subject?.kind === 'workflow' ? 'shared.executionPlace.workflow.hint.setTo' : 'shared.executionPlace.hint.setTo',
+      { place: roleName(resolution.place, resolution.placeName, t) },
+    );
   }
-  return t('shared.executionPlace.hint.cannotRunHere');
+  return t(CANNOT_RUN_HERE_KEY[kindOf(subject)]);
 }
 
 /** The knob names the page-realm planes, the HTTP editor and the control share. */
@@ -120,15 +192,40 @@ function localHere(t: Translate): string {
     : t('shared.executionPlace.tip.localDesktop');
 }
 
-export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Translate): ExecutionPlaceCopy {
+/** A server place's sentence: what is filled in here and sent, its secret-manager values counted when any. */
+function delegatedServerReason(place: string, secretManagers: number, workflow: boolean, t: Translate): string {
+  if (secretManagers > 0) {
+    return t(
+      workflow
+        ? 'shared.executionPlace.workflow.reason.delegatedServerSecrets'
+        : 'shared.executionPlace.reason.delegatedServerSecrets',
+      { place, count: secretManagers },
+    );
+  }
+  return t(
+    workflow ? 'shared.executionPlace.workflow.reason.delegatedServer' : 'shared.executionPlace.reason.delegatedServer',
+    { place },
+  );
+}
+
+export function executionPlaceCopy(
+  resolution: ExecutionPlaceResolution,
+  t: Translate,
+  subject?: PlaceSubject,
+): ExecutionPlaceCopy {
   const { reason } = resolution;
   const place = roleName(resolution.place, resolution.placeName, t);
+  const workflow = subject?.kind === 'workflow';
   switch (reason.kind) {
     case 'runs-here':
       return { chip: localHere(t), reason: t('shared.executionPlace.reason.runsHere'), knobs: null };
     case 'runs-here-browser':
       return { chip: localHere(t), reason: t('shared.executionPlace.reason.runsHereBrowser'), knobs: null };
     case 'runs-here-page-realm':
+      // A workflow's calls leave beside its Listen's socket: the sentence names the extension alone.
+      if (workflow) {
+        return { chip: localHere(t), reason: t('shared.executionPlace.reason.runsHereBrowser'), knobs: null };
+      }
       return {
         chip: localHere(t),
         reason: t('shared.executionPlace.reason.runsHerePageRealm'),
@@ -146,6 +243,18 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
         knobs: null,
       };
     case 'companion-required':
+      if (subject?.kind === 'mock') {
+        const outdated = subject.roster.some((row) => row.reason === 'desktop-no-mocks');
+        return {
+          chip: t('shared.executionPlace.mock.tip.needsPlace'),
+          reason: t(
+            outdated
+              ? 'shared.executionPlace.mock.reason.updateRequired'
+              : 'shared.executionPlace.mock.reason.companionRequired',
+          ),
+          knobs: null,
+        };
+      }
       return {
         chip: t('shared.executionPlace.tip.needsPlace'),
         reason: t('shared.executionPlace.reason.companionRequired'),
@@ -154,7 +263,9 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
     case 'tcp-scheme':
       return {
         chip: t('shared.executionPlace.tip.needsPlace'),
-        reason: t('shared.executionPlace.reason.tcpScheme'),
+        reason: t(
+          workflow ? 'shared.executionPlace.workflow.reason.tcpScheme' : 'shared.executionPlace.reason.tcpScheme',
+        ),
         knobs: null,
       };
     case 'session-not-forwarded':
@@ -166,7 +277,11 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
     case 'no-runtime':
       return {
         chip: t('shared.executionPlace.tip.unavailable'),
-        reason: t('shared.executionPlace.reason.noRuntime'),
+        reason: t(
+          subject?.kind === 'mock'
+            ? 'shared.executionPlace.roster.reason.notForwarded'
+            : 'shared.executionPlace.reason.noRuntime',
+        ),
         knobs: null,
       };
     case 'delegated': {
@@ -186,16 +301,13 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
       if (reason.role === 'desktop-app') {
         return {
           chip: t('shared.executionPlace.tip.localDesktop'),
-          reason: t('shared.executionPlace.reason.delegatedDesktopApp'),
+          reason: t(DELEGATED_DESKTOP_APP_KEY[kindOf(subject)]),
           knobs,
         };
       }
       return {
         chip: t('shared.executionPlace.tip.remoteServer', { place }),
-        reason:
-          reason.secretManagers > 0
-            ? t('shared.executionPlace.reason.delegatedServerSecrets', { place, count: reason.secretManagers })
-            : t('shared.executionPlace.reason.delegatedServer', { place }),
+        reason: delegatedServerReason(place, reason.secretManagers, workflow, t),
         knobs,
       };
     }
@@ -203,7 +315,12 @@ export function executionPlaceCopy(resolution: ExecutionPlaceResolution, t: Tran
       const preferred = roleName(reason.preferred, null, t);
       return {
         chip: t('shared.executionPlace.tip.cannotRunOn', { place: preferred }),
-        reason: t('shared.executionPlace.reason.preferenceUnavailable', { place: preferred }),
+        reason: t(
+          workflow
+            ? 'shared.executionPlace.workflow.reason.preferenceUnavailable'
+            : 'shared.executionPlace.reason.preferenceUnavailable',
+          { place: preferred },
+        ),
         knobs: null,
       };
     }

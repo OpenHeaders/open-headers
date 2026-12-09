@@ -6,12 +6,16 @@
  *     "_blank"` / `shell` request from the renderer. Legitimate "open in
  *     browser" affordances must go through a dedicated RPC that calls
  *     `shell.openExternal` in the main process.
- *   - `will-navigate` + `will-redirect` block top-level navigation away
- *     from our own URL (vite-dev or `file://` bundle). Vite HMR uses
- *     module-graph updates, not navigation events, so HMR keeps working.
+ *   - `will-navigate` + `will-redirect` hold the window to the rule it
+ *     states when it is made (`navigation-rule.ts`): its own page and
+ *     nowhere else, or nowhere at all. Vite HMR uses module-graph
+ *     updates, not navigation events, so HMR keeps working; a full
+ *     reload asks for the window's own page.
  *
- * Re-attach for every BrowserWindow created (primary tray window plus
- * any future per-workspace windows).
+ * Attached to every BrowserWindow created (the primary tray window, a
+ * second workbench window, the script room's hidden window), each with
+ * its own rule — there is no default: a window that does not say where
+ * it may go cannot be attached.
  *
  * The permission policy is session-wide (every window rides the default
  * session — no partitions anywhere): an explicit allowlist of the two
@@ -20,6 +24,7 @@
 
 import { type BrowserWindow, session } from 'electron';
 import { createLogger } from './logger';
+import { mayNavigate, type WindowNavigationRule } from './navigation-rule';
 
 const logger = createLogger('security');
 
@@ -42,26 +47,20 @@ export function installPermissionPolicy(): void {
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => ALLOWED_PERMISSIONS.has(permission));
 }
 
-function isAllowedUrl(url: string): boolean {
-  // Dev: Vite dev server bound to localhost.
-  // Prod: bundled assets loaded via `file://`.
-  return url.startsWith('http://localhost:') || url.startsWith('file://');
-}
-
-export function attachWindowSecurity(win: BrowserWindow): void {
+export function attachWindowSecurity(win: BrowserWindow, navigation: WindowNavigationRule): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
     logger.warn('blocked window.open', { url });
     return { action: 'deny' };
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (isAllowedUrl(url)) return;
+    if (mayNavigate(navigation, url, process.platform)) return;
     event.preventDefault();
     logger.warn('blocked navigation', { url });
   });
 
   win.webContents.on('will-redirect', (event, url) => {
-    if (isAllowedUrl(url)) return;
+    if (mayNavigate(navigation, url, process.platform)) return;
     event.preventDefault();
     logger.warn('blocked redirect', { url });
   });

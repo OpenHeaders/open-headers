@@ -19,6 +19,7 @@
 
 import { hostBridge } from '@openheaders/core/bridge';
 import { getCapability } from '@openheaders/core/capabilities';
+import type { ExecutionPlacePreference } from '@openheaders/core/execution-place';
 import type { ExecutedGrpcSnapshot, GrpcRequest as GrpcRequestEntity, Spec } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { getGrpcResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context/mirrors/grpc-response-example-sync-mirror';
@@ -33,8 +34,8 @@ import {
 import { App } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { executionPlaceCopy } from '../../execution-place/execution-place-copy';
-import type { ExecutionPlacePreference } from '../../execution-place/resolve-execution-place';
 import { type UseExecutionPlaceResult, useExecutionPlace } from '../../execution-place/useExecutionPlace';
+import { sendOfferedAt } from '../../offers/send-offers';
 import {
   capturedGrpcRequestFromDraft,
   capturedGrpcResponseFromSnapshot,
@@ -63,6 +64,12 @@ interface UseGrpcInvokePlaneInput {
   sendInvalidMessage: boolean;
   /** Open a saved example's viewer tab (after "Save Response"). */
   onOpenGrpcResponseExample?: ((uid: string, name: string, grpcRequestUid: string) => void) | undefined;
+  /** Whether the person may save a response as an example. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read
+   *  only where the call goes to it; where it would refuse, Invoke
+   *  calls nothing, whoever calls it. */
+  maySendAtServer: boolean;
   /** The resolved role from the settings layers or the per-send pick; absent = Auto. */
   preference?: ExecutionPlacePreference;
 }
@@ -107,6 +114,8 @@ export function useGrpcInvokePlane({
   selectedOption,
   sendInvalidMessage,
   onOpenGrpcResponseExample,
+  maySaveResponse,
+  maySendAtServer,
   preference,
 }: UseGrpcInvokePlaneInput): GrpcInvokePlane {
   const { message: toast } = App.useApp();
@@ -159,7 +168,7 @@ export function useGrpcInvokePlane({
   const liveStream = useLiveGrpcStream();
 
   const handleInvoke = useCallback(async () => {
-    if (!entity || invoking) return;
+    if (!entity || invoking || !sendOfferedAt(executionPlace, maySendAtServer)) return;
     // The CURRENT compose state invokes — saved or not (the HTTP
     // editor's draft-send law); identity fields ride along verbatim.
     const updates = buildGrpcRequestUpdates(draft);
@@ -212,7 +221,8 @@ export function useGrpcInvokePlane({
     sendInvalidMessage,
     selectedOption,
     executeGrpc,
-    executionPlace.target,
+    executionPlace,
+    maySendAtServer,
     liveStream,
     toast,
     t,
@@ -235,9 +245,9 @@ export function useGrpcInvokePlane({
 
   // Save Response — gRPC requests are context-create-only (always
   // persisted), so there is no needs-save gate: the button shows
-  // whenever a non-error result is on screen.
+  // whenever a non-error result is on screen, to who may save one.
   const handleSaveResponse = useCallback(async () => {
-    if (!entity || !workspaceId || !response || response.error !== null) return;
+    if (!maySaveResponse || !entity || !workspaceId || !response || response.error !== null) return;
     const mirror = getGrpcResponseExampleSyncMirrorForWorkspace(workspaceId);
     await mirror.hydrated;
     const name = nextGrpcExampleName(mirror, entity.uid, entity.name);
@@ -265,9 +275,9 @@ export function useGrpcInvokePlane({
           : t('workbench.editors.grpc.toast.saveExampleFailed'),
       );
     }
-  }, [entity, workspaceId, response, draft, sslVerification, toast, onOpenGrpcResponseExample, t]);
+  }, [maySaveResponse, entity, workspaceId, response, draft, sslVerification, toast, onOpenGrpcResponseExample, t]);
 
-  const canSaveResponse = workspaceId !== null && response !== null && response.error === null;
+  const canSaveResponse = maySaveResponse && workspaceId !== null && response !== null && response.error === null;
 
   const invokeDisabledReason =
     executionPlace.state !== 'ready'

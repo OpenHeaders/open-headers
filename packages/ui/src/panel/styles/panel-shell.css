@@ -63,6 +63,135 @@
   min-height: 0;
 }
 
+/* ── Held-window strip ──────────────────────────────────── */
+/* One line above the toolbar, only in the Inspect window: its Follow
+ * switch, the tab the window is on, and one sentence — each behind a
+ * divider with room on both sides. A long name is cut; the host and the
+ * switch keep their room. */
+.dt-held-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 3px 10px;
+  background: var(--dt-bg);
+  border-bottom: 1px solid var(--dt-border);
+}
+
+/* The tab's name gives way first: a sentence beside it is cut only after it. */
+.dt-held-strip-tab {
+  flex: 0 100 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dt-held-strip-still,
+.dt-held-strip-none {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+}
+
+.dt-held-strip-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dt-text-muted);
+}
+
+.dt-held-strip-title {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-held-strip-host {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+}
+
+/* The switch stands first: it keeps its place while the name beside it changes. */
+.dt-held-strip-follow {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dt-held-strip-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* The switch's label opens the Follow card: its words say so under the pointer. */
+.dt-held-strip-follow-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: default;
+}
+
+.dt-held-strip-follow-label:hover > span:last-child {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+/* ── Follow card ────────────────────────────────────────── */
+/* What the label opens: what following does, how it stands now, and the
+ * browser drawn small with a legend under it. */
+.dt-held-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(400px, calc(100vw - 48px));
+  font-size: 11.5px;
+}
+
+.dt-held-card-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dt-held-card-about {
+  font-size: 11px;
+  color: var(--ant-color-text-tertiary);
+}
+
+.dt-held-card-now {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.dt-held-card-now > .dt-held-strip-dot {
+  position: relative;
+  top: -1px;
+}
+
+.dt-held-card-now[data-tone='stays'] {
+  color: var(--ant-color-warning);
+}
+
+.dt-held-card-legend {
+  padding-top: 8px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.dt-held-strip-divider {
+  flex: none;
+  width: 1px;
+  height: 13px;
+  margin: 0 6px;
+  background: var(--dt-border);
+}
+
 /* Panel status bar lifts above the popovers portalled into the root, so a
  * menu/popover that grazes the footer at very short heights is cleanly covered
  * rather than floating over it. Scoped to the panel footer (the shared

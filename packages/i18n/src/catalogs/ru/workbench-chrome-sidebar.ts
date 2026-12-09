@@ -106,6 +106,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Изменить переменные',
   'workbench.sidebar.menu.createWorkflow': 'Создать рабочий процесс…',
   'workbench.sidebar.menu.export': 'Экспорт…',
+  'workbench.sidebar.menu.stopTrusting': 'Больше не доверять на этом устройстве',
   'workbench.sidebar.menu.delete': 'Удалить',
   'workbench.sidebar.menu.duplicate': 'Дублировать',
   'workbench.sidebar.menu.copyAs': 'Копировать как',
@@ -129,10 +130,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'нужно обновление',
   'workbench.sidebar.badge.duplicateKey': 'дубликат ключа',
   'workbench.sidebar.badge.scratch': 'набросок',
-  'workbench.sidebar.badge.scripts': 'скрипты',
+  'workbench.sidebar.badge.notTrusted': 'не доверено',
   'workbench.sidebar.badge.specDrift': 'изменено',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'Этот импортированный запрос при выполнении запустит JavaScript. Откройте его, чтобы просмотреть скрипты.',
   'workbench.sidebar.badge.dirtyAria': 'несохранённые изменения',
   'workbench.sidebar.rule.enable': 'Включить правило',
   'workbench.sidebar.rule.disable': 'Выключить правило',
@@ -189,6 +188,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Переменные рабочего пространства',
   'workbench.sidebar.singleton.liveVariables': 'Переменные Live',
   'workbench.sidebar.singleton.packageLibrary': 'Библиотека пакетов',
+  'workbench.sidebar.singleton.rulesFile': 'Файл правил',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -210,6 +210,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Не удалось создать спецификацию',
   'workbench.sidebar.toast.renameSpecFailed': 'Не удалось переименовать спецификацию',
   'workbench.sidebar.toast.deleteSpecFailed': 'Не удалось удалить спецификацию',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Не удалось удалить файл правил',
   'workbench.sidebar.toast.createMockFailed': 'Не удалось создать мок',
   'workbench.sidebar.toast.renameMockFailed': 'Не удалось переименовать мок',
   'workbench.sidebar.toast.duplicateMockFailed': 'Не удалось дублировать мок',

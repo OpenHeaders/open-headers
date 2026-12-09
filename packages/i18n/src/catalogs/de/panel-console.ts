@@ -120,6 +120,8 @@ export const panelConsole = {
     'Ausgabe wird gezeigt.',
   'panel.console.banner.debugOff':
     'Erfassung gestoppt — der Debug-Modus ist aus. Die zuletzt erfasste Ausgabe wird gezeigt.',
+  'panel.console.banner.paused':
+    'Erfassung gestoppt — der Debug-Modus ist auf diesem Tab pausiert. Die zuletzt erfasste Ausgabe wird gezeigt.',
   'panel.console.enableDebug': 'Debug-Modus aktivieren',
   'panel.console.empty.noCdp.title': 'Die Konsolen-Erfassung braucht den Debug-Modus',
   'panel.console.empty.noCdp.sub': 'Die Inspektion im Debug-Modus ist in diesem Browser nicht verfügbar.',
@@ -134,6 +136,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.sub':
     'Hole ihn über den Debug-Modus in die Reichweite — ändere die Reichweite oder hefte diesen Tab an — um ' +
     'seine Konsolenausgabe zu erfassen.',
+  'panel.console.empty.paused.title': 'Der Debug-Modus ist auf diesem Tab pausiert',
+  'panel.console.empty.paused.sub': 'Setze ihn fort, um die Konsolenausgabe dieses Tabs zu erfassen.',
   'panel.console.noMatch': 'Kein Konsoleneintrag passt zu deinem Filter.',
   'panel.console.revealedHidden': 'Die aufgedeckte Nachricht ist durch den aktiven Filter verborgen',
 

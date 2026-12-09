@@ -12,6 +12,7 @@
  * distribution.
  */
 
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { defineConfig } from 'vite';
 import { resolveChangelogEntry } from './src/bundling/changelog-entry';
 import { readBuildInfo } from './vite.build-info';
@@ -30,9 +31,9 @@ export default defineConfig({
   define: {
     __BUILD_INFO__: JSON.stringify(buildInfo),
     __DAEMON_CHANGELOG__: JSON.stringify(resolveChangelogEntry(buildInfo.version)),
-    // A build's opt-in to authoring a workflow's session steps: off
-    // unless the build sets the variable.
-    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+    // Whether the build authors a workflow's session steps: on unless
+    // the build sets the variable to 0.
+    __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
   },
   build: {
     target: 'node22',
@@ -51,6 +52,7 @@ export default defineConfig({
       ignore: ['node:sqlite'],
     },
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: {
         main: 'src/main.ts',
         cli: 'src/cli.ts',

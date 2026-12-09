@@ -1,42 +1,32 @@
 /**
  * Live Workflow chain step executor — runs one chain step on the
- * host-neutral step runner with the SW's fetch transport, stamping the
- * `X-OH-Live-Bypass` header so DNR rules referencing the workflow's
- * LVs exclude themselves from the fetches that produce them.
+ * host-neutral step runner, over the SW's fetch transport or, for a run
+ * whose place is another backend, over that place's transport. A step
+ * the SW fetches itself carries the `X-OH-Live-Bypass` mark.
  */
 
 import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
+import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oauth-refresh';
 import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-request';
 import type { StepScriptRunner } from '@openheaders/oracle/live/request-exec/script-hooks';
+import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import { logger } from '@utils/logger';
 import { browserRequestTransport } from '../net/browser-request-transport';
 import { OAuth2FlowError, performRefresh as performOAuthRefresh } from '../oauth-flow';
 import { isOffscreenSupported, runScript } from '../offscreen-host';
 
 /**
- * Bypass tag stamped on every Live Workflow chain fetch. Value is the
- * owning workflow uid. User rules whose value templates reference any
- * `{{live.X}}` bound to the SAME workflow exclude that exact value via
- * `excludedRequestHeaders` at DNR compile time — the rule engine's
- * `attachLiveBypassExclusions` wraps compiled rules with the filter so
- * a rule injecting `Authorization: {{live.token}}` never fires on the
- * chain fetches that PRODUCE `live.token`.
- *
- * Chrome DNR's `HeaderInfo.values` uses case-insensitive exact match,
- * which is why the value is the opaque workflow uid alone — composite
- * values like `<workflowUid>:<stepId>` couldn't be excluded without
- * enumerating every step id. The step id stays in the observability
- * log's `context.stepId`, which is where triage needs it anyway.
+ * The mark on every Live Workflow chain fetch the SW makes itself; its
+ * value is the owning workflow's uid. It names the fetch on the wire and
+ * decides nothing: a rule's condition cannot match a request header, so
+ * a rule that references `{{live.X}}` keeps off the fetch that produces
+ * it by this extension's own origin (`attachLiveBypassExclusion`, the
+ * rule engine's builders).
  */
 export const LIVE_BYPASS_HEADER = 'X-OH-Live-Bypass';
 
-/**
- * Compose the header value. Exported so the DNR compile path uses the
- * exact same string the executor stamps — any codec drift produces
- * the "rule still fires on its own source" feedback loop this whole
- * contract exists to prevent.
- */
+/** The mark's value for a workflow. */
 export function liveBypassHeaderValue(workflowUid: string): string {
   return workflowUid;
 }
@@ -75,6 +65,12 @@ export interface LiveChainExecuteOptions {
   runScripts?: boolean;
   /** Aborts the send from outside — a step of a run a person stopped. */
   signal?: AbortSignal;
+  /**
+   * The transport of the run's place when that place is another backend:
+   * the step resolves here and its connection opens there. Absent = the
+   * SW's own fetch.
+   */
+  placeTransport?: RequestTransport;
 }
 
 /**
@@ -86,8 +82,7 @@ export interface LiveChainExecuteOptions {
  *     `runScripts: true`, under a read-only host API (see
  *     `LiveChainExecuteOptions.runScripts`); all other steps stay pure
  *     data-source fetches,
- *   - stamps the `X-OH-Live-Bypass` header so DNR rules referencing
- *     the workflow's LVs exclude themselves from this request,
+ *   - marks a fetch the SW makes itself with `X-OH-Live-Bypass`,
  *   - suppresses the `requests` Status pill (workflow refresh belongs
  *     to the `live` subsystem, not the generic request pill).
  *
@@ -99,7 +94,29 @@ export async function executeForLiveChain(
   request: Request,
   options: LiveChainExecuteOptions,
 ): Promise<ExecutedRequestSnapshot> {
-  const stamped: Request = {
+  const { placeTransport } = options;
+  // Chain steps run on the host-neutral request executor (the same code
+  // the desktop runner uses), with — for opted-in steps — the offscreen
+  // sandbox as the script runtime. No Status-pill report is implicit in
+  // `runStepRequest` (chain refreshes belong to the `live` subsystem).
+  const run = {
+    workspaceId: options.workspaceId,
+    environmentId: options.environmentId,
+    stepCaptures: options.stepCaptures,
+    timeoutMs: options.timeoutMs,
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+    scriptRunner: buildChainScriptRunner(options),
+  };
+  if (placeTransport !== undefined) {
+    // The place opens the step's connection and its token renewal's: no
+    // fetch of this browser's goes out, so the request carries no mark.
+    return runStepRequest(request, {
+      ...run,
+      transport: placeTransport,
+      refreshOAuth: buildRefreshOAuthHook(options.workspaceId, placeTransport),
+    });
+  }
+  const marked: Request = {
     ...request,
     headers: [
       ...request.headers,
@@ -111,24 +128,15 @@ export async function executeForLiveChain(
       },
     ],
   };
-  // Chain steps run on the host-neutral request executor (the same code
-  // the desktop runner uses), with the SW's fetch as the transport and —
-  // for opted-in steps — the offscreen sandbox as the script runtime.
-  // No Status-pill report is implicit in `runStepRequest` (chain
-  // refreshes belong to the `live` subsystem). The OAuth-refresh hook
-  // maps a recoverable `OAuth2FlowError` to `null` (attach the stale
-  // bundle → the target's 401 is the signal); any other error propagates
-  // as a fetch-phase failure, matching the prior executor semantics.
-  return runStepRequest(stamped, {
-    workspaceId: options.workspaceId,
-    environmentId: options.environmentId,
-    stepCaptures: options.stepCaptures,
-    timeoutMs: options.timeoutMs,
-    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+  // The OAuth-refresh hook maps a recoverable `OAuth2FlowError` to `null`
+  // (attach the stale bundle → the target's 401 is the signal); any other
+  // error propagates as a fetch-phase failure, matching the prior
+  // executor semantics.
+  return runStepRequest(marked, {
+    ...run,
     transport: browserRequestTransport,
-    scriptRunner: buildChainScriptRunner(options),
     refreshOAuth: (auth) =>
-      performOAuthRefresh(auth, options.workspaceId).catch((err) => {
+      performOAuthRefresh(auth, 'host', options.workspaceId).catch((err) => {
         if (err instanceof OAuth2FlowError) {
           logger.info('RequestExecutor', `OAuth refresh failed for ${auth.credentialRef}: ${err.message}`);
           return null;

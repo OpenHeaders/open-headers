@@ -1,0 +1,556 @@
+/**
+ * SpecVisualPage — a spec tab's Visual face: the text read as one page.
+ * The document's head, then each section the text holds with its parts
+ * as rows; Components lists a group for each kind of reusable part.
+ * The head reads in two: the document's name and its description, and
+ * beside them, in a box of their own, what else the document says of
+ * itself; the box stands under them where the tab is too narrow for
+ * both.
+ *
+ * The page has one focus, the caret of the spec's tab. The row of the
+ * caret's part is the open one and is brought into view, so a sidebar
+ * row, a name in a card and a problem's row lead here as they lead the
+ * text; a row's own press moves the caret to its part, or folds the row
+ * it is in.
+ *
+ * Where the text takes a new part, a section's and a group's head hold
+ * the Add that writes one under it, and what the text lacks stands
+ * behind one closed fold at the page's end (`SpecVisualMore`). An Add is
+ * the sidebar's own: it asks the spec's tab, whose caret then stands in
+ * the new part, so the page opens that row; the row is marked once and
+ * its name is a field. An open row's Rename makes its name that field
+ * too, and the name given is asked of the tab, which writes it with
+ * every reference to the part. An open row's Delete asks the tab the
+ * same way, and so do a field its part does not say yet, from the fold
+ * at the row's foot, and a plain value given another text. A field of
+ * a schema the part writes itself has that fold too, at the end of its
+ * own line, for what a schema of its type can say and it does not: the
+ * page asks by where the field is written what it lacks
+ * (`spec-part-fields`) and draws no fold where it lacks nothing. The
+ * page itself changes no text.
+ *
+ * A plain value is a press where it is read, unless what it is read on
+ * is itself a press: an open row's line is one, so its values stand in
+ * its body; the head's line is none, so the document's title and its
+ * version are a press where the page draws them, and the head's plain
+ * facts under their keywords. The page says once how a value is drawn
+ * (`SpecVisualValue`) for the head and for every row, and asks by where
+ * the value is written what it can be written as (`spec-value-kinds`):
+ * a text, a number, one of a set, one of the text's own parts — whose
+ * name stays the link that leads to it. A schema's values are drawn the
+ * same way where its part writes them: its own type and what it says
+ * beside it first in its open row, a field's type and each fact that is
+ * one value on the field's line. The caret goes to a value written
+ * anew, so the head is then the focus and no row is open; the head is
+ * brought to the page's top only when none of it shows, so a value
+ * written in it stays under the eye.
+ *
+ * A list of names an open row's part writes itself — the messages an
+ * operation or its reply lists, the servers a channel is on, the traits
+ * an operation or a message takes — is a row of ticks where the card
+ * lists the names (`SpecVisualList`): the page asks by where the list
+ * is written which parts it can name (`spec-value-lists`), and a tick
+ * asks the tab for a part listed, or listed no longer. A list that
+ * holds no name and can name none draws nothing. The caret stays in
+ * the part, so its row stays open.
+ *
+ * A property of a schema an open row's part writes itself ends its
+ * line with a tick and the word that says its schema requires it
+ * (`SpecVisualMark`), ticked where the schema's list names it: a tick
+ * asks the tab for the property's name written into that list, or
+ * taken out of it, and the row stays open the same way.
+ *
+ * The values such a schema allows are chips where the card reads them
+ * (`SpecVisualMembers`): the page asks by where the list is written
+ * what its members say and of what kind they are
+ * (`spec-value-members`), a chip's press asks the tab for its member
+ * taken out, and the field after the last for one written in.
+ *
+ * A description the text takes anew — an open row's part's, that of a
+ * field of a schema the part writes itself, the document's own — reads
+ * as the card draws it, with a press beside it that makes it a field of
+ * many lines (`SpecVisualText`). What is typed
+ * is asked of the tab as a value that takes lines, and the caret goes
+ * to it as it goes to any value written anew.
+ *
+ * The text's undo history is reached from the page: its undo and redo
+ * keys are steps of the tab's own, outside a field a text is typed in,
+ * which has its own. The text's history takes no step while an input
+ * holds the focus, and a member of a set that stands whole is one: the
+ * page holds the focus for the step and hands it back to the member.
+ * So the keys still land here, the page takes the focus when a control
+ * that held it is gone — a deleted row's, a name's field, the press of
+ * a field now written, the tick of a name its list holds no longer and
+ * cannot name, the press of a member taken out. A value's field hands
+ * it back to the value.
+ */
+
+import { PlusOutlined } from '@ant-design/icons';
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { isMac } from '@openheaders/ui/shared/platform';
+import { Button, Typography, theme } from 'antd';
+import type React from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type DrawList,
+  type DrawMark,
+  type DrawMore,
+  type DrawText,
+  type DrawValue,
+  SpecCardParts,
+  SpecCardText,
+} from '../../panels/spec-preview/SpecCardView';
+import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
+import type { SpecHistoryStep } from '../spec-editor-commands';
+import type { SpecPartListed, SpecPartMember, SpecPartValue } from '../spec-insertion';
+import type { SpecInsertTarget } from '../spec-outline-insert';
+import type { SpecPage, SpecPageRow } from '../spec-page';
+import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
+import { specValueKind } from '../spec-value-kinds';
+import { specValueList } from '../spec-value-lists';
+import { specValueMembers } from '../spec-value-members';
+import SpecVisualFields from './SpecVisualFields';
+import SpecVisualList from './SpecVisualList';
+import SpecVisualMark from './SpecVisualMark';
+import SpecVisualMembers from './SpecVisualMembers';
+import SpecVisualMore from './SpecVisualMore';
+import SpecVisualRow from './SpecVisualRow';
+import SpecVisualText from './SpecVisualText';
+import SpecVisualValue from './SpecVisualValue';
+import type { SpecVisual } from './use-spec-visual';
+
+const MONO = "'SF Mono', 'Fira Code', monospace";
+
+/** Whether any of an element stands in the view. */
+function shows(view: DOMRect, element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return box.bottom > view.top && box.top < view.bottom;
+}
+
+/** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
+function typesText(target: EventTarget): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && target.type !== 'radio' && target.type !== 'checkbox';
+}
+
+function pageRows(page: SpecPage | null): SpecPageRow[] {
+  if (page === null) return [];
+  return page.sections.flatMap((section) => [...section.rows, ...section.groups.flatMap((group) => group.rows)]);
+}
+
+/** The deepest key of a chain that `holds` one. */
+function deepest<T>(chain: readonly string[], held: (key: string) => T | undefined): T | undefined {
+  for (let index = chain.length - 1; index >= 0; index--) {
+    const found = held(chain[index]);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** The part an Add has just written, for as long as the caret stays in it — a new one with every Add. */
+export interface SpecVisualAdded {
+  outlineKey: string;
+}
+
+interface SpecVisualPageProps {
+  visual: SpecVisual;
+  /** The name a document with no title goes by: the spec's. */
+  fallbackTitle: string;
+  added: SpecVisualAdded | null;
+  /** Moves the caret of the spec's tab to the part with this outline key. */
+  onReveal: (outlineKey: string) => void;
+  /** Adds a part to the text of the spec's tab. */
+  onInsert: (target: SpecInsertTarget) => void;
+  /** Writes another name for the part with this outline key. */
+  onRename: (outlineKey: string, name: string) => void;
+  /** Takes the part with this outline key out of the text. */
+  onRemove: (outlineKey: string) => void;
+  /** Writes a field a part does not say yet. */
+  onField: (field: SpecPartField) => void;
+  /** Writes another text for a plain value of a part. */
+  onValue: (value: SpecPartValue) => void;
+  /** Writes a part into a list of names, or takes it out of one. */
+  onListed: (listed: SpecPartListed) => void;
+  /** Writes a word into a list of plain values, or takes it out of one. */
+  onMember: (member: SpecPartMember) => void;
+  /** Shows the part with this outline key in the text's own face. */
+  onShowCode: (outlineKey: string) => void;
+  /** Steps through the undo history of the spec's tab. */
+  onHistory: (step: SpecHistoryStep) => void;
+}
+
+const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: 11, padding: 0, height: 'auto' };
+
+const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
+  visual,
+  fallbackTitle,
+  added,
+  onReveal,
+  onInsert,
+  onRename,
+  onRemove,
+  onField,
+  onValue,
+  onListed,
+  onMember,
+  onShowCode,
+  onHistory,
+}) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  const { source, page, chain, behind, takesParts } = visual;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const drawValue = useMemo<DrawValue | undefined>(
+    () =>
+      takesParts
+        ? (at, text, lead) => (
+            <SpecVisualValue
+              text={text}
+              kind={specValueKind(source, at)}
+              lead={lead}
+              onValue={(typed) => onValue({ path: at, text: typed })}
+            />
+          )
+        : undefined,
+    [takesParts, source, onValue],
+  );
+  const drawText = useMemo<DrawText | undefined>(
+    () =>
+      takesParts
+        ? (at, text, drawn) => (
+            <SpecVisualText
+              name={at[at.length - 1]}
+              text={text}
+              drawn={drawn}
+              onText={(typed) => onValue({ path: at, text: typed, lines: true })}
+            />
+          )
+        : undefined,
+    [takesParts, onValue],
+  );
+  const drawMark = useMemo<DrawMark | undefined>(
+    () =>
+      takesParts
+        ? (at, name, marked, word) => (
+            <SpecVisualMark
+              word={word}
+              marked={marked}
+              onMarked={(held) => onMember({ path: at, text: name, held })}
+            />
+          )
+        : undefined,
+    [takesParts, onMember],
+  );
+  /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
+  const headValue = (at: readonly string[] | undefined, text: string) =>
+    at !== undefined && drawValue !== undefined ? drawValue(at, text) : text;
+  // The new part's name is typed once: given or left, its row reads as any other.
+  const [named, setNamed] = useState<SpecVisualAdded | null>(null);
+  // A row whose Rename was pressed has its name typed the same way, for the caret's part as it stood at
+  // the press: the chain is a new one once the caret reaches another part.
+  const [renaming, setRenaming] = useState<{ outlineKey: string; chain: readonly string[] } | null>(null);
+  const addedKey = added !== null && added !== named ? added.outlineKey : null;
+  const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
+  const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
+  const drawList = useMemo<DrawList | undefined>(
+    () =>
+      takesParts
+        ? (at) => {
+            const list = specValueList(source, at);
+            if (list !== null) {
+              return (
+                <SpecVisualList
+                  list={list}
+                  onReveal={onReveal}
+                  onListed={(written, listed, leaves) => {
+                    if (leaves) keepFocus();
+                    onListed({ path: at, written, listed });
+                  }}
+                />
+              );
+            }
+            const members = specValueMembers(source, at);
+            if (members === null) return null;
+            const { kind } = members;
+            return (
+              <SpecVisualMembers
+                list={members}
+                onMember={(text, held) => {
+                  // A member taken out takes its press with it.
+                  if (!held) keepFocus();
+                  onMember({ path: at, text, held, ...(kind !== 'string' ? { kind } : {}) });
+                }}
+              />
+            );
+          }
+        : undefined,
+    [takesParts, source, onReveal, onListed, onMember, keepFocus],
+  );
+  const handleName = useCallback(
+    (outlineKey: string, name: string | null) => {
+      setNamed(added);
+      setRenaming(null);
+      if (name !== null) onRename(outlineKey, name);
+    },
+    [added, onRename],
+  );
+  const handleRenaming = useCallback((outlineKey: string) => setRenaming({ outlineKey, chain }), [chain]);
+  // A name given by a key takes its field away with the focus in it; a field left for another control does not.
+  const wasNamingRef = useRef(false);
+  useEffect(() => {
+    const was = wasNamingRef.current;
+    wasNamingRef.current = namingKey !== null;
+    if (was && namingKey === null && document.activeElement === document.body) keepFocus();
+  }, [namingKey, keepFocus]);
+  const handleRemove = useCallback(
+    (outlineKey: string) => {
+      keepFocus();
+      onRemove(outlineKey);
+    },
+    [onRemove, keepFocus],
+  );
+  const handleField = useCallback(
+    (field: SpecPartField) => {
+      keepFocus();
+      onField(field);
+    },
+    [onField, keepFocus],
+  );
+  const drawMore = useMemo<DrawMore | undefined>(
+    () =>
+      takesParts
+        ? (at) => {
+            const fields = specFieldsAt(source, at);
+            return fields.length === 0 ? null : <SpecVisualFields fields={fields} onField={handleField} onLine />;
+          }
+        : undefined,
+    [takesParts, source, handleField],
+  );
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (!(isMac ? event.metaKey : event.ctrlKey) || event.altKey || (key !== 'z' && key !== 'y')) return;
+      if (typesText(event.target)) return;
+      event.preventDefault();
+      // An input no text is typed in: the step is asked with the focus on the page, then the input has it back.
+      const member = event.target instanceof HTMLInputElement ? event.target : null;
+      if (member !== null) keepFocus();
+      onHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+      if (member?.isConnected) member.focus({ preventScroll: true });
+    },
+    [onHistory, keepFocus],
+  );
+
+  const rowKeys = useMemo(() => new Set(pageRows(page).map((row) => row.outlineKey)), [page]);
+  const focusKey = useMemo(
+    () => deepest(chain, (key) => (rowKeys.has(key) ? key : undefined)) ?? null,
+    [chain, rowKeys],
+  );
+  // A fold holds for the caret's part as it stood at the press: the chain is a new one once the caret
+  // reaches another part, and the row of the part it reaches opens.
+  const [folded, setFolded] = useState<readonly string[] | null>(null);
+  const openKey = folded === chain ? null : focusKey;
+
+  const handleToggle = useCallback(
+    (outlineKey: string) => {
+      if (outlineKey === openKey) {
+        setFolded(chain);
+        return;
+      }
+      setFolded(null);
+      onReveal(outlineKey);
+    },
+    [openKey, chain, onReveal],
+  );
+
+  // The focus brought into view: the caret's part, else the group it is in; the head for a caret above
+  // every part. `page` is among the reasons so a text read anew is followed too — but a text read anew
+  // under the focus it had leaves the page where the eye is while any of that focus shows: what was
+  // pressed, a field at the foot of a long row, is in it. The head is the page's top, and a value
+  // pressed in it makes it the focus: it is brought there only when none of it shows.
+  const broughtRef = useRef<Element | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew holds new rows to bring into view
+  useEffect(() => {
+    const container = containerRef.current;
+    if (container === null) return;
+    const was = broughtRef.current;
+    broughtRef.current = null;
+    const view = container.getBoundingClientRect();
+    if (chain.length === 0) {
+      const head = headRef.current;
+      if (head === null || !shows(view, head)) container.scrollTop = 0;
+      return;
+    }
+    const drawn = new Map<string, Element>();
+    for (const element of container.querySelectorAll('[data-part-key]')) {
+      drawn.set(element.getAttribute('data-part-key') ?? '', element);
+    }
+    const target = deepest(chain, (key) => drawn.get(key));
+    if (target === undefined) return;
+    broughtRef.current = target;
+    if (target === was && shows(view, target)) return;
+    const box = target.getBoundingClientRect();
+    if (box.top < view.top || box.bottom > view.bottom) target.scrollIntoView({ block: 'start' });
+  }, [chain, page]);
+
+  const rowsOf = (rows: readonly SpecPageRow[]) =>
+    rows.map((item) => (
+      <SpecVisualRow
+        key={item.outlineKey}
+        row={item}
+        open={item.outlineKey === openKey}
+        source={source}
+        fresh={item.outlineKey === added?.outlineKey}
+        naming={
+          item.outlineKey === namingKey
+            ? new Set(rows.filter((other) => other !== item).map((other) => other.name))
+            : null
+        }
+        onToggle={handleToggle}
+        onReveal={onReveal}
+        onName={handleName}
+        onRename={takesParts ? handleRenaming : null}
+        onShowCode={onShowCode}
+        onRemove={takesParts ? handleRemove : null}
+        onField={takesParts ? handleField : null}
+        drawValue={drawValue}
+        drawList={drawList}
+        drawText={drawText}
+        drawMark={drawMark}
+        drawMore={drawMore}
+      />
+    ));
+  const headAdd = (insert: SpecInsertTarget | undefined) =>
+    takesParts &&
+    insert !== undefined && (
+      <Button
+        type="link"
+        size="small"
+        icon={<PlusOutlined />}
+        onClick={() => onInsert(insert)}
+        style={HEAD_ADD_STYLE}
+        data-testid="spec-visual-add"
+      >
+        {specInsertLabel(insert, t)}
+      </Button>
+    );
+
+  return (
+    <div
+      ref={containerRef}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'auto',
+        overscrollBehavior: 'none',
+        padding: '4px 12px 24px',
+        outline: 'none',
+      }}
+      data-testid="spec-visual"
+    >
+      {page === null ? (
+        <Typography.Text type="secondary" style={{ fontSize: 11 }} data-testid="spec-visual-none">
+          {t('workbench.editors.spec.visual.none')}
+        </Typography.Text>
+      ) : (
+        <div style={{ maxWidth: 1000, fontSize: 12 }}>
+          {behind && (
+            <div
+              style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }}
+              data-testid="spec-visual-behind"
+            >
+              {t('workbench.editors.spec.visual.behind')}
+            </div>
+          )}
+          <div
+            ref={headRef}
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 28px' }}
+            data-testid="spec-visual-head"
+          >
+            <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8 }}>
+                <span
+                  style={{ fontSize: 18, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}
+                  data-testid="spec-visual-title"
+                >
+                  {page.head.title === '' ? fallbackTitle : headValue(page.head.titleAt, page.head.title)}
+                </span>
+                {page.head.subtitle !== undefined && (
+                  <span
+                    style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12, minWidth: 0 }}
+                    data-testid="spec-visual-version"
+                  >
+                    {headValue(page.head.subtitleAt, page.head.subtitle)}
+                  </span>
+                )}
+              </div>
+              <SpecCardText card={page.head} drawText={drawText} />
+            </div>
+            {(page.head.sections.length > 0 || page.head.external) && (
+              <div
+                style={{
+                  flex: '0 1 400px',
+                  minWidth: 0,
+                  border: `1px solid ${token.colorSplit}`,
+                  borderRadius: 8,
+                  padding: '8px 14px 10px',
+                }}
+                data-testid="spec-visual-head-facts"
+              >
+                <SpecCardParts card={page.head} onReveal={onReveal} drawValue={drawValue} drawText={drawText} flush />
+              </div>
+            )}
+          </div>
+          {page.sections.map((section) => (
+            <section key={section.outlineKey} data-testid="spec-visual-section" data-section={section.outlineKey}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 8,
+                  margin: '24px 0 8px',
+                  scrollMarginTop: 8,
+                }}
+                data-part-key={section.outlineKey}
+              >
+                <span style={{ fontSize: 14, fontWeight: 600 }}>
+                  {specOutlineGroupLabel(section.outlineKey, t) ?? section.text}
+                </span>
+                <span style={{ color: token.colorTextTertiary }}>{section.count}</span>
+                {headAdd(section.insert)}
+              </div>
+              {rowsOf(section.rows)}
+              {section.groups.map((group) => (
+                <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'baseline',
+                      gap: 8,
+                      margin: '14px 0 6px',
+                      scrollMarginTop: 8,
+                    }}
+                    data-part-key={group.outlineKey}
+                  >
+                    <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>
+                      {specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
+                    </span>
+                    <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{group.rows.length}</span>
+                    {headAdd(group.insert)}
+                  </div>
+                  {rowsOf(group.rows)}
+                </div>
+              ))}
+            </section>
+          ))}
+          {takesParts && page.lacks.length > 0 && <SpecVisualMore lacks={page.lacks} onInsert={onInsert} />}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SpecVisualPage;

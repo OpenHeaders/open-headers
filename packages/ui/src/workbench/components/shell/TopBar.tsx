@@ -51,10 +51,11 @@ interface TopBarProps {
   onOpenWorkspaceManager: () => void;
   onOpenBackendSettings: () => void;
   onExportWorkspace: () => void;
-  onImportWorkspace: () => void;
+  onImportWorkspace?: () => void;
   environments: Environment[];
   activeEnvironmentId: string | null;
-  onCreateEnvironment: () => void;
+  /** Handed in where an environment may be made in the shown workspace. */
+  onCreateEnvironment?: () => void;
   onOpenEnvironment: (uid: string) => void;
   onOpenWorkspaceVariables: () => void;
   onOpenCollectionVariables: () => void;

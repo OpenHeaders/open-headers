@@ -21,7 +21,7 @@ import {
   type MissingDep,
   type PerEntityStrategies,
 } from '@openheaders/core/import';
-import type { Request, TrustedRoots, Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { TrustedRoots, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
 import {
   applyBackupRestoreToggle,
@@ -33,6 +33,7 @@ import {
   walkMissingDeps,
 } from '@openheaders/core/workspace-export';
 import { entityLockName, withLock } from '@openheaders/oracle/coordination';
+import { holdCollections } from '@openheaders/oracle/entity/arrival-trust-store';
 import {
   bridgeEnvironmentSyncEngine,
   bridgeVaultSyncEngine,
@@ -43,10 +44,6 @@ import { bridgeFilesSyncEngine } from '@openheaders/oracle/entity/files-store';
 import { recordImportReport } from '@openheaders/oracle/entity/import-reports-store';
 import { bridgeOAuthSyncEngine } from '@openheaders/oracle/entity/oauth-token-store';
 import { bridgePauseMarkersSyncEngine } from '@openheaders/oracle/entity/pause-markers-store';
-import {
-  markPendingScriptsReview,
-  markPendingScriptsReviewForWorkspace,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import {
   bridgeRequestCollectionSyncEngine,
   bridgeRequestFolderSyncEngine,
@@ -80,7 +77,14 @@ import { reinitForWorkspace } from '@openheaders/oracle/sync/service';
 import { getActiveWorkspaceId } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { bridgeLayoutStateSyncEngine } from '@openheaders/oracle/workspace/layout-store';
 import { emitPlanAsLocalMutations } from './emit';
-import { applyPlanArray, estimatePlanBytes, isInTree, QUOTA_HEADROOM_BYTES } from './plan-helpers';
+import {
+  applyPlanArray,
+  estimatePlanBytes,
+  isInTree,
+  plannedSpecRules,
+  QUOTA_HEADROOM_BYTES,
+  requestCollectionsPlanMakes,
+} from './plan-helpers';
 import { buildLastImportedSnapshots } from './snapshots';
 import { readTargetWorkspaceState, resolveTargetWorkspace } from './target';
 import type { ImportWorkspaceArgs, ImportWorkspaceResult } from './types';
@@ -139,6 +143,13 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         // Still attempt; per-entity QUOTA_BYTES errors land in the
         // report. Pre-check is a UX improvement, not a guarantee.
       }
+
+      // Trust at arrival: the request collections this import makes are
+      // held on this device before any of them lands, by the emission
+      // or by the storage write below. A mark that cannot be kept fails
+      // the import with nothing written.
+      const made = requestCollectionsPlanMakes(plan, target.requestCollections ?? []);
+      if (made.length > 0) await holdCollections(targetWorkspaceId, made);
 
       // Local-mutation emission through the target's resident sync
       // service: plan entries apply as ordinary LOCAL batches, so they
@@ -209,6 +220,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
           plan.trustedRoots.action === 'skip' && (target.trustedRoots?.roots ?? []).length === 0
             ? undefined
             : { schemaVersion: 5, roots: plan.trustedRoots.roots };
+        const nextSpecRules = plannedSpecRules(plan.specRules);
 
         // Atomic-per-area write.
         const writes: ReadonlyArray<readonly [StorageKey<unknown>, unknown]> = [
@@ -229,10 +241,12 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
           [k.mocks, nextMocks],
           ...(nextVault ? [[k.vault, nextVault] as const] : []),
           ...(nextTrustedRoots ? [[k.trustedRoots, nextTrustedRoots] as const] : []),
+          ...(nextSpecRules ? [[k.specRules, nextSpecRules] as const] : []),
         ];
 
         try {
           await hostStorage.setMany(writes);
+          if (nextSpecRules === null) await hostStorage.remove(k.specRules);
         } catch (err) {
           logger.error('WorkspaceImportOrchestrator', 'storage write failed', err);
           throw err;
@@ -264,31 +278,6 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         plan.specs.filter((e) => e.action !== 'skip').length +
         plan.mocks.filter((e) => e.action !== 'skip').length;
       report.summary = { ...report.summary, imported: importedCount };
-
-      // Collect imported entities carrying scripts — requests plus the
-      // ancestor slots (request collections + folders, which run on
-      // every child send) — so the sidebar can surface a "scripts"
-      // badge until the recipient opens each one. Skipped entries are
-      // excluded; if `stripScripts` was on, the `stamp` already removed
-      // the script fields, so the post-strip check naturally yields an
-      // empty set. Rule collections never carry the fields, so the
-      // collections walk is a no-op for the rules tree.
-      const scriptsPendingUids: string[] = [];
-      const collectPending = (entries: ReadonlyArray<{ action: string; entity: unknown }>) => {
-        for (const entry of entries) {
-          if (entry.action === 'skip') continue;
-          const e = entry.entity as { uid: string; preRequestScript?: string; postResponseScript?: string };
-          if (
-            (e.preRequestScript && e.preRequestScript.length > 0) ||
-            (e.postResponseScript && e.postResponseScript.length > 0)
-          ) {
-            scriptsPendingUids.push(e.uid);
-          }
-        }
-      };
-      collectPending(plan.requests);
-      collectPending(plan.collections);
-      collectPending(plan.folders);
 
       // If the target is the active workspace and the plan landed via
       // the wholesale storage write, reload in-memory state so the UI
@@ -334,14 +323,7 @@ export async function importWorkspace(args: ImportWorkspaceArgs): Promise<Import
         await bridgeLayoutStateSyncEngine();
         await bridgeFilesSyncEngine();
       }
-      if (isActive) {
-        getOracleHostHooks().scheduleRuleEngineUpdate?.('import', { immediate: true });
-        if (scriptsPendingUids.length > 0) {
-          await markPendingScriptsReview(scriptsPendingUids);
-        }
-      } else if (scriptsPendingUids.length > 0) {
-        await markPendingScriptsReviewForWorkspace(targetWorkspaceId, scriptsPendingUids);
-      }
+      if (isActive) getOracleHostHooks().scheduleRuleEngineUpdate?.('import', { immediate: true });
       // Non-active, non-resident target: in-memory snapshots stay
       // untouched. The user's eventual `switchToWorkspace` call hydrates
       // from storage at that point.

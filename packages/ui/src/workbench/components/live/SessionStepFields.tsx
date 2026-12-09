@@ -20,22 +20,23 @@
  * message, a client id.
  */
 
-import { type DraftStep, isListenStep, type StructuralError, type StructuralIssue } from '@openheaders/core/live';
+import {
+  type DraftSessionStep,
+  type DraftStep,
+  isListenStep,
+  newDraftCapture,
+  type StructuralError,
+  type StructuralIssue,
+} from '@openheaders/core/live';
 import { MAX_STEP_TIMEOUT_MS, MIN_STEP_TIMEOUT_MS } from '@openheaders/core/schemas';
-import type {
-  Capture,
-  ExpectWorkflowStep,
-  ListenWorkflowStep,
-  MqttRequest,
-  SendWorkflowStep,
-} from '@openheaders/core/types';
-import { generateUid } from '@openheaders/core/utils';
+import type { MqttRequest } from '@openheaders/core/types';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { LIVE_WORKFLOW_FIELD } from '@openheaders/ui/shared/awareness/live-paths';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { noteFeatureUsed } from '@openheaders/ui/shared/product-telemetry';
 import { Button, Checkbox, Input, InputNumber, Select, Tooltip, theme } from 'antd';
 import type React from 'react';
+import CaptureExposure from './CaptureExposure';
 import CriteriaEditor from './CriteriaEditor';
 import StepCapturesEditor from './StepCapturesEditor';
 import { sessionRequestOf } from './step-action';
@@ -62,9 +63,10 @@ function errorOf(errors: readonly StructuralError[], ...issues: StructuralIssue[
   return errors.find((error) => issues.includes(error.issue));
 }
 
-function newMessageCapture(name: string): Capture {
-  return { uid: generateUid(), name, extractor: { kind: 'whole-body' } };
-}
+// The cards edit the draft's steps, whose captures carry their exposure.
+type ListenStep = Extract<DraftSessionStep, { action: 'listen' }>;
+type SendStep = Extract<DraftSessionStep, { action: 'send' }>;
+type ExpectStep = Extract<DraftSessionStep, { action: 'expect' }>;
 
 /** The listen a send or an expect is on. */
 const SessionPicker: React.FC<{
@@ -103,7 +105,7 @@ function identityFacts(request: MqttRequest, t: Translate): string[] {
 }
 
 export const ListenStepFields: React.FC<
-  SessionFieldsProps<ListenWorkflowStep> & {
+  SessionFieldsProps<ListenStep> & {
     /** The MQTT requests a listen can open, as the request picker shows them. */
     sessionRequests: StepRequestChoice[];
     /** Opens the session request's own tab — absent where the step names no request the workspace holds. */
@@ -211,7 +213,7 @@ export const ListenStepFields: React.FC<
   );
 };
 
-export const SendStepFields: React.FC<SessionFieldsProps<SendWorkflowStep>> = ({
+export const SendStepFields: React.FC<SessionFieldsProps<SendStep>> = ({
   step,
   index,
   onChange,
@@ -281,7 +283,7 @@ function matchOutcomeOf(runState: StepMarkKind | undefined): 'matched' | 'never'
 }
 
 export const ExpectStepFields: React.FC<
-  SessionFieldsProps<ExpectWorkflowStep> & {
+  SessionFieldsProps<ExpectStep> & {
     /** How the last run left the step — absent where the step is not shown beside a run. */
     runState?: StepMarkKind;
   }
@@ -422,8 +424,8 @@ export const ExpectStepFields: React.FC<
   );
 };
 
-/** The Captures card of a send's or an expect's message. */
-export function SessionStepCaptures<S extends SendWorkflowStep | ExpectWorkflowStep>({
+/** The Captures card of a send's or an expect's message — each capture with its exposure line, as a call's. */
+export function SessionStepCaptures<S extends SendStep | ExpectStep>({
   step,
   index,
   onChange,
@@ -444,7 +446,10 @@ export function SessionStepCaptures<S extends SendWorkflowStep | ExpectWorkflowS
       subject="message"
       captures={step.captures}
       onChange={(captures) => onChange({ ...step, captures })}
-      newCapture={newMessageCapture}
+      newCapture={(name) => newDraftCapture(name, { kind: 'whole-body' })}
+      renderExposure={(capture, rowIndex, update) => (
+        <CaptureExposure capture={capture} rowIndex={rowIndex} onChange={update} />
+      )}
       readersOf={readersOf}
       lastValues={lastValues}
     />

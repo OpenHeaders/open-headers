@@ -59,6 +59,11 @@ export interface ImportExportModalsHandle {
 
 interface ImportExportModalsProps {
   /**
+   * Whether an import may land in the shown workspace. Where it may not,
+   * every road here is quiet: the openers, a dropped file, Migrate.
+   */
+  mayImport: boolean;
+  /**
    * Switch the surface to a workspace after an import lands there.
    * Mode-aware in the caller (per-tab vs global); fired only when the
    * imported entities target a different workspace than this tab.
@@ -82,7 +87,7 @@ interface ImportExportModalsProps {
  * callbacks and the drop-target ref.
  */
 const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModalsProps>(function ImportExportModals(
-  { onSwitchWorkspace, onOpenRequest, dropTargetRef },
+  { mayImport, onSwitchWorkspace, onOpenRequest, dropTargetRef },
   ref,
 ) {
   const requestsApi = useRequests();
@@ -193,6 +198,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
       const dropped = Array.from(e.dataTransfer?.files ?? []).filter(isExportFile);
       if (dropped.length === 0) return;
       e.preventDefault();
+      if (!mayImport) return;
       const [first, ...rest] = dropped;
       setPendingImportFiles(rest);
       void first
@@ -213,7 +219,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
       root.removeEventListener('dragover', onDragOver);
       root.removeEventListener('drop', onDrop);
     };
-  }, [dropTargetRef, t]);
+  }, [dropTargetRef, mayImport, t]);
 
   const openImportCurl = useCallback(
     (ctx?: { collectionId?: string; initialSource?: string; sourceKind?: 'curl' | 'url' }) => {
@@ -236,11 +242,15 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
   // itself; the bare `<input>` below is kept only for compatibility
   // with older direct-click sites that haven't migrated to the modal
   // yet (none currently — the menu now goes through the modal).
-  const openImportSource = useCallback((ctx?: { collectionId?: string }) => {
-    setImportSourceContext(ctx);
-    setImportSourceModalOpen(true);
-    noteFeatureUsed('import-hub');
-  }, []);
+  const openImportSource = useCallback(
+    (ctx?: { collectionId?: string }) => {
+      if (!mayImport) return;
+      setImportSourceContext(ctx);
+      setImportSourceModalOpen(true);
+      noteFeatureUsed('import-hub');
+    },
+    [mayImport],
+  );
 
   // Migration surface (the extension account-pull plan Phase D). The
   // desktop gets the full ladder modal (install detection + the data
@@ -254,11 +264,11 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
   const currentHost = getCurrentHost();
   const migrationAvailable = currentHost === 'desktop' || currentHost === 'extension';
   const openMigrateTool = useCallback(() => {
-    if (!migrationAvailable) return;
+    if (!mayImport || !migrationAvailable) return;
     setImportSourceModalOpen(false);
     if (currentHost === 'desktop') setMigrateToolOpen(true);
     else setMigrateAccountPullOpen(true);
-  }, [migrationAvailable, currentHost]);
+  }, [mayImport, migrationAvailable, currentHost]);
 
   /**
    * Hub routing (the import plan §2.1): a recognized paste or file lands
@@ -316,11 +326,12 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
 
   const openImportText = useCallback(
     (text: string, ctx?: { collectionId?: string }) => {
+      if (!mayImport) return;
       const detected = detectImportSource(text);
       if (detected.kind === 'unknown') return;
       routeText(detected, text, ctx?.collectionId);
     },
-    [routeText],
+    [mayImport, routeText],
   );
 
   /**
@@ -439,6 +450,8 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
           const created = await requestsApi.createRequest({ name, collectionUid, seed });
           return created ? { uid: created.uid } : null;
         }}
+        // A command the person pastes is their own: its new collection
+        // is made with no word of arrival.
         createCollection={async (name) => {
           const c = await requestsApi.createCollection(name);
           return c ? { uid: c.uid } : null;
@@ -471,8 +484,10 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
           const created = await requestsApi.createRequest({ name, collectionUid, seed });
           return created ? { uid: created.uid } : null;
         }}
+        // A file brings the collection in: it arrives, and is held on
+        // this device until trusted. So with the two imports below.
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid } : null;
         }}
         findPreviousReport={findPreviousImportReport}
@@ -491,7 +506,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
         initialText={importPostmanInitialText}
         onCancel={() => setImportPostmanOpen(false)}
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid, path: c.path } : null;
         }}
         createFolder={async (name, parentPath) => {
@@ -533,7 +548,7 @@ const ImportExportModals = forwardRef<ImportExportModalsHandle, ImportExportModa
         }
         onCancel={() => setImportSectionedState({ open: false })}
         createCollection={async (name) => {
-          const c = await requestsApi.createCollection(name);
+          const c = await requestsApi.createCollection(name, { arrival: true });
           return c ? { uid: c.uid, path: c.path } : null;
         }}
         createFolder={async (name, parentPath) => {

@@ -192,14 +192,27 @@ test('X4 — an expect that passes over stored messages is refused before the ru
   await expect(runRow('reboot')).toContainText('Not run');
 });
 
-test('X5 — a listen on a raw TCP broker url is refused before the run, naming the request and the socket', async () => {
-  await runWorkflow('e2ewxwf5');
-  await expectVerdict('cannot-run');
-  await expect(runRow('probe')).toContainText(
-    'Step "probe" cannot run here: "Probe MQTT tcp" opens a raw TCP socket (mqtt:// or mqtts://), which a browser page cannot; the desktop app can run it.',
+test('X5 — a listen on a raw TCP broker url, with no place connected, holds Run off under the hint that names the socket and the way around', async () => {
+  await page.locator('[data-item-id="workflow-e2ewxwf5"]').click();
+  const run = page.getByTestId('wf-run').filter({ visible: true }).first();
+  await expect(run).toBeDisabled();
+  await expect(page.getByTestId('execution-place-chip').filter({ visible: true }).first()).toHaveAttribute(
+    'aria-label',
+    'Cannot run here: needs the desktop app or a server',
   );
-  await expect(runRow('reboot')).toContainText('Not run');
-  await expect(runRow('status')).toContainText('Not run');
+
+  await page.mouse.move(0, 0);
+  await run.hover();
+  const hint = page.getByTestId('execution-place-hint').filter({ visible: true });
+  await expect(hint).toContainText(
+    'This workflow holds a step that cannot run in the browser. Run it on the desktop app or a server.',
+  );
+  await expect(hint).toContainText(
+    'A Listen step of this workflow opens a raw TCP socket (mqtt:// or mqtts://) the browser cannot.',
+  );
+  await expect(hint.getByTestId('execution-place-hint-choose')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
 });
 
 test('X6 — a listen that runs its request’s scripts passes, and its row says what the hooks left', async () => {

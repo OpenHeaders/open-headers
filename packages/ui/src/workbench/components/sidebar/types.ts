@@ -51,6 +51,8 @@ export interface TreeNode {
   badge?: React.ReactNode;
   /** The label's own colour — a file's change status in the git trees; absent = the row's. */
   labelColor?: string;
+  /** The label reads struck through — a deprecated part of a spec, the editor's own treatment. */
+  labelStruck?: boolean;
 
   // Capabilities
   canRename: boolean;

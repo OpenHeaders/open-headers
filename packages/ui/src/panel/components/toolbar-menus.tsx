@@ -40,11 +40,12 @@ export function MoreFiltersMenu({
   onFilterConfigChange: (cfg: FilterConfig) => void;
 }) {
   const t = useT();
-  const thirdPartyReady = filterConfig.pageOrigin != null;
+  const pageOriginReady = filterConfig.pageOrigin != null;
   const flags = [
     filterConfig.hideDataUrls,
     filterConfig.hideExtensionUrls,
     filterConfig.onlyBlockedRequests,
+    filterConfig.onlySubdomain,
     filterConfig.onlyThirdParty,
     filterConfig.onlySwRequests,
     filterConfig.onlyRuleApplied,
@@ -84,13 +85,25 @@ export function MoreFiltersMenu({
         {t('panel.moreFilters.blockedRequests')}
       </label>
       <label
-        className={`dt-morefilters-item${!thirdPartyReady ? ' dt-morefilters-item--disabled' : ''}`}
-        title={!thirdPartyReady ? t('panel.moreFilters.pageOriginPending') : undefined}
+        className={`dt-morefilters-item${!pageOriginReady ? ' dt-morefilters-item--disabled' : ''}`}
+        title={!pageOriginReady ? t('panel.moreFilters.pageOriginPending') : undefined}
+      >
+        <input
+          type="checkbox"
+          checked={filterConfig.onlySubdomain}
+          disabled={!pageOriginReady}
+          onChange={(e) => onFilterConfigChange({ ...filterConfig, onlySubdomain: e.target.checked })}
+        />
+        {t('panel.moreFilters.subdomain')}
+      </label>
+      <label
+        className={`dt-morefilters-item${!pageOriginReady ? ' dt-morefilters-item--disabled' : ''}`}
+        title={!pageOriginReady ? t('panel.moreFilters.pageOriginPending') : undefined}
       >
         <input
           type="checkbox"
           checked={filterConfig.onlyThirdParty}
-          disabled={!thirdPartyReady}
+          disabled={!pageOriginReady}
           onChange={(e) => onFilterConfigChange({ ...filterConfig, onlyThirdParty: e.target.checked })}
         />
         {t('panel.moreFilters.thirdParty')}
@@ -145,6 +158,7 @@ export function MoreFiltersMenu({
             hideDataUrls: false,
             hideExtensionUrls: false,
             onlyBlockedRequests: false,
+            onlySubdomain: false,
             onlyThirdParty: false,
             onlySwRequests: false,
             onlyRuleApplied: false,

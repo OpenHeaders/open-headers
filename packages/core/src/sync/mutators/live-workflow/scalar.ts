@@ -32,7 +32,8 @@ export type LiveWorkflowScalarPath =
   | 'enabled'
   | 'published'
   | 'parallelExecution'
-  | 'waitBetweenCallsMs';
+  | 'waitBetweenCallsMs'
+  | 'schedulePausedAt';
 
 export interface SetLiveWorkflowFieldArgs {
   workflowUid: string;

@@ -23,7 +23,8 @@ import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useUiTheme } from '@openheaders/ui/context/ui-theme';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
-import type { EditorLifecycleStatus, EditorShellHeaderWiring } from '@openheaders/ui/shared/editor-shell';
+import type { EditorShellHeaderWiring } from '@openheaders/ui/shared/editor-shell';
+import { ReadOnlyWorkspaceLine } from '@openheaders/ui/shared/permissions/ReadOnlyWorkspaceLine';
 import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
 import { useSetting } from '../../settings/hooks';
 import LayoutMenuIcon from './LayoutMenuIcon';
@@ -67,12 +68,12 @@ export interface EditorHeaderProps {
 }
 
 const EditorHeader: React.FC<EditorHeaderProps> = ({ title, actions, trailing, overflowItems, shell }) => {
-  const wiring = shell as unknown as
-    | { isDirty: boolean; isPublished?: boolean; status: EditorLifecycleStatus; onSave: () => void }
-    | undefined;
   const t = useT();
-  const isDirty = !!wiring?.isDirty;
-  const onSave = wiring?.onSave;
+  const isDirty = !!shell?.isDirty;
+  // Save is offered only to a person who may save; one who may not reads
+  // the line instead, and until that is known the header offers neither.
+  const onSave = shell?.saveStanding === 'held' ? shell.onSave : undefined;
+  const saysReadOnly = shell?.saveStanding === 'not-held';
   const { token } = theme.useToken();
   const { saveAccent } = useUiTheme();
   const saveLabel = useShortcutLabel('save');
@@ -118,56 +119,68 @@ const EditorHeader: React.FC<EditorHeaderProps> = ({ title, actions, trailing, o
   const saveDisabled = !isDirty;
   const saveLabelText = isDirty ? t('shared.action.save') : t('workbench.editors.header.saved');
 
+  // The line sits between the header and the editor's body on either
+  // dock: after the header on top, before it at the bottom.
+  const readOnlyLine = saysReadOnly ? (
+    <ReadOnlyWorkspaceLine
+      className={`rules-editor-header-line${atBottom ? ' rules-editor-header-line--bottom' : ''}`}
+    />
+  ) : null;
+
   return (
-    <div
-      className={`rules-editor-header${atBottom ? ' rules-editor-header--bottom' : ''}`}
-      style={{
-        background: token.colorBgContainer,
-      }}
-    >
-      <div className="rules-editor-header-title">{title}</div>
-      <div className="rules-editor-header-actions">
-        {actions}
-        {actions != null && <Divider orientation="vertical" style={{ margin: '0 4px', height: 20 }} />}
-        {onSave && (
-          <Tooltip
-            title={<ShortcutHintTitle label={saveLabel}>{t('shared.action.save')}</ShortcutHintTitle>}
+    <>
+      {atBottom && readOnlyLine}
+      <div
+        className={`rules-editor-header${atBottom ? ' rules-editor-header--bottom' : ''}`}
+        style={{
+          background: token.colorBgContainer,
+        }}
+      >
+        <div className="rules-editor-header-title">{title}</div>
+        <div className="rules-editor-header-actions">
+          {actions}
+          {actions != null && <Divider orientation="vertical" style={{ margin: '0 4px', height: 20 }} />}
+          {onSave && (
+            <Tooltip
+              title={<ShortcutHintTitle label={saveLabel}>{t('shared.action.save')}</ShortcutHintTitle>}
+              placement={popupPlacement}
+            >
+              <Button
+                size="small"
+                type="primary"
+                icon={<SaveOutlined />}
+                onClick={onSave}
+                disabled={saveDisabled}
+                style={{
+                  fontSize: 11,
+                  ...(isDirty ? { background: saveAccent, borderColor: saveAccent } : {}),
+                }}
+              >
+                {saveLabelText}
+              </Button>
+            </Tooltip>
+          )}
+          {trailing}
+          {/* min-width keeps long labels ("Save as User Template",
+              "Header at Bottom" + check) from cramping — the menu still
+              grows beyond it for longer editor-specific items. */}
+          <Dropdown
+            menu={{ items: mergedOverflowItems }}
+            trigger={['click']}
             placement={popupPlacement}
+            styles={{ root: { minWidth: 220 } }}
           >
             <Button
               size="small"
-              type="primary"
-              icon={<SaveOutlined />}
-              onClick={onSave}
-              disabled={saveDisabled}
-              style={{
-                fontSize: 11,
-                ...(isDirty ? { background: saveAccent, borderColor: saveAccent } : {}),
-              }}
-            >
-              {saveLabelText}
-            </Button>
-          </Tooltip>
-        )}
-        {trailing}
-        {/* min-width keeps long labels ("Save as User Template",
-            "Header at Bottom" + check) from cramping — the menu still
-            grows beyond it for longer editor-specific items. */}
-        <Dropdown
-          menu={{ items: mergedOverflowItems }}
-          trigger={['click']}
-          placement={popupPlacement}
-          styles={{ root: { minWidth: 220 } }}
-        >
-          <Button
-            size="small"
-            icon={<MoreOutlined />}
-            style={{ fontSize: 11 }}
-            aria-label={t('workbench.editors.header.moreActions')}
-          />
-        </Dropdown>
+              icon={<MoreOutlined />}
+              style={{ fontSize: 11 }}
+              aria-label={t('workbench.editors.header.moreActions')}
+            />
+          </Dropdown>
+        </div>
       </div>
-    </div>
+      {!atBottom && readOnlyLine}
+    </>
   );
 };
 

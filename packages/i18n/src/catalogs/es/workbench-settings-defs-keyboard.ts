@@ -97,52 +97,11 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.label': 'Popup — Alternar la ayuda de atajos',
   'workbench.settings.def.keyboard.popup.toggleShortcutsHelp.description':
     'Mostrar u ocultar la guía rápida de atajos de teclado del popup.',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.label': 'Popup — Alternar el menú de opciones',
-  'workbench.settings.def.keyboard.popup.toggleOptionsMenu.description':
-    'Abrir o cerrar el menú desplegable de opciones del pie de página.',
-  'workbench.settings.def.keyboard.popup.focusSearch.label': 'Popup — Enfocar la búsqueda',
-  'workbench.settings.def.keyboard.popup.focusSearch.description':
-    'Mover el foco del teclado al campo de búsqueda de la pestaña activa.',
-  'workbench.settings.def.keyboard.popup.prevPage.label': 'Popup — Página anterior',
-  'workbench.settings.def.keyboard.popup.prevPage.description':
-    'Ir a la página anterior de reglas en la pestaña activa.',
-  'workbench.settings.def.keyboard.popup.nextPage.label': 'Popup — Página siguiente',
-  'workbench.settings.def.keyboard.popup.nextPage.description':
-    'Ir a la página siguiente de reglas en la pestaña activa.',
-  'workbench.settings.def.keyboard.popup.moveDown.label': 'Popup — Bajar',
-  'workbench.settings.def.keyboard.popup.moveDown.description':
-    'Avanzar la fila con el foco. ArrowDown siempre está disponible como alias.',
-  'workbench.settings.def.keyboard.popup.moveUp.label': 'Popup — Subir',
-  'workbench.settings.def.keyboard.popup.moveUp.description':
-    'Mover el foco a la fila anterior. ArrowUp siempre está disponible como alias.',
-  'workbench.settings.def.keyboard.popup.expandRow.label': 'Popup — Expandir / entrar en las subfilas',
-  'workbench.settings.def.keyboard.popup.expandRow.description':
-    'Expandir la fila con el foco. ArrowRight y Enter siempre están disponibles como alias.',
-  'workbench.settings.def.keyboard.popup.collapseRow.label': 'Popup — Contraer / salir de las subfilas',
-  'workbench.settings.def.keyboard.popup.collapseRow.description':
-    'Contraer la fila con el foco. ArrowLeft siempre está disponible como alias.',
-  'workbench.settings.def.keyboard.popup.toggleRow.label': 'Popup — Alternar la fila',
-  'workbench.settings.def.keyboard.popup.toggleRow.description':
-    'Activar o desactivar la regla con el foco. Por defecto: la barra espaciadora.',
-  'workbench.settings.def.keyboard.popup.editRow.label': 'Popup — Editar la fila',
-  'workbench.settings.def.keyboard.popup.editRow.description':
-    'Abrir la regla con el foco en el editor del espacio de trabajo.',
-  'workbench.settings.def.keyboard.popup.copyValue.label': 'Popup — Copiar el valor',
-  'workbench.settings.def.keyboard.popup.copyValue.description':
-    'Copiar el valor principal de la fila con el foco al portapapeles.',
-  'workbench.settings.def.keyboard.popup.deleteRow.label': 'Popup — Eliminar la fila',
-  'workbench.settings.def.keyboard.popup.deleteRow.description':
-    'Preparar la eliminación de la fila con el foco. Pulsa de nuevo (o Enter) para confirmar.',
   'workbench.settings.def.keyboard.popup.addRule.label': 'Popup — Añadir regla',
   'workbench.settings.def.keyboard.popup.addRule.description': 'Crear una regla nueva desde el popup.',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.label': 'Popup — Alternar la pausa de las reglas (global)',
   'workbench.settings.def.keyboard.popup.toggleRulesPause.description':
     'Pausar o reanudar todas las reglas de todas las colecciones.',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.label':
-    'Popup — Alternar la pausa (colección/carpeta con el foco)',
-  'workbench.settings.def.keyboard.popup.togglePauseFocused.description':
-    'Pausar o reanudar la colección o carpeta con el foco en la pestaña Colecciones. No tiene efecto sobre las ' +
-    'filas de regla individuales — las reglas usan el conmutador de activación (Space).',
   'workbench.settings.def.keyboard.popup.cycleTheme.label': 'Popup — Cambiar de tema',
   'workbench.settings.def.keyboard.popup.cycleTheme.description':
     'Alternar entre los temas claro, oscuro y automático.',
@@ -152,20 +111,29 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.openWorkspace.label': 'Popup — Abrir el espacio de trabajo',
   'workbench.settings.def.keyboard.popup.openWorkspace.description':
     'Abrir la pestaña completa del espacio de trabajo.',
+  'workbench.settings.def.keyboard.popup.openInterceptor.label': 'Popup — Abrir Browser Interceptor',
+  'workbench.settings.def.keyboard.popup.openInterceptor.description':
+    'Abrir Browser Interceptor en el espacio de trabajo.',
+  'workbench.settings.def.keyboard.popup.openApiRequests.label': 'Popup — Abrir Solicitudes API',
+  'workbench.settings.def.keyboard.popup.openApiRequests.description':
+    'Abrir Solicitudes API en el espacio de trabajo.',
   'workbench.settings.def.keyboard.popup.openSettings.label': 'Popup — Abrir la configuración',
   'workbench.settings.def.keyboard.popup.openSettings.description':
     'Abrir la página de configuración en una nueva pestaña del espacio de trabajo. Coincide con el atajo del ' +
     'espacio de trabajo.',
-  'workbench.settings.def.keyboard.popup.tabThisPage.label': 'Popup — Pestaña Esta página',
-  'workbench.settings.def.keyboard.popup.tabThisPage.description': 'Activar la pestaña de reglas «Esta página».',
-  'workbench.settings.def.keyboard.popup.tabAllRules.label': 'Popup — Pestaña Todas las reglas',
-  'workbench.settings.def.keyboard.popup.tabAllRules.description': 'Activar la pestaña «Todas las reglas».',
-  'workbench.settings.def.keyboard.popup.tabCollections.label': 'Popup — Pestaña Colecciones',
-  'workbench.settings.def.keyboard.popup.tabCollections.description': 'Activar la pestaña «Colecciones».',
   'workbench.settings.def.keyboard.popup.toggleSurface.label': 'Popup — Alternar la superficie (popup ↔ panel lateral)',
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Cambiar entre las disposiciones de popup y panel lateral desde el encabezado del popup.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Abrir la visita guiada',
   'workbench.settings.def.keyboard.popup.openTourGuide.description':
     'Repetir la visita de bienvenida desde cualquier pestaña del popup.',
+  'workbench.settings.def.keyboard.filter.matchCase.label': 'Distinguir mayúsculas y minúsculas',
+  'workbench.settings.def.keyboard.filter.matchCase.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
+  'workbench.settings.def.keyboard.filter.wholeWord.label': 'Palabra completa',
+  'workbench.settings.def.keyboard.filter.wholeWord.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
+  'workbench.settings.def.keyboard.filter.regex.label': 'Usar expresión regular',
+  'workbench.settings.def.keyboard.filter.regex.description':
+    'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',
 } as const satisfies Catalog;

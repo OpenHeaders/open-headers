@@ -107,7 +107,12 @@ function renderWebSocket(socketio = false) {
   const request = websocketRequest(socketio ? { flavor: 'socketio' } : {});
   render(
     scoped(
-      <WebSocketSettingsTab draft={draftFromWebSocketRequest(request)} setDraft={() => {}} socketioFlavor={socketio} />,
+      <WebSocketSettingsTab
+        draft={draftFromWebSocketRequest(request)}
+        setDraft={() => {}}
+        place={{ own: undefined, pick: () => {} }}
+        socketioFlavor={socketio}
+      />,
     ),
   );
 }
@@ -118,6 +123,7 @@ function renderGrpc() {
       <GrpcSettingsTab
         draft={draftFromGrpcRequest(grpcRequest)}
         setDraft={() => {}}
+        place={{ own: undefined, pick: () => {} }}
         sendInvalidMessage={false}
         onSendInvalidMessageChange={() => {}}
       />,
@@ -126,7 +132,16 @@ function renderGrpc() {
 }
 
 function renderMqtt() {
-  render(scoped(<MqttSettingsTab draft={draftFromMqttRequest(mqttRequest)} setDraft={() => {}} v5 />));
+  render(
+    scoped(
+      <MqttSettingsTab
+        draft={draftFromMqttRequest(mqttRequest)}
+        setDraft={() => {}}
+        place={{ own: undefined, pick: () => {} }}
+        v5
+      />,
+    ),
+  );
 }
 
 /** Highlighted example-card tokens of the currently open popover. */

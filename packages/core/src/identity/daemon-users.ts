@@ -24,8 +24,8 @@ import { hostStorage, OH } from '../storage';
 import type { DaemonPrincipalKind, DaemonUserRecord } from '../types';
 import { createMutex } from '../utils/mutex';
 import { uuidv7 } from '../utils/uuidv7';
+import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
 import { emitAuditEntry } from './audit';
-import { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './resolver';
 
 export interface CreateDaemonUserInput {
   displayName: string;

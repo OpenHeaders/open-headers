@@ -141,7 +141,9 @@ export function TreeNodeRow({
         <div style={{ fontWeight: 600, fontSize: 12, color: token.colorTextSecondary, marginBottom: 2 }}>
           {node.placeholderTitle}
         </div>
-        <div style={{ fontSize: 11, lineHeight: 1.4, marginBottom: 8 }}>{node.placeholderMessage}</div>
+        {node.placeholderMessage && (
+          <div style={{ fontSize: 11, lineHeight: 1.4, marginBottom: 8 }}>{node.placeholderMessage}</div>
+        )}
         {node.placeholderActions?.map((action) => {
           const button = (
             <button
@@ -253,7 +255,13 @@ export function TreeNodeRow({
         )
       ) : (
         <>
-          <span className="rules-sidebar-item-label" style={node.labelColor ? { color: node.labelColor } : undefined}>
+          <span
+            className="rules-sidebar-item-label"
+            style={{
+              ...(node.labelColor ? { color: node.labelColor } : {}),
+              ...(node.labelStruck ? { textDecoration: 'line-through', opacity: 0.7 } : {}),
+            }}
+          >
             {highlightQuery ? highlightLabel(node.label, highlightQuery) : node.label}
           </span>
 
@@ -412,9 +420,9 @@ export function TreeNodeRow({
                         },
                       ]
                     : []),
-                  { type: 'divider' as const, key: 'div' },
                   ...(node.canDelete
                     ? [
+                        { type: 'divider' as const, key: 'div' },
                         {
                           key: 'delete',
                           icon: <DeleteOutlined />,

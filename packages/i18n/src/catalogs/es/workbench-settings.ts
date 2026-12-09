@@ -234,10 +234,9 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': 'Espacio de trabajo · Pestañas',
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Espacio de trabajo · Foco',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Espacio de trabajo · Editor',
+  'workbench.settings.category.keyboard.sub.filter-box': 'Campo de filtro',
   'workbench.settings.category.keyboard.sub.popup-general': 'Popup y panel lateral',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Popup y panel lateral · Navegación',
-  'workbench.settings.category.keyboard.sub.popup-rows': 'Popup y panel lateral · Acciones de fila',
-  'workbench.settings.category.keyboard.sub.popup-tabs': 'Popup y panel lateral · Pestañas',
   'workbench.settings.category.diffViewer.label': 'Visor de diff',
   'workbench.settings.category.diffViewer.description':
     'Cómo se muestran los diffs (disposición, espacios en blanco y margen) allí donde la aplicación compara dos versiones.',

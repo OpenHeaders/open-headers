@@ -16,6 +16,44 @@
  *      (U1.6 / U1.7 — next slices).
  */
 
+export { type BatchVerdict, judgeBatchByItsWrites } from './acts/batch-verdict';
+export {
+  type ActsFact,
+  actsFactOf,
+  KNOWN_ACTS,
+  serverActsHeld,
+  workspaceActsHeld,
+  workspaceIdsToJudge,
+} from './acts/fact';
+export { DAEMON_ADMIN_FUNCTIONAL_ROLE, WORKSPACE_CREATE_FUNCTIONAL_ROLE } from './acts/functional-roles';
+export { type KeptActs, keptActsAfter } from './acts/kept';
+export {
+  type Act,
+  isAct,
+  isServerAct,
+  isWorkspaceAct,
+  SERVER_ACTS,
+  type ServerAct,
+  WORKSPACE_ACTS,
+  type WorkspaceAct,
+} from './acts/names';
+export { actOfGitCall, type GitAct, type GitCall, gitCallsWithARow, isGitCall } from './acts/of-git-call';
+export {
+  type ActAsked,
+  actOfSave,
+  actsOfBatch,
+  actsOfWrite,
+  type BatchJudgement,
+  isServerAloneKind,
+  kindsWithAWriteRow,
+  type PriorOfWrite,
+  type SaveJudgement,
+  type SetMemberNamed,
+  type WriteJudgement,
+  type WriteToJudge,
+} from './acts/of-write';
+export { isAssignedByMemberManage, isBeyondMemberManage } from './acts/table';
+export { actsChangeMessage, wholeActsMessage } from './acts/tell';
 export {
   type AuditEntryInput,
   type AuditSink,
@@ -110,6 +148,7 @@ export {
   resolveDaemonPeerDisplayIdentity,
   resolveDaemonPeerIdentitySnapshot,
 } from './daemon-peer-snapshot';
+export { resolveDaemonUserPerson } from './daemon-user-person';
 export {
   type AbsorbPersonalSeatResult,
   absorbPersonalSeat,
@@ -169,6 +208,10 @@ export {
   providingBackendKind,
 } from './org-catalogue';
 export { isLastWorkspaceInOrg, resolveOrgActiveWorkspace } from './org-workspace';
+export { buildPeerSnapshot, indexPeerSnapshotInputs } from './peer-snapshot/build';
+export { type PeerSnapshotInputsChange, peerSnapshotInputsChange } from './peer-snapshot/changed';
+export type { PeerSnapshotInputName, PeerSnapshotInputs } from './peer-snapshot/inputs';
+export { listenToPeerSnapshotInputs, readPeerSnapshotInputs } from './peer-snapshot/sources';
 export {
   type ProbeConnectionResult,
   type ProbeFailure,
@@ -198,6 +241,7 @@ export {
   type SetHomeOrgLogoResult,
   setHomeOrgLogo,
   setPinnedBackendIds,
+  subscribeIdentitySnapshot,
 } from './registry';
 export {
   authorizedOrgIds,
@@ -206,11 +250,13 @@ export {
   type CapabilityDecision,
   type CapabilityDenyReason,
   consumedOrgIds,
-  DAEMON_ADMIN_FUNCTIONAL_ROLE,
+  hasAct,
+  hasActOnServerOf,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
+  ownWorkspaceRole,
   readableWorkspaceIds,
-  WORKSPACE_CREATE_FUNCTIONAL_ROLE,
 } from './resolver';
 export { createBridgedServerSignIn } from './server-sign-in-bridge';
 export {
@@ -223,6 +269,7 @@ export {
   wsUrlToHttpOrigin,
 } from './server-sign-in-client';
 export {
+  notifyWorkspaceVisibilityChanged,
   resolveInternalWorkspaceIds,
   setWorkspaceVisibilityProvider,
   type WorkspaceVisibilityProvider,
@@ -232,6 +279,7 @@ export {
   listDeliveredWorkspaceIds,
   markWorkspaceListDelivered,
 } from './workspace-list-deliveries';
+export { setWorkspaceOrgsProvider, type WorkspaceOrgsProvider } from './workspace-orgs-provider';
 export {
   type DesiredIdpGrant,
   type GrantWorkspaceRoleInput,

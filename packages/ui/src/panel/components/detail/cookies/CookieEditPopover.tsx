@@ -18,6 +18,13 @@
  * tier the editor-tab document uses — chips, banner, merge review. The
  * footer's "Open in new tab" link escalates to that full document.
  *
+ * The link MOVES the form into a tab: on a host whose tabs take a
+ * hand-off it carries what was typed — an edit's unsaved fields laid
+ * over the cookie's document (`onOpenWithEdits`), a new cookie's form as
+ * a draft document its first Save writes (`onOpenDraft`) — and the
+ * popover's own form ends there. A host without the hand-off keeps the
+ * edit link for a clean form only, and draws none on Add.
+ *
  * Name, Value, Domain and Path accept `{{var}}` templates, resolved
  * ONCE at Save into the concrete strings the jar stores (static — later
  * variable changes never rewrite the jar; a Cookie override rule is the
@@ -25,10 +32,18 @@
  * what will be written. Expires / SameSite / flags are date, enum and
  * boolean controls — nothing to template.
  *
- * Add mode leads with a paste row: a `Set-Cookie` or `Cookie` header
- * pasted there fills the fields (see {@link CookiePasteField}); text
- * holding several cookies turns the form into a checklist saved as one
- * batch, on hosts that pass `batch` (see {@link useCookiePasteBatch}).
+ * Add mode leads with a paste row: a `Set-Cookie` or `Cookie` header,
+ * or the code that writes, prints or sends a cookie, pasted there
+ * fills the fields (see {@link CookiePasteField}); text holding several
+ * cookies turns the form into a checklist saved as one batch, on hosts
+ * that pass `batch` (see {@link useCookiePasteBatch}).
+ *
+ * A form that holds changes is KEPT when the popover closes — a click
+ * outside must not cost what was typed. The popover hides it instead of
+ * destroying it, so opening it again shows the form as it was left
+ * (fields, paste marks, checklist); a Save or the footer's Discard
+ * starts the next form from the canonical. A clean form is destroyed on
+ * close as before.
  */
 
 import { SaveOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -85,11 +100,18 @@ export interface CookieEditPopoverDocument {
   cookieKey: JarCookieKey;
   /** Open the cookie as an editor-tab document (footer link). */
   onOpen?: () => void;
+  /** The same, carrying the form's unsaved fields into the tab — a host
+   *  whose tabs take a hand-off. Without it the link waits for a clean
+   *  form: the document opens from the browser jar. */
+  onOpenWithEdits?: (form: CookieEditFormValues) => void;
 }
 
 interface FormBodyProps {
   mode: 'add' | 'edit';
   canonical: CookieEditFormValues;
+  /** Whether the popover shows the form — a kept form stays mounted
+   *  while it is closed. */
+  open: boolean;
   busy: boolean;
   /** Viewport-fit cap (room beneath the trigger); the form scrolls inside it. */
   maxHeight?: number;
@@ -99,28 +121,40 @@ interface FormBodyProps {
    *  "This response set: …" while newer traffic re-set the cookie). */
   valueNote?: string;
   document?: CookieEditPopoverDocument;
+  /** Add mode: move the form into a draft document tab (footer link). */
+  onOpenDraft?: (form: CookieEditFormValues) => void;
   batch?: CookiePasteBatchHost;
   onCancel: () => void;
   onSave: (edit: JarCookieEdit) => void;
   /** Run a pasted batch's write under the popover's busy / close-on-success. */
   onSaveBatch: (write: () => Promise<boolean>) => void;
+  /** Mirrors up whether the form holds changes — the popover keeps such
+   *  a form when it closes. */
+  onHeldChange: (held: boolean) => void;
+  /** Throw the form's changes away: the next form starts from the canonical. */
+  onDiscard: () => void;
 }
 
 const NO_FIELDS: ReadonlySet<CookieConflictField> = new Set();
 
-// Mounted fresh each time the popover opens (destroyOnHidden), so its
-// local state seeds from the current canonical without an effect.
+// Mounted fresh for each form — on open, and again after a Save or a
+// Discard — so its local state seeds from the current canonical without
+// an effect. A form that holds changes outlives a close.
 function CookieEditFormBody({
   mode,
   canonical: openCanonical,
+  open,
   busy,
   maxHeight,
   valueNote,
   document: binding,
+  onOpenDraft,
   batch,
   onCancel,
   onSave,
   onSaveBatch,
+  onHeldChange,
+  onDiscard,
 }: FormBodyProps) {
   const t = useT();
   const { saveAccent } = useUiTheme();
@@ -142,8 +176,8 @@ function CookieEditFormBody({
     canonical,
   });
   const seedConflicts = conflictTier.seed;
-  // Seed once from the open-time canonical — the body mounts fresh on
-  // every open (destroyOnHidden), so mount IS popover-open.
+  // Seed once from the open-time canonical — the body mounts fresh for
+  // each form, so mount IS the form's first open.
   useEffect(() => {
     if (live) seedConflicts(openCanonical);
     // biome-ignore lint/correctness/useExhaustiveDependencies: seed only from the open-time canonical, once per mount
@@ -282,13 +316,33 @@ function CookieEditFormBody({
     ? `${t('panel.inspector.cookies.edit.save')} (${pasteBatch.savable})`
     : t('panel.inspector.cookies.edit.save');
 
-  // Cmd/Ctrl+S while the popover is open — the body mounts per open
-  // (destroyOnHidden), so the claim-stack registration tracks exactly
-  // the popover's lifetime and outranks the surfaces beneath it.
-  const { saveLabel, handleSaveRef } = useSaveShortcut();
+  // What a click outside must not cost: fields changed by hand or by a
+  // paste, or a pasted checklist.
+  const holdsChanges = dirty || listing;
+  useEffect(() => {
+    onHeldChange(holdsChanges);
+  }, [holdsChanges, onHeldChange]);
+
+  // Cmd/Ctrl+S while the popover is open — a kept form stays mounted
+  // closed, so the claim follows `open`: it outranks the surfaces
+  // beneath it only while it is shown.
+  const { saveLabel, handleSaveRef } = useSaveShortcut(open);
   handleSaveRef.current = canSave && !busy ? runSave : null;
 
-  const openDocument = binding?.onOpen;
+  // The footer link: what it opens, and whether the form as it stands
+  // can go along. A pasted checklist is several cookies — not one document.
+  const openClean = mode === 'edit' ? binding?.onOpen : undefined;
+  const openWithForm = mode === 'edit' ? binding?.onOpenWithEdits : listing ? undefined : onOpenDraft;
+  const carriesForm = openWithForm !== undefined && (mode === 'add' || dirty);
+  const hasOpenLink = openClean !== undefined || openWithForm !== undefined;
+  const openHeld = dirty && !carriesForm;
+  // The tab owns the form from here: the popover's ends, kept or not.
+  const openInTab = (): void => {
+    if (carriesForm) openWithForm(values);
+    else openClean?.();
+    onDiscard();
+    onCancel();
+  };
 
   return (
     <div
@@ -341,27 +395,24 @@ function CookieEditFormBody({
       {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
 
       <div className="dt-cookie-edit-actions">
-        {openDocument !== undefined && (
+        {hasOpenLink && (
           <span
             className="dt-cookie-edit-open"
             title={
-              dirty
+              openHeld
                 ? t('panel.inspector.cookies.edit.openDirtyTitle')
                 : t('panel.inspector.cookies.edit.openTitle')
             }
           >
-            <Button
-              type="link"
-              size="small"
-              disabled={busy || dirty}
-              onClick={() => {
-                openDocument();
-                onCancel();
-              }}
-            >
+            <Button type="link" size="small" disabled={busy || openHeld} onClick={openInTab}>
               {t('panel.inspector.cookies.edit.openInTab')} →
             </Button>
           </span>
+        )}
+        {holdsChanges && (
+          <Button type="link" size="small" className="dt-cookie-edit-discard" disabled={busy} onClick={onDiscard}>
+            {t('panel.inspector.cookies.edit.discard')}
+          </Button>
         )}
         <Tooltip
           title={<ShortcutHintTitle label={saveLabel}>{saveText}</ShortcutHintTitle>}
@@ -396,6 +447,9 @@ interface Props {
   /** Add-mode batch tier — a paste holding several cookies becomes a
    *  checklist written through this. Without it such a paste is refused. */
   batch?: CookiePasteBatchHost;
+  /** Add-mode hand-off — the footer's "Open in new tab" moves the form
+   *  into a draft document tab. Without it Add draws no link. */
+  onOpenDraft?: (form: CookieEditFormValues) => void;
   /** Persists the edit; resolves `true` on success so the popover closes. */
   onSubmit: (edit: JarCookieEdit) => Promise<boolean>;
   placement?: 'bottomRight' | 'bottomLeft' | 'leftTop';
@@ -408,12 +462,18 @@ export function CookieEditPopover({
   valueNote,
   document,
   batch,
+  onOpenDraft,
   onSubmit,
   placement = 'bottomRight',
   children,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A form that holds changes outlives a close; a Save or a Discard
+  // ends it, and the next one mounts fresh from the canonical.
+  const [held, setHeld] = useState(false);
+  const [formId, setFormId] = useState(0);
+  const startFreshForm = useCallback(() => setFormId((id) => id + 1), []);
   // Height-aware like the View / toolbar menus: measure the room around the
   // trigger on open and cap the form to it, so the popover stays pinned to its
   // button and shrinks + scrolls inside instead of overflowing.
@@ -453,7 +513,9 @@ export function CookieEditPopover({
     setBusy(true);
     void write().then((ok) => {
       setBusy(false);
-      if (ok) setOpen(false);
+      if (!ok) return;
+      setOpen(false);
+      startFreshForm();
     });
   };
   const handleSave = (edit: JarCookieEdit): void => runSave(() => onSubmit(edit));
@@ -471,24 +533,33 @@ export function CookieEditPopover({
         trigger="click"
         placement={effectivePlacement}
         autoAdjustOverflow={false}
-        destroyOnHidden
+        destroyOnHidden={!held}
+        // A kept form is still told what changes while it is closed — that
+        // it is no longer shown, and that its Save started the next form.
+        fresh
         {...(resolveContainer ? { getPopupContainer } : {})}
         // Content must be non-empty even while closed — antd refuses to open
         // a popover whose content is falsy, so a `open ? … : null` here would
         // never open on the first click. `destroyOnHidden` keeps it lazy:
-        // the body only mounts (and re-seeds from `canonical`) once shown.
+        // the body only mounts (and re-seeds from `canonical`) once shown,
+        // and a closed form is destroyed unless it holds changes.
         content={
           <CookieEditFormBody
+            key={formId}
             mode={mode}
             canonical={canonical}
+            open={open}
             busy={busy}
             maxHeight={maxHeight}
             valueNote={valueNote}
             document={document}
+            onOpenDraft={onOpenDraft}
             batch={batch}
             onCancel={() => setOpen(false)}
             onSave={handleSave}
             onSaveBatch={runSave}
+            onHeldChange={setHeld}
+            onDiscard={startFreshForm}
           />
         }
       >

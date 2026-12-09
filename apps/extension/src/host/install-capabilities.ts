@@ -20,10 +20,13 @@ import { registerCapability } from '@openheaders/core/capabilities';
 import { createBridgedServerSignIn } from '@openheaders/core/identity';
 import './install-cdp-capability';
 import './install-csp-exempt-capability';
+import './install-page-identity-realm';
 import './install-whats-new-capability';
 import './install-workflow-authoring';
+import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
 import { hasSidePanelSurface } from '@/background/view-mode/select-adapter';
 import { getBrowserAPI } from '@/types/browser';
+import { createBrowserWindows } from './browser-windows';
 import { companionReveal } from './companion-reveal';
 import { desktopLaunch } from './desktop-launch';
 import { nmAutoPair } from './nm-auto-pair';
@@ -36,6 +39,21 @@ registerCapability('getActiveWorkspaceId', () =>
     activeWorkspaceId: resp.activeWorkspaceId ?? null,
   })),
 );
+
+// The panel in a window of its own, held on a tab by the background. Only
+// where the runtime exposes the debugging protocol (Chromium-family): the
+// window is the way to a tab's response bodies and console without
+// DevTools, and both come from that protocol. Elsewhere the capability
+// stays absent and shared UI keeps showing the way to the panel inside the
+// browser's own developer tools.
+//
+// With it, the browser's windows and tabs, for the cards that draw them: a
+// page here reads them itself, and only while such a card is open.
+if (getBrowserAPI().debugger !== undefined) {
+  registerCapability('inspectorWindow', (tabId) => hostBridge.call('openInspectorWindow', { tabId }));
+  const browserWindows = createBrowserWindows();
+  registerCapability('browserWindows', () => browserWindows);
+}
 
 // Kicks the SW into rebroadcasting current state to the just-mounted
 // surface. Reuses the SW's existing `popupOpen` handler (also called by
@@ -55,11 +73,11 @@ registerCapability('openExternalUrl', openExternalUrl);
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.
 
-// Origin-scoped site-data clearing (the Storage tool window's "Clear
-// site data"). Gated on the MANIFEST permission, not the namespace — a
-// devtools page doesn't see the browsing-data namespace even where the
-// SW-side RPC works fine; the manifest is the honest signal (absent on
-// Safari, where the button would only ever fail).
+// Site-data clearing (the Storage tool window's "Clear everything").
+// The clear runs in each store's own frame and no longer rides the
+// browsing-data API; the gate still reads the manifest permission that
+// has always marked the browsers the gesture is offered on, so no
+// browser gains it unrun (absent on Safari).
 if (getBrowserAPI().runtime.getManifest().permissions?.includes('browsingData')) {
   registerCapability('originDataClearing', () => true);
 }
@@ -76,8 +94,9 @@ registerCapability('companionReveal', companionReveal);
 
 // The HTTP / GraphQL-query Send honours an explicit execution place —
 // the SW's executor delegates the round-trip to the named backend
-// (the Execution Place plan, Phase C); the reader offers the legs.
-registerCapability('delegatedRequestDispatch', () => true);
+// (the Execution Place plan, Phase C); the reader offers the legs. The
+// fact is the worker's, declared beside its executor.
+registerCapability('delegatedRequestDispatch', () => WORKER_PLACE_MARKERS.delegatedRequestDispatch);
 
 // In-app daemon pairing (WS-A2): exchange a typed 6-digit code for an
 // auth token over a direct localhost/LAN HTTP fetch. Unlike the caps

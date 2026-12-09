@@ -1,0 +1,52 @@
+/**
+ * What a plain value of a spec's text can be written as — asked by
+ * where the value is written, when a page draws it as something to
+ * press. This is the door: it hands the place to the text's syntax and
+ * to its format. The kinds' shapes are `spec-value-shapes`.
+ *
+ * The text says what it writes there (`yaml-value`): true or false is
+ * one of those two, a number takes a number. Where it writes a string,
+ * the format says whether the place takes one of a set and no other —
+ * a field of a part (`asyncapi-fields`), a schema's type
+ * (`asyncapi-schemas`) — or names another part of the text and which it
+ * can name (`asyncapi-relations`); anywhere else a value is a text, and
+ * where the place takes one of a set the format leaves open the text
+ * comes with the set's known members (`asyncapi-open-sets`). A card
+ * says what the document wrote and where, and no more: a view that
+ * changes no text asks nothing here.
+ */
+
+import { asyncApiFieldValues } from './asyncapi-fields';
+import { asyncApiKnownAt } from './asyncapi-open-sets';
+import { asyncApiNamedAt } from './asyncapi-relations';
+import { asyncApiSchemaTypesAt } from './asyncapi-schemas';
+import type { SpecCardSource } from './spec-card';
+import type { SpecValueKind } from './spec-value-shapes';
+import { yamlPlain } from './yaml-value';
+
+export type { SpecValueKind, SpecValuePart } from './spec-value-shapes';
+
+const TEXT: SpecValueKind = { kind: 'text' };
+const NUMBER: SpecValueKind = { kind: 'number' };
+const TRUE_OR_FALSE: SpecValueKind = { kind: 'oneOf', values: ['true', 'false'] };
+
+/** What the value written at `at` can be written as; a text for a place no reader reads. */
+export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
+  const { document } = source;
+  if (document?.format !== 'asyncapi') return TEXT;
+  const written = document.reading.plainKindAt(at);
+  if (written === 'boolean') return TRUE_OR_FALSE;
+  if (written === 'number') return NUMBER;
+  if (written !== 'string') return TEXT;
+  const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);
+  if (values !== null) return { kind: 'oneOf', values };
+  const parts = asyncApiNamedAt(document.reading, at);
+  if (parts !== null) return { kind: 'part', parts };
+  const known = asyncApiKnownAt(document.reading, at);
+  return known === null ? TEXT : { kind: 'text', known };
+}
+
+/** Whether a text typed for a value of a kind is one the text would not take as that kind. */
+export function specValueRefuses(kind: SpecValueKind, typed: string): boolean {
+  return kind.kind === 'number' && yamlPlain(typed, 'number') === null;
+}

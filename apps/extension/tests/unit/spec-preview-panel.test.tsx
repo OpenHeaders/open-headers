@@ -1,0 +1,568 @@
+// @vitest-environment jsdom
+/**
+ * SpecPreviewPanel — the right dock's window that reads the part of the
+ * focused spec tab its caret is in: one quiet sentence with no spec
+ * tab, the card of the caret's part from what the tab says of its text,
+ * one line over a text that no longer parses, a name in the card that
+ * leads to its part, a plain value drawn as text, a description drawn
+ * as markdown with a picture as a link — the part's, and a field's own
+ * in its row's letters — and nothing derived while the window does not
+ * show.
+ */
+
+import SpecPreviewPanel from '@openheaders/ui/workbench/components/panels/spec-preview/SpecPreviewPanel';
+import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
+import {
+  __resetSpecEditorCommandsForTests,
+  takeSpecEditorCommand,
+} from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
+import {
+  __resetSpecLiveCaretsForTests,
+  publishSpecLiveCaret,
+} from '@openheaders/ui/workbench/components/specs/spec-live-caret';
+import {
+  __resetSpecLiveOutlinesForTests,
+  publishSpecLiveOutline,
+} from '@openheaders/ui/workbench/components/specs/spec-live-outline';
+import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
+import type { WorkbenchTab } from '@openheaders/ui/workbench/types';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
+import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
+
+const NOTES_API = `openapi: 3.1.0
+info:
+  title: Notes API
+  version: 1.0.0
+servers:
+  - url: https://api.openheaders.io/v1
+paths:
+  /notes:
+    get:
+      summary: List notes
+      deprecated: true
+      parameters:
+        - name: limit
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Note'
+        default:
+          $ref: './errors.yaml#/Problem'
+components:
+  schemas:
+    Note:
+      type: object
+      properties:
+        id:
+          type: string
+    Orphan:
+      type: object
+`;
+
+const PANEL_INFO = { title: 'Spec Preview', summary: 'test' };
+
+const SPEC_TAB: WorkbenchTab = {
+  id: 'spec-spc00001',
+  label: 'Notes',
+  ruleType: '',
+  dirty: false,
+  mode: 'spec-edit',
+  specUid: 'spc00001',
+};
+
+const RULE_TAB: WorkbenchTab = { id: 'edit-rul00001', label: 'A rule', ruleType: 'header', dirty: false, mode: 'edit' };
+
+function sayOutline(behind = false): void {
+  const groups = buildSpecOutlineGroups(NOTES_API, 'openapi-3.1');
+  if (groups === null) throw new Error('the fixture does not parse');
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text: NOTES_API, behind });
+}
+
+function sayAsyncOutline(text = NOTE_TOPICS): void {
+  const groups = buildSpecOutlineGroups(text, 'asyncapi');
+  if (groups === null) throw new Error('the fixture does not parse');
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'asyncapi', text, behind: false });
+}
+
+function renderPanel(activeTab: WorkbenchTab | null, active = true) {
+  return render(<SpecPreviewPanel info={PANEL_INFO} onClose={() => {}} activeTab={activeTab} active={active} />);
+}
+
+const textOf = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
+
+afterEach(() => {
+  cleanup();
+  __resetSpecLiveOutlinesForTests();
+  __resetSpecLiveCaretsForTests();
+  __resetSpecEditorCommandsForTests();
+  vi.restoreAllMocks();
+});
+
+describe('SpecPreviewPanel', () => {
+  it('says one quiet sentence while no spec tab has the focus', () => {
+    sayOutline();
+    renderPanel(RULE_TAB);
+    expect(textOf('spec-preview-empty')).toBe('Open a spec to read the part under its caret here.');
+    expect(screen.queryByTestId('spec-card')).toBeNull();
+  });
+
+  it('says the text does not parse for a spec tab whose text never has', () => {
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-preview-unread')).toBe('This text does not parse, so there is no part to read.');
+    expect(screen.queryByTestId('spec-card')).toBeNull();
+  });
+
+  it('shows the document’s head while the caret is above every part, under the spec’s name where it has none', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('Notes API');
+    expect(textOf('spec-card-chip')).toBe('OpenAPI 3.1');
+    expect(screen.queryByTestId('spec-card-where')).toBeNull();
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['Servers']);
+  });
+
+  it('shows the card of the part the caret is in, and the next part’s when the caret reaches it', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-where')).toBe('Paths › /notes › List notes');
+    expect(textOf('spec-card-method')).toBe('GET');
+    expect(textOf('spec-card-title')).toBe('List notes');
+    expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('line-through');
+    expect(textOf('spec-card-url')).toBe('https://api.openheaders.io/v1/notes');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Query Params',
+      'Responses',
+    ]);
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
+      'limitintegerRequired',
+      '200Note[]application/jsonThe notes',
+      'default./errors.yaml#/Problem',
+    ]);
+    expect(textOf('spec-card-external')).toBe('A reference to another file is named as written; it is not read.');
+
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
+    expect(textOf('spec-card-where')).toBe('Components › Schemas › Note');
+    expect(textOf('spec-card-title')).toBe('Note');
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual(['GETList notes']);
+    expect(screen.queryByTestId('spec-card-external')).toBeNull();
+  });
+
+  it('words a group as the sidebar does, and says so when nothing refers to a schema', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['components']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('Components');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Schemas',
+      'Security Schemes',
+    ]);
+
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Orphan']));
+    expect(screen.getByTestId('spec-card').textContent).toContain('Nothing refers to it.');
+  });
+
+  it('draws an AsyncAPI operation with its direction, a message with the part it stands for, and a note in the app’s words', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-where')).toBe('Operations › onNoteEvent');
+    expect(textOf('spec-card-action')).toBe('↓ Receive');
+    expect(textOf('spec-card-title')).toBe('onNoteEvent');
+    expect(textOf('spec-card-url')).toBe('notes/{noteId}/events');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Operation Traits',
+      'Messages',
+      'noteEvent→ NoteEventNote',
+    ]);
+    expect(textOf('spec-card-note')).toBe('No message is listed, so every message of the channel applies.');
+
+    act(() => publishSpecLiveCaret('spc00001', []));
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual([
+      'production{region}.mqtt.openheaders.io:8883 · mqtts',
+      'developmentlocalhost:1883 · mqtt',
+      '↓onNoteEventnotes/{noteId}/events',
+      '↑sendCreateNotenotes/commands',
+    ]);
+    expect(screen.getAllByTestId('spec-card-link-action').map((node) => node.getAttribute('title'))).toEqual([
+      'Receive',
+      'Send',
+    ]);
+  });
+
+  it('draws a part written as a reference with the name it stands for, a link to that part', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:development']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('development');
+    expect(textOf('spec-card-ref')).toBe('→ local');
+    fireEvent.click(within(screen.getByTestId('spec-card-ref')).getByTestId('spec-card-go'));
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'component:servers:local' });
+  });
+
+  it('draws the file’s own lines and an example as text, and says where an example was made', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-lines')).toBe('mqtt:\n  clientId: notes-client # as issued\n  keepAlive: 60');
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Authorization',
+      'Variables',
+      'bindings',
+      'Channels',
+    ]);
+
+    act(() =>
+      publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands', 'channel:noteCommands:message:createNote']),
+    );
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
+      'Payload',
+      'Example',
+      'Used by',
+    ]);
+    expect(textOf('spec-card-note')).toBe('Made from the schema.');
+    expect(textOf('spec-card-lines')).toBe('{\n  "title": "Release checklist",\n  "body": ""\n}');
+
+    act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteCommands']));
+    expect(textOf('spec-card-note')).toBe('On every server of the document.');
+  });
+
+  it('draws a plain value the text can take anew as text: the window changes nothing', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    const [field] = screen.getAllByTestId('spec-card-field');
+    expect(field.textContent).toBe('Protocol version5.0');
+    expect(field.querySelector('button, input')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+
+  it('draws the head’s title, version and plain facts as text: a page writes them anew, the window does not', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('Note Topics');
+    expect(screen.getByTestId('spec-card').textContent).toContain('2.0.0');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
+      'ContactJohn Doejohn.doe@openheaders.io',
+      'IDurn:openheaders:notes',
+      'Content typeapplication/json',
+      'Tagsnotespresence',
+    ]);
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+  });
+
+  it('draws a schema’s type and facts in its mark and its quiet line alone, and a field’s as text after their keywords', () => {
+    sayAsyncOutline(NOTE_SCHEMAS);
+    publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Count']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-chip')).toBe('integer');
+    expect(screen.getByTestId('spec-card').textContent).toContain('minimum: 0 · maximum: 10');
+    // What the page lists as the schema's own fields the window says there alone.
+    expect(screen.queryAllByTestId('spec-card-field')).toEqual([]);
+
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
+    // Its properties stand under their keyword.
+    expect(screen.getAllByTestId('spec-card-heading')[0].textContent).toBe('properties');
+    const [id, state] = screen.getAllByTestId('spec-card-field');
+    expect(id.textContent).toBe('idintegerint64 · minimum: 1Required');
+    // A field its schema requires says so in a word; one it does not says nothing, and none draws a tick.
+    // The values a field allows read as one text after their keyword, and none is a chip.
+    expect(state.textContent).toBe('statestringdefault: open · enum: open, done');
+    expect(screen.getByTestId('spec-card').querySelector('button, input, [role="button"]')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-member')).toBeNull();
+  });
+
+  it('says a server’s host, pathname and protocol in its box and its mark alone, never as fields too', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['servers', 'server:production']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-url')).toBe('{region}.mqtt.openheaders.io:8883/v2');
+    expect(textOf('spec-card-chip')).toBe('MQTTS');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).toEqual([
+      'protocolVersion',
+      'region',
+    ]);
+
+    act(() => publishSpecLiveCaret('spc00001', ['channels', 'channel:noteEvents']));
+    expect(textOf('spec-card-url')).toBe('notes/{noteId}/events');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).not.toContain(
+      'address',
+    );
+  });
+
+  it('says an operation’s direction in its mark alone, never as a field or a set to press', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-action')).toBe('↓ Receive');
+    expect(screen.getAllByTestId('spec-card-field').map((node) => node.getAttribute('data-field'))).not.toContain(
+      'action',
+    );
+    expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws the channel an operation is on as the link to it alone, with no press beside it', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    const channel = screen
+      .getAllByTestId('spec-card-field')
+      .find((node) => node.getAttribute('data-field') === 'channel');
+    expect(channel?.textContent).toBe('ChannelnoteEventsnotes/{noteId}/events');
+    expect(channel?.querySelector('[data-testid="spec-card-go"]')?.getAttribute('data-outline-key')).toBe(
+      'channel:noteEvents',
+    );
+    expect(screen.queryByTestId('spec-visual-value-names')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws the servers a channel is on as the names that lead to them, with no tick', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['channels', 'channel:noteEvents']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('production');
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws no heading for the place of a list alone: an operation that lists its messages reads as it did', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws a reply’s messages as the names joined in its field, and no field for a reply that lists none', () => {
+    const fields = () => {
+      const reply = screen
+        .getAllByTestId('spec-card-heading')
+        .find((node) => node.textContent === 'Reply')
+        ?.closest('section');
+      if (!(reply instanceof HTMLElement)) throw new Error('the card draws no Reply');
+      return within(reply)
+        .queryAllByTestId('spec-card-field')
+        .map((node) => node.textContent);
+    };
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(fields()).toEqual([
+      'ChannelnoteRepliesnotes/replies',
+      'Address$message.header#/replyTo',
+      'MessagesnoteCreated',
+    ]);
+    const LISTED = "      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n";
+    act(() => sayAsyncOutline(NOTE_TOPICS.replace(LISTED, '')));
+    expect(fields()).toEqual(['ChannelnoteRepliesnotes/replies', 'Address$message.header#/replyTo']);
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+  });
+
+  it('draws nothing for a reusable reply that says no more than its description: no section stands empty', () => {
+    const text = NOTE_TOPICS.replace(
+      '  operationTraits:\n',
+      '  replies:\n    back:\n      description: Sent back once\n  operationTraits:\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', ['components', 'components:replies', 'component:replies:back']);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-title')).toBe('back');
+    expect(screen.queryAllByTestId('spec-card-field')).toEqual([]);
+    // What refers to it is its one section.
+    expect(screen.getByTestId('spec-card').querySelectorAll('section')).toHaveLength(1);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['Used by']);
+  });
+
+  it('draws a description as markdown, read only, and a picture it names as a link: the card asks no other place', () => {
+    const text = NOTE_TOPICS.replace(
+      '  description: Live changes to notes.\n',
+      '  description: |\n    Live **changes** to notes.\n\n    - created\n    - ![the logo](https://openheaders.io/logo.png)\n',
+    );
+    expect(text).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    const description = screen.getByTestId('spec-card-description');
+    expect(description.querySelector('strong')?.textContent).toBe('changes');
+    expect(description.querySelectorAll('li')).toHaveLength(2);
+    expect(description.querySelector('img')).toBeNull();
+    const link = description.querySelector('a');
+    expect([link?.textContent, link?.getAttribute('href')]).toEqual(['the logo', 'https://openheaders.io/logo.png']);
+    // The window changes no text: the description has no press beside it and is none.
+    expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
+  });
+
+  it('draws a field’s own description as markdown under its line, in its row’s letters and read only', () => {
+    const fieldOf = (name: string) => {
+      const field = screen.getAllByTestId('spec-card-field').find((node) => node.getAttribute('data-field') === name);
+      if (field === undefined) throw new Error(`the card draws no ${name}`);
+      return field;
+    };
+    const drawn = (name: string) => within(fieldOf(name)).getByTestId('spec-card-field-description');
+    const text = NOTE_SCHEMAS.replace(
+      '          minimum: 1\n',
+      '          minimum: 1\n          description: The **number**, see ![the logo](https://openheaders.io/logo.png)\n',
+    );
+    expect(text).not.toBe(NOTE_SCHEMAS);
+    sayAsyncOutline(text);
+    publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']);
+    renderPanel(SPEC_TAB);
+    expect(fieldOf('id').textContent).toBe('idintegerint64 · minimum: 1RequiredThe number, see the logo');
+    expect(drawn('id').querySelector('strong')?.textContent).toBe('number');
+    expect(drawn('id').querySelector('.oh-markdown')?.classList.contains('oh-markdown-inherit')).toBe(true);
+    // A picture it names is a link to it: the card asks no other place.
+    expect(drawn('id').querySelector('img')).toBeNull();
+    expect(drawn('id').querySelector('a')?.getAttribute('href')).toBe('https://openheaders.io/logo.png');
+    // A field that says none draws none, and the window changes no text: no press, no field,
+    // and nothing for what a field does not say yet.
+    expect(within(fieldOf('state')).queryByTestId('spec-card-field-description')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-field-more')).toBeNull();
+    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
+    // The part's own description keeps the markdown's letters.
+    const described = NOTE_TOPICS.replace('description: Public broker', 'description: Public **broker**');
+    act(() => sayAsyncOutline(described));
+    act(() => publishSpecLiveCaret('spc00001', ['servers', 'server:production']));
+    const own = screen.getByTestId('spec-card-description').querySelector('.oh-markdown');
+    expect(own?.querySelector('strong')?.textContent).toBe('broker');
+    expect(own?.classList.contains('oh-markdown-inherit')).toBe(false);
+  });
+
+  it('draws a response’s description in an OpenAPI text the same way', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    const described = screen.getAllByTestId('spec-card-field-description').map((node) => node.textContent);
+    expect(described).toEqual(['The notes']);
+    expect(screen.getByTestId('spec-card-field-description').querySelector('.oh-markdown-inherit p')?.textContent).toBe(
+      'The notes',
+    );
+  });
+
+  it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {
+    // A reply that says nothing the card reads: its heading stands, as it did, with nothing under it.
+    const bare = NOTE_TOPICS.replace(
+      "      address:\n        location: $message.header#/replyTo\n      channel:\n        $ref: '#/channels/noteReplies'\n      messages:\n        - $ref: '#/channels/noteReplies/messages/noteCreated'\n",
+      '      x-kept: true\n',
+    );
+    expect(bare).not.toBe(NOTE_TOPICS);
+    sayAsyncOutline(bare);
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:sendCreateNote']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
+    const reply = screen.getAllByTestId('spec-card-heading')[1].closest('section');
+    expect(reply?.querySelector('[data-testid="spec-card-field"]')).toBeNull();
+
+    // A schema that stands for another, which has no field: the section says the schema it is of.
+    const alias = NOTE_TOPICS.replace(
+      '  schemas:\n',
+      "  schemas:\n    Alias:\n      $ref: '#/components/schemas/Plain'\n    Plain:\n      type: string\n",
+    );
+    expect(alias).not.toBe(NOTE_TOPICS);
+    act(() => sayAsyncOutline(alias));
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Alias']));
+    expect(textOf('spec-card-title')).toBe('Alias');
+    const sections = [...screen.getByTestId('spec-card').querySelectorAll('section')];
+    expect(sections.map((section) => section.textContent)).toEqual(['Plain', 'Used byNothing refers to it.']);
+  });
+
+  it('draws the traits a part takes as the names that lead to them, and no heading for a part that takes none', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', ['operations', 'asyncOperation:onNoteEvent']);
+    renderPanel(SPEC_TAB);
+    expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('delivered');
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:messages', 'message:NoteEvent']));
+    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).not.toContain('Message Traits');
+    expect(screen.queryByTestId('spec-visual-list')).toBeNull();
+  });
+
+  it('words a reusable part’s kind as the sidebar does, and says so when nothing refers to it', () => {
+    sayAsyncOutline();
+    publishSpecLiveCaret('spc00001', [
+      'components',
+      'components:securitySchemes',
+      'component:securitySchemes:clientCertificate',
+    ]);
+    renderPanel(SPEC_TAB);
+    expect(textOf('spec-card-where')).toBe('Components › Security Schemes › clientCertificate');
+    expect(textOf('spec-card-chip')).toBe('X509');
+    expect(screen.getByTestId('spec-card').textContent).toContain('Nothing refers to it.');
+  });
+
+  it('keeps the last card over a text that no longer parses, with one line saying so', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes']);
+    renderPanel(SPEC_TAB);
+    expect(screen.queryByTestId('spec-preview-behind')).toBeNull();
+
+    act(() => sayOutline(true));
+    expect(textOf('spec-preview-behind')).toBe('This text does not parse. The card is of the last text that did.');
+    expect(textOf('spec-card-title')).toBe('/notes');
+  });
+
+  it('a name that is a part of the same text is a link that puts the tab’s caret there; another file’s is not', () => {
+    const goes = () => screen.getAllByTestId('spec-card-go');
+    const keys = () => goes().map((node) => node.getAttribute('data-outline-key'));
+    sayOutline();
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+
+    // The schema a response names leads to it; the reference to another file leads nowhere.
+    expect(goes().map((node) => node.textContent)).toEqual(['Note']);
+    fireEvent.click(goes()[0]);
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'schema:Note' });
+
+    // An operation under "Used by", by the keyboard.
+    act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
+    expect(keys()).toEqual(['operation:/notes:get']);
+    fireEvent.keyDown(goes()[0], { key: 'Enter' });
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'operation:/notes:get' });
+
+    // A heading that names a part leads to it; a group the text does not hold is plain.
+    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    expect(keys()).toEqual(['path:/notes', 'operation:/notes:get']);
+    act(() => publishSpecLiveCaret('spc00001', ['components']));
+    expect(keys()).toEqual(['components:schemas', 'schema:Note', 'schema:Orphan']);
+  });
+
+  it('reads the text once for all its cards, and nothing while the window does not show', () => {
+    const read = vi.spyOn(specCard, 'readSpecCardSource');
+    const build = vi.spyOn(specCard, 'buildSpecCard');
+    sayOutline();
+    publishSpecLiveCaret('spc00001', []);
+
+    const hidden = renderPanel(SPEC_TAB, false);
+    act(() => publishSpecLiveCaret('spc00001', ['paths']));
+    expect(read).not.toHaveBeenCalled();
+    expect(build).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('spec-card')).toBeNull();
+    hidden.unmount();
+
+    renderPanel(SPEC_TAB);
+    act(() => publishSpecLiveCaret('spc00001', ['paths', 'path:/notes']));
+    act(() => publishSpecLiveCaret('spc00001', ['components']));
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(build).toHaveBeenCalledTimes(3);
+  });
+});

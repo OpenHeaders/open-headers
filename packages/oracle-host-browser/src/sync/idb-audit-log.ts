@@ -87,6 +87,7 @@ export class IdbAuditLog implements AuditLog {
       seq,
       actorUserId: input.actorUserId,
       capability: input.capability,
+      ...(input.act ? { act: input.act } : {}),
       ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
       decision: input.decision,
       occurredAt: input.occurredAt,

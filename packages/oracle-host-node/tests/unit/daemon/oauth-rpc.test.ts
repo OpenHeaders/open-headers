@@ -136,13 +136,14 @@ describe('createOAuthRpc', () => {
       success: true,
       bundle: BUNDLE,
     });
-    expect(flows.performClientCredentialsFlow).toHaveBeenCalledWith(CONFIG, 'ws-1', transport);
+    expect(flows.performClientCredentialsFlow).toHaveBeenCalledWith(CONFIG, 'ws-1', transport, 'person');
     await expect(rpc.dispatch('oauthPasswordCredentials', { config: CONFIG })).resolves.toEqual({
       success: true,
       bundle: BUNDLE,
     });
+    expect(flows.performPasswordCredentialsFlow).toHaveBeenCalledWith(CONFIG, undefined, transport, 'person');
     await expect(rpc.dispatch('oauthRefresh', { config: CONFIG })).resolves.toEqual({ success: true, bundle: BUNDLE });
-    expect(flows.performRefresh).toHaveBeenCalledWith(CONFIG, undefined, transport);
+    expect(flows.performRefresh).toHaveBeenCalledWith(CONFIG, undefined, transport, 'person');
   });
 
   it('an unexpected error answers its bare message', async () => {
@@ -173,7 +174,7 @@ describe('oauthJwtBearer', () => {
       success: true,
       bundle: BUNDLE,
     });
-    expect(flows.performJwtBearerFlow).toHaveBeenCalledWith(config, 'ws-1', transport);
+    expect(flows.performJwtBearerFlow).toHaveBeenCalledWith(config, 'ws-1', transport, 'person');
   });
 
   it('a step-tagged failure answers success: false with the step named', async () => {
@@ -205,7 +206,7 @@ describe('the device grant channels', () => {
       success: true,
       state: PENDING,
     });
-    expect(flows.startDeviceFlow).toHaveBeenCalledWith(config, 'ws-1', transport);
+    expect(flows.startDeviceFlow).toHaveBeenCalledWith(config, 'ws-1', transport, 'person');
   });
 
   it('start needs no browser — a headless host runs it', async () => {

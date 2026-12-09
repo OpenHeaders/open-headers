@@ -19,7 +19,9 @@
  *     through the canonical apply path (`applySyncRequest`), so the
  *     mutation is HLC-stamped, persisted, broadcast to renderers and
  *     WS peers, and classified into the Activity Feed with a working
- *     Revert — same discipline as MCP writes.
+ *     Revert — same discipline as MCP writes. The execution's scope
+ *     then takes the written row, so the script's next read resolves
+ *     with it.
  *   • `vault.get(ref)`       — the entry as `{{vault.ref}}` resolves
  *     on this send (a string's literal, a TOTP entry's current code, a
  *     secret manager's value), else an OAuth bundle's access token.
@@ -38,10 +40,17 @@
  * The host contributes only its seam ({@link ScriptHostSeam}): the
  * request transport the vault-ref OAuth refresh leg rides (the same
  * seam every send rides, so the host's proxy and trust planes cover
- * it) and the Send pipeline an ad-hoc request goes through. The
- * handler always resolves with a `ScriptHostResponse` — never throws
- * — so the broker forwards it back to the runtime without extra
- * handling.
+ * it) and the Send pipeline an ad-hoc request goes through.
+ *
+ * A refusal the host MEANS — an empty name, a workspace with no sync
+ * service, a write the sync plane rejected, a send the host's pipeline
+ * did not run — is thrown in here as a {@link ScriptHostRefusal}, the
+ * one class every host's servicing throws (`./refusal`), and answered
+ * in its own words, which the script reads. Anything else thrown in
+ * here is an ACCIDENT inside the host and is let through as it was
+ * thrown: what a script reads of it is the caller's rule. A broker
+ * writes its message into a refusal; a host whose scripts run in rooms
+ * notes it in its log and lets none of its words cross (`./room-runs`).
  */
 
 import { isExpired as isOAuthTokenExpired } from '@openheaders/core/oauth';
@@ -54,7 +63,7 @@ import type {
 } from '@openheaders/core/scripts';
 import { computeInverseSpec } from '@openheaders/core/sync';
 import { buildSetWorkspaceVarBatch } from '@openheaders/core/sync-builders/mutations/workspace-variables-mutations';
-import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
+import type { ExecutedRequestSnapshot, Request, Variable } from '@openheaders/core/types';
 import { generateUid } from '@openheaders/core/utils';
 import { getWorkspaceVariables } from '../../entity/environment-store';
 import {
@@ -68,6 +77,7 @@ import { buildRefreshOAuthHook } from '../request-exec/oauth-refresh';
 import { activeWorkspaceScriptScope } from '../request-exec/script-scope';
 import type { RequestTransport } from '../request-exec/transport';
 import { sendActiveWsSessionMessage } from '../ws-exec/session-plane';
+import { ScriptHostRefusal } from './refusal';
 
 /** Activity-feed attribution for script-initiated writes. */
 const SCRIPT_HOST_SURFACE_ID = 'script-host';
@@ -84,7 +94,9 @@ export interface ScriptHostSeam {
   /** Egress for the vault-ref OAuth refresh leg — the transport the
    *  host's own sends ride. */
   refreshTransport: RequestTransport;
-  /** The host's workbench-Send pipeline for an ad-hoc draft. */
+  /** The host's workbench-Send pipeline for an ad-hoc draft. `success:
+   *  false` is a send the pipeline did not run; one that failed
+   *  unexpectedly is thrown as it was. */
   sendRequest(draft: Request): Promise<ScriptHostSendResult>;
 }
 
@@ -104,9 +116,13 @@ async function handleScriptHostRequest(
     switch (request.op) {
       case 'variables.get':
         return okReply(request, await readScopedVariable(scope, request.name));
-      case 'variables.set':
-        await writeWorkspaceVariable(request.name, request.value);
+      case 'variables.set': {
+        const written = await writeWorkspaceVariable(request.name, request.value);
+        // The execution's scope takes the row it wrote; a run dispatched
+        // without one reads the mirrors, which hold it already.
+        scope?.takeWorkspaceVariable(written);
         return okReply(request, null);
+      }
       case 'vault.get':
         return okReply(request, await resolveVaultRef(request.ref, scope, seam.refreshTransport));
       case 'sendRequest':
@@ -137,8 +153,8 @@ async function handleScriptHostRequest(
       }
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return errorReply(request.executionId, request.rpcId, message);
+    if (!(err instanceof ScriptHostRefusal)) throw err;
+    return errorReply(request.executionId, request.rpcId, err.message);
   }
 }
 
@@ -160,25 +176,22 @@ async function readScopedVariable(scope: ScriptVariableScope | null, name: strin
   return (scope ?? (await activeWorkspaceScriptScope())).readVariable(name);
 }
 
-async function writeWorkspaceVariable(name: string, value: string): Promise<void> {
+/** Writes the workspace variable and answers the row as written. */
+async function writeWorkspaceVariable(name: string, value: string): Promise<Variable> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('oh.variables.set: empty variable name');
+  if (!trimmed) throw new ScriptHostRefusal('oh.variables.set: empty variable name');
   const ctx = nextSwMutatorContext({ surfaceId: SCRIPT_HOST_SURFACE_ID });
   if (!ctx) {
-    throw new Error('oh.variables.set: sync service not initialized');
+    throw new ScriptHostRefusal('oh.variables.set: sync service not initialized');
   }
   const existing = getWorkspaceVariables().variables.find((v) => v.name === trimmed);
-  const { batch } = buildSetWorkspaceVarBatch(
-    {
-      variable: {
-        uid: existing?.uid ?? generateUid(),
-        name: trimmed,
-        value,
-        type: existing?.type ?? 'default',
-      },
-    },
-    ctx,
-  );
+  const variable: Variable = {
+    uid: existing?.uid ?? generateUid(),
+    name: trimmed,
+    value,
+    type: existing?.type ?? 'default',
+  };
+  const { batch } = buildSetWorkspaceVarBatch({ variable }, ctx);
   // Speculative prior capture, mirroring the MCP write plumbing —
   // script writes are a non-renderer surface, so the host classifies
   // them into the Activity Feed (with working Revert) itself.
@@ -190,12 +203,13 @@ async function writeWorkspaceVariable(name: string, value: string): Promise<void
     const inverse = spec === null ? null : { mutatorVersion: env.mutatorVersion, spec };
     rememberPriorForMutation(env.mutationId, env.workspaceId, prior, inverse);
   }
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'host');
   if (!response.ok) {
-    throw new Error(
+    throw new ScriptHostRefusal(
       `oh.variables.set: apply rejected (${response.failure?.status} — ${response.failure?.detail ?? 'no detail'})`,
     );
   }
+  return variable;
 }
 
 async function resolveVaultRef(
@@ -240,7 +254,7 @@ async function dispatchAdHocRequest(snapshot: RequestSnapshot, seam: ScriptHostS
   };
   const result = await seam.sendRequest(request);
   if (!result.success || !result.snapshot) {
-    throw new Error(result.error ?? 'oh.sendRequest failed');
+    throw new ScriptHostRefusal(result.error ?? 'oh.sendRequest failed');
   }
   // A wire failure comes back as an error snapshot (status 0) — passed
   // through as-is, matching the extension's ad-hoc dispatch: scripts

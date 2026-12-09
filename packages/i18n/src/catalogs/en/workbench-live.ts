@@ -23,8 +23,8 @@ export const workbenchLive = {
   // ── live-display: circuit descriptors ───────────────────────────────
   'workbench.editors.live.circuit.idleLabel': 'idle',
   'workbench.editors.live.circuit.idleHint': 'No cache yet — run the workflow to populate.',
-  'workbench.editors.live.circuit.pausedLabel': 'paused',
-  'workbench.editors.live.circuit.pausedHint': ({ count }, locale) =>
+  'workbench.editors.live.circuit.backingOffLabel': 'backing off',
+  'workbench.editors.live.circuit.backingOffHint': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Circuit is open after {count} consecutive failure. Automatic retry is deferred. Click Retry now to bypass the backoff.',
       other:
@@ -339,6 +339,8 @@ export const workbenchLive = {
   'workbench.editors.live.history.shownNote': 'The highlighted run is the one drawn on the graph.',
   'workbench.editors.live.history.shownRun': 'Showing the run of {when}',
   'workbench.editors.live.history.backToLatest': 'Back to latest',
+  'workbench.editors.live.history.clearView': 'Clear view',
+  'workbench.editors.live.history.noRunShown': 'No run shown',
   'workbench.editors.live.workflow.run': 'Run',
   'workbench.editors.live.workflow.stop': 'Stop',
   'workbench.editors.live.workflow.stopInStatus': 'Stop in Workflow Status',
@@ -351,6 +353,9 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.scheduleEvery': 'Every {interval}',
   'workbench.editors.live.workflow.scheduleBeforeExpiry': 'Before expiry',
   'workbench.editors.live.workflow.disabledTag': 'Disabled',
+  'workbench.editors.live.workflow.pausedTag': 'Paused',
+  'workbench.editors.live.workflow.pauseSchedule': 'Pause schedule',
+  'workbench.editors.live.workflow.resumeSchedule': 'Resume schedule',
   'workbench.editors.live.workflow.notFound': 'Workflow not found.',
   'workbench.editors.live.workflow.needsUpdate':
     'This workflow has steps that need a newer version of OpenHeaders. Update to edit or run it.',
@@ -365,7 +370,7 @@ export const workbenchLive = {
   'workbench.editors.live.workflow.newDraftName': 'New Workflow',
 
   // ── Workflow form body ──────────────────────────────────────────────
-  'workbench.editors.live.form.addStepButton': 'Step',
+  'workbench.editors.live.form.addStepButton': 'Add Step',
   'workbench.editors.live.form.enabledAria': 'Workflow enabled',
   'workbench.editors.live.form.enabled': 'Enabled',
   'workbench.editors.live.form.disabled': 'Disabled',
@@ -373,9 +378,8 @@ export const workbenchLive = {
   'workbench.editors.live.form.parallelTooltip':
     'Sequential only in v1. Parallel execution coming in a future release.',
   'workbench.editors.live.form.runsSection': 'Runs',
-  'workbench.editors.live.form.sessionPolicyInfo': 'A workflow with session steps runs when you press Run.',
-  'workbench.editors.live.form.sessionNoLiveVariables':
-    'A workflow with session steps gives a verdict; its captures are not exposed as live variables.',
+  'workbench.editors.live.form.sessionScheduleElsewhere':
+    'A workflow with session steps runs on its schedule in the desktop app or on a server.',
 
   // ── Workflow step editor ────────────────────────────────────────────
   'workbench.editors.live.step.needsUpdate': 'This step needs a newer version of OpenHeaders.',
@@ -516,23 +520,24 @@ export const workbenchLive = {
   'workbench.editors.live.graph.undo': 'Undo',
   'workbench.editors.live.graph.redo': 'Redo',
   'workbench.editors.live.graph.autoArrange': 'Auto-arrange',
-  'workbench.editors.live.graph.legendGroupSteps': 'Steps',
-  'workbench.editors.live.graph.legendGroupView': 'View',
-  'workbench.editors.live.graph.legendGroupHistory': 'History',
-  'workbench.editors.live.graph.legendOpen': 'Open a step',
-  'workbench.editors.live.graph.legendOpenHow': 'Click it',
-  'workbench.editors.live.graph.legendActions': 'Step actions',
-  'workbench.editors.live.graph.legendActionsHow': 'Right-click it',
-  'workbench.editors.live.graph.legendConnect': 'Connect two steps',
-  'workbench.editors.live.graph.legendConnectHow': 'Drag from the ring under a step',
-  'workbench.editors.live.graph.legendMove': 'Move a step',
-  'workbench.editors.live.graph.legendMoveHow': 'Drag it',
-  'workbench.editors.live.graph.legendDelete': 'Delete a step or line',
-  'workbench.editors.live.graph.legendPan': 'Pan',
-  'workbench.editors.live.graph.legendPanHow': 'Drag the background',
-  'workbench.editors.live.graph.legendPanHowMap': 'Drag the background, or the map',
-  'workbench.editors.live.graph.legendZoom': 'Zoom',
-  'workbench.editors.live.graph.legendZoomHow': 'Scroll or pinch',
+  // The legend's three cards: what each is of, a gesture as its cap, then what the gesture does there.
+  'workbench.editors.live.graph.legendCardStep': 'A step',
+  'workbench.editors.live.graph.legendCardConnection': 'A connection',
+  'workbench.editors.live.graph.legendCardView': 'The view',
+  'workbench.editors.live.graph.legendClick': 'Click',
+  'workbench.editors.live.graph.legendRightClick': 'Right-click',
+  'workbench.editors.live.graph.legendDrag': 'Drag',
+  'workbench.editors.live.graph.legendScroll': 'Scroll',
+  'workbench.editors.live.graph.legendPinch': 'Pinch',
+  'workbench.editors.live.graph.legendOr': 'or',
+  'workbench.editors.live.graph.legendOpens': 'opens it',
+  'workbench.editors.live.graph.legendShowsActions': 'its actions',
+  'workbench.editors.live.graph.legendMoves': 'moves it',
+  'workbench.editors.live.graph.legendConnects': 'the ring: connects',
+  'workbench.editors.live.graph.legendDeletes': 'deletes what is selected',
+  'workbench.editors.live.graph.legendPans': 'the ground: pans',
+  'workbench.editors.live.graph.legendPansMap': 'the ground or the map: pans',
+  'workbench.editors.live.graph.legendZooms': 'zooms',
   'workbench.editors.live.graph.requestNotFound': 'Request not found',
   'workbench.editors.live.graph.noRequestSelected': 'No request selected',
   'workbench.editors.live.graph.capturesPrefix': 'captures',
@@ -549,6 +554,11 @@ export const workbenchLive = {
   'workbench.editors.live.status.unknownEnv': 'Unknown env',
   'workbench.editors.live.status.activeSuffix': '(active)',
   'workbench.editors.live.status.pillPaused': 'PAUSED',
+  'workbench.editors.live.status.pillBackingOff': 'BACKING OFF',
+  'workbench.editors.live.status.pausedSince': 'paused · {when}',
+  'workbench.editors.live.status.pausedSinceBy': 'paused by {name} · {when}',
+  'workbench.editors.live.status.pauseFailed': 'The schedule could not be paused.',
+  'workbench.editors.live.status.resumeFailed': 'The schedule could not be resumed.',
   'workbench.editors.live.status.pillProbing': 'PROBING',
   'workbench.editors.live.status.pillRetrying': 'RETRYING',
   'workbench.editors.live.status.pillHealthy': 'HEALTHY',
@@ -556,6 +566,7 @@ export const workbenchLive = {
   'workbench.editors.live.status.summaryRetrying': '{count} retrying',
   'workbench.editors.live.status.summaryProbing': '{count} probing',
   'workbench.editors.live.status.summaryPaused': '{count} paused',
+  'workbench.editors.live.status.summaryBackingOff': '{count} backing off',
   'workbench.editors.live.status.loading': 'Loading…',
   'workbench.editors.live.status.empty': 'No workflow runs yet. Create a workflow and press Run.',
   'workbench.editors.live.status.failuresCount': 'failures: {count}',
@@ -565,6 +576,14 @@ export const workbenchLive = {
     'Number of times the circuit has transitioned OPEN in the current cycle. Halves on a well-aged recovery, decrements by one on a recent recovery.',
   'workbench.editors.live.status.nextAttempt': 'next attempt {countdown}',
   'workbench.editors.live.status.serverWait': 'The server asked to wait · next attempt {countdown}',
+  // A scheduled run that waits for its workflow's place: the row's pill, the header's count, the line.
+  'workbench.editors.live.status.pillWaiting': 'WAITING',
+  'workbench.editors.live.status.summaryWaiting': '{count} waiting',
+  'workbench.editors.live.status.waitDesktopApp': 'Waiting {duration} for the desktop app · not connected',
+  'workbench.editors.live.status.waitServer': 'Waiting {duration} for the server · not connected',
+  'workbench.editors.live.status.waitNoServer': 'Waiting {duration} for a server · this workspace has none',
+  'workbench.editors.live.status.waitServerOff': 'Waiting {duration} for the server · turned off in Settings',
+  'workbench.editors.live.status.waitPlace': 'Waiting {duration} for a place that can run it',
   'workbench.editors.live.status.nextAttemptTooltip':
     'Wall-clock time at which the next automatic probe will run. Click Run now to bypass.',
   'workbench.editors.live.status.runNow': 'Run now',
@@ -582,10 +601,27 @@ export const workbenchLive = {
   'workbench.editors.live.status.needsReRunTooltip':
     'The workflow or an input it resolves changed since this value was extracted — run it again to re-extract.',
   'workbench.editors.live.status.neverRunForEnv': 'never run for this env — press Run to populate',
-  'workbench.editors.live.status.notRunYet': 'not run yet — press Run',
 
   // ── Create Workflow from requests modal ─────────────────────────────
   'workbench.editors.live.fromRequests.title': 'Create Workflow from “{name}”',
+  // ── A workflow with no step: its ways to begin, and what says there is none ──
+  'workbench.editors.live.start.lead': 'This workflow has no step yet',
+  'workbench.editors.live.start.addStepDesc': 'A kind of step, or a saved request',
+  'workbench.editors.live.start.addStepDescNoRequests': 'A kind of step',
+  'workbench.editors.live.start.fromCollection': 'From a collection',
+  'workbench.editors.live.start.fromCollectionDesc': 'Each request you tick becomes a step',
+  'workbench.editors.live.start.fromCollectionNone': 'No saved request yet',
+  'workbench.editors.live.start.example': 'Example: {name}',
+  'workbench.editors.live.start.exampleDesc': 'Steps on the sample collection "{collection}"',
+  'workbench.editors.live.start.exampleDescAdds': 'Adds the sample collection, then its steps',
+  'workbench.editors.live.overview.stepsNone': 'No step yet.',
+  'workbench.editors.live.workflow.noSteps': 'Add a step before saving.',
+  'workbench.editors.live.picker.kindSoon': '{kind} — coming soon',
+  'workbench.editors.live.fromRequests.addButton': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Add {count} step',
+      other: 'Add {count} steps',
+    }),
   'workbench.editors.live.fromRequests.createButton': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: 'Create Workflow ({count} step)',

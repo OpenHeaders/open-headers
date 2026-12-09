@@ -6,11 +6,18 @@
  * operations → requests, parameters (path/query/header/cookie),
  * tags → folders, $ref resolution, request bodies (examples +
  * schema scaffolds), security schemes → auth arms, documented
- * responses → Response Example payloads, and the permanent drops.
+ * responses → Response Example payloads, the permanent drops, and the
+ * generation choices.
  */
 
 import { describe, expect, it } from 'vitest';
-import { OpenApiParseError, parseOpenApi } from '../../src/import/openapi';
+import {
+  keptSpecGenerationChoices,
+  OpenApiParseError,
+  parseOpenApi,
+  resolveSpecGenerationChoices,
+  SPEC_GENERATION_BASELINE,
+} from '../../src/import/openapi';
 import { stripUids } from './_kv-utils';
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -38,6 +45,23 @@ describe('parseOpenApi — entry gate', () => {
 
   it('throws on JSON that is not an OpenAPI document', () => {
     expect(() => parseOpenApi(JSON.stringify({ hello: 'world' }))).toThrow(OpenApiParseError);
+  });
+
+  it('says where reading stopped on a text that does not read, and nothing on one that reads', () => {
+    const failure = (text: string): OpenApiParseError => {
+      try {
+        parseOpenApi(text);
+      } catch (err) {
+        if (err instanceof OpenApiParseError) return err;
+      }
+      throw new Error('expected an OpenApiParseError');
+    };
+    const unread = "openapi: '3.1.0'\ninfo: one: two\npaths: {}\n";
+    const offset = failure(unread).offset;
+    expect(offset).not.toBeNull();
+    expect(unread.slice(0, offset ?? 0).split('\n')).toHaveLength(2);
+    expect(failure(JSON.stringify({ hello: 'world' })).offset).toBeNull();
+    expect(failure('- just\n- a list\n').offset).toBeNull();
   });
 
   it('refuses Swagger 2.0 by name', () => {
@@ -1038,6 +1062,172 @@ describe('document-level drops', () => {
     expect(result.report.drops.find((d) => d.path === 'paths[operations with callbacks]')?.tracking).toBe(
       'PERMANENT: server-initiated callbacks',
     );
+  });
+});
+
+// ── Generation choices ─────────────────────────────────────────────
+
+describe('generation choices', () => {
+  const notes = doc({
+    tags: [{ name: 'notes', description: 'Notes and their tags' }],
+    paths: {
+      '/': { get: { summary: 'Read the index' } },
+      '/notes': {
+        get: {
+          tags: ['notes', 'reading'],
+          summary: 'List notes',
+          parameters: [
+            { name: 'tag', in: 'query' },
+            { name: 'limit', in: 'query', required: true },
+            { name: 'X-Trace', in: 'header' },
+          ],
+        },
+        post: { tags: ['notes'], operationId: 'createNote' },
+      },
+      '/notes/{noteId}': {
+        get: { tags: ['notes'], summary: 'Read a note', deprecated: true },
+        delete: { tags: ['notes'] },
+      },
+    },
+  });
+  const names = (result: ReturnType<typeof parseOpenApi>) => result.requests.map((r) => r.request.name);
+
+  it('reads no choices, and the baseline said in full, the same way', () => {
+    const bare = parseOpenApi(notes);
+    const said = parseOpenApi(notes, { choices: SPEC_GENERATION_BASELINE });
+    const shape = (result: ReturnType<typeof parseOpenApi>) =>
+      result.requests.map(({ folderPath, request }) => ({
+        folderPath,
+        name: request.name,
+        auth: request.auth,
+        params: stripUids(request.params),
+        headers: stripUids(request.headers),
+      }));
+    expect(shape(said)).toEqual(shape(bare));
+    expect(said.folders).toEqual(bare.folders);
+    expect(said.report.transforms).toEqual(bare.report.transforms);
+    expect(names(bare)).toEqual([
+      'Read the index',
+      'List notes',
+      'createNote',
+      'Read a note',
+      'DELETE /notes/{noteId}',
+    ]);
+  });
+
+  it('names a request by its path alone', () => {
+    const result = parseOpenApi(notes, { choices: { requestNames: 'path' } });
+    expect(names(result)).toEqual(['/', '/notes', '/notes', '/notes/{noteId}', '/notes/{noteId}']);
+    expect(result.requests.map((r) => r.request.method)).toEqual(['GET', 'GET', 'POST', 'GET', 'DELETE']);
+  });
+
+  it('files a request under a folder for each step of its path', () => {
+    const result = parseOpenApi(notes, { choices: { folders: 'paths' } });
+    expect(result.folders).toEqual([{ path: ['notes'] }, { path: ['notes', '{noteId}'] }]);
+    expect(result.requests.map((r) => r.folderPath)).toEqual([
+      [],
+      ['notes'],
+      ['notes'],
+      ['notes', '{noteId}'],
+      ['notes', '{noteId}'],
+    ]);
+    expect(result.report.transforms.some((t) => t.path.endsWith('.tags'))).toBe(false);
+  });
+
+  it('files every request in the collection itself with no folders', () => {
+    const result = parseOpenApi(notes, { choices: { folders: 'none' } });
+    expect(result.folders).toEqual([]);
+    expect(result.requests.every((r) => r.folderPath.length === 0)).toBe(true);
+    expect(result.report.transforms.some((t) => t.path.endsWith('.tags'))).toBe(false);
+  });
+
+  it('lands optional parameters switched on', () => {
+    const rows = (result: ReturnType<typeof parseOpenApi>) => {
+      const { params, headers } = result.requests[1].request;
+      return [...params, ...headers].map((row) => [row.key, row.enabled !== false]);
+    };
+    expect(rows(parseOpenApi(notes))).toEqual([
+      ['tag', false],
+      ['limit', true],
+      ['X-Trace', false],
+    ]);
+    expect(rows(parseOpenApi(notes, { choices: { optionalParameters: 'on' } }))).toEqual([
+      ['tag', true],
+      ['limit', true],
+      ['X-Trace', true],
+    ]);
+  });
+
+  it('leaves deprecated operations out, with nothing of them counted', () => {
+    const result = parseOpenApi(notes, { choices: { deprecatedOperations: 'left-out' } });
+    expect(names(result)).toEqual(['Read the index', 'List notes', 'createNote', 'DELETE /notes/{noteId}']);
+    expect(result.report.summary.imported).toBe(4);
+    expect(parseOpenApi(notes).requests[3].request.description).toBe('Deprecated.');
+  });
+
+  describe('authorization on every request', () => {
+    const secured = (scheme: Record<string, unknown>) =>
+      doc({
+        components: { securitySchemes: { main: scheme, other: { type: 'http', scheme: 'basic' } } },
+        security: [{ main: [] }, { other: [] }],
+        paths: {
+          '/a': { get: {} },
+          '/b': { get: {} },
+          '/own': { get: { security: [{ other: [] }] } },
+          '/open': { get: { security: [] } },
+        },
+      });
+    const auths = (result: ReturnType<typeof parseOpenApi>) => result.requests.map((r) => r.request.auth);
+
+    it('copies the document-level requirement onto each request and leaves the collection without one', () => {
+      const result = parseOpenApi(secured({ type: 'http', scheme: 'bearer' }), {
+        choices: { authorization: 'each-request' },
+      });
+      expect(result.collectionAuth).toBeUndefined();
+      expect(auths(result)).toEqual([
+        { type: 'bearer', token: '' },
+        { type: 'bearer', token: '' },
+        { type: 'basic', username: '', password: '' },
+        { type: 'none' },
+      ]);
+      // The alternatives note is the document's, said once.
+      expect(result.report.transforms.filter((t) => t.path === 'security')).toHaveLength(1);
+    });
+
+    it('keeps the requirement on the collection when inherited', () => {
+      const result = parseOpenApi(secured({ type: 'http', scheme: 'bearer' }));
+      expect(result.collectionAuth).toEqual({ type: 'bearer', token: '' });
+      expect(auths(result).slice(0, 2)).toEqual([{ type: 'inherit' }, { type: 'inherit' }]);
+    });
+
+    it('gives each request its own OAuth 2.0 credential', () => {
+      const result = parseOpenApi(
+        secured({
+          type: 'oauth2',
+          flows: { clientCredentials: { tokenUrl: 'https://auth.openheaders.io/token', scopes: {} } },
+        }),
+        { choices: { authorization: 'each-request' } },
+      );
+      const [first, second] = auths(result);
+      if (first.type !== 'oauth2' || second.type !== 'oauth2') throw new Error('expected two OAuth 2.0 configs');
+      expect(first.credentialRef).not.toBe(second.credentialRef);
+      expect({ ...first, credentialRef: '' }).toEqual({ ...second, credentialRef: '' });
+    });
+
+    it('changes nothing where the document names no requirement', () => {
+      const result = parseOpenApi(doc(), { choices: { authorization: 'each-request' } });
+      expect(result.collectionAuth).toBeUndefined();
+      expect(auths(result)).toEqual([{ type: 'inherit' }]);
+    });
+  });
+
+  it('keeps only what differs from the baseline, and reads it back whole', () => {
+    expect(keptSpecGenerationChoices(SPEC_GENERATION_BASELINE)).toBeUndefined();
+    const chosen = { ...SPEC_GENERATION_BASELINE, folders: 'paths' as const, optionalParameters: 'on' as const };
+    const kept = keptSpecGenerationChoices(chosen);
+    expect(kept).toEqual({ folders: 'paths', optionalParameters: 'on' });
+    expect(resolveSpecGenerationChoices(kept)).toEqual(chosen);
+    expect(resolveSpecGenerationChoices(undefined)).toEqual(SPEC_GENERATION_BASELINE);
   });
 });
 

@@ -19,7 +19,7 @@
  *     return assertion results.
  */
 
-import type { HttpMethod, RequestBody } from '../types';
+import type { HttpMethod, RequestBody, Variable } from '../types';
 import type { SessionHookInput, SessionPublishMessage, SessionScriptMutation } from './session-hooks';
 import type { HttpScriptKind, SessionScriptKind } from './slots';
 
@@ -219,6 +219,14 @@ export interface ScriptVariableScope {
   /** One reference as the request's own `{{ref}}` resolves it; `null`
    *  when no scope answers. */
   readVariable(reference: string): Promise<string | null>;
+  /**
+   * The host wrote this workspace variable for a script of the scope
+   * (`oh.variables.set`): the scope's workspace layer takes the row, so
+   * every later read resolves with it — under the usual order, a vault
+   * entry, an environment's or a collection's variable of the same name
+   * still answers first. Called once the write succeeded, never before.
+   */
+  takeWorkspaceVariable(variable: Variable): void;
 }
 
 /**
@@ -393,8 +401,8 @@ export type ScriptHostResponse =
 
 /**
  * The messages a broker and a script runtime exchange, whatever the
- * transport (an offscreen iframe, a hidden window, a utility process,
- * a permission fork). Tagging them explicitly stops mis-routing when
+ * transport (an offscreen iframe, a hidden window, a utility
+ * process). Tagging them explicitly stops mis-routing when
  * multiple scripts run concurrently. Down (broker → runtime):
  * `script.execute`, `script.host-response`, `script.session-end`. Up
  * (runtime → broker): `sandbox.ready`, `script.result`,

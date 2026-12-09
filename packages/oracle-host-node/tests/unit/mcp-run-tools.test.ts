@@ -47,9 +47,10 @@ import { resolveSuitePlan } from '../../src/mcp/tools/run-plan';
 import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
+import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
 
 const wsId = 'ws-mcp-run';
-const CTX = { tokenId: 'token-1', userId: 'user-1' };
+let CTX: AgentsToken;
 
 // ── Loopback server: /ok 200, /boom 500 ─────────────────────────────
 
@@ -153,8 +154,9 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
           null,
         ),
       },
-      mintMcpContext(wsId),
+      mintMcpContext(wsId, CTX),
     ),
+    CTX,
   );
   const requestUid = generateUid();
   const request: Request = {
@@ -169,13 +171,14 @@ async function seedFolderWithRequest(name: string, requestName: string, url: str
     auth: { type: 'inherit' },
     body: { type: 'none' },
   };
-  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId), null));
+  await applyMcpMutation(buildAddRequestBatch(request, mintMcpContext(wsId, CTX), null), CTX);
   return folder;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   setHostLogger(consoleLogger);
   setHostStorage(createHostStorageFake());
+  CTX = await anAgentOfTheOperator();
   __initSyncServiceForTests(wsId);
   __resetRateLimiterForTests();
   __configureRateLimiterForTests({ maxConcurrent: 8, maxPerMinute: 1_000 });
@@ -323,20 +326,23 @@ describe('runs_execute collection', () => {
     await saveRequest({ name: 'Seed', url: `http://127.0.0.1:${port}/ok` });
     await seedFolderWithRequest('Full', 'Inside', `http://127.0.0.1:${port}/ok`);
     const emptyUid = generateUid();
-    await applyMcpMutation({
-      batch: seedRequestCollection(
-        {
-          schemaVersion: 5,
-          uid: emptyUid,
-          path: `requests/${toFolderName('Empty', emptyUid)}`,
-          name: 'Empty',
-          variables: [],
-          pinnedEnvironmentIds: [],
-          defaultEnvironmentId: null,
-        },
-        mintMcpContext(wsId),
-      ),
-    });
+    await applyMcpMutation(
+      {
+        batch: seedRequestCollection(
+          {
+            schemaVersion: 5,
+            uid: emptyUid,
+            path: `requests/${toFolderName('Empty', emptyUid)}`,
+            name: 'Empty',
+            variables: [],
+            pinnedEnvironmentIds: [],
+            defaultEnvironmentId: null,
+          },
+          mintMcpContext(wsId, CTX),
+        ),
+      },
+      CTX,
+    );
 
     await expect(runTarget({ kind: 'collection', ref: 'Empty' })).rejects.toThrow(/contains no requests/);
   });
@@ -344,20 +350,23 @@ describe('runs_execute collection', () => {
   it('rejects an ambiguous collection name naming the candidate uids', async () => {
     await saveRequest({ name: 'Seed', url: `http://127.0.0.1:${port}/ok` });
     const twinUid = generateUid();
-    await applyMcpMutation({
-      batch: seedRequestCollection(
-        {
-          schemaVersion: 5,
-          uid: twinUid,
-          path: `requests/${toFolderName('My Requests', twinUid)}`,
-          name: 'My Requests',
-          variables: [],
-          pinnedEnvironmentIds: [],
-          defaultEnvironmentId: null,
-        },
-        mintMcpContext(wsId),
-      ),
-    });
+    await applyMcpMutation(
+      {
+        batch: seedRequestCollection(
+          {
+            schemaVersion: 5,
+            uid: twinUid,
+            path: `requests/${toFolderName('My Requests', twinUid)}`,
+            name: 'My Requests',
+            variables: [],
+            pinnedEnvironmentIds: [],
+            defaultEnvironmentId: null,
+          },
+          mintMcpContext(wsId, CTX),
+        ),
+      },
+      CTX,
+    );
 
     await expect(runTarget({ kind: 'collection', ref: 'My Requests' })).rejects.toThrow(/ambiguous — use a uid/);
     await expect(runTarget({ kind: 'collection', ref: 'ghost' })).rejects.toThrow(McpToolInputError);
@@ -520,7 +529,7 @@ describe('runs_execute workflow', () => {
     expect(report.totals.failed).toBe(1);
   });
 
-  it('tells a run a person stopped from the app at the report’s head, its rows as after a failure', async () => {
+  it('tells a stopped run at the report’s head, its rows as after a failure', async () => {
     await saveWorkflow();
     workflowOutcome = { ok: false, stopped: true, stoppedStepId: null };
 
@@ -530,7 +539,7 @@ describe('runs_execute workflow', () => {
       ok: false,
       stopped: true,
       stoppedStepId: null,
-      message: 'A person stopped the run in the app between two steps. Nothing was written.',
+      message: 'The run was stopped between two steps. Nothing was written.',
       totals: { items: 2, passed: 0, failed: 0, skipped: 2 },
     });
     expect(report.items.map((item) => [item.name, item.status])).toEqual([
@@ -617,7 +626,7 @@ async function receiveSessionWorkflow(extraSteps: LiveWorkflow['steps'] = []): P
     enabled: true,
     published: true,
   };
-  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId)));
+  await applyMcpMutation(buildAddLiveWorkflowBatch(workflow, mintMcpContext(wsId, CTX)), CTX);
 }
 
 describe('runs_execute workflow — session steps', () => {
@@ -658,6 +667,47 @@ describe('runs_execute workflow — session steps', () => {
       },
     ]);
     expect(report.totals).toEqual({ items: 3, passed: 0, failed: 1, skipped: 2 });
+  });
+
+  it('says who answered a passed call and listen where another host did, and nothing on a step it names none for', async () => {
+    await receiveSessionWorkflow();
+    const server = { kind: 'backend' as const, name: 'Acme' };
+    workflowOutcome = { ok: true, skippedStepIds: [], stepExecutedOn: { probe: server, reboot: server } };
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: 'Device' });
+
+    expect(report.items).toEqual([
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'passed', executedOn: server },
+      { kind: 'step', uid: 'stpreboo', name: 'reboot', status: 'passed', executedOn: server },
+      { kind: 'step', uid: 'stpexpct', name: 'status', action: 'expect', status: 'passed' },
+    ]);
+  });
+
+  it('says it on the step that failed alone — a skipped row says nothing of a host', async () => {
+    await receiveSessionWorkflow();
+    const server = { kind: 'backend' as const, name: 'Acme' };
+    workflowOutcome = {
+      ok: false,
+      failedStepId: 'reboot',
+      failedPhase: 'fetch',
+      message: 'Connection refused by 127.0.0.1.',
+      stepExecutedOn: { probe: server, reboot: server },
+    };
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: 'Device' });
+
+    expect(report.items).toEqual([
+      { kind: 'step', uid: 'stplistn', name: 'probe', action: 'listen', status: 'skipped' },
+      {
+        kind: 'step',
+        uid: 'stpreboo',
+        name: 'reboot',
+        status: 'failed',
+        error: 'fetch: Connection refused by 127.0.0.1.',
+        executedOn: server,
+      },
+      { kind: 'step', uid: 'stpexpct', name: 'status', action: 'expect', status: 'skipped' },
+    ]);
   });
 
   it('reports the step this host’s check refused as an error with the check’s sentence, the rest skipped', async () => {

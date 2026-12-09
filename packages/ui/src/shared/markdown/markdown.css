@@ -9,6 +9,13 @@
   word-break: break-word;
 }
 
+/* A text set among a surface's own lines — a field's description on a
+ * spec's card — takes that surface's letters and colour. */
+.oh-markdown.oh-markdown-inherit {
+  font-size: inherit;
+  color: inherit;
+}
+
 .oh-markdown > :first-child {
   margin-top: 0;
 }

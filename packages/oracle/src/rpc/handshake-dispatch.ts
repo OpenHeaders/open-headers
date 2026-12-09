@@ -35,8 +35,10 @@ import {
   type DaemonPeerDisplayIdentity,
   emitAuditEntry,
   getIdentitySnapshot,
+  hasAct,
   hasCapability,
   type IdentitySnapshot,
+  isOperator,
   listDeliveredWorkspaceIds,
   markWorkspaceListDelivered,
   type ResolveDaemonPeerUserResult,
@@ -162,6 +164,12 @@ export interface EvaluateHelloOptions {
    * omitted or false → the WELCOME says nothing.
    */
   readonly runsMocks?: boolean;
+  /**
+   * This host tells each peer what its person may do. Stamped onto the
+   * WELCOME only when true, so a joiner keeps what it is told; omitted
+   * or false → the WELCOME says nothing and the joiner keeps nothing.
+   */
+  readonly tellsActs?: boolean;
 }
 
 /**
@@ -290,6 +298,7 @@ export async function evaluateHello(
     ...(user ? { user } : {}),
     ...(options.maxFrameBytes !== undefined ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.runsMocks === true ? { runsMocks: true } : {}),
+    ...(options.tellsActs === true ? { tellsActs: true } : {}),
   };
   return { kind: 'accept', hello, welcome, tokenId, claims };
 }
@@ -370,11 +379,13 @@ export async function handleStateVector(
     const snapshot = await resolveSnapshot(peerConn.claims.userId);
     const isGlobalScope = message.workspaceId === EXTENSION_WORKSPACE_GLOBAL_SCOPE;
     const capability = isGlobalScope ? ('workspace.list' as const) : ('workspace.read' as const);
-    const decision = hasCapability(snapshot, capability, isGlobalScope ? {} : { workspaceId: message.workspaceId });
+    const decision = isGlobalScope
+      ? hasCapability(snapshot, capability)
+      : hasAct(snapshot, 'workspace:read', { workspaceId: message.workspaceId });
     emitAuditEntry({
       actorUserId: peerConn.claims.userId,
       capability,
-      ...(isGlobalScope ? {} : { workspaceId: message.workspaceId }),
+      ...(isGlobalScope ? {} : { act: 'workspace:read' as const, workspaceId: message.workspaceId }),
       decision,
     });
     if (!decision.allow) {
@@ -400,7 +411,7 @@ export async function handleStateVector(
     // revoke, a first join since the ledger exists) streams its full
     // row history on top (the workspace-list scope plan, Part 4), and
     // the ledger marks what the user then holds once SYNCED went out.
-    if (isGlobalScope && snapshot && !snapshot.localAdmin) {
+    if (isGlobalScope && snapshot && !isOperator(snapshot)) {
       const readDelivered = options.readDeliveredWorkspaceIds ?? listDeliveredWorkspaceIds;
       const delivered = await readDelivered(snapshot.principal.id);
       const reveal = new Set(readableWorkspaceIds(snapshot).filter((workspaceId) => !delivered.has(workspaceId)));
@@ -408,7 +419,7 @@ export async function handleStateVector(
       responderOptions = {
         ...responderOptions,
         workspaceListRowFilter: (rowWorkspaceId) =>
-          hasCapability(snapshot, 'workspace.read', { workspaceId: rowWorkspaceId }).allow,
+          hasAct(snapshot, 'workspace:read', { workspaceId: rowWorkspaceId }).allow,
         workspaceListRevealIds: reveal,
       };
     }
@@ -425,7 +436,7 @@ export async function handleStateVector(
     try {
       const fresh = await resolveSnapshot(peerConn.claims.userId);
       const held =
-        fresh && !fresh.localAdmin && fresh.principal.id === markDeliveredFor ? readableWorkspaceIds(fresh) : [];
+        fresh && !isOperator(fresh) && fresh.principal.id === markDeliveredFor ? readableWorkspaceIds(fresh) : [];
       if (held.length > 0) {
         const markDelivered = options.markDeliveredWorkspaceIds ?? markWorkspaceListDelivered;
         await markDelivered(markDeliveredFor, held);

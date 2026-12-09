@@ -423,6 +423,11 @@ export const workbenchSettingsDefs = {
     "c'est activé par défaut dans Chrome et Edge, et vous pouvez le désactiver à tout moment.",
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Le mode débogage est disponible dans Chrome et Edge.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Demander avant d’activer le mode débogage',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Affiche le bandeau de débogage du navigateur et demande d’abord, chaque fois que le mode débogage est activé.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Le mode débogage est disponible dans Chrome et Edge.',
   'workbench.settings.def.inspection.cdpScope.label': 'Attacher à quels onglets',
   'workbench.settings.def.inspection.cdpScope.description':
     "À quels onglets le mode débogage s'attache tant qu'il est activé. « Où DevTools est ouvert » s'attache " +
@@ -557,7 +562,7 @@ export const workbenchSettingsDefs = {
     'mémoire utilisée par onglet de requête ouvert.',
   'workbench.settings.def.requests.executionPlace.label': 'Lieu d’exécution',
   'workbench.settings.def.requests.executionPlace.description':
-    'Où les requêtes API ouvrent leur connexion sur cet appareil, sauf si une requête définit le sien.',
+    'Où les requêtes API et les workflows ouvrent leurs connexions sur cet appareil, sauf si une requête ou un workflow définit le sien.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automatique',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'S’exécute ici quand cet appareil le peut, sinon sur le seul endroit qui le peut.',
@@ -569,7 +574,7 @@ export const workbenchSettingsDefs = {
     'Le serveur qui fournit l’espace de travail ouvre la connexion ; les valeurs résolues lui sont transmises.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Exécuter les requêtes sur un serveur',
   'workbench.settings.def.requests.allowServerExecution.description':
-    "Laisse une requête de cet appareil s'exécuter sur le serveur de l'espace de travail lorsque le serveur est choisi ou que rien d'autre ne peut l'exécuter — la requête est d'abord préparée ici, variables et secrets compris, puis envoyée au serveur. Désactivé, aucune requête de cet appareil ne va sur un serveur ; l'emplacement Serveur indique alors « Désactivé dans les paramètres ».",
+    "Laisse une requête ou une étape de workflow de cet appareil s'exécuter sur le serveur de l'espace de travail lorsque le serveur est choisi ou que rien d'autre ne peut l'exécuter — elle est d'abord préparée ici, variables et secrets compris, puis envoyée au serveur. Désactivé, aucune requête ni étape de workflow de cet appareil ne va sur un serveur ; l'emplacement Serveur indique alors « Désactivé dans les paramètres ».",
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Plus récents en premier',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Ordre de la liste des Server-Sent Events — les événements les plus récents en haut. Désactivez pour ' +

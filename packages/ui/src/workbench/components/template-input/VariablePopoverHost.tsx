@@ -15,8 +15,10 @@
  * popover appears, but typing still works.
  */
 
+import { parseReference } from '@openheaders/core/variables';
 import { createHoverPopoverHost, type HoverPopoverBodyProps } from '@openheaders/ui/shared/popover';
 import CallReferencePopover from './CallReferencePopover';
+import LiveReferencePopover from './LiveReferencePopover';
 import PathParamHoverPopover from './PathParamHoverPopover';
 import { classifyCallReference } from './use-ref-classifier';
 import VariableHoverPopover from './VariableHoverPopover';
@@ -92,6 +94,22 @@ function VariablePopoverBody({
         anchorEl={state.anchorEl}
         reference={state.reference}
         mockAnswer={state.mockAnswer === true}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        visible={visible}
+      />
+    );
+  }
+  // A live value is made by a workflow's run, not kept in a scope: its
+  // own card, which names the workflow and runs it.
+  const parsed = parseReference(state.reference);
+  if (parsed.ok && parsed.ref.namespace === 'live') {
+    return (
+      <LiveReferencePopover
+        anchorEl={state.anchorEl}
+        reference={state.reference}
+        name={parsed.ref.name}
+        onClose={onClose}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         visible={visible}

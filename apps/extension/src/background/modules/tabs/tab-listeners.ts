@@ -16,6 +16,7 @@ import { runtime, tabs, webNavigation, windows } from '@utils/browser-api.js';
 import { logger } from '@utils/logger';
 
 import { isMainFrame } from '../../correlator-host/main-frame-registry';
+import { listenForPorts } from '../../early-ports';
 import { mainFrameRequestIdsMatchingCommit } from '../../tab-telemetry-source/main-frame-chain';
 import { checkIfUrlMatchesAnyRule } from '../request-tracker';
 import {
@@ -258,7 +259,7 @@ export function setupTabListeners(options: SetupTabListenersOptions): void {
   // both surfaces drive their own badge state while open, so on close
   // we re-derive from the underlying counters. The presence port name
   // is set by the UI side via `bridge.presence(surface.presenceName)`.
-  runtime.onConnect?.addListener((port: chrome.runtime.Port) => {
+  listenForPorts((port: chrome.runtime.Port) => {
     if (port.name !== 'popup' && port.name !== 'sidepanel') return;
 
     if (

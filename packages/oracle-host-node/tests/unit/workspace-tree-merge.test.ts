@@ -97,6 +97,7 @@ function emptyState(): WorkspaceTreeState {
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],

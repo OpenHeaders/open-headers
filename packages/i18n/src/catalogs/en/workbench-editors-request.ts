@@ -1223,7 +1223,7 @@ export const workbenchEditorsRequest = {
     'Maximum response body size read off the wire; anything past it is cut off and the response is marked as truncated. Leave empty for the default limit of 2,048 KB (2 MB). Raise it up to 10,240 KB (10 MB) for larger payloads, or lower it to test how a truncated response looks.',
   'workbench.editors.request.settings.executionPlace': 'Runs on',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Where this request’s connection opens: Automatic, or one of the places this device knows, named as the list shows them. Saved with the request on this device only — it never syncs to anyone else. Automatic runs it here when this device can, otherwise on the one place that can. The place button after Save edits the same choice.',
+    'Where this request’s connection opens: Automatic, or one of the places this device knows, named as the list shows them. Kept on this device only — it never syncs to anyone else. Automatic runs it here when this device can, otherwise on the one place that can. The place button after Save edits the same choice.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Automatic',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1340,6 +1340,67 @@ export const workbenchEditorsRequest = {
     'Use only if you trust everyone who can edit this workspace’s scripts',
   'workbench.editors.request.settings.scriptModeScopeNote':
     'Applies to every request in this workspace, on this device only — the choice never syncs.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Not trusted on this device',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    'Scripts in this collection do not run and its requests read no secret kept on this device until you trust it.',
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    'Scripts in this workspace do not run and its requests read no secret kept on this device until you trust it; whatever its editors change later is trusted with it.',
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'This workspace runs scripts in Developer mode: once trusted, these get full system access.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script in this collection, its folders and its requests',
+      other: '{count} scripts in this collection, its folders and its requests',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: "{count} script in this workspace's collections, folders and requests",
+      other: "{count} scripts in this workspace's collections, folders and requests",
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'None',
+  'workbench.editors.request.arrivalTrust.note': 'On this device only — the choice never syncs.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Trust this collection',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Trust this workspace',
+  'workbench.editors.request.arrivalTrust.failed': 'The choice could not be kept. Try again.',
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Not trusted · {count} script not run',
+      other: 'Not trusted · {count} scripts not run',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Not trusted',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Sent before it was trusted',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Sent before trust · {count} script not run',
+      other: 'Sent before trust · {count} scripts not run',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Sent before trust',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    "This request ran without its scripts and without this device's secrets: it was not trusted on this device.",
+  'workbench.editors.request.arrivalTrust.notRun': 'Not run',
+  'workbench.editors.request.arrivalTrust.notRead': 'Not read',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'OAuth 2.0 token',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Client certificate',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Proxy credentials',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Trust it, then try again.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Trusted now: try again.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Send again',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    "This request is running without its scripts and without this device's secrets: it was not trusted on this device when it started.",
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Trust it, then start it again.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Trusted now: start it again.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Started before it was trusted',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Started before trust · {count} script not run',
+      other: 'Started before trust · {count} scripts not run',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Started before trust',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

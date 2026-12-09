@@ -2,15 +2,20 @@
  * The renderer scope a page-realm session's script hooks answer
  * against — what the page host's `oh.*` servicing reads in place of
  * the oracle mirrors a node host has: variables through the renderer
- * resolver's full scope walk, the workspace variables for `set`, the
- * vault mirror for `vault.get`, the Package Library for `oh.require`.
- * Built per Connect by the session editors' page-session factories
- * (`ws-page-session.ts`, `mqtt-page-session.ts`) from the same resolver
- * the templates resolve through.
+ * resolver's full scope walk, the workspace's row of a name for `set`,
+ * the vault mirror for `vault.get`, the Package Library for
+ * `oh.require`. Built per Connect by the session editors' page-session
+ * factories (`ws-page-session.ts`, `mqtt-page-session.ts`) from the
+ * same resolver the templates resolve through.
+ *
+ * A hook's write lands in that resolver's workspace layer
+ * (`takeWorkspaceVariable`), so the next read resolves with it and the
+ * next write of the same name finds the row it made — the copy taken
+ * at Connect alone would mint a second row.
  */
 
 import type { ScriptPackageModule } from '@openheaders/core/scripts';
-import type { Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { Variable, Vault } from '@openheaders/core/types';
 import type {
   buildRendererResolver,
   RendererResolverInputs,
@@ -24,7 +29,12 @@ export interface PageScriptScope {
   /** The renderer resolver's read of one name — the full scope walk;
    *  `null` when nothing in scope defines it. */
   resolveVariable(name: string): string | null;
-  workspaceVariables: WorkspaceVariables;
+  /** The workspace's row of this name as the resolver holds it — a
+   *  `set` keeps an existing row's uid and type. */
+  findWorkspaceVariable(name: string): Variable | undefined;
+  /** Take a workspace variable a hook wrote into the resolver's
+   *  workspace layer. */
+  takeWorkspaceVariable(variable: Variable): void;
   vault: Vault;
   packages: ScriptPackageModule[];
 }
@@ -45,7 +55,8 @@ export function buildPageScriptScope(
       const result = resolver.resolveTemplate(`{{${name}}}`, context);
       return result.variables.every((v) => v.resolved) ? result.result : null;
     },
-    workspaceVariables: inputs.workspaceVariables,
+    findWorkspaceVariable: (name) => resolver.findWorkspaceVariable(name),
+    takeWorkspaceVariable: (variable) => resolver.putWorkspaceVariable(variable),
     vault: inputs.vault,
     packages: [...packages],
   };

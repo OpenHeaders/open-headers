@@ -73,9 +73,17 @@ export const panel = {
   'panel.filter.placeholder': 'Filtern',
   'panel.filter.clear': 'Leeren',
   'panel.filter.clearAria': 'Filter leeren',
-  'panel.filter.matchCase': 'Groß-/Kleinschreibung beachten (Alt+C)',
-  'panel.filter.wholeWord': 'Nur ganze Wörter (Alt+W)',
-  'panel.filter.regex': 'Regulären Ausdruck verwenden (Alt+R)',
+  'panel.filter.matchCase': 'Groß-/Kleinschreibung beachten ({shortcut})',
+  'panel.filter.wholeWord': 'Nur ganze Wörter ({shortcut})',
+  'panel.filter.regex': 'Regulären Ausdruck verwenden ({shortcut})',
+  'panel.filter.info.title': 'Textabgleich',
+  'panel.filter.info.summary':
+    'Der eingegebene Text passt an jeder Stelle, ohne Rücksicht auf Groß- und Kleinschreibung. Drei Schalter ändern das.',
+  'panel.filter.info.matchCase':
+    'Groß-/Kleinschreibung beachten: Groß- und Kleinbuchstaben müssen übereinstimmen. {shortcut}',
+  'panel.filter.info.wholeWord': 'Nur ganze Wörter: Der Text darf nicht in einem längeren Wort stehen. {shortcut}',
+  'panel.filter.info.regex': 'Regulärer Ausdruck: Der Text wird als Muster gelesen. {shortcut}',
+  'panel.filter.info.aria': 'Über den Textabgleich',
   'panel.filter.more': 'Mehr',
   'panel.filter.hiddenClearFilter': 'Filter leeren',
   'panel.filter.hiddenDismiss': 'Ausblenden',
@@ -89,6 +97,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Data-URLs ausblenden',
   'panel.moreFilters.hideExtensionUrls': 'Erweiterungs-URLs ausblenden',
   'panel.moreFilters.blockedRequests': 'Blockierte Anfragen',
+  'panel.moreFilters.subdomain': 'Subdomain-Anfragen',
   'panel.moreFilters.thirdParty': 'Drittanbieter-Anfragen',
   'panel.moreFilters.swRequests': 'Service-Worker-Anfragen',
   'panel.moreFilters.sendsCookies': 'Anfragen, die Cookies senden',
@@ -229,6 +238,8 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Nur anzeigen',
   'panel.info.moreFilters.blocked': 'Blockierte Anfragen',
   'panel.info.moreFilters.blockedDesc': 'Beschränkt die Liste auf Anfragen, die eine Regel blockiert hat.',
+  'panel.info.moreFilters.subdomain': 'Subdomain-Anfragen',
+  'panel.info.moreFilters.subdomainDesc': 'Auf Anfragen an einen anderen Host unter der Domain der Seite beschränken.',
   'panel.info.moreFilters.thirdParty': 'Drittanbieter-Anfragen',
   'panel.info.moreFilters.thirdPartyDesc':
     'Beschränkt auf Anfragen, deren Origin sich von der der Seite unterscheidet.',
@@ -369,6 +380,28 @@ export const panel = {
   'panel.status.theme.dark': 'Dunkel',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Dem fokussierten Tab folgen',
+  'panel.heldWindow.stillOn': 'Weiterhin auf',
+  'panel.heldWindow.frontNotInspectable': 'Der fokussierte Tab kann nicht untersucht werden.',
+  'panel.heldWindow.unsavedEdit': 'Eine ungespeicherte Änderung hält das Fenster auf diesem Tab.',
+  'panel.heldWindow.debugOn': 'Der Debug-Modus ist an: Jeder Tab, dem das Fenster folgt, wird debuggt.',
+  'panel.heldWindow.noTab': 'Kein Tab zum Untersuchen',
+  'panel.heldWindow.waiting': 'Warten auf einen Tab',
+  'panel.heldWindow.waitingHint': 'Zu einer Webseite wechseln, um sie zu untersuchen.',
+  'panel.heldWindow.card.about':
+    'Das Fenster zeigt den aktiven Tab des Browserfensters, in das zuletzt geklickt wurde.',
+  'panel.heldWindow.card.off': 'Aus: Das Fenster bleibt auf „{tab}“.',
+  'panel.heldWindow.card.on': 'An: Das Fenster ist auf dem fokussierten Tab, „{tab}“.',
+  'panel.heldWindow.card.cannotShow': 'Weiterhin auf „{tab}“: Der fokussierte Tab kann nicht untersucht werden.',
+  'panel.heldWindow.card.unsavedEdit': 'Weiterhin auf „{tab}“: Eine ungespeicherte Änderung hält das Fenster dort.',
+  'panel.heldWindow.card.noTab':
+    'Kein Tab zum Untersuchen. Das Fenster übernimmt die nächste Webseite, die zum fokussierten Tab wird.',
+  'panel.heldWindow.card.window': 'Fenster {number}',
+  'panel.heldWindow.card.lastClicked': 'zuletzt angeklickt',
+  'panel.heldWindow.card.legendActive': 'in seinem Fenster aktiv',
+  'panel.heldWindow.card.legendOn': 'dieses Fenster ist darauf',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Diesen Bereich einklappen',
@@ -387,7 +420,6 @@ export const panel = {
   // source chips and group badges reuse the tool-window label keys.
   'panel.search.placeholder': 'Suchen (Eingabetaste drücken)',
   'panel.search.inputAria': 'Erfasste Daten durchsuchen',
-  'panel.search.syntaxHelp': 'Hilfe zur Suchsyntax',
   'panel.search.run': 'Suchen',
   'panel.search.runTitle': 'Suche ausführen (Eingabetaste)',
   'panel.search.cancel': 'Abbrechen',

@@ -27,6 +27,10 @@ import '@/host/install-cdp-capability';
 import '@/host/install-csp-exempt-capability';
 import '@/host/install-whats-new-capability';
 import '@/host/install-workflow-authoring';
+import '@/host/install-page-identity-realm';
+import '@/host/install-spec-rules';
+// The script editor says what a script's room has here.
+import '@/host/install-script-engine-room';
 import { registerCapability } from '@openheaders/core/capabilities';
 import { createBridgedServerSignIn } from '@openheaders/core/identity';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
@@ -36,6 +40,8 @@ import Workbench from '@openheaders/ui/workbench/App';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import { App as AntApp } from 'antd';
 import { createRoot } from 'react-dom/client';
+import { WORKER_PLACE_MARKERS } from '@/background/modules/request-executor/place-markers';
+import { createBrowserWindows } from '@/host/browser-windows';
 import { companionReveal } from '@/host/companion-reveal';
 import { desktopLaunch } from '@/host/desktop-launch';
 import { nmAutoPair } from '@/host/nm-auto-pair';
@@ -85,11 +91,23 @@ registerCapability('companionReveal', companionReveal);
 // `install-grpc-invoke-host` above — the call executes in this page.
 
 // The HTTP / GraphQL-query Send honours an explicit execution place
-// (the SW's delegated leg) — the curated entry carries it too.
-registerCapability('delegatedRequestDispatch', () => true);
+// (the SW's delegated leg, declared beside its executor) — the curated
+// entry carries it too.
+registerCapability('delegatedRequestDispatch', () => WORKER_PLACE_MARKERS.delegatedRequestDispatch);
+
+// A mock's Start honours an explicit place too: the SW reads the mock
+// and resolves its values, and the named backend runs it — the reader
+// offers a place only where that backend said it runs mocks.
+registerCapability('delegatedMockDispatch', () => true);
 
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.
+// With it, the browser's windows and tabs, which Debug mode's card draws:
+// the popup / panel / sidepanel get this via `install-capabilities`.
+if (getBrowserAPI().debugger !== undefined) {
+  const browserWindows = createBrowserWindows();
+  registerCapability('browserWindows', () => browserWindows);
+}
 
 // Subscribe every entity mirror to `syncBroadcast` and kick off each
 // snapshot RPC before React mounts — see `eager-mirror-init.ts` for

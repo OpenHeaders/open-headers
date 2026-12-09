@@ -323,6 +323,11 @@ export const workbenchSettingsDefs = {
   'workbench.settings.def.inspection.cdpEnabled.description':
     '以与浏览器内置开发者工具相同的深度检查和修改请求——页面加载、worker 和 iframe，而不只是页面级 fetch。开启期间浏览器会在每个已附加的标签页上显示调试横幅；它默认关闭，你可以随时开启。',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint': '调试模式在 Chrome 和 Edge 中可用。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': '开启调试模式前先询问',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    '每次开启调试模式时，先显示浏览器的调试横幅并询问。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    '调试模式在 Chrome 和 Edge 中可用。',
   'workbench.settings.def.inspection.cdpScope.label': '附加到哪些标签页',
   'workbench.settings.def.inspection.cdpScope.description':
     '开启时调试模式附加到哪些标签页。“DevTools 打开处”附加到开着开发者工具的浏览器标签页。“聚焦的标签页”跟随活动的浏览器标签页，无需打开开发者工具——切换到新标签页或内部页面时，保持附加在之前的标签页上而不是来回抖动。“两者”将二者结合。无论此选择如何，也可以从底栏把单个浏览器标签页固定进来。',
@@ -427,7 +432,7 @@ export const workbenchSettingsDefs = {
     '执行器为显示保留的响应体大小。更大的响应体会在此上限处截断——完整大小仍会被测量并报告。提高上限会增加每个打开的请求标签页的内存占用。',
   'workbench.settings.def.requests.executionPlace.label': '执行位置',
   'workbench.settings.def.requests.executionPlace.description':
-    '除非请求自行设置，否则 API 请求在此设备上建立连接的位置。',
+    '除非请求或工作流自行设置，否则 API 请求和工作流在此设备上建立连接的位置。',
   'workbench.settings.def.requests.executionPlace.option.auto.label': '自动',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     '此设备可行时在此运行，否则在唯一可行的位置运行。',
@@ -437,7 +442,7 @@ export const workbenchSettingsDefs = {
     '提供该工作区的服务器建立连接；已解析的值会传送到该处。',
   'workbench.settings.def.requests.allowServerExecution.label': '在服务器上运行请求',
   'workbench.settings.def.requests.allowServerExecution.description':
-    '当选择了服务器或没有其他地方能运行时，允许此设备的请求在工作区的服务器上运行：请求先在此处填充（含变量与密钥），再发送到服务器。关闭后，此设备的任何请求都不会发往服务器，服务器这一运行位置会显示“已在设置中关闭”。',
+    '当选择了服务器或没有其他地方能运行时，允许此设备的请求或工作流步骤在工作区的服务器上运行：先在此处填充（含变量与密钥），再发送到服务器。关闭后，此设备的任何请求和工作流步骤都不会发往服务器，服务器这一运行位置会显示“已在设置中关闭”。',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': '最新在前',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     '服务器发送事件列表的顺序——最新事件在顶部。关闭则从最旧开始读。列表工具栏更改的是同一设置。',

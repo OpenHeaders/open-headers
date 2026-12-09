@@ -79,7 +79,7 @@ describe('WorkspaceVariablesCache', () => {
     const intent = setWorkspaceVar(ctxFactory(), {
       variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' },
     });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     const snap = cache.getWorkspaceVariables();
     expect(snap.variables.map((v) => v.name).sort()).toEqual(['A', 'B']);
     cache.dispose();
@@ -116,7 +116,7 @@ describe('WorkspaceVariablesCache', () => {
     const intent = setWorkspaceVar(ctxFactory(), {
       variable: { uid: 'vrwsvarb2', name: 'B', value: '2', type: 'default' },
     });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
     expect(cache.getWorkspaceVariables().variables.map((v) => v.name)).toEqual(['A']);
   });
 });
@@ -148,7 +148,7 @@ describe('WorkspaceVariablesCache — a record that was never seeded', () => {
     const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);
     await cache.hydrateFromStorage();
 
-    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch, 'person');
     await flush();
 
     expect(cache.getWorkspaceVariables()).toEqual(makeWorkspaceVars([apiUrl]));
@@ -160,7 +160,7 @@ describe('WorkspaceVariablesCache — a record that was never seeded', () => {
     const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);
     await cache.hydrateFromStorage();
 
-    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch, 'person');
 
     const file = serializeWorkspaceVariables({ value: cache.getWorkspaceVariables() });
     expect(parseWorkspaceVariables(file).value).toEqual(makeWorkspaceVars([apiUrl]));
@@ -168,7 +168,7 @@ describe('WorkspaceVariablesCache — a record that was never seeded', () => {
   });
 
   it('rewrites a stored record that lacks its schema version when the log holds the variables', async () => {
-    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch);
+    await schemaOracle.apply(setWorkspaceVar(ctxFactory(), { variable: apiUrl }).batch, 'person');
     seedStorage(key.key, { variables: [apiUrl] });
 
     const cache = createWorkspaceVariablesCache('ws-1', schemaOracle, broadcast, ctxFactory);

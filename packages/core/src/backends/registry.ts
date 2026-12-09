@@ -28,6 +28,7 @@ import { OH } from '../storage/keys';
 import type { BackendConnection } from '../types';
 import { createMutex } from '../utils/mutex';
 import { uuidv7 } from '../utils/uuidv7';
+import { clearBackendActs } from './acts';
 import { dismissBackendIdentityChange } from './identity-changes';
 import { pruneBackendOrgConflictsForBackend } from './org-conflicts';
 
@@ -174,6 +175,7 @@ export async function removeBackend(id: string): Promise<boolean> {
   await pruneJoinedOrgsForBackend(id);
   await pruneBackendOrgConflictsForBackend(id);
   await dismissBackendIdentityChange(id);
+  await clearBackendActs(id);
   return true;
 }
 

@@ -61,6 +61,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': '저장 안 함',
   'workbench.tabbar.closeGuard.cancel': '취소',
   'workbench.tabbar.closeGuard.save': '변경 사항 저장',
+  'workbench.tabbar.closeGuard.noSaveTitle': '이 탭을 닫으시겠습니까?',
+  'workbench.tabbar.closeGuard.noSaveBody': '탭에 저장되지 않은 변경이 있습니다.',
+  'workbench.tabbar.closeGuard.closeTab': '탭 닫기',
   'workbench.tabbar.closeGuard.draftTitle': '초안을 버리시겠습니까?',
   'workbench.tabbar.closeGuard.draftBody':
     '항목은 아직 게시되지 않았습니다. 버리면 초안이 삭제됩니다. 유지하면 사이드바에 남아 나중에 마무리할 수 있습니다.',
@@ -120,6 +123,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '신뢰된 인증서 열기',
   'workbench.shell.commandPalette.cmd.openLiveVariables': '라이브 변수 열기',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': '패키지 라이브러리 열기',
+  'workbench.shell.commandPalette.cmd.openRulesFile': '규칙 파일 열기',
   'workbench.shell.commandPalette.cmd.openEnvironment': '환경 열기: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -366,6 +370,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': '워크플로',
   'workbench.toolWindows.notifications': '알림',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '사양 미리보기',
   'workbench.toolWindows.varScope': '변수 범위',
   'workbench.toolWindows.variables': '변수',
   'workbench.toolWindows.workflowStatus': '워크플로 상태',
@@ -392,6 +397,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '참조로 나타나며, 변수를 받는 모든 곳에서 쓸 수 있습니다.',
   'workbench.toolWindows.info.docs.summary':
     '규칙, 변수, 워크플로, 그리고 워크벤치 자체에 대한 앱 내 문서입니다. 앱을 떠나지 않고 둘러볼 수 있습니다.',
+  'workbench.toolWindows.info.specPreview.summary':
+    '열려 있는 사양에서 커서가 있는 부분을 현재 텍스트 그대로 문서처럼 보여 줍니다.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     '활성 탭이 참조하는 변수와 그 변수가 해석되는 모든 범위입니다. 접두사 없는',
   'workbench.toolWindows.info.varScope.summaryMiddle': '참조는 아래 우선순위를 차례로 거칩니다.',
@@ -1257,10 +1264,17 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': '키를 수정자 키로 씁니다.',
   'workbench.shortcuts.regionsCaption': '네 가지 키 조합이 포커스를 네 셸 영역 중 하나에 둡니다.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': '워크벤치',
+  'workbench.docs.nav.area.openHeaders.summary': '제품이 무엇인지, 어떻게 비교되는지, 무엇이 출시되었는지.',
+  'workbench.docs.nav.area.httpRules.summary': '방문하는 페이지의 요청과 응답을 바꾸는 규칙.',
+  'workbench.docs.nav.area.variables.summary': '규칙, 요청, 워크플로가 모두 읽는 값.',
+  'workbench.docs.nav.area.workbench.summary': '창 자체: 탭, 상태, 단축키.',
+  'workbench.docs.nav.area.apiRequests.summary': '직접 만들어 보내고 컬렉션에 저장하는 요청.',
+  'workbench.docs.nav.area.workflows.summary': '저장된 요청을 단계로 연결해 수동으로 또는 일정에 따라 실행.',
   'workbench.docs.nav.group.concepts': '개념',
   'workbench.docs.nav.group.modifyRequests': '요청 수정',
   'workbench.docs.nav.group.modifyResponses': '응답 수정',
@@ -1280,6 +1294,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': '작업',
   'workbench.docs.nav.actions.summary':
     '규칙의 “실행” 절반: 요청 수정, 응답 수정 또는 코드 실행. 조건과 짝을 이룹니다.',
+  'workbench.docs.nav.apiRequestsOverview.title': '개요',
+  'workbench.docs.nav.apiRequestsOverview.summary': '요청이 저장되는 곳, 요청을 설정하는 항목, 요청으로 할 수 있는 일.',
+  'workbench.docs.nav.workflowsOverview.title': '개요',
+  'workbench.docs.nav.workflowsOverview.summary': '워크플로가 무엇인지, 단계가 하는 일, 실행을 읽는 방법.',
   'workbench.docs.nav.variables.title': '변수',
   'workbench.docs.nav.variables.summary':
     '다섯 가지 변수 범위 (vault, 환경, 컬렉션, 워크스페이스, live)와 참조가 해석되는 방식.',

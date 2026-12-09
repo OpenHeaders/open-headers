@@ -22,7 +22,7 @@ import {
   RoadmapMilestonesDiagram,
   RoadmapWebAppDiagram,
 } from '../diagrams';
-import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph } from '../shared';
+import { Callout, DiagramFrame, DocHeading, DocLink, DocParagraph } from '@openheaders/ui/shared/docs/shared';
 
 // ── Open Headers: What do we do (differently) ───────────────────
 

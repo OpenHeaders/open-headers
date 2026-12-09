@@ -41,5 +41,5 @@ export async function recordWorkspaceSnapshotWatermark(
 ): Promise<void> {
   if (Object.keys(snapshot.takenAtHlc).length === 0) return;
   const { batch } = recordSnapshotWatermark(options.makeContext(), { vector: snapshot.takenAtHlc });
-  await applySyncRequest({ type: 'oh.sync.apply', batch, applyOrigin: 'inbound' });
+  await applySyncRequest({ type: 'oh.sync.apply', batch }, 'inbound');
 }

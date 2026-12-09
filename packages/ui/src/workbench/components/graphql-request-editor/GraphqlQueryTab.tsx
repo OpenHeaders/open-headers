@@ -79,14 +79,18 @@ export interface GraphqlExplorerSources {
   /** The endpoint is set — introspection has somewhere to go. */
   canIntrospect: boolean;
   introspecting: boolean;
-  onIntrospect: () => void;
+  /** Handed in only where that send is offered: the explorer has no
+   *  Introspect, Refresh or Try again without it. */
+  onIntrospect?: () => void;
   /** Introspection is the active source — the explorer header offers Refresh. */
   refreshable: boolean;
   /** The last introspection's failure, one line — the scaffold shows it with a retry. */
   error: string | null;
   /** Switches to the Schema tab, where the spec picker lives. */
   onUseSpec: () => void;
-  onImportSchema: () => void;
+  /** Handed in only where the person may make a spec: the scaffold has
+   *  no import action without it. */
+  onImportSchema?: () => void;
 }
 
 interface GraphqlQueryTabProps {
@@ -301,8 +305,9 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
     source === 'spec'
       ? t('workbench.editors.graphql.explorer.useSpec')
       : t('workbench.editors.graphql.explorer.importSchema');
-  const localSourceAction = (source: (typeof EXPLORER_LOCAL_SOURCES)[number]): (() => void) =>
+  const localSourceAction = (source: (typeof EXPLORER_LOCAL_SOURCES)[number]): (() => void) | undefined =>
     source === 'spec' ? sources.onUseSpec : sources.onImportSchema;
+  const localSources = EXPLORER_LOCAL_SOURCES.filter((source) => localSourceAction(source) !== undefined);
 
   const firstProblem = variableProblems[0];
 
@@ -319,7 +324,9 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                 builder={builder}
                 onHide={() => onExplorerCollapsedChange(true)}
                 refresh={
-                  sources.refreshable ? { refreshing: sources.introspecting, onRefresh: sources.onIntrospect } : null
+                  sources.refreshable && sources.onIntrospect !== undefined
+                    ? { refreshing: sources.introspecting, onRefresh: sources.onIntrospect }
+                    : null
                 }
               />
             ) : (
@@ -327,7 +334,8 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
               // the top, then the CTA scaffold centered in the rest: the glyph,
               // the fact, ONE slot the endpoint decides — the hint until the
               // URL is set, the introspection action after — a rule, and the
-              // two endpoint-free sources in a row under it.
+              // two endpoint-free sources in a row under it. Where the fetch
+              // is not offered the slot and its rule are not drawn.
               <div
                 style={{
                   height: '100%',
@@ -352,15 +360,17 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                         <Text type="secondary" style={{ fontSize: 11, wordBreak: 'break-word' }}>
                           {sources.error}
                         </Text>
-                        <Button
-                          size="small"
-                          loading={sources.introspecting}
-                          onClick={sources.onIntrospect}
-                          style={{ fontSize: 11, marginTop: 2 }}
-                          data-testid="graphql-explorer-retry"
-                        >
-                          {t('workbench.editors.graphql.explorer.tryAgain')}
-                        </Button>
+                        {sources.onIntrospect !== undefined && (
+                          <Button
+                            size="small"
+                            loading={sources.introspecting}
+                            onClick={sources.onIntrospect}
+                            style={{ fontSize: 11, marginTop: 2 }}
+                            data-testid="graphql-explorer-retry"
+                          >
+                            {t('workbench.editors.graphql.explorer.tryAgain')}
+                          </Button>
+                        )}
                       </div>
                     }
                     style={{ margin: '8px 8px 0 0', padding: '6px 10px', fontSize: 12, alignItems: 'flex-start' }}
@@ -383,26 +393,30 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                 <Text strong style={{ fontSize: 13 }}>
                   {t('workbench.editors.graphql.explorer.emptyTitle')}
                 </Text>
-                {sources.canIntrospect ? (
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={<CloudDownloadOutlined />}
-                    loading={sources.introspecting}
-                    onClick={sources.onIntrospect}
-                    style={EXPLORER_LINK_STYLE}
-                    data-testid="graphql-explorer-introspect"
-                  >
-                    {sources.introspecting
-                      ? t('workbench.editors.graphql.explorer.introspecting')
-                      : t('workbench.editors.graphql.explorer.introspect')}
-                  </Button>
-                ) : (
-                  <Text type="secondary" style={{ fontSize: 12 }} data-testid="graphql-explorer-hint">
-                    {t('workbench.editors.graphql.explorer.emptyHint')}
-                  </Text>
+                {sources.onIntrospect !== undefined && (
+                  <>
+                    {sources.canIntrospect ? (
+                      <Button
+                        type="link"
+                        size="small"
+                        icon={<CloudDownloadOutlined />}
+                        loading={sources.introspecting}
+                        onClick={sources.onIntrospect}
+                        style={EXPLORER_LINK_STYLE}
+                        data-testid="graphql-explorer-introspect"
+                      >
+                        {sources.introspecting
+                          ? t('workbench.editors.graphql.explorer.introspecting')
+                          : t('workbench.editors.graphql.explorer.introspect')}
+                      </Button>
+                    ) : (
+                      <Text type="secondary" style={{ fontSize: 12 }} data-testid="graphql-explorer-hint">
+                        {t('workbench.editors.graphql.explorer.emptyHint')}
+                      </Text>
+                    )}
+                    <Divider style={{ margin: '8px 0 4px', minWidth: 0, width: 'min(100%, 320px)' }} />
+                  </>
                 )}
-                <Divider style={{ margin: '8px 0 4px', minWidth: 0, width: 'min(100%, 320px)' }} />
                 <div
                   style={{
                     display: 'flex',
@@ -412,7 +426,7 @@ const GraphqlQueryTab: React.FC<GraphqlQueryTabProps> = ({
                     rowGap: 6,
                   }}
                 >
-                  {EXPLORER_LOCAL_SOURCES.map((source) => (
+                  {localSources.map((source) => (
                     <Button
                       key={source}
                       type="link"

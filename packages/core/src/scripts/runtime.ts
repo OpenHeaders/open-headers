@@ -11,16 +11,20 @@
  *   • the extension's sandbox iframe posts to its parent document;
  *   • the desktop's Safe-mode page posts on its own window (the preload
  *     bridges to IPC);
- *   • the desktop's Developer worker rides `process.parentPort`;
- *   • the daemon's permission fork rides the fork IPC channel.
+ *   • the desktop's Developer worker rides `process.parentPort`.
  *
  * Each runtime file is then a few lines: mint the loop with its `post`,
  * wire its transport's inbound messages to {@link ScriptRuntime.handleMessage},
  * and announce readiness once the listener is attached — never before,
  * so the broker's first execute cannot race the wiring.
+ *
+ * Every runtime behind this loop shares its event loop with the script
+ * it runs, so the loop holds each run to its time by the platform's
+ * timer (`./run-deadline`).
  */
 
 import type { ScriptHostRequest, ScriptHostResponse, ScriptWireMessage } from './index';
+import { holdByTimer } from './run-deadline';
 import { endScriptSession, executeScript, type ScriptRunnerDeps } from './runner';
 
 export interface ScriptRuntime {
@@ -36,7 +40,7 @@ export type ScriptRuntimePost = (message: ScriptWireMessage) => void;
 
 export function createScriptRuntime(
   post: ScriptRuntimePost,
-  deps: Omit<ScriptRunnerDeps, 'sendHostRequest'> = {},
+  deps: Pick<ScriptRunnerDeps, 'scopeExtras'> = {},
 ): ScriptRuntime {
   // Each inbound `script.host-response` resolves the waiting promise.
   const pendingHostRpcs = new Map<string, (response: ScriptHostResponse) => void>();
@@ -51,6 +55,7 @@ export function createScriptRuntime(
 
   const runnerDeps: ScriptRunnerDeps = {
     sendHostRequest,
+    holdToTime: holdByTimer,
     ...(deps.scopeExtras ? { scopeExtras: deps.scopeExtras } : {}),
   };
 

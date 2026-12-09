@@ -85,6 +85,7 @@ import type {
 import type { SettingsCarrier } from '@openheaders/core/settings-inheritance';
 import { NO_TOTP_COOLDOWN, type TotpCooldownPlane } from '@openheaders/core/totp';
 import type {
+  ExecutedHeldBack,
   ExecutedMqttEnd,
   ExecutedMqttEvent,
   ExecutedMqttGrant,
@@ -103,15 +104,19 @@ import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store
 import { sessionDialPolicy } from '../dial-policy';
 import { DEFAULT_RECONNECT_PERIOD_MS, reconnectDelayMs } from '../reconnect-policy';
 import { resolveRequestSettings, resolveSessionAuth } from '../request-exec/ancestor-chain';
+import { settingsUnderHold } from '../request-exec/leaf-hold';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
+  NO_WORKSPACE_VARIABLE_LAYER,
   type SessionPrepare,
   type SessionReferencesSecret,
   type SessionResolve,
+  type SessionTakeWorkspaceVariable,
 } from '../request-exec/session-resolution';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import {
@@ -179,6 +184,10 @@ export interface ExecuteMqttSessionOptions {
   /** Host-injected pre-pass before a batch of templates resolves — the
    *  WS executor's exact contract (the `resolution` twin). */
   prepareResolution?: SessionPrepare;
+  /** Host-injected write half — the WS executor's exact contract (the
+   *  `resolution` twin): a workspace variable a hook wrote, put into
+   *  the layer the closure resolves through. */
+  takeWorkspaceVariable?: SessionTakeWorkspaceVariable;
   /** Host-injected "names a secret-manager entry" check — the WS
    *  executor's exact contract: an outbound PUBLISH whose template
    *  does is stamped secret-bearing so the timeline masks it (L3). */
@@ -190,6 +199,13 @@ export interface ExecuteMqttSessionOptions {
    * with an injected resolution = no gate, no record.
    */
   totp?: TotpCooldownPlane;
+  /**
+   * Host-injected hold — the WS executor's exact contract (the
+   * `resolution` twin): this device holds the session back, and the
+   * injected halves already answer nothing it keeps secret
+   * (`session-hold.ts`).
+   */
+  held?: SessionHold;
   /** Host-injected ancestor auth chain (outer → inner) — for page
    *  realms whose oracle mirrors are empty (the `resolution` twin);
    *  absent = the executor walks the tree index. */
@@ -484,7 +500,13 @@ export async function executeMqttSession(
   const prepare = oracleResolution?.prepare ?? options.prepareResolution ?? NO_PREPARE;
   const referencesSecret = oracleResolution?.referencesSecret ?? options.referencesSecret ?? NEVER_SECRET;
   const totp = oracleResolution?.totp ?? options.totp ?? NO_TOTP_COOLDOWN;
-  const resolution = { prepare, resolve: resolveWith };
+  const takeWorkspaceVariable =
+    oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
+  const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
+  // Trust at arrival as the resolution read it at this Connect — every
+  // rider and every redial ride the same reading.
+  const hold = oracleResolution !== null ? oracleResolution.held : (options.held ?? null);
+  let heldBack: ExecutedHeldBack | undefined;
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After close through this scope (a code
   // they read is no wire usage); the pre-wire hooks through their
@@ -513,12 +535,19 @@ export async function executeMqttSession(
   // own defined knob wins, an absent one reads the nearest ancestor
   // that sets it (THE core rule; the injected chain serves page realms
   // whose oracle mirrors are empty). Every knob below reads the
-  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot.
-  const { settings, attribution: inheritedSettings } = resolveRequestSettings(
+  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot. A
+  // held session whose resolution reads a vault names no entry of it by
+  // a setting (`leaf-hold.ts`); an injected resolution reads none, held
+  // or not, and its settings stay as resolved.
+  const { settings: effective, attribution: inheritedSettings } = resolveRequestSettings(
     'mqtt',
     request,
     options.workspaceId,
     options.settingsChain,
+  );
+  const { settings, entries: entriesNotRead } = settingsUnderHold(
+    oracleResolution !== null && hold !== null,
+    effective,
   );
 
   const version: MqttProtocolVersion =
@@ -552,18 +581,32 @@ export async function executeMqttSession(
   );
   const authAttribution = sessionAuth.attribution;
   // Every settle path stamps the resolve-time attributions — the auth
-  // the session applied, the settings an ancestor supplied, and the
-  // Connect-time references the session carried as written.
+  // the session applied, the settings an ancestor supplied, the
+  // Connect-time references the session carried as written, and what a
+  // held session went without.
   const withAttribution = (snapshot: ExecutedMqttSnapshot): ExecutedMqttSnapshot => {
-    const sentAsWritten = sentAsWrittenAttribution(unresolved);
+    const sentAsWritten = sentAsWrittenAttribution(unresolved, hold?.took);
     return {
       ...snapshot,
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(inheritedSettings !== undefined ? { inheritedSettings } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
+      ...(heldBack !== undefined ? { heldBack } : {}),
     };
   };
   if (sessionAuth.refusal !== null) return withAttribution(errorMqttSnapshot(sessionAuth.refusal));
+  // The hooks' chains compose here — only where a host runs scripts —
+  // so a held session's one seat (`session-hold.ts`) takes them: no
+  // hook runs, and every settle below says so. The MQTT mask admits no
+  // credential a dial mints, so there is no token to leave unread.
+  const session = sessionUnderHold(
+    hold,
+    options.scriptHost !== undefined ? mqttScriptChains(request, options) : null,
+    null,
+    entriesNotRead,
+  );
+  const scriptChains = session.chains;
+  heldBack = session.heldBack;
   const appliedAuth = sessionAuth.auth.disabled === true ? null : sessionAuth.auth;
   const basicAuth = appliedAuth?.type === 'basic' ? appliedAuth : null;
   const authUsername = basicAuth !== null ? resolveStr(basicAuth.username).trim() : '';
@@ -669,7 +712,6 @@ export async function executeMqttSession(
   const alpnProtocol = settings.alpnProtocol !== undefined ? resolveStr(settings.alpnProtocol).trim() : '';
   // ── Script hooks — mounted only where a host runs scripts AND some
   // level carries one; a scriptless session never touches the plane.
-  const scriptChains = options.scriptHost !== undefined ? mqttScriptChains(request, options) : null;
   const scriptHost = scriptChains !== null && hasSessionScriptChains(scriptChains) ? options.scriptHost : undefined;
 
   // ── The live session on the sendId spine ──
@@ -1102,12 +1144,14 @@ export async function executeMqttSession(
           attemptOpened = true;
           // The CONNECT carried Connect's codes — the record.
           if (connectTotp !== null) totp.record(connectTotp.used);
+          const held = heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took));
           emitter?.open({
             sessionPresent: packet.sessionPresent,
             reasonCode: packet.reasonCode,
             remainingLength,
             clientId,
             ...(proxyRoute !== undefined ? { proxyRoute } : {}),
+            ...(held !== undefined ? { held } : {}),
           });
           const unsent = subscribeEntries(dialSubscriptions);
           if (observer !== undefined) {
@@ -1515,7 +1559,7 @@ export async function executeMqttSession(
       if (batchRefusesSend(sendUnresolved.values())) {
         return { success: false, error: unresolvedReferencesMessage(UNRESOLVED_MESSAGE_LEAD, sendUnresolved) };
       }
-      const sentAsWritten = sentAsWrittenAttribution(sendUnresolved);
+      const sentAsWritten = sentAsWrittenAttribution(sendUnresolved, hold?.took);
       // The rider's spelling gates the publish (a malformed base64 /
       // hex compose fails here); the hook then sees ONE byte
       // spelling — text stays text, bytes ride as base64.
@@ -1659,7 +1703,7 @@ export async function executeMqttSession(
           if (settled || !attemptOpened) return { success: false, error: 'The session is not open.' };
           if (refusal !== null) return { success: false, error: refusal };
         }
-        const sentAsWritten = sentAsWrittenAttribution(sendUnresolved);
+        const sentAsWritten = sentAsWrittenAttribution(sendUnresolved, hold?.took);
         return new Promise((resolveRider) => {
           const entry: SubscribeEntry = {
             subscription: {

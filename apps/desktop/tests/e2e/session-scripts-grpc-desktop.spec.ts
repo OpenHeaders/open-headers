@@ -21,6 +21,11 @@
  *   S3  A bidi call: the rider's send has no hook, On message counts
  *       the echo, Stop mid-stream settles After response with the stop
  *       recorded — its assertions read PASS.
+ *   S4  Once this device holds the collection, the request's Scripts
+ *       tab carries the grant's chip in place of the script mode's,
+ *       and the script mode's again once it is trusted; a held call's
+ *       strip says what it went without, a streaming one's while it
+ *       is still running too.
  *
  * Requires `pnpm turbo build --filter=@openheaders/desktop` first; the
  * playground boots as Playwright's webServer.
@@ -211,8 +216,14 @@ test.afterAll(async () => {
 test('S1 — Before invoke runs before the wire, collection first: the echoed metadata, the console with the level prefix, the assertions in the Scripts tab', async () => {
   await openGrpcRequest('e2esgr01');
   // The Scripts tab draws the request's three gRPC slots flat with the
-  // "Runs after" line naming the collection ahead of Before invoke.
-  await workbench.getByRole('tab', { name: 'Scripts', exact: true }).filter({ visible: true }).first().click();
+  // "Runs after" line naming the collection ahead of Before invoke. Its
+  // name opens with the word; the script mode's chip follows it.
+  await workbench
+    .getByRole('tab', { name: /^Scripts/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(workbench.getByTestId('oh-script-mode-tag').filter({ visible: true })).toHaveCount(1);
   const rail = workbench.getByTestId('oh-script-rail').filter({ visible: true }).first();
   await expect(rail).toContainText('Before invoke');
   await expect(rail).toContainText('After response');
@@ -305,4 +316,71 @@ test('S3 — a bidi send has no hook, On message counts the echo, Stop settles A
   await expect(tests.nth(0)).toContainText('PASS');
   await expect(tests.nth(1)).toContainText('echo arrived');
   await expect(tests.nth(1)).toContainText('PASS');
+});
+
+// ── S4: a collection this device holds ──────────────────────────────
+
+test('S4 — once this device holds the collection, the request’s Scripts tab carries the grant’s chip, and the script mode’s again once it is trusted', async () => {
+  const chip = (testId: string): Locator => workbench.getByTestId(testId).filter({ visible: true });
+  // Held and trusted through the window's own channel, as a door and the box's press do.
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.holdCollection', workspaceId, uid: 'e2esgcol' }),
+  ).toEqual({ success: true });
+  await openGrpcRequest('e2esgr01');
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(1);
+  await expect(chip('oh-script-mode-tag')).toHaveCount(0);
+
+  // A held call goes without its hooks; its strip says so and offers the collection the request lives in.
+  // Its box opens under the pointer, whose arrival is dispatched: a window started hidden settles no hover.
+  await expect.poll(async () => invokeButton().isEnabled(), { timeout: 15_000 }).toBe(true);
+  await invokeButton().click();
+  await statusTag().filter({ hasText: '0 OK' }).waitFor({ state: 'visible', timeout: 20_000 });
+  const heldTag = chip('oh-response-held-back');
+  // The collection's Before invoke and the request's three hooks.
+  await expect(heldTag).toHaveText('Not trusted · 4 scripts not run');
+  await expect(scriptsTag()).toHaveCount(0);
+  await heldTag.dispatchEvent('mouseover');
+  const leftOut = chip('oh-left-out-box');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(4);
+  await expect(leftOut.getByTestId('oh-left-out-script').first()).toContainText(
+    'Before invoke · Collection ‘Scripted Books’',
+  );
+  await expect(leftOut.getByTestId('oh-arrival-trust-grant')).toHaveText('Trust this collection');
+  await expect(leftOut).toContainText('Trust it, then try again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  // A held streaming call says the same while it is still running, off its sent frame, and its box says
+  // to start it again: a trust reaches a call where it is invoked.
+  await openGrpcRequest('e2esgr03');
+  await expect.poll(async () => invokeButton().isEnabled(), { timeout: 15_000 }).toBe(true);
+  await invokeButton().click();
+  await workbench
+    .getByTestId('grpc-timeline-sent-row')
+    .filter({ visible: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 });
+  await expect(chip('grpc-streaming-badge')).toHaveCount(1);
+  // The collection's Before invoke and the request's two hooks.
+  await expect(heldTag).toHaveText('Not trusted · 3 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut.getByTestId('oh-left-out-script')).toHaveCount(3);
+  await expect(workbench.getByText(/^This request is running without its scripts/)).toBeVisible();
+  await expect(leftOut).toContainText('Trust it, then start it again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+  // Invoke has morphed into Stop: the ended call keeps its tag, in an ended send's words.
+  await invokeButton().click();
+  await expect(statusTag()).toContainText('1 CANCELLED', { timeout: 15_000 });
+  await expect(heldTag).toHaveText('Not trusted · 3 scripts not run');
+  await heldTag.dispatchEvent('mouseover');
+  await expect(leftOut).toContainText('Trust it, then try again.');
+  await heldTag.dispatchEvent('mouseout');
+  await expect(leftOut).toHaveCount(0);
+
+  expect(
+    await invoke<{ success: boolean }>({ type: 'oh.arrivalTrust.trustCollection', workspaceId, uid: 'e2esgcol' }),
+  ).toEqual({ success: true });
+  await expect(chip('oh-script-mode-tag')).toHaveCount(1);
+  await expect(chip('oh-arrival-trust-tag')).toHaveCount(0);
 });

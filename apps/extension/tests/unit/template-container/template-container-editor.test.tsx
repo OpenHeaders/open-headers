@@ -19,7 +19,8 @@ import type { Collection, CollectionTree, Template, Variable } from '@openheader
 import { RuleContext, type RuleContextValue } from '@openheaders/ui/context';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InAShownWorkspace, seatAPersonWhoMaySave, unseatThePerson } from '../../helpers/save-seating';
 
 // The Variables section's merge dialog brings Monaco, which asks the
 // document, `CSS.escape` and the clipboard for things jsdom has none of
@@ -84,9 +85,12 @@ const { AwarenessIdentityProvider } = await import('@openheaders/ui/shared/aware
 const { resolveWorkbenchIdentity } = await import('@/host/surface-identity-resolvers');
 const testIdentity = resolveWorkbenchIdentity();
 
+beforeEach(seatAPersonWhoMaySave);
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  unseatThePerson();
 });
 
 const HOST: Variable = { uid: 'var00001', name: 'HOST', value: 'api.openheaders.io', type: 'default' };
@@ -179,7 +183,9 @@ function renderEditor(props: Partial<React.ComponentProps<typeof TemplateContain
     <App>
       <AwarenessIdentityProvider value={testIdentity}>
         <RuleContext.Provider value={makeRulesValue()}>
-          <TemplateContainerEditor kind="collection" entityUid="tcl00001" overview={overview} {...props} />
+          <InAShownWorkspace>
+            <TemplateContainerEditor kind="collection" entityUid="tcl00001" overview={overview} {...props} />
+          </InAShownWorkspace>
         </RuleContext.Provider>
       </AwarenessIdentityProvider>
     </App>,

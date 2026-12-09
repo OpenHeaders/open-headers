@@ -8,6 +8,8 @@
  * single-click behavior flags — arrives as a flat prop from the parent, which
  * stays the single owner of that state. The parent's return then opens
  * directly with `<SidebarHeaderActions … />` above the filter row.
+ *
+ * A view's `+` is drawn only where the parent hands in something to make.
  */
 
 import { AimOutlined, CloseOutlined, ExportOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
@@ -45,7 +47,7 @@ interface SidebarHeaderActionsProps {
   createMenuItems: MenuProps['items'];
   /** API Requests "Add request" menu (also drives the REQUESTS header). */
   requestImportMenuItems: MenuProps['items'];
-  createNewEnvironment: () => Promise<void>;
+  createNewEnvironment?: () => Promise<void>;
   onCreateWorkflow?: () => void;
   /** The multi-selection's size — the clear affordance shows while it is non-empty. */
   selectedCount: number;
@@ -214,7 +216,7 @@ const SidebarHeaderActions: React.FC<SidebarHeaderActionsProps> = ({
           <Divider orientation="vertical" style={{ margin: '0 4px', height: 16 }} />
         </>
       )}
-      {view === 'http-rules' && (
+      {view === 'http-rules' && createMenuItems && createMenuItems.length > 0 && (
         <Dropdown
           menu={{ items: createMenuItems }}
           trigger={['click']}
@@ -242,7 +244,7 @@ const SidebarHeaderActions: React.FC<SidebarHeaderActionsProps> = ({
           </Tooltip>
         </Dropdown>
       )}
-      {view === 'variables' && (
+      {view === 'variables' && createNewEnvironment && (
         <Tooltip title={t('workbench.sidebar.header.createNewEnvironment')} placement="bottom">
           <span
             role="button"
@@ -258,15 +260,15 @@ const SidebarHeaderActions: React.FC<SidebarHeaderActionsProps> = ({
           </span>
         </Tooltip>
       )}
-      {view === 'workflows' && (
+      {view === 'workflows' && onCreateWorkflow && (
         <Tooltip title={t('workbench.sidebar.header.newWorkflow')} placement="bottom">
           <span
             role="button"
             tabIndex={0}
             className="rules-panel-header-action"
-            onClick={() => onCreateWorkflow?.()}
+            onClick={() => onCreateWorkflow()}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onCreateWorkflow?.();
+              if (e.key === 'Enter' || e.key === ' ') onCreateWorkflow();
             }}
             aria-label={t('workbench.sidebar.header.newWorkflow')}
           >

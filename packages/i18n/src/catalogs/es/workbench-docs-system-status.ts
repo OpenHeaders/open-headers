@@ -185,7 +185,7 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeName': 'Modo de depuración',
   'workbench.docs.body.systemStatus.debugModeSubtitle': 'Estado de conexión del depurador',
   'workbench.docs.body.systemStatus.debugMode1':
-    'Refleja el depurador que el modo de depuración conecta a las pestañas para correlacionar las solicitudes con exactitud. Apagado informa verde — un fallo no importa mientras el interruptor esté apagado. Encendido, la fila cuenta las pestañas conectadas; una pestaña cuya conexión rechazó el navegador la pone en rojo, y una que cayó a la ruta heurística la pone en amarillo.',
+    'Refleja el depurador que el modo de depuración conecta a las pestañas para correlacionar las solicitudes con exactitud. Apagado informa verde — un fallo no importa mientras el interruptor esté apagado. Encendido, la fila cuenta las pestañas conectadas y las que quedaron en pausa al cancelar el banner de depuración del navegador; una pestaña cuya conexión rechazó el navegador la pone en rojo.',
   'workbench.docs.body.systemStatus.debugMode2':
     'Los navegadores sin API de depurador nunca instalan este reportero, así que allí la fila se queda en gris y la ruta heurística es la única.',
   'workbench.docs.body.systemStatus.debugModeGreenOff': 'Apagado',
@@ -193,9 +193,6 @@ export const workbenchDocsSystemStatus = {
   'workbench.docs.body.systemStatus.debugModeGreenOn': 'Encendido · N pestañas',
   'workbench.docs.body.systemStatus.debugModeGreenSuffix':
     '— el interruptor está apagado, o encendido con todas las pestañas conectadas sanas.',
-  'workbench.docs.body.systemStatus.debugModeYellowLabel': 'La pestaña N cayó a la heurística',
-  'workbench.docs.body.systemStatus.debugModeYellowMiddle':
-    '— el depurador se desconectó de esa pestaña (un banner cancelado, por ejemplo) y la pestaña se correlaciona por la ruta heurística hasta que se vuelva a conectar.',
   'workbench.docs.body.systemStatus.debugModeRedLabel': 'Falló la conexión a la pestaña N',
   'workbench.docs.body.systemStatus.debugModeRedMiddle':
     '— el navegador rechazó la conexión, normalmente porque otro depurador ya tiene la pestaña.',

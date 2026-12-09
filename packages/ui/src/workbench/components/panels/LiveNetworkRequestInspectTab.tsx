@@ -13,7 +13,7 @@ import { qualifiedLifecyclePortName } from '@openheaders/core/request-lifecycle'
 import type React from 'react';
 import { useMemo } from 'react';
 import { NetworkCaptureRequestDetail, type WireJoinSeam } from '../../../panel/components/NetworkCaptureView';
-import { BodyCaptureControlContext } from '../../../panel/data/body-capture-control';
+import { type BodyCaptureOffer, BodyCaptureControlContext } from '../../../panel/data/body-capture-control';
 import PeerTabDebugControls from './PeerTabDebugControls';
 
 export interface LiveNetworkRequestInspectTabProps {
@@ -34,9 +34,12 @@ const LiveNetworkRequestInspectTab: React.FC<LiveNetworkRequestInspectTabProps> 
   );
   // A request recorded with the tab's DevTools closed has no content to
   // show; its notice offers the owning browser's Debug mode for this tab.
-  const captureControl = useMemo(() => <PeerTabDebugControls nodeId={nodeId} tabId={tabId} />, [nodeId, tabId]);
+  const captureOffer = useMemo<BodyCaptureOffer>(
+    () => ({ control: <PeerTabDebugControls nodeId={nodeId} tabId={tabId} /> }),
+    [nodeId, tabId],
+  );
   return (
-    <BodyCaptureControlContext.Provider value={captureControl}>
+    <BodyCaptureControlContext.Provider value={captureOffer}>
       <NetworkCaptureRequestDetail tabId={tabId} portName={portName} requestId={requestId} wireJoin={wireJoin} />
     </BodyCaptureControlContext.Provider>
   );

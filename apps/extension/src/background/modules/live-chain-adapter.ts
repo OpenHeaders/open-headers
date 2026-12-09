@@ -39,9 +39,18 @@
  *     (only users configuring their own auth-endpoint rewrite hit
  *     the feedback loop, and the plan explicitly calls out a toggle
  *     for that case as Phase F UI).
+ *
+ * A run has one place: asked once, after the check that the workflow
+ * can run, and kept to the run's end — or handed in by a fire, which
+ * asks before its gates. A place on another backend hands
+ * every step that backend's transport; a place that is not ready
+ * refuses the run by its sentence, and nothing is sent from here
+ * instead. Who answers is installed at boot (`setWorkflowRunPlaces`);
+ * with none installed a run sends by this worker's own fetch.
  */
 
 import type { LiveWorkflowRunOutcomeWire } from '@openheaders/core/bridge';
+import { type WorkflowRunPlace, workflowRunPlaceFault } from '@openheaders/core/execution-place';
 import {
   type ChainRunFailure,
   type ChainRunSuccess,
@@ -54,6 +63,7 @@ import {
   type RunRefusal,
   refusedRunEvents,
   runChain,
+  runRefusalEvents,
   StepExecutionError,
   UNKNOWN_STEP_PHASE,
   unknownStepMessage,
@@ -70,6 +80,7 @@ import {
 import { publishLiveVariablesProducedByRun } from '@openheaders/oracle/live/live-variable-store';
 import { ManualRunStopped } from '@openheaders/oracle/live/manual-refresh';
 import { createChainTemplateResolver } from '@openheaders/oracle/live/request-exec/chain-template-resolver';
+import type { RequestTransport } from '@openheaders/oracle/live/request-exec/transport';
 import { openWorkflowRunFeed } from '@openheaders/oracle/live/workflow-run-feed';
 import { logger } from '@utils/logger';
 import { __setLiveRefreshAdapter, type LiveRefreshAdapter } from './live-refresh-scheduler';
@@ -77,6 +88,30 @@ import { recordLog } from './observability-log';
 import { trackProductTelemetryEvent } from './product-telemetry';
 import { withRefreshRateLimit } from './refresh-scheduler';
 import { type ExecutedRequestSnapshot, executeForLiveChain } from './request-executor';
+
+// ── A run's place — who answers it, installed at boot ──────────────
+
+/** What a run of this worker's asks of its workflow's place. */
+export interface WorkflowRunPlaces {
+  placeFor(workspaceId: string, workflow: LiveWorkflow): Promise<WorkflowRunPlace>;
+  requestTransportAt(backendId: string, workspaceId: string): RequestTransport;
+}
+
+let runPlaces: WorkflowRunPlaces | null = null;
+
+/** Install who answers a run's place; `null` puts this worker's own fetch back for every run. */
+export function setWorkflowRunPlaces(places: WorkflowRunPlaces | null): void {
+  runPlaces = places;
+}
+
+/**
+ * The transport toward a place a run names itself — a run that lives in
+ * the workbench page resolves its place there and names the backend on
+ * each call. `null` when nobody answers a place in this worker.
+ */
+export function placeTransportAt(backendId: string, workspaceId: string): RequestTransport | null {
+  return runPlaces?.requestTransportAt(backendId, workspaceId) ?? null;
+}
 
 // ── FetchAdapter — translates runChain hops into executor calls ────
 
@@ -93,12 +128,16 @@ import { type ExecutedRequestSnapshot, executeForLiveChain } from './request-exe
  * `beforeWire` is awaited once the call has left the rate limit and
  * before it goes to the wire — a run that lives in another realm notes
  * the leave there first.
+ *
+ * `placeTransport` is the transport of the run's place when that place
+ * is another backend; absent, every step goes by this worker's fetch.
  */
 export function buildFetchAdapter(
   workspaceId: string,
   workflowUid: string,
   environmentId: string | null,
   beforeWire?: () => Promise<void>,
+  placeTransport?: RequestTransport,
 ): FetchAdapter {
   return {
     async executeStep(step, stepCaptures, _context, send) {
@@ -133,6 +172,7 @@ export function buildFetchAdapter(
           timeoutMs: step.timeoutMs,
           runScripts: step.runScripts === true,
           ...stop,
+          ...(placeTransport !== undefined ? { placeTransport } : {}),
         });
       const snapshot = await withRefreshRateLimit(
         request.url,
@@ -180,7 +220,12 @@ export function buildFetchAdapter(
  *      so Phase G's aggregation + Status pill have structured input.
  */
 export const liveChainAdapter: LiveRefreshAdapter = {
-  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger, stop }) {
+  // This worker's runner knows calls alone: a session lives with a page.
+  runsWhole: isRunnableWorkflow,
+  async runPlaceFor(workspaceId, workflow) {
+    return runPlaces?.placeFor(workspaceId, workflow);
+  },
+  async refreshWorkflow({ workspaceId, workflow, environmentId, bypass = false, runId, trigger, stop, place: asked }) {
     // The run's step events — a fact per event on the broadcast, each
     // step's product held for the page that asks (the workflow runs
     // plan, The Run view). Scheduled and manual runs alike.
@@ -200,9 +245,21 @@ export const liveChainAdapter: LiveRefreshAdapter = {
     // dispatch's workspaceId rather than the runtime-Active mirror. A
     // per-tab MWPT workspace's chain therefore fires correctly even
     // when a different workspace is runtime-Active in DNR.
+    const places = runPlaces;
+    const place = asked ?? (await places?.placeFor(workspaceId, workflow));
+    const placeFault = place === undefined ? null : workflowRunPlaceFault(place);
+    if (placeFault !== null) {
+      // The place is the whole workflow's: its refusal is named on the first step.
+      const refusal: RunRefusal = { stepId: workflow.steps[0].id, reason: placeFault };
+      for (const event of runRefusalEvents(workflow, Date.now(), [refusal])) onEvent(event);
+      return refuseRun(workspaceId, workflow, environmentId, bypass, refusal);
+    }
+    const target = place?.target ?? null;
+    const placeTransport =
+      places !== null && target !== null ? places.requestTransportAt(target.backendId, workspaceId) : undefined;
     const chain: RunChainArgs = {
       workflow,
-      adapter: buildFetchAdapter(workspaceId, workflow.uid, environmentId),
+      adapter: buildFetchAdapter(workspaceId, workflow.uid, environmentId, undefined, placeTransport),
       context: { workflowUid: workflow.uid, workspaceId, environmentId },
       onEvent,
       resolveTemplate: createChainTemplateResolver(),

@@ -191,6 +191,28 @@ describe('applyRequestCollectionCreate', () => {
     });
     expect(slot.kind === 'addToSet' && slot.orderKey).toBe(keyBetween('m', null));
   });
+
+  it('says the collection arrives on the write that makes it, when a door asks, and never otherwise', async () => {
+    mockCall.mockResolvedValue({ ok: true, outcomes: [] });
+    const opts = () => ({
+      workspaceId: 'ws-1',
+      surfaceId: 'workbench',
+      context: makeContextHandle(),
+      rootsMirror: makeRootsMirror(),
+    });
+
+    await applyRequestCollectionCreate({ name: 'Brought in', arrival: true }, opts());
+    await applyRequestCollectionCreate({ name: 'Made by hand' }, opts());
+    await applyRequestCollectionCreate({ name: 'Made by hand', arrival: false }, opts());
+
+    const said = mockCall.mock.calls.map(([type, payload]) => [type, Object.keys(payload as object).sort()]);
+    expect(said).toEqual([
+      ['oh.sync.apply', ['arrival', 'batch']],
+      ['oh.sync.apply', ['batch']],
+      ['oh.sync.apply', ['batch']],
+    ]);
+    expect((mockCall.mock.calls[0][1] as { arrival: unknown }).arrival).toBe(true);
+  });
 });
 
 describe('applyRequestCollectionRename', () => {

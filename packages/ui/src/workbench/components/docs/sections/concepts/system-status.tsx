@@ -26,7 +26,7 @@ import {
   VaultDriftDetailDiagram,
   VaultHydrationDiagram,
 } from '../../diagrams';
-import { DiagramFrame, DocHeading, DocParagraph, StateRow, SurfaceContext } from '../../shared';
+import { DiagramFrame, DocHeading, DocParagraph, StateRow, SurfaceContext } from '@openheaders/ui/shared/docs/shared';
 
 /** The wire messages a state row lists, bold and dot-separated. */
 const Messages: React.FC<{ items: string[] }> = ({ items }) => (
@@ -250,10 +250,6 @@ export const SystemStatusSection: React.FC = () => {
         {t('workbench.docs.body.systemStatus.debugModeGreenOr')}{' '}
         <strong>{t('workbench.docs.body.systemStatus.debugModeGreenOn')}</strong>{' '}
         {t('workbench.docs.body.systemStatus.debugModeGreenSuffix')}
-      </StateRow>
-      <StateRow color="warning" label={t('workbench.docs.body.systemStatus.stateYellowLabel')}>
-        <strong>{t('workbench.docs.body.systemStatus.debugModeYellowLabel')}</strong>{' '}
-        {t('workbench.docs.body.systemStatus.debugModeYellowMiddle')}
       </StateRow>
       <StateRow color="error" label={t('workbench.docs.body.systemStatus.stateRedLabel')}>
         <strong>{t('workbench.docs.body.systemStatus.debugModeRedLabel')}</strong>{' '}

@@ -1,0 +1,2 @@
+# What the engine's build wrote is held to a hash: its bytes are the same on every checkout.
+* -text

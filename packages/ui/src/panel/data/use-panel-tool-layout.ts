@@ -14,7 +14,7 @@ import type { DockLayoutApi, DockState, ToolLayoutState } from '@openheaders/ui/
 import { normalizeDockLayout, useDockLayout } from '@openheaders/ui/shared/dock-layout';
 import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-scope-view-state';
 import { useEditingScopeViewState } from '@openheaders/ui/shared/editing-scope-view-state';
-import type { InspectorTab } from './inspector-tab';
+import { type InspectorTab, isRestorableTab } from './inspector-tab';
 import { focusStore } from './stores/focus-store';
 import { PANEL_TOOL_WINDOW_MAP, PANEL_TOOL_WINDOWS, type PanelToolWindowId } from './tool-windows';
 
@@ -69,6 +69,13 @@ const PANEL_FACTORY_DEFAULT: PanelViewState = {
 
 const PANEL_SCHEMA_VERSION = 2;
 
+/** A stored tab session as this build restores it: without the tabs it
+ *  can no longer show. */
+export function restorableTabSession(session: PersistedInspectorTabSession): PersistedInspectorTabSession {
+  const tabs = session.tabs.filter(isRestorableTab);
+  return tabs.length === session.tabs.length ? session : { ...session, tabs };
+}
+
 export function usePanelEditingScopeViewState(): EditingScopeViewStateApi<PanelViewState> {
   return useEditingScopeViewState<PanelViewState>({
     surface: 'panel',
@@ -77,7 +84,7 @@ export function usePanelEditingScopeViewState(): EditingScopeViewStateApi<PanelV
     normalize: (raw) => ({
       ...raw,
       dockLayout: normalizeDockLayout(raw.dockLayout, PANEL_TOOL_WINDOWS, PANEL_TOOL_WINDOW_MAP),
-      editorTabs: raw.editorTabs ?? FACTORY_INSPECTOR_TABS,
+      editorTabs: restorableTabSession(raw.editorTabs ?? FACTORY_INSPECTOR_TABS),
     }),
     // Open editor tabs are bound to this DevTools session's captured
     // requests — a fresh browser tab must not inherit them. The donor

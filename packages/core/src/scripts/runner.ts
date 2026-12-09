@@ -57,6 +57,7 @@ import type {
   TestAssertion,
 } from './index';
 import { clampScriptTimeoutMs, isSessionScriptExecution, SCRIPT_ERROR_ASSERTION } from './index';
+import type { HoldToTime } from './run-deadline';
 import type {
   GrpcFrameSnapshot,
   GrpcInvokeSnapshot,
@@ -79,6 +80,7 @@ import type {
   WsInboundMessageSnapshot,
   WsOutboundMessageSnapshot,
 } from './session-hooks';
+import { utf8ToBase64 } from './utf8-base64';
 
 /** Minimal console surface handed to scripts — platform-neutral (the
  *  DOM `Console` type isn't available in every host build). */
@@ -90,9 +92,30 @@ export interface ScriptConsole {
   debug(...args: unknown[]): void;
 }
 
+/** What a run makes as it goes: each console line and each test result, at the moment it is made. */
+export interface RunMade {
+  consoleLine(entry: ScriptConsoleEntry): void;
+  assertion(assertion: TestAssertion): void;
+}
+
 export interface ScriptRunnerDeps {
   /** Reflect one `oh.*` host RPC to the broker and await its reply. */
   sendHostRequest(request: ScriptHostRequest): Promise<ScriptHostResponse>;
+  /**
+   * Where a run's console lines and test results go as they are made.
+   * A runtime that hands none in has them kept here, and reads them in
+   * the result. One whose host may stop a run before it hands anything
+   * back takes each as it is made, so what a stopped run made is out
+   * already; the result's two lists are then empty.
+   */
+  made?: RunMade;
+  /**
+   * Holds one run to its time (`./run-deadline`). The core names no
+   * timer of its own: a runtime that shares its event loop with the
+   * script hands in the timer's hold, one whose host stops the run
+   * from outside hands in a hold that holds nothing.
+   */
+  holdToTime: HoldToTime;
   /**
    * Extra identifiers injected into the compiled script's scope (and
    * package bodies). The Safe runtimes pass none — anything beyond
@@ -182,13 +205,22 @@ export async function executeScript(
   const sessionId = isSessionScriptExecution(req) ? req.sessionId : undefined;
   const session = sessionId !== undefined ? sessionContextFor(sessionId) : null;
 
+  const made: RunMade = deps.made ?? {
+    consoleLine: (entry) => {
+      consoleLog.push(entry);
+    },
+    assertion: (assertion) => {
+      assertions.push(assertion);
+    },
+  };
+
   const stamp = (): number => Math.round(performance.now() - startedAt);
 
-  const capturingConsole = buildConsole(consoleLog, stamp);
+  const capturingConsole = buildConsole(made, stamp);
   const oh = buildScriptApi(
     req,
     deps,
-    assertions,
+    made,
     capturingConsole,
     {
       // Every flush is a COMPLETE diff against the original input, so
@@ -216,7 +248,7 @@ export async function executeScript(
     // holds hooks that compiled.
     const fn =
       session === null ? compileHook(req.source, extraNames) : compiledHookFor(session, req.source, extraNames);
-    await withTimeout(fn(oh, capturingConsole, ...extraValues), timeoutMs);
+    await deps.holdToTime(fn(oh, capturingConsole, ...extraValues), timeoutMs);
   } catch (err) {
     if (err instanceof Error) {
       error = { name: err.name, message: err.message, stack: err.stack };
@@ -226,7 +258,7 @@ export async function executeScript(
     // Surface an uncaught script error as a failed assertion so the
     // response panel can show it inline even if the script produced
     // no explicit oh.test() calls.
-    assertions.push({
+    made.assertion({
       name: SCRIPT_ERROR_ASSERTION,
       passed: false,
       message: error.message,
@@ -428,7 +460,7 @@ interface MutationSinks {
 function buildScriptApi(
   req: ScriptExecutionRequest,
   deps: ScriptRunnerDeps,
-  assertions: TestAssertion[],
+  made: RunMade,
   capturingConsole: ScriptConsole,
   sinks: MutationSinks,
   sessionState: Record<string, unknown> | undefined,
@@ -535,9 +567,9 @@ function buildScriptApi(
       const t0 = performance.now();
       try {
         await fn();
-        assertions.push({ name, passed: true, durationMs: Math.round(performance.now() - t0) });
+        made.assertion({ name, passed: true, durationMs: Math.round(performance.now() - t0) });
       } catch (err) {
-        assertions.push({
+        made.assertion({
           name,
           passed: false,
           message: err instanceof Error ? err.message : String(err),
@@ -1142,11 +1174,11 @@ function makeExpectation(actual: unknown): Expectation {
   };
 }
 
-function buildConsole(log: ScriptConsoleEntry[], stamp: () => number): ScriptConsole {
+function buildConsole(made: RunMade, stamp: () => number): ScriptConsole {
   const mk =
     (level: ScriptConsoleEntry['level']) =>
     (...args: unknown[]) => {
-      log.push({ level, args: args.map(stringify), timeMs: stamp() });
+      made.consoleLine({ level, args: args.map(stringify), timeMs: stamp() });
     };
   return {
     log: mk('log'),
@@ -1160,7 +1192,8 @@ function buildConsole(log: ScriptConsoleEntry[], stamp: () => number): ScriptCon
 function stringify(v: unknown): string {
   try {
     if (typeof v === 'string') return v;
-    return JSON.stringify(v);
+    // `undefined`, a function and a symbol have no JSON: each is written as the language writes it.
+    return JSON.stringify(v) ?? String(v);
   } catch {
     return String(v);
   }
@@ -1205,37 +1238,10 @@ function jsonEqual(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** UTF-8 text → base64 — the will payload's byte spelling, without a
- *  platform module (every runtime the runner lives in has `btoa`). */
-function utf8ToBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
 function bodyChanged(a: RequestSnapshot['body'], b: RequestSnapshot['body']): boolean {
   if (a.type !== b.type) return true;
   // Same discriminator: structural compare per variant. JSON compare
   // is accurate enough — bodies are pure data and the diff path runs
   // once per script mutation (not in a hot loop).
   return JSON.stringify(a) !== JSON.stringify(b);
-}
-
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Script exceeded ${ms} ms timeout`));
-    }, ms);
-    p.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      },
-    );
-  });
 }

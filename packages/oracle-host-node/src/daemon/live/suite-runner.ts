@@ -8,9 +8,9 @@
  *
  *   - Scripts run under the strict chain contract (read-only `oh.*`
  *     tier, script errors and failed assertions fail the item) when
- *     this host has a script runtime; a scriptless host (the bare SEA
- *     binary) reports that honestly in the result instead of quietly
- *     passing everything.
+ *     this host has a script runtime; a scriptless host (a build with
+ *     no script room) reports that honestly in the result instead of
+ *     quietly passing everything.
  *   - Expired OAuth tokens refresh before send (the scheduler's
  *     refresh-on-expired hook) — an unattended run can't re-auth
  *     interactively.

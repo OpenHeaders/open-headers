@@ -100,6 +100,8 @@ export const panelConsole = {
   'panel.console.banner.leftScope':
     '캡처 중지됨: 이 탭이 디버그 모드 범위를 벗어났습니다. 마지막으로 캡처한 출력을 표시합니다.',
   'panel.console.banner.debugOff': '캡처 중지됨: 디버그 모드가 꺼져 있습니다. 마지막으로 캡처한 출력을 표시합니다.',
+  'panel.console.banner.paused':
+    '캡처 중지됨: 이 탭에서 디버그 모드가 일시 중지되었습니다. 마지막으로 캡처한 출력을 표시합니다.',
   'panel.console.enableDebug': '디버그 모드 활성화',
   'panel.console.empty.noCdp.title': '콘솔 캡처에는 디버그 모드가 필요합니다',
   'panel.console.empty.noCdp.sub': '이 브라우저에서는 디버그 모드 검사를 사용할 수 없습니다.',
@@ -111,6 +113,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.title': '이 탭은 디버그 모드 범위 밖에 있습니다',
   'panel.console.empty.outOfScope.sub':
     '콘솔 출력을 캡처하려면 디버그 모드에서 범위를 바꾸거나 이 탭을 고정해 범위 안으로 가져오세요.',
+  'panel.console.empty.paused.title': '이 탭에서 디버그 모드가 일시 중지되었습니다',
+  'panel.console.empty.paused.sub': '이 탭의 콘솔 출력을 캡처하려면 다시 시작하세요.',
   'panel.console.noMatch': '필터와 일치하는 콘솔 항목이 없습니다.',
   'panel.console.revealedHidden': '표시하려는 메시지가 활성 필터에 의해 숨겨져 있습니다',
 

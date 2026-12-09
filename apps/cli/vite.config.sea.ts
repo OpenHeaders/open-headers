@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { defineConfig } from 'vite';
 import { resolveChangelogEntry } from './src/bundling/changelog-entry';
 
@@ -16,6 +17,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig({
   define: {
     __CLI_VERSION__: JSON.stringify(pkg.version),
+    __CLI_BUILD__: JSON.stringify('binary'),
     __CLI_CHANGELOG__: JSON.stringify(resolveChangelogEntry(pkg.version)),
   },
   build: {
@@ -31,6 +33,7 @@ export default defineConfig({
       compress: { passes: 2 },
     },
     rollupOptions: {
+      treeshake: { moduleSideEffects: moduleHasSideEffects },
       input: { oh: 'src/cli.ts' },
       output: {
         format: 'cjs',

@@ -7,11 +7,13 @@
  * shape for the pane's call-shape glyphs (the same metadata the gRPC
  * editor's method selector consumes in a later phase). Message rows
  * nest their inner messages and enums; fields stay out of the outline
- * (the codec phase reads them, the structure pane doesn't).
+ * (the codec phase reads them, the structure pane doesn't). Services,
+ * Messages and Enums take a new part, and a service a new rpc.
  */
 
 import { type ProtoCensus, type ProtoEnum, type ProtoMessage, parseProto } from '@openheaders/core/proto';
 import type { SpecOutlineNode } from './spec-outline';
+import type { SpecInsertTarget } from './spec-outline-insert';
 
 function enumNode(entry: ProtoEnum): SpecOutlineNode {
   return { key: `enum:${entry.fullName}`, label: entry.name, kind: 'enum', offset: entry.offset, children: [] };
@@ -27,8 +29,13 @@ function messageNode(message: ProtoMessage): SpecOutlineNode {
   };
 }
 
-function group(key: string, offset: number | null, children: SpecOutlineNode[]): SpecOutlineNode {
-  return { key, label: key, kind: 'group', offset, children };
+function group(
+  key: string,
+  offset: number | null,
+  children: SpecOutlineNode[],
+  insert?: SpecInsertTarget,
+): SpecOutlineNode {
+  return { key, label: key, kind: 'group', offset, ...(insert !== undefined ? { insert } : {}), children };
 }
 
 /** Census → outline groups, in document-anatomy order. */
@@ -51,6 +58,7 @@ export function protoOutlineGroups(census: ProtoCensus): SpecOutlineNode[] {
       label: service.name,
       kind: 'service',
       offset: service.offset,
+      insert: { kind: 'protoRpc', serviceName: service.fullName },
       children: service.rpcs.map((rpc) => ({
         key: `rpc:${service.fullName}.${rpc.name}`,
         label: rpc.name,
@@ -74,9 +82,9 @@ export function protoOutlineGroups(census: ProtoCensus): SpecOutlineNode[] {
         children: [],
       })),
     ),
-    group('services', census.services[0]?.offset ?? null, services),
-    group('messages', census.messages[0]?.offset ?? null, census.messages.map(messageNode)),
-    group('enums', census.enums[0]?.offset ?? null, census.enums.map(enumNode)),
+    group('services', census.services[0]?.offset ?? null, services, { kind: 'protoService' }),
+    group('messages', census.messages[0]?.offset ?? null, census.messages.map(messageNode), { kind: 'protoMessage' }),
+    group('enums', census.enums[0]?.offset ?? null, census.enums.map(enumNode), { kind: 'protoEnum' }),
   ];
 }
 

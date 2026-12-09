@@ -6,8 +6,8 @@
  * (login, then profile) failing at the fetch.
  */
 
-import type { LiveWorkflowRunEventWire } from '@openheaders/core/bridge';
-import type { WorkflowRunFact } from '@openheaders/core/live';
+import type { LiveWorkflowRunEventWire, LiveWorkflowRunSnapshot } from '@openheaders/core/bridge';
+import { initialCircuitSnapshot, type WorkflowRunFact } from '@openheaders/core/live';
 import { LiveWorkflowSchema } from '@openheaders/core/schemas';
 import type { ExecutedRequestSnapshot, LiveWorkflow, Request } from '@openheaders/core/types';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -847,6 +847,126 @@ describe('the workflow’s History', () => {
 
       expect(markOf('probe')).toBe('cannot-run');
       expect(shownRow()).toEqual([]);
+    });
+  });
+
+  describe('the view cleared', () => {
+    const view = () => screen.getByTestId('wf-view');
+    const markOf = (stepId: string) => screen.getByTestId(`wf-graph-run-${stepId}`).getAttribute('data-run-state');
+    const shownRow = () => rows().filter((row) => row.getAttribute('data-shown') === 'true');
+    const clearView = () => screen.queryByTestId('wf-history-clear');
+
+    /** One run, failed at the fetch and ended. */
+    async function oneEndedRun(): Promise<void> {
+      await feed({ ...BEGIN, at: Date.now() });
+      for (const fact of [LOGIN_START, LOGIN_PASSED, PROFILE_START, PROFILE_FAILED, END]) await feed(fact);
+    }
+
+    function cacheRow(extractedAt: number): LiveWorkflowRunSnapshot {
+      return {
+        workflowUid: 'wfpins01',
+        environmentId: null,
+        stepCaptures: { login: { token: 'tok-1' }, profile: { name: 'John Doe' } },
+        extractedAt,
+        expiresAt: null,
+        stepResponseBytes: {},
+        consecutiveFailures: 0,
+        lastExtractorOk: true,
+        circuit: initialCircuitSnapshot(),
+      };
+    }
+
+    it('Clear view is offered once the run the view draws has ended, not before a run or while one goes', async () => {
+      render(<SavedWorkflowView workflow={workflow} />);
+      fireEvent.click(tab('history'));
+      expect(clearView()).toBeNull();
+
+      await feed({ ...BEGIN, at: Date.now() });
+      expect(clearView()).toBeNull();
+
+      await feed(END);
+      expect(clearView()?.textContent).toBe('Clear view');
+    });
+
+    it('Clear view draws the workflow as before its first run, and the panel’s head says so', async () => {
+      render(<SavedWorkflowView workflow={workflow} />);
+      const neverRun = { login: markOf('login'), profile: markOf('profile') };
+      await oneEndedRun();
+      fireEvent.click(tab('history'));
+      expect(markOf('profile')).toBe('failed');
+
+      fireEvent.click(screen.getByTestId('wf-history-clear'));
+
+      expect(shownRow()).toEqual([]);
+      expect(clearView()).toBeNull();
+      const bar = screen.getByTestId('wf-shown-run');
+      expect(bar.hasAttribute('data-run-id')).toBe(false);
+      expect(bar.textContent).toBe('No run shownBack to latest');
+      expect(view().hasAttribute('data-run-verdict')).toBe(false);
+      expect({ login: markOf('login'), profile: markOf('profile') }).toEqual(neverRun);
+      // The run is still the History's to pick.
+      expect(rows().map((row) => row.getAttribute('data-testid'))).toEqual(['wf-history-row-run-1']);
+
+      fireEvent.click(tab('overview'));
+      expect(screen.getByTestId('wf-run-empty')).toBeTruthy();
+      expect(screen.queryByTestId('wf-run-verdict')).toBeNull();
+    });
+
+    it('Back to latest draws the latest run again', async () => {
+      render(<SavedWorkflowView workflow={workflow} />);
+      await oneEndedRun();
+      fireEvent.click(tab('history'));
+      fireEvent.click(screen.getByTestId('wf-history-clear'));
+
+      fireEvent.click(screen.getByTestId('wf-shown-run-latest'));
+
+      expect(screen.queryByTestId('wf-shown-run')).toBeNull();
+      expect(view().getAttribute('data-run-verdict')).toBe('failed');
+      expect(shownRow().map((row) => row.getAttribute('data-testid'))).toEqual(['wf-history-row-run-1']);
+    });
+
+    it('a run pressed in the list is drawn over the cleared view', async () => {
+      render(<SavedWorkflowView workflow={workflow} />);
+      await oneEndedRun();
+      await feed(BEGIN, 'run-2');
+      await feed(END, 'run-2');
+      fireEvent.click(tab('history'));
+      fireEvent.click(screen.getByTestId('wf-history-clear'));
+
+      fireEvent.click(screen.getByTestId('wf-history-row-run-1'));
+
+      expect(screen.getByTestId('wf-shown-run').getAttribute('data-run-id')).toBe('run-1');
+      expect(markOf('profile')).toBe('failed');
+    });
+
+    it('a new run of the workflow is drawn: the view is cleared until the next one begins', async () => {
+      render(<SavedWorkflowView workflow={workflow} />);
+      await oneEndedRun();
+      fireEvent.click(tab('history'));
+      fireEvent.click(screen.getByTestId('wf-history-clear'));
+
+      await feed(BEGIN, 'run-2');
+
+      expect(screen.queryByTestId('wf-shown-run')).toBeNull();
+      expect(shownRow().map((row) => row.getAttribute('data-testid'))).toEqual(['wf-history-row-run-2']);
+      expect(view().getAttribute('data-run-verdict')).toBe('running');
+    });
+
+    it('with no run kept, the marks an earlier run left are cleared too, until a later result lands', () => {
+      const { rerender } = render(<SavedWorkflowView workflow={workflow} />);
+      const neverRun = markOf('login');
+      rerender(<SavedWorkflowView workflow={workflow} cacheRun={cacheRow(1_000)} />);
+      expect(markOf('login')).not.toBe(neverRun);
+      fireEvent.click(tab('history'));
+
+      fireEvent.click(screen.getByTestId('wf-history-clear'));
+      expect(markOf('login')).toBe(neverRun);
+      expect(screen.getByTestId('wf-shown-run').textContent).toBe('No run shownBack to latest');
+
+      // A run this page did not see ended on another host.
+      rerender(<SavedWorkflowView workflow={workflow} cacheRun={cacheRow(Date.now() + 60_000)} />);
+      expect(screen.queryByTestId('wf-shown-run')).toBeNull();
+      expect(markOf('login')).not.toBe(neverRun);
     });
   });
 });

@@ -20,6 +20,7 @@ interface FakeWire {
 const DEFAULT_BACKEND_ID = 'backend-default';
 
 const sendMock = vi.fn<(backendId: string, data: Record<string, unknown>) => boolean>(() => true);
+const sendSerializedMock = vi.fn<(backendId: string, text: string) => boolean>(() => true);
 type Handler = (frame: unknown, wire: FakeWire) => boolean | Promise<boolean>;
 const registeredHandlers: Handler[] = [];
 type CloseHandler = (wire: FakeWire) => void;
@@ -27,6 +28,7 @@ const closeHandlers: CloseHandler[] = [];
 
 vi.mock('@openheaders/oracle/sync/client/backend-connection-manager', () => ({
   sendToBackend: (backendId: string, data: Record<string, unknown>) => sendMock(backendId, data),
+  sendSerializedToBackend: (backendId: string, text: string) => sendSerializedMock(backendId, text),
   getDefaultWireBackendId: () => DEFAULT_BACKEND_ID,
   registerInboundFrameHandler: (handler: Handler) => {
     registeredHandlers.push(handler);
@@ -66,6 +68,8 @@ function closeWire(backendId = DEFAULT_BACKEND_ID): void {
 beforeEach(() => {
   sendMock.mockReset();
   sendMock.mockImplementation(() => true);
+  sendSerializedMock.mockReset();
+  sendSerializedMock.mockImplementation(() => true);
   registeredHandlers.length = 0;
   closeHandlers.length = 0;
   __resetWsRequestForTests();
@@ -150,6 +154,22 @@ describe('wsRequest', () => {
     expect(sendMock).toHaveBeenCalledWith('backend-b', { type: 'oh.demo.q' });
     await deliver({ type: 'oh.demo.q:response', payload: { tag: 'b' } }, 'backend-b');
     expect(await promise).toEqual({ tag: 'b' });
+  });
+
+  it('sends a message its caller already serialised as it is, and pairs the response by its type', async () => {
+    const serialized = '{"type":"oh.demo.q","note":"measured before it left"}';
+    const promise = wsRequest<{ tag: string }>({ type: 'oh.demo.q' }, { backendId: 'backend-b', serialized });
+    expect(sendSerializedMock).toHaveBeenCalledExactlyOnceWith('backend-b', serialized);
+    expect(sendMock).not.toHaveBeenCalled();
+    await deliver({ type: 'oh.demo.q:response', payload: { tag: 'b' } }, 'backend-b');
+    expect(await promise).toEqual({ tag: 'b' });
+  });
+
+  it('rejects with not-connected when a serialised message does not leave', async () => {
+    sendSerializedMock.mockReturnValueOnce(false);
+    await expect(wsRequest({ type: 'oh.demo.q' }, { serialized: '{"type":"oh.demo.q"}' })).rejects.toThrow(
+      'not-connected',
+    );
   });
 
   it('ignores frames that are not `:response` suffixed', async () => {

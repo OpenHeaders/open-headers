@@ -11,8 +11,6 @@
 import type { RedirectRuleDraft } from '@openheaders/core/types';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
 import { DetectedValueInput } from '@openheaders/ui/workbench/components/value-editors';
@@ -62,8 +60,6 @@ export function RedirectQuickCreate({
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -102,9 +98,7 @@ export function RedirectQuickCreate({
   const { saving, canSave, handleSave, saveLabel } = useQuickCreateSave({
     buildSeed: () => buildRedirectRuleSeed(quickRef.current, name, cond.conditionsRef.current),
     destination: dest.forSave,
-    workspaceId,
     valid: targetResolves,
-    mutator,
     message,
     onClose,
   });
@@ -127,7 +121,7 @@ export function RedirectQuickCreate({
       destination={<QuickDestinationRow api={dest} />}
       conditions={<QuickConditionsRow value={cond.conditions} onChange={cond.setConditions} />}
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

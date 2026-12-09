@@ -43,6 +43,7 @@ import {
   MockSchema,
   RequestSchema,
   RuleSchema,
+  SpecRulesSchema,
   SpecSchema,
   TemplateSchema,
   TrustedRootsSchema,
@@ -324,6 +325,22 @@ export function parseWorkspaceExport(input: string, opts: ParseOptions = {}): Pa
     }
   }
 
+  // The rules file is one of the document's doors: a text past the
+  // longest a workspace holds drops here and is never imported.
+  let specRules: v.InferOutput<typeof SpecRulesSchema> | undefined;
+  if (rawEntitiesRec.specRules !== undefined) {
+    const specRulesParsed = v.safeParse(SpecRulesSchema, rawEntitiesRec.specRules);
+    if (specRulesParsed.success) {
+      specRules = specRulesParsed.output;
+    } else {
+      drops.push({
+        path: 'entities.specRules',
+        reason: 'schema-invalid',
+        details: specRulesParsed.issues.map((i) => i.message).join('; '),
+      });
+    }
+  }
+
   // ── Compose the validated WorkspaceExport ───────────────────────
   const exportObj: WorkspaceExport = {
     ...envelopeParsed.output,
@@ -338,6 +355,7 @@ export function parseWorkspaceExport(input: string, opts: ParseOptions = {}): Pa
       liveWorkflows,
       liveVariables,
       specs,
+      ...(specRules !== undefined ? { specRules } : {}),
       ...(mocks !== undefined ? { mocks } : {}),
       ...(vault !== undefined ? { vault } : {}),
       ...(trustedRoots !== undefined ? { trustedRoots } : {}),

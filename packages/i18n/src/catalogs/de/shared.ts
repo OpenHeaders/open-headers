@@ -24,6 +24,8 @@ export const shared = {
   'shared.action.copy': 'Kopieren',
   'shared.action.remove': 'Entfernen',
   'shared.action.openWindowsSettings': 'Windows-Einstellungen öffnen',
+  'shared.permissions.readOnlyLine':
+    'Du kannst diesen Arbeitsbereich nur lesen. Änderungen hier werden nicht gespeichert.',
   'shared.toast.copiedToClipboard': 'In die Zwischenablage kopiert',
   'shared.toast.copyFailed': 'Zugriff auf die Zwischenablage verweigert — kopiere den Wert manuell',
   'shared.count.rules': ({ count }, locale) =>

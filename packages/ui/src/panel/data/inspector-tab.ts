@@ -2,8 +2,11 @@ import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { ResponseRuleDraft, RuleCondition } from '@openheaders/core/types';
 import type { HeaderDirection } from '@openheaders/core/utils';
 import type { DetectedValue } from '@openheaders/ui/shared/value-detection';
+import type { CookieEditFormValues } from './cookies/cookie-edit';
 import type { JarCookieKey } from './cookies/cookie-jar-cache';
+import { cookiePartitionIdentity } from './cookies/cookie-partition';
 import type { DomStorageArea } from './storage/storage-inspector-host';
+import { storeKeyParts } from './storage/storage-stores';
 
 export type DetailSection =
   | 'headers'
@@ -58,6 +61,12 @@ export interface IdbRecordInspectorTab {
   kind: 'idb-record';
   id: string;
   label: string;
+  /** The store of the page the record lives in — the tab's identity
+   *  with the record's own, and what "Reveal in Storage" names. */
+  storeKey: string;
+  /** The frame that store is read and written through — the address
+   *  of the moment: a frame the page makes again has a new id, and a
+   *  re-open from the row hands the tab the current one. */
   frameId: number;
   database: string;
   store: string;
@@ -76,6 +85,11 @@ export interface DomStorageEntryInspectorTab {
   kind: 'dom-storage-entry';
   id: string;
   label: string;
+  /** The store of the page the entry lives in — the tab's identity
+   *  with the entry's own, and what "Reveal in Storage" names. */
+  storeKey: string;
+  /** The frame that store is read and written through — the address
+   *  of the moment (see `IdbRecordInspectorTab.frameId`). */
   frameId: number;
   area: DomStorageArea;
   /** The entry's storage key — the fetch identity. A committed rename
@@ -88,17 +102,24 @@ export interface DomStorageEntryInspectorTab {
   dirty?: boolean;
 }
 
-/** One browser-jar cookie opened as a full-editor document. */
+/** One browser-jar cookie opened as a full-editor document — or a NEW
+ *  cookie's form, a draft no jar holds yet. */
 export interface CookieInspectorTab {
   kind: 'cookie';
   id: string;
   label: string;
   /** The cookie's jar identity — the fetch key. A committed identity
    *  change (name / domain / path) patches it (and the id) in place via
-   *  `cookieKey`. */
-  cookieKey: JarCookieKey;
+   *  `cookieKey`. `null` in a draft tab, until the document's first Save
+   *  writes the cookie and the same patch re-keys the tab to it. */
+  cookieKey: JarCookieKey | null;
   /** Site-jar lookup URL captured at open time — the re-fetch scope. */
   scopeUrl: string;
+  /** A popover's form handed over with the open, so escalating mid-edit
+   *  loses nothing: a draft tab's fields, or an edit's unsaved fields
+   *  laid over the jar's. Tabs are in-memory state, so the form travels
+   *  with its tab; the save's re-key sheds it. */
+  handOff?: CookieEditFormValues;
   timestamp: number;
   /** Mirror of the editor body's unsaved-draft state — drives the tab
    *  pill's dirty dot and the close guard. Never persisted (drafts are
@@ -113,6 +134,11 @@ export interface CacheEntryInspectorTab {
   kind: 'cache-entry';
   id: string;
   label: string;
+  /** The store of the page the cache lives in — the tab's identity
+   *  with the entry's own, and what "Reveal in Storage" names. */
+  storeKey: string;
+  /** The frame that store is read through — the address of the moment
+   *  (see `IdbRecordInspectorTab.frameId`). */
   frameId: number;
   /** The entry's fetch identity: cache name + request URL + method. */
   cache: string;
@@ -281,6 +307,7 @@ export function buildInspectorTab(input: BuildInspectorTabInput, source: TabSour
 }
 
 export interface BuildIdbRecordTabInput {
+  storeKey: string;
   frameId: number;
   database: string;
   store: string;
@@ -290,9 +317,11 @@ export interface BuildIdbRecordTabInput {
 }
 
 /** Record identity IS the tab identity — shared with the Storage window
- *  so an open record's row can light up in the store's record list. */
-export function idbRecordTabId(frameId: number, database: string, store: string, primaryKeyWire: string): string {
-  return `idb:${frameId}:${database}:${store}:${primaryKeyWire}`;
+ *  so an open record's row can light up in the store's record list. A
+ *  record is its store's: the store's key names it, never the frame the
+ *  store happens to be read through. */
+export function idbRecordTabId(storeKey: string, database: string, store: string, primaryKeyWire: string): string {
+  return `idb:${storeKey}:${database}:${store}:${primaryKeyWire}`;
 }
 
 export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspectorTab {
@@ -300,8 +329,9 @@ export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspe
     kind: 'idb-record',
     // Re-opening the same record activates the existing tab instead of
     // spawning a duplicate.
-    id: idbRecordTabId(input.frameId, input.database, input.store, input.primaryKeyWire),
+    id: idbRecordTabId(input.storeKey, input.database, input.store, input.primaryKeyWire),
     label: input.keyPreview,
+    storeKey: input.storeKey,
     frameId: input.frameId,
     database: input.database,
     store: input.store,
@@ -312,6 +342,7 @@ export function buildIdbRecordTab(input: BuildIdbRecordTabInput): IdbRecordInspe
 }
 
 export interface BuildDomStorageEntryTabInput {
+  storeKey: string;
   frameId: number;
   area: DomStorageArea;
   entryKey: string;
@@ -320,8 +351,8 @@ export interface BuildDomStorageEntryTabInput {
 
 /** Entry identity IS the tab identity — shared with the Storage window
  *  so an open entry's row can light up in the grid. */
-export function domStorageEntryTabId(frameId: number, area: DomStorageArea, entryKey: string): string {
-  return `dom:${frameId}:${area}:${entryKey}`;
+export function domStorageEntryTabId(storeKey: string, area: DomStorageArea, entryKey: string): string {
+  return `dom:${storeKey}:${area}:${entryKey}`;
 }
 
 export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): DomStorageEntryInspectorTab {
@@ -329,8 +360,9 @@ export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): Do
     kind: 'dom-storage-entry',
     // Re-opening the same entry activates the existing tab instead of
     // spawning a duplicate.
-    id: domStorageEntryTabId(input.frameId, input.area, input.entryKey),
+    id: domStorageEntryTabId(input.storeKey, input.area, input.entryKey),
     label: input.entryKey,
+    storeKey: input.storeKey,
     frameId: input.frameId,
     area: input.area,
     entryKey: input.entryKey,
@@ -341,13 +373,15 @@ export function buildDomStorageEntryTab(input: BuildDomStorageEntryTabInput): Do
 export interface BuildCookieTabInput {
   cookieKey: JarCookieKey;
   scopeUrl: string;
+  /** An edit popover's unsaved fields (see `CookieInspectorTab.handOff`). */
+  handOff?: CookieEditFormValues;
   timestamp: number;
 }
 
 /** Cookie identity IS the tab identity — shared with the Storage window
  *  so an open cookie's row can light up in the Cookies section. */
 export function cookieTabId(key: JarCookieKey): string {
-  return `cookie:${key.name}:${key.domain}:${key.path}:${key.partitionKey ?? ''}`;
+  return `cookie:${key.name}:${key.domain}:${key.path}:${cookiePartitionIdentity(key)}`;
 }
 
 export function buildCookieTab(input: BuildCookieTabInput): CookieInspectorTab {
@@ -359,11 +393,42 @@ export function buildCookieTab(input: BuildCookieTabInput): CookieInspectorTab {
     label: input.cookieKey.name,
     cookieKey: input.cookieKey,
     scopeUrl: input.scopeUrl,
+    ...(input.handOff !== undefined ? { handOff: input.handOff } : {}),
+    timestamp: input.timestamp,
+  };
+}
+
+/** Draft identity: every new cookie's form is its own document (there
+ *  is no cookie to dedupe against until Save writes one). */
+export function cookieDraftTabId(nonce: string): string {
+  return `cookie:draft:${nonce}`;
+}
+
+export interface BuildCookieDraftTabInput {
+  nonce: string;
+  /** The Add form as it stood when it was moved into the tab. */
+  form: CookieEditFormValues;
+  /** Localized pill label for a form with no name yet — resolved by the
+   *  caller (this module has no translator). */
+  title: string;
+  scopeUrl: string;
+  timestamp: number;
+}
+
+export function buildCookieDraftTab(input: BuildCookieDraftTabInput): CookieInspectorTab {
+  return {
+    kind: 'cookie',
+    id: cookieDraftTabId(input.nonce),
+    label: input.form.name.trim() || input.title,
+    cookieKey: null,
+    scopeUrl: input.scopeUrl,
+    handOff: input.form,
     timestamp: input.timestamp,
   };
 }
 
 export interface BuildCacheEntryTabInput {
+  storeKey: string;
   frameId: number;
   cache: string;
   url: string;
@@ -373,8 +438,8 @@ export interface BuildCacheEntryTabInput {
 
 /** Entry identity IS the tab identity — shared with the Storage window
  *  so an open entry's row can light up in the cache's entry grid. */
-export function cacheEntryTabId(frameId: number, cache: string, url: string, method: string): string {
-  return `cacheentry:${frameId}:${cache}:${method}:${url}`;
+export function cacheEntryTabId(storeKey: string, cache: string, url: string, method: string): string {
+  return `cacheentry:${storeKey}:${cache}:${method}:${url}`;
 }
 
 /** The pill label for a cache entry — the URL's last path segment,
@@ -395,8 +460,9 @@ export function buildCacheEntryTab(input: BuildCacheEntryTabInput): CacheEntryIn
     kind: 'cache-entry',
     // Re-opening the same entry activates the existing tab instead of
     // spawning a duplicate.
-    id: cacheEntryTabId(input.frameId, input.cache, input.url, input.method),
+    id: cacheEntryTabId(input.storeKey, input.cache, input.url, input.method),
     label: cacheEntryLabel(input.url),
+    storeKey: input.storeKey,
     frameId: input.frameId,
     cache: input.cache,
     url: input.url,
@@ -516,16 +582,61 @@ export function domStorageAreaName(area: DomStorageArea): string {
   return area === 'session' ? 'sessionStorage' : 'localStorage';
 }
 
+type StoreDocumentTab = IdbRecordInspectorTab | DomStorageEntryInspectorTab | CacheEntryInspectorTab;
+
+function isStoreDocumentTab(tab: InspectorTab): tab is StoreDocumentTab {
+  return tab.kind === 'idb-record' || tab.kind === 'dom-storage-entry' || tab.kind === 'cache-entry';
+}
+
+/** The store a storage document lives in — `null` for any other tab. */
+export function tabStoreKey(tab: InspectorTab): string | null {
+  return isStoreDocumentTab(tab) ? tab.storeKey : null;
+}
+
+/** The tabs of a strip whose pills would read alike though their
+ *  documents live in different stores — two stores holding one key.
+ *  Those pills say their store too. */
+export function storeAmbiguousTabIds(tabs: readonly InspectorTab[]): ReadonlySet<string> {
+  const storesByPill = new Map<string, Set<string>>();
+  for (const tab of tabs) {
+    const storeKey = tabStoreKey(tab);
+    if (storeKey === null) continue;
+    const pill = `${tab.kind}\n${tab.label}`;
+    const stores = storesByPill.get(pill);
+    if (stores) stores.add(storeKey);
+    else storesByPill.set(pill, new Set([storeKey]));
+  }
+  const ambiguous = new Set<string>();
+  for (const tab of tabs) {
+    if ((storesByPill.get(`${tab.kind}\n${tab.label}`)?.size ?? 0) > 1) ambiguous.add(tab.id);
+  }
+  return ambiguous;
+}
+
+/** A stored tab this build can show. A storage document saved before
+ *  its store's key was its identity names a frame instead, which may be
+ *  gone: it is not restored. */
+export function isRestorableTab(tab: InspectorTab): boolean {
+  return !isStoreDocumentTab(tab) || typeof tab.storeKey === 'string';
+}
+
+/** A storage document's place, led by its store's origin. */
+function inStore(storeKey: string, place: string): string {
+  return `${storeKeyParts(storeKey).origin} › ${place}`;
+}
+
 /** Full-detail hover title for a tab pill. */
 export function tabTitle(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
-  if (tab.kind === 'idb-record') return `${tab.database} › ${tab.store} › ${tab.keyPreview}`;
-  if (tab.kind === 'cookie') return `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
-  if (tab.kind === 'cache-entry') return `${tab.cache} › ${tab.url}`;
+  if (tab.kind === 'idb-record') return inStore(tab.storeKey, `${tab.database} › ${tab.store} › ${tab.keyPreview}`);
+  if (tab.kind === 'cookie') {
+    return tab.cookieKey === null ? tab.label : `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
+  }
+  if (tab.kind === 'cache-entry') return inStore(tab.storeKey, `${tab.cache} › ${tab.url}`);
   if (tab.kind === 'rule-value') return `${tab.headerName} › ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} › response override rule`;
   if (tab.kind === 'value-view') return `${tab.label} › value snapshot`;
-  return `${domStorageAreaName(tab.area)} › ${tab.entryKey}`;
+  return inStore(tab.storeKey, `${domStorageAreaName(tab.area)} › ${tab.entryKey}`);
 }
 
 /** The pill's short label (request labels drop their method prefix). */
@@ -536,11 +647,13 @@ export function tabPillLabel(tab: InspectorTab): string {
 /** Haystack the tab-search dropdown matches against. */
 export function tabSearchText(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
-  if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview}`;
-  if (tab.kind === 'cookie') return `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;
-  if (tab.kind === 'cache-entry') return `${tab.cache} ${tab.url} ${tab.method}`;
+  if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview} ${tab.storeKey}`;
+  if (tab.kind === 'cookie') {
+    return tab.cookieKey === null ? tab.label : `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;
+  }
+  if (tab.kind === 'cache-entry') return `${tab.cache} ${tab.url} ${tab.method} ${tab.storeKey}`;
   if (tab.kind === 'rule-value') return `${tab.headerName} ${tab.direction} header value`;
   if (tab.kind === 'rule-editor') return `${tab.label} response override rule`;
   if (tab.kind === 'value-view') return `${tab.label} ${tab.detected.type} value snapshot`;
-  return `${domStorageAreaName(tab.area)} ${tab.entryKey}`;
+  return `${domStorageAreaName(tab.area)} ${tab.entryKey} ${tab.storeKey}`;
 }

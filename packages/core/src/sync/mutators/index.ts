@@ -294,6 +294,15 @@ export {
   setPauseMarker,
 } from './pause-markers';
 export {
+  mintBatch as mintPeopleBatch,
+  PEOPLE_ENTITY_TYPE,
+  PEOPLE_ID,
+  PEOPLE_MUTATOR_VERSION,
+  PEOPLE_ROWS_PATH,
+  type SetPersonArgs,
+  setPerson,
+} from './people';
+export {
   type AddRequestHeaderArgs,
   type AddRequestParamArgs,
   type AddRequestPathParamArgs,
@@ -483,6 +492,15 @@ export {
   type UnsetSpecFieldArgs,
   unsetSpecField,
 } from './spec';
+export {
+  removeSpecRules,
+  type SetSpecRulesTextArgs,
+  SPEC_RULES_ENTITY_TYPE,
+  SPEC_RULES_ID,
+  SPEC_RULES_MUTATOR_VERSION,
+  SPEC_RULES_TEXT_PATH,
+  setSpecRulesText,
+} from './spec-rules';
 export { type LiveOrderedItem, liveOrderedItemsAt, newEntityState, writeSetOrderIfNewer } from './state';
 export {
   type AddTemplateConditionArgs,

@@ -39,7 +39,15 @@ describe('findWriteCommand', () => {
 
 describe('WRITE_COMMANDS table', () => {
   it('maps only onto the shipped write catalog', () => {
-    const allowed = new Set(['rules_toggle', 'environments_switch', 'variables_set', 'workspaces_switch']);
+    const allowed = new Set([
+      'rules_toggle',
+      'environments_switch',
+      'variables_set',
+      'workspaces_switch',
+      'workflows_pause',
+      'workflows_resume',
+      'workflows_stop',
+    ]);
     for (const entry of WRITE_COMMANDS) {
       expect(allowed.has(entry.tool), entry.tool).toBe(true);
     }
@@ -168,6 +176,53 @@ describe('vars set args', () => {
   it('rejects missing value and extra positionals', () => {
     expect(() => varsSet.buildArgs(['region'], {})).toThrow(UsageError);
     expect(() => varsSet.buildArgs(['region', 'eu', 'extra'], {})).toThrow(UsageError);
+  });
+});
+
+describe('workflow pause, resume and stop args', () => {
+  it('each maps onto its own tool', () => {
+    expect(findWriteCommand('workflow', 'pause')?.tool).toBe('workflows_pause');
+    expect(findWriteCommand('workflow', 'resume')?.tool).toBe('workflows_resume');
+    expect(findWriteCommand('workflow', 'stop')?.tool).toBe('workflows_stop');
+  });
+
+  it('pass the one name-or-uid through for resolution', () => {
+    expect(spec('workflow', 'pause').buildArgs(['Token'], {})).toEqual({ uid: 'Token' });
+    expect(spec('workflow', 'resume').buildArgs(['Token'], {})).toEqual({ uid: 'Token' });
+    expect(spec('workflow', 'stop').buildArgs(['Token'], {})).toEqual({ uid: 'Token' });
+  });
+
+  it('stop maps --env onto environmentId; pause takes no such flag', () => {
+    expect(spec('workflow', 'stop').buildArgs(['Token'], { env: 'staging' })).toEqual({
+      uid: 'Token',
+      environmentId: 'staging',
+    });
+    expect(spec('workflow', 'pause').extraOptions).toBeUndefined();
+  });
+
+  it('reject a missing target and extra positionals', () => {
+    for (const verb of ['pause', 'resume', 'stop']) {
+      expect(() => spec('workflow', verb).buildArgs([], {})).toThrow(UsageError);
+      expect(() => spec('workflow', verb).buildArgs(['Token', 'extra'], {})).toThrow(UsageError);
+    }
+  });
+
+  it('stop resolves its environment and its workflow by name, each against its list', async () => {
+    const listOf = (key: string, rows: { uid: string; name: string }[]): Response =>
+      Response.json({
+        jsonrpc: '2.0',
+        id: 1,
+        result: { content: [{ type: 'text', text: JSON.stringify({ [key]: rows }) }] },
+      });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(listOf('environments', [{ uid: 'e-1', name: 'staging' }]))
+      .mockResolvedValueOnce(listOf('workflows', [{ uid: 'wf-1', name: 'Token' }]));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resolved = await spec('workflow', 'stop').resolveArgs?.({ uid: 'Token', environmentId: 'staging' }, CONN);
+
+    expect(resolved).toEqual({ uid: 'wf-1', environmentId: 'e-1' });
   });
 });
 

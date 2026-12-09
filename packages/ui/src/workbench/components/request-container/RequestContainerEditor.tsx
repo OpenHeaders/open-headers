@@ -62,13 +62,14 @@ import {
 import { App, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RequestContainerSection } from '../../types';
+import type { RequestContainerSection, WorkflowSeedStep } from '../../types';
 import { type ContainerSectionItem, ContainerSections } from '../container/ContainerSections';
 import { ContainerTitle } from '../container/ContainerTitle';
 import { useContainerSection } from '../container/use-container-section';
 import RequestOverview from '../overviews/RequestOverview';
 import { TabCount, toneDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import {
   SCRIPT_KINDS,
   type ScriptSlotValues,
@@ -95,7 +96,8 @@ export interface RequestContainerOverviewActions {
   onSelectWebSocketRequest: (uid: string, name: string, flavor?: 'raw' | 'socketio') => void;
   onSelectMqttRequest: (uid: string, name: string) => void;
   onSelectGraphqlRequest: (uid: string, name: string) => void;
-  onCreateRequest: (context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in, with its sibling kinds, where a request may be made in the container. */
+  onCreateRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateGrpcRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateWebSocketRequest?: (context: {
     collectionId: string;
@@ -104,6 +106,8 @@ export interface RequestContainerOverviewActions {
   }) => void;
   onCreateMqttRequest?: (context: { collectionId: string; folderPath?: string }) => void;
   onCreateGraphqlRequest?: (context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in where a workflow may be made: a new one opens on the requests ticked in the container. */
+  onCreateWorkflow?: (context: { seedSteps: WorkflowSeedStep[]; name: string }) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 
@@ -120,9 +124,6 @@ interface RequestContainerEditorProps {
   overview: RequestContainerOverviewActions;
   /** Open the Package Library tab (ScriptsTab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
-  /** The Scripts section became visible — the post-import "review
-   *  pending" reminder for this container clears on it. */
-  onScriptsViewed?: (uid: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
   /** Opens a container's Authorization section — an inheriting
@@ -188,7 +189,6 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
   onSectionChange,
   overview,
   onOpenPackageLibrary,
-  onScriptsViewed,
   onDirtyChange,
   registerSaveRef,
   onOpenContainerAuth,
@@ -208,9 +208,10 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
 
   const entityType = kind === 'collection' ? REQUEST_COLLECTION_ENTITY_TYPE : REQUEST_FOLDER_ENTITY_TYPE;
 
-  // The template-suggestion scope: the collection itself, or the
-  // folder's owning collection read off the trees.
-  const suggestionCollectionId = useMemo(
+  // The collection itself, or the folder's owning collection read off
+  // the trees: the template-suggestion scope, and the unit this device
+  // holds back or trusts.
+  const collectionUid = useMemo(
     () => (kind === 'collection' ? entityUid : (findFolderCollectionUid(collectionTrees, entityUid) ?? undefined)),
     [kind, entityUid, collectionTrees],
   );
@@ -240,10 +241,6 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     'overview',
     onSectionChange,
   );
-  useEffect(() => {
-    if (activeSection === 'scripts') onScriptsViewed?.(entityUid);
-  }, [activeSection, entityUid, onScriptsViewed]);
-
   const [draft, setDraft] = useState<ContainerDraft>(() => draftOf(entity));
   const formFingerprint = useMemo(() => draftSignature(draft), [draft]);
   const setVariables = useCallback((variables: Variable[]) => setDraft((d) => ({ ...d, variables })), []);
@@ -428,6 +425,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
         label: (
           <span>
             {t('workbench.editors.request.tab.scripts')}
+            <ScriptsTabTag workspaceId={workspaceId} collectionUid={collectionUid} />
             {scriptsMark > 0 && <TabCount n={scriptsMark} />}
             {toneDot(false, scriptsUnsaved, false)}
           </span>
@@ -460,6 +458,8 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
   }, [
     t,
     kind,
+    workspaceId,
+    collectionUid,
     draft.pool.auths.length,
     authUnsaved,
     scriptsMark,
@@ -499,7 +499,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <AuthPoolSection
                 kind={kind}
                 pool={draft.pool}
@@ -521,7 +521,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               padding: 24,
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <ScriptsTab
                 scope="container"
                 scripts={draft.scripts}
@@ -545,7 +545,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
               overflow: 'auto',
             }}
           >
-            <SuggestionContextProvider value={{ collectionId: suggestionCollectionId }}>
+            <SuggestionContextProvider value={{ collectionId: collectionUid }}>
               <SettingsSection
                 settings={draft.settings}
                 onChange={(settings) => setDraft((d) => ({ ...d, settings }))}

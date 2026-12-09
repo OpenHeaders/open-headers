@@ -89,6 +89,8 @@ import {
   OAUTH_TOKENS_PATH,
   PAUSE_MARKERS_ENTITY_TYPE,
   PAUSE_MARKERS_PATH,
+  PEOPLE_ENTITY_TYPE,
+  PEOPLE_ROWS_PATH,
   REQUEST_COLLECTION_AUTHS_PATH,
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_COLLECTION_VARS_PATH,
@@ -103,6 +105,7 @@ import {
   SCRIPT_PACKAGE_ENTITY_TYPE,
   SPEC_ENTITY_TYPE,
   SPEC_FILES_PATH,
+  SPEC_RULES_ENTITY_TYPE,
   TEMPLATE_COLLECTION_ENTITY_TYPE,
   TEMPLATE_COLLECTION_VARS_PATH,
   TEMPLATE_CONDITIONS_PATH,
@@ -146,6 +149,7 @@ import { createMqttRequestCache } from './caches/mqtt-request-cache';
 import { createMqttResponseExampleCache } from './caches/mqtt-response-example-cache';
 import { createOAuthBundleCache } from './caches/oauth-bundle-cache';
 import { createPauseMarkersCache } from './caches/pause-markers-cache';
+import { createPeopleCache } from './caches/people-cache';
 import { createRequestCache } from './caches/request-cache';
 import { createRequestCollectionCache } from './caches/request-collection-cache';
 import { createRequestFolderCache } from './caches/request-folder-cache';
@@ -153,6 +157,7 @@ import { createResponseExampleCache } from './caches/response-example-cache';
 import { createRuleCache } from './caches/rule-cache';
 import { createScriptPackageCache } from './caches/script-package-cache';
 import { createSpecCache } from './caches/spec-cache';
+import { createSpecRulesCache } from './caches/spec-rules-cache';
 import { createTemplateCache } from './caches/template-cache';
 import { createTemplateCollectionCache } from './caches/template-collection-cache';
 import { createTemplateFolderCache } from './caches/template-folder-cache';
@@ -193,6 +198,7 @@ import {
 } from './post-state/mqtt-response-example-post-state';
 import { projectOAuthBundlePostState, projectOAuthBundleSingleton } from './post-state/oauth-bundle-post-state';
 import { projectPauseMarkersPostState, projectPauseMarkersSingleton } from './post-state/pause-markers-post-state';
+import { projectPeoplePostState, projectPeopleSingleton } from './post-state/people-post-state';
 import {
   projectRequestCollectionByUid,
   projectRequestCollectionPostState,
@@ -203,6 +209,7 @@ import { projectResponseExampleByUid, projectResponseExamplePostState } from './
 import { projectRuleByUid, projectRulePostState } from './post-state/rule-post-state';
 import { projectScriptPackageByUid, projectScriptPackagePostState } from './post-state/script-package-post-state';
 import { projectSpecByUid, projectSpecPostState } from './post-state/spec-post-state';
+import { projectSpecRulesPostState, projectSpecRulesSingleton } from './post-state/spec-rules-post-state';
 import {
   projectTemplateCollectionByUid,
   projectTemplateCollectionPostState,
@@ -479,6 +486,18 @@ export const TRUSTED_ROOTS_REGISTRATION = singletonEntity({
   localWriteSchema: null,
 });
 
+// The workspace's rules file: one scalar, its text. Singleton —
+// observable without a create, so a first save is the one write a
+// later save is.
+export const SPEC_RULES_REGISTRATION = singletonEntity({
+  entityType: SPEC_RULES_ENTITY_TYPE,
+  createCache: createSpecRulesCache,
+  postStateKey: 'specRulesPostState',
+  projectPostState: projectSpecRulesPostState,
+  projectSingleton: projectSpecRulesSingleton,
+  localWriteSchema: null,
+});
+
 // The top of the three sidebar trees: one ordered collection set per
 // tree. Singleton — observable without a create, so a collection's
 // roots slot lands before (or without) the roots' own seed.
@@ -733,6 +752,18 @@ export const PAUSE_MARKERS_REGISTRATION = singletonEntity({
   localWriteSchema: null,
 });
 
+// Who the workspace's work is by. Singleton — observable without a
+// create, so the server's first row lands with no seed before it.
+export const PEOPLE_REGISTRATION = singletonEntity({
+  entityType: PEOPLE_ENTITY_TYPE,
+  createCache: createPeopleCache,
+  postStateKey: 'peoplePostState',
+  projectPostState: projectPeoplePostState,
+  projectSingleton: projectPeopleSingleton,
+  setPaths: [PEOPLE_ROWS_PATH],
+  localWriteSchema: null,
+});
+
 export const LAYOUT_STATE_REGISTRATION = singletonEntity({
   entityType: LAYOUT_STATE_ENTITY_TYPE,
   createCache: createLayoutStateCache,
@@ -781,6 +812,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   WORKSPACE_VARIABLES_REGISTRATION,
   VAULT_REGISTRATION,
   TRUSTED_ROOTS_REGISTRATION,
+  SPEC_RULES_REGISTRATION,
   WORKSPACE_ROOTS_REGISTRATION,
   REQUEST_REGISTRATION,
   GRPC_REQUEST_REGISTRATION,
@@ -805,6 +837,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   LIVE_FALLBACK_PRIORITY_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
   PAUSE_MARKERS_REGISTRATION,
+  PEOPLE_REGISTRATION,
   LAYOUT_STATE_REGISTRATION,
   FILES_REGISTRATION,
 ];

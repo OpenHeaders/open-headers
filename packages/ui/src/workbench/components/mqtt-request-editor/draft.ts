@@ -27,7 +27,6 @@
 
 import type { MqttScriptKind } from '@openheaders/core/scripts';
 import type {
-  ExecutionPlaceRole,
   MqttAuth,
   MqttLastWill,
   MqttMessageProperties,
@@ -44,7 +43,6 @@ import type {
 } from '@openheaders/core/types';
 import { binaryEncodingError } from '@openheaders/core/utils';
 import { stableStringify } from '@openheaders/ui/shared/forms';
-import type { WithLocalPlace } from '../../execution-place/local-place';
 import { type KeyValueRow, makeKvRow } from '../request-editor/KeyValueTable';
 
 /** The MQTT request's slot record — its own kind's keys. */
@@ -129,7 +127,6 @@ export interface MqttDraft {
   /** `undefined` = inherit or verify-on; an explicit value is the
    *  request's own either way. */
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
   tlsMaxVersion: TlsVersion | undefined;
@@ -176,7 +173,6 @@ export interface MqttRequestUpdates {
   proxyUrl: string | undefined;
   proxyCredentialRef: string | undefined;
   sslVerification: boolean | undefined;
-  executionPlace: ExecutionPlaceRole | undefined;
   clientCertificateRef: string | undefined;
   tlsMinVersion: TlsVersion | undefined;
   tlsMaxVersion: TlsVersion | undefined;
@@ -340,7 +336,7 @@ export function draftToLastWill(draft: MqttLastWillDraft): MqttLastWill | undefi
   };
 }
 
-export function draftFromMqttRequest(req: WithLocalPlace<MqttRequest>): MqttDraft {
+export function draftFromMqttRequest(req: MqttRequest): MqttDraft {
   return {
     description: req.description ?? '',
     url: req.url,
@@ -377,7 +373,6 @@ export function draftFromMqttRequest(req: WithLocalPlace<MqttRequest>): MqttDraf
     proxyUrl: req.proxyUrl,
     proxyCredentialRef: req.proxyCredentialRef,
     sslVerification: req.sslVerification,
-    executionPlace: req.executionPlace,
     clientCertificateRef: req.clientCertificateRef,
     tlsMinVersion: req.tlsMinVersion,
     tlsMaxVersion: req.tlsMaxVersion,
@@ -387,7 +382,7 @@ export function draftFromMqttRequest(req: WithLocalPlace<MqttRequest>): MqttDraf
   };
 }
 
-export function buildMqttRequestUpdates(draft: MqttDraft): WithLocalPlace<MqttRequestUpdates> {
+export function buildMqttRequestUpdates(draft: MqttDraft): MqttRequestUpdates {
   return {
     description: draft.description,
     url: draft.url,
@@ -424,7 +419,6 @@ export function buildMqttRequestUpdates(draft: MqttDraft): WithLocalPlace<MqttRe
     proxyUrl: draft.proxyUrl,
     proxyCredentialRef: draft.proxyCredentialRef,
     sslVerification: draft.sslVerification,
-    executionPlace: draft.executionPlace,
     clientCertificateRef: draft.clientCertificateRef,
     tlsMinVersion: draft.tlsMinVersion,
     tlsMaxVersion: draft.tlsMaxVersion,
@@ -437,7 +431,7 @@ export function buildMqttRequestUpdates(draft: MqttDraft): WithLocalPlace<MqttRe
 /** Project a live `MqttRequest` into the same shape
  *  `buildMqttRequestUpdates` emits — fingerprint comparison stays
  *  apples-to-apples. */
-export function canonicalMqttRequestProjection(req: WithLocalPlace<MqttRequest>): WithLocalPlace<MqttRequestUpdates> {
+export function canonicalMqttRequestProjection(req: MqttRequest): MqttRequestUpdates {
   return buildMqttRequestUpdates(draftFromMqttRequest(req));
 }
 

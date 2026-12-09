@@ -57,6 +57,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Nicht speichern',
   'workbench.tabbar.closeGuard.cancel': 'Abbrechen',
   'workbench.tabbar.closeGuard.save': 'Änderungen speichern',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Diesen Tab schließen?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'hat Änderungen, die nicht gespeichert sind.',
+  'workbench.tabbar.closeGuard.closeTab': 'Tab schließen',
   'workbench.tabbar.closeGuard.draftTitle': 'Entwurf verwerfen?',
   'workbench.tabbar.closeGuard.draftBody':
     'wurde noch nicht veröffentlicht. Verwerfen löscht den Entwurf; Behalten lässt ihn zum späteren ' +
@@ -117,6 +120,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Vertrauenswürdige Zertifikate öffnen',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Live-Variablen öffnen',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Paketbibliothek öffnen',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Regeldatei öffnen',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Umgebung öffnen: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -367,6 +371,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Benachrichtigungen',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Spezifikationsvorschau',
   'workbench.toolWindows.varScope': 'Variablen-Geltungsbereich',
   'workbench.toolWindows.variables': 'Variablen',
   'workbench.toolWindows.workflowStatus': 'Workflow-Status',
@@ -398,6 +403,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'Integrierte Dokumentation zu Regeln, Variablen, Workflows und dem Arbeitsbereich-Editor selbst — zum ' +
     'Durchstöbern, ohne die App zu verlassen.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Der Teil der geöffneten Spezifikation, in dem der Cursor steht, als Dokumentation aus dem aktuellen Text.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Die Variablen, die der aktive Tab referenziert, und jeder Geltungsbereich, gegen den sie aufgelöst ' +
     'werden. Eine einfache',
@@ -1320,10 +1327,20 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'als Modifikatortaste.',
   'workbench.shortcuts.regionsCaption': 'Vier Tastenfolgen setzen deinen Fokus in eine der vier Regionen der Shell.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'Der Arbeitsbereich-Editor',
+  'workbench.docs.nav.area.openHeaders.summary':
+    'Was das Produkt ist, wie es im Vergleich abschneidet und was ausgeliefert wurde.',
+  'workbench.docs.nav.area.httpRules.summary': 'Regeln, die die Anfragen und Antworten besuchter Seiten verändern.',
+  'workbench.docs.nav.area.variables.summary': 'Werte, die Regeln, Anfragen und Workflows gemeinsam lesen.',
+  'workbench.docs.nav.area.workbench.summary': 'Das Fenster selbst: seine Tabs, sein Status, seine Tasten.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Anfragen, die du selbst baust und sendest, gespeichert in Sammlungen.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Gespeicherte Anfragen, zu Schritten verkettet, von Hand oder nach Zeitplan ausgeführt.',
   'workbench.docs.nav.group.concepts': 'Konzepte',
   'workbench.docs.nav.group.modifyRequests': 'Anfragen verändern',
   'workbench.docs.nav.group.modifyResponses': 'Antworten verändern',
@@ -1347,6 +1364,12 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.summary':
     'Die „Machen“-Hälfte einer Regel — Anfrage verändern, Antwort verändern oder Code ausführen. Arbeitet ' +
     'mit den Bedingungen zusammen.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Übersicht',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Wo Anfragen liegen, womit eine eingerichtet wird und was sie kann.',
+  'workbench.docs.nav.workflowsOverview.title': 'Übersicht',
+  'workbench.docs.nav.workflowsOverview.summary':
+    'Was ein Workflow ist, was ein Schritt tut und wie sich ein Lauf liest.',
   'workbench.docs.nav.variables.title': 'Variablen',
   'workbench.docs.nav.variables.summary':
     'Fünf Geltungsbereiche für Variablen — vault, Umgebung, Sammlung, Arbeitsbereich, live — und wie ' +

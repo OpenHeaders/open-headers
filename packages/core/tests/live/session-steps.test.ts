@@ -157,12 +157,12 @@ describe('the predicates', () => {
     expect(isRunnableWorkflow(workflow)).toBe(false);
   });
 
-  it('read a workflow of session steps as complete, needing no update — and never effective', () => {
+  it('read a workflow of session steps as complete, needing no update, and effective like any other', () => {
     const workflow = scenario();
     expect(workflowNeedsUpdate(workflow)).toBe(false);
     expect(isWorkflowComplete(workflow)).toBe(true);
     expect(workflowHoldsSession(workflow)).toBe(true);
-    expect(isWorkflowEffective(workflow)).toBe(false);
+    expect(isWorkflowEffective(workflow)).toBe(true);
     expect(workflowHoldsSession(scenario([CALL]))).toBe(false);
     expect(isWorkflowEffective(scenario([CALL]))).toBe(true);
   });
@@ -173,7 +173,6 @@ describe('the predicates', () => {
     const unpicked = { ...workflow, steps: [{ ...listen, sessionRequestUid: '' }, call, expected] };
     expect(isWorkflowComplete(unpicked)).toBe(false);
     expect(workflowNeedsUpdate(unpicked)).toBe(false);
-    expect(isWorkflowComplete(scenario(undefined, { refresh: { kind: 'interval', seconds: 60 } }))).toBe(false);
     expect(isWorkflowComplete(scenario([LISTEN, CALL, { ...EXPECT, on: 'reboot' }]))).toBe(false);
   });
 
@@ -200,14 +199,11 @@ describe('the session validator', () => {
     expect(validateSessionSteps(scenario([CALL], { refresh: { kind: 'interval', seconds: 60 } }))).toEqual([]);
   });
 
-  it('holds a workflow with a session step to a manual refresh', () => {
-    expect(validateSessionSteps(scenario(undefined, { refresh: { kind: 'interval', seconds: 60 } }))).toEqual([
-      {
-        issue: 'session-refresh-not-manual',
-        stepId: null,
-        message: 'A workflow with a session step is refreshed by hand; this one\'s refresh policy is "interval".',
-      },
-    ]);
+  it('holds a workflow with a session step to no refresh policy: when it runs is its own', () => {
+    const scheduled = scenario(undefined, { refresh: { kind: 'interval', seconds: 60 } });
+    expect(validateSessionSteps(scheduled)).toEqual([]);
+    expect(isWorkflowComplete(scheduled)).toBe(true);
+    expect(isWorkflowEffective(scheduled)).toBe(true);
   });
 
   it('refuses a session that is not a listen step, or not ready before the step', () => {

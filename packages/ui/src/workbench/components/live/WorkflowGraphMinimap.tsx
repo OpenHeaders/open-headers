@@ -35,6 +35,7 @@ import {
   type Size,
   viewRectOf,
 } from './graph-minimap';
+import { GRAPH_CHROME_CLASS } from './GraphControlGroup';
 import { STEP_MARK_FILL } from './StepGlyph';
 import type { StepMarkKind } from './step-mark';
 import { usePaneSize } from './use-pane-size';
@@ -114,6 +115,7 @@ const WorkflowGraphMinimap: React.FC<Props> = ({ world, nodes, nodeSize, pane, v
         <div style={{ flex: 'none', paddingRight: MINIMAP_BESIDE_GAP, pointerEvents: 'auto' }}>{beside}</div>
       )}
       <div
+        className={GRAPH_CHROME_CLASS}
         data-testid="wf-graph-minimap"
         data-graph-interactive=""
         data-open={over || dragging ? 'true' : undefined}

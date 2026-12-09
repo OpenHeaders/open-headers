@@ -17,8 +17,15 @@
 import type { ExecutedRequestSnapshot, Request } from '@openheaders/core/types';
 import { getActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { type ExecuteStreamOptions, errorSnapshot, executeOverTransport } from './execute';
-import { type OAuthRefreshFn, type ResolvedRequest, resolveRequest, UnresolvedRequestError } from './resolve-request';
-import { collectScriptChain, runPostResponseChain, runPreRequestChain } from './script-chain';
+import { chainForSend, NO_SCRIPTS, withHeldBack } from './leaf-hold';
+import {
+  type OAuthRefreshFn,
+  type ResolvedRequest,
+  type ResolvedRequestOutcome,
+  resolveRequest,
+  UnresolvedRequestError,
+} from './resolve-request';
+import { collectScriptChain, type RequestScriptChain, runPostResponseChain, runPreRequestChain } from './script-chain';
 import {
   applyScriptMutation,
   firstFailedAssertion,
@@ -78,7 +85,7 @@ export async function runStepRequest(
   // The cooldown partition needs a concrete key even for an unpinned
   // run — the runtime-Active workspace is what that run resolved against.
   const cooldownWorkspaceId = options.workspaceId ?? getActiveWorkspaceId();
-  let outcome: Awaited<ReturnType<typeof resolveRequest>>;
+  let outcome: ResolvedRequestOutcome;
   try {
     outcome = await resolveRequest(request, {
       workspaceId: options.workspaceId ?? undefined,
@@ -92,7 +99,21 @@ export async function runStepRequest(
     if (err instanceof UnresolvedRequestError) return errorSnapshot(err.message);
     throw err;
   }
+  // The chain the run would run — composed only for a run that carries
+  // a runner — and none of it when this device holds the send back; the
+  // snapshot then names what did not run.
+  const runner = options.scriptRunner;
+  const composed = runner ? collectScriptChain(request, options.workspaceId) : NO_SCRIPTS;
+  const { chain, heldBack } = chainForSend(composed, outcome.held);
+  return withHeldBack(await sendResolved(outcome, chain, cooldownWorkspaceId, options), heldBack);
+}
 
+async function sendResolved(
+  outcome: ResolvedRequestOutcome,
+  chain: RequestScriptChain,
+  cooldownWorkspaceId: string,
+  options: RunStepRequestOptions,
+): Promise<ExecutedRequestSnapshot> {
   // ── TOTP cooldown gate ──
   // Refuse to send a code already used inside its window. Most providers
   // reject the reuse with a 401 anyway; surfacing it here gives an
@@ -110,7 +131,6 @@ export async function runStepRequest(
   let scripts: ExecutedRequestSnapshot['scripts'] = null;
   let finalResolved: ResolvedRequest = outcome.resolved;
   const runner = options.scriptRunner;
-  const chain = runner ? collectScriptChain(request, options.workspaceId) : { pre: [], post: [] };
 
   if (runner && chain.pre.length > 0) {
     const preRun = await runPreRequestChain(

@@ -1,4 +1,4 @@
-/** Workspace export, import, and script-review RPCs. */
+/** Workspace export and import RPCs. */
 
 import {
   buildWorkspaceExport,
@@ -6,10 +6,6 @@ import {
   encryptVaultBlock,
   serializeWorkspaceExport,
 } from '@openheaders/core/workspace-export';
-import {
-  clearPendingScriptsReview,
-  getPendingScriptsReview,
-} from '@openheaders/oracle/entity/request-scripts-review-store';
 import { hostStorage, wsKeys } from '@openheaders/oracle/storage';
 import { runtime as browserRuntime, isChrome, isEdge, isFirefox, isSafari } from '@utils/browser-api';
 import { gatherWorkspaceExport } from '../../workspace/workspace-export-gatherer';
@@ -113,22 +109,6 @@ export const exportImportHandlers: HandlerMap = {
     })
       .then((res) => respond(res))
       .catch(() => respond({ exportIdSameTarget: [], exportIdOtherTargets: [], workspaceUidMatches: [] }));
-    return true;
-  },
-
-  getRequestScriptsReviewPending: ({ respond }) => {
-    try {
-      respond({ uids: Array.from(getPendingScriptsReview()) });
-    } catch {
-      respond({ uids: [] });
-    }
-    return true;
-  },
-
-  clearRequestScriptsReviewPending: ({ message, respond }) => {
-    clearPendingScriptsReview(message.uid as string)
-      .then(() => respond({ success: true }))
-      .catch(() => respond({ success: false }));
     return true;
   },
 

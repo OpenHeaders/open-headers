@@ -14,6 +14,7 @@ export { registerPeerRpcPlane } from './compose-peer-rpc';
 export { handleDeviceTrustRpc, isDeviceTrustRpc } from './device-trust-rpc';
 export { type SeedDeviceTrustPostureOptions, seedDeviceTrustPosture } from './device-trust-seed';
 export { type ExecuteRequestRpcResult, handleExecuteRequestRpc } from './execute-request-rpc';
+export { installWorkflowRunPlaces, type WorkflowRunPlaceHost } from './live/workflow-run-places';
 export type { DaemonMetrics } from './metrics';
 export type {
   DaemonOidcConfig,
@@ -38,6 +39,13 @@ export {
   setHostScriptCapabilities,
 } from './script-capability';
 export { handleScriptHostRequest } from './script-host-rpc';
+export {
+  createRoomScriptRuns,
+  type RoomAnswerer,
+  type RoomRuns,
+  type RoomScriptRuns,
+  type RoomScriptRunsDeps,
+} from './script-room-runs';
 export type { SpineStatusReport, SpineStatusReporter, SpineStatusStore } from './status-seam';
 export {
   DEFAULT_NODE_SYSTEM_PROXY_SETTINGS,

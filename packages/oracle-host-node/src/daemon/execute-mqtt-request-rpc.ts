@@ -8,28 +8,18 @@
  * the `executedOn` stamp; nothing is decided here.
  */
 
-import type { MqttStreamEventWire } from '@openheaders/core/bridge';
-import type { MqttByteTransport } from '@openheaders/oracle/live/mqtt-exec/transport';
 import {
   type ExecuteMqttSessionRouteResult,
   executeMqttRequestRoute,
 } from '@openheaders/oracle/live/session-route/mqtt-route';
-import { createNodeSessionRouteHost } from './session-route-host';
+import { createNodeSessionRouteHost, type NodeSessionDoor } from './session-route-host';
 
 export type ExecuteMqttRequestRpcResult = ExecuteMqttSessionRouteResult;
 
-/** Handle one `executeMqttRequest` bridge message; the transport and
- *  the sink are injectable for tests. */
+/** Handle one `executeMqttRequest` bridge message, as the door it came through. */
 export function handleExecuteMqttRequestRpc(
   message: Record<string, unknown>,
-  transport?: MqttByteTransport,
-  emitStreamEvent?: (event: MqttStreamEventWire) => void,
+  door: NodeSessionDoor,
 ): Promise<ExecuteMqttRequestRpcResult> {
-  return executeMqttRequestRoute(
-    message,
-    createNodeSessionRouteHost({
-      ...(transport !== undefined ? { mqttTransport: transport } : {}),
-      ...(emitStreamEvent !== undefined ? { emitMqttStreamEvent: emitStreamEvent } : {}),
-    }),
-  );
+  return executeMqttRequestRoute(message, createNodeSessionRouteHost(door));
 }

@@ -30,6 +30,7 @@
  * este acum disponibilă!` (versiune f.).
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -52,17 +53,28 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': 'Atașare la',
   'shared.chrome.debug.includeThisTab': 'Includere această filă de browser',
   'shared.chrome.debug.pinThisTabAria': 'Fixare această filă de browser',
-  'shared.chrome.debug.attachedTabs': 'Filele atașate',
-  'shared.chrome.debug.noTabsAttached': 'Nicio filă atașată încă',
   'shared.chrome.debug.bannerNote':
     'Cât timp modul Depanare este activ, bannerul browserului „OH started debugging this browser” apare pe fiecare filă — nu doar pe cele atașate.',
-  'shared.chrome.debug.tabNumber': 'Fila #{number}',
   'shared.chrome.debug.tabFallback': 'Fila {id}',
-  'shared.chrome.debug.onThisTab': 'Sunteți pe această filă',
   'shared.chrome.debug.switchTo': 'Comutare la fila {target}',
   'shared.chrome.debug.dormantTooltip':
     'Modul Depanare este activ, dar această filă este în afara razei sale de acțiune — efectele nav / worker / OOPIF ale regulilor dvs. de nivel depanare sunt inactive aici. Aduceți-o în raza de acțiune din modul Depanare (schimbați raza de acțiune sau fixați această filă). Peste cererile paginii (xhr/fetch) ele rulează în continuare.',
   'shared.chrome.debug.tabOutOfScope': 'Filă în afara razei de acțiune',
+  'shared.chrome.debug.pausedOnTab': 'Modul Depanare este în pauză pe această filă.',
+  'shared.chrome.debug.pausedShort': 'În pauză pe această filă',
+  'shared.chrome.debug.resume': 'Reluare',
+  'shared.chrome.debug.pausedOn': 'În pauză pe „{tab}”',
+  'shared.chrome.debug.browserWindow': 'Fereastra {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { one: '{count} filă', few: '{count} file', other: '{count} de file' }),
+  'shared.chrome.debug.legendAttached': 'atașată',
+  'shared.chrome.debug.legendPaused': 'în pauză',
+  'shared.chrome.debug.legendActive': 'activă în fereastra ei',
+  'shared.chrome.debug.ask.title': 'Activați modul Depanare?',
+  'shared.chrome.debug.ask.body':
+    'Cât timp modul Depanare este activ, browserul afișează acest banner pe fiecare filă.',
+  'shared.chrome.debug.ask.turnOn': 'Activare',
+  'shared.chrome.debug.ask.dontShow': 'Nu se mai afișează',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': 'Sistem',

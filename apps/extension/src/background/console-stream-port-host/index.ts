@@ -13,6 +13,7 @@
 
 import type { ConsoleStreamHub } from '@openheaders/oracle/console-stream-hub';
 import { logger } from '@utils/logger';
+import { listenForPorts } from '../early-ports';
 
 import { acceptConsoleStreamPort } from './accept-port';
 
@@ -34,11 +35,11 @@ export function startConsoleStreamPortHost(options: ConsoleStreamPortHostOptions
   const listener = (port: chrome.runtime.Port): void => {
     acceptConsoleStreamPort(hub, port);
   };
-  chrome.runtime.onConnect.addListener(listener);
+  const stopListening = listenForPorts(listener);
   return {
     dispose: () => {
       try {
-        chrome.runtime.onConnect.removeListener(listener);
+        stopListening();
       } catch {
         /* already gone — SW shutdown */
       }

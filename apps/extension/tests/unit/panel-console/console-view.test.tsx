@@ -6,7 +6,7 @@
 
 import type { ConsoleEntry } from '@openheaders/core/console-stream';
 import type { JsContext } from '@openheaders/core/js-contexts';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The context-selector popover measures itself via rc-resize-observer;
@@ -23,13 +23,23 @@ beforeAll(() => {
   }
 });
 
-const { mockScope, setCdpEnabledSpy, resolvedFramesMock } = vi.hoisted(() => ({
-  mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true },
-  setCdpEnabledSpy: vi.fn(),
-  resolvedFramesMock: {
-    map: new Map<string, { name: string | null; source: string | null; line: number | null; column: number | null }>(),
-  },
-}));
+const { mockScope, mockAsk, setCdpEnabledSpy, setAskSpy, resumeSpy, resolvedFramesMock } = vi.hoisted(() => {
+  const resume = vi.fn();
+  return {
+    mockScope: { hasCdpCapability: true, cdpEnabled: true, cdpOwned: true, paused: false, resume },
+    // Settings → Debug mode: whether a press that turns it on asks first.
+    mockAsk: { first: true },
+    resumeSpy: resume,
+    setCdpEnabledSpy: vi.fn(),
+    setAskSpy: vi.fn(),
+    resolvedFramesMock: {
+      map: new Map<
+        string,
+        { name: string | null; source: string | null; line: number | null; column: number | null }
+      >(),
+    },
+  };
+});
 
 vi.mock('@openheaders/ui/panel/data/use-inspected-tab-cdp', () => ({
   useInspectedTabCdp: () => mockScope,
@@ -42,8 +52,10 @@ vi.mock('@openheaders/ui/panel/data/initiator/use-resolved-frames', async (impor
   return { ...real, useResolvedFrames: () => resolvedFramesMock.map };
 });
 
-vi.mock('@openheaders/ui/workbench/settings/hooks', () => ({
-  useSetting: () => [false, setCdpEnabledSpy],
+vi.mock('@openheaders/ui/workbench/settings/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openheaders/ui/workbench/settings/hooks')>()),
+  useSetting: (key: string) =>
+    key === 'inspection.cdpAskBeforeEnable' ? [mockAsk.first, setAskSpy] : [false, setCdpEnabledSpy],
 }));
 
 const { bridgeCallSpy } = vi.hoisted(() => ({
@@ -67,6 +79,7 @@ import { type ConsoleRevealRequest, ConsoleView } from '@openheaders/ui/panel/co
 import { resetConsolePrefs, setConsolePrefs } from '@openheaders/ui/panel/data/console-prefs';
 import type { ConsoleRequestJoin } from '@openheaders/ui/panel/data/console-request-join';
 import type { XhrLogConsoleEntry } from '@openheaders/ui/panel/data/console-xhr-log';
+import { askCardShown, findAskCard } from '../../helpers/debug-mode-ask';
 
 function installNavigation(
   openResource: HostNavigation['openResource'],
@@ -104,10 +117,11 @@ interface RenderOptions {
   xhrLogEntries?: readonly XhrLogConsoleEntry[];
   reveal?: ConsoleRevealRequest | null;
   onRevealConsumed?: () => void;
+  remoteCapture?: { available: boolean; enabled: boolean; capturing: boolean };
 }
 
-function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
-  return render(
+function viewElement(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
+  return (
     <ConsoleView
       entries={entries}
       xhrLogEntries={options.xhrLogEntries ?? []}
@@ -118,8 +132,13 @@ function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {
       onHide={vi.fn()}
       reveal={options.reveal ?? null}
       onRevealConsumed={options.onRevealConsumed ?? vi.fn()}
-    />,
+      remoteCapture={options.remoteCapture}
+    />
   );
+}
+
+function renderView(entries: readonly ConsoleEntry[], options: RenderOptions = {}) {
+  return render(viewElement(entries, options));
 }
 
 function makeContext(over: Partial<JsContext> & Pick<JsContext, 'contextKey'>): JsContext {
@@ -137,6 +156,11 @@ beforeEach(() => {
   mockScope.hasCdpCapability = true;
   mockScope.cdpEnabled = true;
   mockScope.cdpOwned = true;
+  mockScope.paused = false;
+  mockAsk.first = true;
+  setCdpEnabledSpy.mockReset();
+  setAskSpy.mockReset();
+  resumeSpy.mockClear();
   setCdpEnabledSpy.mockClear();
   resolvedFramesMock.map.clear();
   resetConsolePrefs();
@@ -430,13 +454,37 @@ describe('ConsoleView never-silent surfaces', () => {
     expect(container.textContent).toContain('Console capture needs Debug mode');
   });
 
-  it('Debug mode off — offers to enable it', () => {
+  it('Debug mode off — offers to enable it, and asks before it does', async () => {
     mockScope.cdpEnabled = false;
     mockScope.cdpOwned = false;
     const { container } = renderView([]);
     expect(container.textContent).toContain('Enable Debug mode to view console logs');
     fireEvent.click(screen.getByRole('button', { name: 'Enable Debug mode' }));
+
+    const asked = await findAskCard();
+    expect(setCdpEnabledSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
     expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
+    expect(setAskSpy).not.toHaveBeenCalled();
+    // The word closes the card by itself — here the setting never moves.
+    await waitFor(() => expect(askCardShown()).toBe(false));
+  });
+
+  it('Debug mode off on a watched browser — nothing of this browser’s is offered', () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    renderView([], { remoteCapture: { available: true, enabled: false, capturing: false } });
+    expect(screen.queryByRole('button', { name: 'Enable Debug mode' })).toBeNull();
+  });
+
+  it('Debug mode off — one press where Settings says not to ask', () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    mockAsk.first = false;
+    renderView([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Debug mode' }));
+    expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
+    expect(askCardShown()).toBe(false);
   });
 
   it('Debug mode on but tab out of scope — steer to Debug mode', () => {
@@ -452,6 +500,59 @@ describe('ConsoleView never-silent surfaces', () => {
     expect(container.querySelector('.dt-console-banner')?.textContent).toContain('Debug mode is off');
     // The already-captured entry stays readable rather than vanishing.
     expect(container.querySelectorAll('.dt-console-row')).toHaveLength(1);
+  });
+
+  it('capture stopped mid-session — the banner’s own Enable asks before it does', async () => {
+    mockScope.cdpEnabled = false;
+    mockScope.cdpOwned = false;
+    const { container } = renderView([entry('captured before stop')]);
+    const banner = container.querySelector('.dt-console-banner') as HTMLElement;
+    fireEvent.click(within(banner).getByRole('button', { name: 'Enable Debug mode' }));
+
+    const asked = await findAskCard();
+    expect(setCdpEnabledSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Turn on' }));
+    expect(setCdpEnabledSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('Debug mode paused on the tab — says so, and Resume is the way back', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([]);
+    expect(container.textContent).toContain('Debug mode is paused on this tab');
+    expect(container.textContent).not.toContain('This tab is outside Debug mode');
+    expect(screen.queryByRole('button', { name: 'Enable Debug mode' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Debug mode paused with output held — the banner says paused and carries Resume', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([entry('captured before the pause')]);
+    const banner = container.querySelector('.dt-console-banner');
+    expect(banner?.textContent).toContain('Debug mode is paused on this tab');
+    expect(banner?.textContent).not.toContain('left Debug mode');
+    expect(container.querySelectorAll('.dt-console-row')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('out of scope with output held — the banner offers no Resume', () => {
+    mockScope.cdpOwned = false;
+    const { container } = renderView([entry('captured before leaving')]);
+    expect(container.querySelector('.dt-console-banner')?.textContent).toContain('left Debug mode');
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
+  it('a remote mount never says paused: the pause is this browser’s own tab’s', () => {
+    mockScope.cdpOwned = false;
+    mockScope.paused = true;
+    const { container } = renderView([], { remoteCapture: { available: true, enabled: true, capturing: false } });
+    expect(container.textContent).toContain('This tab is outside Debug mode');
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
   });
 });
 
@@ -740,6 +841,87 @@ describe('ConsoleView REPL prompt + echo rows (JS contexts Phase D)', () => {
     expect(input.value).toBe('two');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(input.value).toBe('draft');
+  });
+
+  const prompt = (): HTMLInputElement => screen.getByLabelText('Console prompt') as HTMLInputElement;
+
+  it('a typed line comes back when the prompt mounts again on its tab', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('document.title');
+  });
+
+  it('a typed line comes back after capture stops and starts on its tab', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    mockScope.cdpOwned = false;
+    view.rerender(viewElement([], { contexts: [] }));
+    expect(screen.queryByLabelText('Console prompt')).toBeNull();
+    mockScope.cdpOwned = true;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('document.title');
+  });
+
+  it('a typed line belongs to its tab: another tab has its own, and a return shows it again', () => {
+    let tab = 5;
+    installNavigation(vi.fn(), () => tab);
+    let view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+    view.unmount();
+
+    tab = 6;
+    view = renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
+    fireEvent.change(prompt(), { target: { value: 'location.href' } });
+    view.unmount();
+
+    tab = 5;
+    view = renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('document.title');
+    view.unmount();
+
+    tab = 6;
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('location.href');
+  });
+
+  it('the tab moving under a mounted prompt shows the new tab’s line, and Enter runs it there alone', () => {
+    let tab = 5;
+    installNavigation(vi.fn(), () => tab);
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document.title' } });
+
+    tab = 6;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('');
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    expect(bridgeCallSpy).not.toHaveBeenCalledWith('consoleEval', expect.anything());
+
+    tab = 5;
+    view.rerender(viewElement([], { contexts: [TOP] }));
+    expect(prompt().value).toBe('document.title');
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    expect(bridgeCallSpy).toHaveBeenCalledWith('consoleEval', expect.objectContaining({ tabId: 5 }));
+  });
+
+  it('a line that was run leaves nothing behind', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: '41 + 1' } });
+    fireEvent.keyDown(prompt(), { key: 'Enter' });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
+  });
+
+  it('a line emptied by hand leaves nothing behind', () => {
+    const view = renderView([], { contexts: [TOP] });
+    fireEvent.change(prompt(), { target: { value: 'document' } });
+    fireEvent.change(prompt(), { target: { value: '' } });
+    view.unmount();
+    renderView([], { contexts: [TOP] });
+    expect(prompt().value).toBe('');
   });
 
   it('renders command/result rows with the chevron glyphs and error results with the badge', () => {

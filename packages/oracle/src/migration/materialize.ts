@@ -93,6 +93,7 @@ import { buildSetWorkspaceVarBatch } from '@openheaders/core/sync-builders/mutat
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import type { Collection, Environment, Request, ResponseExample, Variable } from '@openheaders/core/types';
 import { generateUid, logger, toFolderName } from '@openheaders/core/utils';
+import { holdCollections } from '@openheaders/oracle/entity/arrival-trust-store';
 import { recordImportReport } from '@openheaders/oracle/entity/import-reports-store';
 import { appendOrderKey, childPlacement, rootsPlacement } from '@openheaders/oracle/entity/tree-placement';
 import { makeOracleInverseAccess, rememberPriorForMutation } from '@openheaders/oracle/sync';
@@ -168,7 +169,7 @@ function capturePriorsForActivity(batch: MutationBatch): void {
 async function applyMigrationMutation(batch: MutationBatch): Promise<void> {
   if (batch.mutations.length === 0) return;
   capturePriorsForActivity(batch);
-  const response = await applySyncRequest({ type: 'oh.sync.apply', batch });
+  const response = await applySyncRequest({ type: 'oh.sync.apply', batch }, 'person');
   if (!response.ok) {
     const detail = response.failure?.detail ?? response.failure?.status ?? 'apply failed';
     throw new Error(`mutation rejected: ${detail}`);
@@ -295,8 +296,13 @@ function contextMinter(workspaceId: string): MutatorContextMinter {
  * `importedAt` is the run's capture-time fallback for examples whose
  * wire payload carried no `createdAt` (the parser is clock-free).
  * Returns the numbers of entities minted.
+ *
+ * The collection is held on this device before its seed (trust at
+ * arrival): a pull brings it in, the person did not type it. A mark
+ * that cannot be kept drops the collection like any failed write.
  */
 async function materializeCollection(
+  workspaceId: string,
   json: string,
   index: number,
   importedAt: string,
@@ -336,6 +342,7 @@ async function materializeCollection(
   };
   const collectionCtx = mintCtx();
   if (!collectionCtx) throw new Error('landing workspace is not loaded on this host');
+  await holdCollections(workspaceId, [collectionUid]);
   await applyMigrationMutation(
     seedRequestCollection(collection, collectionCtx, rootsPlacement(oracle, WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH)),
   );
@@ -683,7 +690,15 @@ async function materializeWorkspacePull(
     }
     for (const { pulled, index } of wsCollections) {
       try {
-        const outcome = await materializeCollection(pulled.json, index, importedAt, report, mintCtx, service.oracle);
+        const outcome = await materializeCollection(
+          target.id,
+          pulled.json,
+          index,
+          importedAt,
+          report,
+          mintCtx,
+          service.oracle,
+        );
         collections += outcome.collections;
         requests += outcome.requests;
         examples += outcome.examples;

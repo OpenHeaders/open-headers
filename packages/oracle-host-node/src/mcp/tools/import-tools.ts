@@ -40,7 +40,10 @@ import {
   resolveWorkspaceIdArg,
   WORKSPACE_ID_PROPERTY,
 } from './common';
-import { placeRequest, resolveRequestParentPath } from './write-tools';
+import { placeRequest, resolveRequestParentPath, type WriteToolOptions } from './write-tools';
+
+/** The default collection `requests_import` may mint is `requests_save`'s: held where that one is. */
+export type ImportToolOptions = Pick<WriteToolOptions, 'keepsArrivalTrust'>;
 
 /** Per-call ceiling on HAR entries — captures are noisy; agents pick
  *  specific entries via `entryIndices` instead of bulk-landing pages
@@ -111,7 +114,8 @@ function parseHarContent(content: string, entryIndices: unknown): ParsedImport {
   };
 }
 
-export function createImportToolDefinitions(): McpToolDefinition[] {
+export function createImportToolDefinitions(options: ImportToolOptions = {}): McpToolDefinition[] {
+  const keepsArrivalTrust = options.keepsArrivalTrust === true;
   return [
     {
       name: 'requests_import',
@@ -143,7 +147,7 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
       },
       tier: 'write',
       resolveWorkspaceId: resolveWorkspaceIdArg,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const format = requireStringArg(args, 'format');
         const content = requireStringArg(args, 'content');
@@ -158,6 +162,8 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
         const parentPath = await resolveRequestParentPath(
           workspaceId,
           typeof args.collectionUid === 'string' ? args.collectionUid : undefined,
+          caller,
+          keepsArrivalTrust,
         );
         const created: Array<{ uid: string; name: string; method: string; url: string }> = [];
         for (const seed of parsed.requests) {
@@ -186,7 +192,8 @@ export function createImportToolDefinitions(): McpToolDefinition[] {
             'request',
           );
           await applyMcpMutation(
-            buildAddRequestBatch(request, mintMcpContext(workspaceId), placeRequest(workspaceId, request.path)),
+            buildAddRequestBatch(request, mintMcpContext(workspaceId, caller), placeRequest(workspaceId, request.path)),
+            caller,
           );
           created.push({ uid: request.uid, name: request.name, method: request.method, url: request.url });
         }

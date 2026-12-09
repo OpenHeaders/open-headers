@@ -18,18 +18,31 @@ import type {
   SiteJarCookie,
 } from '@openheaders/ui/panel/host-cookie-jar';
 import {
+  invalidateJarCache,
   setCookieJarFetcher,
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/host-cookie-jar';
 import { call } from '@utils/bridge';
 import { logger } from '@utils/logger';
+import { inspectedTabId, observeInspectedTabId } from './inspected-tab-id';
 
 logger.info('CookieJarHost', 'installed');
 
+/** The tab the panel inspects, named on every jar read and clear: the
+ *  background lists the partitioned cookies kept under its page's site
+ *  beside the unpartitioned ones. */
+function inspectedTab(): { tabId?: number } {
+  const tabId = inspectedTabId();
+  return tabId === null ? {} : { tabId };
+}
+
+// What was read for one tab does not stand for another.
+observeInspectedTabId(() => invalidateJarCache());
+
 setCookieJarFetcher(async (url: string): Promise<readonly JarCookie[] | null> => {
   try {
-    const res = await call('fetchCookieJarForUrl', { url });
+    const res = await call('fetchCookieJarForUrl', { url, ...inspectedTab() });
     return res?.cookies ?? null;
   } catch (err) {
     logger.info('CookieJarHost', `RPC ✗ ${url}: ${(err as Error).message}`);
@@ -39,7 +52,7 @@ setCookieJarFetcher(async (url: string): Promise<readonly JarCookie[] | null> =>
 
 setSiteCookieJarFetcher(async (url: string): Promise<readonly SiteJarCookie[] | null> => {
   try {
-    const res = await call('fetchCookieJarForSite', { url });
+    const res = await call('fetchCookieJarForSite', { url, ...inspectedTab() });
     return res?.cookies ?? null;
   } catch (err) {
     logger.info('CookieJarHost', `site RPC ✗ ${url}: ${(err as Error).message}`);
@@ -69,7 +82,7 @@ setCookieJarWriter({
   },
   async clearSite(url: string): Promise<boolean> {
     try {
-      const res = await call('clearCookiesForSite', { url });
+      const res = await call('clearCookiesForSite', { url, ...inspectedTab() });
       return res?.ok ?? false;
     } catch (err) {
       logger.info('CookieJarHost', `clear ✗ ${url}: ${(err as Error).message}`);

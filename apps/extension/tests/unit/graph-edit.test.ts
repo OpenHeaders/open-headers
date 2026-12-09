@@ -318,6 +318,45 @@ describe('duplicateDraftStep', () => {
       });
     });
 
+    it('a wait’s copy exposes none of its captures, as a call’s: the live variable keeps its one source', () => {
+      const capturing: DraftWorkflow = {
+        ...draft,
+        steps: [
+          listen,
+          reboot,
+          {
+            ...wait,
+            captures: [
+              {
+                uid: 'capstate',
+                name: 'state',
+                extractor: { kind: 'whole-body' },
+                exposed: true,
+                liveName: 'deviceState',
+                liveUid: 'lvstate1',
+              },
+            ],
+          },
+        ],
+      };
+      const copy = copyOf(capturing, wait.uid);
+      expect(copy).toMatchObject({
+        id: 'status-copy',
+        action: 'expect',
+        captures: [
+          {
+            uid: expect.any(String),
+            name: 'state',
+            extractor: { kind: 'whole-body' },
+            exposed: false,
+            liveName: 'deviceState',
+          },
+        ],
+      });
+      expect(JSON.stringify(copy)).not.toContain('lvstate1');
+      expect(JSON.stringify(copy)).not.toContain('capstate');
+    });
+
     it('a send’s copy waits on the listen it is on, and on that alone', () => {
       const { runIf: _gate, ...own } = send;
       expect(copyOf(draft, send.uid)).toEqual({
@@ -477,7 +516,7 @@ describe('addPickedStep', () => {
     });
   });
 
-  it('a session request taken is a listen on it, and the workflow is run by hand from then on', () => {
+  it('a session request taken is a listen on it, and when the workflow runs stays as it was set', () => {
     const draft: DraftWorkflow = { ...mkDraft([mkStep('a')]), refresh: { kind: 'interval', seconds: 60 } };
     const added = addPickedStep(draft, { kind: 'session-request', uid: 'mqttreq1', name: 'Probe MQTT' });
     expect(added.draft.steps[1]).toEqual({
@@ -488,7 +527,7 @@ describe('addPickedStep', () => {
       timeoutMs: 10_000,
       captures: [],
     });
-    expect(added.draft.refresh).toEqual({ kind: 'manual' });
+    expect(added.draft.refresh).toBe(draft.refresh);
   });
 
   it('a wait taken carries the arming its kind selector gives: on the listen above, after the step before', () => {

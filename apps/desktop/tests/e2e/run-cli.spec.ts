@@ -93,6 +93,42 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
   return JSON.parse(json.result.content[0]?.text ?? '{}') as Record<string, unknown>;
 }
 
+/**
+ * The default collection the tools mint is held on this device until
+ * the person here trusts it (trust at arrival): its scripts do not run.
+ * No surface offers the grant yet, so the rig trusts as the grant will —
+ * it reads the device's record through the window's own storage, sees
+ * the one collection held, and trusts it through the window's channel.
+ */
+async function trustTheCollectionTheToolsMinted(): Promise<void> {
+  const { workspaceId, record } = await workbench.evaluate(async () => {
+    const bridge = (
+      window as unknown as {
+        oh: {
+          invoke(msg: Record<string, unknown>): Promise<unknown>;
+          storage: { get(req: { key: string }): Promise<{ value: unknown }> };
+        };
+      }
+    ).oh;
+    const { activeWorkspaceId } = (await bridge.invoke({ type: 'getActiveWorkspaceId' })) as {
+      activeWorkspaceId: string | null;
+    };
+    return {
+      workspaceId: activeWorkspaceId,
+      record: (await bridge.storage.get({ key: `oh.ws.${activeWorkspaceId}.arrivalTrust` })).value,
+    };
+  });
+  expect(record).toEqual({ workspaceHeld: false, heldCollections: [expect.any(String)] });
+
+  const [uid] = (record as { heldCollections: string[] }).heldCollections;
+  const answer = await workbench.evaluate(
+    (message) =>
+      (window as unknown as { oh: { invoke(msg: Record<string, unknown>): Promise<unknown> } }).oh.invoke(message),
+    { type: 'oh.arrivalTrust.trustCollection', workspaceId, uid },
+  );
+  expect(answer).toEqual({ success: true });
+}
+
 interface RunReport {
   target: { kind: string; name: string };
   ok: boolean;
@@ -177,6 +213,7 @@ test('seed two passing requests; the run passes and exits 0', async () => {
       postResponseScript: "await oh.test('status is 200', () => { oh.expect(oh.response).toHaveStatus(200); });",
     },
   });
+  await trustTheCollectionTheToolsMinted();
 
   const run = await oh(['run', 'collection', 'My Requests', '--reporter', 'json']);
   expect(run.code).toBe(0);

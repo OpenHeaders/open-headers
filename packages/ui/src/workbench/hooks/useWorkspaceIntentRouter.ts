@@ -31,7 +31,7 @@
 
 import { hostBridge } from '@openheaders/core/bridge';
 import type { RequestSeed, RuleDraft } from '@openheaders/core/types';
-import { hashToBoundIntent, type WorkspaceIntent } from '@openheaders/core/workspace-intent';
+import { hashToBoundIntent, type IntentToolWindowId, type WorkspaceIntent } from '@openheaders/core/workspace-intent';
 import { useEffect, useRef } from 'react';
 
 interface UseWorkspaceIntentRouterOptions {
@@ -53,6 +53,8 @@ interface UseWorkspaceIntentRouterOptions {
   openDocs: (sectionId: string) => void;
   /** `open-notifications` — activate the Notifications tool window. */
   openNotifications: () => void;
+  /** `open-tool-window` — front the tool window, restoring a hidden one. */
+  openToolWindow: (id: IntentToolWindowId) => void;
   /** `open-whats-new` — show the What's New window. */
   openWhatsNew: () => void;
   /** `open-report-issue` — show the report-a-problem dialog. */
@@ -75,6 +77,8 @@ interface UseWorkspaceIntentRouterOptions {
   openLiveVariableEdit: (uid: string, name: string) => void;
   openLiveWorkflowEdit: (uid: string, name: string) => void;
   openCreateLiveVariable: () => void;
+  /** `create-live-workflow` — open a new workflow's draft tab. */
+  openCreateLiveWorkflow: () => void;
   /** `create-api-request` — open a scratch request-create tab,
    *  pre-filled from the stashed seed when the devpanel handed one off
    *  (`takeRequestDraft`), blank when the nonce is absent or expired. */
@@ -91,12 +95,13 @@ interface UseWorkspaceIntentRouterOptions {
   openMigrateModal: () => void;
 }
 
-/** `open-workspace`/`-docs`/`-settings`/`-manager`/`-vars`/`-vault`/`-export-modal`/`-import-picker`/`create-environment` */
+/** `open-workspace`/`-docs`/`-settings`/`-manager`/`-vars`/`-vault`/`-export-modal`/`-import-picker` */
 function isDataFreeIntent(intent: WorkspaceIntent): boolean {
   switch (intent.kind) {
     case 'open-workspace':
     case 'open-docs':
     case 'open-notifications':
+    case 'open-tool-window':
     case 'open-whats-new':
     case 'open-report-issue':
     case 'open-settings':
@@ -107,7 +112,6 @@ function isDataFreeIntent(intent: WorkspaceIntent): boolean {
     case 'open-export-modal':
     case 'open-import-modal':
     case 'open-migrate-modal':
-    case 'create-environment':
       return true;
     default:
       return false;
@@ -156,6 +160,9 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
           return;
         case 'open-notifications':
           o.openNotifications();
+          return;
+        case 'open-tool-window':
+          o.openToolWindow(intent.window);
           return;
         case 'open-whats-new':
           o.openWhatsNew();
@@ -243,6 +250,9 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
           // Request editor's "Use response in workflow" dropdown.
           o.openCreateLiveVariable();
           return;
+        case 'create-live-workflow':
+          o.openCreateLiveWorkflow();
+          return;
         case 'create-api-request': {
           // Same draft-handoff flow as `create-rule`: the devpanel
           // stashed the seed via `createRequestDraft`; retrieve it and
@@ -314,6 +324,7 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
       case 'open-workspace':
       case 'open-docs':
       case 'open-notifications':
+      case 'open-tool-window':
       case 'open-whats-new':
       case 'open-report-issue':
       case 'open-settings':
@@ -366,6 +377,9 @@ export function useWorkspaceIntentRouter(options: UseWorkspaceIntentRouterOption
         return;
       case 'create-live-variable':
         o.openCreateLiveVariable();
+        return;
+      case 'create-live-workflow':
+        o.openCreateLiveWorkflow();
         return;
       case 'create-api-request':
         if (pending.draftNonce) {

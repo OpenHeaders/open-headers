@@ -79,6 +79,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.menu.editVariables': 'Edit Variables',
   'workbench.sidebar.menu.createWorkflow': 'Create Workflow…',
   'workbench.sidebar.menu.export': 'Export…',
+  'workbench.sidebar.menu.stopTrusting': 'Stop trusting on this device',
   'workbench.sidebar.menu.delete': 'Delete',
   'workbench.sidebar.menu.duplicate': 'Duplicate',
   'workbench.sidebar.menu.copyAs': 'Copy as',
@@ -102,10 +103,8 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.badge.needsUpdate': 'needs update',
   'workbench.sidebar.badge.duplicateKey': 'duplicate key',
   'workbench.sidebar.badge.scratch': 'scratch',
-  'workbench.sidebar.badge.scripts': 'scripts',
+  'workbench.sidebar.badge.notTrusted': 'not trusted',
   'workbench.sidebar.badge.specDrift': 'changed',
-  'workbench.sidebar.badge.scriptsTooltip':
-    'This imported request will execute JavaScript when run. Open it to review the scripts.',
   'workbench.sidebar.badge.dirtyAria': 'unsaved changes',
   'workbench.sidebar.rule.enable': 'Enable rule',
   'workbench.sidebar.rule.disable': 'Disable rule',
@@ -158,6 +157,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.singleton.workspaceVariables': 'Workspace Variables',
   'workbench.sidebar.singleton.liveVariables': 'Live Variables',
   'workbench.sidebar.singleton.packageLibrary': 'Package Library',
+  'workbench.sidebar.singleton.rulesFile': 'Rules file',
 
   // ── Sidebar: default entity names ───────────────────────────────────
   // (New Rules/Requests Collection promoted to `shared.defaults.*` when
@@ -179,6 +179,7 @@ export const workbenchChromeSidebar = {
   'workbench.sidebar.toast.createSpecFailed': 'Failed to create specification',
   'workbench.sidebar.toast.renameSpecFailed': 'Failed to rename specification',
   'workbench.sidebar.toast.deleteSpecFailed': 'Failed to delete specification',
+  'workbench.sidebar.toast.deleteRulesFileFailed': 'Failed to delete the rules file',
   'workbench.sidebar.toast.createMockFailed': 'Failed to create mock',
   'workbench.sidebar.toast.renameMockFailed': 'Failed to rename mock',
   'workbench.sidebar.toast.duplicateMockFailed': 'Failed to duplicate mock',

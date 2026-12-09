@@ -35,6 +35,7 @@
  */
 
 import { CaretRightOutlined, ReloadOutlined } from '@ant-design/icons';
+import { resolveExecutionPlacePreference } from '@openheaders/core/execution-place';
 import { collectWebSocketTemplateGroups } from '@openheaders/core/live';
 import { WEBSOCKET_REQUEST_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { WebSocketRequest as WebSocketRequestEntity } from '@openheaders/core/types';
@@ -52,6 +53,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocsTab from '../request-editor/DocsTab';
 import { TabDot } from '../request-editor/request-tab-items';
 import ScriptsTab from '../request-editor/ScriptsTab';
+import { ResponseLeafProvider } from '../../hooks/ResponseLeafContext';
+import ScriptsTabTag from '../request-editor/ScriptsTabTag';
 import { ancestorScriptLevels } from '../request-container/ancestry';
 import type { OpenContainerScripts } from '../script-editor/AncestorScriptsLine';
 import { scriptSlotValuesOf, withScriptSlot } from '../script-editor/script-slots';
@@ -60,14 +63,9 @@ import { useUnresolvedTemplateGroups } from '../shared/unresolved-template-group
 import { type AutoSuggestionContextValue, SuggestionContextProvider } from '../template-input';
 import SpecTabLabel from '../shared/SpecTabLabel';
 import ExecutionPlaceControl from '../../execution-place/ExecutionPlaceControl';
-import {
-  splitLocalPlace,
-  useRequestExecutionPlaces,
-  withLocalPlace,
-  type WithLocalPlace,
-} from '../../execution-place/local-place';
+import { useOwnExecutionPlace } from '../../execution-place/local-place';
 import { PlaceRequiredHint } from '../../execution-place/PlaceRequiredHint';
-import { resolveExecutionPlacePreference } from '../../execution-place/resolve-preference';
+import { sendOfferedAt } from '../../offers/send-offers';
 import { useSettingValue } from '../../settings/hooks';
 import EditorHeader from '../shell/EditorHeader';
 import { CONNECT_SHORTCUT } from './compose';
@@ -122,6 +120,10 @@ export interface WebSocketRequestEditorProps {
   onOpenContainerSettings?: (kind: 'collection' | 'folder', uid: string, name: string) => void;
   /** Open the Package Library tab (the Scripts tab's Packages popover footer). */
   onOpenPackageLibrary?: () => void;
+  /** Whether the person may save a response as an example — the session pane's Save Response. */
+  maySaveResponse: boolean;
+  /** What the workspace's server answers the person for a send — read only where the session opens at it. */
+  maySendAtServer: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -134,6 +136,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   onOpenContainerScripts,
   onOpenContainerSettings,
   onOpenPackageLibrary,
+  maySaveResponse,
+  maySendAtServer,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -195,18 +199,13 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   const draftUpdates = useMemo(() => buildWebSocketRequestUpdates(draft), [draft]);
   const formFingerprint = useMemo(() => stableStringify(draftUpdates), [draftUpdates]);
 
-  const places = useRequestExecutionPlaces(workspaceId);
-  const entityWithPlace = useMemo(
-    () => withLocalPlace(entity, places.placeOf(entity.uid)),
-    [entity, places],
-  );
   const reprime = useReprime({
-    liveEntity: entityWithPlace,
+    liveEntity: entity,
     scope: { entityType: WEBSOCKET_REQUEST_ENTITY_TYPE, entityId: entity.uid },
     enabled: true,
     formFingerprint,
-    signature: (e: WithLocalPlace<WebSocketRequestEntity>) => stableStringify(canonicalWebSocketRequestProjection(e)),
-    populate: (e: WithLocalPlace<WebSocketRequestEntity>) => rawSetDraft(draftFromWebSocketRequest(e)),
+    signature: (e: WebSocketRequestEntity) => stableStringify(canonicalWebSocketRequestProjection(e)),
+    populate: (e: WebSocketRequestEntity) => rawSetDraft(draftFromWebSocketRequest(e)),
   });
   const isDirty = reprime.isDirty;
 
@@ -252,16 +251,23 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   }, [entity.uid, setDraft]);
 
   // ── Session plane, compose aids, Socket.IO args ──────────────────
-  // The request's own place is the draft's knob (the HTTP editor's twin).
+  // The request's own place is this device's pick, kept at once by the
+  // place button and the Runs on row (the HTTP editor's twin).
+  const place = useOwnExecutionPlace(workspaceId, entity.uid);
   const globalPlace = useSettingValue('requests.executionPlace');
   const session = useWsSessionPlane({
-    preference: resolveExecutionPlacePreference(draft.executionPlace, globalPlace),
+    preference: resolveExecutionPlacePreference(place.own, globalPlace),
     entity,
     draft,
     inherited: inheritedSettings,
     workspaceId,
     onOpenWsResponseExample,
+    maySaveResponse,
+    maySendAtServer,
   });
+  // A session the workspace's server would refuse the person is not
+  // offered: no Connect, and no other road into it.
+  const maySend = sendOfferedAt(session.executionPlace, maySendAtServer);
   const onExampleApplied = useCallback(() => setActiveTab('message'), []);
   const aids = useWsComposeAids({
     specLink: draft.specLink,
@@ -293,7 +299,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   // as the Connect button, and the same MORPH: while the session is
   // in flight the chord disconnects. ⌘/Ctrl+Shift+Enter sends the
   // compose text — a dead key outside an open session. Capture phase
-  // so the chords win inside the Monaco message editor too.
+  // so the chords win inside the Monaco message editor too. Where no
+  // session is offered the chord stays the focused field's own.
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
@@ -304,6 +311,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
         void session.handleSendMessage();
         return;
       }
+      if (!maySend) return;
       e.preventDefault();
       e.stopPropagation();
       if (session.inFlight) {
@@ -313,7 +321,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
       if (session.connectDisabledReason !== null) return;
       void session.handleConnect();
     },
-    [session, encodingError],
+    [session, encodingError, maySend],
   );
 
   // "Save message" from a timeline row — the frame's payload becomes a
@@ -338,12 +346,8 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
   // ── Save ─────────────────────────────────────────────────────────
   const handleSave = useCallback(async () => {
     if (!isDirty) return;
-    const { executionPlace, entityUpdates } = splitLocalPlace(buildWebSocketRequestUpdates(draft));
-    const result = await updateWebSocketRequest(entity.uid, entityUpdates);
-    if (result.ok) {
-      await places.setPlace(entity.uid, executionPlace);
-      return;
-    }
+    const result = await updateWebSocketRequest(entity.uid, buildWebSocketRequestUpdates(draft));
+    if (result.ok) return;
     if (result.reason === 'not-found') {
       toast.error(t('workbench.editors.websocket.toast.deletedOtherTab'));
     } else {
@@ -353,7 +357,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
           : t('workbench.editors.websocket.toast.updateFailed'),
       );
     }
-  }, [entity, isDirty, draft, updateWebSocketRequest, places, toast, t]);
+  }, [entity, isDirty, draft, updateWebSocketRequest, toast, t]);
 
   const handleSaveSync = useCallback(() => {
     void handleSave();
@@ -466,13 +470,13 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
       </Tooltip>
     </PlaceRequiredHint>
   );
-  const headerActions = primaryAction;
+  const headerActions = maySend ? primaryAction : undefined;
   const headerTrailing = (
     <ExecutionPlaceControl
       resolution={session.executionPlace}
       roster={session.executionPlace.roster}
-      preference={draft.executionPlace ?? 'auto'}
-      onPick={(role) => setDraft((d) => ({ ...d, executionPlace: role ?? undefined }))}
+      preference={place.own ?? 'auto'}
+      onPick={(role) => place.pick(role ?? undefined)}
       open={placeOpen}
       onOpenChange={setPlaceOpen}
     />
@@ -559,7 +563,15 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                             </span>
                           ),
                         },
-                        { key: 'scripts', label: t('workbench.editors.websocket.tab.scripts') },
+                        {
+                          key: 'scripts',
+                          label: (
+                            <span>
+                              {t('workbench.editors.websocket.tab.scripts')}
+                              <ScriptsTabTag workspaceId={workspaceId} collectionUid={ancestry?.collection.uid} />
+                            </span>
+                          ),
+                        },
                         {
                           key: 'settings',
                           label: (
@@ -660,6 +672,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
                           <WebSocketSettingsTab
                             draft={draft}
                             setDraft={setDraft}
+                            place={place}
                             socketioFlavor={socketioFlavor}
                             inherited={inheritedSettings}
                           />
@@ -671,20 +684,22 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
               </Allotment.Pane>
               <Allotment.Pane minSize={120}>
                 {session.live !== null || session.snapshot !== null ? (
-                  <WsSessionPane
-                    live={session.live}
-                    sending={session.sending}
-                    sendFailures={session.sendFailures}
-                    snapshot={session.snapshot}
-                    timing={session.timing}
-                    hostNotice={session.hostNotice}
-                    flavor={entity.flavor}
-                    {...(listenedEvents !== null ? { listenedEvents } : {})}
-                    onClear={session.handleClearSession}
-                    onReconnect={() => void session.handleConnect()}
-                    onSaveMessage={saveTimelineMessage}
-                    {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
-                  />
+                  <ResponseLeafProvider workspaceId={workspaceId} collectionUid={ancestry?.collection.uid}>
+                    <WsSessionPane
+                      live={session.live}
+                      sending={session.sending}
+                      sendFailures={session.sendFailures}
+                      snapshot={session.snapshot}
+                      timing={session.timing}
+                      hostNotice={session.hostNotice}
+                      flavor={entity.flavor}
+                      {...(listenedEvents !== null ? { listenedEvents } : {})}
+                      onClear={session.handleClearSession}
+                      {...(maySend ? { onReconnect: () => void session.handleConnect() } : {})}
+                      onSaveMessage={saveTimelineMessage}
+                      {...(session.canSaveResponse ? { onSaveResponse: () => void session.handleSaveResponse() } : {})}
+                    />
+                  </ResponseLeafProvider>
                 ) : (
                   // Always-attached session pane (the gRPC editor's
                   // posture): a stable target with the plain title row

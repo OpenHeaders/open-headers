@@ -6,6 +6,8 @@
  * `json` reporter emits the payload verbatim and bypasses all of this.
  */
 
+import { xmlEscape } from './xml-escape';
+
 export interface RunReportItem {
   kind: string;
   uid: string;
@@ -21,6 +23,8 @@ export interface RunReportItem {
   durationMs?: number;
   assertions?: { name: string; passed: boolean; message?: string }[];
   error?: string;
+  /** The host that sent a workflow's step in the reporting host's place; absent where that host sent it. */
+  executedOn?: { kind: string; name: string };
 }
 
 export interface RunReport {
@@ -30,7 +34,7 @@ export interface RunReport {
   ok: boolean;
   /** A workflow not run because a server's wait still runs — `message` says how long is left. */
   refused?: boolean;
-  /** A workflow's run a person stopped from the app — `message` says where; nothing was written. */
+  /** A workflow's run stopped while it went — `message` says where; nothing was written. */
   stopped?: boolean;
   message?: string;
   startedAt: number;
@@ -48,10 +52,12 @@ const STATUS_MARK: Record<RunReportItem['status'], string> = {
   error: 'ERR ',
 };
 
-function itemTiming(item: RunReportItem): string {
+/** What follows an item's label: its status code and time, then the host that sent it where another did. */
+function itemFacts(item: RunReportItem): string {
   const parts: string[] = [];
   if (item.httpStatus !== undefined) parts.push(String(item.httpStatus));
   if (item.durationMs !== undefined) parts.push(`${Math.round(item.durationMs)} ms`);
+  if (item.executedOn !== undefined) parts.push(`sent from ${item.executedOn.name}`);
   return parts.length > 0 ? ` · ${parts.join(' · ')}` : '';
 }
 
@@ -61,7 +67,7 @@ export function formatRunHuman(report: RunReport): string[] {
   for (const item of report.items) {
     const lead = item.method ?? item.action;
     const label = lead !== undefined ? `${lead} ${item.name}` : item.name;
-    lines.push(`${STATUS_MARK[item.status]}  ${label}${itemTiming(item)}`);
+    lines.push(`${STATUS_MARK[item.status]}  ${label}${itemFacts(item)}`);
     for (const assertion of item.assertions ?? []) {
       if (!assertion.passed) {
         lines.push(`      assertion failed: ${assertion.name}${assertion.message ? ` — ${assertion.message}` : ''}`);
@@ -92,15 +98,6 @@ export function formatRunSummary(report: RunReport): string {
     `${report.target.kind} "${report.target.name}" — ${totals.passed} passed · ` +
     `${totals.failed} failed${errors}${skipped} · ${seconds} s · workspace ${report.workspaceId}`
   );
-}
-
-function xmlEscape(raw: string): string {
-  return raw
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
 }
 
 /**

@@ -72,6 +72,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'Не сохранять',
   'workbench.tabbar.closeGuard.cancel': 'Отмена',
   'workbench.tabbar.closeGuard.save': 'Сохранить изменения',
+  'workbench.tabbar.closeGuard.noSaveTitle': 'Закрыть эту вкладку?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'Вкладка содержит изменения, которые не сохранены.',
+  'workbench.tabbar.closeGuard.closeTab': 'Закрыть вкладку',
   'workbench.tabbar.closeGuard.draftTitle': 'Отменить черновик?',
   'workbench.tabbar.closeGuard.draftBody':
     'Элемент ещё не опубликован. Отмена удаляет черновик; если оставить его, он останется в боковой панели, чтобы закончить позже.',
@@ -131,6 +134,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Открыть доверенные сертификаты',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Открыть переменные Live',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Открыть библиотеку пакетов',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Открыть файл правил',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Открыть окружение: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -380,6 +384,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Рабочие процессы',
   'workbench.toolWindows.notifications': 'Уведомления',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Просмотр спецификации',
   'workbench.toolWindows.varScope': 'Область переменных',
   'workbench.toolWindows.variables': 'Переменные',
   'workbench.toolWindows.workflowStatus': 'Состояние рабочих процессов',
@@ -407,6 +412,8 @@ export const workbenchChrome = {
     ', которую можно использовать везде, где принимается переменная.',
   'workbench.toolWindows.info.docs.summary':
     'Встроенная документация по правилам, переменным, рабочим процессам и самой Рабочей среде — читайте, не покидая приложение.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'Часть открытой спецификации, в которой стоит курсор, в виде документации — по тексту как он есть.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Переменные, на которые ссылается активная вкладка, и все области, в которых они разрешаются. Простая ссылка',
   'workbench.toolWindows.info.varScope.summaryMiddle':
@@ -1292,10 +1299,19 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'как клавишу-модификатор.',
   'workbench.shortcuts.regionsCaption': 'Четыре сочетания ставят фокус в одну из четырёх областей оболочки.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'Рабочая среда',
+  'workbench.docs.nav.area.openHeaders.summary': 'Что это за продукт, чем он отличается от других и что уже выпущено.',
+  'workbench.docs.nav.area.httpRules.summary': 'Правила, которые меняют запросы и ответы открываемых страниц.',
+  'workbench.docs.nav.area.variables.summary': 'Значения, которые читают и правила, и запросы, и рабочие процессы.',
+  'workbench.docs.nav.area.workbench.summary': 'Само окно: его вкладки, состояние и клавиши.',
+  'workbench.docs.nav.area.apiRequests.summary':
+    'Запросы, которые вы сами составляете и отправляете, сохранённые в коллекциях.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Сохранённые запросы, связанные в шаги и запускаемые вручную или по расписанию.',
   'workbench.docs.nav.group.concepts': 'Концепции',
   'workbench.docs.nav.group.modifyRequests': 'Изменение запросов',
   'workbench.docs.nav.group.modifyResponses': 'Изменение ответов',
@@ -1316,6 +1332,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.title': 'Действия',
   'workbench.docs.nav.actions.summary':
     'Половина правила «что делать» — изменить запрос, изменить ответ или выполнить код. Работает в паре с условиями.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Обзор',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Где хранятся запросы, из чего настраивается запрос и что он умеет.',
+  'workbench.docs.nav.workflowsOverview.title': 'Обзор',
+  'workbench.docs.nav.workflowsOverview.summary': 'Что такое рабочий процесс, что делает шаг и как читать запуск.',
   'workbench.docs.nav.variables.title': 'Переменные',
   'workbench.docs.nav.variables.summary':
     'Пять областей переменных — vault, окружение, коллекция, рабочее пространство, Live — и как разрешаются ссылки.',

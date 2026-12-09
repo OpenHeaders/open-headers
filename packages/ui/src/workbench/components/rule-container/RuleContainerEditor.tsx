@@ -12,7 +12,9 @@
  *
  * Pause / Resume sits in the header, where the rule editor keeps a
  * rule's own switch: it is the whole container's, it is live rather
- * than part of a draft, and it is there in every section.
+ * than part of a draft, and it is there in every section — for who may
+ * pause. For who may not the header has no button: the tab's icon and
+ * the Overview's rows say a paused container is paused.
  */
 
 import { PauseCircleOutlined, PlayCircleOutlined } from '@ant-design/icons';
@@ -40,7 +42,8 @@ import { useCollectionVariablesDraft } from '../variables/use-collection-variabl
 /** The Overview's navigation — what its rows and its Add Rule open, threaded from the tab body. */
 export interface RuleContainerOverviewActions {
   onSelectRule: (uid: string) => void;
-  onCreateRule: (type: string, context: { collectionId: string; folderPath?: string }) => void;
+  /** Handed in where a rule may be made in the container. */
+  onCreateRule?: (type: string, context: { collectionId: string; folderPath?: string }) => void;
   onOpenFolderOverview: (uid: string, name: string) => void;
 }
 
@@ -55,6 +58,8 @@ interface RuleContainerEditorProps {
   /** Rules naming a variable that resolves to nothing — the shell's set, the sidebar's too. */
   unresolvableRuleUids: ReadonlySet<string>;
   overview: RuleContainerOverviewActions;
+  /** Whether the person may pause and resume the container. */
+  mayPause: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   registerSaveRef?: (save: () => void) => void;
 }
@@ -98,6 +103,7 @@ const RuleCollectionEditor: React.FC<CollectionEditorProps> = ({
   onSectionChange,
   unresolvableRuleUids,
   overview,
+  mayPause,
   onDirtyChange,
   registerSaveRef,
 }) => {
@@ -151,7 +157,7 @@ const RuleCollectionEditor: React.FC<CollectionEditorProps> = ({
   const headerTitle = (
     <ContainerTitle kind="collection" name={collection.name} entityType={COLLECTION_ENTITY_TYPE} entityId={entityUid} />
   );
-  const headerActions = <PauseAction target={pauseTarget} />;
+  const headerActions = mayPause ? <PauseAction target={pauseTarget} /> : undefined;
 
   return (
     <EntityScopeProvider shell={shell.scopeProps}>
@@ -181,9 +187,9 @@ const RuleCollectionEditor: React.FC<CollectionEditorProps> = ({
   );
 };
 
-type FolderEditorProps = Pick<RuleContainerEditorProps, 'entityUid' | 'unresolvableRuleUids' | 'overview'>;
+type FolderEditorProps = Pick<RuleContainerEditorProps, 'entityUid' | 'unresolvableRuleUids' | 'overview' | 'mayPause'>;
 
-const RuleFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, unresolvableRuleUids, overview }) => {
+const RuleFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, unresolvableRuleUids, overview, mayPause }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { localCollectionTrees } = useRules();
@@ -206,7 +212,7 @@ const RuleFolderEditor: React.FC<FolderEditorProps> = ({ entityUid, unresolvable
   const headerTitle = (
     <ContainerTitle kind="folder" name={folder.name} entityType={FOLDER_ENTITY_TYPE} entityId={entityUid} />
   );
-  const headerActions = <PauseAction target={pauseTarget} />;
+  const headerActions = mayPause ? <PauseAction target={pauseTarget} /> : undefined;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', background: token.colorBgContainer, height: '100%' }}>
@@ -233,6 +239,7 @@ const RuleContainerEditor: React.FC<RuleContainerEditorProps> = ({ kind, ...rest
       entityUid={rest.entityUid}
       unresolvableRuleUids={rest.unresolvableRuleUids}
       overview={rest.overview}
+      mayPause={rest.mayPause}
     />
   );
 

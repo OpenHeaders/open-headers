@@ -727,7 +727,7 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
       },
       tier: 'write',
       resolveWorkspaceId: resolveWorkspaceIdArg,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         // The tier gate checks `write`, but this tool READS observed
         // traffic into the minted rule — without the observe switch it
@@ -796,7 +796,7 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
           );
         }
 
-        const parentPath = await resolveRuleParentPath(workspaceId, optionalString(args, 'collectionUid'));
+        const parentPath = await resolveRuleParentPath(workspaceId, optionalString(args, 'collectionUid'), caller);
         const ruleUid = generateUid();
         const defaultName = `Override ${record.method.toUpperCase()} ${conditionValueForUrl(record.url)}`;
         const name = optionalString(args, 'name')?.trim() || defaultName;
@@ -825,7 +825,8 @@ export function createTrafficToolDefinitions(deps: McpTrafficToolDeps): McpToolD
           'rule',
         );
         await applyMcpMutation(
-          buildAddRuleBatch(created, mintMcpContext(workspaceId), placeRule(workspaceId, created.path)),
+          buildAddRuleBatch(created, mintMcpContext(workspaceId, caller), placeRule(workspaceId, created.path)),
+          caller,
         );
         return {
           workspaceId,

@@ -1,30 +1,33 @@
 /**
- * Hidden script-sandbox window — the Electron lifecycle half of the
- * desktop's Safe-mode script runtime. Owns exactly one invisible
- * BrowserWindow that loads `renderer/sandbox.html` (the React-free
- * runner page) under the hardest renderer posture we have:
- * `sandbox: true`, context isolation, no Node integration, and only
- * the minimal `preload/sandbox.js` postMessage bridge.
+ * The hidden window the desktop app's script rooms live in — the
+ * Electron half of the rooms' link (`./room-window-link`, which decides
+ * when a window is made, what is said to it and when it is closed).
  *
- * The host-neutral broker (`@openheaders/oracle-host-node/daemon`)
- * drives this through the {@link SandboxTransport} seam so its
- * lifecycle/timeout/tiering logic unit-tests against a fake transport:
- *   • created lazily on the first `ensureReady()`, reused after;
- *   • a crashed/killed renderer (`render-process-gone`) drops the
- *     handle, so the next run respawns a fresh window;
- *   • `close()` destroys the window (idle timer / shutdown).
+ * The window loads `renderer/sandbox.html` under the hardest renderer
+ * posture the app has: `sandbox: true`, context isolation, no Node
+ * integration, and the minimal `preload/sandbox.js` bridge. Its page
+ * runs no script of a request's: it starts a worker for each room's
+ * thread and passes on what is said (`renderer/sandbox/room-page.ts`).
  *
  * IPC channels mirror `src/preload/sandbox.ts` verbatim: the preload
- * forwards the page's `sandbox.ready` / `script.result` /
- * `script.host-request` posts up on `oh:script-sandbox:up`, and relays
+ * forwards what the page says up on `oh:script-sandbox:up`, and relays
  * whatever arrives on `oh:script-sandbox:down` back into the page.
+ *
+ * The window never moves: its navigation rule is "nowhere", so nothing
+ * can take the window — and the bridge its preload carries — to another
+ * page. It keeps a peer connection off plain datagrams. And a message
+ * on the up channel is taken from the room alone (`room-sender.ts`):
+ * this window's top frame, showing the room's page.
  */
 
 import { join } from 'node:path';
-import type { SandboxTransport } from '@openheaders/oracle-host-node/daemon';
 import { BrowserWindow, ipcMain } from 'electron';
 import { createLogger } from '../bootstrap/logger';
+import { NOWHERE } from '../bootstrap/navigation-rule';
+import { rendererPage } from '../bootstrap/renderer-page';
 import { attachWindowSecurity } from '../bootstrap/security';
+import { isFromRoom } from './room-sender';
+import type { RoomWindowOpener } from './room-window-link';
 
 const logger = createLogger('script-sandbox');
 
@@ -43,94 +46,58 @@ export function scriptSandboxProcessId(): number | null {
   return liveSandboxWindow.webContents.getOSProcessId() || null;
 }
 
-export function createSandboxWindowTransport(onUp: (message: unknown) => void): SandboxTransport {
-  let win: BrowserWindow | null = null;
-  let readyPromise: Promise<void> | null = null;
+export const openRoomWindow: RoomWindowOpener = (events) => {
+  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  const roomPage = rendererPage(
+    join(__dirname, '..', 'renderer', 'sandbox.html'),
+    devUrl ? `${devUrl}/sandbox.html` : undefined,
+  );
 
-  // One process-wide listener; filters on the live window's sender so a
-  // stale window's late messages (or any other renderer) can't inject.
-  ipcMain.on(UP_CHANNEL, (event, message: unknown) => {
-    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
-    onUp(message);
+  const created = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '..', 'preload', 'sandbox.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  attachWindowSecurity(created, NOWHERE);
+  // A peer connection's datagrams are held by no page policy.
+  created.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+  liveSandboxWindow = created;
+
+  // Another renderer, a frame that is not the room's own page and a
+  // window that is gone are strangers on the channel.
+  const fromPage = (event: Electron.IpcMainEvent, message: unknown): void => {
+    if (isFromRoom(event, created, roomPage.address, process.platform)) events.heard(message);
+  };
+  ipcMain.on(UP_CHANNEL, fromPage);
+
+  created.webContents.on('did-finish-load', () => events.loaded());
+  created.webContents.on('did-fail-load', (_event, code, description) =>
+    events.went({ way: 'load-failed', code, description }),
+  );
+  created.webContents.on('render-process-gone', (_event, details) =>
+    events.went({ way: 'process-gone', reason: details.reason }),
+  );
+  created.on('closed', () => {
+    ipcMain.removeListener(UP_CHANNEL, fromPage);
+    if (liveSandboxWindow === created) liveSandboxWindow = null;
+    logger.info('script rooms window closed');
+    events.went({ way: 'closed' });
   });
 
-  const dropWindow = (): void => {
-    win = null;
-    liveSandboxWindow = null;
-    readyPromise = null;
-  };
-
-  const spawn = (): Promise<void> => {
-    const created = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        preload: join(__dirname, '..', 'preload', 'sandbox.js'),
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-      },
-    });
-    attachWindowSecurity(created);
-    win = created;
-    liveSandboxWindow = created;
-
-    const ready = new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const readyListener = (event: Electron.IpcMainEvent, message: unknown): void => {
-        if (event.sender !== created.webContents) return;
-        const data = message as { type?: unknown } | null;
-        if (!data || data.type !== 'sandbox.ready') return;
-        settled = true;
-        ipcMain.removeListener(UP_CHANNEL, readyListener);
-        resolve();
-      };
-      ipcMain.on(UP_CHANNEL, readyListener);
-      created.webContents.once('did-fail-load', (_e, code, description) => {
-        if (settled) return;
-        settled = true;
-        ipcMain.removeListener(UP_CHANNEL, readyListener);
-        reject(new Error(`sandbox page failed to load (${code}: ${description})`));
-      });
-    });
-
-    created.webContents.on('render-process-gone', (_event, details) => {
-      logger.warn('sandbox renderer gone — respawning on next run', { reason: details.reason });
-      if (!created.isDestroyed()) created.destroy();
-      dropWindow();
-    });
-    created.on('closed', dropWindow);
-
-    const devUrl = process.env.ELECTRON_RENDERER_URL;
-    const load = devUrl
-      ? created.loadURL(`${devUrl}/sandbox.html`)
-      : created.loadFile(join(__dirname, '..', 'renderer', 'sandbox.html'));
-
-    return Promise.all([load, ready]).then(() => {
-      logger.info('sandbox window ready');
-    });
-  };
+  // A load that failed is told by the window's own event above.
+  roomPage.load(created).catch(() => {});
+  logger.info('script rooms window opened');
 
   return {
-    ensureReady(): Promise<void> {
-      if (win && !win.isDestroyed() && readyPromise) return readyPromise;
-      readyPromise = spawn().catch((err: unknown) => {
-        // A failed spawn must not poison every later run.
-        if (win && !win.isDestroyed()) win.destroy();
-        dropWindow();
-        throw err;
-      });
-      return readyPromise;
+    post(message) {
+      if (!created.isDestroyed()) created.webContents.send(DOWN_CHANNEL, message);
     },
-    post(message: unknown): void {
-      if (!win || win.isDestroyed()) return;
-      win.webContents.send(DOWN_CHANNEL, message);
-    },
-    close(reason: 'idle' | 'shutdown'): void {
-      if (win && !win.isDestroyed()) {
-        win.destroy();
-        logger.info(`sandbox window closed (${reason})`);
-      }
-      dropWindow();
+    close() {
+      if (!created.isDestroyed()) created.destroy();
     },
   };
-}
+};

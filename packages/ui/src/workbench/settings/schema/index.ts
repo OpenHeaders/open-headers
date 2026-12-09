@@ -30,6 +30,7 @@ import './mcp';
 import './keyboard';
 import './terminal';
 import './keyboard-popup';
+import './keyboard-filter';
 import './workspace-sharing';
 import './data';
 import './about';

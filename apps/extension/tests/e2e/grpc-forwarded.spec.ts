@@ -60,6 +60,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import type tls from 'node:tls';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { trustWorkspacesJoined } from './fixtures/arrival-trust';
 import { seedEncryptedBackendRegistry } from './fixtures/backend-seed';
 import { startGrpcTlsTerminator } from './fixtures/grpc-tls-terminator';
 import { launchExtensionContext } from './fixtures/launch-extension';
@@ -124,7 +125,16 @@ async function callTool(name: string, args: Record<string, unknown>): Promise<Re
 function spawnDaemon(): void {
   daemon = spawn(
     electronBinary,
-    [DAEMON_MAIN, '--data-dir', dataDir, '--bind-address', '127.0.0.1', '--bind-port', String(DAEMON_PORT)],
+    [
+      DAEMON_MAIN,
+      '--data-dir',
+      dataDir,
+      '--bind-address',
+      '127.0.0.1',
+      '--egress-allow-own-machine',
+      '--bind-port',
+      String(DAEMON_PORT),
+    ],
     { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
   );
   for (const stream of [daemon.stdout, daemon.stderr]) {
@@ -397,6 +407,9 @@ test('the extension joins and the gRPC entities replicate down', async () => {
       message: `grpcRequests slot missing from replication; slot content: ${finalState.slot}`,
     })
     .toBe(true);
+
+  // The daemon's workspace arrived on this device: it runs no script hook here until it is trusted.
+  await trustWorkspacesJoined(popup, [workspaceId]);
 });
 
 test('the workbench opens on the joined workspace', async () => {
@@ -666,14 +679,15 @@ test('daemon gone: Invoke disables with the connect copy while composing stays u
   await openGrpcRequest('e2egrpc1');
   await waitInvokeEnabled(false);
 
-  // The honest tooltip on the disabled Invoke.
+  // The hover card — the place-required hint, in the tooltip's stead —
+  // carries the copy over the button that opens the place picker.
+  await page.mouse.move(0, 0);
   await invokeButton().hover();
-  await page
-    .locator('.ant-tooltip')
-    .filter({ visible: true })
-    .getByText(/Connect the desktop app to invoke/)
-    .first()
-    .waitFor({ state: 'visible', timeout: 5_000 });
+  const hint = page.getByTestId('execution-place-hint').filter({ visible: true });
+  await expect(hint).toContainText('Connect the desktop app to invoke');
+  await expect(hint.getByTestId('execution-place-hint-choose')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
 
   // Compose stays usable — the method selector still opens and lists
   // the linked spec's rpcs.

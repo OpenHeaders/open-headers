@@ -8,6 +8,10 @@
  * add (paste → summary → Add, a leaf refused, a chain one root),
  * inline rename, remove. On a non-node host the block is read-only
  * with the honest caption: the browser dials with its own store.
+ *
+ * Each of the three writes is offered only where the person holds its
+ * act on the workspace the row edits: without it there is no Add, a
+ * name is plain text and a row has no remove. The list stays.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -16,6 +20,8 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { isNodeRequestRuntime } from '@openheaders/ui/shared/device-trust';
 import { useTrustedRootsMutator } from '@openheaders/ui/shared/hooks/mutators/useTrustedRootsMutator';
 import { useTrustedRoots } from '@openheaders/ui/shared/hooks/readers/useTrustedRoots';
+import { pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
+import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { App, Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useState } from 'react';
@@ -37,6 +43,10 @@ const TrustedRootsRow: React.FC<{ def: SettingDef }> = ({ def }) => {
   const nodeHost = isNodeRequestRuntime();
   const workspaceId = useWorkbenchEditingScopeWorkspaceId();
   const roots = useTrustedRoots(workspaceId);
+  const heldActs = useHeldActs(workspaceId);
+  const mayAdd = pressOffered(heldActs, 'trusted-certificate.add');
+  const mayRename = pressOffered(heldActs, 'trusted-certificate.rename');
+  const mayRemove = pressOffered(heldActs, 'trusted-certificate.remove');
   const { addRoot, removeRoot, replaceRoots } = useTrustedRootsMutator({ workspaceId, surfaceId: SURFACE_ID });
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,25 +107,27 @@ const TrustedRootsRow: React.FC<{ def: SettingDef }> = ({ def }) => {
           <Text type="secondary" style={{ fontSize: 11, fontWeight: 600 }}>
             {t('workbench.trustedRoots.count', { count: roots.length })}
           </Text>
-          <Button
-            size="small"
-            type={roots.length === 0 ? 'primary' : 'default'}
-            icon={<PlusOutlined />}
-            onClick={() => setAdding(true)}
-            disabled={adding || !nodeHost || workspaceId === null}
-            data-testid="trusted-root-add"
-          >
-            {t('workbench.trustedRoots.add')}
-          </Button>
+          {mayAdd && (
+            <Button
+              size="small"
+              type={roots.length === 0 ? 'primary' : 'default'}
+              icon={<PlusOutlined />}
+              onClick={() => setAdding(true)}
+              disabled={adding || !nodeHost || workspaceId === null}
+              data-testid="trusted-root-add"
+            >
+              {t('workbench.trustedRoots.add')}
+            </Button>
+          )}
         </div>
         <CertificateTable
           certificates={roots}
           emptyTitle={t('workbench.trustedRoots.empty')}
           emptyHint={t('workbench.trustedRoots.emptyHint')}
-          onRename={nodeHost ? (uid, name) => void handleRename(uid, name) : undefined}
-          onRemove={nodeHost ? (uid) => void handleRemove(uid) : undefined}
+          onRename={nodeHost && mayRename ? (uid, name) => void handleRename(uid, name) : undefined}
+          onRemove={nodeHost && mayRemove ? (uid) => void handleRemove(uid) : undefined}
         />
-        {adding && (
+        {adding && mayAdd && (
           <AddTrustedRootPanel onAdd={(input) => void handleAdd(input)} onCancel={() => setAdding(false)} busy={busy} />
         )}
         {!nodeHost && (

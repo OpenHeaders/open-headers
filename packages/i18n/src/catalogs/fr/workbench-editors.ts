@@ -122,6 +122,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': 'Aucun package trouvé',
   'workbench.editors.scriptEditor.openPackageLibrary': 'Ouvrir la Bibliothèque de packages →',
   'workbench.editors.scriptEditor.saveToPackage': 'Enregistrer dans la Bibliothèque de packages',
+  'workbench.editors.scriptEditor.noIntl': "Un script n'a pas Intl ici.",
   'workbench.editors.scriptEditor.newPackage': 'Nouveau package',
   'workbench.editors.scriptEditor.newPackageName': 'Nom du nouveau package',
   'workbench.editors.scriptEditor.back': 'Retour',

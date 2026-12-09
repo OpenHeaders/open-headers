@@ -77,6 +77,40 @@ extend type User { name: String }`;
     expect(groups[8].children.map((n) => n.label)).toEqual(['DateTime']);
   });
 
+  it('a group of an SDL root says what it takes: a root operation a field of its type, the others a definition', () => {
+    const takes = (content: string) => (buildGraphqlOutline(content) ?? []).map((group) => group.insert);
+    expect(takes(GRAPHQL_SDL_SCAFFOLD)).toEqual([
+      { kind: 'graphqlField', typeName: 'Query' },
+      { kind: 'graphqlField', typeName: 'Mutation' },
+      { kind: 'graphqlField', typeName: 'Subscription' },
+      { kind: 'graphqlType' },
+      { kind: 'graphqlInterface' },
+      { kind: 'graphqlUnion' },
+      { kind: 'graphqlEnum' },
+      { kind: 'graphqlInput' },
+      { kind: 'graphqlScalar' },
+      { kind: 'graphqlDirective' },
+    ]);
+    // The schema definition's word names the type; an operation it leaves out keeps the conventional name.
+    const named = 'schema { query: Root }\ntype Root { id: ID }';
+    expect(takes(named).slice(0, 3)).toEqual([
+      { kind: 'graphqlField', typeName: 'Root' },
+      { kind: 'graphqlField', typeName: 'Mutation' },
+      { kind: 'graphqlField', typeName: 'Subscription' },
+    ]);
+    // A name another kind of type holds is no home for a field.
+    expect(takes('type Query { id: ID }\nscalar Mutation')[1]).toBeUndefined();
+    // A type's own row takes none: its fields are written by hand.
+    expect(buildGraphqlOutline(GRAPHQL_SDL_SCAFFOLD)?.[3].children[0].insert).toBeUndefined();
+  });
+
+  it('an introspection root, JSON with no place for a new part, takes nothing', () => {
+    const built = schemaFromSdl(GRAPHQL_SDL_SCAFFOLD).schema;
+    if (built === null) throw new Error('the scaffold builds');
+    const groups = buildGraphqlOutline(JSON.stringify({ data: schemaToIntrospection(built) })) ?? [];
+    expect(groups.map((group) => group.insert)).toEqual(GROUP_KEYS.map(() => undefined));
+  });
+
   it('returns null when the buffer does not parse', () => {
     expect(buildGraphqlOutline('type Query {')).toBeNull();
     expect(buildGraphqlOutline('{ "data": ')).toBeNull();

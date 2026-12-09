@@ -3,6 +3,7 @@ import {
   enrichCookies,
   explainFilteredOut,
   parseSetCookieLine,
+  responseJarCandidates,
 } from '@openheaders/ui/panel/data/cookies/cookie-enrich';
 import { cookieEditKey } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import type { JarCookie } from '@openheaders/ui/panel/host-cookie-jar';
@@ -316,6 +317,52 @@ describe('enrichCookies', () => {
       now: NOW,
     });
     expect(result.response[0].jarCookie).toBeUndefined();
+  });
+});
+
+describe('responseJarCandidates — a name the jar holds partitioned and not', () => {
+  const plain = jar({ name: 'sid', domain: 'openheaders.io', hostOnly: true });
+  const kept = jar({ ...plain, partitionKey: 'https://openheaders.io', partitionCrossSite: true });
+  const line = (text: string) => {
+    const row = parseSetCookieLine(text, NOW);
+    if (row === null) throw new Error('no cookie in the line');
+    return row;
+  };
+
+  it('a line that says Partitioned is the partitioned one, a line that does not is the other', () => {
+    expect(responseJarCandidates([plain, kept], line('sid=x; Secure; Partitioned'))).toEqual([kept]);
+    expect(responseJarCandidates([plain, kept], line('sid=x; Secure'))).toEqual([plain]);
+  });
+
+  it('a jar that holds the name one way is matched whatever the line says', () => {
+    expect(responseJarCandidates([plain], line('sid=x; Secure; Partitioned'))).toEqual([plain]);
+    expect(responseJarCandidates([kept], line('sid=x; Secure'))).toEqual([kept]);
+  });
+
+  it('gives a Set-Cookie row its Edit target back where the name is held both ways', () => {
+    const result = enrichCookies({
+      url: 'https://openheaders.io/',
+      har: har({
+        response: {
+          status: 200,
+          statusText: 'OK',
+          httpVersion: '',
+          cookies: [],
+          content: { size: 0, mimeType: '' },
+          redirectURL: '',
+          headersSize: -1,
+          bodySize: -1,
+          headers: [
+            { name: 'Set-Cookie', value: 'sid=x; Secure; Partitioned' },
+            { name: 'Set-Cookie', value: 'sid=y; Secure' },
+          ],
+        },
+      }),
+      jar: [plain, kept],
+      showFilteredOut: false,
+      now: NOW,
+    });
+    expect(result.response.map((row) => row.jarCookie)).toEqual([kept, plain]);
   });
 });
 

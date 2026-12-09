@@ -65,8 +65,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': 'Environnement · {name}',
   'shared.templateInput.scope.collectionNamed': 'Collection · {name}',
   'shared.templateInput.scope.workspace': 'Espace de travail',
-  'shared.templateInput.scope.live': 'Live',
-  'shared.templateInput.scope.liveOverride': 'Live · substitution',
   'shared.templateInput.scope.stepNamed': 'Étape · {capture}',
   'shared.templateInput.scope.fileNamed': 'Fichier · {name}',
   'shared.templateInput.scope.dynamic': 'Dynamique',
@@ -87,8 +85,24 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': "Ne se résout que lorsqu'une chaîne Live Workflow est en cours d'exécution.",
   'shared.templateInput.unresolved.envNotSet': "Non définie dans l'environnement « {name} ».",
   'shared.templateInput.unresolved.noActiveEnv': "Aucun environnement actif n'est sélectionné.",
-  'shared.templateInput.unresolved.live': 'Aucune variable Live de ce nom (ou aucune valeur en cache pour le moment).',
   'shared.templateInput.unresolved.notDefined': "N'est définie dans aucune portée.",
+  'shared.templateInput.live.filledBy': 'Remplie par :',
+  'shared.templateInput.live.step': 'étape {id}',
+  'shared.templateInput.live.noVariable': 'Aucun workflow ne la remplit pour le moment.',
+  'shared.templateInput.live.notRun': 'Pas encore exécuté.',
+  'shared.templateInput.live.notRunInEnvironment': 'Pas encore exécuté dans {name}.',
+  'shared.templateInput.live.notRunNoEnvironment': 'Pas encore exécuté sans environnement.',
+  'shared.templateInput.live.running': "En cours d'exécution.",
+  'shared.templateInput.live.failed': 'La dernière exécution a échoué.',
+  'shared.templateInput.live.noValue': "La dernière exécution n'a trouvé aucune valeur pour cette capture.",
+  'shared.templateInput.live.variableOff': 'La variable est désactivée.',
+  'shared.templateInput.live.workflowOff': 'Le workflow est désactivé.',
+  'shared.templateInput.live.workflowUnfinished': 'Le workflow ne peut pas encore être exécuté.',
+  'shared.templateInput.live.workflowMissing': "Le workflow qui la remplissait n'existe plus.",
+  'shared.templateInput.live.overridden': "Substituée à la main. La valeur du workflow n'est pas utilisée.",
+  'shared.templateInput.live.override': 'Substituer…',
+  'shared.templateInput.live.clearOverride': 'Retirer la substitution',
+  'shared.templateInput.live.runAgain': 'Exécuter à nouveau',
   'shared.templateInput.call.filledByCall': 'Chaque appel auquel le mock répond la renseigne.',
   'shared.templateInput.call.noMember': "Ne nomme aucune valeur de l'appel : elle reste telle quelle.",
 
@@ -397,6 +411,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Rejoindre un salon',
   'shared.sampleCollection.noteTopics.name': 'Événements de notes par sujet',
   'shared.sampleCollection.noteUpdated.name': 'Une note est modifiée',
+  'shared.sampleCollection.folder.workflow': 'Notes dans un workflow',
+  'shared.sampleCollection.createNoteStep.name': 'Créer une note à relire',
+  'shared.sampleCollection.readCreatedNote.name': 'Lire la note créée',
+  'shared.sampleCollection.inWorkflow.description':
+    'Lit ce que les étapes précédentes ont capturé : elle s’envoie donc comme étape d’un workflow, pas seule.',
+  'shared.sampleCollection.example.name': 'Créer une note, puis la relire',
   'shared.sampleCollection.workflow.name': 'Garder le jeton à jour',
   'shared.sampleCollection.add': 'Ajouter la collection d’exemple',
   'shared.sampleCollection.menu': 'Collection d’exemple',
@@ -427,19 +447,22 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': 'Docs',
-  'shared.docs.contents': 'Sommaire',
-  'shared.docs.ariaOpenToc': 'Ouvrir le sommaire',
-  'shared.docs.ariaCloseToc': 'Fermer le sommaire',
-  'shared.docs.filterPlaceholder': 'Filtrer les sections',
-  'shared.docs.noMatches': 'Aucune correspondance',
-  'shared.docs.hint.navigate': 'naviguer',
-  'shared.docs.hint.open': 'ouvrir',
-  'shared.docs.hint.back': 'retour',
-  'shared.docs.hint.contents': 'sommaire',
+  'shared.docs.back': 'Retour',
+  'shared.docs.searchPlaceholder': 'Rechercher dans Docs',
+  'shared.docs.noAnswers': 'Rien ne correspond à « {term} ».',
+  'shared.docs.insideAPage': 'Dans une page',
+  'shared.docs.partIn': 'dans {page}',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} page',
+      many: '{count} pages',
+      other: '{count} pages',
+    }),
+  'shared.docs.newArea': 'nouveau',
   'shared.docs.previous': 'Précédent',
   'shared.docs.next': 'Suivant',
-  'shared.docs.previousTooltip': 'Précédent : {title}',
-  'shared.docs.nextTooltip': 'Suivant : {title}',
+  'shared.docs.previousPage': 'Précédent : {title}',
+  'shared.docs.nextPage': 'Suivant : {title}',
 
   // ── Docs section primitives ────────────────────────────────────────
   'shared.docs.callout.note': 'Note',
@@ -556,6 +579,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Non installée',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Connexion…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Non connectée',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'À mettre à jour pour exécuter des mocks',
   'shared.executionPlace.roster.reason.noServer': 'Disponible dans un espace de travail serveur',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Non connecté',
   'shared.executionPlace.roster.reason.notForwarded': 'Pas encore disponible ici',
@@ -577,6 +601,41 @@ export const sharedComponents = {
     "L'exécution des requêtes sur un serveur est désactivée dans les paramètres de cet appareil.",
   'shared.executionPlace.reason.preferenceUnavailable':
     'Cette requête est configurée pour s’exécuter sur {place}, ce qui n’est pas encore possible d’ici.',
+  'shared.executionPlace.mock.picker.title': 'Exécuter le mock sur',
+  'shared.executionPlace.mock.tip.needsPlace': 'Impossible ici : nécessite l’application de bureau',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Connectez l’application de bureau pour démarrer ce mock — la modification et l’enregistrement fonctionnent ici.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Mettez à jour l’application de bureau pour démarrer ce mock — la modification et l’enregistrement fonctionnent ici.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'S’exécute dans l’application de bureau. Ce navigateur lui transmet le mock et les valeurs qu’il nomme, et l’application de bureau de cet ordinateur répond aux appels.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Un mock ne peut pas s’exécuter dans le navigateur',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Un mock ne peut pas s’exécuter dans le navigateur. Exécutez-le dans l’application de bureau.',
+  'shared.executionPlace.workflow.picker.title': 'Exécuter le workflow sur',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    'Une étape de ce workflow ne peut pas s’exécuter dans le navigateur',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'Ce workflow contient une étape qui ne peut pas s’exécuter dans le navigateur. Exécutez-le dans l’application de bureau ou sur un serveur.',
+  'shared.executionPlace.workflow.hint.setTo': 'Ce workflow est réglé pour s’exécuter sur {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'Ce workflow est configuré pour s’exécuter sur {place}, ce qui n’est pas encore possible d’ici.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'S’exécute dans l’application de bureau. Ce navigateur complète d’abord chaque étape, puis la transmet à l’application de bureau de cet ordinateur, qui ouvre la connexion.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'S’exécute sur {place}. Chaque étape est d’abord complétée ici, variables et secrets compris, puis envoyée à {place}, qui ouvre la connexion.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'S’exécute sur {place}. Chaque étape est d’abord complétée ici, variables et secrets compris, dont {count} valeur issue d’un gestionnaire de secrets, puis envoyée à {place}, qui ouvre la connexion.',
+        other:
+          'S’exécute sur {place}. Chaque étape est d’abord complétée ici, variables et secrets compris, dont {count} valeurs issues de gestionnaires de secrets, puis envoyée à {place}, qui ouvre la connexion.',
+        many: 'S’exécute sur {place}. Chaque étape est d’abord complétée ici, variables et secrets compris, dont {count} valeurs issues de gestionnaires de secrets, puis envoyée à {place}, qui ouvre la connexion.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'Une étape Écoute de ce workflow ouvre un socket TCP brut (mqtt:// ou mqtts://), ce que le navigateur ne peut pas faire. Connectez l’application de bureau ou un serveur pour l’exécuter.',
   'shared.desktopTeaser.cta': "Télécharger l'application de bureau",
   'shared.desktopTeaser.openApp': "Ouvrir dans l'application de bureau",
   'shared.desktopTeaser.launchApp': "Ouvrir l'application de bureau",

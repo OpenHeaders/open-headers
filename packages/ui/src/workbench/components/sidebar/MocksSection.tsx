@@ -17,7 +17,7 @@ import type { SidebarNodeRenderers } from './useSidebarNodeRenderers';
 interface MocksSectionProps {
   sectionsExpanded: Record<string, boolean>;
   toggleSection: (key: string) => void;
-  createNewMock: () => Promise<void>;
+  createNewMock?: () => Promise<void>;
   mockNodes: TreeNode[];
   renderNodes: SidebarNodeRenderers['renderNodes'];
 }
@@ -38,21 +38,23 @@ const MocksSection: React.FC<MocksSectionProps> = ({
         expanded={sectionsExpanded.mocks}
         onToggle={() => toggleSection('mocks')}
         actions={
-          <Tooltip title={t('workbench.sidebar.header.createNewMock')} placement="bottom">
-            <PlusOutlined
-              style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
-              onClick={(e) => {
-                e.stopPropagation();
-                void createNewMock();
-              }}
-              data-testid="sidebar-create-mock"
-            />
-          </Tooltip>
+          createNewMock && (
+            <Tooltip title={t('workbench.sidebar.header.createNewMock')} placement="bottom">
+              <PlusOutlined
+                style={{ fontSize: 11, color: token.colorTextTertiary, cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void createNewMock();
+                }}
+                data-testid="sidebar-create-mock"
+              />
+            </Tooltip>
+          )
         }
       />
       {sectionsExpanded.mocks && (
         <div className="oh-scroll-topline" style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'none' }}>
-          {renderNodes(mockNodes, () => void createNewMock())}
+          {renderNodes(mockNodes, createNewMock && (() => void createNewMock()))}
         </div>
       )}
     </>

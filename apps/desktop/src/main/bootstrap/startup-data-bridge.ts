@@ -7,7 +7,9 @@
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import type { ExecutionPlaceMarkers } from '@openheaders/core/execution-place';
 import { app, ipcMain, nativeTheme } from 'electron';
+import { DESKTOP_PLACE_MARKERS } from '../place-markers';
 import { channelOfVersion, type UpdateChannel } from '../update-feed';
 import { installKind } from './install-kind';
 import { localDataRemovalTarget } from './local-data-removal';
@@ -33,6 +35,8 @@ export type StartupData = {
   packageDataTakenIn: boolean;
   /** Where a move's data still lies while this package runs on a folder of its own; null where none was left. */
   packageDataLeftAt: string | null;
+  /** What this process's sends honour of an execution place: the renderer registers its markers from these. */
+  placeMarkers: ExecutionPlaceMarkers;
 };
 
 /** What only the start itself knows: read before the data folder was chosen. */
@@ -61,6 +65,7 @@ function build(start: StartFacts): StartupData {
         homeDir: homedir(),
       }) !== null,
     packageSwitch: installKind() === 'nsis',
+    placeMarkers: DESKTOP_PLACE_MARKERS,
   };
 }
 

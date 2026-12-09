@@ -15,8 +15,6 @@
 import type { HeaderRuleDraft } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { headerValidationMessage } from '@openheaders/ui/shared/headers';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
-import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { TemplateInput } from '@openheaders/ui/workbench/components/template-input';
 import { DetectedValueInput } from '@openheaders/ui/workbench/components/value-editors';
@@ -63,8 +61,6 @@ export function HeaderQuickCreate({
   const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
-  const workspaceId = useActiveWorkspaceId();
-  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel', createOrigin: 'quick-editor' });
   const { rules } = useRules();
   const strategy = useSettingValue('rulesEngine.draftUrlStrategy');
 
@@ -97,9 +93,7 @@ export function HeaderQuickCreate({
     direction,
     name,
     destination: dest.forSave,
-    workspaceId,
     conditionsRef: cond.conditionsRef,
-    mutator,
     message,
     onClose,
   });
@@ -129,7 +123,7 @@ export function HeaderQuickCreate({
         </Tag>
       }
       onOpenInEditor={openInEditor}
-      canOpenInEditor
+      newRule
       save={{ saving, canSave, saveLabel, onSave: () => void handleSave() }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

@@ -1344,7 +1344,7 @@ export const workbenchEditorsRequest = {
     "d'une réponse tronquée.",
   'workbench.editors.request.settings.executionPlace': 'S’exécute sur',
   'workbench.editors.request.settings.executionPlaceInfo':
-    'Où s’ouvre la connexion de cette requête : Automatique, ou l’un des emplacements que cet appareil connaît, tels que la liste les nomme. Enregistré avec la requête sur cet appareil uniquement — jamais synchronisé avec d’autres. Automatique l’exécute ici quand cet appareil le peut, sinon au seul endroit qui le peut. Le bouton d’emplacement après Enregistrer modifie le même choix.',
+    'Où s’ouvre la connexion de cette requête : Automatique, ou l’un des emplacements que cet appareil connaît, tels que la liste les nomme. Conservé sur cet appareil uniquement — jamais synchronisé avec d’autres. Automatique l’exécute ici quand cet appareil le peut, sinon au seul endroit qui le peut. Le bouton d’emplacement après Enregistrer modifie le même choix.',
   'workbench.editors.request.settings.executionPlacePlaceholder': 'Automatique',
 
   // ── Settings tab — runtime-managed fact sheets ─────────────────────
@@ -1487,6 +1487,72 @@ export const workbenchEditorsRequest = {
   'workbench.editors.request.settings.scriptModeScopeNote':
     "S'applique à chaque requête de cet espace de travail, sur cet appareil uniquement — le choix ne se " +
     'synchronise jamais.',
+
+  // ── Scripts tab — trust at arrival ─────────────────────────────────
+  'workbench.editors.request.arrivalTrust.title': 'Non approuvé sur cet appareil',
+  'workbench.editors.request.arrivalTrust.collectionSentence':
+    "Les scripts de cette collection ne s'exécutent pas et ses requêtes ne lisent aucun secret conservé sur cet appareil tant que vous ne lui faites pas confiance.",
+  'workbench.editors.request.arrivalTrust.workspaceSentence':
+    "Les scripts de cet espace de travail ne s'exécutent pas et ses requêtes ne lisent aucun secret conservé sur cet appareil tant que vous ne lui faites pas confiance ; ce que ses éditeurs modifient ensuite est approuvé avec lui.",
+  'workbench.editors.request.arrivalTrust.developerLine':
+    'Cet espace de travail exécute les scripts en Mode développeur : une fois approuvés, ils obtiennent un accès complet au système.',
+  'workbench.editors.request.arrivalTrust.scriptsLabel': 'Scripts',
+  'workbench.editors.request.arrivalTrust.scriptCountCollection': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script dans cette collection, ses dossiers et ses requêtes',
+      many: '{count} scripts dans cette collection, ses dossiers et ses requêtes',
+      other: '{count} scripts dans cette collection, ses dossiers et ses requêtes',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptCountWorkspace': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} script dans les collections, dossiers et requêtes de cet espace de travail',
+      many: '{count} scripts dans les collections, dossiers et requêtes de cet espace de travail',
+      other: '{count} scripts dans les collections, dossiers et requêtes de cet espace de travail',
+    }),
+  'workbench.editors.request.arrivalTrust.scriptsNone': 'Aucun',
+  'workbench.editors.request.arrivalTrust.note': 'Sur cet appareil uniquement — le choix ne se synchronise jamais.',
+  'workbench.editors.request.arrivalTrust.trustCollection': 'Faire confiance à cette collection',
+  'workbench.editors.request.arrivalTrust.trustWorkspace': 'Faire confiance à cet espace de travail',
+  'workbench.editors.request.arrivalTrust.failed': "Le choix n'a pas pu être enregistré. Réessayez.",
+
+  // ── Response strip — what a held send went without ─────────────────
+  'workbench.editors.request.arrivalTrust.leftOutTag': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Non approuvé · {count} script non exécuté',
+      many: 'Non approuvé · {count} scripts non exécutés',
+      other: 'Non approuvé · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagBare': 'Non approuvé',
+  'workbench.editors.request.arrivalTrust.titleSentBefore': 'Envoyée avant son approbation',
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Envoyée avant approbation · {count} script non exécuté',
+      many: 'Envoyée avant approbation · {count} scripts non exécutés',
+      other: 'Envoyée avant approbation · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagSentBeforeBare': 'Envoyée avant approbation',
+  'workbench.editors.request.arrivalTrust.leftOutSentence':
+    "Cette requête s'est exécutée sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil.",
+  'workbench.editors.request.arrivalTrust.notRun': 'Non exécuté',
+  'workbench.editors.request.arrivalTrust.notRead': 'Non lu',
+  'workbench.editors.request.arrivalTrust.oauthToken': 'Jeton OAuth 2.0',
+  'workbench.editors.request.arrivalTrust.clientCertificate': 'Certificat client',
+  'workbench.editors.request.arrivalTrust.proxyCredentials': 'Identifiants du proxy',
+  'workbench.editors.request.arrivalTrust.trustThenTry': 'Faites-lui confiance, puis réessayez.',
+  'workbench.editors.request.arrivalTrust.trustedNow': 'Approuvé maintenant : réessayez.',
+  'workbench.editors.request.arrivalTrust.sendAgain': 'Renvoyer',
+  'workbench.editors.request.arrivalTrust.leftOutSentenceOpen':
+    "Cette requête s'exécute sans ses scripts et sans les secrets de cet appareil : elle n'était pas approuvée sur cet appareil à son démarrage.",
+  'workbench.editors.request.arrivalTrust.trustThenStart': 'Faites-lui confiance, puis relancez-la.',
+  'workbench.editors.request.arrivalTrust.trustedNowStart': 'Approuvé maintenant : relancez-la.',
+  'workbench.editors.request.arrivalTrust.titleStartedBefore': 'Démarrée avant son approbation',
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBefore': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: 'Démarrée avant approbation · {count} script non exécuté',
+      many: 'Démarrée avant approbation · {count} scripts non exécutés',
+      other: 'Démarrée avant approbation · {count} scripts non exécutés',
+    }),
+  'workbench.editors.request.arrivalTrust.leftOutTagStartedBeforeBare': 'Démarrée avant approbation',
 
   // ── Settings tab — cookie jar row ──────────────────────────────────
   'workbench.editors.request.settings.jar.count': ({ count }, locale) =>

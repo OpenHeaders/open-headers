@@ -27,7 +27,7 @@ import {
   type WsStreamEventWire,
   type WsStreamMessageWire,
 } from '@openheaders/core/bridge';
-import type { ExecutedProxyRoute, ExecutedWsLifecycle } from '@openheaders/core/types';
+import type { ExecutedProxyRoute, ExecutedWsLifecycle, LiveHeldBack } from '@openheaders/core/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Session-only timing retained past materialization — joins the
@@ -70,6 +70,9 @@ export interface LiveWsSession {
     /** The keys among `requestHeaders` whose values came from a secret
      *  manager — the Connected row masks them. */
     secretHeaderKeys?: string[];
+    /** What a session this device holds back went without — the
+     *  session strip's "Not trusted" while it is open. */
+    held?: LiveHeldBack;
   } | null;
   /** When Connect left — the ticking lifecycle base. */
   startedAt: number;
@@ -191,6 +194,7 @@ export function useLiveWsSession(): {
             ...(event.url !== undefined ? { url: event.url } : {}),
             ...(event.requestHeaders !== undefined ? { requestHeaders: event.requestHeaders } : {}),
             ...(event.secretHeaderKeys !== undefined ? { secretHeaderKeys: event.secretHeaderKeys } : {}),
+            ...(event.held !== undefined ? { held: event.held } : {}),
           };
           acc.connectedAt = event.atMs ?? Date.now();
         } else if (event.kind === 'messages') {

@@ -126,6 +126,7 @@ export const workbenchEditors = {
   'workbench.editors.scriptEditor.noPackageFound': 'パッケージが見つかりません',
   'workbench.editors.scriptEditor.openPackageLibrary': 'パッケージライブラリを開く →',
   'workbench.editors.scriptEditor.saveToPackage': 'パッケージライブラリに保存',
+  'workbench.editors.scriptEditor.noIntl': 'ここではスクリプトで Intl を使えません。',
   'workbench.editors.scriptEditor.newPackage': '新しいパッケージ',
   'workbench.editors.scriptEditor.newPackageName': '新しいパッケージ名',
   'workbench.editors.scriptEditor.back': '戻る',

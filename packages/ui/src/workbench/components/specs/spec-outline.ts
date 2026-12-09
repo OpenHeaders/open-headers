@@ -16,6 +16,7 @@ import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { ProtoStreamingShape } from '@openheaders/core/proto';
 import type { Pair, YAMLMap, YAMLSeq } from 'yaml';
 import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import type { SpecInsertTarget } from './spec-outline-insert';
 
 export type SpecOutlineKind =
   | 'group'
@@ -34,8 +35,10 @@ export type SpecOutlineKind =
   | 'message'
   | 'enum'
   // AsyncAPI documents (`asyncapi-outline.ts` derives these; server /
-  // operation / message / schema kinds are shared).
+  // operation / message / schema kinds are shared; `component` is a
+  // reusable part of any other kind).
   | 'channel'
+  | 'component'
   // GraphQL schemas (`graphql-outline.ts` derives these; `enum` is
   // shared with Protobuf).
   | 'type'
@@ -73,6 +76,11 @@ export interface SpecOutlineNode {
   typeText?: string;
   /** The row is deprecated — GraphQL fields, arguments and enum values. */
   deprecated?: boolean;
+  /** What an Add on the part writes into the text — absent on a part
+   *  that takes none. Each format says it of its own text; whether the
+   *  text is written in a syntax the snippets come in is the reader's
+   *  to ask (`specAcceptsInserts`). */
+  insert?: SpecInsertTarget;
   children: SpecOutlineNode[];
 }
 
@@ -138,13 +146,20 @@ function scalarProp(node: unknown, key: string): string | null {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
 }
 
-function group(key: string, pair: Pair | null, children: SpecOutlineNode[]): SpecOutlineNode {
+/** A group over a section of the document; `insert` is what the section takes, Components — a group of groups — nothing. */
+function group(
+  key: string,
+  pair: Pair | null,
+  children: SpecOutlineNode[],
+  insert?: SpecInsertTarget,
+): SpecOutlineNode {
   return {
     key,
     label: key,
     kind: 'group',
     offset: pair ? pairOffset(pair) : null,
     ...endOf(pair ? pairEnd(pair) : null),
+    ...(insert !== undefined ? { insert } : {}),
     children,
   };
 }
@@ -168,7 +183,7 @@ function buildServers(pair: Pair | null): SpecOutlineNode {
       children: [],
     });
   });
-  return group('servers', pair, children);
+  return group('servers', pair, children, { kind: 'server' });
 }
 
 function buildTags(pair: Pair | null): SpecOutlineNode {
@@ -185,7 +200,7 @@ function buildTags(pair: Pair | null): SpecOutlineNode {
       children: [],
     });
   });
-  return group('tags', pair, children);
+  return group('tags', pair, children, { kind: 'tag' });
 }
 
 function buildPaths(pair: Pair | null): SpecOutlineNode {
@@ -216,11 +231,12 @@ function buildPaths(pair: Pair | null): SpecOutlineNode {
         kind: 'path',
         offset: pairOffset(pathPair),
         ...endOf(pairEnd(pathPair)),
+        insert: { kind: 'operation', pathKey },
         children: operations,
       });
     }
   }
-  return group('paths', pair, children);
+  return group('paths', pair, children, { kind: 'path' });
 }
 
 function buildNamedMapChildren(pair: Pair | null, kind: SpecOutlineKind, keyPrefix: string): SpecOutlineNode[] {
@@ -253,6 +269,7 @@ function buildComponents(pair: Pair | null): SpecOutlineNode {
       kind: 'group',
       offset: schemasPair ? pairOffset(schemasPair) : null,
       ...endOf(schemasPair ? pairEnd(schemasPair) : null),
+      insert: { kind: 'schema' },
       children: buildNamedMapChildren(schemasPair, 'schema', 'schema'),
     },
     {
@@ -261,6 +278,7 @@ function buildComponents(pair: Pair | null): SpecOutlineNode {
       kind: 'group',
       offset: schemesPair ? pairOffset(schemesPair) : null,
       ...endOf(schemesPair ? pairEnd(schemesPair) : null),
+      insert: { kind: 'securityScheme' },
       children: buildNamedMapChildren(schemesPair, 'securityScheme', 'securityScheme'),
     },
   ];
@@ -283,13 +301,44 @@ function buildSecurity(pair: Pair | null): SpecOutlineNode {
       children: [],
     });
   });
-  return group('security', pair, children);
+  return group('security', pair, children, { kind: 'securityRequirement' });
 }
 
 /** The OpenAPI outline's groups in vendor order — the structure pane
  *  renders a flat group list so Protobuf outlines feed the same tree. */
 export function specOutlineGroups(outline: SpecOutline): SpecOutlineNode[] {
   return [outline.servers, outline.tags, outline.paths, outline.components, outline.security];
+}
+
+/** A part's place in the text: where it starts and, when the parser says, where it ends. */
+export interface SpecOutlineSpan {
+  offset: number;
+  end?: number;
+}
+
+/** The outline key of a spec's file — the Files group is entity data, composed beside the derived groups. */
+export function specFileOutlineKey(fileUid: string): string {
+  return `file:${fileUid}`;
+}
+
+/**
+ * Where the part with this outline key sits in the text the groups
+ * were derived from. A file's key is the top of the text: the one root
+ * file is the open buffer. Null for a key the outline does not hold, or
+ * a group whose section is absent from the document.
+ */
+export function findSpecOutlineSpan(groups: readonly SpecOutlineNode[] | null, key: string): SpecOutlineSpan | null {
+  if (key.startsWith('file:')) return { offset: 0 };
+  const pending = [...(groups ?? [])];
+  for (let node = pending.shift(); node !== undefined; node = pending.shift()) {
+    if (node.key === key) {
+      return node.offset === null
+        ? null
+        : { offset: node.offset, ...(node.end !== undefined ? { end: node.end } : {}) };
+    }
+    pending.push(...node.children);
+  }
+  return null;
 }
 
 /**

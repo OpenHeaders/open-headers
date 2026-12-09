@@ -40,7 +40,6 @@ import type { EditingScopeViewStateApi } from '@openheaders/ui/shared/editing-sc
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import UnitErrorFallback from '@openheaders/ui/components/UnitErrorFallback';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import DocsPanel from '@openheaders/ui/shared/docs/DocsPanel';
 import {
   getNotificationsPanelInfo,
   NotificationsPanel,
@@ -49,6 +48,7 @@ import {
   useSeedNotifications,
   useUpdatedNotification,
 } from '@openheaders/ui/shared/notifications';
+import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { InfoPopoverContainerProvider } from '@openheaders/ui/shared/info-popover';
 import { noteFeatureUsed, noteViewportSeen } from '@openheaders/ui/shared/product-telemetry';
 import { COMPACT_VALUE_TITLE_KEYS } from '@openheaders/ui/shared/value-detection';
@@ -57,22 +57,28 @@ import { DocsNavProvider, useDocsNav } from '@openheaders/ui/shared/docs/use-doc
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { VariablePopoverProvider } from '@openheaders/ui/workbench/components/template-input/VariablePopoverHost';
-import { OwnDebugModeSwitch } from '@openheaders/ui/shared/debug-mode';
 import WhatsNewModal from '@openheaders/ui/workbench/components/whats-new/WhatsNewModal';
 import { ReportIssueDialog } from '@openheaders/ui/workbench/support';
 import { EnvSwitcherProvider, useEnvSwitcher } from '@openheaders/ui/workbench/services/env-switcher';
 import { useSetting } from '@openheaders/ui/workbench/settings/hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ConsoleRevealRequest, ConsoleView } from './components/ConsoleView';
-import { PANEL_DEFAULT_SECTION_ID, PANEL_DOC_GROUPS } from './components/docs/registry';
+import PanelDocsWindow from './components/docs/PanelDocsWindow';
+import { FILTER_BOX_DOC_ID } from './components/docs/registry';
+import { FilterSyntaxDocsProvider } from './components/filter-syntax-docs';
+import { ColumnWidthsProvider } from './components/held-column-widths';
+import { HeldWindowStrip } from './components/HeldWindowStrip';
+import { HeldWindowWaiting } from './components/HeldWindowWaiting';
 import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
+import { OwnBodyCaptureProvider } from './components/OwnBodyCaptureProvider';
 import { MatchedRulesPanel } from './components/MatchedRulesPanel';
 import PanelOnboardingTour from './components/PanelOnboardingTour';
 import PanelStatusBar from './components/PanelStatusBar';
 import { PanelToolbar } from './components/PanelToolbar';
 import { RuleExecutions } from './components/RuleExecutions';
 import { RulePopoverProvider } from './components/RulePopoverHost';
+import { PanelOffersProviders } from './offers/PanelOffersProviders';
 import { SearchPanel } from './components/SearchPanel';
 import { CacheEntryEditorTab } from './components/storage/CacheEntryEditorTab';
 import { CookieEditorTab } from './components/storage/CookieEditorTab';
@@ -91,9 +97,9 @@ import { TrafficList } from './components/TrafficList';
 import type { ColumnKey } from './components/traffic/columns';
 import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
-import { BodyCaptureControlContext } from './data/body-capture-control';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
 import type { SearchFooterStatus } from './data/footer-status';
+import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
 import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
@@ -101,6 +107,7 @@ import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focu
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
 import {
   buildCacheEntryTab,
+  buildCookieDraftTab,
   buildCookieTab,
   buildDomStorageEntryTab,
   buildIdbRecordTab,
@@ -109,6 +116,7 @@ import {
   buildRuleValueTab,
   buildValueViewTab,
   type InspectorTab,
+  tabIsDirty,
   tabPillLabel,
 } from './data/inspector-tab';
 import {
@@ -121,15 +129,17 @@ import {
   useRegisterValueDocumentOpener,
   ValueDocumentIntentProvider,
 } from './data/value-document-intent';
+import { jarUrlOrigin } from './data/cookies/cookie-hosts';
 import type { CookieRevealTarget } from './data/cookies/cookie-reveal';
 import { StorageRevealIntentProvider, useRegisterCookieRevealer } from './data/storage-reveal-intent';
 import { useRegisterValueViewOpener, ValueViewIntentProvider } from './data/value-view-intent';
 import { RuleEditorTab } from './components/rule-editor-document/RuleEditorTab';
 import { ValueDocumentTab } from './components/value-document/ValueDocumentTab';
 import { ValueViewDocumentTab } from './components/value-view/ValueViewDocumentTab';
-import { jarCookieToKey } from './data/cookies/cookie-edit';
+import { type CookieEditFormValues, jarCookieToKey } from './data/cookies/cookie-edit';
 import type { JarCookieKey } from './data/cookies/cookie-jar-cache';
 import type { DomStorageArea } from './data/storage/storage-inspector-host';
+import type { StoreAddress } from './data/storage/storage-stores';
 import { tabBadge } from './components/method-color';
 import { TabToolIcon } from './components/TabToolIcon';
 import { useParityDebugHook } from './data/parity-debug-hook';
@@ -144,6 +154,7 @@ import { useNavClearFloor } from './data/use-nav-clear-floor';
 import { useRecordingWindows } from './data/use-recording-windows';
 import { usePageClient } from './data/stores/use-page-client';
 import { usePanelData } from './data/use-panel-data';
+import { useRequestOrigins } from './data/cookies/use-request-origins';
 import { useResourceTimingClient } from './data/stores/use-resource-timing-client';
 import { type PanelViewState, usePanelEditingScopeViewState, usePanelToolLayout } from './data/use-panel-tool-layout';
 import { PanelResponsiveProvider, usePanelResponsive, useNarrowLayout } from './responsive';
@@ -223,13 +234,21 @@ interface AppProps {
    * host (`resolveDevPanelIdentity`); this component stays host-agnostic.
    */
   resolveIdentity: () => SurfaceIdentityHandle;
+  /**
+   * The panel runs in a window of its own, not inside the browser's
+   * developer tools — what it says about missing content names Debug mode
+   * alone, the one way there.
+   */
+  ownWindow?: boolean;
+  /**
+   * The tab the panel inspects, as the host names it now. Where the host
+   * can point the panel at another tab, everything bound to the tab mounts
+   * again on the new one; the layout and the workspace around it stay.
+   */
+  inspectedTabId?: number | null;
 }
 
-// The panel runs inside the browser, so the control it offers under a
-// request whose content was never captured is this browser's own Debug mode.
-const OWN_DEBUG_MODE_SWITCH = <OwnDebugModeSwitch />;
-
-export default function App({ resolveIdentity }: AppProps) {
+export default function App({ resolveIdentity, ownWindow, inspectedTabId }: AppProps) {
   const devPanelIdentity = useMemo(() => resolveIdentity(), [resolveIdentity]);
   const workspaceId = useActiveWorkspaceId();
   return (
@@ -272,24 +291,33 @@ export default function App({ resolveIdentity }: AppProps) {
                                           null
                                         }
                                       >
-                                        <VariablePopoverProvider>
-                                          {/* Above the rule popover host: its editor bodies render
-                                              from the host's tree position and reach the editor
-                                              tab group only through this intent seam. */}
-                                          <ValueDocumentIntentProvider>
-                                            <ValueViewIntentProvider>
-                                              <RuleEditorDocumentIntentProvider>
-                                                <StorageRevealIntentProvider>
-                                                  <RulePopoverProvider>
-                                                    <BodyCaptureControlContext.Provider value={OWN_DEBUG_MODE_SWITCH}>
-                                                      <PanelContent />
-                                                    </BodyCaptureControlContext.Provider>
-                                                  </RulePopoverProvider>
-                                                </StorageRevealIntentProvider>
-                                              </RuleEditorDocumentIntentProvider>
-                                            </ValueViewIntentProvider>
-                                          </ValueDocumentIntentProvider>
-                                        </VariablePopoverProvider>
+                                        {/* Above the cards' host: a card is drawn from the host's
+                                            tree position and reads what it may write from here. */}
+                                        <PanelOffersProviders workspaceId={workspaceId}>
+                                          <VariablePopoverProvider>
+                                            {/* Above the rule popover host: its editor bodies render
+                                                from the host's tree position and reach the editor
+                                                tab group only through this intent seam. */}
+                                            <ValueDocumentIntentProvider>
+                                              <ValueViewIntentProvider>
+                                                <RuleEditorDocumentIntentProvider>
+                                                  <StorageRevealIntentProvider>
+                                                    <RulePopoverProvider>
+                                                      {/* Above the request tabs: a column dragged in one
+                                                          request's tab is as wide in every other's. */}
+                                                      <ColumnWidthsProvider>
+                                                        <PanelContent
+                                                          ownWindow={ownWindow}
+                                                          inspectedTabId={inspectedTabId ?? null}
+                                                        />
+                                                      </ColumnWidthsProvider>
+                                                    </RulePopoverProvider>
+                                                  </StorageRevealIntentProvider>
+                                                </RuleEditorDocumentIntentProvider>
+                                              </ValueViewIntentProvider>
+                                            </ValueDocumentIntentProvider>
+                                          </VariablePopoverProvider>
+                                        </PanelOffersProviders>
                                       </InfoPopoverContainerProvider>
                                     </DocsNavProvider>
                                   </EnvSwitcherProvider>
@@ -318,20 +346,30 @@ function DevPanelAwarenessPublisher(): React.ReactElement {
 
 // ── PanelContent (consumes the event bus via useFocusRegion) ─────────
 
-function PanelContent() {
+function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; inspectedTabId: number | null }) {
   const perTab = usePanelEditingScopeViewState();
   if (!perTab.ready) {
     return <div className="rules-shell rules-shell-loading" />;
   }
   return (
     <PanelResponsiveProvider>
-      <PanelContentReady perTab={perTab} />
+      {/* Keyed by the inspected tab: its streams, its Debug mode state and
+          its open documents are taken at mount, so another tab mounts them
+          again. The layout above is the window's own and stays. */}
+      <OwnBodyCaptureProvider key={inspectedTabId ?? 'none'} ownWindow={ownWindow}>
+        <PanelContentReady perTab={perTab} />
+      </OwnBodyCaptureProvider>
     </PanelResponsiveProvider>
   );
 }
 
 function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelViewState> }) {
   const t = useT();
+  // The Inspect window: its title names the tab it is on, and its Network
+  // list waits for a tab while it holds none.
+  const heldWindow = useHeldWindow();
+  useHeldWindowTitle(heldWindow?.view ?? null);
+  const waitingForTab = heldWindow !== null && heldWindow.view.tab === null;
   // Three port-bound clients (lifecycle / page / fire) plus
   // `usePanelUiState`, which owns the panel-local toggles
   // (preserveLog / recording) and the `clear()` action that fans out
@@ -398,6 +436,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     // real rows resurfaces their cached entries as `(memory cache)` rows.
     clearFloorMs: ui.clearFloorMs,
   });
+  // The hosts the page's requests reached — the Storage window lists
+  // their cookies beside the page's own.
+  const requestOrigins = useRequestOrigins(data.rows);
 
   // Resolver passed down to detail panes — pure projection over the
   // panel-data lookup map, no traversal at render time.
@@ -466,19 +507,20 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   useEffect(() => {
     noteViewportSeen('devpanel', window.innerWidth, window.innerHeight);
   }, []);
-  // Make `openDocs(sectionId)` from anywhere in the panel tree open the
-  // docs tool-window. Effect runs on every `tl` identity change so the
-  // ref always points at the current controller.
-  const { onOpenDocs: onOpenDocsRef } = useDocsNav();
+  // How this host brings its Docs window into view when a page is asked
+  // for from anywhere in the panel tree.
+  const docsNav = useDocsNav();
+  const { openDocs } = docsNav;
   useEffect(() => {
-    onOpenDocsRef.current = () => {
+    docsNav.setReveal(() => {
       if (tl.state.hidden.includes('docs')) tl.restoreWindow('docs');
       tl.activateWindow('docs');
-    };
-    return () => {
-      onOpenDocsRef.current = null;
-    };
-  }, [tl, onOpenDocsRef]);
+    });
+    return () => docsNav.setReveal(null);
+  }, [tl, docsNav]);
+  // This host's Docs window holds the Filter Syntax pages: every filter
+  // box's `(i)` card links to the one on its toggles.
+  const openFilterSyntaxDocs = useCallback(() => openDocs(FILTER_BOX_DOC_ID), [openDocs]);
   // Footprint chip → Matched Rules tool window. Same restore-then-
   // activate shape as `openDocs` above: never a toggle, so clicking the
   // chip with the window already open just focuses it.
@@ -515,13 +557,16 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // we don't want that to discard the user's query and results.
   // Providers for the non-network sources: Console reads the live
   // buffer through a ref (identity-stable provider object, fresh data
-  // at run time); Storage enumerates over the host RPCs on demand.
+  // at run time); Storage enumerates over the host RPCs on demand — the
+  // page's stores, and the cookies of the hosts its requests reached.
   const consoleEntriesRef = useRef(consoleClient.snapshot.entries);
   consoleEntriesRef.current = consoleClient.snapshot.entries;
+  const requestOriginsRef = useRef(requestOrigins);
+  requestOriginsRef.current = requestOrigins;
   const searchProviders = useMemo<SearchDocProviders>(
     () => ({
       console: () => consoleDocInputs(consoleEntriesRef.current),
-      storage: enumerateStorageDocs,
+      storage: () => enumerateStorageDocs(requestOriginsRef.current),
     }),
     [],
   );
@@ -662,43 +707,64 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // "Save changes" path routes through them.
   const storageSaveRefs = useRef<TabSaveRefMap>(new Map());
   const closeGuard = useTabCloseGuard(groups, storageSaveRefs);
+  // In the Inspect window an edit not yet saved keeps the window on its tab: a move would drop it.
+  useHeldWindowUnsaved(groups.allTabs.some(tabIsDirty));
   const [revealStorage, setRevealStorage] = useState<StorageRevealRequest | null>(null);
   const [revealConsole, setRevealConsole] = useState<ConsoleRevealRequest | null>(null);
   const handleConsoleRevealConsumed = useCallback(() => setRevealConsole(null), []);
   const openIdbRecord = useCallback(
-    (request: OpenIdbRecordRequest & { frameId: number }) => {
+    (request: OpenIdbRecordRequest & StoreAddress) => {
       groups.addTab(buildIdbRecordTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
   );
   const openDomStorageEntry = useCallback(
-    (request: OpenDomStorageEntryRequest & { frameId: number }) => {
+    (request: OpenDomStorageEntryRequest & StoreAddress) => {
       groups.addTab(buildDomStorageEntryTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
   );
-  const openCookieDocument = useCallback(
-    (request: OpenCookieRequest) => {
+  // Key-shaped: the Cookies tab's edit popover holds a jar identity, not
+  // the full jar row. A hand-off is the popover's unsaved fields — the
+  // document lays them over the jar's, so moving a form into a tab loses
+  // nothing.
+  const openCookieDocumentByKey = useCallback(
+    (cookieKey: JarCookieKey, scopeUrl: string, handOff?: CookieEditFormValues) => {
       groups.addTab(
         buildCookieTab({
-          cookieKey: jarCookieToKey(request.cookie),
-          scopeUrl: request.scopeUrl,
+          cookieKey,
+          scopeUrl,
+          ...(handOff !== undefined ? { handOff } : {}),
           timestamp: Date.now(),
         }),
       );
     },
     [groups],
   );
-  // Key-shaped twin for surfaces that hold a jar identity but not the
-  // full jar row (the Cookies tab's edit-popover escalation).
-  const openCookieDocumentByKey = useCallback(
-    (cookieKey: JarCookieKey, scopeUrl: string) => {
-      groups.addTab(buildCookieTab({ cookieKey, scopeUrl, timestamp: Date.now() }));
+  const openCookieDocument = useCallback(
+    (request: OpenCookieRequest, handOff?: CookieEditFormValues) =>
+      openCookieDocumentByKey(jarCookieToKey(request.cookie), request.scopeUrl, handOff),
+    [openCookieDocumentByKey],
+  );
+  // A new cookie's Add form moved into a tab: a draft document, its own
+  // every time (there is no cookie to dedupe against until Save writes
+  // one), named as the form it came from until it has a name.
+  const openCookieDraft = useCallback(
+    (form: CookieEditFormValues, scopeUrl: string) => {
+      groups.addTab(
+        buildCookieDraftTab({
+          nonce: generateUid(),
+          form,
+          title: t('panel.storage.add.cookie'),
+          scopeUrl,
+          timestamp: Date.now(),
+        }),
+      );
     },
-    [groups],
+    [groups, t],
   );
   const openCacheEntry = useCallback(
-    (request: OpenCacheEntryRequest & { frameId: number }) => {
+    (request: OpenCacheEntryRequest & StoreAddress) => {
       groups.addTab(buildCacheEntryTab({ ...request, timestamp: Date.now() }));
     },
     [groups],
@@ -770,24 +836,31 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
     if (tl.state.hidden.includes('storage')) tl.restoreWindow('storage');
     tl.activateWindow('storage');
   }, [tl]);
+  // An editor tab's "Reveal in Storage" names the place its document
+  // lives in — its store of the page, a cookie's host — so the section
+  // lists it whatever the scope menu was narrowed to.
   const revealInStorage = useCallback(
-    (database: string, store: string) => {
+    (storeKey: string, database: string, store: string) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'idb', database, store });
+      setRevealStorage({ kind: 'idb', database, store, storeKey });
     },
     [showStorageWindow],
   );
   const revealDomInStorage = useCallback(
-    (area: DomStorageArea) => {
+    (storeKey: string, area: DomStorageArea) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'dom', area });
+      setRevealStorage({ kind: 'dom', area, storeKey });
     },
     [showStorageWindow],
   );
-  const revealCookiesInStorage = useCallback(() => {
-    showStorageWindow();
-    setRevealStorage({ kind: 'cookies' });
-  }, [showStorageWindow]);
+  const revealCookiesInStorage = useCallback(
+    (scopeUrl: string) => {
+      showStorageWindow();
+      const origin = jarUrlOrigin(scopeUrl);
+      setRevealStorage(origin === null ? { kind: 'cookies' } : { kind: 'cookies', origin });
+    },
+    [showStorageWindow],
+  );
   // A Cookie / Set-Cookie header row's "Show in Storage": the Cookies
   // section with that header's jar rows highlighted, none opened.
   const revealCookieRowsInStorage = useCallback(
@@ -799,9 +872,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   );
   useRegisterCookieRevealer(revealCookieRowsInStorage);
   const revealCacheInStorage = useCallback(
-    (cache: string) => {
+    (storeKey: string, cache: string) => {
       showStorageWindow();
-      setRevealStorage({ kind: 'cache', cache });
+      setRevealStorage({ kind: 'cache', cache, storeKey });
     },
     [showStorageWindow],
   );
@@ -811,7 +884,8 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // match opens the request tab (highlight plumbing included), a
   // storage match rides the same reveal seam the editor tabs use —
   // with the matched line's row key attached, so the section opens the
-  // exact row's document — and a console match focuses the Console
+  // exact row's document in the store (or the cookie's host) the match
+  // was read from — and a console match focuses the Console
   // tool window and scrolls to the matched message (the doc's line
   // number IS the buffer position).
   const handleSearchTarget = useCallback(
@@ -829,7 +903,12 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       if (target.kind === 'storage') {
         showStorageWindow();
         const row = target.rowKeys[lineNumber - 1];
-        setRevealStorage(row !== undefined && row !== '' ? { ...target.reveal, row } : target.reveal);
+        const origin = target.rowOrigins?.[lineNumber - 1];
+        const reveal: StorageRevealRequest =
+          target.reveal.kind === 'cookies' && origin !== undefined && origin !== ''
+            ? { ...target.reveal, origin }
+            : target.reveal;
+        setRevealStorage(row !== undefined && row !== '' ? { ...reveal, row } : reveal);
         return;
       }
       if (tl.state.hidden.includes('console')) tl.restoreWindow('console');
@@ -846,7 +925,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <IdbRecordEditorTab
             tab={tab}
-            onRevealInStorage={revealInStorage}
+            onRevealInStorage={(database, store) => revealInStorage(tab.storeKey, database, store)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             registerSave={(save) => {
@@ -860,7 +939,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <DomStorageEntryEditorTab
             tab={tab}
-            onRevealInStorage={revealDomInStorage}
+            onRevealInStorage={(area) => revealDomInStorage(tab.storeKey, area)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             // A committed rename moved the entry — re-key the tab so its
@@ -874,7 +953,9 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         );
       }
       if (tab.kind === 'cache-entry') {
-        return <CacheEntryEditorTab tab={tab} onRevealInStorage={revealCacheInStorage} />;
+        return (
+          <CacheEntryEditorTab tab={tab} onRevealInStorage={(cache) => revealCacheInStorage(tab.storeKey, cache)} />
+        );
       }
       if (tab.kind === 'value-view') {
         return <ValueViewDocumentTab tab={tab} />;
@@ -912,7 +993,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
         return (
           <CookieEditorTab
             tab={tab}
-            onRevealInStorage={revealCookiesInStorage}
+            onRevealInStorage={() => revealCookiesInStorage(tab.scopeUrl)}
             isActiveDocument={tab.id === groups.activeTabId}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             // A committed identity change moved the cookie — re-key the
@@ -953,6 +1034,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           requestResponseBody={lifecycleClient.requestResponseBody}
           onShowMatchedRules={showMatchedRules}
           onOpenCookieDocument={openCookieDocumentByKey}
+          onOpenCookieDraft={openCookieDraft}
           searchHighlight={isActiveTab ? searchHighlight : undefined}
           searchSection={isActiveTab ? searchSection : undefined}
           searchLineNumber={isActiveTab ? searchLineNumber : undefined}
@@ -978,6 +1060,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       lifecycleClient.requestResponseBody,
       showMatchedRules,
       openCookieDocumentByKey,
+      openCookieDraft,
       revealInStorage,
       revealDomInStorage,
       revealCookiesInStorage,
@@ -1087,8 +1170,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               urlFilter={urlFilter}
               onUrlFilterChange={setUrlFilter}
               filterError={filterError}
-              onToggleDocs={() => tl.toggleWindow('docs')}
-              docsActive={iconState('docs') !== undefined}
               showFilter={showFilter}
               recording={ui.recording}
               onStartRecording={() => ui.setRecording(true)}
@@ -1104,6 +1185,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               filterHiddenHint={networkFilterHint}
               onFilterHintClear={clearNetworkFilter}
               onFilterHintDismiss={dismissNetworkFilterHint}
+              emptyHero={waitingForTab ? <HeldWindowWaiting /> : undefined}
             />
           );
         case 'console':
@@ -1127,10 +1209,13 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               onOpenIdbRecord={openIdbRecord}
               onOpenDomEntry={openDomStorageEntry}
               onOpenCookie={openCookieDocument}
+              onOpenCookieWithEdits={openCookieDocument}
+              onOpenCookieDraft={openCookieDraft}
               onOpenCacheEntry={openCacheEntry}
               reveal={revealStorage}
               onRevealConsumed={handleRevealConsumed}
               activeStorageTabId={activeStorageTabId}
+              requestOrigins={requestOrigins}
             />
           );
         case 'rules':
@@ -1148,8 +1233,6 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
               session={searchSession}
               onClose={() => tl.toggleWindow('search')}
               onResultClick={handleSearchTarget}
-              docsActive={iconState('docs') !== undefined}
-              onToggleDocs={() => tl.toggleWindow('docs')}
             />
           );
         case 'notifications':
@@ -1161,11 +1244,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
           );
         case 'docs':
           return (
-            <DocsPanel
-              groups={PANEL_DOC_GROUPS}
-              defaultSectionId={PANEL_DEFAULT_SECTION_ID}
-              onClose={() => tl.toggleWindow('docs')}
-            />
+            <PanelDocsWindow onClose={() => tl.toggleWindow('docs')} />
           );
         case 'matched-rules': {
           const selectedRow = selectedId ? data.lookupByRequestId.get(selectedId) ?? null : null;
@@ -1203,6 +1282,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       openIdbRecord,
       openDomStorageEntry,
       openCookieDocument,
+      openCookieDraft,
       revealStorage,
       handleRevealConsumed,
       activeStorageTabId,
@@ -1214,6 +1294,7 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
       handleCopyAllAsHar,
       searchSession,
       rulesByUid,
+      waitingForTab,
       t,
     ],
   );
@@ -1275,82 +1356,87 @@ function PanelContentReady({ perTab }: { perTab: EditingScopeViewStateApi<PanelV
   // ── Layout ─────────────────────────────────────────────────
 
   return (
-    <div className="dt-panel-root" ref={shellRef}>
-      <PanelToolbar
-        recording={ui.recording}
-        onToggleRecording={() => ui.setRecording(!ui.recording)}
-        onClear={clear}
-        showFilter={showFilter}
-        onToggleFilter={() => setShowFilter(!showFilter)}
-        searchActive={iconState('search') !== undefined}
-        onToggleSearch={() => tl.toggleWindow('search')}
-        preserveLog={ui.preserveLog}
-        onPreserveLogChange={ui.setPreserveLog}
-        rulesVisible={rulesVisible}
-        filterConfig={filterConfig}
-        onFilterConfigChange={setFilterConfig}
-        onExportHar={handleSaveAllAsHar}
-        onCopyAllHar={handleCopyAllAsHar}
-        canExport={data.rows.length > 0}
-        cacheBypassEnabled={cacheBypass.enabled}
-        onToggleCacheBypass={cacheBypass.toggle}
-        showToolWindowLabels={activityLabels}
-        tl={tl}
-        perTab={perTab}
-        environments={envApi.environments}
-        activeEnvironmentId={envApi.activeEnvironmentId}
-        onSwitchEnvironment={handlePanelSwitchEnv}
-        onOpenTour={handleOpenTour}
-      />
+    <FilterSyntaxDocsProvider value={openFilterSyntaxDocs}>
+      <div className="dt-panel-root" ref={shellRef}>
+        <HeldWindowStrip />
 
-      <ShellLayout<PanelToolWindowId>
-        tl={tl}
-        windowMap={PANEL_TOOL_WINDOW_MAP}
-        renderToolWindow={renderToolWindow}
-        renderEditor={renderEditor}
-        onHorizontalResize={handleHorizontalResize}
-        onVerticalResize={handleVerticalResize}
-        renderEditorTabDragPreview={renderEditorTabDragPreview}
-        bottomPanelAlignment={bottomPanelAlignment as BottomPanelAlignment}
-        bottomPanelSplit={bottomPanelSplit as BottomPanelSplit}
-        showToolWindowLabels={activityLabels}
-        sidebarLayout={sidebarLayout as SidebarLayoutVariant}
-        onToggleLabels={toggleLabels}
-        activityBarWidths={{ left: barWidthLeft, right: barWidthRight }}
-        onActivityBarResize={handleBarResize}
-        sizes={panelSizes}
-        collisionDetection={editorTabCollisionDetection}
-        focusStore={focusStore}
-        // The panel's container flips geometry on every DevTools
-        // re-dock (right ↔ bottom ↔ undocked), so its horizontal
-        // splits are fraction-stable: a 50/50 split is 50/50 in every
-        // dock, and drags carry over as shares of the grid.
-        proportionalHorizontal
-        singleSurface={narrowApi.surface}
-      />
+        <PanelToolbar
+          recording={ui.recording}
+          onToggleRecording={() => ui.setRecording(!ui.recording)}
+          onClear={clear}
+          showFilter={showFilter}
+          onToggleFilter={() => setShowFilter(!showFilter)}
+          searchActive={iconState('search') !== undefined}
+          onToggleSearch={() => tl.toggleWindow('search')}
+          preserveLog={ui.preserveLog}
+          onPreserveLogChange={ui.setPreserveLog}
+          rulesVisible={rulesVisible}
+          filterConfig={filterConfig}
+          onFilterConfigChange={setFilterConfig}
+          onExportHar={handleSaveAllAsHar}
+          onCopyAllHar={handleCopyAllAsHar}
+          canExport={data.rows.length > 0}
+          cacheBypassEnabled={cacheBypass.enabled}
+          onToggleCacheBypass={cacheBypass.toggle}
+          showToolWindowLabels={activityLabels}
+          tl={tl}
+          perTab={perTab}
+          environments={envApi.environments}
+          activeEnvironmentId={envApi.activeEnvironmentId}
+          onSwitchEnvironment={handlePanelSwitchEnv}
+          onOpenTour={handleOpenTour}
+        />
 
-      <PanelStatusBar
-        requestCount={data.rows.length}
-        transferredSize={footer.transferredSize}
-        resourceSize={footer.resourceSize}
-        subset={footer.footerSubset}
-        finishTime={footer.finishTime}
-        dclMs={footer.footerDclMs}
-        loadMs={footer.footerLoadMs}
-        tabCount={groups.allTabs.length}
-        modifiedCount={data.modifiedCount}
-        failedCount={data.failedCount}
-        cachedCount={data.cachedCount}
-        pageCount={data.pageCount}
-        pageOrigin={data.navTiming?.pageOrigin}
-        hasRealizableDebugRule={hasRealizableDebugRule}
-        tl={tl}
-        searchStatus={searchFooterStatus}
-      />
+        <ShellLayout<PanelToolWindowId>
+          tl={tl}
+          windowMap={PANEL_TOOL_WINDOW_MAP}
+          renderToolWindow={renderToolWindow}
+          renderEditor={renderEditor}
+          onHorizontalResize={handleHorizontalResize}
+          onVerticalResize={handleVerticalResize}
+          renderEditorTabDragPreview={renderEditorTabDragPreview}
+          bottomPanelAlignment={bottomPanelAlignment as BottomPanelAlignment}
+          bottomPanelSplit={bottomPanelSplit as BottomPanelSplit}
+          showToolWindowLabels={activityLabels}
+          sidebarLayout={sidebarLayout as SidebarLayoutVariant}
+          onToggleLabels={toggleLabels}
+          activityBarWidths={{ left: barWidthLeft, right: barWidthRight }}
+          onActivityBarResize={handleBarResize}
+          sizes={panelSizes}
+          collisionDetection={editorTabCollisionDetection}
+          focusStore={focusStore}
+          // The panel's container flips geometry on every DevTools
+          // re-dock (right ↔ bottom ↔ undocked), so its horizontal
+          // splits are fraction-stable: a 50/50 split is 50/50 in every
+          // dock, and drags carry over as shares of the grid.
+          proportionalHorizontal
+          singleSurface={narrowApi.surface}
+        />
 
-      <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
-      <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
-      <ReportIssueDialog />
-    </div>
+        <PanelStatusBar
+          requestCount={data.rows.length}
+          transferredSize={footer.transferredSize}
+          resourceSize={footer.resourceSize}
+          subset={footer.footerSubset}
+          finishTime={footer.finishTime}
+          dclMs={footer.footerDclMs}
+          loadMs={footer.footerLoadMs}
+          tabCount={groups.allTabs.length}
+          modifiedCount={data.modifiedCount}
+          failedCount={data.failedCount}
+          cachedCount={data.cachedCount}
+          pageCount={data.pageCount}
+          pageOrigin={data.navTiming?.pageOrigin}
+          hasRealizableDebugRule={hasRealizableDebugRule}
+          tl={tl}
+          searchStatus={searchFooterStatus}
+        />
+
+        <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
+        <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+        <ReportIssueDialog />
+        <HoverNames rootRef={shellRef} />
+      </div>
+    </FilterSyntaxDocsProvider>
   );
 }

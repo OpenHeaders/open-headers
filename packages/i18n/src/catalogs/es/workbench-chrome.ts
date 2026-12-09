@@ -56,6 +56,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': 'No guardar',
   'workbench.tabbar.closeGuard.cancel': 'Cancelar',
   'workbench.tabbar.closeGuard.save': 'Guardar los cambios',
+  'workbench.tabbar.closeGuard.noSaveTitle': '¿Cerrar esta pestaña?',
+  'workbench.tabbar.closeGuard.noSaveBody': 'tiene cambios que no se han guardado.',
+  'workbench.tabbar.closeGuard.closeTab': 'Cerrar pestaña',
   'workbench.tabbar.closeGuard.draftTitle': '¿Descartar el borrador?',
   'workbench.tabbar.closeGuard.draftBody':
     'aún no se ha publicado. Descartarlo elimina el borrador; conservarlo lo deja en tu barra lateral para ' +
@@ -116,6 +119,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': 'Abrir los certificados de confianza',
   'workbench.shell.commandPalette.cmd.openLiveVariables': 'Abrir las variables Live',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': 'Abrir la biblioteca de paquetes',
+  'workbench.shell.commandPalette.cmd.openRulesFile': 'Abrir el archivo de reglas',
   'workbench.shell.commandPalette.cmd.openEnvironment': 'Abrir el entorno: {name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -367,6 +371,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': 'Workflows',
   'workbench.toolWindows.notifications': 'Notificaciones',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': 'Vista previa de la especificación',
   'workbench.toolWindows.varScope': 'Ámbito de las variables',
   'workbench.toolWindows.variables': 'Variables',
   'workbench.toolWindows.workflowStatus': 'Estado de los workflows',
@@ -397,6 +402,8 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.docs.summary':
     'Documentación integrada para las reglas, las variables, los workflows y el propio workbench — consulta ' +
     'sin salir de la aplicación.',
+  'workbench.toolWindows.info.specPreview.summary':
+    'La parte de la especificación abierta donde está tu cursor, leída como documentación del texto tal como está.',
   'workbench.toolWindows.info.varScope.summaryPrefix':
     'Las variables que referencia la pestaña activa y cada ámbito contra el que se resuelven. Una referencia ' +
     'simple',
@@ -1319,10 +1326,20 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': 'como tecla modificadora.',
   'workbench.shortcuts.regionsCaption': 'Cuatro combinaciones colocan tu foco en una de las cuatro regiones del shell.',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': 'El editor del espacio de trabajo',
+  'workbench.docs.nav.area.openHeaders.summary': 'Qué es el producto, cómo se compara y qué se ha publicado.',
+  'workbench.docs.nav.area.httpRules.summary':
+    'Reglas que cambian las solicitudes y respuestas de las páginas visitadas.',
+  'workbench.docs.nav.area.variables.summary':
+    'Valores que leen por igual las reglas, las solicitudes y los workflows.',
+  'workbench.docs.nav.area.workbench.summary': 'La ventana en sí: sus pestañas, su estado, sus teclas.',
+  'workbench.docs.nav.area.apiRequests.summary': 'Solicitudes que creas y envías tú, guardadas en colecciones.',
+  'workbench.docs.nav.area.workflows.summary':
+    'Solicitudes guardadas encadenadas en pasos, ejecutadas a mano o según una programación.',
   'workbench.docs.nav.group.concepts': 'Conceptos',
   'workbench.docs.nav.group.modifyRequests': 'Modificar solicitudes',
   'workbench.docs.nav.group.modifyResponses': 'Modificar respuestas',
@@ -1347,6 +1364,11 @@ export const workbenchChrome = {
   'workbench.docs.nav.actions.summary':
     'La mitad «hacer» de una regla — modificar la solicitud, modificar la respuesta o ejecutar código. Se ' +
     'combina con las condiciones.',
+  'workbench.docs.nav.apiRequestsOverview.title': 'Resumen',
+  'workbench.docs.nav.apiRequestsOverview.summary':
+    'Dónde se guardan las solicitudes, con qué se configura una y qué puede hacer.',
+  'workbench.docs.nav.workflowsOverview.title': 'Resumen',
+  'workbench.docs.nav.workflowsOverview.summary': 'Qué es un workflow, qué hace un paso y cómo se lee una ejecución.',
   'workbench.docs.nav.variables.title': 'Variables',
   'workbench.docs.nav.variables.summary':
     'Cinco ámbitos de variables — vault, entorno, colección, espacio de trabajo, live — y cómo se resuelven ' +

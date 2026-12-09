@@ -376,6 +376,32 @@ describe('a run with session steps in the workflow view', () => {
     expect(screen.getByTestId('wf-run-message-body').textContent).toBe('{"state":"online"}');
   });
 
+  it('a step another place sent says so after its sentence, in the request’s own tag; one this device sent says nothing', async () => {
+    render(<SavedWorkflowView workflow={workflow} />);
+    await feed(BEGIN);
+    await feed(start('probe'));
+    await feed({
+      type: 'step-settle',
+      at: 141,
+      stepId: 'probe',
+      settlement: { state: 'ready', readyMs: 41, captureNames: [], executedOn: { kind: 'backend', name: 'Acme' } },
+      hasProduct: false,
+    });
+    await feed(REBOOT_PASSED);
+    fireEvent.click(screen.getByTestId('wf-graph-node-probe'));
+    fireEvent.click(screen.getByTestId('wf-step-tab-last-run'));
+
+    const line = screen.getByTestId('wf-step-last-run').querySelector('.oh-wf-card-line');
+    expect(line?.textContent).toBe('The session was ready to receive.Sent from Acme');
+    expect(within(screen.getByTestId('wf-step-last-run')).getByTestId('oh-response-executed-on')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('wf-graph-node-reboot'));
+    fireEvent.click(screen.getByTestId('wf-step-tab-last-run'));
+    const own = screen.getByTestId('wf-step-last-run');
+    expect(own.querySelector('.oh-wf-card-line')?.textContent).toBe('Returned 200.');
+    expect(within(own).queryByTestId('oh-response-executed-on')).toBeNull();
+  });
+
   it('a listen has nothing to open to: its panel ends without a message card', async () => {
     render(<SavedWorkflowView workflow={workflow} />);
     for (const fact of [BEGIN, start('probe'), PROBE_READY]) await feed(fact);

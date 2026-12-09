@@ -27,6 +27,10 @@ import * as tls from 'node:tls';
 export interface ProxyTunnel {
   url: string;
   credential?: string;
+  /** How the proxy's own host resolves — the dial policy's seat for
+   *  the proxy leg (`proxyLegLookupOptionsFor`); absent = the runtime's
+   *  resolver. */
+  lookup?: net.LookupFunction;
 }
 
 /** Code carried by a CONNECT the proxy answered with a non-200 — the
@@ -102,6 +106,7 @@ export function dialConnectTunnel(target: TunnelTarget, options: TunnelDialOptio
   const proxyPort = proxyUrl.port !== '' ? Number(proxyUrl.port) : proxySecure ? 443 : 80;
   const proxySni = sniFor(proxyUrl.hostname);
   const authority = `${target.hostname}:${target.port}`;
+  const { lookup } = options.proxy;
   return new Promise<net.Socket>((resolve, reject) => {
     let settled = false;
     let buffered: Buffer = Buffer.alloc(0);
@@ -111,8 +116,9 @@ export function dialConnectTunnel(target: TunnelTarget, options: TunnelDialOptio
           host: proxyUrl.hostname,
           port: proxyPort,
           ...(proxySni !== undefined ? { servername: proxySni } : {}),
+          ...(lookup !== undefined ? { lookup } : {}),
         })
-      : net.connect({ host: proxyUrl.hostname, port: proxyPort });
+      : net.connect({ host: proxyUrl.hostname, port: proxyPort, ...(lookup !== undefined ? { lookup } : {}) });
     socket.setNoDelay(true);
 
     function cleanup(): void {

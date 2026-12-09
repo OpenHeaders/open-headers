@@ -1,0 +1,165 @@
+/**
+ * A running mock in words: the address a caller writes, the one
+ * sentence each refusal reads as, and the place button's words for a
+ * mock — the list's title, the hint, the surface's own row, "connect"
+ * told from "update" by the roster — beside a request's, which stay as
+ * they were.
+ */
+
+import type { ExecutionPlaceResolution, ExecutionPlaceRosterRow } from '@openheaders/core/execution-place';
+import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
+import {
+  isPortHeld,
+  mockReadRefusalSentence,
+  mockRunFailureSentence,
+  runningMockAddress,
+} from '@openheaders/ui/workbench/components/mock/mock-run-words';
+import type { MockRunFailure } from '@openheaders/ui/workbench/components/mock/use-mock-run';
+import {
+  executionPlaceCopy,
+  executionPlaceHintTitle,
+  executionPlacePickerTitle,
+  executionPlaceRosterReason,
+  type MockPlaceSubject,
+} from '@openheaders/ui/workbench/execution-place/execution-place-copy';
+import { describe, expect, it } from 'vitest';
+
+const t = getTranslator(DEFAULT_LOCALE);
+
+describe('a running mock’s address', () => {
+  it('is the first address that answers, an IPv6 literal in its brackets', () => {
+    expect(runningMockAddress({ addresses: ['127.0.0.1', '::1'], port: 8141 })).toBe('http://127.0.0.1:8141');
+    expect(runningMockAddress({ addresses: ['::1'], port: 9000 })).toBe('http://[::1]:9000');
+    expect(runningMockAddress({ addresses: [], port: 8141 })).toBeNull();
+  });
+});
+
+describe('a refusal in words', () => {
+  const bind = (refusal: Partial<Extract<MockRunFailure, { reason: 'bind-refused' }>['refusal']>): MockRunFailure => ({
+    success: false,
+    reason: 'bind-refused',
+    refusal: { reason: 'port-in-use', port: 8141, heldBy: null, code: null, ...refusal },
+  });
+
+  it('a held port names our own mock when one holds it, and only then offers another port', () => {
+    const ours = bind({ heldBy: { workspaceId: 'ws-1', mockUid: 'mock0002', name: 'Billing' } });
+    expect(mockRunFailureSentence(ours, t)).toBe('Port 8141 is in use by the mock "Billing".');
+    expect(mockRunFailureSentence(bind({}), t)).toBe('Port 8141 is in use by another program.');
+    expect(isPortHeld(ours)).toBe(true);
+    expect(isPortHeld(bind({ reason: 'port-not-allowed' }))).toBe(false);
+    expect(isPortHeld(null)).toBe(false);
+  });
+
+  it('a port the system does not give, and a bind that failed with and without the system’s code', () => {
+    expect(mockRunFailureSentence(bind({ reason: 'port-not-allowed', port: 80 }), t)).toBe(
+      'This computer does not allow port 80.',
+    );
+    expect(mockRunFailureSentence(bind({ reason: 'bind-failed', code: 'EADDRNOTAVAIL' }), t)).toBe(
+      'The mock could not listen on port 8141 (EADDRNOTAVAIL).',
+    );
+    expect(mockRunFailureSentence(bind({ reason: 'bind-failed' }), t)).toBe('The mock could not listen on port 8141.');
+  });
+
+  it('what kept a mock from its place: both sizes, no answer, the place’s own words', () => {
+    expect(
+      mockRunFailureSentence(
+        { success: false, reason: 'too-large', bytes: 9 * 1024 * 1024, maxBytes: 8 * 1024 * 1024 },
+        t,
+      ),
+    ).toBe('This mock is 9.0 MB; the desktop app takes at most 8.0 MB.');
+    expect(mockRunFailureSentence({ success: false, reason: 'place-unreachable' }, t)).toBe(
+      'The desktop app did not answer; a mock started there may still be running.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'place-refused', error: 'Not allowed.' }, t)).toBe(
+      'The desktop app refused: Not allowed.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'no-place' }, t)).toBe(
+      'Update the desktop app to run mocks.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'no-mock' }, t)).toBe('This mock is not saved here yet.');
+  });
+
+  it('a call that got no fact says which act did not take; a refused read uses a call’s words', () => {
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'start' }, t)).toBe(
+      'The mock could not be started.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'stop' }, t)).toBe(
+      'The mock could not be stopped.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'update' }, t)).toBe(
+      'The running mock could not be updated.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'refresh' }, t)).toBe(
+      'The values could not be refreshed.',
+    );
+    expect(mockRunFailureSentence({ success: false, reason: 'failed', act: 'clear' }, t)).toBe(
+      'The state could not be cleared.',
+    );
+    expect(mockReadRefusalSentence({ reason: 'place-unreachable' }, t)).toBe(
+      'The desktop app did not answer; a mock started there may still be running.',
+    );
+  });
+});
+
+describe('the place button’s words for a mock', () => {
+  const row = (overrides: Partial<ExecutionPlaceRosterRow>): ExecutionPlaceRosterRow => ({
+    role: 'desktop-app',
+    available: false,
+    reason: 'desktop-not-running',
+    cta: null,
+    ...overrides,
+  });
+  const mock = (roster: ExecutionPlaceRosterRow[] = []): MockPlaceSubject => ({ kind: 'mock', roster });
+  const resolution = (overrides: Partial<ExecutionPlaceResolution>): ExecutionPlaceResolution => ({
+    place: 'desktop-app',
+    placeName: null,
+    state: 'needs-companion',
+    reason: { kind: 'companion-required' },
+    cta: null,
+    alternatives: [],
+    ...overrides,
+  });
+
+  it('titles the list "Run mock on", and a request’s list as before', () => {
+    expect(executionPlacePickerTitle(t, mock())).toBe('Run mock on');
+    expect(executionPlacePickerTitle(t)).toBe('Run request on');
+  });
+
+  it('with no desktop app says to connect it; with one that runs no mocks, to update it', () => {
+    const connect = executionPlaceCopy(resolution({}), t, mock([row({})]));
+    expect(connect.chip).toBe('Cannot run here: needs the desktop app');
+    expect(connect.reason).toBe('Connect the desktop app to start this mock — editing and saving work here.');
+
+    const update = executionPlaceCopy(resolution({}), t, mock([row({ reason: 'desktop-no-mocks' })]));
+    expect(update.reason).toBe('Update the desktop app to start this mock — editing and saving work here.');
+
+    expect(executionPlaceCopy(resolution({}), t).reason).toBe(
+      'Connect the desktop app to invoke — composing and saving works here.',
+    );
+  });
+
+  it('handed to the desktop app, says what is handed over; with no engine for mocks, "not available here yet"', () => {
+    const delegated = resolution({
+      state: 'ready',
+      reason: { kind: 'delegated', role: 'desktop-app', knobs: [], secretManagers: 0 },
+    });
+    expect(executionPlaceCopy(delegated, t, mock()).reason).toContain('hands it the mock and the values it names');
+    expect(executionPlaceCopy(delegated, t).reason).toContain('fills in the request first');
+
+    const none = resolution({ state: 'unsupported', reason: { kind: 'no-runtime' } });
+    expect(executionPlaceCopy(none, t, mock()).reason).toBe('Not available here yet');
+    expect(executionPlaceCopy(none, t).reason).toBe('This request kind runs on the desktop app or a server.');
+  });
+
+  it('words the hint and the surface’s own row for a mock, and leaves a request’s as they were', () => {
+    expect(executionPlaceHintTitle(resolution({}), t, mock())).toBe(
+      'A mock cannot run in the browser. Run it on the desktop app.',
+    );
+    expect(executionPlaceHintTitle(resolution({}), t)).toBe(
+      'This request cannot run in the browser. Run it on the desktop app or a server.',
+    );
+    expect(executionPlaceRosterReason('kind-not-here', t, mock())).toBe('A mock cannot run in the browser');
+    expect(executionPlaceRosterReason('kind-not-here', t)).toBe('This request kind cannot run in the browser');
+    expect(executionPlaceRosterReason('desktop-no-mocks', t, mock())).toBe('Update to run mocks');
+  });
+});

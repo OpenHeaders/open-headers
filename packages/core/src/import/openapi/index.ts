@@ -34,6 +34,12 @@
  *     response links are permanent drops.
  */
 
+export {
+  keptSpecGenerationChoices,
+  type ResolvedSpecGenerationChoices,
+  resolveSpecGenerationChoices,
+  SPEC_GENERATION_BASELINE,
+} from './choices';
 export { parseOpenApi, SCHEMA_ONLY_RESPONSES_DROP_PATH } from './parse';
 export {
   type OpenApiCollectionVariable,

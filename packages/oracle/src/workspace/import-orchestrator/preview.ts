@@ -102,6 +102,7 @@ async function hashDiffSnapshot(diff: ReturnType<typeof diffWorkspaceExport>): P
     workspaceVars: [diff.workspaceVars.state, diff.workspaceVars.targetHasContent],
     vault: [diff.vault.state, diff.vault.targetHasContent],
     trustedRoots: [diff.trustedRoots.state, diff.trustedRoots.targetHasContent],
+    specRules: [diff.specRules.state, diff.specRules.targetHasContent],
   };
   const bytes = new TextEncoder().encode(JSON.stringify(stable));
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);

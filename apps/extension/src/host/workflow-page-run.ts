@@ -21,6 +21,12 @@
  * The scopes a run resolves from are the workbench shell's
  * (`workflow-run-scope.ts`), read as the run begins — no editor is
  * needed open.
+ *
+ * A run has one place: asked once, after the check that the workflow can
+ * run, and kept to the run's end. A place on another backend is named on
+ * every `call` that crosses to the worker and opens every session; a
+ * place that is not ready refuses the run, and nothing opens from here
+ * instead.
  */
 
 import type {
@@ -29,10 +35,17 @@ import type {
   BridgeRpcRequest,
   BridgeRpcResponse,
   BridgeRpcType,
+  ExecutionPlaceTarget,
   HostBridge,
   LiveWorkflowRunEventWire,
   LiveWorkflowRunOutcomeWire,
 } from '@openheaders/core/bridge';
+import {
+  type ExecutionPlaceReason,
+  mqttTransportOf,
+  type WorkflowRunPlace,
+  workflowRunPlaceFault,
+} from '@openheaders/core/execution-place';
 import {
   type ChainRunOutcome,
   type ChainRunStopped,
@@ -58,15 +71,18 @@ import {
 } from '@openheaders/oracle/live/workflow-run-feed';
 import { registerStoppableRun, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
-import type { ExecutionPlaceReason } from '@openheaders/ui/workbench/execution-place/resolve-execution-place';
 
 export interface WorkflowPageRunHost {
   /** The bridge beneath — the worker answers every channel this page does not. */
   base: HostBridge;
   /** The scopes the workbench shell publishes; `null` while it shows no workspace. */
   getScope(): WorkflowRunScope | null;
-  /** Opens one run's sessions over this page's transports. `null` environment = "No environment". */
-  sessionsFor(scope: WorkflowRunScope, environmentId: string | null): SessionHost;
+  /**
+   * Opens one run's sessions: over this page's own transport, or — with
+   * the `target` of a run whose place is another backend — over that
+   * backend's. `null` environment = "No environment".
+   */
+  sessionsFor(scope: WorkflowRunScope, environmentId: string | null, target: ExecutionPlaceTarget | null): SessionHost;
   /** This page has a script runtime for a run's session. */
   runsScripts: boolean;
 }
@@ -80,37 +96,36 @@ interface PagePress {
 }
 
 /**
- * A `listen` whose session no place opens for this page — asked of the
- * rule its request's Connect follows. Refused before the run, with the
- * rest of what this host cannot run, so nothing is triggered that cannot
- * be judged.
+ * A run whose place is not ready, refused before the run so nothing is
+ * triggered that cannot be judged. The place is the whole workflow's: its
+ * refusal is named on the first step, by the sentence every host says. A
+ * `listen` this page is left to open itself on a raw TCP broker is named
+ * on its own step — only a page knows that socket is the reason.
  */
-function placeRefusals(workflow: ChainWorkflow, scope: WorkflowRunScope): RunRefusal[] {
-  const refusals: RunRefusal[] = [];
+function placeRefusal(workflow: ChainWorkflow, scope: WorkflowRunScope, place: WorkflowRunPlace): RunRefusal | null {
+  const fault = workflowRunPlaceFault(place);
+  if (fault === null) return null;
+  const dial = leftToThisPage(place.reason) ? rawTcpRefusal(workflow, scope) : null;
+  return dial ?? { stepId: workflow.steps[0].id, reason: fault };
+}
+
+/** No place is connected for the run, or the workflow is set to run here: this page would open every socket. */
+function leftToThisPage(reason: ExecutionPlaceReason): boolean {
+  return reason.kind === 'tcp-scheme' || (reason.kind === 'preference-unavailable' && reason.preferred === 'here');
+}
+
+/** The first `listen` on a raw TCP broker, by the socket a browser page cannot open. */
+function rawTcpRefusal(workflow: ChainWorkflow, scope: WorkflowRunScope): RunRefusal | null {
   for (const step of workflow.steps) {
     if (!isListenStep(step)) continue;
     const request = scope.mqttRequests.find((each) => each.uid === step.sessionRequestUid);
-    if (request === undefined) continue;
-    const place = scope.mqttPlace(request);
-    if (place.state === 'ready') continue;
-    refusals.push({
+    if (request === undefined || mqttTransportOf(request.url) !== 'tcp') continue;
+    return {
       stepId: step.id,
-      reason: `Step "${step.id}" cannot run here: "${request.name}" ${placeFault(place.reason)}`,
-    });
+      reason: `Step "${step.id}" cannot run here: "${request.name}" opens a raw TCP socket (mqtt:// or mqtts://), which a browser page cannot; the desktop app can run it.`,
+    };
   }
-  return refusals;
-}
-
-/** Why no place opens the session; a page left to open it itself is asked for a raw TCP socket. */
-function placeFault(reason: ExecutionPlaceReason): string {
-  if (reason.kind === 'server-off') {
-    return "is set to run on the workspace's server, which this device's settings keep requests off.";
-  }
-  if (reason.kind === 'preference-unavailable' && reason.preferred !== 'here') {
-    const place = reason.preferred === 'desktop-app' ? 'the desktop app' : "the workspace's server";
-    return `is set to run on ${place}, which is not connected.`;
-  }
-  return 'opens a raw TCP socket (mqtt:// or mqtts://), which a browser page cannot; the desktop app can run it.';
+  return null;
 }
 
 function recordsOf<V>(maps: ReadonlyMap<string, ReadonlyMap<string, V>>): Record<string, Record<string, V>> {
@@ -160,13 +175,13 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
    * A `call` step, run by the worker. The worker tells this page when
    * the rate limit holds the call and when it is about to leave; the
    * leave is noted here — the runner stamps what opens at it — before
-   * the worker is told to send.
+   * the worker is told to send. `place` is the run's, named on every
+   * call when it is another backend.
    */
-  function workerAdapter(target: {
-    workspaceId: string;
-    workflowUid: string;
-    environmentId: string | null;
-  }): FetchAdapter {
+  function workerAdapter(
+    target: { workspaceId: string; workflowUid: string; environmentId: string | null },
+    place: ExecutionPlaceTarget | null,
+  ): FetchAdapter {
     return {
       async executeStep(step, stepCaptures, _context, send) {
         const callId = generateUid();
@@ -190,6 +205,7 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
             ...target,
             step,
             stepCaptures: recordsOf(stepCaptures),
+            ...(place !== null ? { executionPlace: place } : {}),
           });
           if (answer.success) return answer.response;
           if (answer.snapshot !== undefined) throw new StepExecutionError(answer.error, answer.snapshot);
@@ -208,7 +224,16 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
     press: PagePress,
   ): Promise<BridgeRpcResponse<'refreshLiveWorkflowNow'>> {
     const stopping = new AbortController();
-    const unregister = registerStoppableRun(press.runId, () => stopping.abort());
+    const unregister = registerStoppableRun(
+      {
+        runId: press.runId,
+        workspaceId: scope.workspaceId,
+        workflowUid: press.workflowUid,
+        environmentId: press.environmentId,
+        trigger: 'manual',
+      },
+      () => stopping.abort(),
+    );
     try {
       return await runInPage(scope, press, stopping.signal);
     } finally {
@@ -232,13 +257,17 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
     const commit = (outcome: LiveWorkflowRunOutcomeWire) =>
       base.call('commitLiveWorkflowRun', { workflowUid, environmentId, workspaceId, bypass, outcome });
 
-    const findMqttRequest = (uid: string) => scope.mqttRequests.find((request) => request.uid === uid) ?? null;
-    const checked = checkWorkflowRun(workflow, { findMqttRequest, runsScripts: host.runsScripts });
-    const refusals = checked.ok ? placeRefusals(checked.workflow, scope) : checked.refusals;
-    if (!checked.ok || refusals.length > 0) {
+    const refuse = (refusals: readonly RunRefusal[]) => {
       for (const event of runRefusalEvents(workflow, Date.now(), refusals)) onEvent(event);
       return commit({ kind: 'refused', stepId: refusals[0].stepId, reason: refusals[0].reason });
-    }
+    };
+
+    const findMqttRequest = (uid: string) => scope.mqttRequests.find((request) => request.uid === uid) ?? null;
+    const checked = checkWorkflowRun(workflow, { findMqttRequest, runsScripts: host.runsScripts });
+    if (!checked.ok) return refuse(checked.refusals);
+    const place = scope.workflowPlace(checked.workflow);
+    const placeRefused = placeRefusal(checked.workflow, scope, place);
+    if (placeRefused !== null) return refuse([placeRefused]);
 
     let resolve: ReturnType<WorkflowRunScope['templates']> | null = null;
     const resolveTemplate: TemplateResolver = async (template, stepCaptures) => {
@@ -249,7 +278,7 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
       return resolved.result;
     };
 
-    const inner = host.sessionsFor(scope, environmentId);
+    const inner = host.sessionsFor(scope, environmentId, place.target);
     const mine = new Set<RunSession>();
     const sessions: SessionHost = {
       async open(step, opening) {
@@ -266,7 +295,7 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
     try {
       outcome = await runChain({
         workflow: checked.workflow,
-        adapter: workerAdapter({ workspaceId, workflowUid, environmentId }),
+        adapter: workerAdapter({ workspaceId, workflowUid, environmentId }, place.target),
         context: { workflowUid, workspaceId, environmentId },
         onEvent,
         resolveTemplate,

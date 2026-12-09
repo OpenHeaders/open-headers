@@ -115,13 +115,13 @@ export function createOAuthRpc(options: OAuthRpcOptions): OAuthRpc {
             .catch((err: Error) => ({ success: false, error: flowError(err) }));
         }
         case 'oauthClientCredentials':
-          return bundleResponse(performClientCredentialsFlow(config, workspaceId, transport));
+          return bundleResponse(performClientCredentialsFlow(config, workspaceId, transport, 'person'));
         case 'oauthPasswordCredentials':
-          return bundleResponse(performPasswordCredentialsFlow(config, workspaceId, transport));
+          return bundleResponse(performPasswordCredentialsFlow(config, workspaceId, transport, 'person'));
         case 'oauthJwtBearer':
-          return bundleResponse(performJwtBearerFlow(config, workspaceId, transport));
+          return bundleResponse(performJwtBearerFlow(config, workspaceId, transport, 'person'));
         case 'oauthDeviceStart':
-          return startDeviceFlow(config, workspaceId, transport)
+          return startDeviceFlow(config, workspaceId, transport, 'person')
             .then((state) => ({ success: true, state }))
             .catch((err: Error) => ({ success: false, error: flowError(err) }));
         case 'oauthDeviceStatus': {
@@ -134,7 +134,7 @@ export function createOAuthRpc(options: OAuthRpcOptions): OAuthRpc {
           return { success: true, cancelled: cancelDeviceFlow(credentialRef, workspaceId) };
         }
         case 'oauthRefresh':
-          return bundleResponse(performRefresh(config, workspaceId, transport));
+          return bundleResponse(performRefresh(config, workspaceId, transport, 'person'));
         case 'oauthRevoke': {
           const credentialRef = credentialRefOf(message);
           if (!credentialRef) return { success: false, removed: false, error: 'missing credentialRef' };

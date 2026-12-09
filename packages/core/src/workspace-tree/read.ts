@@ -34,6 +34,7 @@ import {
   parseRequest,
   parseRule,
   parseSpec,
+  parseSpecRules,
   parseTemplate,
   parseTrustedRoots,
   parseVault,
@@ -59,6 +60,7 @@ import {
   SECRET_FILE_SUFFIX,
   SECRET_TEMPLATE_FILE_SUFFIX,
   SPEC_MANIFEST_FILE,
+  SPEC_RULES_FILE,
   TEMPLATE_MANIFEST_FILE,
   TRUSTED_ROOTS_DOC_KEY,
   TRUSTED_ROOTS_FILE,
@@ -180,6 +182,7 @@ export function readWorkspaceTree(files: readonly TreeFile[], unread: readonly T
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],
@@ -334,6 +337,18 @@ export function readWorkspaceTree(files: readonly TreeFile[], unread: readonly T
       state.trustedRoots = parsed.value;
     } catch (err) {
       issues.push({ path: TRUSTED_ROOTS_FILE, message: failureOf(err) });
+    }
+  }
+
+  // The rules file is its text: nothing of it is parsed, so it has no
+  // unknown field to capture. One too long to keep is a row, like a
+  // document that does not read.
+  const specRulesText = byPath.get(SPEC_RULES_FILE);
+  if (specRulesText !== undefined) {
+    try {
+      state.specRules = parseSpecRules(specRulesText);
+    } catch (err) {
+      issues.push({ path: SPEC_RULES_FILE, message: failureOf(err) });
     }
   }
 

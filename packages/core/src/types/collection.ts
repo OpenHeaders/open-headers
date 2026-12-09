@@ -24,7 +24,13 @@
  */
 
 import type * as v from 'valibot';
-import type { AuthPoolEntrySchema, CollectionSchema, FolderSchema, SpecLinkSchema } from '../schemas/collection';
+import type {
+  AuthPoolEntrySchema,
+  CollectionSchema,
+  FolderSchema,
+  SpecGenerationChoicesSchema,
+  SpecLinkSchema,
+} from '../schemas/collection';
 import type { ContainerSettingsSchema, InheritableSettingsSchema } from '../schemas/inheritable-settings';
 import type { HttpMethod } from './request';
 import type { RuleType } from './rule';
@@ -35,6 +41,9 @@ export type Collection = v.InferOutput<typeof CollectionSchema>;
 
 /** Generation bookkeeping on a spec-generated collection (per link). */
 export type SpecLink = v.InferOutput<typeof SpecLinkSchema>;
+
+/** How a spec-generated collection was shaped; an absent member is the baseline. */
+export type SpecGenerationChoices = v.InferOutput<typeof SpecGenerationChoicesSchema>;
 
 /** One named, concrete auth config in a container's pool. */
 export type AuthPoolEntry = v.InferOutput<typeof AuthPoolEntrySchema>;

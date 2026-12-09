@@ -40,6 +40,7 @@ import type { FilterConfig } from '../data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from '../data/filter-engine';
 import type { InspectorRowWithFires } from '../data/inspector-row-projection';
 import { useRulesLookup } from '../data/rule-create/use-rules-lookup';
+import { useRequestOrigins } from '../data/cookies/use-request-origins';
 import type { UsePanelDataResult } from '../data/use-panel-data';
 
 export type { WireJoinSeam } from '../data/capture-partition-registry';
@@ -58,6 +59,9 @@ export interface NetworkCaptureViewProps {
   /** Empty-log hero for the list — the default TrafficList copy assumes an
    *  inspected browser tab ("reload the page"), which no capture surface has. */
   readonly emptyHero?: ReactNode;
+  /** Told the origins the listed requests reached, whenever they change —
+   *  the host's Storage plane lists those hosts' cookies. */
+  readonly onRequestOrigins?: (origins: readonly string[]) => void;
   /** Externally-driven row highlight — the active editor tab's request,
    *  so the list shows which row a focused inspect tab belongs to.
    *  Selection only: never routes outward (DevTools posture — the list
@@ -93,6 +97,7 @@ export function NetworkCaptureView({
   portName,
   onInspectRequest,
   emptyHero,
+  onRequestOrigins,
   highlightRequestId,
   onHide,
   collapseToggle,
@@ -104,6 +109,10 @@ export function NetworkCaptureView({
   // `null` until the partition's owner has a view: an empty list.
   const capture = useCapturePartition({ tabId, portName, wireJoin });
   const rows = capture?.data.rows ?? NO_ROWS;
+  const requestOrigins = useRequestOrigins(onRequestOrigins === undefined ? NO_ROWS : rows);
+  useEffect(() => {
+    onRequestOrigins?.(requestOrigins);
+  }, [onRequestOrigins, requestOrigins]);
   const lookupByRequestId = capture?.data.lookupByRequestId;
 
   // Local filter + view state — the proxy view owns its own, no shared
@@ -181,8 +190,6 @@ export function NetworkCaptureView({
       urlFilter={urlFilter}
       onUrlFilterChange={setUrlFilter}
       filterError={filterError}
-      onToggleDocs={NOOP}
-      docsActive={false}
       showFilter
       recording
       onStartRecording={NOOP}

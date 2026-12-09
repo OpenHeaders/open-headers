@@ -21,6 +21,7 @@ import type {
   SyncMqttResponseExamplePostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
+  SyncPeoplePostState,
   SyncRequestCollectionPostState,
   SyncRequestFolderPostState,
   SyncRequestPostState,
@@ -28,6 +29,7 @@ import type {
   SyncRulePostState,
   SyncScriptPackagePostState,
   SyncSpecPostState,
+  SyncSpecRulesPostState,
   SyncTemplateCollectionPostState,
   SyncTemplateFolderPostState,
   SyncTemplatePostState,
@@ -57,6 +59,7 @@ import {
   MQTT_RESPONSE_EXAMPLE_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
   PAUSE_MARKERS_REGISTRATION,
+  PEOPLE_REGISTRATION,
   REQUEST_COLLECTION_REGISTRATION,
   REQUEST_FOLDER_REGISTRATION,
   REQUEST_REGISTRATION,
@@ -64,6 +67,7 @@ import {
   RULE_REGISTRATION,
   SCRIPT_PACKAGE_REGISTRATION,
   SPEC_REGISTRATION,
+  SPEC_RULES_REGISTRATION,
   singletonSnapshot,
   TEMPLATE_COLLECTION_REGISTRATION,
   TEMPLATE_FOLDER_REGISTRATION,
@@ -130,6 +134,11 @@ export function snapshotVaultPostStates(workspaceId?: string): SyncVaultPostStat
 export function snapshotTrustedRootsPostStates(workspaceId?: string): SyncTrustedRootsPostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? singletonSnapshot(o, TRUSTED_ROOTS_REGISTRATION) : [];
+}
+
+export function snapshotSpecRulesPostStates(workspaceId?: string): SyncSpecRulesPostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? singletonSnapshot(o, SPEC_RULES_REGISTRATION) : [];
 }
 
 export function snapshotWorkspaceRootsPostStates(workspaceId?: string): SyncWorkspaceRootsPostState[] {
@@ -255,6 +264,11 @@ export function snapshotOAuthBundlePostStates(workspaceId?: string): SyncOAuthBu
 export function snapshotPauseMarkersPostStates(workspaceId?: string): SyncPauseMarkersPostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? singletonSnapshot(o, PAUSE_MARKERS_REGISTRATION) : [];
+}
+
+export function snapshotPeoplePostStates(workspaceId?: string): SyncPeoplePostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? singletonSnapshot(o, PEOPLE_REGISTRATION) : [];
 }
 
 export function snapshotLayoutStatePostStates(workspaceId?: string): SyncLayoutStatePostState[] {

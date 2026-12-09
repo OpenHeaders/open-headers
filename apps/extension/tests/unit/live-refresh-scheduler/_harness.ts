@@ -29,6 +29,7 @@ import type {
   WorkspaceVariables,
 } from '@openheaders/core/types';
 import { afterEach, beforeEach, vi } from 'vitest';
+import type { LiveRefreshAdapter } from '@/background/modules/live-refresh-scheduler';
 
 // ── Global mocks ──────────────────────────────────────────────────
 
@@ -38,6 +39,8 @@ export const alarmsGetAllMock = vi.fn<() => Promise<chrome.alarms.Alarm[]>>();
 export const recordLogMock = vi.fn();
 export const recordRefreshErrorMock = vi.fn();
 export const markExclusiveDegradedForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
+export const markPlaceWaitForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
+export const clearPlaceWaitForRunMock = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
 export const deriveExecutionPolicyForWorkflowMock = vi.fn<
   () => { policy: 'idempotent' | 'exclusive'; reasons: unknown[] }
 >(() => ({ policy: 'idempotent', reasons: [] }));
@@ -103,6 +106,7 @@ export interface TestCacheRow {
   lastExtractorOk: boolean;
   definitionallyStale?: boolean;
   lastSyncedValueAt?: number;
+  placeWait?: { since: number; place: 'here' | 'desktop-app' | 'workspace-server'; reason: string };
   circuit?: {
     state: 'closed' | 'half-open' | 'open';
     consecutiveFailures: number;
@@ -222,6 +226,8 @@ vi.mock('@openheaders/oracle/live/live-cache-store', () => ({
   markWorkflowDefinitionallyStale: (...args: unknown[]) => markWorkflowDefinitionallyStaleMock(...args),
   markRunDefinitionallyStale: (...args: unknown[]) => markRunDefinitionallyStaleMock(...args),
   markExclusiveDegradedForRun: (...args: unknown[]) => markExclusiveDegradedForRunMock(...args),
+  markPlaceWaitForRun: (...args: unknown[]) => markPlaceWaitForRunMock(...args),
+  clearPlaceWaitForRun: (...args: unknown[]) => clearPlaceWaitForRunMock(...args),
 }));
 
 // Isolate the scheduler's C9 escape-hatch branch from the policy
@@ -355,6 +361,15 @@ export function makeRequest(overrides: Partial<Request> = {}): Request {
   };
 }
 
+/**
+ * The runner a case installs — the port the scheduler hands a run to. It
+ * runs every workflow whole and its run passes, unless the case says
+ * otherwise.
+ */
+export function makeRunner(overrides: Partial<LiveRefreshAdapter> = {}): LiveRefreshAdapter {
+  return { runsWhole: () => true, refreshWorkflow: async () => {}, ...overrides };
+}
+
 /** Drain the debounce timer + the chain of detached async hops. */
 export async function flushAsync(): Promise<void> {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
@@ -382,6 +397,8 @@ beforeEach(async () => {
   markWorkflowDefinitionallyStaleMock.mockClear();
   markRunDefinitionallyStaleMock.mockClear();
   markExclusiveDegradedForRunMock.mockClear();
+  markPlaceWaitForRunMock.mockClear();
+  clearPlaceWaitForRunMock.mockClear();
   deriveExecutionPolicyForWorkflowMock.mockReset();
   deriveExecutionPolicyForWorkflowMock.mockReturnValue({ policy: 'idempotent', reasons: [] });
   isFallbackEligibleForWorkflowMock.mockReset();

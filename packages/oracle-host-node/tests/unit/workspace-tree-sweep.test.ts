@@ -15,10 +15,16 @@
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { SPEC_RULES_TEXT_MAX_LENGTH } from '@openheaders/core/schemas';
 import type { MutatorContext } from '@openheaders/core/sync';
 import type { EmissionBatch } from '@openheaders/core/sync-builders/mutations/workspace-import-emission';
 import type { Collection, Folder, Mock, Rule, Spec, Workspace } from '@openheaders/core/types';
-import { applyTreeOrder, TREE_FILE_MAX_BYTES, type WorkspaceTreeState } from '@openheaders/core/workspace-tree';
+import {
+  applyTreeOrder,
+  SPEC_RULES_FILE,
+  TREE_FILE_MAX_BYTES,
+  type WorkspaceTreeState,
+} from '@openheaders/core/workspace-tree';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTreeIssueRows } from '../../src/workspace-tree/issue-rows';
 import { WorkspaceTreeMaterializer } from '../../src/workspace-tree/materializer';
@@ -87,6 +93,7 @@ function emptyState(): WorkspaceTreeState {
     workspaceVariables: null,
     vault: null,
     trustedRoots: null,
+    specRules: null,
     specs: [],
     mocks: [],
     liveWorkflows: [],
@@ -1256,5 +1263,98 @@ describe('sweepWorkspaceTree — what a reading reads, and what stands unread', 
     expect((await materializer.flush()).written).toEqual([]);
     vi.restoreAllMocks();
     expect(await fs.readFile(at('workspace.yaml'), 'utf-8')).toBe(manifest);
+  });
+});
+
+describe("sweepWorkspaceTree — the workspace's rules file", () => {
+  const HOUSE = '# house rules\r\nrules:\n  house-owner: warn # by John Doe';
+  const STRICTER = 'rules:\n  house-owner: error\n';
+  const bodies = (applied: EmissionBatch[]) => applied.flatMap((entry) => entry.batch.mutations.map((m) => m.body));
+  const textWrite = (value: string) => ({
+    kind: 'setField',
+    type: 'spec-rules',
+    id: 'spec-rules',
+    path: 'text',
+    value,
+  });
+  const onDisk = (): Promise<string> => fs.readFile(path.join(tmpDir, SPEC_RULES_FILE), 'utf-8');
+
+  it("a file put there by hand becomes the workspace's text, then is left to the byte and read as nothing new", async () => {
+    const materializer = makeMaterializer();
+    await materializer.flush();
+    await writeByHand(SPEC_RULES_FILE, HOUSE);
+
+    const applied: EmissionBatch[] = [];
+    const result = await runSweep(applied);
+    expect(result).toMatchObject({ ok: true, issues: [] });
+    expect(bodies(applied)).toEqual([textWrite(HOUSE)]);
+
+    state.specRules = { text: HOUSE };
+    expect((await materializer.flush()).written).toEqual([]);
+    expect(await onDisk()).toBe(HOUSE);
+
+    const again: EmissionBatch[] = [];
+    await runSweep(again);
+    expect(again).toEqual([]);
+  });
+
+  it('a save in the app is written as the file; a newer text over an untouched file writes nothing back; a hand edit wins', async () => {
+    const materializer = makeMaterializer();
+    state.specRules = { text: HOUSE };
+    expect((await materializer.flush()).written).toContain(SPEC_RULES_FILE);
+    expect(await onDisk()).toBe(HOUSE);
+
+    state.specRules = { text: STRICTER };
+    const stale: EmissionBatch[] = [];
+    await runSweep(stale);
+    expect(stale).toEqual([]);
+    await materializer.flush();
+    expect(await onDisk()).toBe(STRICTER);
+
+    const byHand = `${STRICTER}  house-tag: warn\n`;
+    await writeByHand(SPEC_RULES_FILE, byHand);
+    const applied: EmissionBatch[] = [];
+    await runSweep(applied);
+    expect(bodies(applied)).toEqual([textWrite(byHand)]);
+  });
+
+  it('the file removed by hand removes the rules file; removed in the app, the flush takes the file away', async () => {
+    const materializer = makeMaterializer();
+    state.specRules = { text: HOUSE };
+    await materializer.flush();
+    await fs.rm(path.join(tmpDir, SPEC_RULES_FILE));
+
+    const applied: EmissionBatch[] = [];
+    await runSweep(applied);
+    expect(bodies(applied)).toEqual([{ kind: 'unsetField', type: 'spec-rules', id: 'spec-rules', path: 'text' }]);
+
+    state.specRules = null;
+    await materializer.flush();
+    await expect(fs.access(path.join(tmpDir, SPEC_RULES_FILE))).rejects.toThrow();
+
+    state.specRules = { text: HOUSE };
+    await materializer.flush();
+    expect(await onDisk()).toBe(HOUSE);
+    state.specRules = null;
+    expect((await materializer.flush()).deleted).toEqual([SPEC_RULES_FILE]);
+    await expect(fs.access(path.join(tmpDir, SPEC_RULES_FILE))).rejects.toThrow();
+  });
+
+  it('a file longer than a rules text may be is left as it stands with a row, and the workspace keeps its text', async () => {
+    const materializer = makeMaterializer();
+    state.specRules = { text: HOUSE };
+    await materializer.flush();
+    const tooLong = '#'.repeat(SPEC_RULES_TEXT_MAX_LENGTH + 1);
+    await writeByHand(SPEC_RULES_FILE, tooLong);
+
+    const applied: EmissionBatch[] = [];
+    const result = await runSweep(applied);
+    expect(applied).toEqual([]);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0].path).toBe(SPEC_RULES_FILE);
+    expect(result.issues[0].message).toMatch(/^text — /);
+
+    expect((await materializer.flush()).written).toEqual([]);
+    expect(await onDisk()).toHaveLength(tooLong.length);
   });
 });

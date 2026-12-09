@@ -151,6 +151,50 @@ describe('parseAsyncApi', () => {
     expect(events.end as number).toBeGreaterThan(events.offset);
   });
 
+  it('lists every other section of components that holds a part, by its names and where they are declared', () => {
+    const doc = `asyncapi: 3.0.0
+info:
+  title: Kinds
+components:
+  tags:
+    notes:
+      name: notes
+  x-internal:
+    skipped: true
+  securitySchemes:
+    userPassword:
+      type: userPassword
+    token:
+      $ref: '#/components/securitySchemes/userPassword'
+  parameters: {}
+  replies: not a map
+`;
+    const census = parseAsyncApi(doc);
+    // The kinds' own order, not the document's; a section with no part is left out.
+    expect(census.componentSections.map((section) => [section.kind, section.parts.map((part) => part.name)])).toEqual([
+      ['securitySchemes', ['userPassword', 'token']],
+      ['tags', ['notes']],
+    ]);
+    const scheme = census.componentSections[0].parts[0];
+    expect(doc.slice(scheme.offset).startsWith('userPassword:')).toBe(true);
+    expect(doc.slice(scheme.offset, scheme.end ?? undefined)).toBe('userPassword:\n      type: userPassword\n');
+    expect(census.componentMessages).toEqual([]);
+    expect(census.issues).toEqual([]);
+    expect(parseAsyncApi(STREAMING_DOC).componentSections).toEqual([]);
+  });
+
+  it('says where each section written as a mapping is declared, and nothing for one the text lacks', () => {
+    const doc =
+      'asyncapi: 3.0.0\nservers:\n  main:\n    host: ws.openheaders.io\n    protocol: wss\nchannels: {}\ncomponents:\n  tags:\n    notes:\n      name: notes\n  schemas: not a map\n';
+    const { sectionOffsets } = parseAsyncApi(doc);
+    expect(sectionOffsets).toEqual({
+      servers: doc.indexOf('servers:'),
+      channels: doc.indexOf('channels:'),
+      components: doc.indexOf('components:'),
+      'components.tags': doc.indexOf('tags:'),
+    });
+  });
+
   it('parses a JSON document through the same census', () => {
     const census = parseAsyncApi(
       JSON.stringify({
@@ -293,5 +337,22 @@ channels:
 
   it('throws AsyncApiParseError when the asyncapi declaration is missing', () => {
     expect(() => parseAsyncApi('openapi: 3.1.0\ninfo:\n  title: Not AsyncAPI\n')).toThrow(AsyncApiParseError);
+  });
+
+  it('says where reading stopped on invalid YAML, and nothing on a text that reads', () => {
+    const failure = (text: string): AsyncApiParseError => {
+      try {
+        parseAsyncApi(text);
+      } catch (err) {
+        if (err instanceof AsyncApiParseError) return err;
+      }
+      throw new Error('expected an AsyncApiParseError');
+    };
+    const unread = 'asyncapi: 3.0.0\ninfo: one: two\nchannels: {}\n';
+    const offset = failure(unread).offset;
+    expect(offset).not.toBeNull();
+    expect(unread.slice(0, offset ?? 0).split('\n')).toHaveLength(2);
+    expect(failure('- just\n- a list\n').offset).toBeNull();
+    expect(failure('openapi: 3.1.0\ninfo:\n  title: Not AsyncAPI\n').offset).toBeNull();
   });
 });

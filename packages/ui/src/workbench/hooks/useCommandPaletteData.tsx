@@ -14,8 +14,10 @@ import type { CommandPaletteGroup, CommandPaletteItem, CommandPaletteSection } f
 import { buildRuleIcon } from '../components/shared/rule-icon';
 import { scopeBadge } from '../components/shared/scope-colors';
 import { renderTwoToneIcon } from '../components/shared/TwoToneIconPicker';
+import { RulesFileIcon } from '../components/specs/rules-file/rules-file-icon';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useShortcutLabel } from '../hooks/useWorkspaceShortcuts';
+import type { CreateOffers } from '../offers/create-offers';
 import { TEMPLATES_BY_TYPE } from '../rule-templates';
 import { allCategories, allDefs, resolveDescription, resolveLabel } from '../settings';
 import { getRuleTypeLabel } from './useTabOpeners';
@@ -37,6 +39,7 @@ interface UseCommandPaletteDataOptions {
   openWorkspaceVariables: () => void;
   openVault: () => void;
   openScriptPackages: () => void;
+  openRulesFile: () => void;
   openLiveVariables: () => void;
   onOpenCreateMenu: () => void;
   onTogglePanel: (panel: 'sidebar' | 'bottomPanel' | 'inspector') => void;
@@ -48,6 +51,10 @@ interface UseCommandPaletteDataOptions {
    *  (creates, variables, templates, the activity toggle) drops; the
    *  layout and settings commands stay. */
   zeroWorkspaces?: boolean;
+  /** What the person may make — a command that makes a rule, and the
+   *  system templates that start one, are listed only where a rule may
+   *  be made. */
+  createOffers: CreateOffers;
 }
 
 export interface CommandPaletteData {
@@ -71,6 +78,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     openWorkspaceVariables,
     openVault,
     openScriptPackages,
+    openRulesFile,
     openLiveVariables,
     onOpenCreateMenu,
     onTogglePanel,
@@ -79,7 +87,9 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     onShowShortcuts,
     onOpenSettings,
     zeroWorkspaces = false,
+    createOffers,
   } = opts;
+  const mayCreateRule = createOffers.rule;
 
   const t = useT();
 
@@ -122,7 +132,9 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     // The system-templates group is the one static entity group — with
     // zero workspaces a templated create has nowhere to land, so it
     // drops with the rest (the data-driven groups are empty already).
-    if (!zeroWorkspaces) {
+    // A template starts a new rule, so the group is there only where
+    // one may be made.
+    if (!zeroWorkspaces && mayCreateRule) {
       const systemSections: CommandPaletteSection[] = [];
       for (const [ruleType, tpls] of Object.entries(TEMPLATES_BY_TYPE)) {
         if (tpls.length === 0) continue;
@@ -250,6 +262,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     openTemplateEditTab,
     onOpenSettings,
     zeroWorkspaces,
+    mayCreateRule,
     t,
   ]);
 
@@ -287,12 +300,14 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
             shortcut: newRuleLabel,
             onSelect: onOpenCreateMenu,
           },
-          ...ruleTypes.map((type) => ({
-            id: `cmd-new-${type}`,
-            icon: buildRuleIcon({ ruleType: type, isActive: true }),
-            label: t('workbench.shell.commandPalette.cmd.newRuleType', { type: getRuleTypeLabel(type, t) }),
-            onSelect: () => openCreateTab(type),
-          })),
+          ...(mayCreateRule
+            ? ruleTypes.map((type) => ({
+                id: `cmd-new-${type}`,
+                icon: buildRuleIcon({ ruleType: type, isActive: true }),
+                label: t('workbench.shell.commandPalette.cmd.newRuleType', { type: getRuleTypeLabel(type, t) }),
+                onSelect: () => openCreateTab(type),
+              }))
+            : []),
         ],
       });
     }
@@ -383,6 +398,12 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
         label: t('workbench.shell.commandPalette.cmd.openPackageLibrary'),
         onSelect: openScriptPackages,
       },
+      {
+        id: 'cmd-open-rules-file',
+        icon: <RulesFileIcon />,
+        label: t('workbench.shell.commandPalette.cmd.openRulesFile'),
+        onSelect: openRulesFile,
+      },
       ...environments.map((env) => ({
         id: `cmd-open-env-${env.uid}`,
         icon: scopeBadge('environment'),
@@ -402,6 +423,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
   }, [
     t,
     zeroWorkspaces,
+    mayCreateRule,
     openCreateTab,
     onOpenCreateMenu,
     onTogglePanel,
@@ -421,6 +443,7 @@ export function useCommandPaletteData(opts: UseCommandPaletteDataOptions): Comma
     openWorkspaceVariables,
     openVault,
     openScriptPackages,
+    openRulesFile,
     openLiveVariables,
   ]);
 

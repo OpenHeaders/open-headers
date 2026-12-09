@@ -58,6 +58,9 @@ export const workbenchChrome = {
   'workbench.tabbar.closeGuard.dontSave': '不保存',
   'workbench.tabbar.closeGuard.cancel': '取消',
   'workbench.tabbar.closeGuard.save': '保存更改',
+  'workbench.tabbar.closeGuard.noSaveTitle': '关闭此标签页？',
+  'workbench.tabbar.closeGuard.noSaveBody': '有未保存的更改。',
+  'workbench.tabbar.closeGuard.closeTab': '关闭标签页',
   'workbench.tabbar.closeGuard.draftTitle': '丢弃草稿？',
   'workbench.tabbar.closeGuard.draftBody': '尚未发布。丢弃会删除该草稿；保留则把它留在侧边栏中，供你稍后完成。',
   'workbench.tabbar.closeGuard.discard': '丢弃',
@@ -116,6 +119,7 @@ export const workbenchChrome = {
   'workbench.shell.commandPalette.cmd.openTrustedRoots': '打开受信任的证书',
   'workbench.shell.commandPalette.cmd.openLiveVariables': '打开 Live 变量',
   'workbench.shell.commandPalette.cmd.openPackageLibrary': '打开包库',
+  'workbench.shell.commandPalette.cmd.openRulesFile': '打开规则文件',
   'workbench.shell.commandPalette.cmd.openEnvironment': '打开环境：{name}',
 
   // ── Shell: top bar (search button, layout menu, panel toggles) ──────
@@ -360,6 +364,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.workflows': '工作流',
   'workbench.toolWindows.notifications': '通知',
   'workbench.toolWindows.docs': 'Docs',
+  'workbench.toolWindows.specPreview': '规范预览',
   'workbench.toolWindows.varScope': '变量作用域',
   'workbench.toolWindows.variables': '变量',
   'workbench.toolWindows.workflowStatus': '工作流状态',
@@ -386,6 +391,7 @@ export const workbenchChrome = {
   'workbench.toolWindows.info.workflows.summarySuffix': '引用出现，可在任何接受变量的地方使用。',
   'workbench.toolWindows.info.docs.summary':
     '规则、变量、工作流以及工作区编辑器本身的应用内文档——无需离开应用即可浏览。',
+  'workbench.toolWindows.info.specPreview.summary': '已打开规范中光标所在的部分，按当前文本以文档形式呈现。',
   'workbench.toolWindows.info.varScope.summaryPrefix': '活动标签页引用的变量，以及它们解析时对照的每个作用域。裸的',
   'workbench.toolWindows.info.varScope.summaryMiddle': '会按下方的优先级顺序逐层回退；像',
   'workbench.toolWindows.info.varScope.summarySuffix': '这样的命名空间引用则直接指向单个作用域。',
@@ -1222,10 +1228,17 @@ export const workbenchChrome = {
   'workbench.shortcuts.introSuffix': '作为修饰键。',
   'workbench.shortcuts.regionsCaption': '四个组合键分别把焦点停放在外壳四个区域之一。',
 
-  // ── Docs navigator plane: group labels + section titles/summaries
-  // from the workbench DOC_GROUPS registry (raw-or-key DocSection
+  // ── Docs navigator plane: area names, group labels + section
+  // titles/summaries from the workbench DOC_AREAS registry (raw-or-key DocSection
   // idiom). Section body corpus + diagrams are their own station. ────
-  'workbench.docs.nav.group.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.openHeaders': 'Open Headers',
+  'workbench.docs.nav.area.workbench': '工作区编辑器',
+  'workbench.docs.nav.area.openHeaders.summary': '这款产品是什么、与同类相比如何，以及已经发布了什么。',
+  'workbench.docs.nav.area.httpRules.summary': '用来改变所浏览页面的请求与响应的规则。',
+  'workbench.docs.nav.area.variables.summary': '规则、请求和工作流共同读取的值。',
+  'workbench.docs.nav.area.workbench.summary': '窗口本身：标签页、状态和快捷键。',
+  'workbench.docs.nav.area.apiRequests.summary': '由你自己构建并发送的请求，保存在集合中。',
+  'workbench.docs.nav.area.workflows.summary': '把已保存的请求串联成步骤，手动或按计划运行。',
   'workbench.docs.nav.group.concepts': '概念',
   'workbench.docs.nav.group.modifyRequests': '修改请求',
   'workbench.docs.nav.group.modifyResponses': '修改响应',
@@ -1242,6 +1255,10 @@ export const workbenchChrome = {
   'workbench.docs.nav.conditions.summary': '以 AND 方式匹配、限定每条规则的筛选条件——域名、URL 模式、方法、标头。',
   'workbench.docs.nav.actions.title': '操作',
   'workbench.docs.nav.actions.summary': '规则中“做”的那一半——修改请求、修改响应或运行代码。与条件配对。',
+  'workbench.docs.nav.apiRequestsOverview.title': '概览',
+  'workbench.docs.nav.apiRequestsOverview.summary': '请求保存在哪里、如何设置一个请求，以及它能做什么。',
+  'workbench.docs.nav.workflowsOverview.title': '概览',
+  'workbench.docs.nav.workflowsOverview.summary': '什么是工作流、步骤做什么，以及如何解读一次运行。',
   'workbench.docs.nav.variables.title': '变量',
   'workbench.docs.nav.variables.summary': '五个变量作用域——vault、环境、集合、工作区、live——以及引用如何解析。',
   'workbench.docs.nav.requestTracking.title': '请求跟踪',

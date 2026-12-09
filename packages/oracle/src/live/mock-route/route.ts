@@ -6,9 +6,15 @@
  *
  * Every call names its workspace and its mock; none falls back to the
  * active workspace. A call that hands something over reads the mock
- * from this engine's own copy (`./hand-over.ts`) and gives it to the
- * door the host handed in (`./host.ts`). A host with no door runs no
- * mocks: its writes answer `no-place`, its reads answer empty.
+ * from this engine's own copy (`./hand-over.ts`) and gives it to a door
+ * (`./host.ts`): the door of the place the call names by its backend
+ * id, through the way out the host handed in, or this host's own door
+ * when the call names none. A host with no door runs no mocks: its
+ * writes answer `no-place`, its reads answer empty.
+ *
+ * A named place that did not take a call is a fact too: a write answers
+ * why, a read answers empty with `refused` beside it. A host that
+ * handed no way out answers a named place `no-place`.
  *
  * Update, Refresh and Compare look for the running mock first: values
  * are resolved — a secret manager asked — only for a mock that runs.
@@ -21,33 +27,31 @@ import type {
   MockRiderAnswer,
   MockStartAnswer,
 } from '@openheaders/core/bridge';
+import { executionPlaceBackendIdOf } from '../execution-place-target';
 import { buildMockHandOver, getMockInWorkspace, resolveMockValues } from './hand-over';
-import type { MockRouteDoor } from './host';
+import { type AwaitedMockRouteDoor, MockPlaceFailure, type MockWayOut } from './host';
 
-const MOCK_TYPES = new Set([
+const MOCK_WRITE_TYPES = [
   'startMock',
   'updateMock',
   'refreshMockValues',
   'compareMock',
   'clearMockState',
   'stopMock',
-  'listRunningMocks',
-  'getMockCalls',
-  'getMockCallDetail',
-  'getMockState',
-]);
+] as const;
 
-export type MockRpcType =
-  | 'startMock'
-  | 'updateMock'
-  | 'refreshMockValues'
-  | 'compareMock'
-  | 'clearMockState'
-  | 'stopMock'
-  | 'listRunningMocks'
-  | 'getMockCalls'
-  | 'getMockCallDetail'
-  | 'getMockState';
+const MOCK_READ_TYPES = ['listRunningMocks', 'getMockCalls', 'getMockCallDetail', 'getMockState'] as const;
+
+type MockWriteType = (typeof MOCK_WRITE_TYPES)[number];
+type MockReadType = (typeof MOCK_READ_TYPES)[number];
+
+export type MockRpcType = MockWriteType | MockReadType;
+
+/** The ten calls the route answers. */
+export const MOCK_RPC_TYPES: readonly MockRpcType[] = [...MOCK_WRITE_TYPES, ...MOCK_READ_TYPES];
+
+const MOCK_TYPES: ReadonlySet<string> = new Set(MOCK_RPC_TYPES);
+const MOCK_READS: ReadonlySet<string> = new Set(MOCK_READ_TYPES);
 
 export function isMockRpc(type: unknown): type is MockRpcType {
   return typeof type === 'string' && MOCK_TYPES.has(type);
@@ -72,8 +76,8 @@ function environmentOf(message: Record<string, unknown>): string | null | undefi
     : undefined;
 }
 
-function isRunning(door: MockRouteDoor, workspaceId: string, mockUid: string): boolean {
-  return door.list(workspaceId).some((running) => running.mockUid === mockUid);
+async function isRunning(door: AwaitedMockRouteDoor, workspaceId: string, mockUid: string): Promise<boolean> {
+  return (await door.list(workspaceId)).some((running) => running.mockUid === mockUid);
 }
 
 function riderAnswer(done: boolean): MockRiderAnswer {
@@ -82,7 +86,7 @@ function riderAnswer(done: boolean): MockRiderAnswer {
 
 export async function handleStartMock(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
+  door: AwaitedMockRouteDoor | null,
 ): Promise<MockStartAnswer> {
   if (door === null) return NO_PLACE;
   const handed = await buildMockHandOver(
@@ -98,96 +102,104 @@ export async function handleStartMock(
 
 export async function handleUpdateMock(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
+  door: AwaitedMockRouteDoor | null,
 ): Promise<MockRiderAnswer> {
   if (door === null) return NO_PLACE;
   const workspaceId = stringOf(message.workspaceId);
   const mockUid = stringOf(message.mockUid);
-  if (!isRunning(door, workspaceId, mockUid)) return NOT_RUNNING;
+  if (!(await isRunning(door, workspaceId, mockUid))) return NOT_RUNNING;
   const handed = await buildMockHandOver(workspaceId, mockUid, environmentOf(message));
   if (handed === null) return NO_MOCK;
-  return riderAnswer(door.update(handed));
+  return riderAnswer(await door.update(handed));
 }
 
 export async function handleRefreshMockValues(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
+  door: AwaitedMockRouteDoor | null,
 ): Promise<MockRiderAnswer> {
   if (door === null) return NO_PLACE;
   const workspaceId = stringOf(message.workspaceId);
   const mockUid = stringOf(message.mockUid);
-  if (!isRunning(door, workspaceId, mockUid)) return NOT_RUNNING;
+  if (!(await isRunning(door, workspaceId, mockUid))) return NOT_RUNNING;
   const mock = getMockInWorkspace(mockUid, workspaceId);
   if (mock === null) return NO_MOCK;
   const values = await resolveMockValues(mock, workspaceId, environmentOf(message));
-  return riderAnswer(door.refresh(workspaceId, mockUid, values));
+  return riderAnswer(await door.refresh(workspaceId, mockUid, values));
 }
 
 export async function handleCompareMock(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
+  door: AwaitedMockRouteDoor | null,
 ): Promise<MockCompareAnswer> {
   if (door === null) return NO_PLACE;
   const workspaceId = stringOf(message.workspaceId);
   const mockUid = stringOf(message.mockUid);
-  if (!isRunning(door, workspaceId, mockUid)) return NOT_RUNNING;
+  if (!(await isRunning(door, workspaceId, mockUid))) return NOT_RUNNING;
   const handed = await buildMockHandOver(workspaceId, mockUid, environmentOf(message));
   if (handed === null) return NO_MOCK;
-  const compared = door.compare(handed);
+  const compared = await door.compare(handed);
   return compared === null ? NOT_RUNNING : { success: true, ...compared };
 }
 
-export function handleClearMockState(message: Record<string, unknown>, door: MockRouteDoor | null): MockRiderAnswer {
+export async function handleClearMockState(
+  message: Record<string, unknown>,
+  door: AwaitedMockRouteDoor | null,
+): Promise<MockRiderAnswer> {
   if (door === null) return NO_PLACE;
-  return riderAnswer(door.clear(stringOf(message.workspaceId), stringOf(message.mockUid)));
+  return riderAnswer(await door.clear(stringOf(message.workspaceId), stringOf(message.mockUid)));
 }
 
 export async function handleStopMock(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
+  door: AwaitedMockRouteDoor | null,
 ): Promise<MockRiderAnswer> {
   if (door === null) return NO_PLACE;
   return riderAnswer(await door.stop(stringOf(message.workspaceId), stringOf(message.mockUid)));
 }
 
-export function handleListRunningMocks(
+export async function handleListRunningMocks(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
-): BridgeRpcResponse<'listRunningMocks'> {
-  return { mocks: door?.list(stringOf(message.workspaceId)) ?? [] };
+  door: AwaitedMockRouteDoor | null,
+): Promise<BridgeRpcResponse<'listRunningMocks'>> {
+  return { mocks: door === null ? [] : await door.list(stringOf(message.workspaceId)) };
 }
 
-export function handleGetMockCalls(
+export async function handleGetMockCalls(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
-): BridgeRpcResponse<'getMockCalls'> {
+  door: AwaitedMockRouteDoor | null,
+): Promise<BridgeRpcResponse<'getMockCalls'>> {
   if (door === null) return { startedAt: null, calls: [] };
   const afterSeq = typeof message.afterSeq === 'number' ? message.afterSeq : 0;
   return door.calls(stringOf(message.workspaceId), stringOf(message.mockUid), afterSeq);
 }
 
-export function handleGetMockCallDetail(
+export async function handleGetMockCallDetail(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
-): BridgeRpcResponse<'getMockCallDetail'> {
+  door: AwaitedMockRouteDoor | null,
+): Promise<BridgeRpcResponse<'getMockCallDetail'>> {
   if (door === null || typeof message.seq !== 'number') return { detail: null };
   const view: MockCallViewWire = message.view === 'raw' ? 'raw' : 'masked';
-  return { detail: door.callDetail(stringOf(message.workspaceId), stringOf(message.mockUid), message.seq, view) };
+  return {
+    detail: await door.callDetail(stringOf(message.workspaceId), stringOf(message.mockUid), message.seq, view),
+  };
 }
 
-export function handleGetMockState(
+export async function handleGetMockState(
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
-): BridgeRpcResponse<'getMockState'> {
-  return { lists: door?.state(stringOf(message.workspaceId), stringOf(message.mockUid)) ?? null };
+  door: AwaitedMockRouteDoor | null,
+): Promise<BridgeRpcResponse<'getMockState'>> {
+  return { lists: door === null ? null : await door.state(stringOf(message.workspaceId), stringOf(message.mockUid)) };
 }
 
-/** Route one bridge message over the host's door; `undefined` when the type is not ours. */
-export async function handleMockRpc(
-  type: string,
+function isMockRead(type: MockRpcType): type is MockReadType {
+  return MOCK_READS.has(type);
+}
+
+function answerWrite(
+  type: MockWriteType,
   message: Record<string, unknown>,
-  door: MockRouteDoor | null,
-): Promise<unknown> {
+  door: AwaitedMockRouteDoor | null,
+): Promise<MockStartAnswer | MockRiderAnswer | MockCompareAnswer> {
   switch (type) {
     case 'startMock':
       return handleStartMock(message, door);
@@ -201,6 +213,15 @@ export async function handleMockRpc(
       return handleClearMockState(message, door);
     case 'stopMock':
       return handleStopMock(message, door);
+  }
+}
+
+function answerRead(
+  type: MockReadType,
+  message: Record<string, unknown>,
+  door: AwaitedMockRouteDoor | null,
+): Promise<BridgeRpcResponse<MockReadType>> {
+  switch (type) {
     case 'listRunningMocks':
       return handleListRunningMocks(message, door);
     case 'getMockCalls':
@@ -209,7 +230,33 @@ export async function handleMockRpc(
       return handleGetMockCallDetail(message, door);
     case 'getMockState':
       return handleGetMockState(message, door);
-    default:
-      return undefined;
+  }
+}
+
+/**
+ * Route one bridge message; `undefined` when the type is not ours.
+ * `door` is this host's own, `null` where it runs no mocks; `wayOut`
+ * gives the door of a place a call names, `null` where this host hands
+ * nothing over a wire.
+ */
+export async function handleMockRpc(
+  type: string,
+  message: Record<string, unknown>,
+  door: AwaitedMockRouteDoor | null,
+  wayOut: MockWayOut | null = null,
+): Promise<unknown> {
+  if (!isMockRpc(type)) return undefined;
+  const answer = (through: AwaitedMockRouteDoor | null) =>
+    isMockRead(type) ? answerRead(type, message, through) : answerWrite(type, message, through);
+  try {
+    const backendId = executionPlaceBackendIdOf(message);
+    if (backendId === undefined) return await answer(door);
+    if (wayOut === null) throw new MockPlaceFailure({ reason: 'no-place' });
+    return await answer(wayOut(backendId));
+  } catch (err) {
+    if (!(err instanceof MockPlaceFailure)) throw err;
+    if (!isMockRead(type)) return { success: false, ...err.failure };
+    // A read that could not ask answers as a host with no door does, and says why beside it.
+    return { ...(await answerRead(type, message, null)), refused: err.failure };
   }
 }

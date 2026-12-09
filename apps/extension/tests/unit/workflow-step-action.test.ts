@@ -1,12 +1,12 @@
 /**
  * A step's action in the workflow form (the workflow runs plan,
  * Decisions log, S16): what changing it keeps and drops, the defaults
- * that carry the arming, and what a workflow's first session step does
- * to its refresh and its captures.
+ * that carry the arming, and that a workflow's first session step moves
+ * neither its refresh nor what its other steps expose (S86).
  */
 
-import type { DraftCallStep, DraftWorkflow } from '@openheaders/core/live';
-import type { ListenWorkflowStep, MqttRequest } from '@openheaders/core/types';
+import type { DraftCallStep, DraftSessionStep, DraftWorkflow } from '@openheaders/core/live';
+import type { MqttRequest } from '@openheaders/core/types';
 import {
   DEFAULT_SESSION_TIMEOUT_MS,
   sessionRequestOf,
@@ -14,6 +14,8 @@ import {
   withStepAction,
 } from '@openheaders/ui/workbench/components/live/step-action';
 import { describe, expect, it } from 'vitest';
+
+type ListenWorkflowStep = Extract<DraftSessionStep, { action: 'listen' }>;
 
 const LISTEN: ListenWorkflowStep = {
   uid: 'stplistn',
@@ -119,7 +121,7 @@ describe('a workflow’s first session step', () => {
   const bound = { uid: 'capbound', name: 'token', extractor: { kind: 'whole-body' as const } };
   const fresh = { uid: 'capfresh', name: 'expiry', extractor: { kind: 'whole-body' as const } };
 
-  it('sets the refresh to manual, and exposes no capture a live variable does not hold yet', () => {
+  it('leaves when the workflow runs and what its other steps expose as they were set', () => {
     const login = call('stpcall0', 'login', {
       captures: [
         { ...bound, exposed: true, liveName: 'token', liveUid: 'lvtoken1' },
@@ -128,17 +130,11 @@ describe('a workflow’s first session step', () => {
     });
     const draft = draftOf([login, call('stpcall1', 'step2')], { refresh: { kind: 'interval', seconds: 300 } });
     const out = withStepAction(draft, 1, 'listen');
-    expect(out.refresh).toEqual({ kind: 'manual' });
-    expect(out.steps[0]).toEqual({
-      ...login,
-      captures: [
-        { ...bound, exposed: true, liveName: 'token', liveUid: 'lvtoken1' },
-        { ...fresh, exposed: false, liveName: 'expiry' },
-      ],
-    });
+    expect(out.refresh).toBe(draft.refresh);
+    expect(out.steps[0]).toBe(login);
   });
 
-  it('is the first alone: a later one changes neither', () => {
+  it('as a later one does: neither changes', () => {
     const login = call('stpcall0', 'login', { captures: [{ ...fresh, exposed: true, liveName: 'expiry' }] });
     const draft = draftOf([LISTEN, login, call('stpcall1', 'step3')], { refresh: { kind: 'interval', seconds: 300 } });
     const out = withStepAction(draft, 2, 'send');

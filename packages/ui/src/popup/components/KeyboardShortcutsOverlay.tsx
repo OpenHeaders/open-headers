@@ -7,9 +7,9 @@ import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { Typography } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
+import { usePopupDialogRoom } from '../room/PopupRoom';
 import {
   POPUP_SHORTCUTS,
-  type PopupShortcutDef,
   type PopupShortcutGroup,
   type PopupShortcutId,
   usePopupShortcutChords,
@@ -44,21 +44,18 @@ interface ShortcutGroup {
 const GROUP_TITLE_KEYS: Record<PopupShortcutGroup, MessageKey> = {
   navigation: 'popup.shortcuts.groupNavigation',
   actions: 'popup.shortcuts.groupActions',
-  row: 'popup.shortcuts.groupRow',
   browser: 'popup.shortcuts.groupBrowser',
   tourGuide: 'popup.shortcuts.groupTour',
 };
 
-const GROUP_ORDER: readonly PopupShortcutGroup[] = ['navigation', 'actions', 'row', 'tourGuide', 'browser'];
+const GROUP_ORDER: readonly PopupShortcutGroup[] = ['navigation', 'actions', 'tourGuide', 'browser'];
 
 const BROWSER_SHORTCUT_KEYS: readonly string[] = isMac ? ['\u2318', '\u21E7', ','] : ['Ctrl', 'Shift', ','];
 
 /**
- * Display helpers — convert a normalized chord string (the format used
- * by the settings store and `buildChordsFromEvent`) into a single-key
- * overlay label, without modifiers. Popup shortcuts are single-key by
- * design; if a user rebinds to a modified chord we still render the
- * final key so the overlay doesn't go blank.
+ * Display helpers — turn a normalized chord string (the format used by
+ * the settings store and `buildChordsFromEvent`) into the keys the
+ * overlay draws.
  */
 const MOD_DISPLAY = isMac ? '\u2318' : 'Ctrl';
 const MOD_DISPLAY_MAP: Record<string, string> = {
@@ -89,16 +86,6 @@ function displayKeyToken(raw: string): string {
   }
 }
 
-function displayKey(chord: string): string {
-  if (!chord) return '';
-  const parts = chord.split('+');
-  const key = parts[parts.length - 1] ?? '';
-  const mods = parts.slice(0, -1).map((m) => MOD_DISPLAY_MAP[m] ?? m);
-  const label = displayKeyToken(key);
-  if (mods.length === 0) return label;
-  return isMac ? `${mods.join('')}${label}` : `${mods.join('+')}+${label}`;
-}
-
 /**
  * Render a chord as separate Kbd-ready parts (`['Shift', 'T']`) so the
  * overlay can show modifier + key as side-by-side keys joined with `+`,
@@ -113,18 +100,9 @@ function displayChordParts(chord: string): string[] {
   return [...mods, displayKeyToken(key)];
 }
 
-function buildEntryKeys(def: PopupShortcutDef, chord: string): { keys: string[]; combo: boolean } {
-  const hasModifier = chord.includes('+');
-  if (hasModifier) {
-    const parts = displayChordParts(chord);
-    return { keys: parts.length > 0 ? parts : ['—'], combo: true };
-  }
-  const primary = displayKey(chord);
-  const aliasKeys = (def.hardcodedAliases ?? [])
-    .map((alias) => displayKey(alias.toLowerCase()))
-    .filter((k) => k && k !== primary);
-  const keys = primary ? [primary, ...aliasKeys] : aliasKeys;
-  return { keys: keys.length > 0 ? keys : ['—'], combo: false };
+function buildEntryKeys(chord: string): { keys: string[]; combo: boolean } {
+  const parts = displayChordParts(chord);
+  return { keys: parts.length > 0 ? parts : ['—'], combo: chord.includes('+') };
 }
 
 interface OverlayColumns {
@@ -152,13 +130,12 @@ function useOverlayColumns(t: Translate): OverlayColumns {
     const grouped: Record<PopupShortcutGroup, ShortcutEntry[]> = {
       navigation: [],
       actions: [],
-      row: [],
       browser: [],
       tourGuide: [],
     };
     for (const def of POPUP_SHORTCUTS) {
       if (def.id === 'toggle-surface' && !surfaceSwitchAvailable) continue;
-      const entry = buildEntryKeys(def, chords[def.id]);
+      const entry = buildEntryKeys(chords[def.id]);
       grouped[def.group].push({
         id: def.id,
         keys: entry.keys,
@@ -255,6 +232,7 @@ const KeyboardShortcutsOverlay: React.FC<KeyboardShortcutsOverlayProps> = ({ vis
   // (Esc always closes).
   const helpChords = usePopupShortcutChords();
   const helpKeys = displayChordParts(helpChords['toggle-shortcuts-help']);
+  usePopupDialogRoom(visible);
 
   // Close on click outside
   useEffect(() => {

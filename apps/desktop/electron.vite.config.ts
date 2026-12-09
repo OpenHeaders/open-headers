@@ -1,10 +1,15 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { moduleHasSideEffects } from '@openheaders/core/bundling/module-side-effects';
 import { DEFAULT_CHROME } from '@openheaders/core/chrome';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import copy from 'rollup-plugin-copy';
 import type { Plugin } from 'vite';
+// By their paths on purpose: the room unit's build modules are no export
+// of its package.
+import { scriptRoomWallPlugin } from '../../packages/script-room/build/room-wall-plugin';
+import { roomWorkerTextPlugin } from '../../packages/script-room/build/room-worker-text';
 
 function git(args: string, fallback: string): string {
   try {
@@ -27,6 +32,11 @@ const buildInfo = {
 // Shipped-artifact hardening, set by the release workflow only — local
 // production builds (incl. the Playwright e2e target) stay untouched.
 const isReleaseChannel = process.env.OH_DESKTOP_CHANNEL === 'release';
+
+// The hidden Safe window's page. Its own script is the one file of the
+// app that may carry the script rooms' worker: the wall below fails a
+// build that puts the engine, or that text, in any other.
+const SAFE_PAGE = resolve(__dirname, 'src/renderer/sandbox.html');
 
 /**
  * Release-channel build-time twin of the strip-testid jsx-runtime shim:
@@ -214,6 +224,7 @@ export default defineConfig({
       externalizeDepsPlugin({
         exclude: ['@openheaders/core'],
       }),
+      scriptRoomWallPlugin(SAFE_PAGE),
     ],
     build: {
       outDir: 'dist-webpack/main',
@@ -229,6 +240,7 @@ export default defineConfig({
         },
       },
       rollupOptions: {
+        treeshake: { moduleSideEffects: moduleHasSideEffects },
         output: {
           entryFileNames: '[name].js',
           // The bytecode compile step needs a stable filename to find.
@@ -256,10 +268,10 @@ export default defineConfig({
     },
     define: {
       'process.env.RUNNING_IN_PRODUCTION': JSON.stringify(true),
-      // A build's opt-in to authoring a workflow's session steps: off
-      // unless the build sets the variable. The agent's save tool runs
+      // Whether the build authors a workflow's session steps: on unless
+      // the build sets the variable to 0. The agent's save tool runs
       // in this process; the renderer target reads the same variable.
-      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
     },
   },
 
@@ -272,6 +284,7 @@ export default defineConfig({
       externalizeDepsPlugin({
         exclude: ['@openheaders/core', 'electron-log'],
       }),
+      scriptRoomWallPlugin(SAFE_PAGE),
     ],
     build: {
       outDir: 'dist-webpack/preload',
@@ -314,12 +327,13 @@ export default defineConfig({
       // ts.worker and the main index chunk both sit near 7MB.
       chunkSizeWarningLimit: 8000,
       rollupOptions: {
-        // `sandbox.html` is the hidden script-sandbox page — a second,
-        // React-free entry whose CSP allows `new Function` for user
-        // scripts. It ships beside index.html in the renderer bundle.
+        treeshake: { moduleSideEffects: moduleHasSideEffects },
+        // `sandbox.html` is the hidden script rooms' page — a second,
+        // React-free entry whose own script carries the rooms' worker
+        // as a text. It ships beside index.html in the renderer bundle.
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
-          sandbox: resolve(__dirname, 'src/renderer/sandbox.html'),
+          sandbox: SAFE_PAGE,
         },
         onwarn(warning, warn) {
           if (
@@ -358,6 +372,14 @@ export default defineConfig({
       bootShellPalettePlugin(),
       whatsNewEntryPlugin(),
       ...(isReleaseChannel ? [stripTestIdPropsPlugin()] : []),
+      // The script rooms' worker as one text, bundled when the Safe
+      // page's script asks for it.
+      roomWorkerTextPlugin({
+        root: __dirname,
+        minify: process.env.NODE_ENV === 'production' ? 'terser' : false,
+        ...(isReleaseChannel && { terserOptions: releaseTerserOptions }),
+      }),
+      scriptRoomWallPlugin(SAFE_PAGE),
       copy({
         targets: [
           {
@@ -415,9 +437,9 @@ export default defineConfig({
       // extension's vite.config.ts injects this from its manifest
       // version; desktop uses its own package.json version (CalVer).
       __APP_VERSION__: JSON.stringify(pkgVersion),
-      // A build's opt-in to authoring a workflow's session steps: off
-      // unless the build sets the variable.
-      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING === '1'),
+      // Whether the build authors a workflow's session steps: on unless
+      // the build sets the variable to 0.
+      __WORKFLOW_SESSION_AUTHORING__: JSON.stringify(process.env.OH_WORKFLOW_SESSION_AUTHORING !== '0'),
     },
   },
 });

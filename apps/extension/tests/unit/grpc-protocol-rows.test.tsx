@@ -79,6 +79,7 @@ function renderTab(request: GrpcRequest) {
       <GrpcSettingsTab
         draft={draft}
         setDraft={setDraft}
+        place={{ own: undefined, pick: () => {} }}
         sendInvalidMessage={false}
         onSendInvalidMessageChange={() => {}}
       />,

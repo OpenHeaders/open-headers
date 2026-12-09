@@ -353,6 +353,11 @@ export const workbenchSettingsDefs = {
     'ブラウザーの組み込みの開発者ツールと同じ深さでリクエストを検査し、変更します。ページレベルの fetch だけでなく、ページの読み込み、ワーカー、iframe も対象です。オンの間、ブラウザーはアタッチされた各タブにデバッグ中のバナーを表示します。デフォルトはオフで、いつでもオンにできます。',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'デバッグモードは Chrome と Edge で利用できます。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'デバッグモードをオンにする前に確認する',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'デバッグモードをオンにするたびに、ブラウザーのデバッグバナーを示して先に確認します。',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'デバッグモードは Chrome と Edge で利用できます。',
   'workbench.settings.def.inspection.cdpScope.label': 'アタッチするタブ',
   'workbench.settings.def.inspection.cdpScope.description':
     'オンの間、デバッグモードがどのタブにアタッチするかです。「DevTools が開いている場所」は開発者ツールが開いているブラウザータブにアタッチします。「フォーカス中のタブ」は開発者ツールを開かなくてもアクティブなブラウザータブに追従します。新しいタブや内部ページに切り替えても、揺れ動かずに前のタブがアタッチされたままです。「両方」は 2 つを組み合わせます。この選択にかかわらず、個々のブラウザータブをフッターからピン留めして含めることもできます。',
@@ -463,7 +468,7 @@ export const workbenchSettingsDefs = {
     '表示のためにエグゼキューターが保持するレスポンスボディの量です。これより大きいボディはこの上限で切り詰められますが、完全なサイズは引き続き計測され報告されます。上限を上げると、開いているリクエストタブごとのメモリ使用量が増えます。',
   'workbench.settings.def.requests.executionPlace.label': '実行場所',
   'workbench.settings.def.requests.executionPlace.description':
-    'リクエストが独自に設定しない限り、このデバイスで API リクエストが接続を開く場所。',
+    'リクエストやワークフローが独自に設定しない限り、このデバイスで API リクエストとワークフローが接続を開く場所。',
   'workbench.settings.def.requests.executionPlace.option.auto.label': '自動',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'このデバイスで実行できるときはここで、できないときは実行できる唯一の場所で実行します。',
@@ -474,7 +479,7 @@ export const workbenchSettingsDefs = {
     'ワークスペースを提供するサーバーが接続を開きます。解決済みの値はそこへ送られます。',
   'workbench.settings.def.requests.allowServerExecution.label': 'サーバーでリクエストを実行',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'サーバーが選ばれたとき、または他に実行できる場所がないとき、このデバイスのリクエストをワークスペースのサーバーで実行できるようにします。リクエストはまずここで変数とシークレットを含めて組み立てられ、その後サーバーへ送られます。オフにすると、このデバイスのリクエストはどのサーバーにも送られず、実行場所のサーバーは「設定でオフ」と表示されます。',
+    'サーバーが選ばれたとき、または他に実行できる場所がないとき、このデバイスのリクエストやワークフローのステップをワークスペースのサーバーで実行できるようにします。まずここで変数とシークレットを含めて組み立てられ、その後サーバーへ送られます。オフにすると、このデバイスのリクエストとワークフローのステップはどのサーバーにも送られず、実行場所のサーバーは「設定でオフ」と表示されます。',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': '新しい順',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Server-Sent Events の一覧の順序です。新しいイベントを上に置きます。古い順に読むにはオフにしてください。一覧のツールバーでも同じ設定を変更できます。',

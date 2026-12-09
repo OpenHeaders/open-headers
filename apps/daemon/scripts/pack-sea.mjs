@@ -7,11 +7,15 @@
  * exactly like `pack.mjs` — the monorepo copy is Electron-ABI) and
  * embeds the pruned package tree as SEA assets, together with the
  * built web app and the platform's HTTP/3 helper when present. The binary unpacks them on first use
- * (`src/sea/payload.ts`). The result is verified end-to-end before
- * the script reports success: the binary boots headless, /healthz
- * answers (which proves the unpacked addon loaded — the spine opens
- * oracle.db during boot), the status probe sees it, and SIGTERM
- * exits 0.
+ * (`src/sea/payload.ts`). The entry of the script rooms' threads rides
+ * as an asset of its own (`dist-sea/room-thread.cjs`, written by the
+ * `--mode sea` pass of `vite.config.room-thread.ts`): a text the binary
+ * reads into memory and starts a thread from, never unpacked
+ * (`src/script-sandbox/room-thread-entry.ts`). The result is verified
+ * end-to-end before the script reports success: the binary boots
+ * headless, /healthz answers (which proves the unpacked addon loaded —
+ * the spine opens oracle.db during boot), the status probe sees it,
+ * SIGTERM exits 0, and its log says its scripts run in rooms.
  *
  * Run via `pnpm --filter @openheaders/daemon pack:sea` (builds first).
  * One binary per platform/arch — run on the machine you target.
@@ -62,6 +66,12 @@ if (process.platform !== 'darwin' && process.platform !== 'linux') {
 }
 if (!existsSync(path.join(outDir, 'ohd.cjs'))) {
   fail('dist-sea/ohd.cjs missing — run via `pnpm --filter @openheaders/daemon pack:sea`');
+}
+// The script rooms' thread entry — the file and the asset go by the one
+// name `src/script-sandbox/room-thread-entry.ts` reads it under.
+const ROOM_THREAD_TEXT = 'room-thread.cjs';
+if (!existsSync(path.join(outDir, ROOM_THREAD_TEXT))) {
+  fail(`dist-sea/${ROOM_THREAD_TEXT} missing — run via \`pnpm --filter @openheaders/daemon pack:sea\``);
 }
 
 // ── Stage better-sqlite3 for the system Node's ABI ────────────────────
@@ -152,7 +162,12 @@ const payloadManifest = {
 };
 writeFileSync(path.join(outDir, 'oh-payload.json'), `${JSON.stringify(payloadManifest)}\n`);
 
-const assets = { 'oh-payload.json': path.join(outDir, 'oh-payload.json') };
+// The thread entry is no payload kind: it is read into memory by its
+// name, so it has no manifest entry and nothing to unpack.
+const assets = {
+  'oh-payload.json': path.join(outDir, 'oh-payload.json'),
+  [ROOM_THREAD_TEXT]: path.join(outDir, ROOM_THREAD_TEXT),
+};
 for (const file of nativeFiles) assets[`payload/native/${file.rel}`] = file.abs;
 for (const file of webFiles) assets[`payload/web/${file.rel}`] = file.abs;
 for (const file of helperFiles) assets[`payload/helper/${file.rel}`] = file.abs;
@@ -270,7 +285,15 @@ if (exitCode !== 0) {
   console.error(daemonLog.join(''));
   fail(`daemon exited ${exitCode} on SIGTERM`);
 }
+// Read once the daemon is gone, so its whole log is in hand: the room
+// is registered right after the boot, from the embedded thread entry.
+if (!daemonLog.join('').includes('scripts run in rooms')) {
+  console.error(daemonLog.join(''));
+  fail('the binary registered no script room — its log does not say its scripts run in rooms');
+}
 
 const sizeMb = (statSync(binaryPath).size / (1024 * 1024)).toFixed(1);
-console.log(`pack-sea: verified — --version, /healthz 200, addon unpacked, status OK, SIGTERM exit 0`);
+console.log(
+  `pack-sea: verified — --version, /healthz 200, addon unpacked, status OK, SIGTERM exit 0, scripts run in rooms`,
+);
 console.log(`pack-sea: binary ${binaryPath} (${sizeMb} MB, ${process.platform}-${process.arch}, node ${process.version})`);

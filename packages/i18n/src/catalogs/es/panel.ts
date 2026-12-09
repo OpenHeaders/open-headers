@@ -70,9 +70,18 @@ export const panel = {
   'panel.filter.placeholder': 'Filtrar',
   'panel.filter.clear': 'Borrar',
   'panel.filter.clearAria': 'Borrar el filtro',
-  'panel.filter.matchCase': 'Distinguir mayúsculas y minúsculas (Alt+C)',
-  'panel.filter.wholeWord': 'Palabra completa (Alt+W)',
-  'panel.filter.regex': 'Usar expresión regular (Alt+R)',
+  'panel.filter.matchCase': 'Distinguir mayúsculas y minúsculas ({shortcut})',
+  'panel.filter.wholeWord': 'Palabra completa ({shortcut})',
+  'panel.filter.regex': 'Usar expresión regular ({shortcut})',
+  'panel.filter.info.title': 'Coincidencia de texto',
+  'panel.filter.info.summary':
+    'El texto escrito coincide en cualquier posición, sin distinguir mayúsculas de minúsculas. Tres conmutadores lo cambian.',
+  'panel.filter.info.matchCase':
+    'Distinguir mayúsculas y minúsculas: las mayúsculas y las minúsculas deben ser iguales. {shortcut}',
+  'panel.filter.info.wholeWord':
+    'Palabra completa: el texto no puede estar dentro de una palabra más larga. {shortcut}',
+  'panel.filter.info.regex': 'Expresión regular: el texto se lee como un patrón. {shortcut}',
+  'panel.filter.info.aria': 'Acerca de la coincidencia de texto',
   'panel.filter.more': 'Más',
   'panel.filter.hiddenClearFilter': 'Borrar el filtro',
   'panel.filter.hiddenDismiss': 'Descartar',
@@ -84,6 +93,7 @@ export const panel = {
   'panel.moreFilters.hideDataUrls': 'Ocultar las URL data',
   'panel.moreFilters.hideExtensionUrls': 'Ocultar las URL de extensión',
   'panel.moreFilters.blockedRequests': 'Solicitudes bloqueadas',
+  'panel.moreFilters.subdomain': 'Solicitudes a subdominios',
   'panel.moreFilters.thirdParty': 'Solicitudes de terceros',
   'panel.moreFilters.swRequests': 'Solicitudes de service worker',
   'panel.moreFilters.sendsCookies': 'Solicitudes que envían cookies',
@@ -223,6 +233,9 @@ export const panel = {
   'panel.info.moreFilters.onlyHeading': 'Mostrar solo',
   'panel.info.moreFilters.blocked': 'Solicitudes bloqueadas',
   'panel.info.moreFilters.blockedDesc': 'Restringir la lista a las solicitudes que una regla bloqueó.',
+  'panel.info.moreFilters.subdomain': 'Solicitudes a subdominios',
+  'panel.info.moreFilters.subdomainDesc':
+    'Restringir a las solicitudes enviadas a otro host bajo el dominio de la página.',
   'panel.info.moreFilters.thirdParty': 'Solicitudes de terceros',
   'panel.info.moreFilters.thirdPartyDesc': 'Restringir a las solicitudes cuyo origen difiere del de la página.',
   'panel.info.moreFilters.swRequests': 'Solicitudes de service worker',
@@ -370,6 +383,28 @@ export const panel = {
   'panel.status.theme.dark': 'Oscuro',
   'panel.status.theme.auto': 'Auto',
 
+  // ── Inspect window strip (the tab the window is on, and following) ──
+  'panel.heldWindow.follow': 'Seguir la pestaña con el foco',
+  'panel.heldWindow.stillOn': 'Sigue en',
+  'panel.heldWindow.frontNotInspectable': 'La pestaña con el foco no se puede inspeccionar.',
+  'panel.heldWindow.unsavedEdit': 'Un cambio sin guardar mantiene la ventana en esta pestaña.',
+  'panel.heldWindow.debugOn': 'El modo de depuración está activado: se depura cada pestaña que sigue.',
+  'panel.heldWindow.noTab': 'Ninguna pestaña que inspeccionar',
+  'panel.heldWindow.waiting': 'Esperando una pestaña',
+  'panel.heldWindow.waitingHint': 'Cambia a una página web para inspeccionarla.',
+  'panel.heldWindow.card.about':
+    'La ventana muestra la pestaña activa de la ventana del navegador en la que hiciste clic por última vez.',
+  'panel.heldWindow.card.off': 'Desactivado: la ventana se queda en «{tab}».',
+  'panel.heldWindow.card.on': 'Activado: la ventana está en la pestaña con el foco, «{tab}».',
+  'panel.heldWindow.card.cannotShow': 'Sigue en «{tab}»: la pestaña con el foco no se puede inspeccionar.',
+  'panel.heldWindow.card.unsavedEdit': 'Sigue en «{tab}»: un cambio sin guardar mantiene la ventana ahí.',
+  'panel.heldWindow.card.noTab':
+    'Ninguna pestaña que inspeccionar. La ventana tomará la próxima página web que pase a ser la pestaña con el foco.',
+  'panel.heldWindow.card.window': 'Ventana {number}',
+  'panel.heldWindow.card.lastClicked': 'último clic aquí',
+  'panel.heldWindow.card.legendActive': 'activa en su ventana',
+  'panel.heldWindow.card.legendOn': 'esta ventana está en ella',
+
   // ── Tool-window registry labels (activity bar / dock tabs / restore) ─
   'panel.toolWindows.network': 'Network',
   'panel.capture.collapsePlane': 'Contraer esta sección',
@@ -384,7 +419,6 @@ export const panel = {
   // ── Search tool window (station: search family) ─────────────────────
   'panel.search.placeholder': 'Buscar (pulsa Intro)',
   'panel.search.inputAria': 'Buscar en los datos capturados',
-  'panel.search.syntaxHelp': 'Ayuda de sintaxis de búsqueda',
   'panel.search.run': 'Buscar',
   'panel.search.runTitle': 'Ejecutar la búsqueda (Intro)',
   'panel.search.cancel': 'Cancelar',

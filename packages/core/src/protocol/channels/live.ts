@@ -17,6 +17,7 @@ import type {
   WorkflowRunCache,
   WorkflowStep,
 } from '../../types';
+import type { ExecutionPlaceTarget } from './requests';
 
 /**
  * Wire shape of one cached workflow run. Named alias over the core
@@ -255,6 +256,13 @@ export interface LiveRpc {
       step: CallWorkflowStep;
       /** `stepId → captureName → value`, the run's captures so far. */
       stepCaptures: Record<string, Record<string, string>>;
+      /**
+       * The run's place, when it is another backend — resolved once by
+       * the page that holds the run and named by EXPLICIT backend id on
+       * each of its calls: the step resolves on this host and that
+       * backend opens its connection. Omitted = this host sends it.
+       */
+      executionPlace?: ExecutionPlaceTarget;
     };
     res:
       | { success: true; response: StepResponse }

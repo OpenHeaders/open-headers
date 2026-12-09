@@ -22,7 +22,9 @@ function makeSnapshot(overrides: Partial<WorkspaceSnapshot> = {}): WorkspaceSnap
     workspaceVariables: [],
     vault: [],
     trustedRoots: [],
+    specRules: [],
     workspaceRoots: [],
+    people: [],
     folders: [],
     requests: [],
     requestCollections: [],
@@ -93,6 +95,7 @@ describe('buildPublicWorkspaceSnapshot', () => {
       layoutState: [{ layout: {} }] as unknown as WorkspaceSnapshot['layoutState'],
       liveFallbackPriority: [{ member: 'a' }] as unknown as WorkspaceSnapshot['liveFallbackPriority'],
       mocks: [{ mock: { uid: 'mock0001' } }] as unknown as WorkspaceSnapshot['mocks'],
+      people: [{ people: { schemaVersion: 5, rows: [{ id: 'user-john', name: 'John Doe', kind: 'user' }] } }],
       workspaceVariables: [
         {
           workspaceVariables: { schemaVersion: 5, variables: [makeVariable(), secretVar] },
@@ -149,6 +152,12 @@ describe('buildPublicWorkspaceSnapshot', () => {
     expect(snapshot.pauseMarkers).toEqual([]);
     expect(snapshot.layoutState).toEqual([]);
     expect(snapshot.liveFallbackPriority).toEqual([]);
+  });
+
+  it('drops the record the server writes by itself — a published copy names nobody', () => {
+    const input = richSnapshot();
+    expect(input.people).toHaveLength(1);
+    expect(buildPublicWorkspaceSnapshot(input).snapshot.people).toEqual([]);
   });
 
   it('carries mocks as stored and counts them for the publish review', () => {

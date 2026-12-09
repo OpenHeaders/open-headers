@@ -95,6 +95,34 @@ describe('computeCookieInsights', () => {
     expect(insights.some((i) => i.id === 'third-party-set')).toBe(true);
   });
 
+  it('a sibling host’s cookie and the whole domain’s are the site’s own, not a third party’s', () => {
+    const insights = computeCookieInsights(t, {
+      url: 'https://auth.openheaders.io/login',
+      request: [],
+      response: [
+        row({ name: 'sid', secure: true, domain: 'auth.openheaders.io' }),
+        row({ name: 'site', secure: true, domain: '.openheaders.io' }),
+      ],
+      pageOrigin: 'https://app.openheaders.io',
+      now: NOW,
+    });
+    expect(insights.some((i) => i.id === 'third-party-set')).toBe(false);
+  });
+
+  it('names only the other site’s cookies among a response’s', () => {
+    const insights = computeCookieInsights(t, {
+      url: 'https://auth.openheaders.io/login',
+      request: [],
+      response: [
+        row({ name: 'sid', secure: true, domain: 'auth.openheaders.io' }),
+        row({ name: 'tp', secure: true, domain: '.openheaders.dev' }),
+      ],
+      pageOrigin: 'https://app.openheaders.io',
+      now: NOW,
+    });
+    expect(insights.find((i) => i.id === 'third-party-set')?.cookieNames).toEqual(['tp']);
+  });
+
   it('problemCookieNames lifts every cookieNames entry', () => {
     const set = problemCookieNames([
       { id: 'x', severity: 'warn', title: '', cookieNames: ['a', 'b'] },

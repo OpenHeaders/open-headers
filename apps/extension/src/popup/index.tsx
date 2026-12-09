@@ -12,6 +12,7 @@ import '@/host/install-popup-resize-squelch';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import { eagerInitRendererMirrors, LocaleProvider, ThemeProvider } from '@openheaders/ui/context';
 import App from '@openheaders/ui/popup/App';
+import { PopupRoomProvider } from '@openheaders/ui/popup/room/PopupRoom';
 import { installErrorFunnel } from '@openheaders/ui/shared/error-funnel';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
@@ -38,7 +39,9 @@ root.render(
         <LocaleProvider>
           <ThemeProvider>
             <AntApp>
-              <App resolveIdentity={resolvePopupIdentity} />
+              <PopupRoomProvider>
+                <App resolveIdentity={resolvePopupIdentity} />
+              </PopupRoomProvider>
             </AntApp>
           </ThemeProvider>
         </LocaleProvider>

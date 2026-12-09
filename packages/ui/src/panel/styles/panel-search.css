@@ -176,6 +176,12 @@
   font-size: 10px;
 }
 
+/* A storage group's "partitioned" mark is one word: the origin gives
+ * way before it does. */
+.dt-search-group > summary > .dt-storage-partition-chip {
+  max-width: none;
+}
+
 /* Match count badge shown on the right of the group summary — gives
  * at-a-glance density info ("which files have lots of hits") so the
  * user can triage without expanding every group. */

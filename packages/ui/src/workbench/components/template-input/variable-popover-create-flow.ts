@@ -2,13 +2,44 @@
  * Create flow for `VariableHoverPopover` — which "Add to" control to
  * show for an unresolved reference, the scope Save commits to, and any
  * unavailability hint, all derived together so they can't drift.
+ *
+ * A place the person may not write to is not offered: it is absent from
+ * "Add to", and a reference locked to it has nothing to add.
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { VariableLookupResult } from '@openheaders/ui/shared/hooks/variables/useVariableLookup';
+import type { CollectionFamily } from '@openheaders/ui/shared/variables';
+import type { VariableOffers } from '../../offers/variable-offers';
 import type { ScopeKey } from '../shared/scope-colors';
 
 export type CreateScope = 'environment' | 'collection' | 'workspace' | 'vault';
+
+/**
+ * Whether a new variable may be written to each place that asks an act.
+ * The Vault is not among them: a secret asks nothing.
+ */
+export type CreatePlacesHeld = Readonly<Record<Exclude<CreateScope, 'vault'>, boolean>>;
+
+/**
+ * The places held, from the shell's answers and the tree the card's
+ * collection is in — `null` where the card stands in no collection, or
+ * in one no list holds.
+ */
+export function createPlacesHeldOf(
+  offers: VariableOffers,
+  collectionFamily: CollectionFamily | null,
+): CreatePlacesHeld {
+  return {
+    environment: offers.save.environment,
+    workspace: offers.save.workspace,
+    collection: collectionFamily !== null && offers.save.collection[collectionFamily],
+  };
+}
+
+function placeHeld(scope: CreateScope, held: CreatePlacesHeld): boolean {
+  return scope === 'vault' || held[scope];
+}
 
 /** Reference namespace → its create scope. Only the user-creatable
  *  namespaces map; reserved/runtime ones (live, step, file, dynamic)
@@ -49,6 +80,7 @@ export function buildCreateOptions(
   namespace: VariableLookupResult['namespace'],
   hasActiveEnv: boolean,
   hasCollection: boolean,
+  held: CreatePlacesHeld,
   t: Translate,
 ): CreateOption[] {
   // Reserved / runtime-only namespaces aren't creatable from the
@@ -57,12 +89,13 @@ export function buildCreateOptions(
   if (namespace === 'live' || namespace === 'step' || namespace === 'file' || namespace === 'dynamic') {
     return [];
   }
-  // Show every creatable destination regardless of the reference's
-  // explicit namespace. The user picks where the variable should
-  // live; the namespace dictates where the resolver looks but doesn't
-  // constrain where storage happens.
+  // Show every creatable destination the person may write to,
+  // regardless of the reference's explicit namespace. The user picks
+  // where the variable should live; the namespace dictates where the
+  // resolver looks but doesn't constrain where storage happens.
   const all: CreateScope[] = ['environment', 'collection', 'workspace', 'vault'];
   return all
+    .filter((k) => placeHeld(k, held))
     .map<CreateOption | null>((k) => {
       switch (k) {
         case 'environment':
@@ -90,7 +123,8 @@ export function buildCreateOptions(
 
 /** How "Add to" is presented: a fixed label (a namespaced ref locks the
  *  scope), a switchable dropdown (a bare ref), or none (a reserved
- *  namespace — nothing creatable). */
+ *  namespace, or a scope the person may not write to — nothing
+ *  creatable). */
 export type CreatePicker = 'fixed' | 'dropdown' | 'none';
 
 export interface CreateFlow {
@@ -101,8 +135,10 @@ export interface CreateFlow {
   /** Scope to label when `picker === 'fixed'`, even if it isn't creatable
    *  in this context. */
   fixedScope: CreateScope | null;
-  /** Why a locked / offered scope isn't creatable here, for the hint. */
-  unavailable: 'no-active-env' | 'no-collection' | null;
+  /** Why a locked / offered scope isn't creatable here, for the hint.
+   *  `not-held` has no hint: the reference reads as not defined and its
+   *  value is not typed. */
+  unavailable: 'no-active-env' | 'no-collection' | 'not-held' | null;
 }
 
 /** Single source of truth for the create flow — which "Add to" control to
@@ -114,8 +150,13 @@ export function resolveCreateFlow(
   namespaceScope: CreateScope | null,
   addTo: CreateScope | null,
   createOptions: CreateOption[],
+  held: CreatePlacesHeld,
 ): CreateFlow {
   const enabled = (key: CreateScope) => createOptions.some((o) => o.key === key && !o.disabled);
+
+  if (namespaceScope && !placeHeld(namespaceScope, held)) {
+    return { picker: 'none', scope: null, fixedScope: null, unavailable: 'not-held' };
+  }
 
   if (namespaceScope) {
     const available = enabled(namespaceScope);

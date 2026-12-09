@@ -1,6 +1,7 @@
 /**
- * The Add cookie form's paste row — a `Set-Cookie` or `Cookie` header
- * pasted here fills the fields below it.
+ * The Add cookie form's paste row — a `Set-Cookie` or `Cookie` header,
+ * or the code that writes, prints or sends a cookie, pasted here fills
+ * the fields below it.
  *
  * It must never read as the form's first field: it is a shortcut, set
  * apart by a dashed outline and the fill glyph, with a caption that is
@@ -19,6 +20,15 @@
  * Text holding SEVERAL cookies fills nothing: where the host takes a
  * batch (`onList`) it becomes the form's checklist, otherwise the
  * caption says to paste one at a time.
+ *
+ * A paste can hold lines or statements that could not be read beside
+ * ones that could: what was read fills the form or the checklist, and
+ * the caption counts the rest.
+ *
+ * Text the row could not use stays in it to be mended. It keeps its
+ * line breaks there — the one line shows a mark for each (see
+ * `cookie-paste-one-line`) — so what Enter reads after an edit is still
+ * the text that was pasted, mended, and not its lines run together.
  */
 
 import { CheckOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -26,12 +36,10 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Input } from 'antd';
 import { useState } from 'react';
 import type { CookieEditFormValues } from '../../../data/cookies/cookie-edit';
-import {
-  type CookiePasteFill,
-  fillFromPaste,
-  type PastedCookie,
-  readCookiePaste,
-} from '../../../data/cookies/cookie-paste';
+import { type CookiePasteFill, fillFromPaste } from '../../../data/cookies/cookie-paste';
+import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
+import { editOnOneLine, showOnOneLine, withPlainLineBreaks } from '../../../data/cookies/cookie-paste-one-line';
+import { readCookiePaste } from '../../../data/cookies/cookie-paste-read';
 import { CookiePasteInfo } from './CookieEditFieldInfo';
 
 type PasteFailure = { kind: 'several'; count: number } | { kind: 'unreadable' };
@@ -56,29 +64,34 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
   const t = useT();
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<PasteFailure | null>(null);
+  // How many lines or statements of the paste now showing were not read.
+  const [unread, setUnread] = useState(0);
 
   const read = (raw: string): void => {
     if (raw.trim() === '') return;
     const now = Date.now();
-    const cookies = readCookiePaste(raw, now);
+    const { cookies, unread: notRead } = readCookiePaste(raw, now);
     if (cookies.length > 1 && onList !== undefined) {
       setText('');
       setFailure(null);
+      setUnread(notRead);
       onList(cookies);
       return;
     }
     if (cookies.length !== 1) {
-      setText(raw);
+      setText(withPlainLineBreaks(raw));
       setFailure(cookies.length === 0 ? { kind: 'unreadable' } : { kind: 'several', count: cookies.length });
       return;
     }
     setText('');
     setFailure(null);
+    setUnread(notRead);
     onList?.(null);
     onFill(fillFromPaste(values, cookies[0], now));
   };
 
   const placeholder = t('panel.inspector.cookies.edit.paste.placeholder');
+  const notReadNote = unread > 0 ? t('panel.inspector.cookies.edit.paste.unread', { count: unread }) : '';
   const undo = (label: string, run: () => void) => (
     <Button type="link" size="small" disabled={disabled} onClick={run}>
       {label}
@@ -91,14 +104,14 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
         size="small"
         className="dt-cookie-paste-input"
         prefix={<ThunderboltOutlined />}
-        value={text}
+        value={showOnOneLine(text)}
         placeholder={placeholder}
         aria-label={placeholder}
         disabled={disabled}
         allowClear
         status={failure !== null ? 'error' : undefined}
         onChange={(e) => {
-          setText(e.target.value);
+          setText(editOnOneLine(text, e.target.value));
           setFailure(null);
         }}
         onPaste={(e) => {
@@ -120,7 +133,9 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
         <div className="dt-cookie-paste-status dt-cookie-paste-status--done">
           <span>
             <CheckOutlined />
-            {t('panel.inspector.cookies.edit.paste.listed', { count: listed })}
+            {[t('panel.inspector.cookies.edit.paste.listed', { count: listed }), notReadNote]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
           {undo(t('panel.inspector.cookies.edit.paste.undo'), () => onList?.(null))}
         </div>
@@ -129,13 +144,14 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
           <span>
             <CheckOutlined />
             {[
-              fill.fromSetCookie
-                ? t('panel.inspector.cookies.edit.paste.filledSetCookie')
+              fill.whole
+                ? t('panel.inspector.cookies.edit.paste.filledWhole')
                 : t('panel.inspector.cookies.edit.paste.filledPair'),
               fill.ignored.length > 0
                 ? t('panel.inspector.cookies.edit.paste.ignored', { list: fill.ignored.join(', ') })
                 : '',
               fill.expired ? t('panel.inspector.cookies.edit.paste.expired') : '',
+              notReadNote,
             ]
               .filter(Boolean)
               .join(' · ')}

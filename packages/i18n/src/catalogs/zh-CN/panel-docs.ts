@@ -17,9 +17,14 @@ import type { Catalog } from '../../types';
 
 export const panelDocs = {
   // ── Docs tool-window navigation ─────────────────────────────────────
-  'panel.docs.nav.group.panel': 'Panel',
   'panel.docs.nav.filterSyntax.title': '筛选语法',
-  'panel.docs.nav.filterSyntax.summary': '文本 token、属性筛选器和匹配开关——每张卡片都筛选同一份共享的示例捕获。',
+  'panel.docs.nav.filterSyntax.summary': '筛选输入框读取的内容。',
+  'panel.docs.nav.filterText.summary': '普通词条、用前置减号排除、用引号匹配精确短语。',
+  'panel.docs.nav.filterProperties.summary':
+    '检查请求某个属性的 key:value token——域名、状态、方法、类型、标头、大小、缓存。',
+  'panel.docs.nav.filterToggles.summary': '区分大小写、全字匹配和正则——每个筛选输入框里的三个开关及其快捷键。',
+  'panel.docs.nav.filterOtherInputs.summary':
+    'Headers、Cookies 和 Initiator 筛选器的属性键，以及纯文本输入框匹配的内容。',
 
   // ── Docs tool window: Filter Syntax section body ─────────────────────
   // Filter grammar, toggle glyphs, chords, the × clear glyph, and the
@@ -42,7 +47,6 @@ export const panelDocs = {
   'panel.docs.filterExample.captureHeading': '示例捕获',
   'panel.docs.filterSyntax.headingProperty': '属性筛选器',
   'panel.docs.filterSyntax.headingToggles': '匹配开关',
-  'panel.docs.filterSyntax.headingElsewhere': '其他各处',
 
   'panel.docs.filterSyntax.textTitle': '文本',
   'panel.docs.filterSyntax.text1':
@@ -110,12 +114,12 @@ export const panelDocs = {
   'panel.docs.filterSyntax.matchCase1Prefix': '关闭时（默认），',
   'panel.docs.filterSyntax.matchCase1And': '和',
   'panel.docs.filterSyntax.matchCase1Suffix': '是同一个筛选。开启后，词条必须与 URL 的大小写完全一致。',
-  'panel.docs.filterSyntax.matchCaseCaption': '开启 Aa 后，“Users”不匹配任何内容——捕获中的所有 URL 都是小写。',
+  'panel.docs.filterSyntax.matchCaseCaption': '开启 {glyph} 后，“Users”不匹配任何内容——捕获中的所有 URL 都是小写。',
 
   'panel.docs.filterSyntax.wholeWordTitle': '全字匹配',
   'panel.docs.filterSyntax.wholeWord1Prefix': '词条只在单词边界处匹配——',
   'panel.docs.filterSyntax.wholeWord1Suffix': '等字符都算作边界。当短词条埋在较长单词中时使用它。',
-  'panel.docs.filterSyntax.wholeWordCaption': '“user”不再匹配“users”内部——关闭 ab 时，请求 #7 本会匹配。',
+  'panel.docs.filterSyntax.wholeWordCaption': '“user”不再匹配“users”内部——关闭 {glyph} 时，请求 #7 本会匹配。',
 
   'panel.docs.filterSyntax.regexTitle': '正则',
   'panel.docs.filterSyntax.regex1':

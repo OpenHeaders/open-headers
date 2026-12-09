@@ -29,4 +29,5 @@ export {
 } from './concepts';
 export { ConditionsSection } from './conditions';
 export { ComparisonSection, ParadigmSection, RoadmapSection } from './open-headers';
+export { ApiRequestsOverviewSection, WorkflowsOverviewSection } from './overviews';
 export { KeyboardShortcutsSection, ResourceTypesSection } from './reference';

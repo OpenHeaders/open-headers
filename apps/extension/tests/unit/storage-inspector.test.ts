@@ -27,6 +27,17 @@ const getAllFramesSpy = (): ReturnType<typeof vi.fn> =>
   chrome.webNavigation.getAllFrames as unknown as ReturnType<typeof vi.fn>;
 const executeScriptSpy = (): ReturnType<typeof vi.fn> =>
   chrome.scripting.executeScript as unknown as ReturnType<typeof vi.fn>;
+const getPartitionKeySpy = (): ReturnType<typeof vi.fn> =>
+  chrome.cookies.getPartitionKey as unknown as ReturnType<typeof vi.fn>;
+
+/** The browser's word on a frame: the page's site, and whether the frame is embedded by another site. */
+function partitionAnswers(crossSiteFrames: number[]) {
+  getPartitionKeySpy().mockImplementation(({ frameId }: { frameId: number }) =>
+    Promise.resolve({
+      partitionKey: { topLevelSite: 'https://openheaders.io', hasCrossSiteAncestor: crossSiteFrames.includes(frameId) },
+    }),
+  );
+}
 
 function frame(overrides: Partial<chrome.webNavigation.GetAllFrameResultDetails>) {
   return {
@@ -45,6 +56,8 @@ function frame(overrides: Partial<chrome.webNavigation.GetAllFrameResultDetails>
 beforeEach(() => {
   getAllFramesSpy().mockReset();
   executeScriptSpy().mockReset();
+  getPartitionKeySpy().mockReset();
+  getPartitionKeySpy().mockResolvedValue({ partitionKey: {} });
 });
 
 afterEach(() => {
@@ -95,6 +108,63 @@ describe('listStorageScopes', () => {
   it('returns null when frame enumeration fails', async () => {
     getAllFramesSpy().mockRejectedValue(new Error('no such tab'));
     expect((await listStorageScopes(42)).scopes).toBeNull();
+  });
+
+  it('asks every frame its origin at once and the browser where each frame’s stores are', async () => {
+    getAllFramesSpy().mockResolvedValue([
+      frame({ frameId: 0, url: 'https://app.openheaders.io/' }),
+      frame({ frameId: 5, url: 'https://widgets.openheaders.dev/embed', frameType: 'sub_frame' }),
+      frame({ frameId: 6, url: 'https://box.openheaders.io/', frameType: 'sub_frame' }),
+      frame({ frameId: 8, url: 'https://app.openheaders.io/nested', frameType: 'sub_frame' }),
+    ]);
+    executeScriptSpy().mockResolvedValue([
+      { frameId: 0, result: 'https://app.openheaders.io' },
+      { frameId: 5, result: 'https://widgets.openheaders.dev' },
+      { frameId: 6, result: 'null' },
+      { frameId: 8, result: 'https://app.openheaders.io' },
+    ]);
+    partitionAnswers([5, 6, 8]);
+
+    const { scopes } = await listStorageScopes(42);
+
+    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
+    expect(executeScriptSpy().mock.calls[0][0].target).toEqual({ tabId: 42, allFrames: true });
+    expect(getPartitionKeySpy().mock.calls.map(([details]) => details)).toEqual([
+      { tabId: 42, frameId: 0 },
+      { tabId: 42, frameId: 5 },
+      { tabId: 42, frameId: 6 },
+      { tabId: 42, frameId: 8 },
+    ]);
+    // The sandboxed frame holds no store; the nested frame of the page's
+    // own origin holds one of its own.
+    expect(scopes?.map((s) => [s.frameId, s.origin, s.partition])).toEqual([
+      [0, 'https://app.openheaders.io', { topLevelSite: 'https://openheaders.io', crossSite: false }],
+      [8, 'https://app.openheaders.io', { topLevelSite: 'https://openheaders.io', crossSite: true }],
+      [5, 'https://widgets.openheaders.dev', { topLevelSite: 'https://openheaders.io', crossSite: true }],
+    ]);
+  });
+
+  it('lists a page that refuses scripts by its frames’ addresses', async () => {
+    getAllFramesSpy().mockResolvedValue([
+      frame({ frameId: 0, url: 'https://openheaders.io/' }),
+      frame({ frameId: 3, url: 'https://cdn.openheaders.io/embed', frameType: 'sub_frame' }),
+    ]);
+    executeScriptSpy().mockRejectedValue(new Error('Cannot access contents of the page'));
+
+    const { scopes } = await listStorageScopes(42);
+    expect(scopes?.map((s) => s.origin)).toEqual(['https://openheaders.io', 'https://cdn.openheaders.io']);
+  });
+
+  it('counts frames of one origin as one store on a browser that does not say where stores are', async () => {
+    getAllFramesSpy().mockResolvedValue([
+      frame({ frameId: 0, url: 'https://openheaders.io/' }),
+      frame({ frameId: 8, url: 'https://openheaders.io/nested', frameType: 'sub_frame' }),
+    ]);
+    getPartitionKeySpy().mockRejectedValue(new Error('not supported'));
+
+    const { scopes } = await listStorageScopes(42);
+    expect(scopes).toHaveLength(1);
+    expect(scopes?.[0].partition).toBeUndefined();
   });
 });
 
@@ -190,6 +260,22 @@ describe('storage-key stamping (CDP tier)', () => {
     expect(scopes?.map((s) => s.storageKey)).toEqual([
       'https://app.openheaders.io/',
       'https://cdn.openheaders.io/^0https://app.openheaders.io',
+    ]);
+  });
+
+  it('never stamps a store embedded by another site with the key of its origin’s own store', async () => {
+    getAllFramesSpy().mockResolvedValue([
+      ...FRAMES,
+      frame({ frameId: 8, url: 'https://app.openheaders.io/nested', frameType: 'sub_frame' }),
+    ]);
+    partitionAnswers([8]);
+    registerStorageCdpAccess(fakeAccess());
+
+    const { scopes } = await listStorageScopes(42);
+    expect(scopes?.map((s) => [s.frameId, s.storageKey])).toEqual([
+      [0, 'https://app.openheaders.io/'],
+      [3, 'https://cdn.openheaders.io/^0https://app.openheaders.io'],
+      [8, undefined],
     ]);
   });
 

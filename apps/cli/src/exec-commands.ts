@@ -31,7 +31,7 @@ interface RunOutcome {
   ok: boolean;
   /** Not run because a server's wait still runs — `message` says how long is left. */
   refused?: boolean;
-  /** A person stopped the run from the app — `message` says where; nothing was written. */
+  /** The run was stopped while it went — `message` says where; nothing was written. */
   stopped?: boolean;
   failedStepId?: string;
   failedPhase?: string;

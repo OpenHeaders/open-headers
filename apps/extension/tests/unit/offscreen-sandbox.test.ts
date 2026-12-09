@@ -1,8 +1,14 @@
 /**
- * Drives the sandboxed script runner through its real postMessage
- * protocol — in jsdom `window.parent === window`, so the test plays the
- * offscreen broker: it posts `script.execute`, answers the sandbox's
- * `script.host-request` messages, and resolves on `script.result`.
+ * What a request's script reads and does on this host, in the room it
+ * runs in — the engine's room (`@openheaders/script-room`), which the
+ * sandbox page's workers serve: a session's `oh.session` across its
+ * hooks, the request mutations a script leaves, `oh.require` over the
+ * workspace's packages, and what `oh.sendRequest` hands the host.
+ *
+ * The room is opened on the test's own thread: the frame and the worker
+ * a browser puts around it are the room unit's and the built
+ * extension's to hold. The test plays the host: it answers each `oh.*`
+ * call a run makes and reads the run's result.
  */
 
 import type {
@@ -11,8 +17,10 @@ import type {
   ScriptHostRequest,
   ScriptPackageModule,
 } from '@openheaders/core/scripts';
-import { describe, expect, it } from 'vitest';
-import '@/offscreen/sandbox';
+import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { runOneShot } from '@openheaders/script-room/one-shot-run';
+import { type RunHost, sessionRuns } from '@openheaders/script-room/session-runs';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const BASE_REQUEST: RequestSnapshot = {
   method: 'GET',
@@ -25,7 +33,34 @@ const BASE_REQUEST: RequestSnapshot = {
 
 let nextExecution = 0;
 
-function runInSandbox(
+/** What the run under way asked of its host, and what answers it. */
+let hostRequests: ScriptHostRequest[] = [];
+let answerHostRequest: (req: ScriptHostRequest) => unknown = () => null;
+
+/** Faults a room told its host of: none, in every case here. */
+const faults: string[] = [];
+
+const host: RunHost = {
+  async answer(request) {
+    hostRequests.push(request);
+    return { executionId: request.executionId, rpcId: request.rpcId, ok: true, value: answerHostRequest(request) };
+  },
+  limits: ROOM_LIMITS,
+  noteFault: (detail) => faults.push(detail),
+};
+
+/** The live sessions' rooms: one a session, from its first hook to its end. */
+const sessions = sessionRuns(host);
+
+function endSession(sessionId: string): void {
+  sessions.end(sessionId);
+}
+
+afterEach(() => {
+  expect(faults).toEqual([]);
+});
+
+async function runInSandbox(
   source: string,
   onHostRequest: (req: ScriptHostRequest) => unknown,
   packages?: ScriptPackageModule[],
@@ -33,57 +68,23 @@ function runInSandbox(
 ): Promise<{ result: ScriptExecutionResult; hostRequests: ScriptHostRequest[] }> {
   nextExecution += 1;
   const executionId = `exec-${nextExecution}`;
-  const hostRequests: ScriptHostRequest[] = [];
-  return new Promise((resolve) => {
-    const listener = (ev: MessageEvent) => {
-      const data = ev.data as
-        | { type: 'script.host-request'; request: ScriptHostRequest }
-        | { type: 'script.result'; result: ScriptExecutionResult }
-        | undefined;
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'script.host-request' && data.request.executionId === executionId) {
-        hostRequests.push(data.request);
-        window.postMessage(
-          {
-            type: 'script.host-response',
-            response: {
-              executionId: data.request.executionId,
-              rpcId: data.request.rpcId,
-              ok: true,
-              value: onHostRequest(data.request),
-            },
+  hostRequests = [];
+  answerHostRequest = onHostRequest;
+  const result =
+    sessionId === undefined
+      ? await runOneShot({ executionId, kind: 'pre-request', source, request: BASE_REQUEST, packages }, host)
+      : await sessions.run({
+          executionId,
+          kind: 'ws-on-message',
+          source,
+          packages,
+          sessionId,
+          hook: {
+            kind: 'ws-on-message',
+            message: { direction: 'down', text: 'hi', dataBase64: 'aGk=', binary: false, index: 0 },
           },
-          '*',
-        );
-        return;
-      }
-      if (data.type === 'script.result' && data.result.executionId === executionId) {
-        window.removeEventListener('message', listener);
-        resolve({ result: data.result, hostRequests });
-      }
-    };
-    window.addEventListener('message', listener);
-    window.postMessage(
-      {
-        type: 'script.execute',
-        request:
-          sessionId === undefined
-            ? { executionId, kind: 'pre-request', source, request: BASE_REQUEST, packages }
-            : {
-                executionId,
-                kind: 'ws-on-message',
-                source,
-                packages,
-                sessionId,
-                hook: {
-                  kind: 'ws-on-message',
-                  message: { direction: 'down', text: 'hi', dataBase64: 'aGk=', binary: false, index: 0 },
-                },
-              },
-      },
-      '*',
-    );
-  });
+        });
+  return { result, hostRequests };
 }
 
 describe('sandbox session context', () => {
@@ -98,10 +99,10 @@ describe('sandbox session context', () => {
     expect(second.result.succeeded).toBe(true);
     expect(second.result.consoleLog.some((e) => e.args.join(' ') === 'count 2')).toBe(true);
 
-    window.postMessage({ type: 'script.session-end', sessionId: 'send-1' }, '*');
+    endSession('send-1');
     const after = await runInSandbox(`console.log('count', typeof oh.session.count);`, () => null, undefined, 'send-1');
     expect(after.result.consoleLog.some((e) => e.args.join(' ') === 'count undefined')).toBe(true);
-    window.postMessage({ type: 'script.session-end', sessionId: 'send-1' }, '*');
+    endSession('send-1');
   });
 
   it('exposes no oh.session to a one-shot execution', async () => {

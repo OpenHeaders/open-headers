@@ -13,6 +13,7 @@
  * separating space.
  */
 
+import { plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const sharedChrome = {
@@ -35,17 +36,27 @@ export const sharedChrome = {
   'shared.chrome.debug.attachTo': '附加到',
   'shared.chrome.debug.includeThisTab': '包含此浏览器标签页',
   'shared.chrome.debug.pinThisTabAria': '固定此浏览器标签页',
-  'shared.chrome.debug.attachedTabs': '已附加的标签页',
-  'shared.chrome.debug.noTabsAttached': '尚未附加任何标签页',
   'shared.chrome.debug.bannerNote':
     '调试模式开启时，浏览器的横幅“OH started debugging this browser”会显示在每个标签页上——不仅是已附加的那些。',
-  'shared.chrome.debug.tabNumber': '标签页 #{number}',
   'shared.chrome.debug.tabFallback': '标签页 {id}',
-  'shared.chrome.debug.onThisTab': '你正在此标签页上',
   'shared.chrome.debug.switchTo': '切换到 {target}',
   'shared.chrome.debug.dormantTooltip':
     '调试模式已开启，但此标签页在其范围之外——你的调试层级规则的 nav / worker / OOPIF 效果在这里处于休眠状态。请在调试模式中将其纳入范围（更改范围或固定此标签页）。它们仍会作用于页面请求（xhr/fetch）。',
   'shared.chrome.debug.tabOutOfScope': '标签页超出范围',
+  'shared.chrome.debug.pausedOnTab': '调试模式在此标签页上已暂停。',
+  'shared.chrome.debug.pausedShort': '在此标签页上已暂停',
+  'shared.chrome.debug.resume': '恢复',
+  'shared.chrome.debug.pausedOn': '在“{tab}”上已暂停',
+  'shared.chrome.debug.browserWindow': '窗口 {number}',
+  'shared.chrome.debug.browserTabs': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 个标签页' }),
+  'shared.chrome.debug.legendAttached': '已附加',
+  'shared.chrome.debug.legendPaused': '已暂停',
+  'shared.chrome.debug.legendActive': '在其窗口中处于活动状态',
+  'shared.chrome.debug.ask.title': '开启调试模式？',
+  'shared.chrome.debug.ask.body': '调试模式开启时，浏览器会在每个标签页上显示此横幅。',
+  'shared.chrome.debug.ask.turnOn': '开启',
+  'shared.chrome.debug.ask.dontShow': '不再显示',
 
   // ── System Status pill ─────────────────────────────────────────────
   'shared.chrome.status.title': '系统',

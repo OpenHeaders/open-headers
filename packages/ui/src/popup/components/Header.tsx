@@ -1,4 +1,4 @@
-import { NodeExpandOutlined, SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
 import { hasCapability } from '@openheaders/core/capabilities';
 import { hostNavigation } from '@openheaders/core/navigation';
@@ -7,27 +7,21 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { NotificationsIcon } from '@openheaders/ui/shared/notifications';
 import { useSurface } from '@openheaders/ui/shared/surface';
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
-import { useSetting, useSettingsReady } from '@openheaders/ui/workbench/settings/hooks';
-import { App, Button, Space, Switch, Tooltip, Typography, theme } from 'antd';
+import { App, Button, Space, Tooltip, Typography } from 'antd';
 import type React from 'react';
-import { useCallback, useEffect } from 'react';
-import { useKeyboardNav } from '../shortcuts/KeyboardNavContext';
+import { useCallback } from 'react';
+import { usePopupKeyActions } from '../shortcuts/KeyboardNavContext';
 import { usePopupShortcutLabel } from '../shortcuts/popup-shortcuts';
 import { SurfaceTargetIcon } from './SurfaceTargetIcon';
 import WorkspacePill from './WorkspacePill';
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 
 const Header: React.FC = () => {
-  const { token } = theme.useToken();
   const { message } = App.useApp();
   const t = useT();
   const surface = useSurface();
-  const { setHeaderActions } = useKeyboardNav();
-  const [isRulesExecutionPaused, setIsRulesExecutionPaused] = useSetting('rulesEngine.paused');
-  const settingsReady = useSettingsReady();
   const openSettingsLabel = usePopupShortcutLabel('open-settings');
-  const togglePauseLabel = usePopupShortcutLabel('toggle-rules-pause');
   const toggleSurfaceLabel = usePopupShortcutLabel('toggle-surface');
 
   const handleSwitchSurface = useCallback(async (): Promise<void> => {
@@ -52,35 +46,27 @@ const Header: React.FC = () => {
   // A host with only the popup has nothing to switch to: no button, no shortcut.
   const canSwitchSurface = hasCapability('surfaceSwitch');
 
-  useEffect(() => {
-    setHeaderActions(
-      canSwitchSurface
-        ? {
-            onToggleSurface: () => {
-              void handleSwitchSurface();
-            },
-          }
-        : {},
-    );
-  }, [setHeaderActions, handleSwitchSurface, canSwitchSurface]);
-
   const switchTooltip =
     surface.mode === 'popup' ? t('popup.header.switchToSidePanel') : t('popup.header.switchToPopup');
 
-  const handleGlobalRulesToggle = async (checked: boolean): Promise<void> => {
-    setIsRulesExecutionPaused(!checked);
-    message.success(checked ? t('popup.header.rulesResumed') : t('popup.header.rulesPaused'));
-  };
-
-  const handleOpenSettings = (): void => {
+  const handleOpenSettings = useCallback((): void => {
     void openWorkspace({ kind: 'open-settings' }, surface.mode);
-  };
+  }, [surface.mode]);
+
+  usePopupKeyActions({
+    onOpenSettings: handleOpenSettings,
+    onToggleSurface: canSwitchSurface
+      ? () => {
+          void handleSwitchSurface();
+        }
+      : undefined,
+  });
 
   // Sidepanel is narrower than the popup. Drop the logo + brand
   // wordmark there so the workspace pill and right-side controls
-  // (surface switch, pause toggle, settings) keep their breathing
-  // room. The StatusPill (rendered in the footer) is the single
-  // source of truth for desktop-app connection state on both surfaces.
+  // (surface switch, settings) keep their breathing room. The
+  // StatusPill (rendered in the footer) is the single source of truth
+  // for desktop-app connection state on both surfaces.
   const isSidepanel = surface.mode === 'sidepanel';
 
   return (
@@ -101,52 +87,6 @@ const Header: React.FC = () => {
         <WorkspacePill />
       </Space>
       <Space align="center" size={12}>
-        <div
-          className="header-rules-toggle"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '0 8px',
-            borderLeft: `1px solid ${token.colorBorderSecondary}`,
-          }}
-        >
-          <NodeExpandOutlined
-            style={{
-              fontSize: '14px',
-              color: isRulesExecutionPaused ? token.colorWarning : token.colorTextSecondary,
-            }}
-          />
-          <Text
-            style={{
-              fontSize: '12px',
-              color: isRulesExecutionPaused ? token.colorWarning : token.colorTextSecondary,
-            }}
-          >
-            {t('popup.header.rulesLabel')}
-          </Text>
-          {/* Mount the switch only after settings hydrate, else it animates from
-              the default on popup re-open; width reserved so the chip can't shift. */}
-          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 64 }}>
-            {settingsReady && (
-              <Tooltip
-                title={
-                  <ShortcutHintTitle label={togglePauseLabel}>
-                    {isRulesExecutionPaused ? t('popup.header.resumeRules') : t('popup.header.pauseRules')}
-                  </ShortcutHintTitle>
-                }
-              >
-                <Switch
-                  size="medium"
-                  checked={!isRulesExecutionPaused}
-                  onChange={handleGlobalRulesToggle}
-                  checkedChildren={t('popup.status.active')}
-                  unCheckedChildren={t('popup.status.paused')}
-                />
-              </Tooltip>
-            )}
-          </span>
-        </div>
         {canSwitchSurface && (
           <Tooltip title={<ShortcutHintTitle label={toggleSurfaceLabel}>{switchTooltip}</ShortcutHintTitle>}>
             <Button

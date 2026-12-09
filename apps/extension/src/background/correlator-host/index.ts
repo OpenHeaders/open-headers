@@ -18,7 +18,9 @@ export { createBodyFetchRouter, startBrowserTargetNetwork } from './browser-targ
 export type { BrowserTargetDescriptor, BrowserTargetJsContextEvent } from './browser-target-source';
 export { browserTargetSessionKey, ChromeBrowserTargetSource } from './browser-target-source';
 export type { CdpActiveTab, CdpActiveTabOptions } from './cdp-active-tab';
-export { startCdpActiveTab } from './cdp-active-tab';
+export { createCdpActiveTab } from './cdp-active-tab';
+export { createSessionCdpAnswers } from './cdp-answers-storage';
+export type { CdpAnswers, CdpAsk, CdpAskInputs } from './cdp-asks';
 export type {
   CdpAttachControllerOptions,
   CdpAttachFault,
@@ -33,9 +35,11 @@ export { createCdpControlReplay } from './cdp-control-replay';
 export type { CdpFetchInterceptorOptions } from './cdp-fetch-interceptor';
 export { startCdpFetchInterceptor } from './cdp-fetch-interceptor';
 export { compileFetchPatterns } from './cdp-fetch-patterns';
-export type { CdpPinTabCleanupOptions } from './cdp-pin-tab-cleanup';
-export { installCdpPinTabCleanup } from './cdp-pin-tab-cleanup';
 export type { CdpSessionSender } from './cdp-session-sender';
+export type { CdpTabCloseCleanupOptions } from './cdp-tab-close-cleanup';
+export { installCdpTabCloseCleanup } from './cdp-tab-close-cleanup';
+export type { CdpTabDocument, CdpTabDocumentOptions } from './cdp-tab-document';
+export { startCdpTabDocument } from './cdp-tab-document';
 export { ChromeCdpEvalPort } from './chrome-cdp-eval-port';
 export { ChromeCdpRequestControlPort } from './chrome-cdp-request-control-port';
 export { ChromeCdpTabControlPort } from './chrome-cdp-tab-control-port';
@@ -49,12 +53,18 @@ export type { DevtoolsPortPresence, DevtoolsPortPresenceOptions } from './devtoo
 export { startDevtoolsPortPresence } from './devtools-port-presence';
 export type { ExtensionTrafficLifecycles, ExtensionTrafficLifecyclesOptions } from './extension-traffic-lifecycles';
 export { startExtensionTrafficLifecycles } from './extension-traffic-lifecycles';
+export type { InspectorWindow, InspectorWindowOpenResult, InspectorWindowOptions } from './inspector-window';
+export { startInspectorWindow } from './inspector-window';
 export type { LifecycleHost } from './lifecycle-host';
 export { startLifecycleHost } from './lifecycle-host';
 export type { OwnBundleTerminalFloor, OwnBundleTerminalFloorOptions } from './own-bundle-terminal-floor';
 export { startOwnBundleTerminalFloor } from './own-bundle-terminal-floor';
+export type { TabInFront, TabInFrontEvent, TabInFrontOptions, TabInFrontSource } from './tab-in-front';
+export { startTabInFront } from './tab-in-front';
 export type { TabLifecycleBridgeOptions } from './tab-lifecycle-bridge';
 export { installTabLifecycleBridge } from './tab-lifecycle-bridge';
 export { originOfTab } from './tab-origin';
+export type { TabSessionSources } from './tab-session-sources';
+export { createTabSessionSources } from './tab-session-sources';
 export type { TabOwner, TabSourceRouterOptions } from './tab-source-router';
 export { TabSourceRouter } from './tab-source-router';

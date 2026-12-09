@@ -22,7 +22,7 @@
 import type { ExecutedRequestSnapshot } from '../types';
 import type { LiveWorkflow } from '../types/live';
 import type { RunRefusal } from './run-requirements';
-import type { SessionMessage, SessionOpenFacts } from './session-port';
+import type { RunExecutedOn, SessionMessage, SessionOpenFacts } from './session-port';
 import { isUnknownStep, unknownStepMessage } from './unknown-step';
 
 /** A message an `expect` held in its window, and what became of it. */
@@ -78,7 +78,13 @@ export interface StepAwaiting {
   timeoutMs: number;
 }
 
-/** How a step ended. Capture names only — a value never rides an event. */
+/**
+ * How a step ended. Capture names only — a value never rides an event.
+ *
+ * `executedOn`, on a call that got its answer or failed and on a `listen`
+ * that is ready: the host that answered in this device's place. Absent
+ * where this device sent the call or opened the session itself.
+ */
 export type StepSettlement =
   | {
       state: 'passed';
@@ -89,9 +95,10 @@ export type StepSettlement =
       attempts: number;
       maxAttempts: number;
       captureNames: string[];
+      executedOn?: RunExecutedOn;
     }
   /** A `listen`: its session is ready to receive. `facts`: how it opened, where the kind says. */
-  | { state: 'ready'; readyMs: number; captureNames: string[]; facts?: SessionOpenFacts }
+  | { state: 'ready'; readyMs: number; captureNames: string[]; facts?: SessionOpenFacts; executedOn?: RunExecutedOn }
   /** A `send`: the message has left, acknowledged where the kind acknowledges. */
   | { state: 'sent'; ackMs?: number; captureNames: string[] }
   /** An `expect`: a message matched, `afterMs` from its trigger's start. */
@@ -108,6 +115,7 @@ export type StepSettlement =
       durationMs?: number;
       /** The step's own deadline passed: a `listen` not ready in time, an `expect` with no match in time. */
       timedOut?: true;
+      executedOn?: RunExecutedOn;
     }
   /** Its run condition was not met. `unmet`: the clauses that did not hold, by uid, where the run says. */
   | { state: 'skipped'; unmet?: string[] }

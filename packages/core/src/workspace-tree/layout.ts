@@ -26,6 +26,13 @@ export const VAULT_FILE = 'workspace-vars.secret.yaml';
 /** Workspace trust list — public certificate material, committed. */
 export const TRUSTED_ROOTS_FILE = 'trusted-roots.yaml';
 
+/**
+ * The workspace's rules file, its text as written. The name is the one
+ * the field's editors and linters look for at a folder's root, so they
+ * find a workspace's rules with nothing set up.
+ */
+export const SPEC_RULES_FILE = '.spectral.yaml';
+
 export const ENVIRONMENTS_DIR = 'environments';
 
 /** Engine sidecar directory — gitignored, rebuildable (§23.9). */
@@ -124,3 +131,5 @@ export const WORKSPACE_DOC_KEY = '[workspace]';
 export const WORKSPACE_VARS_DOC_KEY = '[workspace-vars]';
 export const VAULT_DOC_KEY = '[vault]';
 export const TRUSTED_ROOTS_DOC_KEY = '[trusted-roots]';
+/** The rules file's: it holds no fields, so no rows are ever kept under it — the key names the document where one is answered for. */
+export const SPEC_RULES_DOC_KEY = '[spec-rules]';

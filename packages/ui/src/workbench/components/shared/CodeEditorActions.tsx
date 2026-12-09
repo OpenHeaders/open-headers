@@ -21,11 +21,11 @@ import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
 import { type LanguageId, toMonacoLanguage } from '../../languages/registry';
 
 /** Monaco language ids that have a registered formatter — Monaco's
- *  built-in LSP (JSON / CSS / HTML), our Prettier provider (JS / XML)
- *  or the core GraphQL printer. `plaintext` stays off. The set is
+ *  built-in LSP (JSON / CSS / HTML), our Prettier provider (JS / XML /
+ *  YAML) or the core GraphQL printer. `plaintext` stays off. The set is
  *  source-of-truth constant: adding a language here requires adding a
  *  provider somewhere Monaco can see. */
-const MONACO_FORMATTABLE_LANGUAGES = new Set(['javascript', 'json', 'css', 'html', 'xml', 'graphql']);
+const MONACO_FORMATTABLE_LANGUAGES = new Set(['javascript', 'json', 'css', 'html', 'xml', 'graphql', 'yaml']);
 
 export function isFormattableLanguage(language: LanguageId): boolean {
   return MONACO_FORMATTABLE_LANGUAGES.has(toMonacoLanguage(language));

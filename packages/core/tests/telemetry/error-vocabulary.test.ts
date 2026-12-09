@@ -7,6 +7,7 @@ import {
   ERROR_REPORT_FINGERPRINT_PATTERN,
   ERROR_REPORT_IDENTIFIER_PATTERN,
   ERROR_REPORT_MAX_PER_ENVELOPE,
+  ERROR_REPORT_RETIRED_SURFACES,
   type ErrorReport,
   type ErrorReportEnvelope,
   ErrorReportEnvelopeSchema,
@@ -153,6 +154,18 @@ describe('picklists', () => {
     const options = [...ErrorReportSurfaceSchema.options];
     expect(new Set(options).size).toBe(options.length);
     expect(options.filter((o) => o === 'server-admin')).toHaveLength(1);
+  });
+
+  it('a retired surface is no unit of this version, and a report that names one is still taken', () => {
+    const live: readonly string[] = ErrorReportSurfaceSchema.options;
+    expect(ERROR_REPORT_RETIRED_SURFACES).toEqual(['collection-vars', 'template-collection-vars']);
+    for (const surface of ERROR_REPORT_RETIRED_SURFACES) {
+      expect(live).not.toContain(surface);
+      expect(v.safeParse(ErrorReportEnvelopeSchema, makeEnvelope({ reports: [makeReport({ surface })] })).success).toBe(
+        true,
+      );
+    }
+    expect(v.safeParse(ErrorReportSchema, { ...makeReport(), surface: 'a-unit-never-named' }).success).toBe(false);
   });
 
   it('template = the engine templates + react-minified + the DOMException names + other, with no overlap', () => {

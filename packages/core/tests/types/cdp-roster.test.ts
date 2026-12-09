@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CdpRosterTab, readCdpPinnedTabs, readCdpRoster } from '../../src/types/cdp';
+import { type CdpRosterTab, readCdpPausedRoster, readCdpPinnedTabs, readCdpRoster } from '../../src/types/cdp';
 
 const tab: CdpRosterTab = {
   tabId: 7,
@@ -26,6 +26,20 @@ describe('readCdpRoster', () => {
   it('returns [] for a malformed roster (defends a stale / partial payload)', () => {
     expect(readCdpRoster({ tabs: [{ tabId: '7', title: 'Docs' }] })).toEqual([]);
     expect(readCdpRoster({ tabs: 'not-an-array' })).toEqual([]);
+  });
+});
+
+describe('readCdpPausedRoster', () => {
+  it('reads the paused tabs, and none of the attached ones', () => {
+    const attached: CdpRosterTab = { ...tab, tabId: 9, pinned: false };
+    expect(readCdpPausedRoster({ tabs: [attached], pausedTabs: [tab] })).toEqual([tab]);
+    expect(readCdpPausedRoster({ tabs: [attached] })).toEqual([]);
+  });
+
+  it('returns [] for absent / malformed payloads', () => {
+    expect(readCdpPausedRoster(undefined)).toEqual([]);
+    expect(readCdpPausedRoster({ pausedTabs: [7] })).toEqual([]);
+    expect(readCdpPausedRoster({ pausedTabs: 'not-an-array' })).toEqual([]);
   });
 });
 

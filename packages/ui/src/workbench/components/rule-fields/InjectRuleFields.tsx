@@ -19,7 +19,6 @@ import { Checkbox, Form, type FormInstance, Input, Select, Typography } from 'an
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityField, useActionPaths } from '@openheaders/ui/shared/awareness';
-import { useInspectorNav } from '../../hooks/useInspectorNav';
 import CodeEditor from '../shared/CodeEditor';
 import CspBypassHint from './CspBypassHint';
 import { getDocId } from '../docs/doc-ids';
@@ -55,7 +54,6 @@ export function maybePrefillInjectCode(form: FormInstance, injectType: unknown):
 
 const InjectRuleFields: React.FC = () => {
   const t = useT();
-  const { openDocs } = useInspectorNav();
   const form = Form.useFormInstance();
   const paths = useActionPaths();
 

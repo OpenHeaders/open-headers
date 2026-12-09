@@ -11,9 +11,10 @@
  * open · connect · download; the Sync page for a server; on the served
  * tab the extension and the desktop app rows are discovery alone,
  * under Install / Download) — under the
- * reason sentence and the knobs in play. A pick is a DRAFT edit of the
- * request's own place (saved with the request, on this device only,
- * by the editor's Save); *Reset to automatic* clears it back to the
+ * reason sentence and the knobs in play. A pick is handed to the
+ * surface that mounts the button, which keeps it on this device at
+ * once — it is no edit of the request, mock or workflow, and Save has
+ * nothing of it to write; *Reset to automatic* clears it back to the
  * Settings default. A door out of the picker that opens Settings in this
  * window (the Sync page, the server switch's row) closes it first — the
  * modal would open under an open popover, and two surfaces never stack
@@ -28,6 +29,13 @@
 
 import { FunctionOutlined, SelectOutlined } from '@ant-design/icons';
 import { getCapability } from '@openheaders/core/capabilities';
+import type {
+  ExecutionPlaceCta,
+  ExecutionPlacePreference,
+  ExecutionPlaceResolution,
+  ExecutionPlaceRole,
+  ExecutionPlaceRosterRow,
+} from '@openheaders/core/execution-place';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import {
   DesktopConnectAction,
@@ -37,17 +45,16 @@ import {
 } from '@openheaders/ui/shared/status';
 import { Button, Popover, Radio, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { useState } from 'react';
-import { executionPlaceCopy, executionPlaceRosterLabel, executionPlaceRosterReason } from './execution-place-copy';
+import { useMemo, useState } from 'react';
+import {
+  executionPlaceCopy,
+  executionPlacePickerTitle,
+  executionPlaceRosterLabel,
+  executionPlaceRosterReason,
+  type PlaceSubject,
+} from './execution-place-copy';
 import { postSettingsReveal } from '../data/settings-reveal';
 import { PlaceMark } from './PlaceMark';
-import type {
-  ExecutionPlaceCta,
-  ExecutionPlacePreference,
-  ExecutionPlaceResolution,
-  ExecutionPlaceRole,
-  ExecutionPlaceRosterRow,
-} from './resolve-execution-place';
 
 const { Text } = Typography;
 
@@ -55,13 +62,15 @@ export interface ExecutionPlaceControlProps {
   resolution: ExecutionPlaceResolution;
   /** Every place this host knows for this send — the picker's rows. */
   roster: readonly ExecutionPlaceRosterRow[];
-  /** The request's own place (its draft, else its saved value); 'auto' = following Settings. */
+  /** The subject's own place on this device; 'auto' = following Settings. */
   preference: ExecutionPlacePreference;
-  /** A pick edits the draft; null resets it to Automatic. Absent = read-only (no picker). */
+  /** A pick, for the mounting surface to keep; null resets it to Automatic. Absent = read-only (no picker). */
   onPick?: (role: ExecutionPlaceRole | null) => void;
   /** Controlled popover state — a disabled primary's hint opens the picker. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** What the button's words are about; absent = a request. */
+  kind?: PlaceSubject['kind'];
 }
 
 /** Front the connected desktop app on its workbench — the S1 answer
@@ -191,10 +200,15 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
   onPick,
   open,
   onOpenChange,
+  kind,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const copy = executionPlaceCopy(resolution, t);
+  const subject = useMemo((): PlaceSubject | undefined => {
+    if (kind === undefined) return undefined;
+    return kind === 'mock' ? { kind, roster } : { kind };
+  }, [kind, roster]);
+  const copy = executionPlaceCopy(resolution, t, subject);
   const muted = resolution.state === 'ready' && resolution.place === 'here' && resolution.alternatives.length === 0;
   // The warning tone whenever the send will not run as configured — a
   // place this surface needs and lacks, or a chosen place it cannot
@@ -234,7 +248,7 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
           {onPick !== undefined && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <Text type="secondary" style={{ fontSize: 11 }}>
-                {t('shared.executionPlace.picker.title')}
+                {executionPlacePickerTitle(t, subject)}
               </Text>
               <Radio.Group
                 value={selected}
@@ -277,7 +291,7 @@ const ExecutionPlaceControl: React.FC<ExecutionPlaceControlProps> = ({
                         }}
                       >
                         <Text type="secondary" style={{ fontSize: 11 }}>
-                          {executionPlaceRosterReason(row.reason, t)}
+                          {executionPlaceRosterReason(row.reason, t, subject)}
                         </Text>
                         {rowAction(row, () => setOpen(false))}
                       </span>

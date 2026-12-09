@@ -35,8 +35,9 @@ interface HeaderSectionProps {
   showChips: boolean;
   driftedRows: ReadonlySet<AnnotatedHeader>;
   /** Row Override buttons + "+ Add Header" — opens the in-panel create
-   *  popover anchored to the clicked control. */
-  onOverrideHeader: (
+   *  popover anchored to the clicked control. Handed in only where the
+   *  person may make a rule: with none, neither control is drawn. */
+  onOverrideHeader?: (
     direction: 'request' | 'response',
     headerName: string,
     value: string | undefined,
@@ -166,6 +167,9 @@ export function HeaderSection({
 
   const hiddenByFilter = rows.length - filtered.length;
   const lc = row.lifecycle;
+  const onOverrideRow = onOverrideHeader
+    ? (name: string, value: string, anchorEl: HTMLElement): void => onOverrideHeader(direction, name, value, anchorEl)
+    : undefined;
 
   const handleCopy = async (mode: 'all' | 'filtered' | 'curl' | 'fetch'): Promise<void> => {
     let text = '';
@@ -190,16 +194,18 @@ export function HeaderSection({
           {filtered.length}
           {hiddenByFilter > 0 ? ` / ${rows.length}` : ''}
         </span>
-        <button
-          type="button"
-          className="dt-btn dt-btn--oh dt-header-section-add"
-          onClick={(e) => {
-            e.preventDefault();
-            onOverrideHeader(direction, '', '', e.currentTarget);
-          }}
-        >
-          + {t('panel.inspector.headers.section.addHeader')}
-        </button>
+        {onOverrideHeader && (
+          <button
+            type="button"
+            className="dt-btn dt-btn--oh dt-header-section-add"
+            onClick={(e) => {
+              e.preventDefault();
+              onOverrideHeader(direction, '', '', e.currentTarget);
+            }}
+          >
+            + {t('panel.inspector.headers.section.addHeader')}
+          </button>
+        )}
         <button
           type="button"
           className="dt-btn dt-header-section-raw"
@@ -281,7 +287,7 @@ export function HeaderSection({
                   rulesByUid={rulesByUid}
                   nameCase={nameCase}
                   showChips={showChips}
-                  onOverride={(name, value, anchorEl) => onOverrideHeader(direction, name, value, anchorEl)}
+                  onOverride={onOverrideRow}
                 />
               ))}
             </div>
@@ -307,7 +313,7 @@ export function HeaderSection({
                     rulesByUid={rulesByUid}
                     nameCase={nameCase}
                     showChips={showChips}
-                    onOverride={(name, value, anchorEl) => onOverrideHeader(direction, name, value, anchorEl)}
+                    onOverride={onOverrideRow}
                   />
                 ))}
               </div>

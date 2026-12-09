@@ -105,7 +105,7 @@ describe('WorkspaceCoordRunner', () => {
     const h = makeHarness();
     const intent = setActiveWorkspace(ctx(1000), { id: 'ws-B' });
     h.setActiveId('ws-B');
-    await h.oracle.apply(intent.batch);
+    await h.oracle.apply(intent.batch, 'person');
     await flush();
     expect(h.swapCalls).toEqual(['ws-B']);
     expect(h.purgeCalls).toEqual([]);
@@ -115,7 +115,7 @@ describe('WorkspaceCoordRunner', () => {
   it('never swaps on a legacy activeId row — the list record derives no SWAP intent', async () => {
     const h = makeHarness();
     h.setActiveId('ws-B');
-    await h.oracle.apply(legacyActiveId(1000, 'ws-B'));
+    await h.oracle.apply(legacyActiveId(1000, 'ws-B'), 'person');
     await flush();
     expect(h.swapCalls).toEqual([]);
     expect(await h.intents.list()).toEqual([]);
@@ -125,7 +125,7 @@ describe('WorkspaceCoordRunner', () => {
   it('runs purge for each removed workspace id', async () => {
     const h = makeHarness();
     const removeA = removeExtensionWorkspace(ctx(1000), { id: 'ws-A' });
-    await h.oracle.apply(removeA.batch);
+    await h.oracle.apply(removeA.batch, 'person');
     await flush();
     expect(h.purgeCalls).toEqual(['ws-A']);
     expect(h.swapCalls).toEqual([]);
@@ -142,8 +142,8 @@ describe('WorkspaceCoordRunner', () => {
     const first = setActiveWorkspace(ctx(1000), { id: 'ws-B' });
     const second = setActiveWorkspace(ctx(2000), { id: 'ws-C' });
     h.setActiveId('ws-C');
-    await h.oracle.apply(first.batch);
-    await h.oracle.apply(second.batch);
+    await h.oracle.apply(first.batch, 'person');
+    await h.oracle.apply(second.batch, 'person');
     await flush();
     expect(h.swapCalls.every((id) => id === 'ws-C')).toBe(true);
     expect(h.swapCalls.length).toBeGreaterThanOrEqual(1);
@@ -156,10 +156,13 @@ describe('WorkspaceCoordRunner', () => {
     const remove = removeExtensionWorkspace({ ...sharedCtx, batchId: 'bundle' }, { id: 'ws-A' });
     const setActive = setActiveWorkspace({ ...sharedCtx, batchId: remove.batch.batchId }, { id: 'ws-B' });
     h.setActiveId('ws-B');
-    const result = await h.oracle.apply({
-      batchId: remove.batch.batchId,
-      mutations: [...remove.batch.mutations, ...setActive.batch.mutations],
-    });
+    const result = await h.oracle.apply(
+      {
+        batchId: remove.batch.batchId,
+        mutations: [...remove.batch.mutations, ...setActive.batch.mutations],
+      },
+      'person',
+    );
     expect(result.ok).toBe(true);
     await flush();
     expect(h.swapCalls).toEqual(['ws-B']);
@@ -171,7 +174,7 @@ describe('WorkspaceCoordRunner', () => {
     const h = makeHarness();
     const intent = setActiveWorkspace(ctx(1000), { id: 'ws-B' });
     // Don't update activeId — simulate the cache not yet pushing.
-    await h.oracle.apply(intent.batch);
+    await h.oracle.apply(intent.batch, 'person');
     await flush();
     expect(h.swapCalls).toEqual([]);
     h.dispose();

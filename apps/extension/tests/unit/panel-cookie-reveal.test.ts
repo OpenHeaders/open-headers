@@ -98,6 +98,18 @@ describe('cookieRevealTarget — a Set-Cookie response header', () => {
     expect(target.rows).toEqual([jarCookieRowKey(scoped)]);
   });
 
+  it('points at the partitioned cookie alone for a Partitioned line, where the name is held both ways', () => {
+    const plain = makeCookie();
+    const kept = makeCookie({ partitionKey: 'https://openheaders.io', partitionCrossSite: true });
+    const jar = [plain, kept];
+    expect(cookieRevealTarget('response', 'session=abc123; Secure; Partitioned', REQUEST_URL, jar).rows).toEqual([
+      jarCookieRowKey(kept),
+    ]);
+    expect(cookieRevealTarget('response', 'session=abc123; Secure', REQUEST_URL, jar).rows).toEqual([
+      jarCookieRowKey(plain),
+    ]);
+  });
+
   it('points at nothing for a line with no cookie in it', () => {
     expect(cookieRevealTarget('response', '', REQUEST_URL, [makeCookie()]).rows).toEqual([]);
   });

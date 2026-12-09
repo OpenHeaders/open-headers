@@ -56,7 +56,7 @@ describe('offline gate', () => {
 
   it('alarm fire while offline does NOT call the adapter', async () => {
     const refreshSpy = vi.fn();
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [makeVariable()];
     setOnline(false);
@@ -68,7 +68,7 @@ describe('offline gate', () => {
   });
 
   it('alarm fire while offline does NOT record a circuit failure', async () => {
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: async () => {} });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [makeVariable()];
     setOnline(false);
@@ -82,7 +82,7 @@ describe('offline gate', () => {
   });
 
   it('alarm fire while offline logs at info level with errorClass=Offline', async () => {
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: async () => {} });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [makeVariable()];
     setOnline(false);
@@ -103,7 +103,7 @@ describe('offline gate', () => {
     // That keeps the alarm live — when the 'online' handler runs
     // reconcileLiveSchedules, the next computed `when` (= healthy
     // cadence) takes over.
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: async () => {} });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner());
     storeState.workflows = [makeWorkflow({ refresh: { kind: 'interval', seconds: 4 * 3600 } })];
     storeState.variables = [makeVariable()];
     storeState.caches = [
@@ -170,7 +170,6 @@ describe('cadence ownership — peer defer (C8)', () => {
       {
         workspaceId: 'ws-live',
         workflow: makeWorkflow({ refresh: { kind: 'interval', seconds: 300 } }),
-        boundVariables: [makeVariable()],
         cache,
         environmentId: null,
       },
@@ -241,20 +240,20 @@ describe('cadence ownership — peer defer (C8)', () => {
     expect(info.when).toBe(expiresAt - 30_000);
   });
 
-  it('a definitionally-stale row still fires-ASAP when NOT connected (Mode-1/offline self-corrects)', async () => {
-    // No backend probe → applyDeferOverride early-returns before the
-    // stale-defer path, so a sole-runner peer keeps fire-ASAP and produces
-    // the corrected value locally.
+  it('a definitionally-stale row keeps its own tick when NOT connected: an edit never starts a run', async () => {
+    // No backend probe → this peer is the sole runner. The row says it
+    // needs a re-run, and its next run is the schedule's own (300 s on
+    // from the last one) — not the floor.
     await scheduleWith(
       makeCache({ extractedAt: NOW, expiresAt: NOW + 600_000, lastSyncedValueAt: NOW, definitionallyStale: true }),
     );
     const [, info] = alarmsCreateMock.mock.calls[0];
-    expect(info.when).toBe(NOW + H.scheduler.MIN_ALARM_DELAY_MS);
+    expect(info.when).toBe(NOW + 300_000);
   });
 
   it('re-defers (no self-refresh) when the safety alarm fires while the synced value is fresh', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     const now = Date.now();
     storeState.workflows = [makeWorkflow()];
@@ -287,7 +286,7 @@ describe('cadence ownership — peer defer (C8)', () => {
 
   it('self-refreshes (escape hatch) when the safety alarm fires inside the near-expiry window', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     const now = Date.now();
     storeState.workflows = [makeWorkflow()];
@@ -348,7 +347,7 @@ describe('near-expiry escape hatch — exclusive class (C9)', () => {
 
   it('does NOT self-refresh an exclusive cred — marks it degraded + logs ExclusiveDeferred', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -378,7 +377,7 @@ describe('near-expiry escape hatch — exclusive class (C9)', () => {
 
   it('still self-refreshes an idempotent cred in the same window (preserves 401-safety)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     // Default mock verdict is idempotent.
     const now = Date.now();
@@ -391,7 +390,7 @@ describe('near-expiry escape hatch — exclusive class (C9)', () => {
 
   it('self-refreshes an exclusive cred when NO backend is connected (sole runner, not a peer)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     // No probe → isBackendConnected() false → the defer block is skipped
     // entirely; an exclusive Mode-1 runner is the legitimate sole runner.
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
@@ -410,7 +409,7 @@ describe('near-expiry escape hatch — exclusive class (C9)', () => {
 
   it('re-defers (not degrades) an exclusive cred that is still fresh — outside the hatch', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -478,7 +477,7 @@ describe('connect-time fence — exclusive class (C10)', () => {
 
   it('fences an exclusive cred while connected before any synced value lands — no refresh, no degrade', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -505,7 +504,7 @@ describe('connect-time fence — exclusive class (C10)', () => {
 
   it('still self-refreshes an idempotent cred while connected before a synced value (warm on connect)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     // Default mock verdict is idempotent.
     const now = Date.now();
@@ -518,7 +517,7 @@ describe('connect-time fence — exclusive class (C10)', () => {
 
   it('fences an exclusive synced value with no derivable expiry (rather than self-refreshing)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => true);
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -541,7 +540,7 @@ describe('connect-time fence — exclusive class (C10)', () => {
 
   it('self-refreshes an exclusive cred when NO backend is connected (sole runner)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     // No probe → isBackendConnected() false → the whole guard is skipped.
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -591,7 +590,7 @@ describe('offline fallback election — exclusive class (C14)', () => {
 
   /** Configured backend, currently OFFLINE. */
   function setupOfflineExclusive(refreshSpy: () => Promise<void>): void {
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => false);
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
       policy: 'exclusive',
@@ -682,7 +681,7 @@ describe('offline fallback election — exclusive class (C14)', () => {
 
   it('idempotent rows self-refresh on every offline peer (no election, harmless)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => false);
     // Default mock verdict is idempotent.
     H.scheduler.setFallbackPriorityProbe(() => ({ order: ['p-other'], selfPrincipalId: 'p-self' }));
@@ -695,7 +694,7 @@ describe('offline fallback election — exclusive class (C14)', () => {
 
   it('pure Mode-1 (no backend configured) self-refreshes exclusive — gate dormant, policy never consulted', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     // No backend probe AND no fallback probe → the probe returns null →
     // the SW is the legitimate sole runner (plan §8).
     deriveExecutionPolicyForWorkflowMock.mockReturnValue({
@@ -745,7 +744,7 @@ describe('offline fallback election — exclusive class (C14)', () => {
 
   it('evicted peer still self-refreshes an IDEMPOTENT cred (eviction blocks only the exclusive race)', async () => {
     const refreshSpy = vi.fn<() => Promise<void>>(async () => {});
-    H.scheduler.__setLiveRefreshAdapter({ refreshWorkflow: refreshSpy });
+    H.scheduler.__setLiveRefreshAdapter(H.makeRunner({ refreshWorkflow: refreshSpy }));
     H.scheduler.setBackendConnectionProbe(() => false);
     // Default mock verdict is idempotent.
     H.scheduler.setFallbackPriorityProbe(() => ({ order: ['p-other'], selfPrincipalId: 'p-self' }));

@@ -11,6 +11,10 @@ import type { ListenWorkflowStep, MqttRequest, SendWorkflowStep } from '@openhea
 import { describe, expect, it, vi } from 'vitest';
 import { treeOracleFrom } from '../request-exec/tree-oracle';
 
+// Trust at arrival: nothing is held here (`held-session.test.ts` has the held sessions).
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: async () => ({ workspaceHeld: false, heldCollections: [] }),
+}));
 vi.mock('../../../src/entity/environment-store', () => ({
   getActiveEnvironmentId: () => null,
   getDefaultEnvironmentId: () => null,
@@ -66,7 +70,7 @@ vi.mock('../../../src/entity/device-trust-store', () => ({
   getDeviceTrustPems: () => [],
 }));
 
-import type { SessionMessage, SessionOpenResult } from '@openheaders/core/live';
+import type { RunExecutedOn, SessionMessage, SessionOpenResult } from '@openheaders/core/live';
 import type { ScriptExecutionResult } from '@openheaders/core/scripts';
 import { createMqttRunSessionHost, type MqttRunSessionHostOptions } from '../../../src/live/mqtt-exec/run-session';
 import {
@@ -529,6 +533,31 @@ describe('how a run’s session opened', () => {
   });
 });
 
+describe('who opened a run’s session', () => {
+  it('is the host that answered the open, read as the session becomes ready', async () => {
+    let answeredBy: RunExecutedOn | null = null;
+    const listen = await opening(PROBE, { executedOn: () => answeredBy });
+    // The place answers the open after it is asked, and before the broker says a word.
+    answeredBy = { kind: 'backend', name: 'Acme' };
+    listen.grant(0);
+
+    expect(await listen.opened).toMatchObject({ ok: true, executedOn: { kind: 'backend', name: 'Acme' } });
+    await (await listen.session()).end();
+  });
+
+  it('is not said where this host opened it', async () => {
+    const own = await opening();
+    own.grant(0);
+    expect(await own.opened).not.toHaveProperty('executedOn');
+    await (await own.session()).end();
+
+    const leased = await opening(PROBE, { executedOn: () => null });
+    leased.grant(0);
+    expect(await leased.opened).not.toHaveProperty('executedOn');
+    await (await leased.session()).end();
+  });
+});
+
 describe('a listen that runs its request’s scripts', () => {
   const SCRIPTED: MqttRequest = {
     ...PROBE,
@@ -705,49 +734,5 @@ describe('a listen in a realm that hands its own scopes in', () => {
 
     expect((await sending).ok).toBe(true);
     await session.end();
-  });
-});
-
-describe('a listen in a realm where another host may open the stream', () => {
-  async function dial(named: MqttByteTransport | null) {
-    const own = scriptedTransport();
-    const asked: string[] = [];
-    const host = createMqttRunSessionHost({
-      workspaceId: 'ws-devices',
-      environmentId: null,
-      transport: own.transport,
-      transportFor: (request) => {
-        asked.push(request.uid);
-        return named;
-      },
-      findRequest: () => PROBE,
-    });
-    const deadline = new AbortController();
-    const opened = host.open(LISTEN, {
-      stepCaptures: new Map(),
-      context: CONTEXT,
-      signal: deadline.signal,
-      onMessage: () => {},
-      onEnded: () => {},
-    });
-    await settleTick();
-    deadline.abort();
-    await opened;
-    return { own, asked };
-  }
-
-  it('dials over the transport the realm names for the request', async () => {
-    const place = scriptedTransport();
-    const { own, asked } = await dial(place.transport);
-
-    expect(asked).toEqual(['mqttreq1']);
-    expect(place.connects()).toBe(1);
-    expect(own.connects()).toBe(0);
-  });
-
-  it('dials over its own when the realm names none', async () => {
-    const { own } = await dial(null);
-
-    expect(own.connects()).toBe(1);
   });
 });

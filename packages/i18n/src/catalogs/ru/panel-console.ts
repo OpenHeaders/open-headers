@@ -108,6 +108,8 @@ export const panelConsole = {
   'panel.console.banner.leftScope':
     'Захват остановлен — эта вкладка вышла из области режима отладки. Показан последний захваченный вывод.',
   'panel.console.banner.debugOff': 'Захват остановлен — режим отладки выключен. Показан последний захваченный вывод.',
+  'panel.console.banner.paused':
+    'Захват остановлен — режим отладки приостановлен на этой вкладке. Показан последний захваченный вывод.',
   'panel.console.enableDebug': 'Включить режим отладки',
   'panel.console.empty.noCdp.title': 'Для захвата консоли нужен режим отладки',
   'panel.console.empty.noCdp.sub': 'Инспекция в режиме отладки в этом браузере недоступна.',
@@ -120,6 +122,8 @@ export const panelConsole = {
   'panel.console.empty.outOfScope.title': 'Эта вкладка вне области режима отладки',
   'panel.console.empty.outOfScope.sub':
     'Включите её в область из режима отладки — измените область или закрепите эту вкладку, — чтобы захватывать её вывод консоли.',
+  'panel.console.empty.paused.title': 'Режим отладки приостановлен на этой вкладке',
+  'panel.console.empty.paused.sub': 'Возобновите его, чтобы захватывать вывод консоли этой вкладки.',
   'panel.console.noMatch': 'Ни одна запись консоли не подходит под ваш фильтр.',
   'panel.console.revealedHidden': 'Показанное сообщение скрыто активным фильтром',
 

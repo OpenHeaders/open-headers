@@ -8,6 +8,7 @@
  */
 
 import '@openheaders/ui/workbench/settings/schema/keyboard';
+import '@openheaders/ui/workbench/settings/schema/keyboard-filter';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import { setCurrentHost } from '@openheaders/ui/shared/host-vocabulary';
 import KeymapPane from '@openheaders/ui/workbench/settings/components/keymap/KeymapPane';
@@ -49,10 +50,9 @@ const keyboardCategory: CategoryDef = {
     { id: 'workbench-layout', label: 'Workbench · Layout', order: 20 },
     { id: 'workbench-tabs', label: 'Workbench · Tabs', order: 30 },
     { id: 'workbench-focus', label: 'Workbench · Focus', order: 40 },
+    { id: 'filter-box', label: 'Filter Box', order: 60 },
     { id: 'popup-general', label: 'Popup', order: 110 },
     { id: 'popup-navigation', label: 'Popup · Navigation', order: 120 },
-    { id: 'popup-rows', label: 'Popup · Rows', order: 130 },
-    { id: 'popup-tabs', label: 'Popup · Tabs', order: 140 },
   ],
 };
 
@@ -82,19 +82,39 @@ afterEach(() => {
   __resetStoreForTests();
 });
 
+describe('KeymapPane — a filter box’s chords', () => {
+  it('lists the three match toggles as rows a person can rebind', async () => {
+    const { container } = await setup();
+    for (const key of ['keyboard.filter.matchCase', 'keyboard.filter.wholeWord', 'keyboard.filter.regex']) {
+      expect(container.querySelector(`[data-setting-key="${key}"]`)).not.toBeNull();
+    }
+    expect(container.querySelector('[data-setting-key="keyboard.filter.wholeWord"]')?.textContent).toContain(
+      'Match Whole Word',
+    );
+  });
+
+  it('answers a pressed Alt+W with the box’s toggle among the actions bound to it', async () => {
+    const { container } = await setup();
+    armLookup();
+    act(() => press({ key: 'w', code: 'KeyW', altKey: true }));
+    expect(container.querySelector('[data-setting-key="keyboard.filter.wholeWord"]')).not.toBeNull();
+    expect(container.querySelector('[data-setting-key="keyboard.filter.matchCase"]')).toBeNull();
+  });
+});
+
 describe('KeymapPane reverse lookup', () => {
   it('filters to the actions bound to the pressed chord across both scopes', async () => {
     const { container } = await setup();
 
     armLookup();
     expect(screen.getByText('Press keys…')).toBeTruthy();
-    act(() => press({ key: '/', code: 'Slash' }));
+    act(() => press({ key: '?', code: 'Slash', shiftKey: true }));
 
-    // `/` is the default for BOTH the workbench sidebar filter and the
-    // popup search focus — reverse lookup answers the factual question,
-    // so both surface.
-    expect(container.querySelector('[data-setting-key="keyboard.focusSidebarFilter"]')).not.toBeNull();
-    expect(container.querySelector('[data-setting-key="keyboard.popup.focusSearch"]')).not.toBeNull();
+    // `shift+?` is the default for BOTH the workbench's shortcut help and
+    // the popup's — reverse lookup answers the factual question, so both
+    // surface.
+    expect(container.querySelector('[data-setting-key="keyboard.showShortcutHelp"]')).not.toBeNull();
+    expect(container.querySelector('[data-setting-key="keyboard.popup.toggleShortcutsHelp"]')).not.toBeNull();
     expect(container.querySelector('[data-setting-key="keyboard.save"]')).toBeNull();
   });
 

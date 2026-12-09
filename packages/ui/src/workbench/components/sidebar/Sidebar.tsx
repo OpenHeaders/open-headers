@@ -27,8 +27,10 @@ import { useMqttResponseExamplesByRequest } from '@openheaders/ui/shared/hooks/r
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
+import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useDriftedSpecUids } from '../specs/use-spec-drift';
 import { useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { useSpecRulesMutator } from '@openheaders/ui/shared/hooks/mutators/useSpecRulesMutator';
 import {
   applyGrpcResponseExampleDelete,
   applyGrpcResponseExampleDuplicate,
@@ -55,8 +57,15 @@ import {
   applyMockDuplicate,
   applyMockUpdate,
 } from '@openheaders/ui/shared/sync/mock-write-client';
-import { applySpecCreate, applySpecDelete, applySpecUpdate } from '@openheaders/ui/shared/sync/spec-write-client';
+import {
+  applySpecCreate,
+  applySpecDelete,
+  applySpecRemoveFile,
+  applySpecSetFile,
+  applySpecUpdate,
+} from '@openheaders/ui/shared/sync/spec-write-client';
 import { useVariableResolver } from '@openheaders/ui/shared/hooks/variables/useVariableResolver';
+import type { SpecFile } from '@openheaders/core/types';
 import { isRuleResolvable } from '@openheaders/core/utils';
 import { App, Modal } from 'antd';
 import type React from 'react';
@@ -64,6 +73,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useEnvSwitcher } from '../../services/env-switcher';
 import { useSettingValue } from '../../settings/hooks';
+import { offersRequestWithNoPlace } from '../../offers/create-offers';
 import type { RequestKind } from '../../request-kind-menu';
 import type { WorkbenchTab, WorkflowSeedStep } from '../../types';
 import CreateWorkflowFromRequestsModal, {
@@ -77,6 +87,7 @@ import RequestsSection from './RequestsSection';
 import RulesSection from './RulesSection';
 import SpecsSection from './SpecsSection';
 import { createBlankSpecSeed, type SpecCreateKind } from '../specs/spec-scaffold';
+import { specFileRenameRefusal } from '../specs/spec-text-syntax';
 import SidebarHeaderActions from './SidebarHeaderActions';
 import { TreeSearchBar } from './TreeSearchBar';
 import type { SidebarView, TreeNode } from './types';
@@ -88,8 +99,10 @@ import { useDraftOverlay } from './useDraftOverlay';
 import { useTreeDndConfigs } from './useTreeDndConfigs';
 import { useTreeKeyboardMoves } from './useTreeKeyboardMoves';
 import { useEnvironmentNodes } from './useEnvironmentNodes';
+import { useRunningMocks } from '../mock/use-running-mocks';
 import { useMockNodes } from './useMockNodes';
 import { useRequestTreeNodes } from './useRequestTreeNodes';
+import { useRulesFileNode } from './useRulesFileNode';
 import { useRulesTreeNodes } from './useRulesTreeNodes';
 import { useGuideHover } from './useGuideHover';
 import { useSidebarCreateActions } from './useSidebarCreateActions';
@@ -97,7 +110,10 @@ import { useSidebarExpansion } from './useSidebarExpansion';
 import { useSidebarInteraction } from './useSidebarInteraction';
 import { usePersistedFlag } from './use-persisted-flag';
 import { useSidebarNodeRenderers } from './useSidebarNodeRenderers';
+import { useSidebarOffers } from './useSidebarOffers';
+import { specExpandableRowIds } from './spec-outline-rows';
 import { useSpecNodes } from './useSpecNodes';
+import { useSpecOutlines } from './useSpecOutlines';
 import { useTemplateTreeNodes } from './useTemplateTreeNodes';
 import { useVariableSingletonNodes } from './useVariableSingletonNodes';
 import { useWorkflowNodes } from './useWorkflowNodes';
@@ -140,6 +156,8 @@ interface SidebarProps {
   onSelectEnvironment?: (uid: string, name: string, autoRename?: boolean) => void;
   /** Open a spec's editor tab (Specs section row / create reveal). */
   onSelectSpec?: (uid: string, name: string, autoRename?: boolean) => void;
+  /** Open the workspace's rules file tab (the Specs section's first row). */
+  onOpenRulesFile?: () => void;
   /** Open a mock's tab (Mocks section row / create reveal). */
   onSelectMock?: (uid: string, name: string, autoRename?: boolean, routeUid?: string) => void;
   onOpenWorkspaceVariables?: () => void;
@@ -202,9 +220,6 @@ interface SidebarProps {
   searchRef?: React.Ref<SidebarSearchHandle>;
   dirtyRuleUids?: ReadonlySet<string>;
   dirtyRequestUids?: ReadonlySet<string>;
-  /** Post-import "scripts" review reminder set — imported request uids
-   *  whose scripts haven't been opened in the inspector yet. */
-  scriptsReviewPendingUids?: ReadonlySet<string>;
   dirtyWorkflowUids?: ReadonlySet<string>;
   unresolvableWorkflowUids?: ReadonlySet<string>;
   allTabs?: WorkbenchTab[];
@@ -240,6 +255,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenTemplateFolderOverview,
   onSelectEnvironment,
   onSelectSpec,
+  onOpenRulesFile,
   onSelectMock,
   onOpenWorkspaceVariables,
   onOpenVault,
@@ -270,7 +286,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   searchRef,
   dirtyRuleUids,
   dirtyRequestUids,
-  scriptsReviewPendingUids,
   dirtyWorkflowUids,
   unresolvableWorkflowUids,
   allTabs,
@@ -311,6 +326,10 @@ const Sidebar: React.FC<SidebarProps> = ({
     renameTemplateFolder,
     deleteTemplateFolder,
   } = useRules();
+
+  // What the person is offered in the shown workspace: read once here,
+  // handed to every builder, menu and section below.
+  const offers = useSidebarOffers(activeWorkspaceId);
 
   const resolver = useVariableResolver();
   const unresolvableRuleUids = useMemo(() => {
@@ -396,6 +415,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [showIndentGuides, setShowIndentGuides] = usePersistedFlag('showIndentGuides', true);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // ── Specs (workspace-level API specification documents) ──────────
+  const specs = useSpecs(activeWorkspaceId);
+  const specOutlineOf = useSpecOutlines(specs);
+  const allSpecExpandableRowIds = useCallback(
+    () => specs.flatMap((spec) => specExpandableRowIds(spec, specOutlineOf(spec))),
+    [specs, specOutlineOf],
+  );
+
   const {
     toggleSection,
     toggleExpand: toggleExpandPersistent,
@@ -407,6 +434,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     localCollectionTrees,
     templateCollectionTrees,
     requestCollectionTrees,
+    specExpandableRowIds: allSpecExpandableRowIds,
     setSectionsExpanded,
     setExpandedKeys,
   });
@@ -663,8 +691,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     [mqttResponseExamplesByRequest],
   );
 
-  // ── Specs (workspace-level API specification documents) ──────────
-  const specs = useSpecs(activeWorkspaceId);
   const createSpecEntity = useCallback(
     async (name: string, kind: SpecCreateKind) => {
       if (!activeWorkspaceId) return null;
@@ -692,6 +718,67 @@ const Sidebar: React.FC<SidebarProps> = ({
     },
     [activeWorkspaceId, message, t],
   );
+
+  // A spec's files (the outline's Files rows). A rename rewrites the
+  // SAVED file row under its new name — an open tab's unsaved text is
+  // not involved. A root file's name says what its text is written in,
+  // so a name that says the other syntax is refused with the reason.
+  const renameSpecFile = useCallback(
+    async (specUid: string, file: SpecFile, fileName: string) => {
+      if (!activeWorkspaceId || file.fileName === fileName) return;
+      const spec = specs.find((candidate) => candidate.uid === specUid);
+      const refusedFor = spec === undefined ? null : specFileRenameRefusal(spec, file, fileName);
+      if (refusedFor !== null) {
+        void message.error(
+          t(
+            refusedFor === 'json'
+              ? 'workbench.editors.spec.outline.renameHoldsJson'
+              : 'workbench.editors.spec.outline.renameHoldsYaml',
+          ),
+        );
+        return;
+      }
+      const result = await applySpecSetFile(
+        specUid,
+        { ...file, fileName },
+        { workspaceId: activeWorkspaceId, surfaceId: 'workbench' },
+      );
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
+    },
+    [activeWorkspaceId, specs, message, t],
+  );
+  const makeSpecRootFile = useCallback(
+    async (specUid: string, fileUid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applySpecUpdate(
+        specUid,
+        { rootFileUid: fileUid },
+        { workspaceId: activeWorkspaceId, surfaceId: 'workbench' },
+      );
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+  const deleteSpecFile = useCallback(
+    async (specUid: string, fileUid: string) => {
+      if (!activeWorkspaceId) return;
+      const result = await applySpecRemoveFile(specUid, fileUid, {
+        workspaceId: activeWorkspaceId,
+        surfaceId: 'workbench',
+      });
+      if (!result.ok) void message.error(t('workbench.editors.spec.saveFailed'));
+    },
+    [activeWorkspaceId, message, t],
+  );
+
+  // ── The workspace's rules file (the Specs section's first row) ────
+  const rulesFile = useSpecRulesFile(activeWorkspaceId);
+  const { remove: removeSpecRules } = useSpecRulesMutator({ workspaceId: activeWorkspaceId, surfaceId: 'workbench' });
+  const removeRulesFile = useCallback(() => {
+    void removeSpecRules().then((result) => {
+      if (!result.ok) void message.error(t('workbench.sidebar.toast.deleteRulesFileFailed'));
+    });
+  }, [removeSpecRules, message, t]);
 
   // ── Mocks (an address a request can dial, answered by its routes) ──
   const mocks = useMocks(activeWorkspaceId);
@@ -729,9 +816,17 @@ const Sidebar: React.FC<SidebarProps> = ({
   );
 
   // ── Tree dnd configs (one per tree) ────────────────────────────────
-  const { rulesDndConfig, requestDndConfig, templateDndConfig } = useTreeDndConfigs({ activeWorkspaceId });
+  const mayMove = useMemo(
+    () => ({
+      rules: offers.rows.rules.move,
+      requests: offers.rows.requests.move,
+      templates: offers.rows.templates.move,
+    }),
+    [offers.rows],
+  );
+  const { rulesDndConfig, requestDndConfig, templateDndConfig } = useTreeDndConfigs({ activeWorkspaceId, mayMove });
   const treeDndConfigs = useMemo(
-    () => [rulesDndConfig, requestDndConfig, templateDndConfig],
+    () => [rulesDndConfig, requestDndConfig, templateDndConfig].filter((config) => config !== null),
     [rulesDndConfig, requestDndConfig, templateDndConfig],
   );
 
@@ -745,6 +840,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     });
 
   const rulesNodes = useRulesTreeNodes({
+    offers: offers.rows.rules,
     rules,
     localCollections,
     localCollectionTrees,
@@ -780,6 +876,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const { systemTemplateNodes, templateNodes } = useTemplateTreeNodes({
+    offers: offers.rows.templates,
     templateCollectionTrees,
     isExpandedKey,
     setExpandedKeys,
@@ -803,6 +900,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const requestNodes = useRequestTreeNodes({
+    offers: offers.rows.requests,
     requestCollectionTrees,
     requestCollections,
     allRequests,
@@ -812,7 +910,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     allGraphqlRequests,
     resolver,
     dirtyRequestUids,
-    scriptsReviewPendingUids,
     responseExamplesByRequest,
     renameResponseExample,
     duplicateResponseExample,
@@ -874,6 +971,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const environmentNodes = useEnvironmentNodes({
+    offers: offers.rows.environments,
     environments,
     activeEnvironmentId,
     defaultEnvironmentId,
@@ -890,18 +988,38 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const driftedSpecUids = useDriftedSpecUids(specs, requestCollections);
   const specNodes = useSpecNodes({
+    offers: offers.rows.specs,
     specs,
+    sectionOpen: sectionsExpanded.specs,
+    outlineOf: specOutlineOf,
     driftedSpecUids,
     filterText,
+    isExpandedKey,
+    toggleExpand,
     setRenamingId,
     confirmDelete,
     renameSpec,
     deleteSpec: deleteSpecEntity,
+    renameSpecFile,
+    makeSpecRootFile,
+    deleteSpecFile,
     onSelectSpec,
   });
+  const rulesFileNode = useRulesFileNode({
+    offers: offers.rows.specs.rulesFile,
+    workspaceShown: activeWorkspaceId !== null,
+    fileExists: rulesFile.known && rulesFile.text !== null,
+    filterText,
+    confirmDelete,
+    removeRulesFile,
+    onOpenRulesFile,
+  });
 
+  const { mocks: runningMocks } = useRunningMocks(activeWorkspaceId);
   const mockNodes = useMockNodes({
+    offers: offers.rows.mocks,
     mocks,
+    runningMocks,
     filterText,
     isExpandedKey,
     toggleExpand,
@@ -913,6 +1031,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const workflowNodes = useWorkflowNodes({
+    offers: offers.rows.workflows,
     liveWorkflows,
     liveVariables,
     liveCaches,
@@ -947,6 +1066,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     createNewSpec,
     createNewMock,
   } = useSidebarCreateActions({
+    offers: offers.creates,
     localCollections,
     requestCollections,
     templateCollections,
@@ -980,7 +1100,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       if (sectionsExpanded.environments) items.push(...environmentNodes);
     } else if (view === 'api-requests') {
       if (sectionsExpanded['api-requests']) items.push(...requestNodes);
-      if (sectionsExpanded.specs) items.push(...specNodes);
+      if (sectionsExpanded.specs) items.push(...(rulesFileNode ? [rulesFileNode] : []), ...specNodes);
       if (sectionsExpanded.mocks) items.push(...mockNodes);
       if (sectionsExpanded.environments) items.push(...environmentNodes);
     } else if (view === 'workflows') {
@@ -998,6 +1118,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     environmentNodes,
     workflowNodes,
     requestNodes,
+    rulesFileNode,
     specNodes,
     mockNodes,
   ]);
@@ -1099,15 +1220,27 @@ const Sidebar: React.FC<SidebarProps> = ({
     [search.openBar, search.open, closeSearch],
   );
 
-  const createMenuItems = buildCreateMenuItems({ onCreateRule, createNewCollection }, t);
+  // The roads the workbench hands in, each kept only where the person
+  // is offered what it makes: a road to a new tab with no Save is absent
+  // like a create that writes at once.
+  const createRule = offers.creates.rule ? onCreateRule : undefined;
+  const createWorkflow = offers.creates.workflow ? onCreateWorkflow : undefined;
+  const addSampleCollection = offers.creates.sampleCollection ? onAddSampleCollection : undefined;
+  const hasRequestCollection = requestCollections.length > 0;
+
+  const createMenuItems = buildCreateMenuItems(
+    { ...(createRule ? { onCreateRule: createRule } : {}), ...(createNewCollection ? { createNewCollection } : {}) },
+    t,
+  );
 
   const requestImportMenuItems = buildRequestImportMenuItems(
     {
-      createNewRequestCollection,
+      ...(createNewRequestCollection ? { createNewRequestCollection } : {}),
       onCreateRequest,
       onCreateRequestOfKind,
-      onAddSampleCollection,
-      onImport,
+      offersRequestKind: (kind) => offersRequestWithNoPlace(offers.creates, kind, hasRequestCollection),
+      ...(addSampleCollection ? { onAddSampleCollection: addSampleCollection } : {}),
+      ...(onImport && offers.creates.importDoor ? { onImport } : {}),
     },
     t,
   );
@@ -1145,7 +1278,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         createMenuItems={createMenuItems}
         requestImportMenuItems={requestImportMenuItems}
         createNewEnvironment={createNewEnvironment}
-        onCreateWorkflow={onCreateWorkflow}
+        onCreateWorkflow={createWorkflow}
         selectedCount={selectedIds.size}
         exportableSelectedCount={exportableSelectedCount}
         onExportSelection={onExportSelection}
@@ -1194,14 +1327,16 @@ const Sidebar: React.FC<SidebarProps> = ({
               requestNodes={requestNodes}
               requestDndConfig={requestDndConfig}
               createNewRequestCollection={createNewRequestCollection}
-              onAddSampleCollection={onAddSampleCollection}
+              onAddSampleCollection={addSampleCollection}
               renderTreeDndNodes={renderTreeDndNodes}
             />
             <SpecsSection
               sectionsExpanded={sectionsExpanded}
               toggleSection={toggleSection}
               createNewSpec={createNewSpec}
+              rulesFileNode={rulesFileNode}
               specNodes={specNodes}
+              renderTreeNodeRow={renderTreeNodeRow}
               renderNodes={renderNodes}
             />
             <MocksSection
@@ -1255,7 +1390,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             sectionsExpanded={sectionsExpanded}
             toggleSection={toggleSection}
             setSectionsExpanded={setSectionsExpanded}
-            onCreateWorkflow={onCreateWorkflow}
+            onCreateWorkflow={createWorkflow}
             workflowNodes={workflowNodes}
             renderNodes={renderNodes}
           />

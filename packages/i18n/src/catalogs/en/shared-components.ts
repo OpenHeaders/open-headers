@@ -76,8 +76,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': 'Environment · {name}',
   'shared.templateInput.scope.collectionNamed': 'Collection · {name}',
   'shared.templateInput.scope.workspace': 'Workspace',
-  'shared.templateInput.scope.live': 'Live',
-  'shared.templateInput.scope.liveOverride': 'Live · override',
   'shared.templateInput.scope.stepNamed': 'Step · {capture}',
   'shared.templateInput.scope.fileNamed': 'File · {name}',
   'shared.templateInput.scope.dynamic': 'Dynamic',
@@ -98,8 +96,25 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': 'Only resolves while a Live Workflow chain is running.',
   'shared.templateInput.unresolved.envNotSet': 'Not set in environment "{name}".',
   'shared.templateInput.unresolved.noActiveEnv': 'No active environment is selected.',
-  'shared.templateInput.unresolved.live': 'No Live Variable by that name (or no cached value yet).',
   'shared.templateInput.unresolved.notDefined': 'Not defined in any scope.',
+  // The card on a live reference: what fills it, where that stands, the one act.
+  'shared.templateInput.live.filledBy': 'Filled by:',
+  'shared.templateInput.live.step': 'step {id}',
+  'shared.templateInput.live.noVariable': 'No workflow fills this yet.',
+  'shared.templateInput.live.notRun': 'Not run yet.',
+  'shared.templateInput.live.notRunInEnvironment': 'Not run in {name} yet.',
+  'shared.templateInput.live.notRunNoEnvironment': 'Not run without an environment yet.',
+  'shared.templateInput.live.running': 'Running now.',
+  'shared.templateInput.live.failed': 'The last run failed.',
+  'shared.templateInput.live.noValue': 'The last run found no value for this capture.',
+  'shared.templateInput.live.variableOff': 'The variable is turned off.',
+  'shared.templateInput.live.workflowOff': 'The workflow is turned off.',
+  'shared.templateInput.live.workflowUnfinished': 'The workflow cannot run yet.',
+  'shared.templateInput.live.workflowMissing': 'The workflow that filled this is gone.',
+  'shared.templateInput.live.overridden': 'Overridden by hand. The workflow’s value is not used.',
+  'shared.templateInput.live.override': 'Override…',
+  'shared.templateInput.live.clearOverride': 'Clear override',
+  'shared.templateInput.live.runAgain': 'Run again',
   // A reference to a value of the call, in a mock's answer.
   'shared.templateInput.call.filledByCall': 'Each call the mock answers fills it in.',
   'shared.templateInput.call.noMember': 'Names no value of the call, so it stays as written.',
@@ -411,6 +426,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': 'Join a room',
   'shared.sampleCollection.noteTopics.name': 'Note events by topic',
   'shared.sampleCollection.noteUpdated.name': 'A note is updated',
+  'shared.sampleCollection.folder.workflow': 'Notes in a workflow',
+  'shared.sampleCollection.createNoteStep.name': 'Create a note to read back',
+  'shared.sampleCollection.readCreatedNote.name': 'Read the created note',
+  'shared.sampleCollection.inWorkflow.description':
+    'Reads what the steps before it captured, so it is sent as a step of a workflow, not by itself.',
+  'shared.sampleCollection.example.name': 'Create a note, then read it back',
   'shared.sampleCollection.workflow.name': 'Keep the token fresh',
   'shared.sampleCollection.add': 'Add the sample collection',
   'shared.sampleCollection.menu': 'Sample Collection',
@@ -447,19 +468,21 @@ export const sharedComponents = {
   //    raw-or-key DocSection idiom; these are the reader's own
   //    labels. Key caps / chords (↑↓ ↵ esc ← →) stay raw. ─────────────
   'shared.docs.title': 'Docs',
-  'shared.docs.contents': 'Contents',
-  'shared.docs.ariaOpenToc': 'Open table of contents',
-  'shared.docs.ariaCloseToc': 'Close table of contents',
-  'shared.docs.filterPlaceholder': 'Filter sections',
-  'shared.docs.noMatches': 'No matches',
-  'shared.docs.hint.navigate': 'navigate',
-  'shared.docs.hint.open': 'open',
-  'shared.docs.hint.back': 'back',
-  'shared.docs.hint.contents': 'contents',
+  'shared.docs.back': 'Back',
+  'shared.docs.searchPlaceholder': 'Search docs',
+  'shared.docs.noAnswers': 'Nothing matches “{term}”.',
+  'shared.docs.insideAPage': 'Inside a page',
+  'shared.docs.partIn': 'in {page}',
+  'shared.docs.pageCount': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} page',
+      other: '{count} pages',
+    }),
+  'shared.docs.newArea': 'new',
   'shared.docs.previous': 'Previous',
   'shared.docs.next': 'Next',
-  'shared.docs.previousTooltip': 'Previous: {title}',
-  'shared.docs.nextTooltip': 'Next: {title}',
+  'shared.docs.previousPage': 'Previous: {title}',
+  'shared.docs.nextPage': 'Next: {title}',
 
   // ── Docs section primitives (shared: workbench + devtools panel).
   //    Callout kind labels, the Example block's structural labels, the
@@ -587,6 +610,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': 'Not installed',
   'shared.executionPlace.roster.reason.desktopConnecting': 'Connecting…',
   'shared.executionPlace.roster.reason.desktopUnavailable': 'Not connected',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Update to run mocks',
   'shared.executionPlace.roster.reason.noServer': 'Available in a server workspace',
   'shared.executionPlace.roster.reason.serverNotConnected': 'Not connected',
   'shared.executionPlace.roster.reason.notForwarded': 'Not available here yet',
@@ -613,6 +637,40 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': 'Running requests on a server is turned off in Settings on this device.',
   'shared.executionPlace.reason.preferenceUnavailable':
     'This request is set to run on {place}, which cannot run it from here yet.',
+  // A mock's words on the same button: it is started, not sent.
+  'shared.executionPlace.mock.picker.title': 'Run mock on',
+  'shared.executionPlace.mock.tip.needsPlace': 'Cannot run here: needs the desktop app',
+  'shared.executionPlace.mock.reason.companionRequired':
+    'Connect the desktop app to start this mock — editing and saving work here.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    'Update the desktop app to start this mock — editing and saving work here.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    'Runs on the desktop app. This browser hands it the mock and the values it names, and the desktop app on this computer answers the calls.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'A mock cannot run in the browser',
+  'shared.executionPlace.mock.hint.cannotRunHere': 'A mock cannot run in the browser. Run it on the desktop app.',
+  // A workflow's words on the same button: every step's connection opens at the one place.
+  'shared.executionPlace.workflow.picker.title': 'Run workflow on',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere': 'A step of this workflow cannot run in the browser',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    'This workflow holds a step that cannot run in the browser. Run it on the desktop app or a server.',
+  'shared.executionPlace.workflow.hint.setTo': 'This workflow is set to run on {place}.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    'This workflow is set to run on {place}, which cannot run it from here yet.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    'Runs on the desktop app. This browser fills in each step first, then hands it to the desktop app on this computer, which opens the connection.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    'Runs on {place}. Each step is filled in here first, variables and secrets included, then sent to {place}, which opens the connection.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: 'Runs on {place}. Each step is filled in here first, variables and secrets included — {count} value from a secret manager among them — then sent to {place}, which opens the connection.',
+        other:
+          'Runs on {place}. Each step is filled in here first, variables and secrets included — {count} values from secret managers among them — then sent to {place}, which opens the connection.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    'A Listen step of this workflow opens a raw TCP socket (mqtt:// or mqtts://) the browser cannot. Connect the desktop app or a server to run it.',
   'shared.desktopTeaser.cta': 'Download the desktop app',
   'shared.desktopTeaser.openApp': 'Open in the desktop app',
   'shared.desktopTeaser.launchApp': 'Open the desktop app',

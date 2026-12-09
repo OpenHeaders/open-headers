@@ -109,6 +109,63 @@
   min-width: 0;
 }
 
+/* The scope picker sits in the bar beside Clear and Add, over the table:
+ * its trigger takes those buttons' own box, and its menu reads at the
+ * rows' text size, a line as tall as a row. */
+.dt-storage-scope-bar .dt-toolbar-dropdown {
+  height: auto;
+  padding: 1px 6px;
+}
+
+.dt-scope-popover .ant-popover-container {
+  padding: 4px 0;
+}
+
+.dt-scope-menu {
+  min-width: 150px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.dt-scope-menu .dt-morefilters-item {
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: inherit;
+}
+
+.dt-scope-menu .dt-morefilters-item input[type='checkbox'] {
+  width: 12px;
+  height: 12px;
+}
+
+.dt-scope-menu .dt-morefilters-divider {
+  margin: 3px 0;
+}
+
+/* The Cookies section's hosts menu — a caption per relation group and
+ * each host's cookie count at the row's far edge. */
+.dt-scope-menu-group {
+  padding: 2px 8px 1px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dt-text-muted);
+}
+
+.dt-scope-menu-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-scope-menu-count {
+  flex: 0 0 auto;
+  color: var(--dt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .dt-storage-partition-chip {
   flex: 0 0 auto;
   font-size: 10px;
@@ -173,7 +230,11 @@
   scroll-margin-top: 22px;
 }
 
-/* Column header row — the network table's header look (`.dt-table-header`):
+/* The header and every row of a grid share one template, which the
+ * grid's column model writes to `--dt-storage-cols` on the grid — a
+ * person's dragged widths included (`storage-grid-columns.ts`).
+ *
+ * Column header row — the network table's header look (`.dt-table-header`):
  * smooth background, fine bottom border, bold labels, 22px band. The
  * cells inside are the shared `.dt-col-header-cell` vocabulary (fine
  * vertical dividers + hover-revealed (i) info trigger); the grid
@@ -183,7 +244,7 @@
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(120px, 30%) 1fr;
+  grid-template-columns: var(--dt-storage-cols, minmax(120px, 30%) 1fr);
   gap: 8px;
   padding: 0 8px;
   height: 22px;
@@ -200,14 +261,74 @@
   align-self: stretch;
 }
 
+/* A grip on a column's start edge sits on the divider before it — the
+ * previous cell's border, one 8px gap back. */
+.dt-storage-grid-header .dt-col-resizer--start {
+  right: auto;
+  left: -12px;
+}
+
 .dt-storage-row {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(120px, 30%) 1fr;
+  grid-template-columns: var(--dt-storage-cols, minmax(120px, 30%) 1fr);
   gap: 8px;
   padding: 2px 8px;
   border-bottom: 1px solid var(--dt-border);
   align-items: baseline;
+}
+
+/* The origin gives way before its mark does — the mark is one word. */
+.dt-storage-origin .dt-storage-partition-chip {
+  max-width: none;
+}
+
+.dt-storage-origin {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dt-text-muted);
+}
+
+.dt-storage-origin-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A database, a cache and a drill-in crumb say their origin at the far
+ * edge of a flex row, before the row's hover-revealed action — which
+ * then follows it instead of pushing itself over. */
+.dt-storage-idb-db-header > .dt-storage-origin,
+.dt-storage-cache-row > .dt-storage-origin {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dt-storage-idb-db-header > .dt-storage-origin + .dt-storage-action,
+.dt-storage-cache-row > .dt-storage-origin + .dt-storage-action {
+  margin-left: 0;
+}
+
+.dt-storage-crumb > .dt-storage-origin {
+  flex: 0 1 auto;
+}
+
+.dt-storage-origin-select {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: 11px;
+  color: var(--dt-text);
+  background: var(--dt-input-bg);
+  border: 1px solid var(--dt-input-border);
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
 .dt-storage-row:hover {
@@ -250,25 +371,19 @@
   font-style: italic;
 }
 
-/* Cache Storage entries — same grid family, four columns:
- * Request URL (wide) · Method · Size · Time. */
-.dt-storage-grid--caches .dt-storage-grid-header,
-.dt-storage-grid--caches .dt-storage-row {
-  grid-template-columns: minmax(0, 1fr) 76px 64px minmax(120px, auto);
-}
-
-/* Cookies section — same grid family, five columns:
- * Name · Value · Domain·Path · Expires · Sec. */
-.dt-storage-grid--cookies .dt-storage-grid-header,
-.dt-storage-grid--cookies .dt-storage-row {
-  grid-template-columns: minmax(90px, 18%) minmax(0, 1fr) minmax(90px, 18%) minmax(52px, auto) 52px;
-}
-
 .dt-storage-cookie-scope {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--dt-text);
+}
+
+/* The site a partitioned cookie is kept under — empty otherwise. */
+.dt-storage-cookie-partition {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dt-text-muted);
 }
 
 .dt-storage-cookie-exp {
@@ -385,30 +500,32 @@
  * background, the bar stays). */
 .dt-storage-grid .dt-storage-row--highlighted,
 .dt-storage-grid .dt-storage-row--highlighted:hover {
-  background: rgba(253, 216, 53, 0.3);
-  box-shadow: inset 3px 0 0 #fdd835;
-}
-[data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted,
-[data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted:hover {
-  background: rgba(253, 216, 53, 0.16);
+  background: var(--dt-row-highlighted);
+  box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);
 }
 [data-theme='dark'] .dt-storage-grid .dt-storage-row--highlighted.dt-storage-row--active {
   background: var(--dt-row-selected);
 }
 /* Scope-bar count of the highlighted rows in this scope; a click clears
- * the highlight. */
+ * the highlight. Drawn as one of its rows: their wash, their bar. */
 .dt-storage-highlight-chip {
   flex: none;
-  padding: 0 6px;
+  padding: 0 6px 0 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 2px;
   font: inherit;
   font-size: 10px;
   line-height: 16px;
-  color: #000;
-  background: #fdd835;
+  color: var(--dt-text);
+  background: var(--dt-row-highlighted);
+  box-shadow: inset 3px 0 0 var(--dt-row-highlighted-bar);
   cursor: pointer;
   white-space: nowrap;
+}
+
+.dt-storage-highlight-chip:hover,
+.dt-storage-highlight-chip:focus-visible {
+  background: var(--dt-row-highlighted-hover);
 }
 
 /* The ACTIVE editor tab's document keeps its row lit — exactly one row
@@ -811,8 +928,9 @@
   text-overflow: ellipsis;
 }
 
-/* Usage section — the scope's usage-vs-quota card with the per-type
- * breakdown rows (present only while the CDP tier answers). */
+/* Usage section — one store's usage-vs-quota card with the per-type
+ * breakdown rows (present only while the CDP tier answers); several
+ * stores are one total over a row a store. */
 .dt-storage-quota {
   padding: 10px 12px;
   font-size: 11px;
@@ -883,6 +1001,86 @@
 .dt-storage-quota-hint {
   margin-top: 10px;
   color: var(--dt-text-muted);
+}
+
+/* Several stores — a row a store under the total: its origin, what it
+ * uses and its share of the total. A row opens in place to the store's
+ * own figures. The card is wider than one store's: a row holds an
+ * origin, its mark, a size and a bar. */
+.dt-storage-quota--stores {
+  max-width: 560px;
+}
+
+.dt-storage-quota-stores {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dt-storage-quota-store-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font: inherit;
+  color: var(--dt-text);
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dt-storage-quota-store-row:hover {
+  background: var(--dt-row-hover);
+}
+
+.dt-storage-quota-store-row .dt-storage-origin {
+  flex: 1 1 auto;
+  color: var(--dt-text);
+}
+
+.dt-storage-quota-store-row .dt-storage-quota-row-size {
+  flex: 0 0 auto;
+  min-width: 7ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-storage-quota-store-row .dt-storage-quota-row-bar {
+  flex: 0 0 24%;
+}
+
+.dt-storage-quota-store-caret {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  color: var(--dt-text-muted);
+}
+
+.dt-storage-quota-store-caret svg {
+  width: 7px;
+  height: 7px;
+  transition: transform 0.1s ease;
+}
+
+.dt-storage-quota-store-row[aria-expanded='true'] .dt-storage-quota-store-caret svg {
+  transform: rotate(90deg);
+}
+
+/* The opened store's figures sit under its origin, past the caret. */
+.dt-storage-quota-store-detail {
+  padding: 2px 0 8px 18px;
+}
+
+.dt-storage-quota-store-detail .dt-storage-quota-rows,
+.dt-storage-quota-store-detail .dt-storage-quota-hint,
+.dt-storage-quota-store-detail .dt-storage-quota-simulate {
+  margin-top: 6px;
 }
 
 /* Quota-simulation control — attached tabs only (rides the CDP tier
@@ -995,10 +1193,23 @@
   background: var(--dt-row-hover);
 }
 
+/* A cookie's bin holds the lane while its question is open (see
+ * `.dt-cookie-delete-trigger`). */
 .dt-storage-row:hover .dt-storage-row-actions,
 .dt-storage-row:focus-within .dt-storage-row-actions,
+.dt-storage-row:has(.dt-cookie-delete-trigger[data-open]) .dt-storage-row-actions,
 .dt-storage-row-actions--pinned {
   display: inline-flex;
+}
+
+/* In a joined list the lane floats over the Origin cell, whose mark
+ * sits at its end: the cell makes room, so the origin's name gives way
+ * and the mark stays readable. The lane covers 40px of the cell (two
+ * 18px actions, a 2px gap and its 6px lead, less the 4px it sits inside
+ * the row's padding); 2px more keeps the mark off its edge. */
+.dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):hover > .dt-storage-origin,
+.dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):focus-within > .dt-storage-origin {
+  padding-right: 42px;
 }
 
 .dt-storage-action {
@@ -1118,13 +1329,6 @@
 .dt-storage-add:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.dt-storage-clear--armed,
-.dt-storage-clear--armed:hover {
-  color: #fff;
-  background: var(--dt-status-red);
-  border-color: var(--dt-status-red);
 }
 
 /* ── Cache-entry document (read-only) ─────────────────────────── */

@@ -1,0 +1,185 @@
+/* ── MiniBrowser — the browser drawn small, inside a card ──
+ * Each window is a little window: a line that names it, its tabs, a sliver
+ * of its page. Ant theme variables keep it legible on every surface and in
+ * both themes. */
+.oh-mini-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oh-mini-browser-window {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--ant-color-fill-quaternary);
+}
+/* The window the person was last in stands out a little. */
+.oh-mini-browser-window[data-front] {
+  border-color: var(--ant-color-border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+.oh-mini-browser-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px 3px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-mini-browser-lights {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 2px;
+}
+.oh-mini-browser-lights i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.oh-mini-browser-lights i:nth-child(2) {
+  background: #febc2e;
+}
+.oh-mini-browser-lights i:nth-child(3) {
+  background: #28c840;
+}
+.oh-mini-browser-count::before {
+  content: '·';
+  margin-right: 6px;
+}
+.oh-mini-browser-front {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+.oh-mini-browser-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 6px;
+}
+/* A tab shrunk to its icon; one that keeps its name gives way before it is cut. */
+.oh-mini-browser-tab {
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+  overflow: hidden;
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--ant-color-text-secondary);
+}
+.oh-mini-browser-tab[data-named] {
+  flex: 0 1 96px;
+  min-width: 24px;
+  justify-content: flex-start;
+  padding: 0 5px;
+}
+.oh-mini-browser-tab[data-active] {
+  border-color: var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-elevated);
+  color: var(--ant-color-text);
+}
+/* A tab the card gives a press: a button with the tab's own face. */
+button.oh-mini-browser-tab {
+  margin: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.oh-mini-browser-tab[data-ring] {
+  font-weight: 600;
+  color: var(--ant-color-text);
+}
+.oh-mini-browser-tab[data-ring='inspected'] {
+  box-shadow: inset 0 0 0 1.5px var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+}
+.oh-mini-browser-tab[data-ring='attached'] {
+  box-shadow: inset 0 0 0 1.5px var(--ant-color-success);
+  background: var(--ant-color-success-bg);
+}
+.oh-mini-browser-tab[data-ring='paused'] {
+  box-shadow: inset 0 0 0 1.5px var(--ant-color-warning);
+  background: var(--ant-color-warning-bg);
+}
+.oh-mini-browser-pin {
+  flex: none;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-mini-browser-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oh-mini-browser-more {
+  flex: none;
+  height: 20px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  line-height: 20px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-mini-browser-page {
+  height: 9px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-elevated);
+}
+
+/* The legend under the drawing: each mark beside its words. */
+.oh-mini-browser-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 10.5px;
+  color: var(--ant-color-text-tertiary);
+}
+.oh-mini-browser-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.oh-mini-browser-key {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 9px;
+}
+.oh-mini-browser-key[data-mark='active'] {
+  border: 1px solid var(--ant-color-text-quaternary);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  background: var(--ant-color-bg-elevated);
+}
+.oh-mini-browser-key[data-mark='inspected'],
+.oh-mini-browser-key[data-mark='attached'],
+.oh-mini-browser-key[data-mark='paused'] {
+  border-radius: 3px;
+}
+.oh-mini-browser-key[data-mark='inspected'] {
+  box-shadow: 0 0 0 1.5px var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+}
+.oh-mini-browser-key[data-mark='attached'] {
+  box-shadow: 0 0 0 1.5px var(--ant-color-success);
+  background: var(--ant-color-success-bg);
+}
+.oh-mini-browser-key[data-mark='paused'] {
+  box-shadow: 0 0 0 1.5px var(--ant-color-warning);
+  background: var(--ant-color-warning-bg);
+}
+
+/* A tab's site icon, or the globe in its place. */
+.oh-tab-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}

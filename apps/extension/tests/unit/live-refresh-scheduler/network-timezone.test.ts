@@ -22,13 +22,15 @@ const { makeWorkflow, makeVariable, NOW, storeState, alarmsCreateMock, recordLog
 
 describe('network failure modes', () => {
   it('adapter throwing (e.g. ECONNREFUSED / VPN dropped) records failure and logs refresh-failed', async () => {
-    H.scheduler.__setLiveRefreshAdapter({
-      refreshWorkflow: async () => {
-        // Realistic shape for a VPN-dropped fetch: the platform surfaces
-        // as "Failed to fetch" / net::ERR_NETWORK_CHANGED up the stack.
-        throw new Error('net::ERR_NETWORK_CHANGED');
-      },
-    });
+    H.scheduler.__setLiveRefreshAdapter(
+      H.makeRunner({
+        refreshWorkflow: async () => {
+          // Realistic shape for a VPN-dropped fetch: the platform surfaces
+          // as "Failed to fetch" / net::ERR_NETWORK_CHANGED up the stack.
+          throw new Error('net::ERR_NETWORK_CHANGED');
+        },
+      }),
+    );
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [makeVariable()];
     await H.scheduler.handleLiveAlarm({
@@ -156,11 +158,13 @@ describe('network failure modes', () => {
   });
 
   it('does not create a new alarm name per failure — one logical alarm per (ws, workflow, env)', async () => {
-    H.scheduler.__setLiveRefreshAdapter({
-      refreshWorkflow: async () => {
-        throw new Error('boom');
-      },
-    });
+    H.scheduler.__setLiveRefreshAdapter(
+      H.makeRunner({
+        refreshWorkflow: async () => {
+          throw new Error('boom');
+        },
+      }),
+    );
     storeState.workflows = [makeWorkflow()];
     storeState.variables = [makeVariable()];
     const aname = H.scheduler.buildAlarmName('ws-live', 'wflow001', null);

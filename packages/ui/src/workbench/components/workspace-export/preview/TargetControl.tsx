@@ -3,24 +3,27 @@
  * field that morphs based on the choice:
  *   - Current → no extra field
  *   - New     → editable name input (defaults to the export's
- *               workspace name, user can override) + an Org select when
- *               the identity holds more than one Org (defaults to the
- *               new-workspace Org preference; a joined Org lands the
+ *               workspace name, user can override) + a place select when
+ *               more than one place can take a new workspace (defaults
+ *               to the new-workspace preference; a joined Org lands the
  *               workspace on that back-end, the home Org stays local)
  *   - Pick    → workspace dropdown
+ *
+ * A target is offered only where the import can land: a workspace where
+ * a workspace file's import is held, a place whose server lets the
+ * person make a workspace. A choice with nothing behind it is greyed.
  */
 
-import { orgCatalogue } from '@openheaders/core/identity';
 import type { ExtensionWorkspace } from '@openheaders/core/types';
 import type { WorkspaceExport } from '@openheaders/core/workspace-export';
 import { Input, Segmented, Select, Space, Typography } from 'antd';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useIdentitySnapshot } from '@openheaders/ui/shared/hooks/useIdentitySnapshot';
-import { useOrgBindingPrefs } from '@openheaders/ui/shared/hooks/useOrgBindingPrefs';
-import { orgChoiceCatalogue, resolveNewWorkspaceOrgId } from '@openheaders/ui/shared/workspace-org/org-choice';
+import { pressOffered } from '@openheaders/ui/shared/permissions/press-acts';
+import { useHeldActsByWorkspace } from '@openheaders/ui/shared/permissions/useHeldActsByWorkspace';
 import { OrgIcon } from '@openheaders/ui/shared/workspace-org/OrgIcon';
+import { useNewWorkspacePlaces } from '@openheaders/ui/shared/workspace-org/use-new-workspace-places';
 import { useOrgPlace } from '@openheaders/ui/shared/workspace-org/use-org-place';
 
 const { Text } = Typography;
@@ -52,22 +55,25 @@ const TargetControl: React.FC<{
     if (target.mode === 'new' && target.name !== undefined) setNewName(target.name);
   }, [target]);
 
-  // Org binding for the new workspace — same source of truth as the
-  // Workspace Manager's create flow: the identity's Org catalogue with
-  // the stored new-workspace preference as the default, both through
-  // the joined-web-host clamp (org-choice.ts). With a single offered
-  // Org there is nothing to choose and the select stays hidden.
-  const snapshot = useIdentitySnapshot();
-  const catalogue = useMemo(() => orgChoiceCatalogue(orgCatalogue(snapshot)), [snapshot]);
-  const { prefs } = useOrgBindingPrefs();
-  const defaultOrgId = resolveNewWorkspaceOrgId(snapshot, prefs.defaultNewWorkspaceOrgId);
+  // Where a new workspace can be made, with the place it lands in by
+  // default. With a single place there is nothing to choose and the
+  // select stays hidden.
+  const { places, defaultOrgId } = useNewWorkspacePlaces();
   const selectedOrgId = target.mode === 'new' ? (target.orgId ?? defaultOrgId ?? undefined) : undefined;
-  const selectedOrg = catalogue.find((d) => d.id === selectedOrgId);
+  const selectedOrg = places.find((d) => d.id === selectedOrgId);
+
+  const workspaceIds = useMemo(() => workspaces.map((w) => w.id), [workspaces]);
+  const heldByWorkspace = useHeldActsByWorkspace(workspaceIds);
+  const takers = useMemo(
+    () => workspaces.filter((w) => pressOffered(heldByWorkspace.of(w.id), 'import.workspace-file')),
+    [workspaces, heldByWorkspace],
+  );
+  const currentTakes = takers.some((w) => w.id === activeWorkspaceId);
 
   const options = [
-    { label: t('workbench.importExport.target.current'), value: 'current', disabled: !activeWorkspaceId },
-    { label: t('workbench.importExport.target.new'), value: 'new' },
-    { label: t('workbench.importExport.target.pickExisting'), value: 'picked', disabled: workspaces.length === 0 },
+    { label: t('workbench.importExport.target.current'), value: 'current', disabled: !currentTakes },
+    { label: t('workbench.importExport.target.new'), value: 'new', disabled: places.length === 0 },
+    { label: t('workbench.importExport.target.pickExisting'), value: 'picked', disabled: takers.length === 0 },
   ];
 
   const labelFontSize = size === 'middle' ? 13 : 12;
@@ -84,7 +90,7 @@ const TargetControl: React.FC<{
           if (mode === 'current') onChange({ mode: 'current' });
           else if (mode === 'new')
             onChange({ mode: 'new', name: newName, ...(defaultOrgId ? { orgId: defaultOrgId } : {}) });
-          else onChange({ mode: 'picked', workspaceId: workspaces[0]?.id ?? '' });
+          else onChange({ mode: 'picked', workspaceId: takers[0]?.id ?? '' });
         }}
         options={options}
       />
@@ -115,14 +121,14 @@ const TargetControl: React.FC<{
             }}
             style={{ width: 260 }}
           />
-          {catalogue.length > 1 && (
+          {places.length > 1 && (
             <>
               <Select
                 size={size}
                 value={selectedOrgId}
                 onChange={(orgId) => onChange({ mode: 'new', name: newName, orgId })}
                 style={{ minWidth: 180 }}
-                options={catalogue.map((descriptor) => ({
+                options={places.map((descriptor) => ({
                   value: descriptor.id,
                   label: (
                     <Space size={6}>
@@ -147,7 +153,7 @@ const TargetControl: React.FC<{
           value={target.workspaceId || undefined}
           onChange={(id) => onChange({ mode: 'picked', workspaceId: id })}
           style={{ width: 260 }}
-          options={workspaces.map((w) => ({ label: w.name, value: w.id }))}
+          options={takers.map((w) => ({ label: w.name, value: w.id }))}
           placeholder={t('workbench.importExport.target.selectWorkspace')}
         />
       )}

@@ -4,7 +4,10 @@
  * and the Cmd/Ctrl+S listener. Extracted verbatim from
  * `RuleHoverPopover` — the gate mirrors the workbench editor's
  * `isRuleComplete` contract and is behavior-pinned by
- * `rule-hover-popover-save-gate.test.ts`.
+ * `rule-hover-popover-save-gate.test.ts`. Where the person may not save
+ * the rule nothing is savable, so the key writes nothing. The rule's
+ * writer is made here: the popover hands in what to write and never
+ * holds the writer.
  */
 
 import type { HeaderModification, HeaderRule, RuleCondition } from '@openheaders/core/types';
@@ -18,10 +21,12 @@ import {
 } from '@openheaders/core/utils';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcut';
-import type { RuleMutationResult, UseRuleMutatorApi } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { type RuleMutationResult, useRuleMutator } from '@openheaders/ui/shared/hooks/mutators/useRuleMutator';
+import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import type { App } from 'antd';
 import { type RefObject, useState } from 'react';
 import { buildHeaderModUpdate } from '../data/rule-create/header-mod-edit';
+import { useRuleSaveOffered } from '../offers/useRuleSaveOffered';
 import type { RuleHoverPopoverTarget } from './RuleHoverPopover';
 import type { ModDraft } from './use-mod-draft';
 
@@ -38,7 +43,6 @@ interface UseRuleHoverSaveArgs {
   /** Conditions row draft — included in the batch only when dirty. */
   conditionsRef: RefObject<RuleCondition[]>;
   conditionsDirty: boolean;
-  mutator: UseRuleMutatorApi;
   message: MessageApi;
   clearDismissed: () => void;
   onClose: () => void;
@@ -64,12 +68,14 @@ export function useRuleHoverSave({
   editable,
   conditionsRef,
   conditionsDirty,
-  mutator,
   message,
   clearDismissed,
   onClose,
 }: UseRuleHoverSaveArgs): RuleHoverSaveApi {
   const t = useT();
+  const workspaceId = useActiveWorkspaceId();
+  const mutator = useRuleMutator({ workspaceId, surfaceId: 'devpanel' });
+  const saveOffered = useRuleSaveOffered();
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -130,6 +136,7 @@ export function useRuleHoverSave({
   // `isRuleComplete` contract — broken edits never reach the rule
   // store.
   const canSave =
+    saveOffered &&
     editable &&
     isDirty &&
     !saving &&

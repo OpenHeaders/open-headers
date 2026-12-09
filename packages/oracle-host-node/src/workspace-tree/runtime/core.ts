@@ -206,7 +206,8 @@ export interface RuntimeCtx {
   /** §8 single actor — chain `op` on the binding's serial promise chain, the ask for the tree's lock after it (`lock.ts`). */
   enqueue(binding: OpenBinding, op: () => Promise<void>): void;
   buildSnapshot(workspaceId: string, service: WorkspaceServiceState): Promise<WorkspaceTreeState>;
-  applyAll(service: WorkspaceServiceState, batches: EmissionBatch[]): Promise<void>;
+  /** The tree's one apply — what the batches make is held first where this device keeps trust (`arrival.ts`). */
+  applyAll(binding: OpenBinding, batches: EmissionBatch[]): Promise<void>;
   updateBindingRecord(
     workspaceId: string,
     patch: Partial<WorkspaceTreeBindingRecord>,

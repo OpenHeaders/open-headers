@@ -3,6 +3,8 @@ import type { MergeFile } from '@openheaders/ui/shared/merge-editor';
 import {
   applyMergeResultsToEnvelope,
   diffResultToImportBundle,
+  isRulesFile,
+  SPEC_RULES_SINGLETON_UID,
   VAULT_SINGLETON_UID,
   WORKSPACE_VARS_SINGLETON_UID,
 } from '@openheaders/ui/workbench/components/workspace-export/preview/diff-to-import-bundle';
@@ -40,6 +42,12 @@ const emptyDiff: DiffResult = {
     state: 'no-collision',
     defaultStrategy: 'skip',
     allowedStrategies: ['skip'],
+    targetHasContent: false,
+  },
+  specRules: {
+    state: 'no-collision',
+    defaultStrategy: 'replace',
+    allowedStrategies: ['replace', 'skip'],
     targetHasContent: false,
   },
 };
@@ -287,6 +295,58 @@ describe('diffResultToImportBundle', () => {
     expect(bundle.entities).toEqual([]);
   });
 
+  it("lists the rules file as a row of its own, with the workspace's own text beside the incoming one", () => {
+    const incoming = { text: 'extends: spectral:oas\n' };
+    const own = { text: 'rules: {}\n' };
+    const envelope = { entities: { specRules: incoming } } as unknown as WorkspaceExport;
+
+    const fresh = diffResultToImportBundle(emptyDiff, envelope);
+    expect(fresh.bundle.entities).toEqual([
+      { uid: SPEC_RULES_SINGLETON_UID, entityType: 'specRules', path: 'specRules', entity: incoming },
+    ]);
+    expect(fresh.workspace.findByPathOrUid(fresh.bundle.entities[0])).toBeUndefined();
+
+    const held = diffResultToImportBundle(
+      {
+        ...emptyDiff,
+        specRules: {
+          state: 'collision-name',
+          defaultStrategy: 'skip',
+          allowedStrategies: ['replace', 'skip'],
+          targetHasContent: true,
+          target: own,
+        },
+      },
+      envelope,
+    );
+    expect(held.workspace.findByPathOrUid(held.bundle.entities[0])).toBe(own);
+  });
+
+  it('lists no rules file row for a file that carries none, whatever the workspace holds', () => {
+    const { bundle } = diffResultToImportBundle(
+      {
+        ...emptyDiff,
+        specRules: {
+          state: 'collision-name',
+          defaultStrategy: 'skip',
+          allowedStrategies: ['replace', 'skip'],
+          targetHasContent: true,
+          target: { text: 'rules: {}\n' },
+        },
+      },
+      { entities: {} } as unknown as WorkspaceExport,
+    );
+    expect(bundle.entities).toEqual([]);
+  });
+
+  it('tells a rules file by its one text, of any length', () => {
+    expect(isRulesFile({ text: '' })).toBe(true);
+    expect(isRulesFile({ text: '#'.repeat(200_001) })).toBe(true);
+    expect(isRulesFile({ text: 5 })).toBe(false);
+    expect(isRulesFile({ variables: [] })).toBe(false);
+    expect(isRulesFile(null)).toBe(false);
+  });
+
   // Below this point: applyMergeResultsToEnvelope tests live in their own
   // describe block at file-end. This first block keeps the
   // diffResultToImportBundle coverage intact.
@@ -505,6 +565,46 @@ describe('applyMergeResultsToEnvelope', () => {
     expect(rules[0]).toEqual({ uid: 'rule-a', name: 'Merged' });
     // rule-b was skipped → envelope keeps original
     expect(rules[1]).toBe(ruleB);
+  });
+
+  it('the rules file: its result is the text itself, taken as written; an emptied row is left out', () => {
+    const incoming = { text: 'extends: spectral:oas\n' };
+    const merged = 'extends: spectral:oas\r\nrules:\n  info-contact: off # ours\n';
+    const envelope = baseEnvelope({ specRules: incoming });
+    const deserialize = vi.fn();
+    const taken = applyMergeResultsToEnvelope({
+      envelope,
+      files: [file('specRules', SPEC_RULES_SINGLETON_UID)],
+      results: new Map([[SPEC_RULES_SINGLETON_UID, merged]]),
+      diff: diffWith(),
+      deserialize,
+    });
+    expect(taken.envelope.entities.specRules).toEqual({ text: merged });
+    expect(taken.strategies).toEqual({ specRules: 'replace' });
+    expect(deserialize).not.toHaveBeenCalled();
+    expect(envelope.entities.specRules).toBe(incoming);
+
+    const left = applyMergeResultsToEnvelope({
+      envelope,
+      files: [file('specRules', SPEC_RULES_SINGLETON_UID)],
+      results: new Map([[SPEC_RULES_SINGLETON_UID, ' \n']]),
+      diff: diffWith(),
+      deserialize,
+    });
+    expect(left.envelope.entities.specRules).toBe(incoming);
+    expect(left.strategies).toEqual({ specRules: 'skip' });
+  });
+
+  it('the rules file: a result past the longest text a workspace holds is refused, so its row can say so', () => {
+    expect(() =>
+      applyMergeResultsToEnvelope({
+        envelope: baseEnvelope({ specRules: { text: 'rules: {}\n' } }),
+        files: [file('specRules', SPEC_RULES_SINGLETON_UID)],
+        results: new Map([[SPEC_RULES_SINGLETON_UID, '#'.repeat(200_001)]]),
+        diff: diffWith(),
+        deserialize: vi.fn(),
+      }),
+    ).toThrow();
   });
 
   it('deserialize errors propagate so the caller can surface the broken row', () => {

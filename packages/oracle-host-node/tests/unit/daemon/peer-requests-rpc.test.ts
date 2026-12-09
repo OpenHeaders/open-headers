@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   decision: { allow: true } as { allow: boolean; reason?: string },
   resolveSnapshot: vi.fn(async (_userId: string) => ({ kind: 'fake-snapshot' })),
   hasCapability: vi.fn((_snapshot: unknown, _capability: string, _ctx?: unknown) => h.decision),
+  hasAct: vi.fn((_snapshot: unknown, _act: string, _ctx?: unknown) => h.decision),
   audits: [] as Record<string, unknown>[],
   jars: new Map<
     string,
@@ -38,6 +39,7 @@ vi.mock('@openheaders/core/identity', () => ({
   getIdentitySnapshot: () => h.identity,
   resolveDaemonPeerIdentitySnapshot: (userId: string) => h.resolveSnapshot(userId),
   hasCapability: (snapshot: unknown, capability: string, ctx?: unknown) => h.hasCapability(snapshot, capability, ctx),
+  hasAct: (snapshot: unknown, act: string, ctx?: unknown) => h.hasAct(snapshot, act, ctx),
   emitAuditEntry: (entry: Record<string, unknown>) => {
     h.audits.push(entry);
   },
@@ -172,7 +174,7 @@ describe('createPeerRequestsRpc — script posture', () => {
     });
     const rpc = createPeerRequestsRpc();
     await expect(rpc.dispatch({ type: 'getScriptRuntimeInfo' }, PEER)).resolves.toEqual({ scriptRuntime: 'safe' });
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.read', { workspaceId: 'ws-active' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'workspace:read', { workspaceId: 'ws-active' });
     expect(h.audits).toHaveLength(1);
   });
 
@@ -232,11 +234,17 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     const message = { type: 'executeRequest', draft: {}, workspaceId: 'ws-tab' };
     await expect(rpc.dispatch(message, PEER)).resolves.toBe(executed);
     expect(h.resolveSnapshot).toHaveBeenCalledWith('user-1');
-    expect(h.hasCapability).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'workspace.write', {
+    expect(h.hasAct).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'request:run', {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
   });
@@ -287,7 +295,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
     const execute = vi.fn(async () => ({ success: true }));
     const rpc = createPeerRequestsRpc({ executeRequest: execute });
     await rpc.dispatch({ type: 'executeRequest', draft: {} }, PEER);
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.write', { workspaceId: 'ws-active' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'request:run', { workspaceId: 'ws-active' });
   });
 
   it('stamps executedOn onto the returned snapshot — this host made the egress connection', async () => {
@@ -323,6 +331,7 @@ describe('createPeerRequestsRpc — executeRequest', () => {
       {
         actorUserId: 'user-1',
         capability: 'workspace.write',
+        act: 'request:run',
         workspaceId: 'ws-x',
         decision: { allow: false, reason: 'no-grant' },
       },
@@ -350,11 +359,17 @@ describe('createPeerRequestsRpc — executeGrpcRequest', () => {
     const rpc = createPeerRequestsRpc({ executeGrpcRequest: execute });
     const message = { type: 'executeGrpcRequest', draft: {}, workspaceId: 'ws-tab' };
     await expect(rpc.dispatch(message, PEER)).resolves.toBe(executed);
-    expect(h.hasCapability).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'workspace.write', {
+    expect(h.hasAct).toHaveBeenCalledWith({ kind: 'fake-snapshot' }, 'request:run', {
       workspaceId: 'ws-tab',
     });
     expect(h.audits).toEqual([
-      { actorUserId: 'user-1', capability: 'workspace.write', workspaceId: 'ws-tab', decision: { allow: true } },
+      {
+        actorUserId: 'user-1',
+        capability: 'workspace.write',
+        act: 'request:run',
+        workspaceId: 'ws-tab',
+        decision: { allow: true },
+      },
     ]);
     expect(execute).toHaveBeenCalledWith(message, expect.any(Function));
   });
@@ -459,14 +474,14 @@ describe('createPeerRequestsRpc — cookie-jar channels', () => {
     await expect(rpc.dispatch({ type: 'getCookieJarSummary', workspaceId: 'ws-tab' }, PEER)).resolves.toEqual({
       cookies: [{ name: 'sid' }],
     });
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.read', { workspaceId: 'ws-tab' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'cookie:read', { workspaceId: 'ws-tab' });
     expect(h.audits).toHaveLength(1);
   });
 
   it('answers an empty summary when no jar exists — inspection never mints one', async () => {
     const rpc = createPeerRequestsRpc();
     await expect(rpc.dispatch({ type: 'getCookieJarSummary' }, PEER)).resolves.toEqual({ cookies: [] });
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.read', { workspaceId: 'ws-active' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'cookie:read', { workspaceId: 'ws-active' });
   });
 
   it('clears under workspace.write and reports success', async () => {
@@ -474,7 +489,7 @@ describe('createPeerRequestsRpc — cookie-jar channels', () => {
     h.jars.set('ws-active', { list: () => [], clear });
     const rpc = createPeerRequestsRpc();
     await expect(rpc.dispatch({ type: 'clearCookieJar' }, PEER)).resolves.toEqual({ success: true });
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.write', { workspaceId: 'ws-active' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'cookie:clear', { workspaceId: 'ws-active' });
     expect(clear).toHaveBeenCalledOnce();
   });
 
@@ -490,7 +505,7 @@ describe('createPeerRequestsRpc — cookie-jar channels', () => {
       path: '/',
     };
     await expect(rpc.dispatch(message, PEER)).resolves.toEqual({ success: true });
-    expect(h.hasCapability).toHaveBeenCalledWith(expect.anything(), 'workspace.write', { workspaceId: 'ws-tab' });
+    expect(h.hasAct).toHaveBeenCalledWith(expect.anything(), 'cookie:clear', { workspaceId: 'ws-tab' });
     expect(del).toHaveBeenCalledWith('sid', 'openheaders.io', '/');
   });
 

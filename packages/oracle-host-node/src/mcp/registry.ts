@@ -4,7 +4,7 @@
  * from these records: `tools/list` payloads, the per-call policy gate,
  * and the audit emit. Tools never hand-roll transport or policy.
  *
- * Mirrors the `GateRule` discipline in oracle's `sync-rpc.ts`: each
+ * Mirrors the `SyncGateRule` discipline in oracle's `sync-gate-rules.ts`: each
  * tool declares how to resolve the workspaceId it acts on (`null` =
  * workspace-less capability, `undefined` = no workspace resolvable;
  * the gate skips and the handler degrades on its own).

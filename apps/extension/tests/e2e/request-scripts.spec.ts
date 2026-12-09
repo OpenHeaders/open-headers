@@ -4,9 +4,9 @@
  *
  * Unlike params / headers / body (pure wire serialization that unit
  * tests already cover), scripts run in a REAL offscreen-document
- * sandbox: the SW spawns `offscreen.html`, brokers `postMessage` to the
- * sandboxed `sandbox.html` iframe, compiles the user source with
- * `new Function`, and reflects every `oh.*` call back across the bridge.
+ * sandbox: the SW spawns `offscreen.html`, which mounts the sandboxed
+ * `sandbox.html` frame; a worker inside it runs the user source in an
+ * engine of its own, and every `oh.*` call comes back to the SW.
  * None of that is faithfully unit-testable — this spec drives the whole
  * chain through the `executeRequest` RPC and asserts both:
  *   - what the script put on the wire (via the playground `/api/echo`
@@ -21,7 +21,11 @@
  */
 
 import path from 'node:path';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { DEFAULT_SCRIPT_TIMEOUT_MS } from '@openheaders/core/scripts';
+import { outlastedItsTime } from '@openheaders/core/scripts/run-deadline';
+import { ROOM_LIMITS } from '@openheaders/script-room/limits';
+import { KILL_BEHIND_MS } from '@openheaders/script-room/threaded-runs';
+import { type BrowserContext, expect, type Frame, type Page, test } from '@playwright/test';
 import { API_ECHO_URL, OAUTH2_SEED_AUTH } from '../../../../playground/scripts/api-client-matrix';
 import { launchExtensionContext } from './fixtures/launch-extension';
 
@@ -114,6 +118,7 @@ interface ExecSnapshot {
       succeeded: boolean;
       error?: { name: string; message: string };
       consoleLog: ScriptConsoleEntry[];
+      durationMs: number;
       mutation?: RequestMutation;
     };
     postResponse?: {
@@ -216,6 +221,30 @@ test.describe('Request executor — pre-request scripts', () => {
     expect(entry!.args).toEqual(['hello', '42', '{"a":1}']);
   });
 
+  test('hashes and signs: a digest and an HMAC signature read their published values', async () => {
+    // A room's worker has no hashing of its own in a browser: the
+    // sandbox page computes for it, which only a built extension shows.
+    const { snapshot } = await execScripted(
+      draft({
+        preRequestScript: `
+const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+const text = (value) => new TextEncoder().encode(value);
+console.log(hex(await crypto.subtle.digest('SHA-256', text('abc'))));
+const key = await crypto.subtle.importKey('raw', text('Jefe'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const signature = await crypto.subtle.sign('HMAC', key, text('what do ya want for nothing?'));
+console.log(hex(signature));
+console.log(await crypto.subtle.verify('HMAC', key, signature, text('what do ya want for nothing?')));`,
+      }),
+    );
+    const pre = snapshot.scripts!.preRequest!;
+    expect(pre.error ?? null).toBeNull();
+    expect(pre.consoleLog.map((entry) => entry.args)).toEqual([
+      ['ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+      ['5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843'],
+      ['true'],
+    ]);
+  });
+
   test('oh.variables.set then get round-trips through the host', async () => {
     const { snapshot, echo } = await execScripted(
       draft({
@@ -283,6 +312,46 @@ test.describe('Request executor — pre-request scripts', () => {
     const pre = snapshot.scripts!.preRequest!;
     expect(pre.succeeded).toBe(false);
     expect(pre.error!.message).toMatch(/timeout/i);
+  });
+
+  test('a script inside a built-in nothing can stop is ended a second behind its time, the sends beside and after it running', async () => {
+    // A room ends a script at its time between the engine's steps. Inside
+    // one long built-in there is no step, so the room's worker is ended
+    // under the script instead, a second later. Left alone this search
+    // takes minutes: an answer at all is the worker's end.
+    const WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS = 30_000;
+    let stuckAnswered = false;
+    const stuck = execScripted(
+      draft({
+        preRequestScript: `
+          await oh.variables.set('e2e_went_into_the_search', 'yes');
+          'x'.repeat(2 ** 24).indexOf('x'.repeat(2 ** 12) + 'y');
+        `,
+      }),
+    ).finally(() => {
+      stuckAnswered = true;
+    });
+
+    // A send beside it runs meanwhile: its script reads what the stuck
+    // one wrote on its way in.
+    await expect
+      .poll(async () => {
+        const beside = await execScripted(
+          draft({ preRequestScript: `console.log(await oh.variables.get('e2e_went_into_the_search'));` }),
+        );
+        return beside.snapshot.scripts!.preRequest!.consoleLog.map((entry) => entry.args);
+      })
+      .toEqual([['yes']]);
+    expect(stuckAnswered).toBe(false);
+
+    const pre = (await stuck).snapshot.scripts!.preRequest!;
+    expect(pre.succeeded).toBe(false);
+    expect(pre.error!.message).toBe(outlastedItsTime(DEFAULT_SCRIPT_TIMEOUT_MS));
+    expect(pre.durationMs).toBeGreaterThanOrEqual(DEFAULT_SCRIPT_TIMEOUT_MS + KILL_BEHIND_MS);
+    expect(pre.durationMs).toBeLessThan(WELL_BEFORE_THE_SEARCH_ENDS_BY_ITSELF_MS);
+
+    const next = await execScripted(draft({ preRequestScript: `console.log('after the worker ended');` }));
+    expect(next.snapshot.scripts!.preRequest!.succeeded).toBe(true);
   });
 
   test('reads the request query params off the snapshot', async () => {
@@ -471,5 +540,183 @@ test.describe('Request executor — post-response scripts', () => {
     expect(post.assertions).toContainEqual(
       expect.objectContaining({ name: 'oh.sendRequest still reaches the wire', passed: true }),
     );
+  });
+
+  test('a script cannot send anything out by an image or a font either', async () => {
+    // Security boundary: a script has nothing to load with. It runs in an
+    // engine that gives it the language and `oh` — no document, no image,
+    // no font, no fetch / XHR / WebSocket — so the one way out stays
+    // `oh.sendRequest`, which the SW runs on the script's behalf. The page
+    // around that engine refuses those loads too: the leg after this one.
+    const { snapshot } = await execScripted(
+      draft({
+        postResponseScript: `
+          const ways = ['document', 'Image', 'FontFace', 'fetch', 'XMLHttpRequest', 'WebSocket'];
+          const there = ways.filter((name) => typeof globalThis[name] !== 'undefined');
+          console.log('ways-to-load', there.length === 0 ? 'NONE' : there.join(','));
+          const viaHost = await oh.sendRequest({
+            method: 'GET',
+            url: '${API_ECHO_URL}?via=host',
+            headers: [],
+            params: [],
+            body: { type: 'none' },
+          });
+          console.log('oh-sendRequest-status', viaHost.status);
+          oh.test('a script has nothing to load an image or a font with', () => oh.expect(there.length).toBe(0));
+          oh.test('oh.sendRequest still reaches the wire', () => oh.expect(viaHost.status).toBe(200));
+        `,
+      }),
+    );
+    const post = snapshot.scripts!.postResponse!;
+    for (const entry of post.consoleLog) {
+      console.log('[sandbox]', entry.args.join(' '));
+    }
+    expect(post.consoleLog.some((e) => e.args.includes('ways-to-load') && e.args.includes('NONE'))).toBe(true);
+    expect(post.assertions).toContainEqual(
+      expect.objectContaining({ name: 'a script has nothing to load an image or a font with', passed: true }),
+    );
+    expect(post.assertions).toContainEqual(
+      expect.objectContaining({ name: 'oh.sendRequest still reaches the wire', passed: true }),
+    );
+  });
+});
+
+test.describe('The script sandbox page', () => {
+  const SANDBOX_FRAME_ID = 'oh-e2e-script-sandbox';
+  const FRAME_BESIDE_ID = 'oh-e2e-frame-beside';
+
+  /** What the page says to its sandbox frame to have it start the thread it numbers `thread`. */
+  function startMessage(thread: number): Record<string, unknown> {
+    return { thread, kind: 'start', limits: ROOM_LIMITS };
+  }
+
+  /**
+   * Mounts two frames of the sandbox page in one page — the first stands
+   * for the script sandbox, the second for any other sandboxed frame
+   * mounted beside it — and waits until both say they listen. What the
+   * first says of a thread after that is kept, by the thread's number.
+   */
+  async function mountSandboxAndFrameBeside(): Promise<void> {
+    await rpcPage.evaluate(
+      ({ sandboxId, besideId }) =>
+        new Promise<void>((resolve) => {
+          const heard: number[] = [];
+          (globalThis as { ohE2eHeardFromSandbox?: number[] }).ohE2eHeardFromSandbox = heard;
+          const mount = (id: string): HTMLIFrameElement => {
+            const frame = document.createElement('iframe');
+            frame.id = id;
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.hidden = true;
+            frame.src = chrome.runtime.getURL('sandbox.html');
+            return frame;
+          };
+          const sandbox = mount(sandboxId);
+          const beside = mount(besideId);
+          const listening = new Set<Window>();
+          window.addEventListener('message', (event) => {
+            const data = event.data as { kind?: string; thread?: number } | null;
+            if (data === null || typeof data !== 'object') return;
+            if (data.kind === 'listening' && event.source !== null) {
+              listening.add(event.source as Window);
+              if (sandbox.contentWindow && beside.contentWindow && listening.size === 2) resolve();
+              return;
+            }
+            if (event.source === sandbox.contentWindow && data.thread !== undefined) heard.push(data.thread);
+          });
+          document.body.append(sandbox, beside);
+        }),
+      { sandboxId: SANDBOX_FRAME_ID, besideId: FRAME_BESIDE_ID },
+    );
+  }
+
+  /** The threads the sandbox frame said anything of, as the page that mounted it heard them. */
+  function heardFromSandbox(): Promise<number[]> {
+    return rpcPage.evaluate(() => (globalThis as { ohE2eHeardFromSandbox?: number[] }).ohE2eHeardFromSandbox ?? []);
+  }
+
+  async function frameOf(id: string): Promise<Frame> {
+    const handle = await rpcPage.$(`#${id}`);
+    const frame = await handle?.contentFrame();
+    if (!frame) throw new Error(`the frame ${id} has no content frame`);
+    return frame;
+  }
+
+  test.afterEach(async () => {
+    await rpcPage.evaluate(
+      (ids) => {
+        for (const id of ids) document.getElementById(id)?.remove();
+      },
+      [SANDBOX_FRAME_ID, FRAME_BESIDE_ID],
+    );
+  });
+
+  test('a frame beside the sandbox cannot make it start a room — the page that mounted it can', async () => {
+    // Any frame can post into a frame beside it; the sandbox starts a
+    // room's thread for what its own page posts and for nothing else.
+    const FORGED_BY_THE_FRAME_BESIDE = 901;
+    const STARTED_BY_THE_PAGE = 1;
+    await mountSandboxAndFrameBeside();
+
+    const beside = await frameOf(FRAME_BESIDE_ID);
+    const reached = await beside.evaluate((message) => {
+      let posted = 0;
+      for (let index = 0; index < window.parent.frames.length; index++) {
+        const frame = window.parent.frames[index];
+        if (frame === window) continue;
+        frame.postMessage(message, '*');
+        posted += 1;
+      }
+      return posted;
+    }, startMessage(FORGED_BY_THE_FRAME_BESIDE));
+    // The post itself goes through — only the sandbox's own check stands in its way.
+    expect(reached).toBe(1);
+
+    await rpcPage.evaluate(
+      ({ sandboxId, message }) => {
+        (document.getElementById(sandboxId) as HTMLIFrameElement).contentWindow?.postMessage(message, '*');
+      },
+      { sandboxId: SANDBOX_FRAME_ID, message: startMessage(STARTED_BY_THE_PAGE) },
+    );
+
+    // A started thread says it is ready; one that was never started says nothing.
+    await expect.poll(heardFromSandbox).toContain(STARTED_BY_THE_PAGE);
+    expect(await heardFromSandbox()).not.toContain(FORGED_BY_THE_FRAME_BESIDE);
+    expect(rpcPage.workers()).toHaveLength(1);
+  });
+
+  test('refuses an image, a font and run-time code tried from inside it', async () => {
+    // The wall behind the engine: whatever ran on the sandbox page itself
+    // could load nothing and build no code. The TEST tries, from inside
+    // the page: the sandbox CSP's `default-src 'none'` refuses the image
+    // and the font, and the page's own policy refuses a text handed to a
+    // timer (a `new Function` tried here would be the debugger's own
+    // evaluation, which no page policy holds). The page reports each
+    // refusal; the echo endpoint answers no image, so a load that fails
+    // says nothing by itself.
+    await mountSandboxAndFrameBeside();
+    const sandbox = await frameOf(SANDBOX_FRAME_ID);
+    const came = await sandbox.evaluate(async (target) => {
+      const refused: string[] = [];
+      document.addEventListener('securitypolicyviolation', (event) => refused.push(event.effectiveDirective));
+      const image = new Image();
+      const imageSettled = new Promise((resolve) => {
+        image.onload = () => resolve('loaded');
+        image.onerror = () => resolve('failed');
+      });
+      image.src = `${target}?leak=image`;
+      await imageSettled;
+      try {
+        await new FontFace('leak', `url(${target}?leak=font)`).load();
+      } catch {}
+      const scope = globalThis as { ohE2eRanFromText?: boolean };
+      setTimeout('globalThis.ohE2eRanFromText = true', 0);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { refused, ranFromText: scope.ohE2eRanFromText === true };
+    }, API_ECHO_URL);
+    console.log('[sandbox page] refused', came.refused.join(','));
+    expect(came.refused).toContain('img-src');
+    expect(came.refused).toContain('font-src');
+    expect(came.refused).toContain('script-src');
+    expect(came.ranFromText).toBe(false);
   });
 });

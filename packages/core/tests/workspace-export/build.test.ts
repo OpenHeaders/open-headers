@@ -476,6 +476,13 @@ describe('buildWorkspaceExport — strip rules', () => {
     expect(exp.entities.liveWorkflows[0].uid).toBe('wf000001');
     expect(exp.entities.liveVariables[0].workflowUid).toBe('wf000001');
   });
+
+  it('leaves a workflow’s schedule pause out: an export is never paused', () => {
+    const input = baseInput();
+    input.entities.liveWorkflows = [makeLiveWorkflow({ schedulePausedAt: 1_764_500_000_000 })];
+    const exp = buildWorkspaceExport(input);
+    expect(exp.entities.liveWorkflows).toEqual([makeLiveWorkflow()]);
+  });
 });
 
 describe('buildWorkspaceExport — vault include modes', () => {

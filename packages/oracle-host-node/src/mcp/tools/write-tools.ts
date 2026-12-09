@@ -28,7 +28,6 @@ import {
   validateStepRequestsExist,
   validateWorkflowShape,
   WORKFLOW_NEEDS_UPDATE_MESSAGE,
-  workflowHoldsSession,
 } from '@openheaders/core/live';
 import {
   EnvironmentSchema,
@@ -88,6 +87,7 @@ import type {
   Variable,
 } from '@openheaders/core/types';
 import { generateUid, parentPathOf, toFolderName } from '@openheaders/core/utils';
+import { holdCollections } from '@openheaders/oracle/entity/arrival-trust-store';
 import { childPlacement, rootsPlacement } from '@openheaders/oracle/entity/tree-placement';
 import type { EntityOracle } from '@openheaders/oracle/sync/oracle';
 import {
@@ -96,7 +96,6 @@ import {
   snapshotEnvironmentPostStates,
   snapshotFolderPostStates,
   snapshotLiveVariablePostStates,
-  snapshotLiveWorkflowPostStates,
   snapshotMqttRequestPostStates,
   snapshotRequestCollectionPostStates,
   snapshotRequestFolderPostStates,
@@ -104,10 +103,11 @@ import {
   snapshotRulePostStates,
   snapshotWorkspaceVariablesPostStates,
 } from '@openheaders/oracle/sync/service';
-import { type McpToolDefinition, McpToolInputError } from '../registry';
+import { type McpToolCallContext, type McpToolDefinition, McpToolInputError } from '../registry';
 import {
   applyMcpMutation,
   findRequest,
+  findWorkflow,
   mintMcpContext,
   parseOrThrow,
   requireStringArg,
@@ -200,7 +200,12 @@ function findRule(workspaceId: string, uid: string): Rule {
  * merged-shape validation against the canonical schema, then the
  * minimum-diff batch through the oracle.
  */
-async function applyRulePatch(workspaceId: string, rule: Rule, patch: Record<string, unknown>): Promise<Rule> {
+async function applyRulePatch(
+  workspaceId: string,
+  rule: Rule,
+  patch: Record<string, unknown>,
+  caller: McpToolCallContext,
+): Promise<Rule> {
   const augmented: Record<string, unknown> =
     rule.published === true && !('published' in patch) ? { ...patch, published: true } : patch;
   const merged = parseOrThrow(RuleSchema, { ...rule, ...augmented }, 'rule');
@@ -209,11 +214,11 @@ async function applyRulePatch(workspaceId: string, rule: Rule, patch: Record<str
     rule.uid,
     rule.type,
     augmented as Partial<Omit<Rule, 'uid' | 'path'>>,
-    mintMcpContext(workspaceId),
+    mintMcpContext(workspaceId, caller),
     liveSetEntriesFor(oracle, RULE_ENTITY_TYPE),
     (uid, path) => (path === 'action' ? findRule(workspaceId, uid).action : undefined),
   );
-  await applyMcpMutation(payload);
+  await applyMcpMutation(payload, caller);
   return merged;
 }
 
@@ -250,7 +255,11 @@ export function placeRule(workspaceId: string, rulePath: string): ChildPlacement
  * with `traffic_to_rule`, which mints its draft through the same
  * create path.
  */
-export async function resolveRuleParentPath(workspaceId: string, collectionUid: string | undefined): Promise<string> {
+export async function resolveRuleParentPath(
+  workspaceId: string,
+  collectionUid: string | undefined,
+  caller: McpToolCallContext,
+): Promise<string> {
   const collections = snapshotCollectionPostStates(workspaceId).map((ps) => ps.collection);
   if (collectionUid !== undefined) {
     const match = collections.find((c) => c.uid === collectionUid);
@@ -272,13 +281,16 @@ export async function resolveRuleParentPath(workspaceId: string, collectionUid: 
     pinnedEnvironmentIds: [],
     defaultEnvironmentId: null,
   };
-  await applyMcpMutation({
-    batch: seedCollection(
-      collection,
-      mintMcpContext(workspaceId),
-      rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH),
-    ),
-  });
+  await applyMcpMutation(
+    {
+      batch: seedCollection(
+        collection,
+        mintMcpContext(workspaceId, caller),
+        rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_RULE_COLLECTIONS_PATH),
+      ),
+    },
+    caller,
+  );
   return collection.path;
 }
 
@@ -290,10 +302,16 @@ export async function resolveRuleParentPath(workspaceId: string, collectionUid: 
  * ensure-on-demand shape the request store applies. Shared with
  * `requests_import`, which commits parsed requests through the same
  * create path.
+ *
+ * Where this device keeps trust at arrival (`WriteToolOptions`) the
+ * collection minted here is held before its seed: a mark that cannot be
+ * kept fails the call with nothing written.
  */
 export async function resolveRequestParentPath(
   workspaceId: string,
   collectionUid: string | undefined,
+  caller: McpToolCallContext,
+  keepsArrivalTrust: boolean,
 ): Promise<string> {
   const collections = snapshotRequestCollectionPostStates(workspaceId).map((ps) => ps.collection);
   if (collectionUid !== undefined) {
@@ -316,13 +334,17 @@ export async function resolveRequestParentPath(
     pinnedEnvironmentIds: [],
     defaultEnvironmentId: null,
   };
-  await applyMcpMutation({
-    batch: seedRequestCollection(
-      collection,
-      mintMcpContext(workspaceId),
-      rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH),
-    ),
-  });
+  if (keepsArrivalTrust) await holdCollections(workspaceId, [uid]);
+  await applyMcpMutation(
+    {
+      batch: seedRequestCollection(
+        collection,
+        mintMcpContext(workspaceId, caller),
+        rootsPlacement(oracleFor(workspaceId), WORKSPACE_ROOTS_REQUEST_COLLECTIONS_PATH),
+      ),
+    },
+    caller,
+  );
   return collection.path;
 }
 
@@ -430,14 +452,6 @@ function withWorkflowRowUids(record: Record<string, unknown>): Record<string, un
   return { ...record, steps };
 }
 
-function findWorkflow(workspaceId: string, uid: string): LiveWorkflow {
-  const match = snapshotLiveWorkflowPostStates(workspaceId).find((ps) => ps.workflow.uid === uid);
-  if (!match) {
-    throw new McpToolInputError(`no workflow with uid '${uid}' in workspace '${workspaceId}' — see workflows_list`);
-  }
-  return match.workflow;
-}
-
 /**
  * Canonical structural validation, shared by create and update. A call
  * that writes `steps` authors them, and a step this build does not know
@@ -492,6 +506,20 @@ function assertPatchAllowed(existing: LiveWorkflow, patch: Record<string, unknow
 }
 
 /**
+ * A pause is no part of a workflow's definition: `workflows_pause` sets
+ * it and `workflows_resume` lifts it, so a save that carried one would
+ * leave a pause no save can take off.
+ */
+function rejectSchedulePause(input: Record<string, unknown>): void {
+  if ('schedulePausedAt' in input) {
+    throw new McpToolInputError(
+      "'schedulePausedAt' is not part of a workflow's definition — pause its schedule with workflows_pause and " +
+        'resume it with workflows_resume',
+    );
+  }
+}
+
+/**
  * Update guard: a patch may not remove a step or capture that an
  * existing live variable is bound to — that restructuring re-points
  * bindings, which is Workbench territory.
@@ -503,7 +531,7 @@ function assertBoundLiveVariablesIntact(workspaceId: string, merged: LiveWorkflo
     .filter((lv) => {
       const step = merged.steps.find((s) => s.id === lv.stepId);
       if (!step) return true;
-      return !isUnknownStep(step) && !step.captures.some((c) => c.name === lv.captureName);
+      return isKnownStep(step) && !step.captures.some((c) => c.name === lv.captureName);
     });
   if (orphaned.length > 0) {
     throw new McpToolInputError(
@@ -525,9 +553,10 @@ interface ExposeInput {
  * Validate the `exposes` bindings against the workflow they attach to:
  * each must reference a declared step + capture, and names must be
  * unique within the call and against the workspace's existing live
- * variables (`{{live.<name>}}` is a workspace-wide namespace). Where the
- * build authors session steps, a workflow that holds one takes none: it
- * gives a verdict and publishes no live variable.
+ * variables (`{{live.<name>}}` is a workspace-wide namespace). A capture
+ * binds on any step this build authors — a session step's as a call's
+ * where it authors session steps (the workflow runs plan, Decisions log,
+ * S86).
  */
 function readExposeInputs(
   raw: unknown,
@@ -538,11 +567,6 @@ function readExposeInputs(
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) {
     throw new McpToolInputError("'exposes' must be an array of { name, stepId, captureName } records");
-  }
-  if (sessionAuthoring && raw.length > 0 && workflowHoldsSession(workflow)) {
-    throw new McpToolInputError(
-      "'exposes' cannot bind — a workflow with session steps gives a verdict; its captures are not exposed as live variables.",
-    );
   }
   const existingNames = new Set(snapshotLiveVariablePostStates(workspaceId).map((ps) => ps.liveVariable.name));
   const seen = new Set<string>();
@@ -567,7 +591,7 @@ function readExposeInputs(
     if (!step) {
       throw new McpToolInputError(`'exposes[${index}]' references unknown step '${stepId}'`);
     }
-    if (isUnknownStep(step)) {
+    if (!isKnownStep(step) || (!sessionAuthoring && isSessionStep(step))) {
       throw new McpToolInputError(`'exposes[${index}]' cannot bind — ${unknownStepMessage(step)}`);
     }
     if (!step.captures.some((c) => c.name === captureName)) {
@@ -589,6 +613,7 @@ async function mintExposedLiveVariables(
   workspaceId: string,
   workflowUid: string,
   exposes: ExposeInput[],
+  caller: McpToolCallContext,
 ): Promise<Array<{ name: string; reference: string }>> {
   const liveVariables: Array<{ name: string; reference: string }> = [];
   for (const expose of exposes) {
@@ -608,7 +633,7 @@ async function mintExposedLiveVariables(
       },
       'live variable',
     );
-    await applyMcpMutation(buildAddLiveVariableBatch(liveVariable, mintMcpContext(workspaceId)));
+    await applyMcpMutation(buildAddLiveVariableBatch(liveVariable, mintMcpContext(workspaceId, caller)), caller);
     liveVariables.push({ name: liveVariable.name, reference: `{{live.${liveVariable.name}}}` });
   }
   return liveVariables;
@@ -651,9 +676,9 @@ const WORKFLOW_SESSION_STEPS_DESCRIPTION =
   ' A step with an action works on an MQTT session instead of sending a request: listen opens a saved MQTT ' +
   "request and completes when its subscriptions are granted; send publishes one of that request's saved " +
   "messages on a listen step's session; expect waits on that session for a message that lands after the " +
-  'step named by after starts, and passes when every match row holds. A workflow with a session step gives ' +
-  'a verdict: its refresh stays manual, it takes no exposes, and it runs when asked (workflows_run), never ' +
-  'on a schedule.';
+  'step named by after starts, and passes when every match row holds. A send and an expect capture from ' +
+  "their message, and exposes binds such a capture as it binds a call's. A workflow with a session step " +
+  'runs when asked (workflows_run) and on its refresh policy like any other workflow.';
 
 const WORKFLOW_SESSION_STEPS_SHAPE =
   ' Session steps: { id, action: listen, sessionRequestUid, timeoutMs, runScripts?, captures: [] }, ' +
@@ -664,16 +689,25 @@ const WORKFLOW_SESSION_STEPS_SHAPE =
 export interface WriteToolOptions {
   /**
    * This build authors a workflow's session steps (the workflow runs
-   * plan, Decisions log, S16) — a build's opt-in, handed over by its
-   * host. Absent = off: `workflows_save` authors calls alone.
+   * plan, Decisions log, S16 and S88) — the build's own answer, handed
+   * over by its host. Absent = off: `workflows_save` authors calls alone.
    */
   workflowSessionAuthoring?: boolean;
+  /**
+   * This device keeps trust at arrival
+   * (`@openheaders/core/arrival-trust`): a request collection the tools
+   * make is held until the person at this device trusts it. A host says
+   * so where a person is at the device. Absent = off: a server by itself
+   * keeps no trust, and marks nothing.
+   */
+  keepsArrivalTrust?: boolean;
 }
 
 // ── Tool definitions ────────────────────────────────────────────────
 
 export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpToolDefinition[] {
   const sessionAuthoring = options.workflowSessionAuthoring === true;
+  const keepsArrivalTrust = options.keepsArrivalTrust === true;
   const workspaceScoped: Pick<McpToolDefinition, 'tier' | 'resolveWorkspaceId'> = {
     tier: 'write',
     // Arg-or-active — the same resolution the handler's `requireWorkspace`
@@ -699,13 +733,13 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         if (typeof args.enabled !== 'boolean') {
           throw new McpToolInputError("'enabled' is required and must be a boolean");
         }
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
-        const updated = await applyRulePatch(workspaceId, rule, { enabled: args.enabled });
+        const updated = await applyRulePatch(workspaceId, rule, { enabled: args.enabled }, caller);
         return {
           workspaceId,
           uid: rule.uid,
@@ -742,13 +776,14 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withRowUids(requireObjectArg(args, 'rule'));
         rejectEntityManagedFields(input);
         const parentPath = await resolveRuleParentPath(
           workspaceId,
           typeof args.collectionUid === 'string' ? args.collectionUid : undefined,
+          caller,
         );
         const uid = generateUid();
         const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Untitled Rule';
@@ -767,7 +802,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           'rule',
         );
         await applyMcpMutation(
-          buildAddRuleBatch(created, mintMcpContext(workspaceId), placeRule(workspaceId, created.path)),
+          buildAddRuleBatch(created, mintMcpContext(workspaceId, caller), placeRule(workspaceId, created.path)),
+          caller,
         );
         return { workspaceId, rule: created, appliedBy: 'connected browser extension' };
       },
@@ -793,12 +829,12 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
         const patch = withRowUids(requireObjectArg(args, 'updates'));
         rejectEntityManagedFields(patch);
-        const updated = await applyRulePatch(workspaceId, rule, patch);
+        const updated = await applyRulePatch(workspaceId, rule, patch, caller);
         return { workspaceId, rule: updated };
       },
     },
@@ -816,13 +852,14 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const rule = findRule(workspaceId, requireStringArg(args, 'uid'));
         const parent = resolveRuleParent(workspaceId, rule.path);
-        const ctx = mintMcpContext(workspaceId);
+        const ctx = mintMcpContext(workspaceId, caller);
         await applyMcpMutation(
           parent ? buildDeleteRuleBatch(rule.uid, parent, ctx) : buildDeleteRuleEntityBatch(rule.uid, ctx),
+          caller,
         );
         return { workspaceId, uid: rule.uid, deleted: true };
       },
@@ -844,7 +881,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const name = requireStringArg(args, 'name').trim() || 'Untitled Environment';
         const variables: Variable[] =
@@ -861,7 +898,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           { schemaVersion: 5, uid: generateUid(), name, variables },
           'environment',
         );
-        await applyMcpMutation(buildAddEnvironmentBatch({ environment }, mintMcpContext(workspaceId)));
+        await applyMcpMutation(buildAddEnvironmentBatch({ environment }, mintMcpContext(workspaceId, caller)), caller);
         return {
           workspaceId,
           environment: { uid: environment.uid, name: environment.name, variableCount: variables.length },
@@ -891,7 +928,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const environment = findEnvironment(workspaceId, requireStringArg(args, 'uid'));
         const byName = new Map(environment.variables.map((row) => [row.name, row]));
@@ -949,8 +986,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           throw new McpToolInputError("nothing to change — pass 'name', 'setVariables', and/or 'removeVariables'");
         }
 
-        const ctx = mintMcpContext(workspaceId);
-        await applyMcpMutation({ batch: mintBatch(ctx, bodies) });
+        const ctx = mintMcpContext(workspaceId, caller);
+        await applyMcpMutation({ batch: mintBatch(ctx, bodies) }, caller);
         return { workspaceId, environment: { uid: environment.uid }, changes: bodies.length };
       },
     },
@@ -977,7 +1014,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const [entry] = readVariableInputs([{ name: args.name, value: args.value, type: args.type }], 'variable');
         const collectionId =
@@ -1004,11 +1041,12 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
             value: entry.value,
             type: entry.type ?? existing?.type ?? 'default',
           };
-          const ctx = mintMcpContext(workspaceId);
+          const ctx = mintMcpContext(workspaceId, caller);
           await applyMcpMutation(
             ruleCollection
               ? buildSetCollectionVarBatch({ collectionUid: collectionId, variable }, ctx)
               : buildSetRequestCollectionVarBatch({ requestCollectionUid: collectionId, variable }, ctx),
+            caller,
           );
           return {
             workspaceId,
@@ -1027,7 +1065,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           value: entry.value,
           type: entry.type ?? existing?.type ?? 'default',
         };
-        await applyMcpMutation(buildSetWorkspaceVarBatch({ variable }, mintMcpContext(workspaceId)));
+        await applyMcpMutation(buildSetWorkspaceVarBatch({ variable }, mintMcpContext(workspaceId, caller)), caller);
         return {
           workspaceId,
           scope: 'workspace',
@@ -1063,7 +1101,7 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withRowUids(requireObjectArg(args, 'request'));
         rejectEntityManagedFields(input);
@@ -1075,11 +1113,11 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           const payload = buildUpdateRequestBatch(
             existing.uid,
             input as Partial<Omit<Request, 'uid' | 'path'>>,
-            mintMcpContext(workspaceId),
+            mintMcpContext(workspaceId, caller),
             liveSetEntriesFor(oracle, REQUEST_ENTITY_TYPE),
             (uid, path) => findRequest(workspaceId, uid)[path as keyof Request],
           );
-          await applyMcpMutation(payload);
+          await applyMcpMutation(payload, caller);
           return {
             workspaceId,
             request: { uid: merged.uid, name: merged.name, method: merged.method, url: merged.url, path: merged.path },
@@ -1089,6 +1127,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         const parentPath = await resolveRequestParentPath(
           workspaceId,
           typeof args.collectionUid === 'string' ? args.collectionUid : undefined,
+          caller,
+          keepsArrivalTrust,
         );
         const uid = generateUid();
         const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Untitled Request';
@@ -1112,7 +1152,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
           'request',
         );
         await applyMcpMutation(
-          buildAddRequestBatch(created, mintMcpContext(workspaceId), placeRequest(workspaceId, created.path)),
+          buildAddRequestBatch(created, mintMcpContext(workspaceId, caller), placeRequest(workspaceId, created.path)),
+          caller,
         );
         return {
           workspaceId,
@@ -1179,10 +1220,11 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         additionalProperties: false,
       },
       ...workspaceScoped,
-      handler: async (args) => {
+      handler: async (args, caller) => {
         const workspaceId = requireWorkspace(args);
         const input = withWorkflowRowUids(requireObjectArg(args, 'workflow'));
         rejectEntityManagedFields(input);
+        rejectSchedulePause(input);
 
         if (typeof args.uid === 'string' && args.uid.length > 0) {
           const existing = findWorkflow(workspaceId, args.uid);
@@ -1198,10 +1240,11 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
             buildUpdateLiveWorkflowBatch(
               existing.uid,
               augmented as Partial<Omit<LiveWorkflow, 'uid' | 'path'>>,
-              mintMcpContext(workspaceId),
+              mintMcpContext(workspaceId, caller),
             ),
+            caller,
           );
-          const liveVariables = await mintExposedLiveVariables(workspaceId, merged.uid, exposes);
+          const liveVariables = await mintExposedLiveVariables(workspaceId, merged.uid, exposes, caller);
           return { workspaceId, workflow: projectWorkflowResult(merged), liveVariables };
         }
 
@@ -1224,8 +1267,8 @@ export function createWriteToolDefinitions(options: WriteToolOptions = {}): McpT
         assertWorkflowStructure(workspaceId, created, true, sessionAuthoring);
         const exposes = readExposeInputs(args.exposes, created, workspaceId, sessionAuthoring);
 
-        await applyMcpMutation(buildAddLiveWorkflowBatch(created, mintMcpContext(workspaceId)));
-        const liveVariables = await mintExposedLiveVariables(workspaceId, created.uid, exposes);
+        await applyMcpMutation(buildAddLiveWorkflowBatch(created, mintMcpContext(workspaceId, caller)), caller);
+        const liveVariables = await mintExposedLiveVariables(workspaceId, created.uid, exposes, caller);
         return { workspaceId, workflow: projectWorkflowResult(created), liveVariables };
       },
     },

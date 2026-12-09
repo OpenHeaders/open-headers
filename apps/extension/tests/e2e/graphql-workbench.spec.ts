@@ -37,8 +37,9 @@
  *       "Insert at cursor" lands the field in the document, and the
  *       Schema tab reports the resolved schema with Refresh.
  *   E9  the schema plane's spec source: the SPECS section's `+` menu
- *       mints a GraphQL spec whose editor shows the SDL outline groups
- *       and a clean validation strip; the request's Schema tab points
+ *       mints a GraphQL spec whose row opens in the sidebar into the
+ *       SDL outline groups, with a clean validation strip — a group's
+ *       row lands the caret on its part; the request's Schema tab points
  *       at the Spec tab, the Spec tab links it, the Schema tab reads
  *       the same link and the explorer resolves from the spec (the
  *       entity's synced `specLink`, saved).
@@ -107,6 +108,59 @@
  *       the Schema tab resolves that one; clearing the picker falls
  *       back to the collection's link (the inherited placeholder, the
  *       introspection source disabled), saved.
+ *   E23 a spec's toolbar row, on an OpenAPI spec from the SPECS menu:
+ *       the header names the spec, the format mark, the syntax picker
+ *       and the six named buttons sit on the row and nothing floats
+ *       over the text; Format lays a YAML text out and Copy hands over
+ *       the text as it stands; Go to symbol lists the path and, beside
+ *       it, its operation (method and path, said once) and a pick puts
+ *       the caret on the part.
+ *   E24 the syntax picker on that spec: picking JSON rewrites the text
+ *       as one edit and the label follows the text; one undo brings the
+ *       YAML and its label back; saved as JSON, the Files row reads
+ *       `index.json`; a YAML that holds a comment asks first — Cancel
+ *       leaves the text, Convert writes the JSON.
+ *   E25 the caret's row: the sidebar selects the row of the part the
+ *       caret is in — a closed row stands for what it holds, the spec's
+ *       own row above every part.
+ *   E26 the Spec Preview window, opened from the right rail: the caret
+ *       in an operation shows its card from the unsaved text; a schema's
+ *       name in the card moves the caret to the schema, and "Used by"
+ *       back to the operation, the sidebar's row following each time.
+ *   E27 Generate Collection on that spec: the dialog draws the
+ *       collection it will make, redraws it when Folders reads Paths,
+ *       keeps three choices under More, and the sidebar then holds the
+ *       collection as it was drawn.
+ *   E28 a spec's problems: a text that does not read is underlined and
+ *       counted on the strip, the count opens the list and a row puts
+ *       the caret on its problem; a text that reads is checked against
+ *       the built-in rules — a finding is listed under its rule's name
+ *       with its line, the strip names the rules that ran, and the row
+ *       puts the caret on the part the rule speaks of; a text that keeps
+ *       every rule closes the list.
+ *   E29 a text that hangs the rules: the strip says they did not finish
+ *       within the watchdog's time and never calls the text clean; Try
+ *       again asks again and says so; a text that reads is then checked
+ *       in a room mounted afresh, and a request's script still runs.
+ *   E30 the workspace's rules file: its row is the first of Specs, with
+ *       no menu while there is no file; the row opens the tab and is the
+ *       selected one, and the tab offers the start; a text that names a
+ *       function the rules do not have is counted, underlined and listed
+ *       behind its count; a house rule saved gives the row its menu and
+ *       is found in the spec's tab, whose sentence opens the rules file;
+ *       Delete on the row, behind the sidebar's confirm, takes the file,
+ *       the row stays and the spec is checked by the built-in rules again.
+ *   E31 a spec tab's Lint button: Enter opens its panel and the panel
+ *       holds focus; In this editor, the first of its switch's three
+ *       views, says the strip's own count and its foot says whose rules
+ *       checked the text; the keyboard's next step is inside the panel,
+ *       Escape closes it and so does its close mark, the button holding
+ *       focus again; Command prints the line for the spec's own saved
+ *       file and its copy mark hands that line over; CI shows the first
+ *       provider's file under its name around that line, a pick from its
+ *       list leaves the panel open and shows that provider's file wrapped
+ *       inside its block, and its copy mark hands the file over; the
+ *       foot's press closes the panel and opens the rules file.
  *
  * Requires the extension `dist/chrome` build.
  *
@@ -471,13 +525,29 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
     .first()
     .click();
   await commitAutoRename(/^New Specification/, SPEC_NAME);
-  const outline = page.getByTestId('spec-outline-pane').filter({ visible: true }).first();
-  await outline.waitFor({ state: 'visible', timeout: 5_000 });
-  // Root group rows read "▶ Query 3" — the label plus the child count.
+  // The new spec's row is open in the sidebar: a row a group, and no count at a row's end.
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  await specRow.waitFor({ state: 'visible', timeout: 5_000 });
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const outlineRow = (key: string) =>
+    page.locator(`[data-item-id="${specRowId}:${key}"]`).filter({ visible: true }).first();
   for (const group of ['Query', 'Mutation', 'Subscription', 'Types', 'Directives']) {
-    await expect(outline.getByRole('treeitem', { name: new RegExp(`^▶ ${group} \\d`) }).first()).toBeVisible();
+    await expect(outlineRow(group.toLowerCase())).toHaveText(group);
   }
   await expect(page.getByText('No problems found').filter({ visible: true }).first()).toBeVisible();
+
+  // A group's row puts the caret of the spec's tab on its part — the
+  // section bar marks it — and opens into its own rows.
+  await expect(page.locator('.oh-spec-nav-section')).toHaveCount(0);
+  await outlineRow('mutation').click();
+  await expect(page.locator('.oh-spec-nav-section').filter({ visible: true }).first()).toBeVisible({
+    timeout: 5_000,
+  });
+  await expect(outlineRow('field:Mutation.createNote')).toBeVisible();
 
   // Back on the request: the Schema tab's spec source has no link yet
   // and points at the Spec tab — the binding surface — where the link
@@ -564,6 +634,18 @@ test('E11 — Generate Collection lands one GraphQL request per root field, fold
   await nameInput.waitFor({ state: 'visible', timeout: 5_000 });
   await nameInput.fill(GENERATED_COLLECTION);
   await page.getByTestId('spec-generate-graphql-url').filter({ visible: true }).first().fill(PROBE_URL);
+  // The dialog draws what it will make: a folder a root type, its fields inside.
+  await expect(page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label')).toHaveText([
+    GENERATED_COLLECTION,
+    'Query',
+    'viewer',
+    'user',
+    'search',
+    'Mutation',
+    'createNote',
+    'deleteNote',
+  ]);
+  await expect(page.getByTestId('planned-collection-counts')).toHaveText('5 GraphQL requests · 2 folders');
   // The scaffold's Subscription field is named and left out.
   await expect(page.getByTestId('spec-generate-graphql-subscriptions').filter({ visible: true }).first()).toContainText(
     'noteCreated',
@@ -1291,4 +1373,653 @@ test('E22 — the Spec tab reads the generated request’s link with its collect
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await saveAndAwaitClean();
+});
+
+// ── E23: a spec's toolbar row ───────────────────────────────────────
+
+const OPENAPI_SPEC_NAME = 'Notes OpenAPI';
+
+test('E23 — a spec’s tab names the spec; its toolbar row formats YAML, copies the text and Go to symbol jumps to a part', async () => {
+  await page.getByTestId('sidebar-create-spec').filter({ visible: true }).first().click();
+  await page
+    .locator('.ant-dropdown')
+    .filter({ visible: true })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .first()
+    .click();
+  await commitAutoRename(/^New Specification/, OPENAPI_SPEC_NAME);
+
+  // The header names the spec; the marks sit on the row under it, and
+  // nothing floats over the text.
+  await expect(page.getByTestId('spec-header-name').filter({ visible: true }).first()).toHaveText(OPENAPI_SPEC_NAME);
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  await expect(toolbar.getByTestId('spec-format')).toHaveText('OpenAPI 3.1');
+  await expect(toolbar.getByTestId('spec-syntax-label')).toHaveText('YAML');
+  await expect(toolbar.getByTestId('spec-toolbar-buttons').getByRole('button')).toHaveText([
+    'Go to symbol',
+    'Find',
+    'Replace',
+    'Format',
+    'Editor',
+    'Copy',
+  ]);
+  await expect(page.locator('.rules-code-editor-actions').filter({ visible: true })).toHaveCount(0);
+
+  const copiedText = async (): Promise<string> => {
+    await toolbar.getByTestId('spec-copy').click();
+    return page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
+  };
+
+  // Format lays a YAML text out; Copy hands over the text as it stands.
+  await workbench.fillMonaco(0, 'paths:   {/notes: {get: {summary:   List notes}}}');
+  expect(await copiedText()).toBe('paths:   {/notes: {get: {summary:   List notes}}}');
+  await toolbar.getByTestId('code-editor-format').click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('paths: { /notes: { get: { summary: List notes } } }\n');
+
+  // Go to symbol lists the spec's parts — the path and its operation,
+  // named by method and path — and a pick puts the caret on the part.
+  await toolbar.getByTestId('spec-go-to-symbol').click();
+  const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+  await picker.waitFor({ state: 'visible', timeout: 5_000 });
+  const rows = picker.locator('.monaco-list-row');
+  await expect(rows).toHaveCount(2);
+  // The operation stands beside its path: its row says the path once.
+  await expect(rows.filter({ hasText: 'GET /notes' })).toHaveText('GET /notes');
+  await rows.filter({ hasText: 'GET /notes' }).click();
+  await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.keyboard.insertText('ZZ');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('paths: { /notes: { ZZget: { summary: List notes } } }\n');
+});
+
+// ── E24: the syntax picker ──────────────────────────────────────────
+
+test('E24 — the syntax picker converts a spec’s text as one edit that undo takes back; Save renames the root file after the text; a YAML with a comment asks first', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const syntax = toolbar.getByTestId('spec-syntax-label');
+  const copiedText = async (): Promise<string> => {
+    await toolbar.getByTestId('spec-copy').click();
+    return page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
+  };
+  const pickSyntax = async (name: 'YAML' | 'JSON'): Promise<void> => {
+    await toolbar.getByTestId('spec-syntax').click();
+    await page
+      .locator('.ant-dropdown')
+      .filter({ visible: true })
+      .getByRole('menuitem', { name, exact: true })
+      .first()
+      .click();
+  };
+  const YAML_TEXT = 'paths: { /notes: { get: { summary: List notes } } }\n';
+  const JSON_TEXT =
+    '{\n  "paths": {\n    "/notes": {\n      "get": {\n        "summary": "List notes"\n      }\n    }\n  }\n}\n';
+
+  await workbench.fillMonaco(0, 'paths:   {/notes: {get: {summary:   List notes}}}');
+  await toolbar.getByTestId('code-editor-format').click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(YAML_TEXT);
+  await expect(syntax).toHaveText('YAML');
+
+  // Convert is one edit: the text is JSON and the label follows it;
+  // one undo brings the YAML back, and the label with it.
+  await pickSyntax('JSON');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(JSON_TEXT);
+  await expect(syntax).toHaveText('JSON');
+  // Copy took the focus: the undo key goes to the text.
+  await page.locator('.monaco-editor').filter({ visible: true }).first().click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z');
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe(YAML_TEXT);
+  await expect(syntax).toHaveText('YAML');
+
+  // Saved as JSON, the root file's extension follows the text.
+  await pickSyntax('JSON');
+  await expect(syntax).toHaveText('JSON');
+  await saveAndAwaitClean();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  await page.locator(`[data-item-id="${specRowId}:files"]`).filter({ visible: true }).first().click();
+  await expect(page.locator(`[data-item-id^="${specRowId}:file:"]`).filter({ visible: true })).toContainText([
+    'index.json',
+  ]);
+
+  // A YAML that holds a comment asks before the comment goes: Cancel
+  // leaves the text, Convert writes the JSON.
+  await workbench.fillMonaco(0, 'paths: {} # the notes');
+  await expect(syntax).toHaveText('YAML');
+  await pickSyntax('JSON');
+  const dialog = page.locator('.ant-modal-confirm').filter({ visible: true }).first();
+  await expect(dialog).toContainText('Convert to JSON?');
+  await expect(dialog).toContainText(
+    'This YAML holds 1 comment. JSON cannot hold comments, so it will not be kept. Undo brings the YAML back.',
+  );
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect(await copiedText()).toBe('paths: {} # the notes');
+  await pickSyntax('JSON');
+  await dialog.getByRole('button', { name: 'Convert' }).click();
+  await expect.poll(copiedText, { timeout: 5_000 }).toBe('{\n  "paths": {}\n}\n');
+  await expect(syntax).toHaveText('JSON');
+});
+
+// ── E25: the caret's row ────────────────────────────────────────────
+
+test('E25 — the sidebar selects the row of the part the caret is in: a closed row stands for what it holds, the spec’s own row above every part', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const row = (outlineKey?: string) =>
+    page
+      .locator(`[data-item-id="${outlineKey === undefined ? specRowId : `${specRowId}:${outlineKey}`}"]`)
+      .filter({ visible: true });
+  const SELECTED = /(^|\s)selected(\s|$)/;
+  const goToSymbol = async (name: string): Promise<void> => {
+    await toolbar.getByTestId('spec-go-to-symbol').click();
+    const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+    await picker.waitFor({ state: 'visible', timeout: 5_000 });
+    await picker.locator('.monaco-list-row').filter({ hasText: name }).first().click();
+    await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  };
+
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","paths":{"/notes":{"get":{"summary":"List notes"},"post":{"summary":"Create a note"}}},"components":{"schemas":{"Ticket":{"type":"object"}}}}',
+  );
+
+  // The rows follow the text after the typing pause: Paths now holds a path, so its row opens.
+  await expect(row('paths').locator('.rules-sidebar-item-caret .anticon')).toHaveCount(1);
+
+  // Paths is closed: its row stands for the operation the caret is in,
+  // and the spec's own row gives the selection up.
+  await goToSymbol('POST /notes');
+  await expect(row('path:/notes')).toHaveCount(0);
+  await expect(row('paths')).toHaveClass(SELECTED);
+  await expect(row()).not.toHaveClass(SELECTED);
+
+  // A row's click opens it and puts the caret on its part; the caret
+  // back in the operation, the path's row stands for it.
+  await row('paths').click();
+  await expect(row('paths')).toHaveClass(SELECTED);
+  await goToSymbol('POST /notes');
+  await expect(row('path:/notes')).toHaveClass(SELECTED);
+  await expect(row('paths')).not.toHaveClass(SELECTED);
+
+  // With its path open the operation's own row is the selected one.
+  await row('path:/notes').click();
+  await expect(row('path:/notes')).toHaveClass(SELECTED);
+  await goToSymbol('POST /notes');
+  await expect(row('operation:/notes:post')).toHaveClass(SELECTED);
+  await expect(row('path:/notes')).not.toHaveClass(SELECTED);
+
+  // A schema under the closed Components selects Components.
+  await goToSymbol('Ticket');
+  await expect(row('components')).toHaveClass(SELECTED);
+  await expect(row('operation:/notes:post')).not.toHaveClass(SELECTED);
+
+  // Above every part the caret is in the document's head: the spec's own row.
+  await page.locator('.monaco-editor').filter({ visible: true }).first().click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+  await expect(row()).toHaveClass(SELECTED);
+  await expect(row('components')).not.toHaveClass(SELECTED);
+});
+
+// ── E26: the Spec Preview window ────────────────────────────────────
+
+test('E26 — the Spec Preview window shows the card of the part the caret is in, and a name in the card moves the caret there with the sidebar’s row', async () => {
+  const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true }).first();
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const specRowId = await specRow.getAttribute('data-item-id');
+  const row = (outlineKey: string) =>
+    page.locator(`[data-item-id="${specRowId}:${outlineKey}"]`).filter({ visible: true });
+  const SELECTED = /(^|\s)selected(\s|$)/;
+  const goToSymbol = async (name: string): Promise<void> => {
+    await toolbar.getByTestId('spec-go-to-symbol').click();
+    const picker = page.locator('.quick-input-widget').filter({ visible: true }).first();
+    await picker.waitFor({ state: 'visible', timeout: 5_000 });
+    await picker.locator('.monaco-list-row').filter({ hasText: name }).first().click();
+    await picker.waitFor({ state: 'hidden', timeout: 5_000 });
+  };
+
+  // The window is on the right rail from the start, closed until its
+  // icon is pressed.
+  const panel = page.getByTestId('spec-preview').filter({ visible: true });
+  await expect(panel).toHaveCount(0);
+  await page.locator('[data-tool-window="spec-preview"][role="tab"]').first().click();
+  await expect(panel.getByTestId('spec-card')).toBeVisible();
+  const title = panel.getByTestId('spec-card-title');
+  const go = (outlineKey: string) => panel.locator(`[data-testid="spec-card-go"][data-outline-key="${outlineKey}"]`);
+
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Memo"}}}}}}}}},"components":{"schemas":{"Memo":{"type":"object","properties":{"id":{"type":"string"}}}}}}',
+  );
+  // The rows follow the text after the typing pause — Paths was left open.
+  await expect(row('path:/memos')).toBeVisible();
+
+  // The caret in an operation: its card, read from the unsaved text.
+  await goToSymbol('GET /memos');
+  await expect(title).toHaveText('List memos');
+  await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths › /memos › List memos');
+  await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
+  await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
+  await expect(panel.getByTestId('spec-card-field')).toHaveText(['200Memo[]application/jsonThe memos']);
+
+  // The schema's name in the response is a link: the caret goes to the
+  // schema, its card shows, and the closed Components row stands for it.
+  await go('schema:Memo').click();
+  await expect(title).toHaveText('Memo');
+  await expect(panel.getByTestId('spec-card-where')).toHaveText('Components › Schemas › Memo');
+  await expect(row('components')).toHaveClass(SELECTED);
+  await expect(row('path:/memos')).not.toHaveClass(SELECTED);
+
+  // "Used by" leads back: the caret is in the operation again, and its
+  // path's closed row is the selected one.
+  await go('operation:/memos:get').click();
+  await expect(title).toHaveText('List memos');
+  await expect(row('path:/memos')).toHaveClass(SELECTED);
+  await expect(row('components')).not.toHaveClass(SELECTED);
+
+  await workbench.collapseRightSidebar();
+});
+
+// ── E27: Generate Collection's choices and its tree ─────────────────
+
+const MEMO_COLLECTION = 'Memo Generated';
+
+test('E27 — Generate Collection draws the collection it will make, redraws it at a choice, and the sidebar then holds it as drawn', async () => {
+  await workbench.fillMonaco(
+    0,
+    '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos"}},"/memos/{memoId}":{"get":{"tags":["memos"],"summary":"Read a memo"}}}}',
+  );
+  await saveAndAwaitClean();
+
+  await page.getByTestId('spec-generate-collection').filter({ visible: true }).first().click();
+  const nameInput = page.getByTestId('spec-generate-name').filter({ visible: true }).first();
+  await expect(nameInput).toHaveValue('Memo API');
+  const drawn = page.locator('[data-testid="planned-collection-tree"] .rules-sidebar-item-label');
+  const counts = page.getByTestId('planned-collection-counts');
+
+  // As before: a folder a tag, names from the summary.
+  await expect(drawn).toHaveText(['Memo API', 'memos', 'List memos', 'Read a memo']);
+  await expect(counts).toHaveText('2 requests · 1 folder · 1 collection variable');
+
+  // Folders by path: a folder a step, a folder's folders above its requests.
+  await page.getByTestId('spec-generate-folders').getByText('Paths', { exact: true }).click();
+  await expect(drawn).toHaveText(['Memo API', 'memos', '{memoId}', 'Read a memo', 'List memos']);
+  await expect(counts).toHaveText('2 requests · 2 folders · 1 collection variable');
+
+  // The name typed is the collection row's.
+  await nameInput.fill(MEMO_COLLECTION);
+  await expect(drawn.first()).toHaveText(MEMO_COLLECTION);
+
+  // The three under More are closed until pressed.
+  await expect(page.getByTestId('spec-generate-authorization')).toHaveCount(0);
+  await page.getByTestId('spec-generate-more').click();
+  await expect(page.getByTestId('spec-generate-authorization')).toBeVisible();
+
+  await page.getByTestId('spec-generate-confirm').filter({ visible: true }).first().click();
+
+  // The spec's button now lists the collection it made.
+  await expect(page.getByTestId('spec-collections-popover').filter({ visible: true }).first()).toHaveText(
+    'Collections (1)',
+  );
+
+  // The sidebar holds what was drawn, in the order it was drawn.
+  const collection = page
+    .locator('[data-item-id^="req-col-"]')
+    .filter({ hasText: MEMO_COLLECTION })
+    .filter({ visible: true })
+    .first();
+  await collection.waitFor({ state: 'visible', timeout: 10_000 });
+  const folder = (name: string) =>
+    page.locator('[data-item-id^="req-folder-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  const request = (name: string) =>
+    page.locator('[data-item-id^="request-"]').filter({ hasText: name }).filter({ visible: true }).first();
+  // A sidebar row toggles: each level is pressed only while what it holds stays hidden.
+  const shows = (row: Locator) => row.isVisible().catch(() => false);
+  if (!(await shows(folder('memos')))) await collection.click();
+  await folder('memos').waitFor({ state: 'visible', timeout: 5_000 });
+  if (!(await shows(request('List memos')))) await folder('memos').click();
+  await request('List memos').waitFor({ state: 'visible', timeout: 5_000 });
+  if (!(await shows(request('Read a memo')))) await folder('{memoId}').click();
+  await request('Read a memo').waitFor({ state: 'visible', timeout: 5_000 });
+  const made = ['memos', '{memoId}', 'Read a memo', 'List memos'];
+  const labels = await page
+    .locator('[data-item-id^="req-folder-"], [data-item-id^="request-"]')
+    .filter({ visible: true })
+    .locator('.rules-sidebar-item-label')
+    .allTextContents();
+  expect(labels.filter((label) => made.includes(label))).toEqual(made);
+});
+
+// ── E28: a spec's problems ──────────────────────────────────────────
+
+// One text keeps every built-in OpenAPI rule; the other lacks a contact alone.
+const RULED_CLEAN_TEXT =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0","description":"Keeps memos","contact":{"name":"John Doe"}},"servers":[{"url":"https://api.openheaders.io"}],"tags":[{"name":"memos"}],"paths":{"/memos":{"get":{"tags":["memos"],"summary":"List memos","description":"Returns the memos","operationId":"listMemos","responses":{"200":{"description":"The memos"}}}}}}';
+const RULED_ONE_FINDING_TEXT = RULED_CLEAN_TEXT.replace(',"contact":{"name":"John Doe"}', '');
+
+test('E28 — a text that does not read is underlined and counted on the strip; the count opens the list and a row puts the caret on its problem; a rule’s finding is listed under its name and its row jumps; the list closes with the last one', async () => {
+  // Leg E27 ended on the collection's rows: the spec's own row brings its tab back.
+  await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).first()).toBeVisible();
+  const errors = page.getByTestId('spec-problems-errors').filter({ visible: true });
+  const list = page.getByTestId('spec-problems-list').filter({ visible: true });
+  const underline = page.locator('.monaco-editor .squiggly-error').filter({ visible: true });
+  const rulesLine = page.getByTestId('spec-rules-line').filter({ visible: true });
+
+  // The strip and the underline follow the text after the typing pause;
+  // a text that does not read is not handed to the rules, and what they
+  // said of the text before it leaves with it.
+  await workbench.fillMonaco(0, 'paths: one: two');
+  await expect(errors).toHaveText('1 error');
+  await expect(underline).toHaveCount(1);
+  await expect(rulesLine).toHaveCount(0);
+  await expect(list).toHaveCount(0);
+
+  // The count opens the list: the reader's sentence, and the line it stopped on.
+  await errors.click();
+  const row = list.getByTestId('spec-problem-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('Nested mappings are not allowed in compact mappings');
+  await expect(row.getByTestId('spec-problem-line')).toHaveText('Line 1');
+
+  // The row puts the caret where the reader stopped: a letter typed lands there.
+  await row.click();
+  await page.keyboard.type('Z');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toBe('paths: Zone: two');
+
+  // A text that reads is checked against the built-in rules: the error
+  // and its underline leave, and the one finding is listed under its
+  // rule's name with its line; the strip names the rules that ran.
+  await workbench.fillMonaco(0, RULED_ONE_FINDING_TEXT);
+  await expect(errors).toHaveCount(0);
+  await expect(underline).toHaveCount(0);
+  await expect(page.getByTestId('spec-problems-warnings').filter({ visible: true })).toHaveText('1 warning');
+  await expect(rulesLine).toHaveText('OpenAPI rules, built in');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByTestId('spec-problem-rule')).toHaveText('info-contact');
+  await expect(row).toContainText('Info object must have "contact" object.');
+  await expect(row.getByTestId('spec-problem-line')).toHaveText('Line 1');
+  await expect(page.locator('.monaco-editor .squiggly-warning').filter({ visible: true })).toHaveCount(1);
+
+  // The rule's row puts the caret on the part the rule speaks of.
+  await row.click();
+  await page.keyboard.type('Z');
+  await expect.poll(async () => workbench.monacoText(0), { timeout: 5_000 }).toContain('"info":Z{"title"');
+
+  // A text that keeps every rule: the list closes with the last problem.
+  await workbench.fillMonaco(0, RULED_CLEAN_TEXT);
+  await expect(page.getByTestId('spec-problems-clean').filter({ visible: true })).toHaveText('No problems found');
+  await expect(rulesLine).toHaveText('OpenAPI rules, built in');
+  await expect(list).toHaveCount(0);
+});
+
+// ── E29: a text that hangs the rules ────────────────────────────────
+
+// A pattern that never ends on its example: the rule that checks an
+// example against its schema does not come back.
+const RULES_HANG_TEXT =
+  '{"openapi":"3.1.0","info":{"title":"Memo API","version":"2.0.0"},"paths":{"/memos":{"get":{"summary":"List memos","responses":{"200":{"description":"The memos","content":{"application/json":{"schema":{"type":"string","pattern":"^(a+)+$"},"example":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!"}}}}}}}}';
+// The rules' watchdog is ten seconds; the strip trails the text by the typing pause.
+const RULES_GIVE_UP_BUDGET_MS = 14_000;
+const ECHO_URL = 'http://127.0.0.1:3000/api/echo';
+
+test('E29 — a text that hangs the rules is said within the watchdog’s time; Try again asks again; a text that reads is checked right after and a request’s script still runs', async () => {
+  test.setTimeout(90_000);
+  const sentence = page.getByTestId('spec-rules-sentence').filter({ visible: true });
+  const clean = page.getByTestId('spec-problems-clean').filter({ visible: true });
+
+  // The strip says the rules did not finish, and does not call the text clean.
+  await workbench.fillMonaco(0, RULES_HANG_TEXT);
+  await expect(sentence).toHaveText('The rules did not finish on this text', { timeout: RULES_GIVE_UP_BUDGET_MS });
+  await expect(clean).toHaveCount(0);
+
+  // Try again asks again, says so, and the rules give up once more.
+  await page.getByTestId('spec-rules-again').filter({ visible: true }).click();
+  await expect(sentence).toHaveText('Checking the rules…');
+  await expect(page.getByTestId('spec-rules-again').filter({ visible: true })).toHaveCount(0);
+  await expect(sentence).toHaveText('The rules did not finish on this text', { timeout: RULES_GIVE_UP_BUDGET_MS });
+
+  // A text that reads is checked in a room mounted afresh.
+  await workbench.fillMonaco(0, RULED_CLEAN_TEXT);
+  await expect(clean).toHaveText('No problems found');
+  await expect(sentence).toHaveText('OpenAPI rules, built in');
+
+  // A request's script still runs: the stuck room took no other sandboxed page with it.
+  const uid = await workbench.seedRequest({
+    name: 'After the rules',
+    method: 'POST',
+    url: ECHO_URL,
+    auth: { type: 'none' },
+    body: { type: 'none' },
+  });
+  await workbench.openRequest(uid);
+  await workbench.openEditorTab(/Scripts/);
+  await workbench.fillMonaco(0, "oh.setHeader('X-After-Rules', 'ran');");
+  await workbench.send();
+  const echo = await workbench.responseEcho<{ headers: Record<string, string | string[] | undefined> }>();
+  expect(echo.headers['x-after-rules']).toBe('ran');
+});
+
+// ── E30: the workspace's rules file ─────────────────────────────────
+
+// A house rule a spec's info must keep, and the same rule naming a function the rules do not have.
+const HOUSE_RULES_TEXT =
+  '{"extends":["spectral:oas"],"rules":{"house-owner":{"given":"$.info","severity":"error","then":{"field":"x-owner","function":"truthy"}}}}';
+const REFUSED_RULES_TEXT = HOUSE_RULES_TEXT.replace('"truthy"', '"checkOwner"');
+
+test('E30 — the Rules file row opens its tab; a refused text is counted and listed; a house rule saved is found in a spec’s tab, whose sentence opens the rules file; Delete on the row takes the file and the row stays', async () => {
+  const rulesRow = page.locator('[data-item-id="rules-file"]').filter({ visible: true });
+  const rulesRowMenu = rulesRow.locator('.rules-sidebar-item-menu');
+  const rulesTab = page.getByTestId('rules-file-tab').filter({ visible: true });
+  const specRow = page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first();
+  const errors = page.getByTestId('spec-problems-errors').filter({ visible: true });
+  const clean = page.getByTestId('spec-problems-clean').filter({ visible: true });
+  const sentence = page.getByTestId('spec-rules-sentence').filter({ visible: true });
+  const problemRow = page.getByTestId('spec-problems-list').filter({ visible: true }).getByTestId('spec-problem-row');
+  const SELECTED = /(^|\s)selected(\s|$)/;
+
+  // The row is the first of Specs, above every spec; with no rules file it has no menu.
+  await expect(page.locator('[data-item-id="rules-file"], [data-item-id^="spec-"]').first()).toHaveAttribute(
+    'data-item-id',
+    'rules-file',
+  );
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(0);
+
+  // The row opens the tab and is the selected one; the tab says there is no rules file and offers the start.
+  await rulesRow.click();
+  await expect(rulesTab.getByTestId('rules-file-header-name')).toHaveText('Rules file');
+  await expect(rulesRow).toHaveClass(SELECTED);
+  await expect(rulesTab.getByTestId('rules-file-empty').locator('.ant-empty-description')).toHaveText(
+    'This workspace has no rules file.',
+  );
+  await rulesTab.getByTestId('rules-file-start').click();
+  await expect(clean).toHaveText('The rules file reads');
+
+  // A function the rules do not have: the text is refused, underlined, and its refusal listed behind the count.
+  await workbench.fillMonaco(0, REFUSED_RULES_TEXT);
+  await expect(errors).toHaveText('1 error');
+  await expect(page.locator('.monaco-editor .squiggly-error').filter({ visible: true })).toHaveCount(1);
+  await expect(problemRow).toHaveCount(0);
+  await errors.click();
+  await expect(problemRow).toContainText('“checkOwner” is not one of the rules’ functions');
+  await expect(problemRow.getByTestId('spec-problem-line')).toHaveText('Line 1');
+
+  // A house rule reads; saved, the workspace has a rules file and the row its menu.
+  await workbench.fillMonaco(0, HOUSE_RULES_TEXT);
+  await expect(clean).toHaveText('The rules file reads');
+  await saveAndAwaitClean();
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(1);
+
+  // The spec's text of leg E29 names no owner: its tab lists the house rule's finding, and the strip's
+  // sentence names the rules file and opens its tab.
+  await specRow.click();
+  await expect(page.getByTestId('spec-toolbar').filter({ visible: true }).first()).toBeVisible();
+  await expect(errors).toHaveText('1 error');
+  await expect(sentence).toHaveText('OpenAPI rules, from the rules file');
+  await errors.click();
+  await expect(problemRow.getByTestId('spec-problem-rule')).toHaveText('house-owner');
+  await sentence.click();
+  await expect(rulesTab).toBeVisible();
+  await expect(rulesRow).toHaveClass(SELECTED);
+
+  // Delete is the row's whole menu, behind the sidebar's confirm: the file goes, the row stays with no
+  // menu, the spec is checked by the built-in rules again and the tab is back at its start.
+  await specRow.click();
+  await expect(sentence).toHaveText('OpenAPI rules, from the rules file');
+  await rulesRow.hover();
+  await rulesRowMenu.click();
+  const menuItems = page.locator('.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item');
+  await expect(menuItems).toHaveText(['Delete']);
+  await menuItems.first().click();
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click();
+  await expect(sentence).toHaveText('OpenAPI rules, built in');
+  await expect(clean).toHaveText('No problems found');
+  await expect(rulesRow).toHaveCount(1);
+  await rulesRow.hover();
+  await expect(rulesRowMenu).toHaveCount(0);
+  await rulesRow.click();
+  await expect(rulesTab.getByTestId('rules-file-empty')).toBeVisible();
+});
+
+// ── E31: the Lint button ────────────────────────────────────────────
+
+test('E31 — Lint opens by the keyboard and its panel holds focus; In this editor says the strip’s own facts; Escape gives the button focus back; the panel’s press opens the rules file', async () => {
+  const lint = page.getByTestId('spec-lint').filter({ visible: true });
+  const panel = page.getByTestId('spec-lint-panel').filter({ visible: true });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
+
+  // Leg E30 ended on the rules file's tab: the spec's row brings its tab back, its text clean under the
+  // built-in rules.
+  await page
+    .locator('[data-item-id^="spec-"]')
+    .filter({ hasText: OPENAPI_SPEC_NAME })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByTestId('spec-rules-sentence').filter({ visible: true })).toHaveText('OpenAPI rules, built in');
+  await expect(lint).toHaveAttribute('aria-expanded', 'false');
+
+  // Enter on the button opens the panel, and the panel holds focus.
+  await lint.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(1);
+  await expect.poll(focused).toBe('spec-lint-panel');
+  await expect(lint).toHaveAttribute('aria-expanded', 'true');
+
+  // In this editor, the first of the switch's three views: what the strip counts. The foot says whose rules
+  // checked the text, and that sentence stands for the workspace having no rules file.
+  await expect(panel.locator('[data-testid^="spec-lint-view-"]')).toHaveText(['In this editor', 'Command', 'CI']);
+  await expect(panel.getByTestId('spec-lint-counts')).toHaveText('No problems found');
+  await expect(panel.getByTestId('spec-lint-foot').getByTestId('spec-rules-sentence')).toHaveText(
+    'OpenAPI rules, built in',
+  );
+  await expect(panel.getByTestId('spec-lint-not-checked-here')).toHaveCount(0);
+  await expect(panel.getByTestId('spec-lint-no-rules-file')).toHaveCount(0);
+
+  // The keyboard's next step is inside the panel; Escape closes it and the button holds focus again.
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="spec-lint-panel"]') !== null)).toBe(
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect.poll(focused).toBe('spec-lint');
+  await expect(lint).toHaveAttribute('aria-expanded', 'false');
+
+  // The panel's close mark closes it too, and the button holds focus again.
+  await lint.click();
+  await panel.getByTestId('spec-lint-close').click();
+  await expect(panel).toHaveCount(0);
+  await expect.poll(focused).toBe('spec-lint');
+
+  // Command: the line for this spec's own saved file, and a copy mark that hands the line over as printed.
+  await lint.click();
+  await panel.getByTestId('spec-lint-view-command').click();
+  await expect(panel.getByTestId('spec-lint-command-how')).toHaveText(
+    'Run from the workspace folder’s root to check the saved file.',
+  );
+  const line = panel.getByTestId('spec-lint-command-line');
+  // The folder keeps the name the spec was made with; the whole line is in view, none of it scrolled away.
+  await expect(line).toHaveText(/^oh spec lint specs\/new-specification-[a-z0-9]{8}\/index\.(yaml|json)$/);
+  expect(await line.evaluate((block) => block.scrollWidth <= block.clientWidth)).toBe(true);
+  await expect(panel.getByTestId('spec-lint-command-held')).toHaveCount(0);
+  // The extension's page has no terminal: no press runs the line here.
+  await expect(panel.getByTestId('spec-lint-command-run')).toHaveCount(0);
+  const copy = panel.getByTestId('spec-lint-command-copy');
+  await copy.click();
+  await expect(copy.locator('.anticon-check')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '')).toBe(
+    await line.textContent(),
+  );
+
+  // CI: the first provider's file under its name, around the same line; a pick from the list leaves the panel
+  // open with focus on the picker and shows that provider's file under its own name, its long lines wrapped
+  // inside the block, and the copy mark hands the whole file over.
+  const lintLine = (await line.textContent()) ?? '';
+  await panel.getByTestId('spec-lint-view-ci').click();
+  const provider = panel.getByTestId('spec-lint-ci-provider');
+  const file = panel.getByTestId('spec-lint-ci-file');
+  const fileName = panel.getByTestId('spec-lint-ci-file-name');
+  await expect(provider).toHaveText('GitHub Actions');
+  await expect(fileName).toHaveText('.github/workflows/spec-lint.yml');
+  await expect(file).toContainText('- uses: OpenHeaders/setup-oh@v1');
+  await expect(file).toContainText(`- run: ${lintLine}`);
+  // The list by the keyboard: Enter opens it, Tab steps into it, an arrow moves, Enter picks; the list then
+  // stays closed and the picker holds focus. The list moves its focus a frame after the arrow, so the leg
+  // waits for the row it means before the Enter.
+  const listed = page.getByRole('menuitem').filter({ visible: true });
+  await provider.focus();
+  await page.keyboard.press('Enter');
+  await expect(listed).toHaveCount(8);
+  await page.keyboard.press('Tab');
+  await expect(listed.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(listed.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(provider).toHaveText('Jenkins');
+  await expect(fileName).toHaveText('Jenkinsfile');
+  await expect(listed).toHaveCount(0);
+  await expect(panel).toHaveCount(1);
+  await expect.poll(focused).toBe('spec-lint-ci-provider');
+  await expect(file).toContainText('curl -fsSL https://updates.openheaders.com/install.sh | sh');
+  await expect(file).toContainText(lintLine);
+  expect(await file.evaluate((block) => block.scrollWidth <= block.clientWidth)).toBe(true);
+  // A long file scrolls inside its block: the panel does not grow with it.
+  expect(await file.evaluate((block) => block.scrollHeight > block.clientHeight)).toBe(true);
+  await expect(panel.getByTestId('spec-lint-ci-held')).toHaveCount(0);
+  const copyFile = panel.getByTestId('spec-lint-ci-copy');
+  await copyFile.click();
+  await expect(copyFile.locator('.anticon-check')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '')).toBe(
+    await file.textContent(),
+  );
+
+  // The foot's press, under this view as under the others, closes the panel and opens the rules file's tab.
+  await panel.getByTestId('spec-lint-open-rules-file').click();
+  await expect(panel).toHaveCount(0);
+  await expect(
+    page.getByTestId('rules-file-tab').filter({ visible: true }).getByTestId('rules-file-empty'),
+  ).toBeVisible();
 });

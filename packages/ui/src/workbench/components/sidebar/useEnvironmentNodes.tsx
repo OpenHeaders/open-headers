@@ -9,12 +9,17 @@ import {
 import { ENVIRONMENT_ENTITY_TYPE } from '@openheaders/core/sync';
 import { createElement, useMemo } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import type { RowOffers } from '../../offers/row-offers';
 import { scopeBadge } from '../shared/scope-colors';
 import { exportNodeFields } from './export-fields';
+import { offeredRowWrites } from './offered-row';
 import type { TreeNode } from './types';
 import type { SidebarExportEntity } from '../workspace-export/build-export-scope';
 
 interface UseEnvironmentNodesParams {
+  /** What the person may do to an environment's row. Set active and Set
+   *  default write the device's own storage and stay for everyone. */
+  offers: RowOffers['environments'];
   environments: readonly { uid: string; name: string }[];
   activeEnvironmentId: string | null;
   defaultEnvironmentId: string | null;
@@ -53,18 +58,18 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
         expandable: false,
         icon: scopeBadge('environment'),
         badge: undefined,
-        canRename: true,
-        canDelete: true,
         canAddChild: false,
         ...exportNodeFields({ kind: 'environment', uid: env.uid, name: env.name }, p.onExportEntity),
         onOpen: () => p.onSelectEnvironment?.(env.uid, env.name),
-        onRename: async (name: string) => {
-          void p.renameEnvironment(env.uid, name);
-        },
-        onDelete: () =>
-          p.confirmDelete(env.name, () => {
-            void p.deleteEnvironment(env.uid);
-          }),
+        ...offeredRowWrites(p.offers, {
+          onRename: async (name: string) => {
+            void p.renameEnvironment(env.uid, name);
+          },
+          onDelete: () =>
+            p.confirmDelete(env.name, () => {
+              void p.deleteEnvironment(env.uid);
+            }),
+        }),
         hoverActions: [
           {
             icon: createElement(isActive ? CheckCircleFilled : CheckCircleOutlined, {
@@ -112,6 +117,7 @@ export function useEnvironmentNodes(p: UseEnvironmentNodesParams): TreeNode[] {
     }
     return items;
   }, [
+    p.offers,
     p.environments,
     p.activeEnvironmentId,
     p.defaultEnvironmentId,

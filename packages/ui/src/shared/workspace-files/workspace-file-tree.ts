@@ -10,8 +10,8 @@
  * owns a directory whose name ends in its uid, an environment files
  * whose name does. What the workspace keeps in one file of its own — the
  * vault, its variables, the workspace itself (its name and the order of
- * its collections), its trusted certificates — is a page: a section
- * that is one row. An entity's
+ * its collections), its trusted certificates, the rules file its specs
+ * are checked against — is a page: a section that is one row. An entity's
  * directory keeps its name through a rename and changes place on a
  * move, so a file under a directory no entity is at now is its
  * entity's by that uid — where it was before a move. Only what holds a
@@ -48,6 +48,7 @@ import {
   ENVIRONMENTS_DIR,
   SECRET_FILE_SUFFIX,
   SECRET_TEMPLATE_FILE_SUFFIX,
+  SPEC_RULES_FILE,
   TRUSTED_ROOTS_FILE,
   VAULT_FILE,
   WORKSPACE_MANIFEST_FILE,
@@ -66,7 +67,7 @@ export const WORKSPACE_FILE_SURFACES: readonly WorkspaceFileSurface[] = [
 ];
 
 /** What the workspace keeps in one file of its own — a section that is one row. */
-export type WorkspaceFilePage = 'vault' | 'workspace-variables' | 'workspace' | 'trusted-roots';
+export type WorkspaceFilePage = 'vault' | 'workspace-variables' | 'workspace' | 'trusted-roots' | 'spec-rules';
 
 export type WorkspaceFileSectionId =
   | 'rules'
@@ -85,6 +86,7 @@ const PAGE_FILES: Readonly<Record<WorkspaceFilePage, string>> = {
   'workspace-variables': WORKSPACE_VARS_FILE,
   workspace: WORKSPACE_MANIFEST_FILE,
   'trusted-roots': TRUSTED_ROOTS_FILE,
+  'spec-rules': SPEC_RULES_FILE,
 };
 
 export function isWorkspaceFilePage(id: WorkspaceFileSectionId): id is WorkspaceFilePage {
@@ -95,12 +97,14 @@ export function isWorkspaceFilePage(id: WorkspaceFileSectionId): id is Workspace
  * The sections in listing order, each under the surface whose panel
  * shows it; the two pages no panel shows — the workspace and its
  * trusted certificates — sit with the user's own files, ahead of them.
+ * The rules file sits after the specs it checks.
  */
 const SECTIONS: ReadonlyArray<readonly [WorkspaceFileSectionId, WorkspaceFileSurface]> = [
   ['rules', 'http-rules'],
   ['templates', 'http-rules'],
   ['requests', 'api-requests'],
   ['specs', 'api-requests'],
+  ['spec-rules', 'api-requests'],
   ['mocks', 'api-requests'],
   ['workflows', 'workflows'],
   ['vault', 'variables'],
@@ -556,6 +560,7 @@ export function workspaceFileTree(
     'workspace-variables': page('workspace-variables'),
     workspace: page('workspace'),
     'trusted-roots': page('trusted-roots'),
+    'spec-rules': page('spec-rules'),
     'live-variables': () => flat('live-variables', 'live-variable', workspace.liveVariables),
     environments: () => {
       const out: WorkspaceFileNode[] = [];

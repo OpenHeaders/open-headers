@@ -29,6 +29,8 @@
  * the sparse HAR data).
  */
 
+import { cookiePartitionIdentity } from './cookie-partition';
+
 /**
  * Cross-browser jar cookie shape — a superset of the fields the four
  * supported MV3 APIs report. Stays decoupled from `chrome.cookies.Cookie`
@@ -50,6 +52,8 @@ export interface JarCookie {
   session: boolean;
   /** Top-level site for partitioned cookies (CHIPS). */
   partitionKey?: string;
+  /** The partition key's second fact — see `cookie-partition`. */
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -85,6 +89,7 @@ export interface JarCookieEdit {
   secure: boolean;
   sameSite?: string;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -95,6 +100,7 @@ export interface JarCookieKey {
   path: string;
   secure: boolean;
   partitionKey?: string;
+  partitionCrossSite?: boolean;
   storeId?: string;
 }
 
@@ -140,9 +146,10 @@ export function cookieEditKey(name: string, domain: string, path: string): strin
 }
 
 /** Full row identity of a jar cookie — the edit key plus the partition,
- *  since one name+domain+path can exist unpartitioned AND partitioned. */
+ *  since one name+domain+path can exist unpartitioned AND under each
+ *  partition key. */
 export function jarCookieRowKey(c: JarCookie): string {
-  return `${cookieEditKey(c.name, c.domain, c.path)}|${c.partitionKey ?? ''}`;
+  return `${cookieEditKey(c.name, c.domain, c.path)}|${cookiePartitionIdentity(c)}`;
 }
 
 export function markCookieEdited(name: string, domain: string, path: string): void {
@@ -159,6 +166,7 @@ export function setCookieJarFetcher(fn: CookieJarFetcher | null): void {
   // stale entries.
   cache.clear();
   siteCache.clear();
+  siteEpoch++;
   editedKeys.clear();
   notify();
 }
@@ -166,6 +174,7 @@ export function setCookieJarFetcher(fn: CookieJarFetcher | null): void {
 export function setSiteCookieJarFetcher(fn: SiteCookieJarFetcher | null): void {
   installedSiteFetcher = fn;
   siteCache.clear();
+  siteEpoch++;
   notify();
 }
 
@@ -257,12 +266,14 @@ type CacheEntry =
   | { kind: 'pending'; promise: Promise<readonly JarCookie[] | null> }
   | { kind: 'resolved'; cookies: readonly JarCookie[] | null };
 
-type SiteCacheEntry =
-  | { kind: 'pending'; promise: Promise<readonly SiteJarCookie[] | null> }
-  | { kind: 'resolved'; cookies: readonly SiteJarCookie[] | null };
-
 const cache = new Map<string, CacheEntry>();
-const siteCache = new Map<string, SiteCacheEntry>();
+// Settled site lookups; a failed one is held as `null`.
+const siteCache = new Map<string, readonly SiteJarCookie[] | null>();
+// Site lookups being re-read as a set — each URL's read, held until it
+// lands — and the count of invalidations so far: a set read that an
+// invalidation overtook is thrown away.
+const siteLoads = new Map<string, Promise<void>>();
+let siteEpoch = 0;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -326,23 +337,50 @@ async function fetchSiteInternal(url: string): Promise<readonly SiteJarCookie[] 
 }
 
 /**
- * Synchronous site-scoped accessor — the Storage tool window's Cookies
- * section. Same lifecycle as {@link getJarCookiesForUrl}, separate cache
- * (a site lookup is a different query over the same jar).
+ * The cached site lookup of a URL — the Storage tool window's Cookies
+ * section — or `null` when none has settled. Never starts one: the
+ * section loads its hosts' lookups as a set ({@link loadSiteJars}), in a
+ * cache of their own (a site lookup is a different query over the same
+ * jar).
  */
-export function getSiteJarCookiesForUrl(url: string): readonly SiteJarCookie[] | null {
-  if (!url) return null;
-  const entry = siteCache.get(url);
-  if (entry) {
-    return entry.kind === 'resolved' ? entry.cookies : null;
+export function peekSiteJarCookies(url: string): readonly SiteJarCookie[] | null {
+  return siteCache.get(url) ?? null;
+}
+
+/** Whether a URL's site lookup has settled (a failed one has, as `null`). */
+export function hasSiteJarLookup(url: string): boolean {
+  return siteCache.has(url);
+}
+
+/**
+ * Read several site lookups as ONE set: every URL not already being
+ * read is fetched, the cache takes them all together, and listeners
+ * hear once. What the cache held stays readable meanwhile — a re-read
+ * never blanks a list. A set that an invalidation overtook is dropped
+ * (it may predate the write that invalidated), and listeners still
+ * hear, so the reader asks again.
+ *
+ * Settles once every URL named has been read — the ones this call
+ * started and the ones already out — and never rejects: a failed
+ * lookup lands as `null`.
+ */
+export function loadSiteJars(urls: readonly string[]): Promise<void> {
+  const named = urls.filter((url) => url !== '');
+  const due = named.filter((url) => !siteLoads.has(url));
+  if (due.length > 0) {
+    const epoch = siteEpoch;
+    const landed = Promise.all(due.map(fetchSiteInternal)).then((jars) => {
+      for (const url of due) siteLoads.delete(url);
+      if (epoch === siteEpoch) {
+        due.forEach((url, i) => {
+          siteCache.set(url, jars[i]);
+        });
+      }
+      notify();
+    });
+    for (const url of due) siteLoads.set(url, landed);
   }
-  const promise = fetchSiteInternal(url);
-  siteCache.set(url, { kind: 'pending', promise });
-  promise.then((cookies) => {
-    siteCache.set(url, { kind: 'resolved', cookies });
-    notify();
-  });
-  return null;
+  return Promise.all(named.map((url) => siteLoads.get(url))).then(() => undefined);
 }
 
 /**
@@ -370,6 +408,7 @@ export function subscribeCookieJar(listener: () => void): () => void {
  * jar state instead of a stale snapshot.
  */
 export function invalidateJarCache(url?: string): void {
+  siteEpoch++;
   if (url) {
     cache.delete(url);
     siteCache.delete(url);
@@ -385,6 +424,8 @@ export function invalidateJarCache(url?: string): void {
 export function __resetCookieJarCacheForTests(): void {
   cache.clear();
   siteCache.clear();
+  siteLoads.clear();
+  siteEpoch = 0;
   listeners.clear();
   editedKeys.clear();
   installedFetcher = null;
@@ -397,5 +438,5 @@ export function __seedCookieJarForTests(url: string, cookies: readonly JarCookie
 }
 
 export function __seedSiteCookieJarForTests(url: string, cookies: readonly SiteJarCookie[] | null): void {
-  siteCache.set(url, { kind: 'resolved', cookies });
+  siteCache.set(url, cookies);
 }

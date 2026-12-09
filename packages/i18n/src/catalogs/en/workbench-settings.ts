@@ -208,10 +208,9 @@ export const workbenchSettings = {
   'workbench.settings.category.keyboard.sub.workbench-tabs': 'Workbench · Tabs',
   'workbench.settings.category.keyboard.sub.workbench-focus': 'Workbench · Focus',
   'workbench.settings.category.keyboard.sub.workbench-editor': 'Workbench · Editor',
+  'workbench.settings.category.keyboard.sub.filter-box': 'Filter Box',
   'workbench.settings.category.keyboard.sub.popup-general': 'Popup & Side Panel',
   'workbench.settings.category.keyboard.sub.popup-navigation': 'Popup & Side Panel · Navigation',
-  'workbench.settings.category.keyboard.sub.popup-rows': 'Popup & Side Panel · Row Actions',
-  'workbench.settings.category.keyboard.sub.popup-tabs': 'Popup & Side Panel · Tabs',
   'workbench.settings.category.diffViewer.label': 'Diff Viewer',
   'workbench.settings.category.diffViewer.description':
     'How diffs render — layout, whitespace and the gutter — wherever the app compares two versions.',

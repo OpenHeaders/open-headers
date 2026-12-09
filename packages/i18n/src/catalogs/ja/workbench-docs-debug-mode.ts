@@ -30,7 +30,7 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.control1Middle': 'ピルはすべての面のフッターの、',
   'workbench.docs.body.debugMode.systemStatusLink': 'システムステータス',
   'workbench.docs.body.debugMode.control1Suffix':
-    'のすぐ左にあります。インラインのスイッチでオン / オフを切り替え、色付きのドットが健全性を追い、ドットとラベルをクリックすると残りのすべて（スコープ、タブごとのピン、現在アタッチされているタブの一覧）を載せたポップオーバーが開きます。',
+    'のすぐ左にあります。インラインのスイッチでオン / オフを切り替え、色付きのドットが健全性を追い、ドットとラベルをクリックすると残りのすべて（スコープ、タブごとのピン、アタッチ済みのタブを枠で囲んだブラウザーのウィンドウの図）を載せたポップオーバーが開きます。',
   'workbench.docs.body.debugMode.surfaceCaption':
     'インラインのスイッチでオンにし、ドットとラベルで残りのすべてを載せたポップオーバーを開きます。',
   'workbench.docs.body.debugMode.scopeHeading': '検査する対象を選ぶ',
@@ -52,10 +52,8 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.includeTabPin': 'このブラウザータブを含める',
   'workbench.docs.body.debugMode.consent1Suffix':
     'のピンが現れ、他のすべてのスコープを広げることなく、そのタブだけをアタッチできます。',
-  'workbench.docs.body.debugMode.attached1Prefix': 'この',
-  'workbench.docs.body.debugMode.attachedTabs': 'アタッチ済みのタブ',
-  'workbench.docs.body.debugMode.attached1Suffix':
-    'の一覧には、デバッグモードが現在動かしているすべてのタブが、それぞれタブへ移動する操作付きで表示されます。アタッチされる集合は、スコープ、ピン、どのパネルが開いているかから常に再計算されるため、古いスナップショットではなく現在の状態を反映します。',
+  'workbench.docs.body.debugMode.drawn1':
+    'ポップオーバーには、ブラウザーのウィンドウとそのタブが描かれます。デバッグモードが現在動かしているタブは緑の枠、一時停止中のタブは黄色の枠で囲まれ、描かれたタブをクリックするとそのタブに切り替わります。アタッチされる集合は、スコープ、ピン、どのパネルが開いているかから常に再計算されるため、古いスナップショットではなく現在の状態を反映します。',
   'workbench.docs.body.debugMode.scopeCaption':
     'アタッチされる集合は毎回導出されます。再アタッチはそれを再生するだけで、何も保存されません。',
   'workbench.docs.body.debugMode.bannerCalloutTitle': 'バナーはブラウザー全体に出ます',
@@ -100,9 +98,9 @@ export const workbenchDocsDebugMode = {
   'workbench.docs.body.debugMode.stateOnRest': 'で、問題なくアタッチされています。（オフのときドットは単に灰色です。）',
   'workbench.docs.body.debugMode.stateYellowLabel': '黄',
   'workbench.docs.body.debugMode.stateYellowPrefix': 'いずれかのタブが',
-  'workbench.docs.body.debugMode.stateYellowTerm': 'ヒューリスティックにフォールバック',
+  'workbench.docs.body.debugMode.stateYellowTerm': '一時停止中',
   'workbench.docs.body.debugMode.stateYellowSuffix':
-    'しました。通常はブラウザーのデバッグバナーが閉じられたためで、そのタブは標準の観測に戻ります。',
+    'です。ブラウザーのデバッグバナーでキャンセルが押されたためで、再開するまでそのタブは標準の観測に戻ります。システムステータスの行は緑のままです。',
   'workbench.docs.body.debugMode.stateRedLabel': '赤',
   'workbench.docs.body.debugMode.stateRedPrefix': 'いずれかのタブが',
   'workbench.docs.body.debugMode.stateRedTerm': 'アタッチに失敗',

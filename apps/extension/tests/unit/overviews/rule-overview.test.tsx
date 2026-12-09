@@ -13,7 +13,8 @@
  *     brings the level back;
  *   - a paused container's rules all read paused;
  *   - the bar's one action is Add Rule, on a container that holds
- *     nothing too;
+ *     nothing too — and only where a create is handed in: without one
+ *     the bar draws no Add Rule and the list reads on;
  *   - the search reads what a rule holds too: those rows stand after the
  *     name hits and say in which field of the editor they matched, a
  *     password by its field alone; a state narrows them with the name
@@ -199,7 +200,12 @@ function makeRulesValue(overrides: Partial<RuleContextValue> = {}): RuleContextV
   };
 }
 
-function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: Partial<RuleContextValue> = {}) {
+function renderOverview(
+  kind: 'collection' | 'folder',
+  uid: string,
+  overrides: Partial<RuleContextValue> = {},
+  create: 'handed in' | 'withheld' = 'handed in',
+) {
   const value = makeRulesValue(overrides);
   const opened = {
     onSelectRule: vi.fn(),
@@ -213,7 +219,7 @@ function renderOverview(kind: 'collection' | 'folder', uid: string, overrides: P
         uid={uid}
         unresolvableRuleUids={new Set(['rultenan'])}
         onSelectRule={opened.onSelectRule}
-        onCreateRule={opened.onCreateRule}
+        onCreateRule={create === 'withheld' ? undefined : opened.onCreateRule}
         onOpenFolderOverview={opened.onOpenFolderOverview}
       />
     </RuleContext.Provider>,
@@ -427,6 +433,22 @@ describe('RuleOverview — a collection', () => {
     expect(screen.getByRole('button', { name: /Add Rule/ })).toBeTruthy();
     expect(screen.queryByTestId('oh-overview-search')).toBeNull();
     expect(screen.queryByTestId('oh-overview-list')).toBeNull();
+  });
+
+  it('with no create handed in the bar draws no Add Rule — the rows, the count and the search read on', () => {
+    const opened = renderOverview('collection', 'col00001', {}, 'withheld');
+    expect(screen.queryByRole('button', { name: /Add Rule/ })).toBeNull();
+    expect(count()).toBe('5 rules · 1 folder');
+    expect(search()).toBeTruthy();
+    fireEvent.click(screen.getByText('Chaos'));
+    expect(opened.onOpenFolderOverview).toHaveBeenCalledWith('fldchaos', 'Chaos');
+  });
+
+  it('a collection that holds nothing, with no create handed in, keeps its head and no Add Rule', () => {
+    renderOverview('collection', 'col00002', {}, 'withheld');
+    expect(screen.getByText('No items yet')).toBeTruthy();
+    expect(count()).toBe('0 rules');
+    expect(screen.queryByRole('button', { name: /Add Rule/ })).toBeNull();
   });
 });
 

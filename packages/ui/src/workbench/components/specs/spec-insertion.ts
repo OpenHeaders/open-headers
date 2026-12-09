@@ -1,0 +1,86 @@
+/**
+ * What an outline row's Add writes into a spec's text — the shapes
+ * every format's planner shares: the text of a part as its format
+ * words it (`SpecSnippet`), and the one answer the spec's tab applies
+ * as a single undoable edit (`SpecInsertion`).
+ */
+
+/** The text of a part — its lines at a 2-space relative indent. */
+export interface SpecSnippet {
+  lines: string[];
+  /** The editable token — its first appearance in the lines is what ends up selected. */
+  token: string;
+}
+
+export interface SpecInsertion {
+  /** Character offset the text inserts at. */
+  offset: number;
+  text: string;
+  /** Editable token's absolute offsets after insertion — the caller
+   *  selects it so the user can type the real name straight away. */
+  selectionStart: number;
+  selectionEnd: number;
+}
+
+/** A stretch of a spec's text written anew — what an edit of a part that is no Add gives the tab, applied as a single undoable edit. */
+export interface SpecReplacement {
+  /** Character offsets of the stretch: from `offset` up to `end`. */
+  offset: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * Something a part of a spec's text can say and does not yet: the part
+ * by the names from the text's root down to it, the field by the
+ * keyword the text would write it under.
+ */
+export interface SpecPartField {
+  path: readonly string[];
+  keyword: string;
+}
+
+/**
+ * A plain value a part of a spec's text says, written anew: the value
+ * by the names from the text's root down to it, and what it says next.
+ */
+export interface SpecPartValue {
+  path: readonly string[];
+  text: string;
+  /** The value is a text that may run over lines — a description: given lines, it is written as a block under its key. */
+  lines?: boolean;
+}
+
+/**
+ * A part a list of a spec's text names from now on, or names no longer:
+ * the list by the names from the text's root down to it, the part by
+ * the reference the text writes for it.
+ */
+export interface SpecPartListed {
+  path: readonly string[];
+  written: string;
+  listed: boolean;
+}
+
+/**
+ * A plain value a list of a spec's text holds from now on, or holds no
+ * longer — a property's name among those its schema requires, a value
+ * among those it allows: the list by the names from the text's root
+ * down to it, the value by its text.
+ */
+export interface SpecPartMember {
+  path: readonly string[];
+  text: string;
+  held: boolean;
+  /** What the value is where it is no word: a number, or true or false, as the text's syntax reads the text. */
+  kind?: 'number' | 'boolean';
+}
+
+/** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
+export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) {
+    const candidate = `${base}${separator}${i}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}

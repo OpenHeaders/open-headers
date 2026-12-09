@@ -160,7 +160,7 @@ describe('VaultCache — undecryptable-baseline lock', () => {
 
   it('a log that holds the vault restores it over an undecryptable blob, never locks, and rewrites the blob', async () => {
     // The vault's envelopes in the log — what a replayed boot holds.
-    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch);
+    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch, 'person');
     store.data.set(wsKeys('ws-1').vault.key, 'not-a-sealed-blob');
     const rows = await rowCount(log);
 
@@ -202,7 +202,7 @@ describe('VaultCache — undecryptable-baseline lock', () => {
     const intent = setVaultSecret(ctxFactory(), {
       secret: { uid: 'scbxxxxxx', kind: 'string', name: 'RECOVERED', value: 're' },
     });
-    await oracle.apply(intent.batch);
+    await oracle.apply(intent.batch, 'person');
 
     expect(cache.isVaultLocked()).toBe(false);
     expect(cache.getVault().secrets.map((s) => s.name)).toEqual(['RECOVERED']);
@@ -215,7 +215,7 @@ describe('VaultCache — undecryptable-baseline lock', () => {
     const cache = createVaultCache('ws-1', oracle, broadcast, ctxFactory);
     await cache.hydrateFromStorage();
 
-    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch);
+    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch, 'person');
     await flush();
 
     expect(cache.getVault()).toEqual(makeVault([apiKey]));
@@ -227,7 +227,7 @@ describe('VaultCache — undecryptable-baseline lock', () => {
   });
 
   it('rewrites a stored record that lacks its schema version when the log holds the vault', async () => {
-    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch);
+    await oracle.apply(setVaultSecret(ctxFactory(), { secret: apiKey }).batch, 'person');
     store.data.set(wsKeys('ws-1').vault.key, `SEALED(${JSON.stringify({ secrets: [apiKey] })})`);
 
     const cache = createVaultCache('ws-1', oracle, broadcast, ctxFactory);

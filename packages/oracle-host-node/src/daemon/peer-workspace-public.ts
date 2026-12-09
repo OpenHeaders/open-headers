@@ -3,9 +3,9 @@
  * F5b) — owner self-service publish / re-publish / unpublish of the
  * read-only anonymous copy served at `/public/<workspaceId>`.
  *
- * Four channels, every one OWNER-gated on the caller's own row (the
- * F4 members-plane rule — `localAdmin` confers nothing), the identity
- * snapshot resolved fresh per frame:
+ * Four channels, every one gated on `workspace:share` — an owner's
+ * act, held through the caller's own grant alone (the operator's flag
+ * confers nothing) — the identity snapshot resolved fresh per frame:
  *
  *   - `getWorkspacePublicShare` — publication status: the server's
  *     `publicWorkspaces` master switch and the standing publication's
@@ -33,7 +33,7 @@
  * the authenticated verb surface.
  */
 
-import { emitAuditEntry, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
+import { emitAuditEntry, hasAct, resolveDaemonPeerIdentitySnapshot } from '@openheaders/core/identity';
 import {
   buildPublicWorkspaceSnapshot,
   PUBLIC_WORKSPACE_PUBLICATION_SCHEMA_VERSION,
@@ -46,7 +46,6 @@ import { buildSnapshotForWorkspace } from '@openheaders/oracle/sync';
 import { getWorkspace } from '@openheaders/oracle/workspace/extension-workspace-store';
 import type { WsPeerRpcContext, WsPeerRpcHooks } from '../host-runtime/ws-server';
 import type { SqlitePublishedSnapshotStore } from '../sync/sqlite-published-snapshots';
-import { ownerGateDecision } from './peer-workspace-members';
 
 export const GET_WORKSPACE_PUBLIC_SHARE_CHANNEL = 'getWorkspacePublicShare';
 export const PREVIEW_WORKSPACE_PUBLIC_SHARE_CHANNEL = 'previewWorkspacePublicShare';
@@ -80,13 +79,14 @@ export function createPeerWorkspacePublicRpc(deps: PeerWorkspacePublicDeps): WsP
       const workspaceId = typeof message.workspaceId === 'string' ? message.workspaceId : '';
       if (!workspaceId) return { ok: false, error: 'missing workspaceId' };
       const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
-      const gate = ownerGateDecision(snapshot, workspaceId);
+      const gate = hasAct(snapshot, 'workspace:share', { workspaceId });
 
       if (type === PUBLISH_WORKSPACE_PUBLIC_SHARE_CHANNEL || type === UNPUBLISH_WORKSPACE_PUBLIC_SHARE_CHANNEL) {
         emitAuditEntry({
           actorUserId: peer.userId,
           capability:
             type === PUBLISH_WORKSPACE_PUBLIC_SHARE_CHANNEL ? 'daemon.workspace-publish' : 'daemon.workspace-unpublish',
+          act: 'workspace:share',
           workspaceId,
           decision: gate,
         });

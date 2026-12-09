@@ -14,6 +14,11 @@
  *
  * The page ends a call by its id when the person stops the run: one that
  * waits on the rate limit is never sent, one on the wire is cut.
+ *
+ * The run's place is the page's to resolve. A call that names a backend
+ * goes over that backend's transport, as a call of this worker's own
+ * runs at that place does; one that names a place this worker has no
+ * transport toward is refused, never sent from here instead.
  */
 
 import type { BridgeRpcRequest, BridgeRpcResponse } from '@openheaders/core/bridge';
@@ -22,7 +27,7 @@ import { WorkflowStepSchema } from '@openheaders/core/schemas';
 import { getLiveWorkflowInWorkspace } from '@openheaders/oracle/live/live-workflow-store';
 import { broadcast } from '@utils/bridge';
 import * as v from 'valibot';
-import { buildFetchAdapter, commitPageRun } from './live-chain-adapter';
+import { buildFetchAdapter, commitPageRun, placeTransportAt } from './live-chain-adapter';
 import { settleLiveWorkflowRunByUser } from './live-refresh-scheduler';
 
 /** How long the page has to note a call's leave before the call is given up, unsent. */
@@ -68,16 +73,21 @@ export function stopPageRunStep(callId: string): boolean {
 export async function callPageRunStep(
   req: BridgeRpcRequest<'callLiveWorkflowStep'>,
 ): Promise<BridgeRpcResponse<'callLiveWorkflowStep'>> {
-  const { callId, workspaceId, workflowUid, environmentId } = req;
+  const { callId, workspaceId, workflowUid, environmentId, executionPlace } = req;
   const step = v.safeParse(WorkflowStepSchema, req.step);
   if (!step.success || !isCallStep(step.output)) {
     return { success: false, error: 'The step handed over is not a valid call step.' };
+  }
+  const placeTransport =
+    executionPlace !== undefined ? placeTransportAt(executionPlace.backendId, workspaceId) : undefined;
+  if (placeTransport === null) {
+    return { success: false, error: 'The call names a place this extension cannot send from.' };
   }
   const stepCaptures = new Map(
     Object.entries(req.stepCaptures).map(([stepId, captures]) => [stepId, new Map(Object.entries(captures))]),
   );
   let leaving: Promise<void> = Promise.resolve();
-  const adapter = buildFetchAdapter(workspaceId, workflowUid, environmentId, () => leaving);
+  const adapter = buildFetchAdapter(workspaceId, workflowUid, environmentId, () => leaving, placeTransport);
   const stopping = new AbortController();
   goingCalls.set(callId, () => stopping.abort());
   try {

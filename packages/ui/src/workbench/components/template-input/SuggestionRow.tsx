@@ -2,7 +2,8 @@
  * SuggestionRow — single row inside the TemplateInput popover.
  *
  * Renders scope pill + reference + masked value preview + optional
- * stale / disabled badges. Kept in its own file so unit tests can
+ * stale / disabled badges; a live variable with no value says where it
+ * stands, in its popover's words. Kept in its own file so unit tests can
  * mount it without wrestling the full Mentions surface.
  *
  * Masking discipline (per plan locked decision #6): the raw value is
@@ -19,6 +20,7 @@ import { Typography } from 'antd';
 import type React from 'react';
 import { CALL_MEMBER_LABEL } from '../shared/call-member-labels';
 import { namespaceToScopeKey, SCOPE_COLORS, scopeBadge } from '../shared/scope-colors';
+import { liveReferenceFace } from '../live/live-reference-face';
 
 const { Text } = Typography;
 
@@ -73,6 +75,12 @@ function renderPreview(suggestion: VariableSuggestion, reveal: boolean, t: Trans
       return (
         <Text type="secondary" italic style={{ fontSize: 11 }}>
           {t(CALL_MEMBER_LABEL[preview.member])}
+        </Text>
+      );
+    case 'live-state':
+      return (
+        <Text type="secondary" italic style={{ fontSize: 11 }}>
+          {liveReferenceFace(preview.state, preview.activeEnvironmentName, t).line}
         </Text>
       );
     case 'step-runtime':
@@ -152,6 +160,8 @@ const SuggestionRow: React.FC<SuggestionRowProps> = ({ suggestion, reveal }) => 
   // `enabled: false`) — pickable but dimmed + badged: the reference
   // resolves unset until the row is re-enabled.
   const entryDisabled = (preview.kind === 'value' || preview.kind === 'stale') && preview.entryDisabled === true;
+  // A live variable no run can fill as it stands: pickable, dimmed like a disabled row.
+  const liveIdle = preview.kind === 'live-state' && preview.state.kind === 'idle';
   return (
     <div
       role="group"
@@ -161,7 +171,7 @@ const SuggestionRow: React.FC<SuggestionRowProps> = ({ suggestion, reveal }) => 
         alignItems: 'center',
         gap: 8,
         padding: '2px 0',
-        opacity: suggestion.disabled || entryDisabled ? 0.5 : 1,
+        opacity: suggestion.disabled || entryDisabled || liveIdle ? 0.5 : 1,
       }}
     >
       {scopeKey && scopeBadge(scopeKey, 18)}

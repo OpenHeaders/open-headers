@@ -93,8 +93,6 @@ function Harness({ rows, onSelectSpy }: { rows: readonly InspectorRowWithFires[]
       urlFilter=""
       onUrlFilterChange={() => {}}
       filterError={false}
-      onToggleDocs={() => {}}
-      docsActive={false}
       showFilter={true}
       recording={true}
       onStartRecording={() => {}}

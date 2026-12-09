@@ -9,7 +9,7 @@
  * don't parse (callers render a "Not defined" affordance themselves).
  */
 
-import type { LiveVariable, LiveVariableOverride, Variable, VariableScope, VaultSecret } from '@openheaders/core/types';
+import type { Variable, VariableScope, VaultSecret } from '@openheaders/core/types';
 import {
   DYNAMIC_GENERATORS,
   parseReference,
@@ -19,9 +19,6 @@ import {
 import { findCollectionByUid } from '@openheaders/ui/shared/variables';
 import { useMemo } from 'react';
 import { useEnvVarVault } from '../readers/useEnvVarVault';
-import { useAllLiveCaches } from '../readers/useLiveCache';
-import { useLiveVariables } from '../readers/useLiveVariables';
-import { useLiveWorkflows } from '../readers/useLiveWorkflows';
 import { useRequests } from '../readers/useRequests';
 import { useRules } from '../readers/useRules';
 import { useVariableResolver } from './useVariableResolver';
@@ -49,12 +46,6 @@ export type VariableCandidate =
   | {
       scope: 'workspace';
       variable: Variable;
-    }
-  | {
-      scope: 'live';
-      lv: LiveVariable;
-      cached?: { value: string; stale: boolean; environmentId: string | null };
-      override?: LiveVariableOverride;
     }
   | {
       scope: 'step';
@@ -95,10 +86,6 @@ export function useVariableLookup(reference: string, collectionId?: string): Var
   const { environments, activeEnvironmentId, defaultEnvironmentId, workspaceVariables, vault } = useEnvVarVault();
   const { localCollections, templateCollections } = useRules();
   const { collections: requestCollections } = useRequests();
-  const { variables: liveVariables } = useLiveVariables();
-  const { workflows: liveWorkflows } = useLiveWorkflows();
-  const liveWorkflowUids = useMemo(() => liveWorkflows.map((w) => w.uid), [liveWorkflows]);
-  const { byWorkflowUid: liveCaches } = useAllLiveCaches(liveWorkflowUids);
   const resolver = useVariableResolver();
 
   return useMemo<VariableLookupResult>(() => {
@@ -201,34 +188,6 @@ export function useVariableLookup(reference: string, collectionId?: string): Var
       }
     }
 
-    // Live.
-    if (ref.namespace === 'live') {
-      const lv = liveVariables.find((v) => v.name === ref.name);
-      if (lv) {
-        const runs = liveCaches[lv.workflowUid] ?? [];
-        const run =
-          runs.find((r) => r.environmentId === activeEnvironmentId) ??
-          runs.find((r) => r.environmentId === null) ??
-          null;
-        const cachedValue = run?.stepCaptures[lv.stepId]?.[lv.captureName];
-        const nowMs = Date.now();
-        const stale = run?.expiresAt != null && run.expiresAt < nowMs;
-        const overrideActive =
-          lv.manualOverride && (lv.manualOverride.until === undefined || lv.manualOverride.until > nowMs)
-            ? lv.manualOverride
-            : undefined;
-        candidates.push({
-          scope: 'live',
-          lv,
-          cached:
-            typeof cachedValue === 'string'
-              ? { value: cachedValue, stale: !!stale, environmentId: run?.environmentId ?? null }
-              : undefined,
-          override: overrideActive,
-        });
-      }
-    }
-
     // Step.
     if (ref.namespace === 'step') {
       const parts = parseStepRefName(ref.name);
@@ -277,7 +236,5 @@ export function useVariableLookup(reference: string, collectionId?: string): Var
     localCollections,
     requestCollections,
     templateCollections,
-    liveVariables,
-    liveCaches,
   ]);
 }

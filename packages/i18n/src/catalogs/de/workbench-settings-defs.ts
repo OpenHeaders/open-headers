@@ -413,6 +413,11 @@ export const workbenchSettingsDefs = {
     'standardmäßig an, und du kannst es jederzeit ausschalten.',
   'workbench.settings.def.inspection.cdpEnabled.capabilityUnavailableHint':
     'Der Debug-Modus ist in Chrome und Edge verfügbar.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.label': 'Vor dem Einschalten des Debug-Modus fragen',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.description':
+    'Zeigt das Debugging-Banner des Browsers und fragt zuerst nach, jedes Mal, wenn der Debug-Modus eingeschaltet wird.',
+  'workbench.settings.def.inspection.cdpAskBeforeEnable.capabilityUnavailableHint':
+    'Der Debug-Modus ist in Chrome und Edge verfügbar.',
   'workbench.settings.def.inspection.cdpScope.label': 'An welche Tabs anhängen',
   'workbench.settings.def.inspection.cdpScope.description':
     'An welche Tabs sich der Debug-Modus anhängt, solange er an ist. „Wo DevTools offen ist“ hängt sich an ' +
@@ -546,7 +551,7 @@ export const workbenchSettingsDefs = {
     'den Speicherverbrauch pro offenem Anfrage-Tab.',
   'workbench.settings.def.requests.executionPlace.label': 'Ausführungsort',
   'workbench.settings.def.requests.executionPlace.description':
-    'Wo API-Anfragen auf diesem Gerät ihre Verbindung öffnen, sofern eine Anfrage keinen eigenen Ort setzt.',
+    'Wo API-Anfragen und Workflows auf diesem Gerät ihre Verbindungen öffnen, sofern eine Anfrage oder ein Workflow keinen eigenen Ort setzt.',
   'workbench.settings.def.requests.executionPlace.option.auto.label': 'Automatisch',
   'workbench.settings.def.requests.executionPlace.option.auto.description':
     'Läuft hier, wenn dieses Gerät es kann, sonst am einzigen Ort, der es kann.',
@@ -558,7 +563,7 @@ export const workbenchSettingsDefs = {
     'Der Server, der den Arbeitsbereich bereitstellt, öffnet die Verbindung; die aufgelösten Werte werden dorthin übertragen.',
   'workbench.settings.def.requests.allowServerExecution.label': 'Anfragen auf einem Server ausführen',
   'workbench.settings.def.requests.allowServerExecution.description':
-    'Lässt eine Anfrage von diesem Gerät auf dem Server des Arbeitsbereichs laufen, wenn der Server gewählt ist oder nichts anderes sie ausführen kann — die Anfrage wird zuerst hier ausgefüllt, Variablen und Geheimnisse eingeschlossen, dann an den Server gesendet. Ausgeschaltet bleibt jede Anfrage von diesem Gerät jedem Server fern; der Ort Server liest dann „In den Einstellungen ausgeschaltet“.',
+    'Lässt eine Anfrage oder einen Workflow-Schritt von diesem Gerät auf dem Server des Arbeitsbereichs laufen, wenn der Server gewählt ist oder nichts anderes sie ausführen kann — sie werden zuerst hier ausgefüllt, Variablen und Geheimnisse eingeschlossen, dann an den Server gesendet. Ausgeschaltet bleiben jede Anfrage und jeder Workflow-Schritt von diesem Gerät jedem Server fern; der Ort Server liest dann „In den Einstellungen ausgeschaltet“.',
   'workbench.settings.def.requests.sseEventsNewestFirst.label': 'Neueste zuerst',
   'workbench.settings.def.requests.sseEventsNewestFirst.description':
     'Reihenfolge der Server-Sent-Events-Liste — neueste Ereignisse oben. Ausschalten, um die ältesten zuerst ' +

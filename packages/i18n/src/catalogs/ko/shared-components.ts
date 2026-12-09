@@ -72,8 +72,6 @@ export const sharedComponents = {
   'shared.templateInput.scope.environmentNamed': '환경 · {name}',
   'shared.templateInput.scope.collectionNamed': '컬렉션 · {name}',
   'shared.templateInput.scope.workspace': '워크스페이스',
-  'shared.templateInput.scope.live': '라이브',
-  'shared.templateInput.scope.liveOverride': '라이브 · 재정의',
   'shared.templateInput.scope.stepNamed': '단계 · {capture}',
   'shared.templateInput.scope.fileNamed': '파일 · {name}',
   'shared.templateInput.scope.dynamic': '동적',
@@ -94,8 +92,24 @@ export const sharedComponents = {
   'shared.templateInput.unresolved.step': '라이브 워크플로 체인이 실행 중일 때만 해결됩니다.',
   'shared.templateInput.unresolved.envNotSet': '“{name}” 환경에 설정되어 있지 않습니다.',
   'shared.templateInput.unresolved.noActiveEnv': '활성 환경이 선택되어 있지 않습니다.',
-  'shared.templateInput.unresolved.live': '그런 이름의 라이브 변수가 없습니다 (또는 아직 캐시된 값이 없습니다).',
   'shared.templateInput.unresolved.notDefined': '어떤 범위에도 정의되어 있지 않습니다.',
+  'shared.templateInput.live.filledBy': '값을 채우는 곳:',
+  'shared.templateInput.live.step': '{id} 단계',
+  'shared.templateInput.live.noVariable': '이 값을 채우는 워크플로가 아직 없습니다.',
+  'shared.templateInput.live.notRun': '아직 실행되지 않았습니다.',
+  'shared.templateInput.live.notRunInEnvironment': '{name}에서는 아직 실행되지 않았습니다.',
+  'shared.templateInput.live.notRunNoEnvironment': '환경 없이 아직 실행되지 않았습니다.',
+  'shared.templateInput.live.running': '실행 중입니다.',
+  'shared.templateInput.live.failed': '마지막 실행이 실패했습니다.',
+  'shared.templateInput.live.noValue': '마지막 실행에서 이 캡처의 값을 찾지 못했습니다.',
+  'shared.templateInput.live.variableOff': '변수가 꺼져 있습니다.',
+  'shared.templateInput.live.workflowOff': '워크플로가 꺼져 있습니다.',
+  'shared.templateInput.live.workflowUnfinished': '워크플로를 아직 실행할 수 없습니다.',
+  'shared.templateInput.live.workflowMissing': '이 값을 채우던 워크플로가 더 이상 없습니다.',
+  'shared.templateInput.live.overridden': '수동으로 재정의되었습니다. 워크플로의 값은 사용되지 않습니다.',
+  'shared.templateInput.live.override': '재정의…',
+  'shared.templateInput.live.clearOverride': '재정의 해제',
+  'shared.templateInput.live.runAgain': '다시 실행',
   'shared.templateInput.call.filledByCall': 'Mock이 응답하는 호출마다 값이 채워집니다.',
   'shared.templateInput.call.noMember': '호출의 어떤 값도 가리키지 않아서 입력한 그대로 남습니다.',
 
@@ -395,6 +409,12 @@ export const sharedComponents = {
   'shared.sampleCollection.joinRoom.name': '방 참가',
   'shared.sampleCollection.noteTopics.name': '토픽별 노트 이벤트',
   'shared.sampleCollection.noteUpdated.name': '노트가 수정됨',
+  'shared.sampleCollection.folder.workflow': '워크플로의 노트',
+  'shared.sampleCollection.createNoteStep.name': '다시 읽을 노트 만들기',
+  'shared.sampleCollection.readCreatedNote.name': '만든 노트 읽기',
+  'shared.sampleCollection.inWorkflow.description':
+    '앞 단계가 캡처한 값을 읽으므로 단독이 아니라 워크플로의 단계로 전송됩니다.',
+  'shared.sampleCollection.example.name': '노트를 만든 다음 다시 읽기',
   'shared.sampleCollection.workflow.name': '토큰을 최신으로 유지',
   'shared.sampleCollection.add': '샘플 컬렉션 추가',
   'shared.sampleCollection.menu': '샘플 컬렉션',
@@ -425,19 +445,17 @@ export const sharedComponents = {
 
   // ── Docs panel chrome ──────────────────────────────────────────────
   'shared.docs.title': '문서',
-  'shared.docs.contents': '목차',
-  'shared.docs.ariaOpenToc': '목차 열기',
-  'shared.docs.ariaCloseToc': '목차 닫기',
-  'shared.docs.filterPlaceholder': '섹션 필터',
-  'shared.docs.noMatches': '일치 항목 없음',
-  'shared.docs.hint.navigate': '이동',
-  'shared.docs.hint.open': '열기',
-  'shared.docs.hint.back': '뒤로',
-  'shared.docs.hint.contents': '목차',
+  'shared.docs.back': '뒤로',
+  'shared.docs.searchPlaceholder': '문서 검색',
+  'shared.docs.noAnswers': '“{term}”과 일치하는 항목이 없습니다.',
+  'shared.docs.insideAPage': '페이지 안',
+  'shared.docs.partIn': '{page} 안',
+  'shared.docs.pageCount': ({ count }, locale) => plural(locale, Number(count), { other: '페이지 {count}개' }),
+  'shared.docs.newArea': '신규',
   'shared.docs.previous': '이전',
   'shared.docs.next': '다음',
-  'shared.docs.previousTooltip': '이전: {title}',
-  'shared.docs.nextTooltip': '다음: {title}',
+  'shared.docs.previousPage': '이전: {title}',
+  'shared.docs.nextPage': '다음: {title}',
 
   // ── Docs section primitives ────────────────────────────────────────
   'shared.docs.callout.note': '참고',
@@ -541,6 +559,7 @@ export const sharedComponents = {
   'shared.executionPlace.roster.reason.desktopNotInstalled': '설치되지 않음',
   'shared.executionPlace.roster.reason.desktopConnecting': '연결 중…',
   'shared.executionPlace.roster.reason.desktopUnavailable': '연결되지 않음',
+  'shared.executionPlace.roster.reason.desktopNoMocks': 'Mock을 실행하려면 업데이트 필요',
   'shared.executionPlace.roster.reason.noServer': '서버 워크스페이스에서 사용할 수 있습니다',
   'shared.executionPlace.roster.reason.serverNotConnected': '연결되지 않음',
   'shared.executionPlace.roster.reason.notForwarded': '여기에서는 아직 사용할 수 없음',
@@ -561,6 +580,39 @@ export const sharedComponents = {
   'shared.executionPlace.reason.serverOff': '서버에서 요청 실행이 이 기기의 설정에서 꺼져 있습니다.',
   'shared.executionPlace.reason.preferenceUnavailable':
     '이 요청은 {place}에서 실행하도록 설정되어 있지만, 여기에서는 아직 실행할 수 없습니다.',
+  'shared.executionPlace.mock.picker.title': 'Mock 실행 위치',
+  'shared.executionPlace.mock.tip.needsPlace': '여기에서는 실행할 수 없음: 데스크톱 앱이 필요합니다',
+  'shared.executionPlace.mock.reason.companionRequired':
+    '이 Mock을 시작하려면 데스크톱 앱을 연결하세요. 편집과 저장은 여기에서 할 수 있습니다.',
+  'shared.executionPlace.mock.reason.updateRequired':
+    '이 Mock을 시작하려면 데스크톱 앱을 업데이트하세요. 편집과 저장은 여기에서 할 수 있습니다.',
+  'shared.executionPlace.mock.reason.delegatedDesktopApp':
+    '데스크톱 앱에서 실행됩니다. 이 브라우저가 Mock과 Mock이 참조하는 값을 이 컴퓨터의 데스크톱 앱에 전달하며, 그곳에서 호출에 응답합니다.',
+  'shared.executionPlace.mock.roster.reason.kindNotHere': 'Mock은 브라우저에서 실행할 수 없습니다',
+  'shared.executionPlace.mock.hint.cannotRunHere':
+    'Mock은 브라우저에서 실행할 수 없습니다. 데스크톱 앱에서 실행하세요.',
+  'shared.executionPlace.workflow.picker.title': '워크플로 실행 위치',
+  'shared.executionPlace.workflow.roster.reason.kindNotHere':
+    '이 워크플로의 단계 중 하나는 브라우저에서 실행할 수 없습니다',
+  'shared.executionPlace.workflow.hint.cannotRunHere':
+    '이 워크플로에는 브라우저에서 실행할 수 없는 단계가 있습니다. 데스크톱 앱이나 서버에서 실행하세요.',
+  'shared.executionPlace.workflow.hint.setTo': '이 워크플로는 {place}에서 실행하도록 설정되어 있습니다.',
+  'shared.executionPlace.workflow.reason.preferenceUnavailable':
+    '이 워크플로는 {place}에서 실행하도록 설정되어 있지만, 여기에서는 아직 실행할 수 없습니다.',
+  'shared.executionPlace.workflow.reason.delegatedDesktopApp':
+    '데스크톱 앱에서 실행됩니다. 이 브라우저가 먼저 각 단계를 완성한 뒤 이 컴퓨터의 데스크톱 앱에 전달하며, 그곳에서 연결이 열립니다.',
+  'shared.executionPlace.workflow.reason.delegatedServer':
+    '{place}에서 실행됩니다. 각 단계는 먼저 여기에서 변수와 비밀을 포함해 완성된 뒤 {place}로 전송되며, 그곳에서 연결이 열립니다.',
+  'shared.executionPlace.workflow.reason.delegatedServerSecrets': ({ place, count }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        other:
+          '{place}에서 실행됩니다. 각 단계는 먼저 여기에서 변수와 비밀(비밀 관리자의 값 {count}개 포함)을 포함해 완성된 뒤 {place}로 전송되며, 그곳에서 연결이 열립니다.',
+      }),
+      { place },
+    ),
+  'shared.executionPlace.workflow.reason.tcpScheme':
+    '이 워크플로의 수신 대기 단계는 브라우저가 열 수 없는 원시 TCP 소켓(mqtt:// 또는 mqtts://)을 엽니다. 실행하려면 데스크톱 앱이나 서버를 연결하세요.',
   'shared.desktopTeaser.cta': '데스크톱 앱 다운로드',
   'shared.desktopTeaser.openApp': '데스크톱 앱에서 열기',
   'shared.desktopTeaser.launchApp': '데스크톱 앱 열기',

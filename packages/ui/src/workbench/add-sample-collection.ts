@@ -45,11 +45,17 @@ export interface AddSampleCollectionInput {
   /** Off when the workspace already holds a live variable of the plan's
    *  name — the copy's requests then read that one. */
   withWorkflow: boolean;
+  /** The caller's answer that the person may add it. Only a yes is taken: a caller asks before it writes. */
+  mayAdd: true;
   workspaceId: string;
   surfaceId: string;
 }
 
 export interface AddedSampleCollection {
+  /** The collection's name as it landed. */
+  name: string;
+  /** Each request that landed, by its key in the plan. */
+  requestUids: ReadonlyMap<string, string>;
   /** The request the workflow sends — the one to open first. */
   signIn: { uid: string; name: string } | null;
   workflow: LiveWorkflow | null;
@@ -171,5 +177,5 @@ export async function addSampleCollection(input: AddSampleCollectionInput): Prom
     }
   }
 
-  return { signIn, workflow, created, failed };
+  return { name, requestUids, signIn, workflow, created, failed };
 }

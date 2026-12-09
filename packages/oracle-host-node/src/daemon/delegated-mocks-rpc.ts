@@ -9,14 +9,15 @@
  *
  *   1. A frame that starts, changes or stops a mock passes the egress
  *      opt-in (`peer-execute-opt-in.ts`) — refused before any identity
- *      resolution, no audit row. A read rides admission and its
- *      capability alone, as the jar's reads do.
+ *      resolution, no audit row. A read rides admission and its act
+ *      alone, as the jar's reads do.
  *   2. The frame MUST name its workspace; none falls back to the active
  *      one.
- *   3. The capability as the peer's user on that workspace, audited:
- *      `workspace.write` to start, change or stop, `workspace.read` to
- *      read. A call opened raw shows what a caller sent, so it needs
- *      the tier that may start the mock.
+ *   3. The act as the peer's user on that workspace, through the one
+ *      gate (`peer-act-gate.ts`), audited under the capability it
+ *      stands under: `mock:run` to start, change or stop, `mock:calls`
+ *      to open a call raw — it shows what a caller sent — and
+ *      `workspace:read` to read.
  *   4. The frame held to its shape and the handed mock to the mock's
  *      schema — a peer's input. A frame that does not hold is refused
  *      in words and reaches no door.
@@ -28,12 +29,6 @@
  */
 
 import type { MockCallsChangedWire, MockRiderAnswer } from '@openheaders/core/bridge';
-import {
-  type Capability,
-  emitAuditEntry,
-  hasCapability,
-  resolveDaemonPeerIdentitySnapshot,
-} from '@openheaders/core/identity';
 import {
   DELEGATE_MOCK_CALL_DETAIL_CHANNEL,
   DELEGATE_MOCK_CALLS_CHANNEL,
@@ -55,6 +50,7 @@ import {
 } from '@openheaders/core/protocol';
 import type { OracleWsServer, WsPeerRpcContext, WsPeerRpcHooks } from '../host-runtime/ws-server';
 import type { MockDoor } from '../mock';
+import { assertPeerAct, type PeerActGate } from './peer-act-gate';
 import { defaultPeerExecuteOptIn, type PeerExecuteOptIn } from './peer-execute-opt-in';
 import { createFilteredPeerBroadcast } from './peer-read-filter';
 import { getWsPeerServer } from './ws-peer-slot';
@@ -75,10 +71,14 @@ function riderAnswer(done: boolean): MockRiderAnswer {
   return done ? { success: true } : NOT_RUNNING;
 }
 
-function capabilityFor(message: Record<string, unknown>): Capability {
-  if (WRITE_CHANNELS.has(String(message.type))) return 'workspace.write';
-  if (message.type === DELEGATE_MOCK_CALL_DETAIL_CHANNEL && message.view === 'raw') return 'workspace.write';
-  return 'workspace.read';
+const RUNS_A_MOCK: PeerActGate = { act: 'mock:run', capability: 'workspace.write' };
+const OPENS_A_CALL_RAW: PeerActGate = { act: 'mock:calls', capability: 'workspace.write' };
+const READS_WHAT_RUNS: PeerActGate = { act: 'workspace:read', capability: 'workspace.read' };
+
+function gateFor(message: Record<string, unknown>): PeerActGate {
+  if (WRITE_CHANNELS.has(String(message.type))) return RUNS_A_MOCK;
+  if (message.type === DELEGATE_MOCK_CALL_DETAIL_CHANNEL && message.view === 'raw') return OPENS_A_CALL_RAW;
+  return READS_WHAT_RUNS;
 }
 
 export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPeerRpcHooks {
@@ -91,13 +91,7 @@ export function createDelegatedMocksRpc(options: DelegatedMocksRpcOptions): WsPe
     const workspaceId =
       typeof message.workspaceId === 'string' && message.workspaceId !== '' ? message.workspaceId : null;
     if (workspaceId === null) throw new Error(DELEGATED_MOCK_WORKSPACE_REQUIRED_MESSAGE);
-    const capability = capabilityFor(message);
-    const snapshot = await resolveDaemonPeerIdentitySnapshot(peer.userId);
-    const decision = hasCapability(snapshot, capability, { workspaceId });
-    emitAuditEntry({ actorUserId: peer.userId, capability, workspaceId, decision });
-    if (!decision.allow) {
-      throw new Error(`permission denied: ${capability} on ${workspaceId} (${decision.reason ?? 'denied'})`);
-    }
+    await assertPeerAct(peer, gateFor(message), workspaceId);
   }
 
   async function answer(frame: DelegatedMockFrame): Promise<unknown> {

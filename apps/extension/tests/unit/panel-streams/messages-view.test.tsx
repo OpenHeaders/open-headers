@@ -80,6 +80,17 @@ function renderView(lc: RequestLifecycle, { fires = [], rules = [] }: RailFixtur
   return render(<MessagesView lifecycle={lc} har={null} source="cdp" fires={fires} rulesByUid={rulesByUid} />);
 }
 
+/** A row button by the name it shows on hover, or none. */
+function queryHoverNamed(name: string, scope: ParentNode = document): HTMLElement | null {
+  return scope.querySelector<HTMLElement>(`[data-hover-name="${name}"]`);
+}
+
+function hoverNamed(name: string, scope: ParentNode = document): HTMLElement {
+  const button = queryHoverNamed(name, scope);
+  if (!button) throw new Error(`no button named "${name}"`);
+  return button;
+}
+
 function rowDots(container: HTMLElement): (string | null)[] {
   return [...container.querySelectorAll('[role="option"]')].map(
     (row) => row.querySelector('.dt-fire-dot')?.className ?? null,
@@ -141,7 +152,7 @@ describe('MessagesView — toolbar filters', () => {
     const input = screen.getByPlaceholderText('Filter messages');
     fireEvent.change(input, { target: { value: 'push' } });
     expect(rowTexts(container)).toEqual(['push 1/9999']);
-    fireEvent.click(screen.getByTitle('Use Regular Expression (Alt+R)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use Regular Expression (Alt+R)' }));
     fireEvent.change(input, { target: { value: 'push \\d' } });
     expect(rowTexts(container)).toEqual(['push 1/9999']);
     fireEvent.change(input, { target: { value: 'echo: (' } });
@@ -601,13 +612,13 @@ describe('MessagesView — Original | Modified split', () => {
 describe('MessagesView — row actions', () => {
   it('copy is always offered; the rule action reads Override until a ws rule accounts for the frame', () => {
     renderView(makeWsLifecycle([ws()]));
-    expect(screen.getByTitle('Copy payload')).toBeTruthy();
-    expect(screen.getByTitle('Create a message rule seeded from this frame').textContent).toBe('Override');
-    expect(screen.queryByTitle('Edit the message rule that acted on this frame')).toBeNull();
+    expect(hoverNamed('Copy payload')).toBeTruthy();
+    expect(hoverNamed('Create a message rule seeded from this frame').textContent).toBe('Override');
+    expect(queryHoverNamed('Edit the message rule that acted on this frame')).toBeNull();
     cleanup();
     renderView(makeWsLifecycle([ws()]), { fires: [makeFire()], rules: [makeWsRule()] });
-    expect(screen.getByTitle('Edit the message rule that acted on this frame').textContent).toBe('Edit rule');
-    expect(screen.queryByTitle('Create a message rule seeded from this frame')).toBeNull();
+    expect(hoverNamed('Edit the message rule that acted on this frame').textContent).toBe('Edit rule');
+    expect(queryHoverNamed('Create a message rule seeded from this frame')).toBeNull();
   });
 
   it('the edit action is per frame — an untouched frame keeps Override', () => {
@@ -624,8 +635,8 @@ describe('MessagesView — row actions', () => {
       { fires: [makeFire()], rules: [rule] },
     );
     const rows = [...container.querySelectorAll('[role="option"]')];
-    expect(within(rows[0] as HTMLElement).getByTitle('Create a message rule seeded from this frame')).toBeTruthy();
-    expect(within(rows[1] as HTMLElement).getByTitle('Edit the message rule that acted on this frame')).toBeTruthy();
+    expect(hoverNamed('Create a message rule seeded from this frame', rows[0])).toBeTruthy();
+    expect(hoverNamed('Edit the message rule that acted on this frame', rows[1])).toBeTruthy();
   });
 
   it('the toolbar offers the connection-scoped Override message action', () => {
@@ -635,8 +646,8 @@ describe('MessagesView — row actions', () => {
 
   it('a deleted rule degrades the action to Override', () => {
     renderView(makeWsLifecycle([ws()]), { fires: [makeFire('gone')], rules: [] });
-    expect(screen.queryByTitle('Edit the message rule that acted on this frame')).toBeNull();
-    expect(screen.getByTitle('Create a message rule seeded from this frame')).toBeTruthy();
+    expect(queryHoverNamed('Edit the message rule that acted on this frame')).toBeNull();
+    expect(hoverNamed('Create a message rule seeded from this frame')).toBeTruthy();
   });
 });
 

@@ -52,22 +52,26 @@ import {
 import type { GrpcScriptKind } from '@openheaders/core/scripts';
 import type { SettingsCarrier } from '@openheaders/core/settings-inheritance';
 import { NO_TOTP_COOLDOWN, type TotpCooldownPlane } from '@openheaders/core/totp';
-import type { ExecutedGrpcSnapshot, GrpcRequest, Spec } from '@openheaders/core/types';
+import type { ExecutedGrpcSnapshot, ExecutedHeldBack, GrpcRequest, Spec } from '@openheaders/core/types';
 import { encodeBase64Bytes, generateUid } from '@openheaders/core/utils';
 import { collectTemplateStringsDeep, type UnresolvedReferences } from '@openheaders/core/variables';
 import { peekActiveWorkspaceId } from '../../workspace/extension-workspace-store';
 import { sessionDialPolicy } from '../dial-policy';
 import { resolveRequestSettings, resolveSessionAuth } from '../request-exec/ancestor-chain';
+import { settingsUnderHold } from '../request-exec/leaf-hold';
 import type { OAuthRefreshFn } from '../request-exec/oauth2-bundle';
 import { collectSlotChain, composeSlotChain, type SlotChainCarrier } from '../request-exec/script-chain';
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { createScriptVariableScope } from '../request-exec/script-scope';
 import { registerActiveSend } from '../request-exec/send-stream';
+import { heldWhileOpen, type SessionHold, sessionUnderHold } from '../request-exec/session-hold';
 import {
   buildOracleSessionResolution,
+  NO_WORKSPACE_VARIABLE_LAYER,
   type SessionPrepare,
   type SessionReferencesSecret,
   type SessionResolve,
+  type SessionTakeWorkspaceVariable,
 } from '../request-exec/session-resolution';
 import { hasSessionScriptChains } from '../request-exec/session-script-plane';
 import {
@@ -140,6 +144,10 @@ export interface ExecuteGrpcInvokeOptions {
    *  `resolution` twin): the secret-manager entries they reference,
    *  asked of the host's broker. Absent = nothing to prepare. */
   prepareResolution?: SessionPrepare;
+  /** Host-injected write half (the `resolution` twin): a workspace
+   *  variable one of the call's hooks wrote, put into the layer the
+   *  closure resolves through. Absent = the injector keeps no such layer. */
+  takeWorkspaceVariable?: SessionTakeWorkspaceVariable;
   /** Host-injected "names a secret-manager entry" check (the
    *  `resolution` twin): a metadata pair or the composed message whose
    *  template does is stamped secret-bearing so the timeline masks it
@@ -152,6 +160,13 @@ export interface ExecuteGrpcInvokeOptions {
    * with an injected resolution = no gate, no record.
    */
   totp?: TotpCooldownPlane;
+  /**
+   * Host-injected hold (the `resolution` twin): this device holds the
+   * call back, and the injected halves already answer nothing it keeps
+   * secret (`session-hold.ts`). Absent with an injected resolution =
+   * not held; the executor's own resolution reads the record itself.
+   */
+  held?: SessionHold;
   /** Host-injected ancestor auth chain (outer → inner) — for page
    *  realms whose oracle mirrors are empty (the `resolution` twin);
    *  absent = the executor walks the tree index. */
@@ -244,7 +259,12 @@ export async function executeGrpcInvoke(
   const referencesSecret: SessionReferencesSecret =
     oracleResolution?.referencesSecret ?? options.referencesSecret ?? (() => false);
   const totp = oracleResolution?.totp ?? options.totp ?? NO_TOTP_COOLDOWN;
-  const resolution = { prepare, resolve: resolveWith };
+  const takeWorkspaceVariable =
+    oracleResolution?.takeWorkspaceVariable ?? options.takeWorkspaceVariable ?? NO_WORKSPACE_VARIABLE_LAYER;
+  const resolution = { prepare, resolve: resolveWith, takeWorkspaceVariable };
+  // Trust at arrival as the resolution read it for this call.
+  const hold = oracleResolution !== null ? oracleResolution.held : (options.held ?? null);
+  let heldBack: ExecutedHeldBack | undefined;
   // The hooks' `oh.variables.get` / `oh.vault.get` read this same
   // resolution — On message and After response through this scope (a
   // code they read is no wire usage); Before invoke through the call's
@@ -263,12 +283,19 @@ export async function executeGrpcInvoke(
   // own defined knob wins, an absent one reads the nearest ancestor
   // that sets it (THE core rule; the injected chain serves page realms
   // whose oracle mirrors are empty). Every knob below reads the
-  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot.
-  const { settings, attribution: inheritedSettings } = resolveRequestSettings(
+  // EFFECTIVE value; the ancestor-supplied ones stamp the snapshot. A
+  // held call whose resolution reads a vault names no entry of it by a
+  // setting (`leaf-hold.ts`); an injected resolution reads none, held
+  // or not, and its settings stay as resolved.
+  const { settings: effective, attribution: inheritedSettings } = resolveRequestSettings(
     'grpc',
     request,
     options.workspaceId,
     options.settingsChain,
+  );
+  const { settings, entries: entriesNotRead } = settingsUnderHold(
+    oracleResolution !== null && hold !== null,
+    effective,
   );
 
   const url = resolveStr(request.url);
@@ -285,15 +312,17 @@ export async function executeGrpcInvoke(
   );
   const authAttribution = sessionAuth.attribution;
   // Every settled snapshot stamps the resolve-time attributions — the
-  // auth the call applied, the settings an ancestor supplied, and the
-  // references the call carried as written.
+  // auth the call applied, the settings an ancestor supplied, the
+  // references the call carried as written, and what a held call went
+  // without.
   const withAttribution = (snapshot: ExecutedGrpcSnapshot): ExecutedGrpcSnapshot => {
-    const sentAsWritten = sentAsWrittenAttribution(unresolved);
+    const sentAsWritten = sentAsWrittenAttribution(unresolved, hold?.took);
     return {
       ...snapshot,
       ...(authAttribution !== undefined ? { auth: authAttribution } : {}),
       ...(inheritedSettings !== undefined ? { inheritedSettings } : {}),
       ...(sentAsWritten !== undefined ? { sentAsWritten } : {}),
+      ...(heldBack !== undefined ? { heldBack } : {}),
     };
   };
   if (sessionAuth.refusal !== null) return withAttribution(errorGrpcSnapshot(sessionAuth.refusal));
@@ -328,7 +357,17 @@ export async function executeGrpcInvoke(
   // once per invoke below (an OAuth 2.0 token read from the store, a
   // JWT stamped with the invoke's clock). An explicit user row carrying
   // the same key wins: injecting beside it would send the field twice.
-  const credential = resolveSessionCredential(sessionAuth.auth, resolveStr);
+  // The hooks' chains compose here beside it — only where a host runs
+  // scripts — so a held call's one seat (`session-hold.ts`) takes both:
+  // no hook runs, no token is read, and every settle below says so.
+  const session = sessionUnderHold(
+    hold,
+    options.scriptHost !== undefined ? grpcScriptChains(request, options) : null,
+    resolveSessionCredential(sessionAuth.auth, resolveStr),
+    entriesNotRead,
+  );
+  const { credential, chains: scriptChains } = session;
+  heldBack = session.heldBack;
   // The names side of the redaction law: a metadata row or the
   // credential whose template names a secret-manager entry carries its
   // value on the wire — the keys are stamped so the timeline masks them.
@@ -347,7 +386,6 @@ export async function executeGrpcInvoke(
 
   // ── Script hooks — mounted only where a host runs scripts AND some
   // level carries one; a scriptless call never touches the plane.
-  const scriptChains = options.scriptHost !== undefined ? grpcScriptChains(request, options) : null;
   const scripts =
     options.scriptHost !== undefined && scriptChains !== null && hasSessionScriptChains(scriptChains)
       ? createGrpcScriptPlane({
@@ -448,6 +486,7 @@ export async function executeGrpcInvoke(
 
   // ── Streaming shapes: the stream executor owns the wire from here ──
   if (rpc.streaming !== 'unary') {
+    const held = heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took));
     const streamSnapshot = await executeGrpcStream({
       transport: options.transport,
       authority,
@@ -459,6 +498,7 @@ export async function executeGrpcInvoke(
       ...(settings.unixSocketPath !== undefined ? { unixSocketPath: settings.unixSocketPath } : {}),
       metadata,
       ...(secretMetadataKeys.length > 0 ? { secretMetadataKeys } : {}),
+      ...(held !== undefined ? { held } : {}),
       ...(settings.timeoutMs !== undefined ? { timeoutMs: settings.timeoutMs } : {}),
       registry,
       inputType: rpc.inputType,
