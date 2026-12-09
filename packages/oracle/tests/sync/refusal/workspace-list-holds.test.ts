@@ -1,0 +1,124 @@
+/**
+ * The writes to the workspace list an undo leaves in place (the
+ * Permissions plan, section 5): a removal, and the add that made a slot
+ * — told from a later add of that slot by the log's own order.
+ */
+
+import {
+  EXTENSION_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+  EXTENSION_WORKSPACE_ID,
+  type ExtensionWorkspaceSlot,
+  type MutationEnvelope,
+  type MutatorContext,
+  moveExtensionWorkspaceBefore,
+  removeExtensionWorkspace,
+  setExtensionWorkspace,
+} from '@openheaders/core/sync';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { workspaceListHolds } from '../../../src/sync/refusal/workspace-list-holds';
+
+const NOW = '2026-12-01T00:00:00.000Z';
+
+let clock = 1_000;
+const ctx = (): MutatorContext => ({
+  workspaceId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+  orgId: 'org-test',
+  hlc: { physicalMs: clock++, logical: 0, nodeId: 'node-a' },
+  surfaceId: 'workbench',
+  deviceId: 'device-a',
+});
+
+const slot = (id: string, name: string): ExtensionWorkspaceSlot => ({
+  id,
+  kind: 'team',
+  name,
+  createdAt: NOW,
+  updatedAt: NOW,
+  orgId: 'org-test',
+});
+
+const added = (id: string, name: string): MutationEnvelope =>
+  setExtensionWorkspace(ctx(), { slot: slot(id, name), orderKey: 'm' }).batch.mutations[0];
+const removed = (id: string): MutationEnvelope => removeExtensionWorkspace(ctx(), { id }).batch.mutations[0];
+const moved = (id: string): MutationEnvelope =>
+  moveExtensionWorkspaceBefore(ctx(), { id, orderKey: 'g' }).batch.mutations[0];
+
+const naming = (...envelopes: MutationEnvelope[]): Set<string> => new Set(envelopes.map((env) => env.mutationId));
+
+beforeEach(() => {
+  clock = 1_000;
+});
+
+describe('the writes to the workspace list an undo leaves in place', () => {
+  it('keeps the add that made a slot', () => {
+    const made = added('ws-team', 'Team');
+
+    expect([...workspaceListHolds([made], naming(made))]).toEqual([[made.mutationId, 'workspace-create']]);
+  });
+
+  it('lets a later add of a held slot go', () => {
+    const made = added('ws-team', 'Team');
+    const renamed = added('ws-team', 'Renamed');
+
+    expect(workspaceListHolds([made, renamed], naming(renamed)).size).toBe(0);
+  });
+
+  it('keeps the create alone where a create and a rename are named together', () => {
+    const made = added('ws-team', 'Team');
+    const renamed = added('ws-team', 'Renamed');
+
+    expect([...workspaceListHolds([made, renamed], naming(made, renamed))]).toEqual([
+      [made.mutationId, 'workspace-create'],
+    ]);
+  });
+
+  it('keeps a removal', () => {
+    const made = added('ws-team', 'Team');
+    const gone = removed('ws-team');
+
+    expect([...workspaceListHolds([made, gone], naming(gone))]).toEqual([[gone.mutationId, 'workspace-removal']]);
+  });
+
+  it('lets a reorder go', () => {
+    const made = added('ws-team', 'Team');
+    const reordered = moved('ws-team');
+
+    expect(workspaceListHolds([made, reordered], naming(reordered)).size).toBe(0);
+  });
+
+  it('tells each slot apart', () => {
+    const team = added('ws-team', 'Team');
+    const docs = added('ws-docs', 'Docs');
+    const teamRenamed = added('ws-team', 'Renamed');
+
+    expect([...workspaceListHolds([team, docs, teamRenamed], naming(docs, teamRenamed))]).toEqual([
+      [docs.mutationId, 'workspace-create'],
+    ]);
+  });
+
+  it('holds nothing it was not asked about', () => {
+    const made = added('ws-team', 'Team');
+    const gone = removed('ws-team');
+
+    expect(workspaceListHolds([made, gone], new Set()).size).toBe(0);
+  });
+
+  it('leaves a set of another path to the undo', () => {
+    const made = added('ws-team', 'Team');
+    const elsewhere: MutationEnvelope = {
+      ...made,
+      mutationId: 'elsewhere',
+      body: {
+        kind: 'addToSet',
+        type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+        id: EXTENSION_WORKSPACE_ID,
+        path: 'pins',
+        itemId: 'ws-team',
+        item: slot('ws-team', 'Team'),
+      },
+    };
+
+    expect(workspaceListHolds([elsewhere], naming(elsewhere)).size).toBe(0);
+  });
+});
