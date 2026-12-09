@@ -7,7 +7,8 @@
  * headers, payload and an example; a schema its fields; every reusable
  * part what refers to it.
  *
- * What a card has no reading of it draws as the document wrote it: a
+ * The readings every format shares are `spec-reading-card`'s. What a
+ * card has no reading of it draws as the document wrote it: a
  * plain value as a field under its own keyword, anything deeper as its
  * own lines of the file. A reference to a part is a name that leads to
  * it, never that part's text again; the channel an operation or a reply
@@ -47,7 +48,7 @@
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
 import type { SpecFormat } from '@openheaders/core/types';
-import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
+import { actionOf, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import {
@@ -83,6 +84,22 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
 import { SPEC_FORMAT_LABELS } from './spec-format-labels';
+import {
+  described,
+  describedAt,
+  fieldsIfAny,
+  groupHeading,
+  lineFields,
+  linksIfAny,
+  listedAt,
+  namedLinks,
+  namedPart,
+  namedParty,
+  namePart,
+  standsFor,
+  unread,
+  writtenAt,
+} from './spec-reading-card';
 
 interface Reader {
   reading: AsyncApiReading;
@@ -131,10 +148,6 @@ const MESSAGE_READ: ReadonlySet<string> = new Set([
   'traits',
 ]);
 
-function groupHeading(outlineKey: string, keyword: string): SpecCardHeading {
-  return { kind: 'group', outlineKey, text: keyword };
-}
-
 function asyncApiReader(reading: AsyncApiReading): Reader {
   return {
     reading,
@@ -162,178 +175,8 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
   };
 }
 
-function described(value: unknown): Pick<SpecCardBody, 'description'> {
-  const description = text(own(value, 'description'));
-  return description !== undefined ? { description } : {};
-}
-
-/**
- * What a part says of itself as its card's description, saying where
- * the part writes it itself, for a page to write it anew: under its
- * keyword, however many lines the text writes it over. One read through
- * a reference is another part's to change and says no place; a text is
- * one only where the keyword says a string, so none is said with no
- * description.
- */
-function describedAt(
-  reading: AsyncApiReading,
-  read: AsyncApiFollowed,
-): Pick<SpecCardBody, 'description' | 'descriptionAt'> {
-  const said = described(read.value);
-  const at = [...read.path, 'description'];
-  return read.ref === undefined && reading.takesTextAt(at) ? { ...said, descriptionAt: at } : said;
-}
-
-function standsFor(reading: AsyncApiReading, followed: AsyncApiFollowed): { ref?: SpecCardTypePart } {
-  return followed.ref !== undefined ? { ref: namePart(reading, followed.ref) } : {};
-}
-
-function isPlain(value: unknown): boolean {
-  return text(value) !== undefined;
-}
-
-/**
- * Where a plain value is written, for a page to write it anew: under
- * its keyword — the reference by which a part names another under that
- * — where what says it writes it itself. One read through a reference
- * is another part's to change and says no place.
- */
-function writtenAt(
-  reading: AsyncApiReading,
-  read: AsyncApiFollowed,
-  ...names: string[]
-): readonly string[] | undefined {
-  const at = [...read.path, ...names];
-  return read.ref === undefined && reading.plainKindAt(at) !== null ? at : undefined;
-}
-
-/**
- * Where a list of names is written, for a page to tick them: under its
- * keyword, where what says it writes it itself and the text takes an
- * item there. One read through a reference is another part's to change
- * and says no place.
- */
-function listedAt(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string): readonly string[] | undefined {
-  const at = [...read.path, keyword];
-  return read.ref === undefined && reading.takesItemsAt(at) ? at : undefined;
-}
-
-/**
- * A part another names by a reference under a keyword: a name that
- * leads to it, saying where the reference is written for a page that
- * names another in its place.
- */
-function namedPart(reading: AsyncApiReading, read: AsyncApiFollowed, keyword: string, ref: string): SpecCardTypePart {
-  const at = writtenAt(reading, read, keyword, '$ref');
-  return { ...namePart(reading, ref), ...(at !== undefined ? { at } : {}) };
-}
-
-/** A plain value a part says, as a field under its keyword, which says where the part writes it itself. */
-function plainValueField(
-  reading: AsyncApiReading,
-  read: AsyncApiFollowed,
-  keyword: string,
-  said: string,
-): SpecCardField {
-  const at = writtenAt(reading, read, keyword);
-  return plainField(keyword, { type: [{ text: said, ...(at !== undefined ? { at } : {}) }] });
-}
-
-/** The plain values a card draws as its mark and its box, as fields too, in the order the card draws them. */
-function lineFields(
-  reader: Reader,
-  read: AsyncApiFollowed,
-  keywords: readonly string[],
-): Pick<SpecCardBody, 'lineFields'> {
-  const fields = keywords.flatMap((keyword) => {
-    const said = text(own(read.value, keyword));
-    return said === undefined ? [] : [plainValueField(reader.reading, read, keyword, said)];
-  });
-  return fields.length > 0 ? { lineFields: fields } : {};
-}
-
-/**
- * What a part says that its card has no reading of, as the document
- * wrote it: a plain value, a list of them or a reference to a part a
- * field under its keyword, a map of plain values one field of its
- * pairs, anything deeper its own lines of the file.
- */
-function unread(
-  reader: Reader,
-  read: AsyncApiFollowed,
-  handled: ReadonlySet<string>,
-): { fields: SpecCardField[]; lines: SpecCardSection[] } {
-  const { reading } = reader;
-  const fields: SpecCardField[] = [];
-  const lines: SpecCardSection[] = [];
-  if (!isRecord(read.value)) return { fields, lines };
-  for (const [keyword, entry] of Object.entries(read.value)) {
-    if (handled.has(keyword)) continue;
-    const said = text(entry);
-    if (said !== undefined) {
-      fields.push(plainValueField(reading, read, keyword, said));
-      continue;
-    }
-    const ref = refOf(entry);
-    if (ref !== undefined && (!isLocalRef(ref) || reading.partAt(pointerSegments(ref)) !== undefined)) {
-      fields.push(plainField(keyword, { type: [namePart(reading, ref)] }));
-      continue;
-    }
-    const followed = reading.follow(entry, [...read.path, keyword]);
-    const { value } = followed;
-    if (Array.isArray(value) && value.length > 0 && value.every(isPlain)) {
-      fields.push(plainField(keyword, { type: [{ text: value.map(text).join(', ') }] }));
-    } else if (isRecord(value) && Object.keys(value).length > 0 && Object.values(value).every(isPlain)) {
-      fields.push(
-        plainField(keyword, {
-          facts: Object.entries(value).map(([name, pair]) => ({ keyword: name, text: text(pair) ?? '' })),
-        }),
-      );
-    } else if (isRecord(value) || Array.isArray(value)) {
-      const written = reading.linesAt(followed.path);
-      if (written !== undefined && written !== '') {
-        lines.push({ ...linesSection({ kind: 'text', text: keyword }, written), ...standsFor(reading, followed) });
-      }
-    }
-  }
-  return { fields, lines };
-}
-
-function fieldsIfAny(fields: SpecCardField[]): SpecCardSection[] {
-  return fields.length > 0 ? [factsSection(null, fields)] : [];
-}
-
-/** Entries that are each a part written in place or a reference to one, as links. */
-function namedLinks(
-  reader: Reader,
-  entries: unknown,
-  path: readonly string[],
-  say: (value: unknown) => { label?: string; detail?: string },
-): SpecCardLink[] {
-  const { reading } = reader;
-  return list(entries).flatMap((entry, index): SpecCardLink[] => {
-    const followed = reading.follow(entry, [...path, String(index)]);
-    const { label, detail } = say(followed.value);
-    const more = detail !== undefined ? { detail } : {};
-    if (followed.ref === undefined) return label === undefined ? [] : [{ label, ...more }];
-    const { text: name, outlineKey, external } = namePart(reading, followed.ref);
-    return [
-      {
-        label: name,
-        ...(outlineKey !== undefined ? { outlineKey } : {}),
-        ...more,
-        ...(external === true ? { external } : {}),
-      },
-    ];
-  });
-}
-
-function linksIfAny(heading: SpecCardHeading, links: SpecCardLink[]): SpecCardSection[] {
-  return links.length > 0 ? [linksSection(heading, links)] : [];
-}
-
 function securitySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
-  const links = namedLinks(reader, own(read.value, 'security'), [...read.path, 'security'], (scheme) => {
+  const links = namedLinks(reader.reading, own(read.value, 'security'), [...read.path, 'security'], (scheme) => {
     const type = text(own(scheme, 'type'));
     return type !== undefined ? { label: type } : {};
   });
@@ -342,7 +185,7 @@ function securitySection(reader: Reader, read: AsyncApiFollowed): SpecCardSectio
 
 /** The tags a part has, as one field of their names: a reusable tag's leads to it, and each says its description. */
 function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
-  const links = namedLinks(reader, own(read.value, 'tags'), [...read.path, 'tags'], (tag) => {
+  const links = namedLinks(reader.reading, own(read.value, 'tags'), [...read.path, 'tags'], (tag) => {
     const label = text(own(tag, 'name'));
     const detail = text(own(tag, 'description'));
     return { ...(label !== undefined ? { label } : {}), ...(detail !== undefined ? { detail } : {}) };
@@ -359,38 +202,8 @@ function tagsField(reader: Reader, read: AsyncApiFollowed): SpecCardField[] {
   return [plainField('tags', { type, marks: true })];
 }
 
-const WEB_ADDRESS = /^https?:\/\//i;
-
-/**
- * Who a document names — its contact, its license — as one field: the
- * name, which leads to the web address written beside it, then what
- * else is said, an email by itself and anything more after its keyword.
- * None for an entry that is not plain values alone: it reads as the
- * rest of what the card has no reading of.
- */
-function namedParty(info: AsyncApiFollowed, keyword: string): SpecCardField[] {
-  const party = own(info.value, keyword);
-  if (!isRecord(party) || Object.keys(party).length === 0 || !Object.values(party).every(isPlain)) return [];
-  const name = text(party.name);
-  const url = text(party.url);
-  const href = url !== undefined && WEB_ADDRESS.test(url) ? url : undefined;
-  const lead = name ?? href;
-  const facts: SpecCardField['facts'] = [];
-  for (const [said, value] of Object.entries(party)) {
-    const read = text(value) ?? '';
-    if (said === 'name' || (said === 'url' && href !== undefined)) continue;
-    facts.push(said === 'email' ? { text: read } : { keyword: said, text: read });
-  }
-  return [
-    plainField(keyword, {
-      type: lead !== undefined ? [{ text: lead, ...(href !== undefined ? { href } : {}) }] : [],
-      facts,
-    }),
-  ];
-}
-
 function traitsSection(reader: Reader, read: AsyncApiFollowed, kind: AsyncApiComponentKind): SpecCardSection[] {
-  const links = namedLinks(reader, own(read.value, 'traits'), [...read.path, 'traits'], () => ({}));
+  const links = namedLinks(reader.reading, own(read.value, 'traits'), [...read.path, 'traits'], () => ({}));
   const at = listedAt(reader.reading, read, 'traits');
   if (links.length === 0 && at === undefined) return [];
   return [linksSection(groupHeading(asyncApiComponentGroupKey(kind), 'traits'), links, undefined, at)];
@@ -504,7 +317,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
   const { value } = read;
   const host = text(own(value, 'host'));
   const protocol = text(own(value, 'protocol'));
-  const { fields, lines } = unread(reader, read, SERVER_READ);
+  const { fields, lines } = unread(reader.reading, read, SERVER_READ);
   const variables = namedFields(reader, read, 'variables');
   // A channel that names no server is on every one.
   const channels =
@@ -518,7 +331,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(protocol !== undefined ? { chip: protocol.toUpperCase() } : {}),
     ...(host !== undefined ? { url: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
-    ...lineFields(reader, read, ['host', 'pathname', 'protocol']),
+    ...lineFields(reader.reading, read, ['host', 'pathname', 'protocol']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
@@ -542,7 +355,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
 function channelServersSection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   if (reading.servers.length === 0) return [];
-  const links = namedLinks(reader, own(read.value, 'servers'), [...read.path, 'servers'], () => ({}));
+  const links = namedLinks(reader.reading, own(read.value, 'servers'), [...read.path, 'servers'], () => ({}));
   const at = listedAt(reading, read, 'servers');
   const section = linksSection(groupHeading('servers', 'servers'), links, 'servers', at);
   return [links.length === 0 ? { ...section, note: 'everyServer' } : section];
@@ -552,13 +365,13 @@ const channelCard: PartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const { value } = read;
   const address = text(own(value, 'address'));
-  const { fields, lines } = unread(reader, read, CHANNEL_READ);
+  const { fields, lines } = unread(reader.reading, read, CHANNEL_READ);
   const parameters = namedFields(reader, read, 'parameters');
   const operations = operationsOn(reading, part);
   return {
     ...base,
     ...(address !== undefined ? { url: address } : {}),
-    ...lineFields(reader, read, ['address']),
+    ...lineFields(reader.reading, read, ['address']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
@@ -676,7 +489,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
   const channelRef = refOf(own(value, 'channel'));
   const channel = reading.follow(own(value, 'channel'), [...read.path, 'channel']);
   const address = text(own(channel.value, 'address'));
-  const { fields, lines } = unread(reader, read, OPERATION_READ);
+  const { fields, lines } = unread(reader.reading, read, OPERATION_READ);
   const named =
     channelRef !== undefined
       ? [
@@ -691,7 +504,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
     ...(action !== undefined ? { action } : {}),
     ...(address !== undefined ? { url: address } : {}),
     // The box is the channel's address, which is the channel's to say: the operation lists its direction alone.
-    ...lineFields(reader, read, ['action']),
+    ...lineFields(reader.reading, read, ['action']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...named, ...fields, ...tagsField(reader, read)]),
@@ -727,7 +540,7 @@ const messageCard: PartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const { value } = read;
   const contentType = text(own(value, 'contentType')) ?? text(reading.root.defaultContentType);
-  const { fields, lines } = unread(reader, read, MESSAGE_READ);
+  const { fields, lines } = unread(reader.reading, read, MESSAGE_READ);
   const headers = reading.follow(own(value, 'headers'), [...read.path, 'headers']);
   const payload = reading.follow(own(value, 'payload'), [...read.path, 'payload']);
   const said = (schema: AsyncApiFollowed) => schema.ref !== undefined || schema.value !== undefined;
@@ -736,7 +549,7 @@ const messageCard: PartCard = (reader, base, part, read) => {
     ...base,
     ...(contentType !== undefined ? { chip: contentType } : {}),
     // The document's default is the head's to say: the message lists the content type it writes itself.
-    ...lineFields(reader, read, ['contentType']),
+    ...lineFields(reader.reading, read, ['contentType']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny([...fields, ...tagsField(reader, read)]),
@@ -786,11 +599,15 @@ const replyCard: PartCard = (reader, base, part, read) => ({
 /** A reusable part with no reading of its own: what it says, as the document wrote it; a type it says is its mark. */
 const plainCard: PartCard = (reader, base, part, read) => {
   const chip = text(own(read.value, 'type'));
-  const { fields, lines } = unread(reader, read, chip !== undefined ? new Set([...DESCRIBED, 'type']) : DESCRIBED);
+  const { fields, lines } = unread(
+    reader.reading,
+    read,
+    chip !== undefined ? new Set([...DESCRIBED, 'type']) : DESCRIBED,
+  );
   return {
     ...base,
     ...(chip !== undefined ? { chip } : {}),
-    ...lineFields(reader, read, ['type']),
+    ...lineFields(reader.reading, read, ['type']),
     ...describedAt(reader.reading, read),
     sections: [...fieldsIfAny(fields), ...lines, usedBySection(reader, part)],
   };
@@ -822,9 +639,9 @@ export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat):
   // An entry with no reading as a name reads as the rest of what the head says.
   const read = new Set([...INFO_READ, ...known.map((field) => field.name)]);
   const fields = [
-    ...unread(reader, info, read).fields,
+    ...unread(reader.reading, info, read).fields,
     ...known,
-    ...unread(reader, { value: root, path: [] }, HEAD_READ).fields,
+    ...unread(reader.reading, { value: root, path: [] }, HEAD_READ).fields,
     ...tagsField(reader, info),
   ];
   return {

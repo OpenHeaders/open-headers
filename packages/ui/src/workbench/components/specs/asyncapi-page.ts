@@ -17,13 +17,14 @@
 import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadFacts } from './asyncapi-card';
 import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
-import { actionOf, namePart, operationLink, operationsOn } from './asyncapi-links';
+import { actionOf, operationLink, operationsOn } from './asyncapi-links';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
 import type { SpecCardLink } from './spec-card-shapes';
 import { list, own, refOf, text } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
 import type { SpecPageBody, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
+import { namePart } from './spec-reading-card';
 
 const TOP_SECTIONS: readonly AsyncApiTopSection[] = ['servers', 'channels', 'operations'];
 

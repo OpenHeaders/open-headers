@@ -5,7 +5,7 @@
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
-import type { SpecCardLink, SpecCardTypePart } from './spec-card-shapes';
+import type { SpecCardLink } from './spec-card-shapes';
 import { isLocalRef, own, pointerSegments, refOf } from './spec-doc-values';
 
 /** The operations that name a channel. */
@@ -14,15 +14,6 @@ export function operationsOn(reading: AsyncApiReading, channel: AsyncApiPart): A
     const ref = refOf(own(reading.read(operation).value, 'channel'));
     return ref !== undefined && isLocalRef(ref) && reading.partAt(pointerSegments(ref)) === channel;
   });
-}
-
-/** A reference as a name, leading to its part where the text holds one. */
-export function namePart(reading: AsyncApiReading, ref: string): SpecCardTypePart {
-  if (!isLocalRef(ref)) return { text: ref, external: true };
-  const path = pointerSegments(ref);
-  const part = reading.partAt(path);
-  const name = path[path.length - 1] ?? ref;
-  return part !== undefined ? { text: name, outlineKey: part.outlineKey } : { text: name };
 }
 
 export function actionOf(value: unknown): AsyncApiOperationAction | undefined {
