@@ -21,6 +21,9 @@ import SpecVisualFoldPress from './SpecVisualFoldPress';
 /** What a kind of part is for, by the outline key its group goes by. */
 const KIND_SAYS: Record<string, MessageKey> = {
   servers: 'workbench.editors.spec.visual.lack.servers',
+  tags: 'workbench.editors.spec.visual.lack.tags',
+  paths: 'workbench.editors.spec.visual.lack.paths',
+  security: 'workbench.editors.spec.visual.lack.security',
   channels: 'workbench.editors.spec.visual.lack.channels',
   operations: 'workbench.editors.spec.visual.lack.operations',
   'components:schemas': 'workbench.editors.spec.visual.lack.components.schemas',

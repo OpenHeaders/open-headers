@@ -171,12 +171,16 @@
  *       schema's fields in columns, every type, mark and fold starting
  *       where the one above it does; the document's contact and license
  *       a name that leads to its address, its tags marks.
- *   T29 Visual reads an OpenAPI text as a page, read alone: the
+ *   T29 Visual reads an OpenAPI text as a page and writes it: the
  *       sidebar's sections as tabs, a path a group of its operations, a
  *       sidebar row and a name on a row or in a card leading the page,
- *       an open operation's card, and nothing that writes — no Add, no
- *       Rename, no Delete, no value to press; "Show in code" leads to
- *       the part in the text.
+ *       an open operation's card; a summary typed is the row's name; a
+ *       row has Rename where its part goes by a name; Add path leaves
+ *       the path's name a field at its head, which holds its Add of an
+ *       operation and, while the caret stands on it, its Delete; a tag
+ *       operations list is taken out after a confirm that names them, a
+ *       server — an item of a list — at once, its section into the
+ *       fold; the page's undo key brings each back.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -3992,15 +3996,20 @@ test('T28 — Visual lays a part out to be read down: what the document says of 
 
 // ── T29: an OpenAPI spec's Visual face ──────────────────────────────
 
-test('T29 — Visual reads an OpenAPI text as a page, read alone: the sidebar’s sections as tabs, a path a group of its operations, a sidebar row and a name on a row or in a card leading the page, an open operation’s card, nothing that writes, and “Show in code” leading to the part in the text', async () => {
+test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar’s sections as tabs, a path a group of its operations, an open operation’s card, a summary typed as the row’s name, Rename where a part goes by a name, a path named, given an operation and taken out at its own head, a tag and a server taken out, and the page’s undo key', async () => {
+  const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
   const { row } = await createSpec(/OpenAPI 3\.1$/, 'Notes Page');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
   const strip = visual.getByTestId('spec-visual-strip');
+  const stripSection = (section: string) =>
+    strip.locator(`[data-testid="spec-visual-strip-section"][data-section="${section}"]`);
+  const head = (outlineKey: string) => visual.locator(`[data-part-key="${outlineKey}"]:not([data-testid])`);
   const group = (outlineKey: string) => visual.locator(`[data-testid="spec-visual-group"][data-group="${outlineKey}"]`);
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
   const openRows = visual.locator('[data-testid="spec-visual-row"][data-open="true"]');
+  const nameField = visual.getByTestId('spec-visual-row-name-input');
   const LIST_NOTES = 'operation:/notes:get';
 
   // The switch stands in an OpenAPI spec's header. The page's tabs are the sidebar's sections, each with
@@ -4018,8 +4027,9 @@ test('T29 — Visual reads an OpenAPI text as a page, read alone: the sidebar’
   ]);
   await expect(openRows).toHaveCount(0);
 
-  // A path is a group headed by its own name; its operations are its rows, each led by its method.
-  await expect(group('path:/notes').locator('[data-part-key="path:/notes"]:not([data-testid])')).toHaveText('/notes2');
+  // A path is a group headed by its own name, with the Add of its operations; its operations are its rows,
+  // each led by its method.
+  await expect(head('path:/notes')).toHaveText('/notes2Add operation');
   await expect(group('path:/notes').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
   await expect(group('path:/notes').getByTestId('spec-visual-row-name')).toHaveText(['List notes', 'Create a note']);
   await expect(group('path:/notes/{noteId}').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'DEL']);
@@ -4041,29 +4051,89 @@ test('T29 — Visual reads an OpenAPI text as a page, read alone: the sidebar’
   );
   await expect(operation.getByTestId('spec-visual-row-body')).toContainText('The notes, newest first');
 
-  // The page is read alone: the open row shows its part in the text, and nothing on the page writes.
+  // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
+  // is the name its line reads.
   await expect(operation.getByTestId('spec-visual-row-code')).toHaveText('Show in code');
   await expect(operation.getByTestId('spec-visual-row-rename')).toHaveCount(0);
-  await expect(operation.getByTestId('spec-visual-row-delete')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-value')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-add')).toHaveCount(0);
-  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
+  await expect(operation.getByTestId('spec-visual-row-delete')).toHaveText('Delete');
+  await operation
+    .locator('[data-testid="spec-card-field"][data-field="summary"]')
+    .getByTestId('spec-visual-value')
+    .click();
+  await operation.getByTestId('spec-visual-value-input').fill('List every note');
+  await operation.getByTestId('spec-visual-value-input').press('Enter');
+  await expect(operation.getByTestId('spec-visual-row-name')).toHaveText('List every note');
+  await expect(operation).toHaveAttribute('data-open', 'true');
 
-  // A name in the open card leads to its part: the schema's row opens and the operation's folds.
+  // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
+  // reusable part goes by its key, so its row has Rename.
   await operation.locator('[data-testid="spec-card-go"][data-outline-key="schema:Note"]').first().click();
   await expect(visualRow('schema:Note')).toHaveAttribute('data-open', 'true');
   await expect(openRows).toHaveCount(1);
+  await expect(visualRow('schema:Note').getByTestId('spec-visual-row-rename')).toHaveText('Rename');
 
-  // So does a tag an operation's row names, before the row is opened.
+  // Add path at the section's head: the new path's name is a field at its own head, and the name typed is
+  // written. The caret stands on the path, so its head ends with what is done with it.
+  await head('paths').getByTestId('spec-visual-add').click();
+  await expect(nameField).toBeFocused();
+  await expect(nameField).toHaveValue('/new-path');
+  await nameField.fill('/tags');
+  await nameField.press('Enter');
+  await expect(stripSection('paths')).toHaveText('Paths3');
+  await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET']);
+  await expect(head('path:/tags').getByTestId('spec-visual-row-delete')).toHaveText('Delete');
+  await expect(head('path:/notes').getByTestId('spec-visual-row-delete')).toHaveCount(0);
+
+  // The path's own Add writes an operation under it: its row opens, and the path's head is the focus no longer.
+  await head('path:/tags').getByTestId('spec-visual-add').click();
+  await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
+  await expect(visualRow('operation:/tags:post')).toHaveAttribute('data-open', 'true');
+  await expect(head('path:/tags').getByTestId('spec-visual-row-delete')).toHaveCount(0);
+
+  // The path's name leads to the path; its Delete takes it out with its operations, and the page's undo
+  // key brings it back.
+  await head('path:/tags').getByTestId('spec-visual-group-press').click();
+  await head('path:/tags').getByTestId('spec-visual-row-delete').click();
+  await expect(group('path:/tags')).toHaveCount(0);
+  await expect(stripSection('paths')).toHaveText('Paths2');
+  await page.keyboard.press(undo);
+  await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
+
+  // A tag an operation's row names leads to the tag. Operations list it by its name, so its Delete asks
+  // first and names them; taken out, it takes its section with it, into the fold of what the text lacks.
   await visualRow('operation:/notes:post').getByTestId('spec-visual-row-relation').getByRole('link').click();
   const tag = visualRow('tag:notes');
   await expect(tag).toHaveAttribute('data-open', 'true');
-  await expect(tag.getByTestId('spec-visual-row-summary')).toHaveText('Notes and their tags');
+  await expect(tag.getByTestId('spec-visual-row-rename')).toHaveCount(0);
+  await tag.getByTestId('spec-visual-row-delete').click();
+  const confirm = page.locator('.ant-popconfirm').filter({ visible: true });
+  await expect(confirm).toContainText('GET /notes');
+  await confirm.getByRole('button', { name: 'Delete' }).click();
+  await expect(tag).toHaveCount(0);
+  await expect(stripSection('tags')).toHaveCount(0);
+  await expect(visual.getByTestId('spec-visual-more-press')).toContainText('1');
+  await page.keyboard.press(undo);
+  await expect(tag).toHaveCount(1);
+  await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
 
-  // "Show in code" leads to the part in the text; the text was never changed.
-  await tag.getByTestId('spec-visual-row-code').click();
+  // A server is an item of a list: nothing names it, so it goes at the press, its list's key with it.
+  await visualRow('server:0').getByTestId('spec-visual-row-press').click();
+  await expect(visualRow('server:0')).toHaveAttribute('data-open', 'true');
+  await visualRow('server:0').getByTestId('spec-visual-row-delete').click();
+  await expect(visualRow('server:0')).toHaveCount(0);
+  await expect(stripSection('servers')).toHaveCount(0);
+  await page.keyboard.press(undo);
+  await expect(visualRow('server:0')).toHaveCount(1);
+
+  // "Show in code" leads to the part in the text, which holds what the page wrote. The sidebar's row
+  // opens the server's row wherever the undo left the caret.
+  await row('servers').click();
+  await row('server:0').click();
+  await expect(visualRow('server:0')).toHaveAttribute('data-open', 'true');
+  await visualRow('server:0').getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   await expect(editor).toHaveCount(1);
-  await expect(editor.locator('.view-lines')).toContainText('name: notes');
+  await expect(editor.locator('.view-lines')).toContainText('url: https://api.openheaders.com/v1');
+  await expect.poll(() => editorText(page), { timeout: 5_000 }).toContain('summary: List every note');
   await expect(cleanStrip()).toHaveText('No problems found');
 });

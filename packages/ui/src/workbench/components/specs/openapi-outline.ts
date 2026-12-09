@@ -12,8 +12,8 @@
  * (`spec.files`), composed by the pane.
  *
  * The groups stand in vendor order: Servers / Tags / Paths / Webhooks /
- * Components / Security. A group that takes a new part (`openapi-insert`)
- * is listed with no part in it, at no place; Webhooks, and the kinds of
+ * Components / Security. A group that takes a new part — which does is
+ * `openapi-insert`'s to say — is listed with no part in it, at no place; Webhooks, and the kinds of
  * reusable part other than schemas and security schemes, are listed
  * where the text holds one.
  *
@@ -26,7 +26,12 @@
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
-import type { OpenApiInsertTarget } from './openapi-insert';
+import {
+  type OpenApiInsertTarget,
+  openApiComponentInsert,
+  openApiPathInsert,
+  openApiSectionInsert,
+} from './openapi-insert';
 import {
   isOpenApiOperationVerb,
   OPENAPI_COMPONENT_KINDS,
@@ -50,12 +55,6 @@ import { yamlNodeAt } from './yaml-node';
 const COMPONENT_ROW_KINDS: Partial<Record<OpenApiComponentKind, SpecOutlineKind>> = {
   schemas: 'schema',
   securitySchemes: 'securityScheme',
-};
-
-/** What an Add on a kind's group writes; a kind not named here takes none, and its group stands only over a part. */
-const COMPONENT_INSERTS: Partial<Record<OpenApiComponentKind, OpenApiInsertTarget>> = {
-  schemas: { kind: 'schema' },
-  securitySchemes: { kind: 'securityScheme' },
 };
 
 function nodeOffset(node: unknown): number | null {
@@ -132,7 +131,7 @@ function buildServers(pair: Pair | null): SpecOutlineNode {
       children: [],
     }),
   );
-  return group('servers', 'servers', pair, children, { kind: 'server' });
+  return group('servers', 'servers', pair, children, openApiSectionInsert('servers'));
 }
 
 function buildTags(pair: Pair | null): SpecOutlineNode {
@@ -147,7 +146,7 @@ function buildTags(pair: Pair | null): SpecOutlineNode {
       children: [],
     };
   });
-  return group('tags', 'tags', pair, children, { kind: 'tag' });
+  return group('tags', 'tags', pair, children, openApiSectionInsert('tags'));
 }
 
 /** The reference a mapping is written as; null for one that writes its own entries. */
@@ -206,11 +205,11 @@ function buildPaths(root: YAMLMap, pair: Pair | null): SpecOutlineNode {
       kind: 'path',
       offset: pairOffset(entry),
       ...endOf(pairEnd(entry)),
-      ...(isReference(entry.value) ? {} : { insert: { kind: 'operation', pathKey: name } }),
+      ...(isReference(entry.value) ? {} : { insert: openApiPathInsert(name) }),
       children: buildOperations(pathItemOf(root, entry.value), (verb) => openApiOperationKey(name, verb)),
     }),
   );
-  return group('paths', 'paths', pair, children, { kind: 'path' });
+  return group('paths', 'paths', pair, children, openApiSectionInsert('paths'));
 }
 
 function buildWebhooks(root: YAMLMap, pair: Pair | null): SpecOutlineNode[] {
@@ -231,7 +230,8 @@ function buildComponents(pair: Pair | null): SpecOutlineNode {
   const map = pair && isMap(pair.value) ? pair.value : null;
   const kinds = OPENAPI_COMPONENT_KINDS.flatMap((kind): SpecOutlineNode[] => {
     const section = map ? findPair(map, kind) : null;
-    const insert = COMPONENT_INSERTS[kind];
+    // A kind that takes no part is listed only over one.
+    const insert = openApiComponentInsert(kind);
     const children = mapEntries(section).map(
       ({ name, entry }): SpecOutlineNode => ({
         key: openApiComponentKey(kind, name),
@@ -262,7 +262,7 @@ function buildSecurity(pair: Pair | null): SpecOutlineNode {
       children: [],
     };
   });
-  return group('security', 'security', pair, children, { kind: 'securityRequirement' });
+  return group('security', 'security', pair, children, openApiSectionInsert('security'));
 }
 
 /**

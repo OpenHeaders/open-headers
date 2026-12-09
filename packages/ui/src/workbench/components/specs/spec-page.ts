@@ -11,12 +11,8 @@
  *
  * An open row's body is its part's card (`buildSpecRowCard`), read when
  * the row opens.
- *
- * Whether a page also writes its text is its format's to say
- * (`specPageWrites`): AsyncAPI's does, OpenAPI's is read alone as yet.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiPage } from './asyncapi-page';
 import { openApiPage } from './openapi-page';
 import { buildSpecCardOf, namesAnotherFile, type SpecCard, type SpecCardSource } from './spec-card';
@@ -24,11 +20,6 @@ import { factsSection } from './spec-card-shapes';
 import type { SpecPage } from './spec-page-shapes';
 
 export type { SpecPage, SpecPageGroup, SpecPageLack, SpecPageRow, SpecPageSection } from './spec-page-shapes';
-
-/** Whether a format's page writes its text: adds a part, takes one out, gives one another name or a value another text. */
-export function specPageWrites(format: SpecFormat): boolean {
-  return format === 'asyncapi';
-}
 
 export function buildSpecPage(source: SpecCardSource): SpecPage | null {
   const { document, format } = source;

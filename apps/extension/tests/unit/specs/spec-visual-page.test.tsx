@@ -27,7 +27,9 @@
  * field's own description, read as markdown under its line with the
  * same press, what a field can also say, behind a fold at the end of
  * its line, and the undo keys. Last, an OpenAPI text on the same page:
- * its sections, a group a path, a row an operation, read alone.
+ * its sections, a group a path, a row an operation, and what the page
+ * asks of such a text — an Add at a head, a row's Rename where its part
+ * goes by a name, a path's tools at its own head.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -4082,7 +4084,8 @@ describe('an OpenAPI text on the page', () => {
     expect(groups.slice(0, 4)).toEqual(['path:/notes', 'path:/notes/{noteId}', 'path:/me', 'webhook:noteChanged']);
     expect(groups.slice(4, 6)).toEqual(['components:schemas', 'components:securitySchemes']);
     expect(groups).toHaveLength(14);
-    expect(headingOf('path:/notes')).toBe('/notes2');
+    // A path's head holds the Add of its operations; one written as a reference takes none.
+    expect(headingOf('path:/notes')).toBe('/notes2Add operation');
     expect(headingOf('path:/me')).toBe('/me1');
     expect(headingOf('webhook:noteChanged')).toBe('noteChanged1');
     expect(headingOf('components:pathItems')).toBe('Path Items1');
@@ -4155,30 +4158,219 @@ describe('an OpenAPI text on the page', () => {
     expect(onReveal.mock.calls[1]).toEqual(['tag:notes']);
   });
 
-  it('is read alone: an open row shows its part in the text, and nothing on the page writes', () => {
+  it('holds an Add at each head that takes a part, worded as the sidebar’s `+` is, and asks the tab for it', () => {
     sayNotes();
     const asked = asks();
     render(<Face {...asked} />);
-    sayCaret('paths', 'path:/notes', LIST_NOTES);
-    const row = within(rowOf(LIST_NOTES));
-    expect(row.queryByTestId('spec-visual-row-rename')).toBeNull();
-    expect(row.queryByTestId('spec-visual-row-delete')).toBeNull();
-    expect(row.queryByTestId('spec-visual-fields')).toBeNull();
-    expect(rowValues()).toEqual([]);
-    expect(headValues()).toEqual([]);
-    expect(screen.queryAllByTestId('spec-visual-add')).toEqual([]);
+    // Servers, Tags, Paths and each path that is no reference, the two kinds a text is first given, Security.
+    expect(screen.getAllByTestId('spec-visual-add').map((add) => add.textContent)).toEqual([
+      'Add server',
+      'Add tag',
+      'Add path',
+      'Add operation',
+      'Add operation',
+      'Add schema',
+      'Add security scheme',
+      'Add security requirement',
+    ]);
+    const addOf = (outlineKey: string) =>
+      document.querySelector(`[data-part-key="${outlineKey}"] [data-testid="spec-visual-add"]`) as HTMLElement;
+    fireEvent.click(addOf('paths'));
+    fireEvent.click(addOf('path:/notes/{noteId}'));
+    fireEvent.click(addOf('components:schemas'));
+    expect(asked.onInsert.mock.calls).toEqual([
+      [{ kind: 'path' }],
+      [{ kind: 'operation', pathKey: '/notes/{noteId}' }],
+      [{ kind: 'schema' }],
+    ]);
+    // A text that holds a part of every kind that takes one lacks none.
     expect(screen.queryByTestId('spec-visual-more')).toBeNull();
-    fireEvent.click(row.getByTestId('spec-visual-row-code'));
-    expect(asked.onShowCode.mock.calls).toEqual([[LIST_NOTES]]);
   });
 
-  it('marks once the row of a part the sidebar’s Add wrote, and makes its name no field', () => {
+  it('lists what the text lacks behind its fold, each kind with what it is for and its Add', () => {
+    sayOutline('openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\n', false, 'yaml', 'openapi-3.1');
+    const asked = asks();
+    render(<Face {...asked} />);
+    fireEvent.click(screen.getByTestId('spec-visual-more-press'));
+    const lacks = screen.getAllByTestId('spec-visual-lack');
+    expect(lacks.map((lack) => lack.textContent)).toEqual([
+      'ServersWhere the application is reached: a host and its protocol.Add',
+      'TagsA name that groups operations.Add',
+      'PathsAn address that calls go to, with the operations it takes.Add',
+      'SchemasA data shape that payloads and headers refer to.Add',
+      'Security SchemesHow a client proves who it is to a server.Add',
+      'SecurityThe schemes every call must carry.Add',
+    ]);
+    fireEvent.click(within(lacks[2]).getByTestId('spec-visual-lack-add'));
+    expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'path' }]]);
+  });
+
+  describe('what an open row does with its part', () => {
+    const tools = (outlineKey: string) =>
+      ['spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete'].map(
+        (tool) => within(rowOf(outlineKey)).queryByTestId(tool)?.textContent ?? null,
+      );
+    beforeAll(() => {
+      class ResizeObserverStub implements ResizeObserver {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+      vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    });
+
+    function renderOpen(...chain: string[]) {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret(...chain);
+      return asked;
+    }
+
+    it('is Rename where the part goes by a name the text can write anew, and Delete everywhere', () => {
+      renderOpen('components', 'components:schemas', 'schema:Note');
+      expect(tools('schema:Note')).toEqual(['Show in code', 'Rename', 'Delete']);
+      // An operation's name is its summary, a server's its URL, a tag's the one it says: values of its body.
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(tools(LIST_NOTES)).toEqual(['Show in code', null, 'Delete']);
+      sayCaret('servers', 'server:0');
+      expect(tools('server:0')).toEqual(['Show in code', null, 'Delete']);
+      sayCaret('tags', 'tag:notes');
+      expect(tools('tag:notes')).toEqual(['Show in code', null, 'Delete']);
+      // A requirement asks for this scheme by its name, which no rename would follow.
+      sayCaret('components', 'components:securitySchemes', 'securityScheme:bearerAuth');
+      expect(tools('securityScheme:bearerAuth')).toEqual(['Show in code', null, 'Delete']);
+    });
+
+    it('takes out at the press a part nothing names, and asks first where one names it by its name', async () => {
+      const asked = renderOpen('servers', 'server:1');
+      fireEvent.click(within(rowOf('server:1')).getByTestId('spec-visual-row-delete'));
+      expect(asked.onRemove.mock.calls).toEqual([['server:1']]);
+      sayCaret('tags', 'tag:account');
+      fireEvent.click(within(rowOf('tag:account')).getByTestId('spec-visual-row-delete'));
+      expect(asked.onRemove).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText('The references to it in GET /me stay as written.')).toBeTruthy();
+    });
+
+    it('makes a reusable part’s name a field at its Rename, and asks the tab for the name typed', () => {
+      const asked = renderOpen('components', 'components:schemas', 'schema:Note');
+      fireEvent.click(within(rowOf('schema:Note')).getByTestId('spec-visual-row-rename'));
+      const field = screen.getByTestId('spec-visual-row-name-input') as HTMLInputElement;
+      expect(field.value).toBe('Note');
+      fireEvent.change(field, { target: { value: 'Memo' } });
+      fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onRename.mock.calls).toEqual([['schema:Note', 'Memo']]);
+    });
+  });
+
+  describe('a path’s own head', () => {
+    const head = (outlineKey: string) =>
+      document.querySelector(`[data-group="${outlineKey}"] > [data-part-key="${outlineKey}"]`) as HTMLElement;
+    const toolsOf = (outlineKey: string) =>
+      ['spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete'].map(
+        (tool) => within(head(outlineKey)).queryByTestId(tool)?.textContent ?? null,
+      );
+
+    it('leads to the path at its name’s press, and a group of a kind has no such press', () => {
+      sayNotes();
+      const onReveal = renderFace();
+      fireEvent.click(within(head('path:/notes')).getByTestId('spec-visual-group-press'));
+      expect(onReveal.mock.calls).toEqual([['path:/notes']]);
+      expect(within(head('webhook:noteChanged')).queryByTestId('spec-visual-group-press')).not.toBeNull();
+      expect(within(head('components:schemas')).queryByTestId('spec-visual-group-press')).toBeNull();
+    });
+
+    it('ends with what is done with the path while the caret stands on it, and on no operation of it', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      expect(toolsOf('path:/notes')).toEqual([null, null, null]);
+      sayCaret('paths', 'path:/notes');
+      expect(toolsOf('path:/notes')).toEqual(['Show in code', 'Rename', 'Delete']);
+      expect(toolsOf('path:/notes/{noteId}')).toEqual([null, null, null]);
+      expect(openRows()).toEqual([]);
+      fireEvent.click(within(head('path:/notes')).getByTestId('spec-visual-row-code'));
+      expect(asked.onShowCode.mock.calls).toEqual([['path:/notes']]);
+      fireEvent.click(within(head('path:/notes')).getByTestId('spec-visual-row-delete'));
+      expect(asked.onRemove.mock.calls).toEqual([['path:/notes']]);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(toolsOf('path:/notes')).toEqual([null, null, null]);
+    });
+
+    it('makes the path’s name a field at its Rename, refuses a name another path has, and asks for the name typed', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes');
+      fireEvent.click(within(head('path:/notes')).getByTestId('spec-visual-row-rename'));
+      const field = () => within(head('path:/notes')).getByTestId('spec-visual-row-name-input') as HTMLInputElement;
+      expect(field().value).toBe('/notes');
+      // A name another path has is marked and never given: the key closes the field with none.
+      fireEvent.change(field(), { target: { value: '/me' } });
+      expect(field().className).toContain('ant-input-status-error');
+      fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onRename).not.toHaveBeenCalled();
+      expect(within(head('path:/notes')).queryByTestId('spec-visual-row-name-input')).toBeNull();
+      fireEvent.click(within(head('path:/notes')).getByTestId('spec-visual-row-rename'));
+      fireEvent.change(field(), { target: { value: '/memos' } });
+      fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onRename.mock.calls).toEqual([['path:/notes', '/memos']]);
+    });
+
+    it('holds the name of a path an Add has just written as a field', () => {
+      sayNotes();
+      renderAdded('path:/me', 'paths');
+      const field = within(head('path:/me')).getByTestId('spec-visual-row-name-input') as HTMLInputElement;
+      expect(field.value).toBe('/me');
+      expect(document.activeElement).toBe(field);
+    });
+  });
+
+  it('names a reusable part an Add has just written, and marks once the row of one whose name is a value', () => {
+    sayNotes();
+    renderAdded('schema:Unused', 'components', 'components:schemas');
+    expect((screen.getByTestId('spec-visual-row-name-input') as HTMLInputElement).value).toBe('Unused');
+    cleanup();
+    __resetSpecLiveOutlinesForTests();
+    __resetSpecLiveCaretsForTests();
     sayNotes();
     renderAdded('tag:account', 'tags');
     expect(rowOf('tag:account').getAttribute('data-fresh')).toBe('true');
     expect(openRows()).toEqual(['tag:account']);
     expect(screen.queryByTestId('spec-visual-row-name-input')).toBeNull();
     expect(within(rowOf('tag:account')).getByTestId('spec-visual-row-name').textContent).toBe('account');
+  });
+
+  it('makes a plain value a press where it is read: the head’s own, and an open row’s under its keyword', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    expect(headValues().map((value) => value.textContent)).toContain('Notes API');
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    fireEvent.click(valuePress(LIST_NOTES, 'summary'));
+    const field = within(rowOf(LIST_NOTES)).getByTestId('spec-visual-value-input') as HTMLInputElement;
+    expect(field.value).toBe('List notes');
+    fireEvent.change(field, { target: { value: 'List every note' } });
+    fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['paths', '/notes', 'get', 'summary'], text: 'List every note' }],
+    ]);
+    // A server's name is its URL, and a tag's the one it says: each a value of its open row.
+    sayCaret('servers', 'server:1');
+    expect(valuePress('server:1', 'url').textContent).toBe('http://localhost:3000/v2');
+    sayCaret('tags', 'tag:account');
+    expect(valuePress('tag:account', 'name').textContent).toBe('account');
+  });
+
+  it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
+    sayNotes('json');
+    renderFace();
+    sayCaret('paths', 'path:/notes');
+    expect(screen.queryAllByTestId('spec-visual-add')).toEqual([]);
+    expect(screen.queryByTestId('spec-visual-row-rename')).toBeNull();
+    expect(screen.queryByTestId('spec-visual-row-delete')).toBeNull();
+    expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
+    expect(headValues()).toEqual([]);
   });
 
   it('says that it cannot read a text whose document no reader reads', () => {

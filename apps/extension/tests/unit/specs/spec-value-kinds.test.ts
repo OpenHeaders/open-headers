@@ -13,8 +13,9 @@
  * place takes a text: a set the format leaves open, which comes with
  * its known members (`asyncapi-open-sets`), a keyword of no set, a
  * place that is no field of a part, and every place of a text no
- * reader reads. A number refuses a text the syntax reads as anything
- * else; no other kind refuses a text here.
+ * reader reads. What the syntax says of a place holds in an OpenAPI
+ * text too, where a string is a text as yet. A number refuses a text
+ * the syntax reads as anything else; no other kind refuses a text here.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -27,6 +28,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 const TEXT: SpecValueKind = { kind: 'text' };
 const NUMBER: SpecValueKind = { kind: 'number' };
@@ -171,6 +173,22 @@ describe('what a plain value can be written as', () => {
     expect(specValueKind(outlineOnly, ['operations', 'onNoteEvent', 'action'])).toEqual(TEXT);
     const old = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
     expect(kindAt(old, 'info', 'title')).toEqual(TEXT);
+  });
+
+  it('is what the text’s syntax says of the place in an OpenAPI text too, and a text wherever it writes a string', () => {
+    const kindOf = (...at: string[]) => {
+      const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1');
+      if (groups === null) throw new Error('the text has no outline');
+      return specValueKind(readSpecCardSource(NOTES_HTTP, 'openapi-3.1', groups), at);
+    };
+    expect(kindOf('paths', '/notes/{noteId}', 'get', 'deprecated')).toEqual({
+      kind: 'oneOf',
+      values: ['true', 'false'],
+    });
+    expect(kindOf('components', 'schemas', 'Note', 'properties', 'title', 'maxLength')).toEqual(NUMBER);
+    // A set the format takes one of is not said yet: any text is taken.
+    expect(kindOf('components', 'parameters', 'limit', 'in')).toEqual(TEXT);
+    expect(kindOf('paths', '/notes', 'get', 'summary')).toEqual(TEXT);
   });
 });
 

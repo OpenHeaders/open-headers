@@ -82,6 +82,8 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
   return {
     outlineKey: part.outlineKey,
     name: part.name,
+    // Every part of the format is written under its name, and named by a reference.
+    renames: true,
     relations: [],
     ...(read.ref !== undefined ? { ref: namePart(reading, read.ref) } : {}),
     ...(summary !== undefined ? { summary } : {}),

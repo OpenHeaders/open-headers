@@ -240,6 +240,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fields': 'Другие поля',
   'workbench.editors.spec.visual.more.fieldsNote': 'Что эта часть ещё может сказать и пока не говорит.',
   'workbench.editors.spec.visual.lack.servers': 'Где доступно приложение: хост и его протокол.',
+  'workbench.editors.spec.visual.lack.tags': 'Имя, которое объединяет операции.',
+  'workbench.editors.spec.visual.lack.paths': 'Адрес, на который идут вызовы, и операции, которые он принимает.',
+  'workbench.editors.spec.visual.lack.security': 'Схемы, которые должен нести каждый вызов.',
   'workbench.editors.spec.visual.lack.channels': 'Адрес, по которому идут сообщения.',
   'workbench.editors.spec.visual.lack.operations': 'Что приложение отправляет или получает в канале.',
   'workbench.editors.spec.visual.lack.components.schemas':

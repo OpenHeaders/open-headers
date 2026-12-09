@@ -7,10 +7,16 @@
  * creates a duplicate key; an operation takes the path's first free
  * verb. No plan for a path the text no longer holds, or one with no
  * free verb left.
+ *
+ * Which head takes what is said here once, for the outline's rows and
+ * for the page's heads: a top section its own part, a path an operation,
+ * and of the kinds of reusable part the two a text is first given — a
+ * schema and a security scheme. Webhooks and the other kinds take none.
  */
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
+import type { OpenApiComponentKind } from './openapi-part-keys';
 import { type SpecSnippet, uniqueName } from './spec-insertion';
 import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection } from './yaml-insert';
 
@@ -22,6 +28,36 @@ export type OpenApiInsertTarget =
   | { kind: 'schema' }
   | { kind: 'securityScheme' }
   | { kind: 'securityRequirement' };
+
+/** The sections whose entries are the document's own parts, each taking one more. */
+export type OpenApiTopSection = 'servers' | 'tags' | 'paths' | 'security';
+
+const TOP_TARGETS: Readonly<Record<OpenApiTopSection, OpenApiInsertTarget>> = {
+  servers: { kind: 'server' },
+  tags: { kind: 'tag' },
+  paths: { kind: 'path' },
+  security: { kind: 'securityRequirement' },
+};
+
+const COMPONENT_TARGETS: Partial<Record<OpenApiComponentKind, OpenApiInsertTarget>> = {
+  schemas: { kind: 'schema' },
+  securitySchemes: { kind: 'securityScheme' },
+};
+
+/** What an Add on a top section writes. */
+export function openApiSectionInsert(section: OpenApiTopSection): OpenApiInsertTarget {
+  return TOP_TARGETS[section];
+}
+
+/** What an Add on a kind of reusable part writes; undefined for a kind that takes none. */
+export function openApiComponentInsert(kind: OpenApiComponentKind): OpenApiInsertTarget | undefined {
+  return COMPONENT_TARGETS[kind];
+}
+
+/** What an Add on a path writes: an operation under it. */
+export function openApiPathInsert(pathKey: string): OpenApiInsertTarget {
+  return { kind: 'operation', pathKey };
+}
 
 const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
 

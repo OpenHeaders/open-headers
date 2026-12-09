@@ -224,6 +224,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.more.fields': 'Weitere Felder',
   'workbench.editors.spec.visual.more.fieldsNote': 'Was dieser Teil noch sagen kann und bisher nicht sagt.',
   'workbench.editors.spec.visual.lack.servers': 'Wo die Anwendung erreichbar ist: ein Host und sein Protokoll.',
+  'workbench.editors.spec.visual.lack.tags': 'Ein Name, der Operationen gruppiert.',
+  'workbench.editors.spec.visual.lack.paths':
+    'Eine Adresse, an die Aufrufe gehen, mit den Operationen, die sie annimmt.',
+  'workbench.editors.spec.visual.lack.security': 'Die Schemata, die jeder Aufruf mitführen muss.',
   'workbench.editors.spec.visual.lack.channels': 'Eine Adresse, über die Nachrichten laufen.',
   'workbench.editors.spec.visual.lack.operations': 'Was die Anwendung auf einem Kanal sendet oder empfängt.',
   'workbench.editors.spec.visual.lack.components.schemas': 'Eine Datenform, auf die Payloads und Header verweisen.',

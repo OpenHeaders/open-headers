@@ -30,7 +30,12 @@
  * the new part, so the page opens that row; the row is marked once and
  * its name is a field. An open row's Rename makes its name that field
  * too, and the name given is asked of the tab, which writes it with
- * every reference to the part. An open row's Delete asks the tab the
+ * every reference to the part. A row takes a name only where its part
+ * goes by one the text can write anew (`renames`): a server's URL and
+ * an operation's summary are values, read and written in the row's
+ * body. A group that is a part itself — a path — has its name, its
+ * Rename and its Delete at its own head (`SpecVisualGroupHead`), while
+ * the caret stands on it. An open row's Delete asks the tab the
  * same way, and so do a field its part does not say yet, from the fold
  * at the row's foot, and a plain value given another text. A field of
  * a schema the part writes itself has that fold too, at the end of its
@@ -120,6 +125,7 @@ import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
 import SpecVisualFields from './SpecVisualFields';
+import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
@@ -275,7 +281,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // A row whose Rename was pressed has its name typed the same way, for the caret's part as it stood at
   // the press: the chain is a new one once the caret reaches another part.
   const [renaming, setRenaming] = useState<{ outlineKey: string; chain: readonly string[] } | null>(null);
-  // A page that writes no text names no part: the row of one the sidebar's Add wrote is marked, and read as any other.
+  // A text that takes no edit from the page takes no name: the row of a part the sidebar's Add wrote is
+  // marked, and read as any other.
   const addedKey = takesParts && added !== null && added !== named ? added.outlineKey : null;
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
@@ -377,6 +384,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   // reaches another part, and the row of the part it reaches opens.
   const [folded, setFolded] = useState<readonly string[] | null>(null);
   const openKey = folded === chain ? null : focusKey;
+  // The part the caret stands on itself: a group that is a part — a path — has its tools at its head then.
+  const caretKey = chain[chain.length - 1] ?? null;
 
   const handleToggle = useCallback(
     (outlineKey: string) => {
@@ -451,14 +460,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         source={source}
         fresh={item.outlineKey === added?.outlineKey}
         naming={
-          item.outlineKey === namingKey
+          item.renames === true && item.outlineKey === namingKey
             ? new Set(rows.filter((other) => other !== item).map((other) => other.name))
             : null
         }
         onToggle={handleToggle}
         onReveal={onReveal}
         onName={handleName}
-        onRename={takesParts ? handleRenaming : null}
+        onRename={takesParts && item.renames === true ? handleRenaming : null}
         onShowCode={onShowCode}
         onRemove={takesParts ? handleRemove : null}
         onField={takesParts ? handleField : null}
@@ -585,16 +594,24 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               {rowsOf(section.rows)}
               {section.groups.map((group) => (
                 <div key={group.outlineKey} data-testid="spec-visual-group" data-group={group.outlineKey}>
-                  <div
-                    style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '14px 0 6px' }}
-                    data-part-key={group.outlineKey}
+                  <SpecVisualGroupHead
+                    group={group}
+                    label={specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
+                    naming={
+                      group.renames === true && group.outlineKey === namingKey
+                        ? new Set(section.groups.filter((other) => other !== group).map((other) => other.text))
+                        : null
+                    }
+                    focused={group.renames === true && group.outlineKey === caretKey}
+                    source={source}
+                    onReveal={onReveal}
+                    onName={handleName}
+                    onRename={takesParts ? handleRenaming : null}
+                    onShowCode={onShowCode}
+                    onRemove={takesParts ? handleRemove : null}
                   >
-                    <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>
-                      {specOutlineGroupLabel(group.outlineKey, t) ?? group.text}
-                    </span>
-                    <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{group.rows.length}</span>
                     {headAdd(group.insert)}
-                  </div>
+                  </SpecVisualGroupHead>
                   {rowsOf(group.rows)}
                 </div>
               ))}

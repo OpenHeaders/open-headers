@@ -170,9 +170,11 @@ describe('what an AsyncAPI text lacks', () => {
     expect(read?.lacks).toHaveLength(21);
     const { sections, lacks } = page();
     const listed = [
-      ...sections.flatMap((section) => (section.groups.length > 0 ? section.groups : [section])),
-      ...lacks,
-    ].map((kind) => kind.outlineKey);
+      ...sections.flatMap((section) =>
+        section.groups.length > 0 ? section.groups.map((group) => group.outlineKey) : [section.outlineKey],
+      ),
+      ...lacks.map((lack) => lack.outlineKey),
+    ];
     expect(listed).toHaveLength(22);
     expect(new Set(listed).size).toBe(22);
   });
@@ -183,6 +185,7 @@ describe('a row of an AsyncAPI page', () => {
     expect(rowOf('server:production')).toEqual({
       outlineKey: 'server:production',
       name: 'production',
+      renames: true,
       place: '{region}.mqtt.openheaders.io:8883/v2',
       chip: 'MQTTS',
       relations: [],
@@ -193,6 +196,7 @@ describe('a row of an AsyncAPI page', () => {
     expect(rowOf('server:development')).toEqual({
       outlineKey: 'server:development',
       name: 'development',
+      renames: true,
       place: 'localhost:1883',
       chip: 'MQTT',
       ref: { text: 'local', outlineKey: 'component:servers:local' },
@@ -204,6 +208,7 @@ describe('a row of an AsyncAPI page', () => {
     expect(rowOf('channel:noteEvents')).toEqual({
       outlineKey: 'channel:noteEvents',
       name: 'noteEvents',
+      renames: true,
       place: 'notes/{noteId}/events',
       relations: [{ label: 'onNoteEvent', outlineKey: 'asyncOperation:onNoteEvent', action: 'receive' }],
     });
@@ -215,6 +220,7 @@ describe('a row of an AsyncAPI page', () => {
     expect(rowOf('asyncOperation:onNoteEvent')).toEqual({
       outlineKey: 'asyncOperation:onNoteEvent',
       name: 'onNoteEvent',
+      renames: true,
       action: 'receive',
       place: 'notes/{noteId}/events',
       summary: 'A note changed',
@@ -228,7 +234,12 @@ describe('a row of an AsyncAPI page', () => {
   it('marks any other part with the type it says, and with nothing where it says none', () => {
     expect(rowOf('component:securitySchemes:userPassword').chip).toBe('userPassword');
     expect(rowOf('schema:Note').chip).toBe('object');
-    expect(rowOf('message:NoteEvent')).toEqual({ outlineKey: 'message:NoteEvent', name: 'NoteEvent', relations: [] });
+    expect(rowOf('message:NoteEvent')).toEqual({
+      outlineKey: 'message:NoteEvent',
+      name: 'NoteEvent',
+      renames: true,
+      relations: [],
+    });
   });
 });
 

@@ -3,8 +3,8 @@
  * the sections the text holds in the sidebar's order with what each
  * counts, a path and a webhook each a group of its operations, a group
  * for each kind of reusable part, a row's folded facts by the kind of
- * its part, no Add and no lack while the page is read alone, and the
- * card an open row's body draws.
+ * its part and whether it takes a name, what an Add writes at a head,
+ * the kinds the text lacks, and the card an open row's body draws.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -14,7 +14,6 @@ import {
   buildSpecRowCard,
   type SpecPage,
   type SpecPageRow,
-  specPageWrites,
 } from '@openheaders/ui/workbench/components/specs/spec-page';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
@@ -136,7 +135,15 @@ describe('the sections of an OpenAPI page', () => {
   it('leaves out a section the text holds no part of, and keeps a path that lists no operation', () => {
     const { sections } = pageOf(BARE);
     expect(sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([['paths', 1]]);
-    expect(sections[0].groups).toEqual([{ outlineKey: 'path:/only', text: '/only', rows: [] }]);
+    expect(sections[0].groups).toEqual([
+      {
+        outlineKey: 'path:/only',
+        text: '/only',
+        rows: [],
+        renames: true,
+        insert: { kind: 'operation', pathKey: '/only' },
+      },
+    ]);
   });
 
   it('reads an OpenAPI 3.0 text the same way', () => {
@@ -148,19 +155,86 @@ describe('the sections of an OpenAPI page', () => {
   });
 });
 
-describe('a page that is read alone', () => {
-  it('says no Add at a head and lists no lack', () => {
-    const { sections, lacks } = pageOf();
-    expect(lacks).toEqual([]);
-    for (const section of sections) {
-      expect(section.insert, section.outlineKey).toBeUndefined();
-      for (const group of section.groups) expect(group.insert, group.outlineKey).toBeUndefined();
-    }
+describe('what an Add writes at a head of an OpenAPI page', () => {
+  it('is the section’s own part at a top section’s head, and nothing at the head of Webhooks or of Components', () => {
+    expect(pageOf().sections.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      ['servers', { kind: 'server' }],
+      ['tags', { kind: 'tag' }],
+      ['paths', { kind: 'path' }],
+      ['webhooks', undefined],
+      ['components', undefined],
+      ['security', { kind: 'securityRequirement' }],
+    ]);
   });
 
-  it('is OpenAPI’s: its page writes no text, AsyncAPI’s does', () => {
-    const formats: SpecFormat[] = ['openapi-3.0', 'openapi-3.1', 'asyncapi', 'protobuf', 'graphql'];
-    expect(formats.filter(specPageWrites)).toEqual(['asyncapi']);
+  it('is an operation at a path’s head, and nothing at the head of a path written as a reference or of a webhook', () => {
+    const [, , paths, webhooks] = pageOf().sections;
+    expect(paths.groups.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
+      ['path:/notes', { kind: 'operation', pathKey: '/notes' }],
+      ['path:/notes/{noteId}', { kind: 'operation', pathKey: '/notes/{noteId}' }],
+      ['path:/me', undefined],
+    ]);
+    expect(webhooks.groups.map((group) => group.insert)).toEqual([undefined]);
+  });
+
+  it('is a schema and a security scheme at their groups’ heads, and nothing at the head of any other kind', () => {
+    const takes = pageOf()
+      .sections[4].groups.filter((group) => group.insert !== undefined)
+      .map(({ outlineKey, insert }) => [outlineKey, insert]);
+    expect(takes).toEqual([
+      ['components:schemas', { kind: 'schema' }],
+      ['components:securitySchemes', { kind: 'securityScheme' }],
+    ]);
+  });
+});
+
+describe('what an OpenAPI text lacks', () => {
+  it('is nothing where it holds a part of every kind that takes one', () => {
+    expect(pageOf().lacks).toEqual([]);
+  });
+
+  it('is every section and kind that takes a part and holds none, in the order they would stand, each with its Add', () => {
+    expect(pageOf(BARE).lacks).toEqual([
+      { outlineKey: 'servers', text: 'servers', insert: { kind: 'server' } },
+      { outlineKey: 'tags', text: 'tags', insert: { kind: 'tag' } },
+      { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'schema' } },
+      { outlineKey: 'components:securitySchemes', text: 'securitySchemes', insert: { kind: 'securityScheme' } },
+      { outlineKey: 'security', text: 'security', insert: { kind: 'securityRequirement' } },
+    ]);
+    expect(pageOf('openapi: 3.1.0\n').lacks.map((lack) => lack.outlineKey)).toContain('paths');
+  });
+});
+
+describe('a part of an OpenAPI page that takes a name', () => {
+  const named = (text = NOTES_HTTP) =>
+    pageOf(text)
+      .sections.flatMap((section) => [...section.rows, ...section.groups.flatMap((group) => group.rows)])
+      .filter((row) => row.renames === true)
+      .map((row) => row.outlineKey);
+
+  it('is a reusable part, which goes by its key and is named by references; no server, tag, operation or requirement', () => {
+    const rows = named();
+    expect(rows).toContain('schema:Note');
+    expect(rows).toContain('component:parameters:limit');
+    expect(rows).toContain('component:pathItems:me');
+    expect(rows.filter((key) => /^(server|tag|operation|security|webhook):/.test(key))).toEqual([]);
+    expect(rows).toHaveLength(16);
+  });
+
+  it('is a security scheme only while no requirement asks for it by its name', () => {
+    expect(named()).not.toContain('securityScheme:bearerAuth');
+    expect(named()).not.toContain('securityScheme:oauth2');
+    // Asked for by no requirement of the document and by no operation.
+    const free = NOTES_HTTP.replace('  - bearerAuth: []\n', '');
+    expect(named(free)).toContain('securityScheme:bearerAuth');
+    expect(named(free)).not.toContain('securityScheme:oauth2');
+  });
+
+  it('is a path and a webhook, each a group that says so for its head, and no group of a kind', () => {
+    const [, , paths, webhooks, components] = pageOf().sections;
+    expect(paths.groups.map((group) => group.renames)).toEqual([true, true, true]);
+    expect(webhooks.groups.map((group) => group.renames)).toEqual([true]);
+    expect(components.groups.every((group) => group.renames === undefined)).toBe(true);
   });
 });
 
@@ -240,6 +314,7 @@ describe('a row of an OpenAPI page', () => {
       name: 'limit',
       summary: 'How many notes a page holds',
       chip: 'query',
+      renames: true,
       relations: [],
     });
     expect(rowOf('schema:Note')).toEqual({
@@ -247,6 +322,7 @@ describe('a row of an OpenAPI page', () => {
       name: 'Note',
       summary: 'One note',
       chip: 'object',
+      renames: true,
       relations: [],
     });
     expect(rowOf('securityScheme:oauth2')).toEqual({
@@ -280,6 +356,7 @@ describe('a row of an OpenAPI page', () => {
     expect(rowOf('component:callbacks:noteCreated')).toEqual({
       outlineKey: 'component:callbacks:noteCreated',
       name: 'noteCreated',
+      renames: true,
       relations: [],
     });
     expect(rowOf('security:0')).toEqual({ outlineKey: 'security:0', name: 'bearerAuth', relations: [] });
@@ -306,6 +383,7 @@ describe('a row of an OpenAPI page', () => {
       summary: 'An identifier',
       chip: 'string',
       ref: { text: 'Id', outlineKey: 'schema:Id' },
+      renames: true,
       relations: [],
     });
   });

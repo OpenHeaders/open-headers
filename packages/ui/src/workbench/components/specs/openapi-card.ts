@@ -74,6 +74,8 @@ const serverCard: OpenApiPartCard = ({ reading, dialect }, base, _part, read) =>
   const variables = namedFields(reading, dialect, read, 'variables');
   return {
     ...base,
+    // Its name is its URL: a value of its own.
+    ...lineFields(reading, read, ['url']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
@@ -88,6 +90,8 @@ const tagCard: OpenApiPartCard = ({ reading }, base, part, read) => {
   const operations = openApiOperationsTagged(reading, part.name);
   return {
     ...base,
+    // Its name is the one it says: a value of its own, which the operations that list it say again.
+    ...lineFields(reading, read, ['name']),
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),

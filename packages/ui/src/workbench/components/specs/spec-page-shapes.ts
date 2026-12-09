@@ -20,6 +20,14 @@ export interface SpecPageRow {
   /** The outline key of the part the row is of. */
   outlineKey: string;
   name: string;
+  /**
+   * The name is the key the part is written under, which a page can
+   * write anew with every reference to the part: its row's Rename, and
+   * the field an Add leaves. Absent where the row's name is a value its
+   * part says — a server's URL, an operation's summary — and where what
+   * names the part does so by its name, which no rename would follow.
+   */
+  renames?: true;
   /** An operation's method. */
   method?: string;
   /** An operation's direction, where it has one in place of a method. */
@@ -43,6 +51,12 @@ export interface SpecPageGroup {
   /** The group's keyword, where it has no wording; a part's name. */
   text: string;
   rows: SpecPageRow[];
+  /**
+   * The group is a part itself, written under its name as a key: its
+   * head leads to it, names it anew and takes it out, as an open row
+   * does its part.
+   */
+  renames?: true;
   /** What an Add at the group's head writes. */
   insert?: SpecInsertTarget;
 }

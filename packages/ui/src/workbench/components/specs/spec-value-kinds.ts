@@ -30,14 +30,19 @@ const TEXT: SpecValueKind = { kind: 'text' };
 const NUMBER: SpecValueKind = { kind: 'number' };
 const TRUE_OR_FALSE: SpecValueKind = { kind: 'oneOf', values: ['true', 'false'] };
 
-/** What the value written at `at` can be written as; a text for a place no reader reads. */
+/**
+ * What the value written at `at` can be written as; a text for a place
+ * no reader reads. What the text's syntax says of the place holds for
+ * every format a reader reads; what a format says of a string is
+ * AsyncAPI's as yet.
+ */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
   const { document } = source;
-  if (document?.format !== 'asyncapi') return TEXT;
+  if (document === null) return TEXT;
   const written = document.reading.plainKindAt(at);
   if (written === 'boolean') return TRUE_OR_FALSE;
   if (written === 'number') return NUMBER;
-  if (written !== 'string') return TEXT;
+  if (written !== 'string' || document.format !== 'asyncapi') return TEXT;
   const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);
   if (values !== null) return { kind: 'oneOf', values };
   const parts = asyncApiNamedAt(document.reading, at);
