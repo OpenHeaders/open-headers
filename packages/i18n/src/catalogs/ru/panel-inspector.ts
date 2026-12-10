@@ -47,6 +47,9 @@ export const panelInspector = {
   'panel.inspector.tabBar.closeGuard.unsavedTitle': 'Сохранить изменения?',
   'panel.inspector.tabBar.closeGuard.unsavedBody':
     'содержит несохранённые изменения. Сохраните их, чтобы не потерять работу.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'Закрыть эту копию?',
+  'panel.inspector.tabBar.closeGuard.unsentBody':
+    'содержит изменения, которые не были отправлены. При закрытии они пропадут.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'Не сохранять',
   'panel.inspector.tabBar.closeGuard.cancel': 'Отмена',
   'panel.inspector.tabBar.closeGuard.save': 'Сохранить изменения',
@@ -190,6 +193,12 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Снова отправляется только fetch или XHR, сделанный кодом страницы.',
   'panel.inspector.sendAgain.notThePage':
     'Этот запрос сделан фреймом внутри страницы или воркером, а не самой страницей.',
+  'panel.inspector.sendAgain.editNotSendable':
+    'Страница не может отправить этот запрос в таком виде: его адрес, метод или заголовок не из тех, что может отправить страница.',
+  'panel.inspector.requestEdit.sent': 'Страница отправила этот запрос и получила {status}.',
+  'panel.inspector.requestEdit.showSent': 'Показать запрос',
+  'panel.inspector.requestEdit.bodyNotText':
+    'Тело этого запроса не является текстом, поэтому оно отправляется как было.',
   'panel.inspector.sendAgain.ask.dontShow': 'Больше не показывать',
   'panel.inspector.sendAgain.ask.title': 'Отправить этот запрос снова?',
   'panel.inspector.sendAgain.ask.body':

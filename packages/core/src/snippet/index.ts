@@ -7,4 +7,4 @@
 export { formatCurlSnippet } from './curl';
 export { formatFetchSnippet } from './fetch';
 export type { WireHeader, WireSnippetRequest } from './types';
-export { graphqlWireBody } from './wire';
+export { enabledFormParts, graphqlWireBody, wireTextBody } from './wire';

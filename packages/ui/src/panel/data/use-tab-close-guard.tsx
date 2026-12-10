@@ -7,6 +7,9 @@
  * through. "Save changes" routes through the save action the editor
  * body registered — a failed save keeps the tab open with its inline
  * failure note showing.
+ *
+ * A request's copy is never saved: what it holds was typed and not sent.
+ * Its question says that, and offers to close the tab or to keep it.
  */
 
 import { App as AntApp, Button } from 'antd';
@@ -42,17 +45,27 @@ export function useTabCloseGuard(
   const confirmUnsaved = useCallback(
     (tab: InspectorTab): Promise<'discard' | 'save' | 'cancel'> => {
       const canSave = saveRefs.current?.has(tab.id) === true;
+      const unsent = tab.kind === 'request-edit';
       return new Promise((resolve) => {
         const instance = modal.confirm({
           title: (
             <span style={{ fontSize: 13, fontWeight: 600 }}>
-              {t('panel.inspector.tabBar.closeGuard.unsavedTitle')}
+              {t(
+                unsent
+                  ? 'panel.inspector.tabBar.closeGuard.unsentTitle'
+                  : 'panel.inspector.tabBar.closeGuard.unsavedTitle',
+              )}
             </span>
           ),
           width: 380,
           content: (
             <p style={{ fontSize: 12, margin: '4px 0 0', lineHeight: 1.5 }}>
-              <strong>{tabPillLabel(tab)}</strong> {t('panel.inspector.tabBar.closeGuard.unsavedBody')}
+              <strong>{tabPillLabel(tab)}</strong>{' '}
+              {t(
+                unsent
+                  ? 'panel.inspector.tabBar.closeGuard.unsentBody'
+                  : 'panel.inspector.tabBar.closeGuard.unsavedBody',
+              )}
             </p>
           ),
           icon: null,
@@ -70,7 +83,7 @@ export function useTabCloseGuard(
                   resolve('discard');
                 }}
               >
-                {t('panel.inspector.tabBar.closeGuard.dontSave')}
+                {t(unsent ? 'panel.inspector.tabBar.closeTab' : 'panel.inspector.tabBar.closeGuard.dontSave')}
               </Button>
               <Button
                 size="small"

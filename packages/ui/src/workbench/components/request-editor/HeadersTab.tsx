@@ -192,6 +192,9 @@ interface HeadersTabProps {
   onNavigateTab?: (tab: 'authorization' | 'body' | 'settings') => void;
   /** Inline conflict chips for header cells + set-remove rows. */
   conflictBridge?: KeyValueRowConflictBridge;
+  /** The headers the dialing host adds by itself, listed behind their
+   *  toggle. Off where the request is not this host's own to dial. */
+  listsAutoHeaders?: boolean;
 }
 
 const HeadersTab: React.FC<HeadersTabProps> = ({
@@ -202,6 +205,7 @@ const HeadersTab: React.FC<HeadersTabProps> = ({
   inheritedFrom,
   onNavigateTab,
   conflictBridge,
+  listsAutoHeaders = true,
 }) => {
   const t = useT();
   const [showAuto, setShowAuto] = useState(false);
@@ -300,11 +304,13 @@ const HeadersTab: React.FC<HeadersTabProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <AutoHeadersToggle
-        shown={showAuto}
-        count={browserSuggestions.length}
-        onToggle={() => setShowAuto((s) => !s)}
-      />
+      {listsAutoHeaders && (
+        <AutoHeadersToggle
+          shown={showAuto}
+          count={browserSuggestions.length}
+          onToggle={() => setShowAuto((s) => !s)}
+        />
+      )}
       <KeyValueTable
         rows={rows}
         onChange={onChange}

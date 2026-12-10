@@ -73,6 +73,17 @@ if (getBrowserAPI().debugger !== undefined) {
     if (tabId === null) return { ok: false, reason: 'unavailable' };
     return hostBridge.call('readSentBody', { tabId, requestId });
   });
+  // Such a request changed by hand: read as it would be sent again, and sent once by the same page.
+  registerCapability('readRequestToEdit', async (requestId) => {
+    const tabId = inspectedTabId();
+    if (tabId === null) return { ok: false, reason: 'unavailable' };
+    return hostBridge.call('readRequestToEdit', { tabId, requestId });
+  });
+  registerCapability('sendEditedRequest', async (requestId, request, confirmed) => {
+    const tabId = inspectedTabId();
+    if (tabId === null) return { ok: false, reason: 'unavailable' };
+    return hostBridge.call('sendEditedRequest', { tabId, requestId, request, confirmed });
+  });
 }
 
 // Kicks the SW into rebroadcasting current state to the just-mounted

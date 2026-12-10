@@ -119,6 +119,9 @@ const MODE_LABEL_STYLE: React.CSSProperties = { display: 'inline-flex', alignIte
 interface BodyTabProps {
   body: RequestBody;
   onChange: (body: RequestBody) => void;
+  /** form-data is among the modes. Off where a body goes out as a text
+   *  alone, with no part read from a file. */
+  offersFormData?: boolean;
 }
 
 function classifyBody(body: RequestBody): { radio: RadioValue; raw: RawFormat } {
@@ -182,7 +185,7 @@ function rawBodyOf(raw: RawFormat, content: string): RequestBody {
   }
 }
 
-const BodyTab: React.FC<BodyTabProps> = ({ body, onChange }) => {
+const BodyTab: React.FC<BodyTabProps> = ({ body, onChange, offersFormData = true }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { radio, raw } = useMemo(() => classifyBody(body), [body]);
@@ -243,12 +246,14 @@ const BodyTab: React.FC<BodyTabProps> = ({ body, onChange }) => {
               <InfoTrigger className="oh-info-trigger--hover" content={bodyModeInfo('none', t)} />
             </span>
           </Radio>
-          <Radio value="form-data">
-            <span className="oh-info-hover-host" style={MODE_LABEL_STYLE}>
-              form-data
-              <InfoTrigger className="oh-info-trigger--hover" content={bodyModeInfo('form-data', t)} />
-            </span>
-          </Radio>
+          {offersFormData && (
+            <Radio value="form-data">
+              <span className="oh-info-hover-host" style={MODE_LABEL_STYLE}>
+                form-data
+                <InfoTrigger className="oh-info-trigger--hover" content={bodyModeInfo('form-data', t)} />
+              </span>
+            </Radio>
+          )}
           <Radio value="form-urlencoded">
             <span className="oh-info-hover-host" style={MODE_LABEL_STYLE}>
               x-www-form-urlencoded

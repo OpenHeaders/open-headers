@@ -36,6 +36,8 @@ export const panelInspector = {
   // tab label in the JSX, so it keys as the sentence remainder.
   'panel.inspector.tabBar.closeGuard.unsavedTitle': '¿Guardar los cambios?',
   'panel.inspector.tabBar.closeGuard.unsavedBody': 'tiene cambios sin guardar. Guárdalos para no perder tu trabajo.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': '¿Cerrar esta copia?',
+  'panel.inspector.tabBar.closeGuard.unsentBody': 'tiene cambios que no se enviaron. Al cerrarla se pierden.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'No guardar',
   'panel.inspector.tabBar.closeGuard.cancel': 'Cancelar',
   'panel.inspector.tabBar.closeGuard.save': 'Guardar los cambios',
@@ -183,6 +185,12 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Solo se envía de nuevo un fetch o un XHR hecho por el código de la página.',
   'panel.inspector.sendAgain.notThePage':
     'Esta solicitud la hizo un marco dentro de la página o un worker, no la página misma.',
+  'panel.inspector.sendAgain.editNotSendable':
+    'La página no puede enviar esta solicitud tal como está escrita: su dirección, su método o un encabezado no es de los que una página puede enviar.',
+  'panel.inspector.requestEdit.sent': 'La página envió esta solicitud y recibió {status}.',
+  'panel.inspector.requestEdit.showSent': 'Mostrar solicitud',
+  'panel.inspector.requestEdit.bodyNotText':
+    'El cuerpo de esta solicitud no es texto, así que se envía tal como estaba.',
   'panel.inspector.sendAgain.ask.dontShow': 'No volver a mostrar',
   'panel.inspector.sendAgain.ask.title': '¿Enviar esta solicitud de nuevo?',
   'panel.inspector.sendAgain.ask.body':

@@ -13,7 +13,7 @@ import ResourceIcon from './traffic/ResourceIcon';
 
 /** The tool window a tab's document kind belongs to. */
 export function tabToolWindowId(tab: InspectorTab): PanelToolWindowId {
-  return tab.kind === 'request' ? 'network' : 'storage';
+  return tab.kind === 'request' || tab.kind === 'request-edit' ? 'network' : 'storage';
 }
 
 /** Websocket pills swap the generic network globe for the request's own

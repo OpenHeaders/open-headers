@@ -33,6 +33,9 @@ export const panelInspector = {
   'panel.inspector.tabBar.closeGuard.unsavedTitle': 'Enregistrer les modifications ?',
   'panel.inspector.tabBar.closeGuard.unsavedBody':
     'comporte des modifications non enregistrées. Enregistrez-les pour ne pas perdre votre travail.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'Fermer cette copie ?',
+  'panel.inspector.tabBar.closeGuard.unsentBody':
+    'comporte des modifications non envoyées. Elles seront perdues à la fermeture.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'Ne pas enregistrer',
   'panel.inspector.tabBar.closeGuard.cancel': 'Annuler',
   'panel.inspector.tabBar.closeGuard.save': 'Enregistrer les modifications',
@@ -178,6 +181,12 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Seul un fetch ou un XHR fait par le code de la page est renvoyé.',
   'panel.inspector.sendAgain.notThePage':
     'Cette requête a été faite par un cadre dans la page ou par un worker, pas par la page elle-même.',
+  'panel.inspector.sendAgain.editNotSendable':
+    "La page ne peut pas envoyer cette requête telle qu'elle est écrite : son adresse, sa méthode ou un en-tête n'est pas de ceux qu'une page peut envoyer.",
+  'panel.inspector.requestEdit.sent': 'La page a envoyé cette requête et a reçu {status}.',
+  'panel.inspector.requestEdit.showSent': 'Afficher la requête',
+  'panel.inspector.requestEdit.bodyNotText':
+    "Le corps de cette requête n'est pas du texte, il est donc envoyé tel quel.",
   'panel.inspector.sendAgain.ask.dontShow': 'Ne plus afficher',
   'panel.inspector.sendAgain.ask.title': 'Renvoyer cette requête ?',
   'panel.inspector.sendAgain.ask.body':

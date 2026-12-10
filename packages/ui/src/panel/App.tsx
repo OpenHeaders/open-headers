@@ -101,6 +101,7 @@ import type { ColumnKey } from './components/traffic/columns';
 import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
+import { requestSentSince, type SentRequest } from './data/edit-and-send';
 import type { SearchFooterStatus } from './data/footer-status';
 import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
@@ -144,6 +145,7 @@ import { jarUrlOrigin } from './data/cookies/cookie-hosts';
 import type { CookieRevealTarget } from './data/cookies/cookie-reveal';
 import { StorageRevealIntentProvider, useRegisterCookieRevealer } from './data/storage-reveal-intent';
 import { useRegisterValueViewOpener, ValueViewIntentProvider } from './data/value-view-intent';
+import { RequestEditTab } from './components/request-edit/RequestEditTab';
 import { RuleEditorTab } from './components/rule-editor-document/RuleEditorTab';
 import { ValueDocumentTab } from './components/value-document/ValueDocumentTab';
 import { ValueViewDocumentTab } from './components/value-view/ValueViewDocumentTab';
@@ -873,7 +875,8 @@ function PanelContentReady({
   // highlights exactly that one row, tracking tab switches.
   const activeStorageTabId = useMemo(() => {
     const active = groups.focusedLeaf.tabs.find((t) => t.id === groups.activeTabId);
-    return active !== undefined && active.kind !== 'request' ? active.id : null;
+    const ofStorage = active !== undefined && active.kind !== 'request' && active.kind !== 'request-edit';
+    return ofStorage ? active.id : null;
   }, [groups.focusedLeaf, groups.activeTabId]);
   const showStorageWindow = useCallback(() => {
     if (tl.state.hidden.includes('storage')) tl.restoreWindow('storage');
@@ -961,6 +964,9 @@ function PanelContentReady({
     [handleSearchResult, showStorageWindow, tl, data.lookupByRequestId, filteredRows],
   );
 
+  // The row a request's copy made at its send — its "sent" line leads there.
+  const findSentRequest = useCallback((sent: SentRequest) => requestSentSince(data.rows, sent), [data.rows]);
+
   // ── Editor group tab body ──────────────────────────────────
   const renderTabBodyContent = useCallback(
     ({ tab }: { tab: InspectorTab; leafId: string; isFocusedLeaf: boolean }) => {
@@ -1016,6 +1022,16 @@ function PanelContentReady({
               if (save) storageSaveRefs.current.set(tab.id, save);
               else storageSaveRefs.current.delete(tab.id);
             }}
+          />
+        );
+      }
+      if (tab.kind === 'request-edit') {
+        return (
+          <RequestEditTab
+            tab={tab}
+            onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
+            findSentRequest={findSentRequest}
+            onOpenRequest={handleCrossNav}
           />
         );
       }
@@ -1099,6 +1115,7 @@ function PanelContentReady({
       rulesByUid,
       filterConfig.pageOrigin,
       handleCrossNav,
+      findSentRequest,
       getRowByUrl,
       getNewerRequest,
       getNewerSentBodyRequest,

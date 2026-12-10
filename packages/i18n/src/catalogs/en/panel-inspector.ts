@@ -41,6 +41,8 @@ export const panelInspector = {
   // tab label in the JSX, so it keys as the sentence remainder.
   'panel.inspector.tabBar.closeGuard.unsavedTitle': 'Save changes?',
   'panel.inspector.tabBar.closeGuard.unsavedBody': 'has unsaved changes. Save these changes to avoid losing your work.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'Close this copy?',
+  'panel.inspector.tabBar.closeGuard.unsentBody': 'has changes that were not sent. Closing it drops them.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'Don’t save',
   'panel.inspector.tabBar.closeGuard.cancel': 'Cancel',
   'panel.inspector.tabBar.closeGuard.save': 'Save changes',
@@ -184,6 +186,11 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Only a fetch or an XHR made by the code of the page is sent again.',
   'panel.inspector.sendAgain.notThePage':
     'This request was made by a frame inside the page or by a worker, not by the page itself.',
+  'panel.inspector.sendAgain.editNotSendable':
+    'The page cannot send this request as it is written: its address, its method or a header is not one a page may send.',
+  'panel.inspector.requestEdit.sent': 'The page sent this request and got {status}.',
+  'panel.inspector.requestEdit.showSent': 'Show request',
+  'panel.inspector.requestEdit.bodyNotText': 'The body of this request is not text, so it is sent as it was.',
   'panel.inspector.sendAgain.ask.dontShow': "Don't show again",
   'panel.inspector.sendAgain.ask.title': 'Send this request again?',
   'panel.inspector.sendAgain.ask.body':

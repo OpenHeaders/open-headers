@@ -30,6 +30,7 @@ export type TabSource = 'network' | 'rules';
  */
 export type InspectorTab =
   | RequestInspectorTab
+  | RequestEditInspectorTab
   | IdbRecordInspectorTab
   | DomStorageEntryInspectorTab
   | CookieInspectorTab
@@ -54,6 +55,29 @@ export interface RequestInspectorTab {
   timestamp: number;
   source: TabSource;
   displayId: number;
+}
+
+/**
+ * One listed request opened as a copy to change by hand and have sent once
+ * more by the page that made it. The copy is read from the request's row
+ * when the tab opens and lives in the tab alone: nothing of it is saved. A
+ * request has one such tab — asking for its copy again comes back to it.
+ */
+export interface RequestEditInspectorTab {
+  kind: 'request-edit';
+  id: string;
+  /** The request's own pill label, as its tab reads. */
+  label: string;
+  /** The row the copy is read from, and whose page sends it. */
+  requestId: string;
+  method: string;
+  url: string;
+  timestamp: number;
+  /** The copy holds changes that were not sent: it differs from the
+   *  request as read, or as last sent from here — drives the tab pill's
+   *  dot and the close guard. Never persisted (the copy is component
+   *  state and does not survive a reload). */
+  dirty?: boolean;
 }
 
 /** One IndexedDB record opened as a full-editor document. */
@@ -239,7 +263,7 @@ export interface ValueViewInspectorTab {
 
 /** Per-tab view state callers patch in place. Each field applies to
  *  matching tab kinds only (`activeSection` → request, `dirty` →
- *  document kinds, `entryKey` → dom-storage-entry, `cookieKey` →
+ *  document kinds and a request's copy, `entryKey` → dom-storage-entry, `cookieKey` →
  *  cookie, `ruleUid`/`label` → rule-editor); the tree transform drops
  *  fields foreign to the tab's kind. */
 export interface InspectorTabPatch {
@@ -305,6 +329,24 @@ export function buildInspectorTab(input: BuildInspectorTabInput, source: TabSour
     timestamp: lc.startedAtMs,
     source,
     displayId: input.displayId,
+  };
+}
+
+/** A request has one copy to edit: its row names the tab. */
+export function requestEditTabId(requestId: string): string {
+  return `requestedit:${requestId}`;
+}
+
+export function buildRequestEditTab(input: BuildInspectorTabInput): RequestEditInspectorTab {
+  const request = buildInspectorTab(input);
+  return {
+    kind: 'request-edit',
+    id: requestEditTabId(request.requestId),
+    label: request.label,
+    requestId: request.requestId,
+    method: request.method,
+    url: request.url,
+    timestamp: request.timestamp,
   };
 }
 
@@ -630,6 +672,7 @@ function inStore(storeKey: string, place: string): string {
 /** Full-detail hover title for a tab pill. */
 export function tabTitle(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
+  if (tab.kind === 'request-edit') return `${tab.url} › copy to edit and send again`;
   if (tab.kind === 'idb-record') return inStore(tab.storeKey, `${tab.database} › ${tab.store} › ${tab.keyPreview}`);
   if (tab.kind === 'cookie') {
     return tab.cookieKey === null ? tab.label : `${tab.cookieKey.domain}${tab.cookieKey.path} › ${tab.cookieKey.name}`;
@@ -649,6 +692,7 @@ export function tabPillLabel(tab: InspectorTab): string {
 /** Haystack the tab-search dropdown matches against. */
 export function tabSearchText(tab: InspectorTab): string {
   if (tab.kind === 'request') return tab.url;
+  if (tab.kind === 'request-edit') return `${tab.url} edit and send again`;
   if (tab.kind === 'idb-record') return `${tab.database} ${tab.store} ${tab.keyPreview} ${tab.storeKey}`;
   if (tab.kind === 'cookie') {
     return tab.cookieKey === null ? tab.label : `${tab.cookieKey.name} ${tab.cookieKey.domain} ${tab.cookieKey.path}`;

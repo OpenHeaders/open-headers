@@ -45,6 +45,8 @@ export const panelInspector = {
   // tab label in the JSX, so it keys as the sentence remainder.
   'panel.inspector.tabBar.closeGuard.unsavedTitle': '保存更改？',
   'panel.inspector.tabBar.closeGuard.unsavedBody': '有未保存的更改。保存这些更改以免丢失你的工作。',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': '关闭此副本？',
+  'panel.inspector.tabBar.closeGuard.unsentBody': '有尚未发送的更改。关闭后这些更改将丢失。',
   'panel.inspector.tabBar.closeGuard.dontSave': '不保存',
   'panel.inspector.tabBar.closeGuard.cancel': '取消',
   'panel.inspector.tabBar.closeGuard.save': '保存更改',
@@ -170,6 +172,11 @@ export const panelInspector = {
   'panel.inspector.sendAgain.inFlight': '此请求尚未结束。',
   'panel.inspector.sendAgain.notPageCode': '只有页面代码发出的 fetch 或 XHR 才能再次发送。',
   'panel.inspector.sendAgain.notThePage': '此请求由页面内的框架或 Worker 发出，而非页面本身。',
+  'panel.inspector.sendAgain.editNotSendable':
+    '页面无法按当前内容发送此请求：其地址、方法或某个标头不是页面可以发送的。',
+  'panel.inspector.requestEdit.sent': '页面已发送此请求，并收到 {status}。',
+  'panel.inspector.requestEdit.showSent': '显示请求',
+  'panel.inspector.requestEdit.bodyNotText': '此请求的请求体不是文本，因此按原样发送。',
   'panel.inspector.sendAgain.ask.dontShow': '不再显示',
   'panel.inspector.sendAgain.ask.title': '再次发送此请求？',
   'panel.inspector.sendAgain.ask.body': '页面会再次发出这个 {method} 请求。它第一次所做的事会再发生一次。',

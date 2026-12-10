@@ -48,6 +48,8 @@ export const panelInspector = {
   // tab label in the JSX, so it keys as the sentence remainder.
   'panel.inspector.tabBar.closeGuard.unsavedTitle': 'Salvați modificările?',
   'panel.inspector.tabBar.closeGuard.unsavedBody': 'are modificări nesalvate. Salvați-le pentru a nu vă pierde munca.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'Închideți această copie?',
+  'panel.inspector.tabBar.closeGuard.unsentBody': 'are modificări care nu au fost trimise. La închidere se pierd.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'Fără salvare',
   'panel.inspector.tabBar.closeGuard.cancel': 'Anulare',
   'panel.inspector.tabBar.closeGuard.save': 'Salvare modificări',
@@ -197,6 +199,11 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Se trimite din nou doar un fetch sau un XHR făcut de codul paginii.',
   'panel.inspector.sendAgain.notThePage':
     'Această cerere a fost făcută de un cadru din pagină sau de un worker, nu de pagina însăși.',
+  'panel.inspector.sendAgain.editNotSendable':
+    'Pagina nu poate trimite această cerere așa cum este scrisă: adresa, metoda sau un antet nu este dintre cele pe care o pagină le poate trimite.',
+  'panel.inspector.requestEdit.sent': 'Pagina a trimis această cerere și a primit {status}.',
+  'panel.inspector.requestEdit.showSent': 'Arată cererea',
+  'panel.inspector.requestEdit.bodyNotText': 'Corpul acestei cereri nu este text, așa că este trimis așa cum era.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nu se mai afișează',
   'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',
   'panel.inspector.sendAgain.ask.body':

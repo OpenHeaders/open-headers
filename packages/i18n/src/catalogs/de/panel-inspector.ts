@@ -43,6 +43,9 @@ export const panelInspector = {
   'panel.inspector.tabBar.closeGuard.unsavedTitle': 'Änderungen speichern?',
   'panel.inspector.tabBar.closeGuard.unsavedBody':
     'hat ungespeicherte Änderungen. Speichere sie, um deine Arbeit nicht zu verlieren.',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'Diese Kopie schließen?',
+  'panel.inspector.tabBar.closeGuard.unsentBody':
+    'hat Änderungen, die nicht gesendet wurden. Beim Schließen gehen sie verloren.',
   'panel.inspector.tabBar.closeGuard.dontSave': 'Nicht speichern',
   'panel.inspector.tabBar.closeGuard.cancel': 'Abbrechen',
   'panel.inspector.tabBar.closeGuard.save': 'Änderungen speichern',
@@ -192,6 +195,12 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Nur ein Fetch oder ein XHR aus dem Code der Seite wird erneut gesendet.',
   'panel.inspector.sendAgain.notThePage':
     'Diese Anfrage wurde von einem Frame innerhalb der Seite oder von einem Worker gestellt, nicht von der Seite selbst.',
+  'panel.inspector.sendAgain.editNotSendable':
+    'Die Seite kann diese Anfrage so nicht senden: Ihre Adresse, ihre Methode oder ein Header ist keiner, den eine Seite senden darf.',
+  'panel.inspector.requestEdit.sent': 'Die Seite hat diese Anfrage gesendet und {status} erhalten.',
+  'panel.inspector.requestEdit.showSent': 'Anfrage anzeigen',
+  'panel.inspector.requestEdit.bodyNotText':
+    'Der Body dieser Anfrage ist kein Text, daher wird er unverändert gesendet.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nicht mehr anzeigen',
   'panel.inspector.sendAgain.ask.title': 'Diese Anfrage erneut senden?',
   'panel.inspector.sendAgain.ask.body':

@@ -49,6 +49,8 @@ export const panelInspector = {
   'panel.inspector.tabBar.closeGuard.unsavedTitle': '変更を保存しますか？',
   'panel.inspector.tabBar.closeGuard.unsavedBody':
     'には未保存の変更があります。作業を失わないよう、これらの変更を保存してください。',
+  'panel.inspector.tabBar.closeGuard.unsentTitle': 'このコピーを閉じますか？',
+  'panel.inspector.tabBar.closeGuard.unsentBody': 'には送信されていない変更があります。閉じると変更は失われます。',
   'panel.inspector.tabBar.closeGuard.dontSave': '保存しない',
   'panel.inspector.tabBar.closeGuard.cancel': 'キャンセル',
   'panel.inspector.tabBar.closeGuard.save': '変更を保存',
@@ -197,6 +199,11 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': '再送信できるのは、ページのコードが行った fetch または XHR のみです。',
   'panel.inspector.sendAgain.notThePage':
     'このリクエストは、ページ自体ではなく、ページ内のフレームまたはワーカーによって行われました。',
+  'panel.inspector.sendAgain.editNotSendable':
+    'ページはこのリクエストを現在の内容のままでは送信できません。アドレス、メソッド、またはヘッダーが、ページから送信できるものではありません。',
+  'panel.inspector.requestEdit.sent': 'ページがこのリクエストを送信し、{status} が返されました。',
+  'panel.inspector.requestEdit.showSent': 'リクエストを表示',
+  'panel.inspector.requestEdit.bodyNotText': 'このリクエストのボディはテキストではないため、そのまま送信されます。',
   'panel.inspector.sendAgain.ask.dontShow': '今後表示しない',
   'panel.inspector.sendAgain.ask.title': 'このリクエストを再送信しますか？',
   'panel.inspector.sendAgain.ask.body':

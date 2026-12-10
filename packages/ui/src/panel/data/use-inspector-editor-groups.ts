@@ -90,7 +90,8 @@ export interface UseInspectorEditorGroupsApi {
 
   findTabLeafId: (tabId: string) => string | null;
 
-  addTab: (tab: InspectorTab) => void;
+  /** `besideTabId` lands a new tab right after that one, in its group. */
+  addTab: (tab: InspectorTab, besideTabId?: string) => void;
   closeTab: (tabId: string) => void;
   switchTab: (tabId: string) => void;
   updateTab: (tabId: string, updates: InspectorTabPatch) => void;
@@ -228,7 +229,7 @@ export function useInspectorEditorGroups({
   // ── Basic tab operations ──────────────────────────────────────
 
   const addTab = useCallback(
-    (tab: InspectorTab) => {
+    (tab: InspectorTab, besideTabId?: string) => {
       transform((prev) => {
         const existingLeaf = locateTab(prev.root, tab.id);
         if (existingLeaf) {
@@ -239,8 +240,10 @@ export function useInspectorEditorGroups({
             'frameId' in tab ? adoptTabFrame(activated, existingLeaf.id, tab.id, tab.frameId) : activated;
           return { ...prev, root: nextRoot, focusedLeafId: existingLeaf.id };
         }
-        const targetLeafId = prev.focusedLeafId;
-        const nextRoot = insertTabIntoLeaf(prev.root, targetLeafId, tab);
+        const besideLeaf = besideTabId !== undefined ? locateTab(prev.root, besideTabId) : null;
+        const targetLeafId = besideLeaf?.id ?? prev.focusedLeafId;
+        const insertAt = besideLeaf ? besideLeaf.tabs.findIndex((t) => t.id === besideTabId) + 1 : undefined;
+        const nextRoot = insertTabIntoLeaf(prev.root, targetLeafId, tab, insertAt);
         return { ...prev, root: nextRoot, focusedLeafId: targetLeafId };
       });
       setRecentlyClosed((prev) => prev.filter((c) => c.tab.id !== tab.id));

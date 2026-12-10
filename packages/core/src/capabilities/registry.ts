@@ -52,7 +52,7 @@ import type { LocalDataRemovalResult } from '../protocol/channels/local-data';
 import type { PackageSwitchState } from '../protocol/channels/package-switch';
 import type { CompanionRevealTarget } from '../protocol/messages';
 import type { PublicWorkspaceSnapshotSummary } from '../protocol/public-workspace-snapshot';
-import type { SendAgainAnswer, SentBodyAnswer } from '../request-lifecycle';
+import type { EditedRequest, RequestToEditAnswer, SendAgainAnswer, SentBodyAnswer } from '../request-lifecycle';
 import type { ScriptExecutionMode } from '../scripts';
 
 /**
@@ -812,6 +812,24 @@ export interface Capabilities {
    * handed back.
    */
   readSentBody?: (requestId: string) => Promise<SentBodyAnswer>;
+
+  /**
+   * Read the request one listed request of the tab this page inspects would
+   * be sent again as, its body whole, for an editor that changes it by hand.
+   * Present where `sendEditedRequest` is. `ok: false` carries why the request
+   * cannot be sent again, and so is not handed over.
+   */
+  readRequestToEdit?: (requestId: string) => Promise<RequestToEditAnswer>;
+
+  /**
+   * Have the page that made one listed request of the tab this page inspects
+   * send it once more, changed by hand. Present only on a page of a host that
+   * sends a request again (see `sendRequestAgain`); absent elsewhere, where
+   * shared UI offers no edit. The host judges the changed request before any
+   * page is asked. `confirmed` is the person's yes, as for a request sent
+   * again unchanged. `ok: false` carries why nothing was sent.
+   */
+  sendEditedRequest?: (requestId: string, request: EditedRequest, confirmed: boolean) => Promise<SendAgainAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

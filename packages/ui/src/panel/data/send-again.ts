@@ -196,6 +196,7 @@ const SENTENCE: Partial<Record<SendAgainRefusalReason, MessageKey>> = {
   'in-flight': 'panel.inspector.sendAgain.inFlight',
   'not-page-code': 'panel.inspector.sendAgain.notPageCode',
   'not-the-page': 'panel.inspector.sendAgain.notThePage',
+  'edit-not-sendable': 'panel.inspector.sendAgain.editNotSendable',
 };
 
 /** A body the capture never held, by what keeps bodies on the tab now. */
