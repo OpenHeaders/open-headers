@@ -32,3 +32,19 @@ export async function frameSecurityOrigin(tabId: number, frameId: number): Promi
   if (url === null) return null;
   return (await framePartition(tabId, frameId))?.crossSite ? null : url.origin;
 }
+
+/**
+ * The origin a by-origin transport may address for a call made for the
+ * store of `storeOrigin`: the frame's own of the moment, and `null`
+ * when that is no longer the store's — the call is then left to the
+ * frame, which answers for itself. A caller that names no store takes
+ * the frame as it is.
+ */
+export async function storeSecurityOrigin(
+  tabId: number,
+  frameId: number,
+  storeOrigin: string | null,
+): Promise<string | null> {
+  const frameOrigin = await frameSecurityOrigin(tabId, frameId);
+  return frameOrigin !== null && (storeOrigin === null || frameOrigin === storeOrigin) ? frameOrigin : null;
+}

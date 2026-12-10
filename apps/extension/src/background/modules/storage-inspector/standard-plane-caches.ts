@@ -53,7 +53,13 @@ interface InjectedCacheEntry {
  * args). Exported so tests can exercise enumeration, paging and preview
  * rules directly against a stubbed `caches` global.
  */
-export async function listCachesInPage(maxCaches: number): Promise<{ caches: Array<{ name: string }> | null }> {
+export async function listCachesInPage(
+  maxCaches: number,
+  origin?: string | null,
+): Promise<{ caches: Array<{ name: string }> | null }> {
+  // `origin` names the store the read is for: a frame that holds
+  // another origin by now has no answer for it.
+  if (typeof origin === 'string' && self.origin !== origin) return { caches: null };
   if (typeof caches === 'undefined') return { caches: null };
   try {
     const names = await caches.keys();
@@ -68,7 +74,9 @@ export async function readCacheEntriesInPage(
   page: number,
   pageSize: number,
   headersPreviewMax: number,
+  origin?: string | null,
 ): Promise<{ entries: InjectedCacheEntry[] | null; truncated: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { entries: null, truncated: false };
   if (typeof caches === 'undefined') return { entries: null, truncated: false };
   try {
     // `open()` creates a missing cache — check existence first so a
@@ -165,7 +173,9 @@ export async function readCacheEntryDocumentInPage(
   }
 }
 
-export async function deleteCacheInPage(cache: string): Promise<{ ok: boolean }> {
+/** `origin` as on `deleteCacheEntryInPage`. */
+export async function deleteCacheInPage(cache: string, origin?: string | null): Promise<{ ok: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   if (typeof caches === 'undefined') return { ok: false };
   try {
     return { ok: await caches.delete(cache) };
@@ -199,8 +209,9 @@ export async function deleteCacheEntryInPage(
 export async function listCachesInjected(
   tabId: number,
   frameId: number,
+  origin: string | null,
 ): Promise<{ caches: CacheStorageCacheWire[] | null }> {
-  const result = await runInFrame(tabId, frameId, listCachesInPage, [CACHES_MAX]);
+  const result = await runInFrame(tabId, frameId, listCachesInPage, [CACHES_MAX, origin]);
   if (!result || !Array.isArray(result.caches)) return { caches: null };
   return { caches: result.caches.map((c) => ({ name: c.name })) };
 }
@@ -211,12 +222,14 @@ export async function getCacheEntriesInjected(
   cache: string,
   page: number,
   pageSize: number,
+  origin: string | null,
 ): Promise<{ entries: CacheEntryWire[] | null; truncated?: boolean }> {
   const result = await runInFrame(tabId, frameId, readCacheEntriesInPage, [
     cache,
     page,
     pageSize,
     CACHE_HEADERS_PREVIEW_MAX,
+    origin,
   ]);
   if (!result || !Array.isArray(result.entries)) return { entries: null };
   return { entries: result.entries, ...(result.truncated ? { truncated: true } : {}) };
@@ -244,8 +257,13 @@ export async function getCacheEntryDocumentInjected(
   return { document: result.document };
 }
 
-export async function deleteCacheInjected(tabId: number, frameId: number, cache: string): Promise<{ ok: boolean }> {
-  const result = await runInFrame(tabId, frameId, deleteCacheInPage, [cache]);
+export async function deleteCacheInjected(
+  tabId: number,
+  frameId: number,
+  cache: string,
+  origin: string | null,
+): Promise<{ ok: boolean }> {
+  const result = await runInFrame(tabId, frameId, deleteCacheInPage, [cache, origin]);
   return { ok: result?.ok === true };
 }
 

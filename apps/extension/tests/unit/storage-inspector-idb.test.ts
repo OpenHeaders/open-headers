@@ -765,6 +765,6 @@ describe('SW wrappers over the injection transport', () => {
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
     expect((await deleteIndexedDbRecord(1, 0, 'a', 'b', '{"s":"k"}')).ok).toBe(true);
     const [{ args }] = executeScriptSpy().mock.calls[0] as [{ args: unknown[] }];
-    expect(args).toEqual(['a', 'b', '{"s":"k"}']);
+    expect(args).toEqual(['a', 'b', '{"s":"k"}', null]);
   });
 });

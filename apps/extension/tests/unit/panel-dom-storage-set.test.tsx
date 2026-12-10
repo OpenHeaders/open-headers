@@ -353,24 +353,24 @@ describe('useDomStorageSet', () => {
     await act(async () => {
       expect(await result.current.set.applyEdit(nested, null, 'k', 'v')).toBe(true);
     });
-    expect(writeDomStorage).toHaveBeenLastCalledWith(42, 8, 'local', 'k', 'v');
+    expect(writeDomStorage).toHaveBeenLastCalledWith(42, 8, 'local', 'k', 'v', NESTED_SCOPE.origin);
 
     // A changed key is a rename: the new entry first, then the old one.
     await act(async () => {
       await result.current.set.applyEdit(auth, 'token', 'token2', 'auth-token');
     });
-    expect(writeDomStorage).toHaveBeenLastCalledWith(42, 4, 'local', 'token2', 'auth-token');
-    expect(removeDomStorage).toHaveBeenLastCalledWith(42, 4, 'local', 'token');
+    expect(writeDomStorage).toHaveBeenLastCalledWith(42, 4, 'local', 'token2', 'auth-token', AUTH_SCOPE.origin);
+    expect(removeDomStorage).toHaveBeenLastCalledWith(42, 4, 'local', 'token', AUTH_SCOPE.origin);
 
     await act(async () => {
       await result.current.set.removeEntry(page, 'theme');
     });
-    expect(removeDomStorage).toHaveBeenLastCalledWith(42, 0, 'local', 'theme');
+    expect(removeDomStorage).toHaveBeenLastCalledWith(42, 0, 'local', 'theme', PAGE_SCOPE.origin);
 
     await act(async () => {
       await result.current.set.fetchFullValue(auth, 'token');
     });
-    expect(readDomStorageValue).toHaveBeenLastCalledWith(42, 4, 'local', 'token');
+    expect(readDomStorageValue).toHaveBeenLastCalledWith(42, 4, 'local', 'token', AUTH_SCOPE.origin);
 
     expect(notified).toHaveBeenCalledTimes(3);
     unsubscribe();
@@ -408,8 +408,8 @@ describe('useDomStorageSet', () => {
       expect(await result.current.set.clearListed()).toBe(true);
     });
     expect(clearDomStorage.mock.calls).toEqual([
-      [42, 0, 'session'],
-      [42, 4, 'session'],
+      [42, 0, 'session', PAGE_SCOPE.origin],
+      [42, 4, 'session', AUTH_SCOPE.origin],
     ]);
   });
 });

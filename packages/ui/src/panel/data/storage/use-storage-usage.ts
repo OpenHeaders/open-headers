@@ -9,7 +9,9 @@
  *
  * The reads ride the stores' round reader (`use-store-reads.ts`). Usage
  * moves slowly, so the poll is gentler than the data sections' — there
- * is no CDP tracking event for usage, polling IS the live tier.
+ * is no CDP tracking event for usage, polling IS the live tier. Every
+ * read, clear and simulation names its store's origin: a frame that
+ * holds another origin by now answers nothing and changes nothing.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,6 +19,7 @@ import { useInspectedTabId } from '../inspected-tab-context';
 import type { SiteDataType, StorageQuota } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 import type { StorageStore } from './storage-stores';
+import { notifyStoreUnanswered } from './store-unanswered-notifier';
 import { countStoreReads, joinListedReads, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const USAGE_POLL_MS = 10_000;
@@ -88,7 +91,9 @@ export function useStorageUsage(
 
   const readStore = useMemo(
     () =>
-      host === null || tabId === null ? null : (store: StorageStore) => host.readQuota(tabId, store.scope.frameId),
+      host === null || tabId === null
+        ? null
+        : (store: StorageStore) => host.readQuota(tabId, store.scope.frameId, store.scope.origin),
     [host, tabId],
   );
   const { reads, readAll } = useStoreReads(roster, active, USAGE_POLL_MS, readStore, quotaEqual);
@@ -123,7 +128,10 @@ export function useStorageUsage(
     async (types?: ReadonlyArray<SiteDataType>): Promise<boolean> => {
       if (!host || tabId === null || listed.length === 0) return false;
       let ok = true;
-      for (const store of listed) ok = (await host.clearSiteData(tabId, store.scope.frameId, types)) && ok;
+      for (const store of listed) {
+        ok = (await host.clearSiteData(tabId, store.scope.frameId, types, store.scope.origin)) && ok;
+      }
+      if (!ok) notifyStoreUnanswered();
       setClearFailed(!ok);
       setClearSucceeded(ok);
       if (successNoteTimer.current !== null) clearTimeout(successNoteTimer.current);
@@ -137,7 +145,8 @@ export function useStorageUsage(
   const setQuotaOverride = useCallback(
     async (store: StorageStore, quotaBytes: number | null): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      const ok = await host.setQuotaOverride(tabId, store.scope.frameId, quotaBytes);
+      const ok = await host.setQuotaOverride(tabId, store.scope.frameId, quotaBytes, store.scope.origin);
+      if (!ok) notifyStoreUnanswered();
       setOverrideFailedStore((failed) => (ok ? (failed === store.key ? null : failed) : store.key));
       void readAll();
       return ok;

@@ -880,6 +880,51 @@ test('a document whose store leaves the page says so, never shows another site�
   }).toPass({ timeout: 15_000 });
 });
 
+test('a list never shows another site’s entries under the page’s origin, a call for the page’s store changes nothing there, and the stores are listed again by themselves', async () => {
+  await openSection('Local storage');
+  await expect(row('oh_frame_token', APP, 0).locator('.dt-storage-value')).toContainText('app/top-token');
+
+  // The tab goes to the other site: the page's frame keeps its id and holds that site's store now.
+  await sitePage.goto(`${OTHER}${FRAME_PATH}?mark=away`);
+  await sitePage.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+  expect(await localItem(sitePage.mainFrame(), 'oh_frame_token')).toBe('127/away-token');
+
+  // For longer than the list takes to read again, no row of the page's origin holds the other site's token.
+  const strayRows = storageRows()
+    .filter({ has: panelPage.locator(`.dt-storage-origin[title="${APP}"]`) })
+    .filter({ hasText: '127/away-token' });
+  const watchedUntil = Date.now() + 3_000;
+  while (Date.now() < watchedUntil) {
+    expect(await strayRows.count()).toBe(0);
+    await panelPage.waitForTimeout(100);
+  }
+  // The list is the other site's own by now — its one store, asked for without the listing's own wait.
+  await expect(storageRows()).toHaveCount(2);
+  await expect(panelPage.locator('.dt-storage-value', { hasText: '127/away-token' })).toBeVisible();
+
+  // A call that names the page's store gets nothing from the frame and changes nothing in it.
+  const awayTab = await workbench.tabIdForUrl(`${OTHER}${FRAME_PATH}?mark=away`);
+  const through = { tabId: awayTab, frameId: 0, area: 'local', origin: APP };
+  expect(await workbench.rpc('getDomStorageEntries', through)).toEqual({ entries: null });
+  expect(await workbench.rpc('removeDomStorageItem', { ...through, key: 'oh_frame_token' })).toEqual({ ok: false });
+  expect(await workbench.rpc('clearDomStorage', through)).toEqual({ ok: false });
+  expect(await workbench.rpc('clearSiteData', { ...through, types: ['localStorage'] })).toEqual({ ok: false });
+  expect(await workbench.rpc('listIndexedDbDatabases', through)).toEqual({ databases: null });
+  expect(await workbench.rpc('getStorageQuota', through)).toEqual({ quota: null });
+  expect(await localItem(sitePage.mainFrame(), 'oh_frame_token')).toBe('127/away-token');
+
+  // Back on the page: its four stores are listed again with no Refresh pressed.
+  await sitePage.goto(PAGE_URL);
+  await expect(async () => {
+    expect(sitePage.frames()).toHaveLength(5);
+    for (const frame of sitePage.frames()) {
+      await frame.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+    }
+  }).toPass({ timeout: 10_000 });
+  await expect(storageRows()).toHaveCount(8, { timeout: 8_000 });
+  await expect(row('oh_frame_token', APP, 0).locator('.dt-storage-value')).toContainText('app/top-token');
+});
+
 test('the origins choice stays while Search is shown, a jump’s store joins it, and pills of one key say their stores', async () => {
   await openSection('Local storage');
   await listAllOrigins(false);

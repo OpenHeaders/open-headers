@@ -395,9 +395,9 @@ describe('Storage window — a page of several stores', () => {
     await clearAndConfirm();
     for (let i = 0; i < 3; i++) await flush();
     expect(clearDomStorage.mock.calls).toEqual([
-      [42, 0, 'local'],
-      [42, 4, 'local'],
-      [42, 8, 'local'],
+      [42, 0, 'local', PAGE_SCOPE.origin],
+      [42, 4, 'local', AUTH_SCOPE.origin],
+      [42, 8, 'local', NESTED_SCOPE.origin],
     ]);
   });
 
@@ -494,7 +494,7 @@ describe('Storage window — a page of several stores', () => {
     // The nested frame's database, of the same name as the page's.
     fireEvent.click(screen.getAllByTitle('Open oh-app › kv')[2]);
     for (let i = 0; i < 3; i++) await flush();
-    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined, NESTED_SCOPE.origin);
     const crumb = document.querySelector('.dt-storage-crumb');
     expect(crumb?.querySelector('.dt-storage-origin-name')?.textContent).toBe(APP);
     expect(crumb?.querySelector('.dt-storage-partition-chip')).not.toBeNull();
@@ -523,7 +523,7 @@ describe('Storage window — a page of several stores', () => {
 
     view.rerender(<Harness jump={{ kind: 'idb', database: 'oh-app', store: 'kv', row: '{"s":"who"}' }} />);
     for (let i = 0; i < 6; i++) await flush();
-    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv', 0, 50, undefined);
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv', 0, 50, undefined, PAGE_SCOPE.origin);
     expect(scopeTrigger().textContent).toContain('Origins');
     expect(listedCount()).toBe('2');
     expect(onOpenIdbRecord).toHaveBeenLastCalledWith({
@@ -548,7 +548,7 @@ describe('Storage window — a page of several stores', () => {
       <Harness jump={{ kind: 'idb', database: 'oh-app', store: 'kv', storeKey: NESTED_KEY, row: '{"s":"who"}' }} />,
     );
     for (let i = 0; i < 6; i++) await flush();
-    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined, NESTED_SCOPE.origin);
     expect(readIndexedDbRecords.mock.calls.some(([, frameId]) => frameId === 0)).toBe(false);
     expect(scopeTrigger().textContent).toContain('Origins');
     expect(listedCount()).toBe('2');
@@ -576,7 +576,7 @@ describe('Storage window — a page of several stores', () => {
       <Harness jump={{ kind: 'cache', cache: 'oh-assets', storeKey: AUTH, row: `GET ${AUTH}/logo.svg` }} />,
     );
     for (let i = 0; i < 6; i++) await flush();
-    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 4, 'oh-assets', 0, 50);
+    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 4, 'oh-assets', 0, 50, AUTH_SCOPE.origin);
     expect(onOpenCacheEntry).toHaveBeenLastCalledWith({
       cache: 'oh-assets',
       url: `${AUTH}/logo.svg`,
@@ -605,8 +605,8 @@ describe('Storage window — a page of several stores', () => {
     await clearAndConfirm();
     for (let i = 0; i < 3; i++) await flush();
     expect(deleteCache.mock.calls).toEqual([
-      [42, 0, 'oh-assets'],
-      [42, 4, 'oh-assets'],
+      [42, 0, 'oh-assets', PAGE_SCOPE.origin],
+      [42, 4, 'oh-assets', AUTH_SCOPE.origin],
     ]);
   });
 
@@ -686,7 +686,7 @@ describe('Storage window — a write the person pressed for', () => {
     fireEvent.click(rowDelete(0));
     expect(line()?.getAttribute('data-phase')).toBe('inflight');
     for (let i = 0; i < 3; i++) await flush();
-    expect(removeDomStorage).toHaveBeenCalledWith(42, 0, 'local', 'theme');
+    expect(removeDomStorage).toHaveBeenCalledWith(42, 0, 'local', 'theme', PAGE_SCOPE.origin);
     expect(landed()).toBe('settled success');
   });
 
@@ -726,7 +726,7 @@ describe('Storage window — a write the person pressed for', () => {
     expect(line()).toBeNull();
     fireEvent.click(bin);
     for (let i = 0; i < 3; i++) await flush();
-    expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app');
+    expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app', PAGE_SCOPE.origin);
     expect(landed()).toBe('settled success');
   });
 

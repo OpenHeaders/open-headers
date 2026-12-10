@@ -206,7 +206,7 @@ describe('readDomStorageInPage (injected reader)', () => {
   it('clips oversized values and flags them, keeping the full length', () => {
     withWindowStorage(fakeStorage({ big: 'x'.repeat(50) }), () => {
       const res = readDomStorageInPage('local', 100, 10);
-      expect(res.entries[0]).toMatchObject({ key: 'big', value: 'x'.repeat(10), valueLength: 50, clipped: true });
+      expect(res.entries?.[0]).toMatchObject({ key: 'big', value: 'x'.repeat(10), valueLength: 50, clipped: true });
     });
   });
 
@@ -215,6 +215,18 @@ describe('readDomStorageInPage (injected reader)', () => {
       const res = readDomStorageInPage('local', 2, 100);
       expect(res.entries).toHaveLength(2);
       expect(res.truncated).toBe(true);
+    });
+  });
+
+  it('answers for the store named alone — a frame of another origin has no entries to give', () => {
+    withWindowStorage(fakeStorage({ token: 'of-this-frame' }), () => {
+      const own = [{ key: 'token', value: 'of-this-frame', valueLength: 13 }];
+      expect(readDomStorageInPage('local', 100, 100, self.origin).entries).toEqual(own);
+      expect(readDomStorageInPage('local', 100, 100, null).entries).toEqual(own);
+      expect(readDomStorageInPage('local', 100, 100, 'https://auth.openheaders.io')).toEqual({
+        entries: null,
+        truncated: false,
+      });
     });
   });
 });
@@ -552,6 +564,20 @@ describe('injected writers', () => {
     });
   });
 
+  it('a delete and a clear that name another origin’s store leave this frame’s untouched', () => {
+    const local: Record<string, string> = { a: '1', b: '2' };
+    withWindowAreas(mutableStorage(local), mutableStorage({}), () => {
+      expect(removeDomStorageInPage('local', 'a', 'https://auth.openheaders.io')).toEqual({ ok: false });
+      expect(clearDomStorageInPage('local', 'https://auth.openheaders.io')).toEqual({ ok: false });
+      expect(local).toEqual({ a: '1', b: '2' });
+
+      expect(removeDomStorageInPage('local', 'a', self.origin)).toEqual({ ok: true });
+      expect(local).toEqual({ b: '2' });
+      expect(clearDomStorageInPage('local', self.origin)).toEqual({ ok: true });
+      expect(local).toEqual({});
+    });
+  });
+
   it('readDomStorageValueInPage returns the full value under the ceiling', () => {
     withWindowAreas(mutableStorage({ big: 'x'.repeat(50) }), mutableStorage({}), () => {
       expect(readDomStorageValueInPage('local', 'big', 100)).toEqual({ value: 'x'.repeat(50) });
@@ -673,12 +699,22 @@ describe('write wrappers', () => {
   it('removeDomStorageItem and clearDomStorage forward their args', async () => {
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
     expect(await removeDomStorageItem(42, 3, 'local', 'a')).toEqual({ ok: true });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'a']);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'a', null]);
 
     executeScriptSpy().mockClear();
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
     expect(await clearDomStorage(42, 3, 'session')).toEqual({ ok: true });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['session']);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['session', null]);
+  });
+
+  it('removeDomStorageItem and clearDomStorage name the store the write is for', async () => {
+    executeScriptSpy().mockResolvedValue([{ result: { ok: false } }]);
+    expect(await removeDomStorageItem(42, 0, 'local', 'a', 'https://auth.openheaders.io')).toEqual({ ok: false });
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'a', 'https://auth.openheaders.io']);
+
+    executeScriptSpy().mockClear();
+    expect(await clearDomStorage(42, 0, 'local', 'https://auth.openheaders.io')).toEqual({ ok: false });
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'https://auth.openheaders.io']);
   });
 
   it('setDomStorageItem and renameDomStorageItem name the store the write is for', async () => {
@@ -742,7 +778,18 @@ describe('getDomStorageEntries', () => {
     expect(res.entries).toEqual([]);
     const call = executeScriptSpy().mock.calls[0][0];
     expect(call.target).toEqual({ tabId: 42, frameIds: [7] });
-    expect(call.args).toEqual(['session', DOM_STORAGE_MAX_ENTRIES, DOM_STORAGE_VALUE_PREVIEW_MAX]);
+    expect(call.args).toEqual(['session', DOM_STORAGE_MAX_ENTRIES, DOM_STORAGE_VALUE_PREVIEW_MAX, null]);
+  });
+
+  it('names the store the read is for, and a frame of another origin gives no entries', async () => {
+    executeScriptSpy().mockResolvedValue([{ result: { entries: null, truncated: false } }]);
+    expect(await getDomStorageEntries(42, 0, 'local', 'https://auth.openheaders.io')).toEqual({ entries: null });
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([
+      'local',
+      DOM_STORAGE_MAX_ENTRIES,
+      DOM_STORAGE_VALUE_PREVIEW_MAX,
+      'https://auth.openheaders.io',
+    ]);
   });
 
   it('coerces an unknown area to local', async () => {

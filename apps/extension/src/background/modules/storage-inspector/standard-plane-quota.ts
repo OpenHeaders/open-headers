@@ -15,7 +15,12 @@ import { runInFrame } from './standard-plane';
  * self-contained by necessity. Exported so tests can exercise the
  * availability guards directly against a stubbed `navigator.storage`.
  */
-export async function readStorageEstimateInPage(): Promise<{ usage: number; quota: number } | null> {
+export async function readStorageEstimateInPage(
+  origin?: string | null,
+): Promise<{ usage: number; quota: number } | null> {
+  // `origin` names the store the read is for: a frame that holds
+  // another origin by now has no answer for it.
+  if (typeof origin === 'string' && self.origin !== origin) return null;
   if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
   try {
     const estimate = await navigator.storage.estimate();
@@ -29,8 +34,9 @@ export async function readStorageEstimateInPage(): Promise<{ usage: number; quot
 export async function getStorageQuotaInjected(
   tabId: number,
   frameId: number,
+  origin: string | null,
 ): Promise<{ quota: StorageQuotaWire | null }> {
-  const result = await runInFrame(tabId, frameId, readStorageEstimateInPage, []);
+  const result = await runInFrame(tabId, frameId, readStorageEstimateInPage, [origin]);
   if (!result || typeof result.usage !== 'number' || typeof result.quota !== 'number') return { quota: null };
   return { quota: { usage: result.usage, quota: result.quota } };
 }

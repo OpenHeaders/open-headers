@@ -23,11 +23,6 @@ export const DOM_STORAGE_VALUE_PREVIEW_MAX = 16 * 1024;
 /** Full-value fetch ceiling (chars); past it the value is uneditable. */
 export const DOM_STORAGE_FULL_VALUE_MAX = 5 * 1024 * 1024;
 
-interface InjectedReadResult {
-  entries: DomStorageEntryWire[];
-  truncated: boolean;
-}
-
 /**
  * The injected funcs run INSIDE the target frame. Self-contained by
  * necessity — `chrome.scripting` serializes each function, so it can
@@ -35,7 +30,18 @@ interface InjectedReadResult {
  * exercise the clipping/truncation/failure rules directly against a
  * fake Storage.
  */
-export function readDomStorageInPage(area: 'local' | 'session', maxEntries: number, valuePreviewMax: number) {
+export function readDomStorageInPage(
+  area: 'local' | 'session',
+  maxEntries: number,
+  valuePreviewMax: number,
+  origin?: string | null,
+): {
+  entries: Array<{ key: string; value: string; valueLength: number; clipped?: boolean }> | null;
+  truncated: boolean;
+} {
+  // `origin` names the store the read is for: a frame that holds
+  // another origin by now has no answer for it.
+  if (typeof origin === 'string' && self.origin !== origin) return { entries: null, truncated: false };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   const entries: Array<{ key: string; value: string; valueLength: number; clipped?: boolean }> = [];
   let truncated = false;
@@ -119,13 +125,17 @@ export function renameDomStorageInPage(
   return { ok: true };
 }
 
-export function removeDomStorageInPage(area: 'local' | 'session', key: string) {
+/** `origin` as on `writeDomStorageInPage`. */
+export function removeDomStorageInPage(area: 'local' | 'session', key: string, origin?: string | null) {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   storage.removeItem(key);
   return { ok: true };
 }
 
-export function clearDomStorageInPage(area: 'local' | 'session') {
+/** `origin` as on `writeDomStorageInPage`. */
+export function clearDomStorageInPage(area: 'local' | 'session', origin?: string | null) {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   storage.clear();
   return { ok: true };
@@ -174,13 +184,15 @@ export async function getDomStorageEntries(
   tabId: number,
   frameId: number,
   area: DomStorageAreaWire,
+  origin?: string,
 ): Promise<{ entries: DomStorageEntryWire[] | null; truncated?: boolean }> {
   const result = await runInFrame(tabId, frameId, readDomStorageInPage, [
     coerceArea(area),
     DOM_STORAGE_MAX_ENTRIES,
     DOM_STORAGE_VALUE_PREVIEW_MAX,
+    storeOriginArg(origin),
   ]);
-  if (!result || !Array.isArray((result as InjectedReadResult).entries)) return { entries: null };
+  if (!result || !Array.isArray(result.entries)) return { entries: null };
   return { entries: result.entries, ...(result.truncated ? { truncated: true } : {}) };
 }
 
@@ -252,9 +264,14 @@ export async function removeDomStorageItem(
   frameId: number,
   area: DomStorageAreaWire,
   key: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof key !== 'string') return { ok: false };
-  const result = await runInFrame(tabId, frameId, removeDomStorageInPage, [coerceArea(area), key]);
+  const result = await runInFrame(tabId, frameId, removeDomStorageInPage, [
+    coerceArea(area),
+    key,
+    storeOriginArg(origin),
+  ]);
   return { ok: result?.ok === true };
 }
 
@@ -262,7 +279,8 @@ export async function clearDomStorage(
   tabId: number,
   frameId: number,
   area: DomStorageAreaWire,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
-  const result = await runInFrame(tabId, frameId, clearDomStorageInPage, [coerceArea(area)]);
+  const result = await runInFrame(tabId, frameId, clearDomStorageInPage, [coerceArea(area), storeOriginArg(origin)]);
   return { ok: result?.ok === true };
 }

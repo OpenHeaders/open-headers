@@ -278,7 +278,7 @@ describe('useIdbBrowser poll stability', () => {
       result.current.deleteRecord('{"n":1}');
     });
     await flush();
-    expect(deleteIndexedDbRecord).toHaveBeenCalledWith(42, 0, 'oh-app', 'kv', '{"n":1}');
+    expect(deleteIndexedDbRecord).toHaveBeenCalledWith(42, 0, 'oh-app', 'kv', '{"n":1}', SCOPE.origin);
     expect(readIndexedDbRecords.mock.calls.length).toBe(readsBefore + 1);
     expect(result.current.mutationFailed).toBe(false);
 
@@ -287,7 +287,7 @@ describe('useIdbBrowser poll stability', () => {
       result.current.clearStore(database, 'kv');
     });
     await flush();
-    expect(clearIndexedDbStore).toHaveBeenCalledWith(42, 0, 'oh-app', 'kv');
+    expect(clearIndexedDbStore).toHaveBeenCalledWith(42, 0, 'oh-app', 'kv', SCOPE.origin);
     expect(readIndexedDbRecords.mock.calls.length).toBe(readsBefore + 2);
   });
 
@@ -320,7 +320,7 @@ describe('useIdbBrowser poll stability', () => {
     // The index change resets the page and the read carries the index.
     expect(result.current.index).toBe('by-user');
     expect(result.current.page).toBe(0);
-    expect(readIndexedDbRecords.mock.calls.at(-1)).toEqual([42, 0, 'oh-app', 'orders', 0, 50, 'by-user']);
+    expect(readIndexedDbRecords.mock.calls.at(-1)).toEqual([42, 0, 'oh-app', 'orders', 0, 50, 'by-user', SCOPE.origin]);
 
     // A re-list that drops the index falls back to the primary cursor.
     listIndexedDb.mockImplementation(() =>
@@ -335,7 +335,7 @@ describe('useIdbBrowser poll stability', () => {
     await flush(5_000);
     await flush();
     expect(result.current.index).toBeNull();
-    expect(readIndexedDbRecords.mock.calls.at(-1)).toEqual([42, 0, 'oh-app', 'orders', 0, 50, undefined]);
+    expect(readIndexedDbRecords.mock.calls.at(-1)).toEqual([42, 0, 'oh-app', 'orders', 0, 50, undefined, SCOPE.origin]);
   });
 
   it('flags a failed delete and re-lists after a database delete', async () => {
@@ -361,7 +361,7 @@ describe('useIdbBrowser poll stability', () => {
       result.current.deleteDatabase(database);
     });
     await flush();
-    expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app');
+    expect(deleteIndexedDbDatabase).toHaveBeenCalledWith(42, 0, 'oh-app', SCOPE.origin);
     expect(listIndexedDb.mock.calls.length).toBe(listsBefore + 1);
     expect(result.current.mutationFailed).toBe(false);
   });
@@ -419,13 +419,13 @@ describe('useIdbBrowser across the page’s stores', () => {
     });
     await flush();
     expect(result.current.selection?.store).toBe(NESTED);
-    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined);
+    expect(readIndexedDbRecords).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', 0, 50, undefined, NESTED_SCOPE.origin);
 
     act(() => {
       result.current.deleteRecord('{"n":1}');
     });
     await flush();
-    expect(deleteIndexedDbRecord).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', '{"n":1}');
+    expect(deleteIndexedDbRecord).toHaveBeenLastCalledWith(42, 8, 'oh-app', 'kv', '{"n":1}', NESTED_SCOPE.origin);
 
     // A row's clear and delete go to the row's store, whatever is opened.
     const [pageDb, nestedDb] = result.current.databases ?? [];
@@ -433,12 +433,12 @@ describe('useIdbBrowser across the page’s stores', () => {
       result.current.clearStore(pageDb, 'kv');
     });
     await flush();
-    expect(clearIndexedDbStore).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv');
+    expect(clearIndexedDbStore).toHaveBeenLastCalledWith(42, 0, 'oh-app', 'kv', SCOPE.origin);
     act(() => {
       result.current.deleteDatabase(nestedDb);
     });
     await flush();
-    expect(deleteIndexedDbDatabase).toHaveBeenLastCalledWith(42, 8, 'oh-app');
+    expect(deleteIndexedDbDatabase).toHaveBeenLastCalledWith(42, 8, 'oh-app', NESTED_SCOPE.origin);
   });
 
   it('never shows one store’s records under another store’s object store of the same name', async () => {
@@ -507,7 +507,7 @@ describe('useIdbBrowser across the page’s stores', () => {
       ok = await result.current.clearListed();
     });
     expect(ok).toBe(true);
-    expect(deleteIndexedDbDatabase.mock.calls).toEqual([[42, 0, 'oh-app']]);
+    expect(deleteIndexedDbDatabase.mock.calls).toEqual([[42, 0, 'oh-app', SCOPE.origin]]);
 
     // One blocked delete fails the sweep; the rest still go.
     rerender({ listed: TWO_STORES });
@@ -518,8 +518,8 @@ describe('useIdbBrowser across the page’s stores', () => {
     });
     expect(ok).toBe(false);
     expect(deleteIndexedDbDatabase.mock.calls).toEqual([
-      [42, 0, 'oh-app'],
-      [42, 8, 'oh-nested'],
+      [42, 0, 'oh-app', SCOPE.origin],
+      [42, 8, 'oh-nested', NESTED_SCOPE.origin],
     ]);
     expect(result.current.mutationFailed).toBe(true);
   });
@@ -634,7 +634,7 @@ describe('useCacheBrowser poll stability', () => {
       result.current.selectCache(PAGE.key, 'oh-assets-v1');
     });
     await flush();
-    expect(readCacheEntries).toHaveBeenCalledWith(42, 0, 'oh-assets-v1', 0, 50);
+    expect(readCacheEntries).toHaveBeenCalledWith(42, 0, 'oh-assets-v1', 0, 50, SCOPE.origin);
     expect(result.current.selection).toEqual({ store: PAGE, cache: 'oh-assets-v1' });
 
     listCaches.mockImplementation(() => Promise.resolve([]));
@@ -686,7 +686,14 @@ describe('useCacheBrowser poll stability', () => {
       result.current.deleteEntry('https://openheaders.io/asset-0.js', 'GET');
     });
     await flush();
-    expect(deleteCacheEntry).toHaveBeenCalledWith(42, 0, 'oh-assets-v1', 'https://openheaders.io/asset-0.js', 'GET');
+    expect(deleteCacheEntry).toHaveBeenCalledWith(
+      42,
+      0,
+      'oh-assets-v1',
+      'https://openheaders.io/asset-0.js',
+      'GET',
+      SCOPE.origin,
+    );
     expect(readCacheEntries.mock.calls.length).toBe(readsBefore + 1);
     expect(result.current.mutationFailed).toBe(false);
 
@@ -696,7 +703,7 @@ describe('useCacheBrowser poll stability', () => {
       result.current.deleteCache(target);
     });
     await flush();
-    expect(deleteCache).toHaveBeenCalledWith(42, 0, 'oh-assets-v1');
+    expect(deleteCache).toHaveBeenCalledWith(42, 0, 'oh-assets-v1', SCOPE.origin);
     expect(listCaches.mock.calls.length).toBe(listsBefore + 1);
   });
 
@@ -723,7 +730,7 @@ describe('useCacheBrowser poll stability', () => {
     });
     await flush();
     expect(result.current.selection?.store).toBe(NESTED);
-    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 8, 'oh-assets-v1', 0, 50);
+    expect(readCacheEntries).toHaveBeenLastCalledWith(42, 8, 'oh-assets-v1', 0, 50, NESTED_SCOPE.origin);
     act(() => {
       result.current.deleteEntry('https://openheaders.io/asset-0.js', 'GET');
     });
@@ -734,6 +741,7 @@ describe('useCacheBrowser poll stability', () => {
       'oh-assets-v1',
       'https://openheaders.io/asset-0.js',
       'GET',
+      NESTED_SCOPE.origin,
     );
 
     const [pageCache] = result.current.caches ?? [];
@@ -741,7 +749,7 @@ describe('useCacheBrowser poll stability', () => {
       result.current.deleteCache(pageCache);
     });
     await flush();
-    expect(deleteCache).toHaveBeenLastCalledWith(42, 0, 'oh-assets-v1');
+    expect(deleteCache).toHaveBeenLastCalledWith(42, 0, 'oh-assets-v1', SCOPE.origin);
 
     // Its store unticked, the opened cache closes; the sweep clears what is listed.
     rerender({ listed: PAGE_ALONE });
@@ -751,7 +759,7 @@ describe('useCacheBrowser poll stability', () => {
     await act(async () => {
       await result.current.clearListed();
     });
-    expect(deleteCache.mock.calls).toEqual([[42, 0, 'oh-assets-v1']]);
+    expect(deleteCache.mock.calls).toEqual([[42, 0, 'oh-assets-v1', SCOPE.origin]]);
   });
 
   it('flags a failed delete', async () => {
@@ -895,8 +903,8 @@ describe('useStorageUsage — the page’s stores as one set', () => {
     });
     await flush();
     expect(clearSiteData.mock.calls).toEqual([
-      [42, 0, undefined],
-      [42, NESTED.scope.frameId, undefined],
+      [42, 0, undefined, SCOPE.origin],
+      [42, NESTED.scope.frameId, undefined, NESTED.scope.origin],
     ]);
     expect(readQuota.mock.calls.length).toBe(readsBefore + TWO_STORES.length);
     expect(result.current.clearFailed).toBe(false);
@@ -910,7 +918,7 @@ describe('useStorageUsage — the page’s stores as one set', () => {
       result.current.clearListed(['cacheStorage', 'cookies']);
     });
     await flush();
-    expect(clearSiteData.mock.calls).toEqual([[42, 0, ['cacheStorage', 'cookies']]]);
+    expect(clearSiteData.mock.calls).toEqual([[42, 0, ['cacheStorage', 'cookies'], SCOPE.origin]]);
   });
 
   it('flags a failed clear when one listed store’s clear fails, and still clears the others', async () => {
@@ -939,7 +947,7 @@ describe('useStorageUsage — the page’s stores as one set', () => {
       result.current.setQuotaOverride(PAGE, 20_000_000);
     });
     await flush();
-    expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, 20_000_000);
+    expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, 20_000_000, SCOPE.origin);
     expect(readQuota.mock.calls.length).toBe(readsBefore + 1);
     expect(result.current.overrideFailedStore).toBeNull();
 
@@ -947,7 +955,7 @@ describe('useStorageUsage — the page’s stores as one set', () => {
       result.current.setQuotaOverride(PAGE, null);
     });
     await flush();
-    expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, null);
+    expect(setQuotaOverride).toHaveBeenCalledWith(42, 0, null, SCOPE.origin);
   });
 
   it('holds a failed override with its store, until that store’s next one succeeds', async () => {
@@ -960,7 +968,7 @@ describe('useStorageUsage — the page’s stores as one set', () => {
       result.current.setQuotaOverride(NESTED, 20_000_000);
     });
     await flush();
-    expect(setQuotaOverride).toHaveBeenCalledWith(42, NESTED.scope.frameId, 20_000_000);
+    expect(setQuotaOverride).toHaveBeenCalledWith(42, NESTED.scope.frameId, 20_000_000, NESTED.scope.origin);
     expect(result.current.overrideFailedStore).toBe(NESTED.key);
 
     // Another store's success does not answer for it.

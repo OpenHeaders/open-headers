@@ -14,7 +14,8 @@
  * opens every database). Same poll-loop discipline as the rest of the
  * tool window: token-guarded fetches, structural dedupe before every
  * `setState` (RPCs return fresh identities), callbacks keyed on
- * primitives.
+ * primitives. Every read and delete names its store's origin: a frame
+ * that holds another origin by now answers nothing and deletes nothing.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import { useInspectedTabId } from '../inspected-tab-context';
 import type { IdbDatabase, IdbRecordsPage } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 import type { StorageStore } from './storage-stores';
+import { notifyStoreUnanswered } from './store-unanswered-notifier';
 import { countStoreReads, joinListedReads, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const IDB_POLL_MS = 5000;
@@ -148,7 +150,9 @@ export function useIdbBrowser(
 
   const listStore = useMemo(
     () =>
-      host === null || tabId === null ? null : (store: StorageStore) => host.listIndexedDb(tabId, store.scope.frameId),
+      host === null || tabId === null
+        ? null
+        : (store: StorageStore) => host.listIndexedDb(tabId, store.scope.frameId, store.scope.origin),
     [host, tabId],
   );
   const { reads, readAll } = useStoreReads(roster, active, IDB_POLL_MS, listStore, idbDatabasesEqual);
@@ -188,6 +192,7 @@ export function useIdbBrowser(
   // a new callback (and thereby resets the records grid) while the same
   // object store stays selected.
   const frameId = openedStore?.scope.frameId ?? null;
+  const origin = openedStore?.scope.origin;
   const target =
     openedStore === null ? null : JSON.stringify([openedStore.key, frameId, database, objectStore, index, page]);
 
@@ -203,13 +208,14 @@ export function useIdbBrowser(
       page,
       IDB_PAGE_SIZE,
       index ?? undefined,
+      origin,
     );
     if (token !== tokenRef.current) return;
     if (result === null) return; // transient failure — keep the last page
     setRecordsRead((prev) =>
       prev && prev.target === target && idbRecordsPageEqual(prev.page, result) ? prev : { target, page: result },
     );
-  }, [active, host, tabId, frameId, database, objectStore, index, page, target]);
+  }, [active, host, tabId, frameId, origin, database, objectStore, index, page, target]);
   const recordsPage = recordsRead !== null && recordsRead.target === target ? recordsRead.page : null;
 
   // Selection or page change → read immediately; the page held for the
@@ -298,53 +304,63 @@ export function useIdbBrowser(
     await Promise.all([readAll(), readRecords()]);
   }, [readAll, readRecords]);
 
+  const settleMutation = useCallback((ok: boolean): boolean => {
+    setMutationFailed(!ok);
+    if (!ok) notifyStoreUnanswered();
+    return ok;
+  }, []);
+
   // Every mutation refetches through the same read path (invalidation
   // discipline) — the grid never trusts a delete's local outcome.
   const deleteRecord = useCallback(
     async (primaryKeyWire: string): Promise<boolean> => {
       if (!host || tabId === null || frameId === null || database === null || objectStore === null) return false;
-      const ok = await host.deleteIndexedDbRecord(tabId, frameId, database, objectStore, primaryKeyWire);
-      setMutationFailed(!ok);
+      const ok = settleMutation(
+        await host.deleteIndexedDbRecord(tabId, frameId, database, objectStore, primaryKeyWire, origin),
+      );
       void readRecords();
       return ok;
     },
-    [host, tabId, frameId, database, objectStore, readRecords],
+    [host, tabId, frameId, origin, database, objectStore, readRecords, settleMutation],
   );
 
   const clearStore = useCallback(
     async (db: StoredIdbDatabase, objectStoreName: string): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      const ok = await host.clearIndexedDbStore(tabId, db.store.scope.frameId, db.name, objectStoreName);
-      setMutationFailed(!ok);
+      const { frameId: storeFrame, origin: storeOrigin } = db.store.scope;
+      const ok = settleMutation(
+        await host.clearIndexedDbStore(tabId, storeFrame, db.name, objectStoreName, storeOrigin),
+      );
       void readRecords();
       return ok;
     },
-    [host, tabId, readRecords],
+    [host, tabId, readRecords, settleMutation],
   );
 
   const deleteDatabase = useCallback(
     async (db: StoredIdbDatabase): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      const ok = await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name);
-      setMutationFailed(!ok);
+      const ok = settleMutation(
+        await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name, db.store.scope.origin),
+      );
       // The stale-selection effect prunes a selection inside the
       // deleted database once the re-list lands.
       void readAll();
       return ok;
     },
-    [host, tabId, readAll],
+    [host, tabId, readAll, settleMutation],
   );
 
   const clearListed = useCallback(async (): Promise<boolean> => {
     if (!host || tabId === null) return false;
     let ok = true;
     for (const db of databases ?? []) {
-      ok = (await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name)) && ok;
+      ok = (await host.deleteIndexedDbDatabase(tabId, db.store.scope.frameId, db.name, db.store.scope.origin)) && ok;
     }
-    setMutationFailed(!ok);
+    settleMutation(ok);
     void readAll();
     return ok;
-  }, [host, tabId, databases, readAll]);
+  }, [host, tabId, databases, readAll, settleMutation]);
 
   return {
     databases,

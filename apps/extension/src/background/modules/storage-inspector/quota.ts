@@ -12,12 +12,17 @@
  * and binds an origin's own store alone — the page-side API has no such
  * control and nothing names an embedded store, so a detached tab and an
  * embedded store both read a failed override, never a silent no-op.
+ *
+ * A call names the store it is for (`origin`): a frame whose origin of
+ * the moment is no longer the store's is not read by the CDP tier and
+ * gets no simulation.
  */
 
 import type { StorageQuotaBreakdownWire, StorageQuotaWire } from '@openheaders/core/bridge';
 import type { CdpSend } from './cdp-plane-caches';
 import { getAttachedStorageCdpSend } from './cdp-tier';
-import { frameSecurityOrigin } from './frame-origin';
+import { storeSecurityOrigin } from './frame-origin';
+import { storeOriginArg } from './standard-plane';
 import { getStorageQuotaInjected } from './standard-plane-quota';
 
 interface RawUsageBreakdownRow {
@@ -47,16 +52,21 @@ async function getQuotaViaCdp(send: CdpSend, origin: string): Promise<StorageQuo
   }
 }
 
-export async function setQuotaOverride(tabId: number, frameId: number, quotaBytes?: number): Promise<{ ok: boolean }> {
+export async function setQuotaOverride(
+  tabId: number,
+  frameId: number,
+  quotaBytes?: number,
+  origin?: string,
+): Promise<{ ok: boolean }> {
   if (quotaBytes !== undefined && !(Number.isFinite(quotaBytes) && quotaBytes >= 0)) return { ok: false };
   const send = getAttachedStorageCdpSend(tabId);
   if (!send) return { ok: false };
-  const origin = await frameSecurityOrigin(tabId, frameId);
-  if (origin === null) return { ok: false };
+  const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOriginArg(origin));
+  if (frameOrigin === null) return { ok: false };
   try {
     await send(
       'Storage.overrideQuotaForOrigin',
-      quotaBytes === undefined ? { origin } : { origin, quotaSize: quotaBytes },
+      quotaBytes === undefined ? { origin: frameOrigin } : { origin: frameOrigin, quotaSize: quotaBytes },
     );
     return { ok: true };
   } catch {
@@ -64,14 +74,19 @@ export async function setQuotaOverride(tabId: number, frameId: number, quotaByte
   }
 }
 
-export async function getStorageQuota(tabId: number, frameId: number): Promise<{ quota: StorageQuotaWire | null }> {
+export async function getStorageQuota(
+  tabId: number,
+  frameId: number,
+  origin?: string,
+): Promise<{ quota: StorageQuotaWire | null }> {
+  const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await getQuotaViaCdp(send, origin);
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
+      const viaCdp = await getQuotaViaCdp(send, frameOrigin);
       if (viaCdp !== null) return { quota: viaCdp };
     }
   }
-  return getStorageQuotaInjected(tabId, frameId);
+  return getStorageQuotaInjected(tabId, frameId, storeOrigin);
 }

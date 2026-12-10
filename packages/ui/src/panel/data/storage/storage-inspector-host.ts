@@ -251,9 +251,23 @@ export type SiteDataType =
 /** Which storage type a host-pushed invalidation says went stale. */
 export type StorageInvalidationKind = 'indexeddb' | 'cachestorage';
 
+/**
+ * Every call that goes through a frame takes the `origin` of the store
+ * it is for. A frame is only how a store is reached: it can come to hold
+ * another origin (the tab went to another site), and then it gives a
+ * read no answer and a write nothing. A host or peer that does not check
+ * reaches the frame as it is.
+ */
 export interface StorageInspectorHost {
   listScopes(tabId: number): Promise<ReadonlyArray<StorageScope> | null>;
-  readDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<DomStorageSnapshot | null>;
+  /** One area's entries; `null` when the frame did not answer for the
+   *  store. */
+  readDomStorage(
+    tabId: number,
+    frameId: number,
+    area: DomStorageArea,
+    origin?: string,
+  ): Promise<DomStorageSnapshot | null>;
   /** One entry's full value. `origin` names the store the read is for:
    *  a frame that holds another origin by now does not answer for it. */
   readDomStorageValue(
@@ -287,10 +301,16 @@ export interface StorageInspectorHost {
     value: string,
     origin?: string,
   ): Promise<DomStorageRenameResult>;
-  removeDomStorage(tabId: number, frameId: number, area: DomStorageArea, key: string): Promise<boolean>;
-  clearDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<boolean>;
+  removeDomStorage(
+    tabId: number,
+    frameId: number,
+    area: DomStorageArea,
+    key: string,
+    origin?: string,
+  ): Promise<boolean>;
+  clearDomStorage(tabId: number, frameId: number, area: DomStorageArea, origin?: string): Promise<boolean>;
   /** Enumerate the scope's IndexedDB databases; `null` when unreadable. */
-  listIndexedDb(tabId: number, frameId: number): Promise<ReadonlyArray<IdbDatabase> | null>;
+  listIndexedDb(tabId: number, frameId: number, origin?: string): Promise<ReadonlyArray<IdbDatabase> | null>;
   /** Cursor-paged, preview-serialized read of one object store;
    *  `index` scopes the read to one of the store's indexes (the key
    *  column becomes the index key, record identity stays the primary
@@ -303,6 +323,7 @@ export interface StorageInspectorHost {
     page: number,
     pageSize: number,
     index?: string,
+    origin?: string,
   ): Promise<IdbRecordsPage | null>;
   /** Lazy one-shot fetch of one record's value as a full text document;
    *  `origin` as on `readDomStorageValue`. */
@@ -334,13 +355,20 @@ export interface StorageInspectorHost {
     database: string,
     store: string,
     primaryKeyWire: string,
+    origin?: string,
   ): Promise<boolean>;
-  clearIndexedDbStore(tabId: number, frameId: number, database: string, store: string): Promise<boolean>;
+  clearIndexedDbStore(
+    tabId: number,
+    frameId: number,
+    database: string,
+    store: string,
+    origin?: string,
+  ): Promise<boolean>;
   /** `false` covers errors AND a blocked delete (page holds connections). */
-  deleteIndexedDbDatabase(tabId: number, frameId: number, database: string): Promise<boolean>;
+  deleteIndexedDbDatabase(tabId: number, frameId: number, database: string, origin?: string): Promise<boolean>;
   /** Enumerate the scope's Cache Storage caches; `null` when unreadable
    *  (including a non-secure context, where the API doesn't exist). */
-  listCaches(tabId: number, frameId: number): Promise<ReadonlyArray<CacheSummary> | null>;
+  listCaches(tabId: number, frameId: number, origin?: string): Promise<ReadonlyArray<CacheSummary> | null>;
   /** Paged read of one cache's entries — request metadata only. */
   readCacheEntries(
     tabId: number,
@@ -348,6 +376,7 @@ export interface StorageInspectorHost {
     cache: string,
     page: number,
     pageSize: number,
+    origin?: string,
   ): Promise<CacheEntriesPage | null>;
   /** Lazy one-shot fetch of one cache entry's stored response as a full
    *  editor document; `origin` as on `readDomStorageValue`. */
@@ -361,19 +390,19 @@ export interface StorageInspectorHost {
   ): Promise<StoreRead<CacheEntryDocument>>;
   /** Read the scope's storage usage against its origin quota; `null`
    *  when neither transport can answer (non-secure context, frame gone). */
-  readQuota(tabId: number, frameId: number): Promise<StorageQuota | null>;
+  readQuota(tabId: number, frameId: number, origin?: string): Promise<StorageQuota | null>;
   /** Clear one store's site data (DOM storage, IndexedDB, Cache
    *  Storage, service workers — that store's alone) and its host's
    *  cookies; `types` narrows the clear to a subset, absent means all
    *  six. `false` on any failure. */
-  clearSiteData(tabId: number, frameId: number, types?: ReadonlyArray<SiteDataType>): Promise<boolean>;
+  clearSiteData(tabId: number, frameId: number, types?: ReadonlyArray<SiteDataType>, origin?: string): Promise<boolean>;
   /** Simulate a custom storage quota for the scope's origin (attached
    *  tabs only); `null` clears the simulation. `false` on any failure —
    *  including a detached tab and a store embedded by another site,
    *  which have no override control. */
-  setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null): Promise<boolean>;
+  setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null, origin?: string): Promise<boolean>;
   /** Delete a whole named cache; `false` on any failure. */
-  deleteCache(tabId: number, frameId: number, cache: string): Promise<boolean>;
+  deleteCache(tabId: number, frameId: number, cache: string, origin?: string): Promise<boolean>;
   /** Delete one cache entry by its request URL (+ method, see the read
    *  shape). `origin` as on `writeDomStorage`. */
   deleteCacheEntry(

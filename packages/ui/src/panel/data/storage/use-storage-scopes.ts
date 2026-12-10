@@ -8,14 +8,24 @@
  * hidden DevTools window (`document.hidden`) skips ticks. There is no
  * frame-tree event to ride on the standard plane, so polling is the
  * live tier here.
+ *
+ * A store that went unanswered (`store-unanswered-notifier.ts`) says the
+ * page's stores changed under the list: the page is asked at once, and
+ * again while it settles. A timer sets when the page is asked, never
+ * what is said.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { useInspectedTabId } from '../inspected-tab-context';
 import type { StorageScope } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
+import { subscribeStoreUnanswered } from './store-unanswered-notifier';
 
 export const SCOPES_POLL_MS = 10_000;
+
+/** A page that is loading makes its frames within moments: after the
+ *  ask a store's silence starts, the page is asked again at these waits. */
+export const SCOPES_SETTLE_ASKS_MS: readonly number[] = [1000, 3000];
 
 /**
  * Structural compare for a scope re-list. Every poll returns a FRESH
@@ -67,6 +77,24 @@ export function useStorageScopes(): StorageScopesState {
       void listScopes();
     }, SCOPES_POLL_MS);
     return () => clearInterval(timer);
+  }, [available, listScopes]);
+
+  useEffect(() => {
+    if (!available) return;
+    let settling: ReturnType<typeof setTimeout>[] = [];
+    const stopSettling = (): void => {
+      for (const timer of settling) clearTimeout(timer);
+      settling = [];
+    };
+    const unsubscribe = subscribeStoreUnanswered(() => {
+      stopSettling();
+      void listScopes();
+      settling = SCOPES_SETTLE_ASKS_MS.map((wait) => setTimeout(() => void listScopes(), wait));
+    });
+    return () => {
+      unsubscribe();
+      stopSettling();
+    };
   }, [available, listScopes]);
 
   return { available, scopes, refresh: listScopes };

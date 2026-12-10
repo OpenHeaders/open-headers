@@ -482,9 +482,15 @@ export interface DevToolsRpc {
    * `entries` is `null` when injection fails (frame gone, page not
    * injectable). `truncated` marks an entry-count cap hit; per-value
    * clipping is flagged on the entry itself.
+   *
+   * `origin` names the store the call is for, here and on every call
+   * below that goes through a frame: a frame that holds another origin
+   * by now gives a read no answer (its `null`) and a write nothing
+   * (`ok: false`). A sender that leaves it out reaches the frame as it
+   * is.
    */
   getDomStorageEntries: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire };
+    req: { tabId: number; frameId: number; area: DomStorageAreaWire; origin?: string };
     res: { entries: ReadonlyArray<DomStorageEntryWire> | null; truncated?: boolean };
   };
 
@@ -549,13 +555,13 @@ export interface DevToolsRpc {
 
   /** Remove one DOM storage entry by key. */
   removeDomStorageItem: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string };
+    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string; origin?: string };
     res: { ok: boolean };
   };
 
   /** Clear the whole area for the scope's origin. */
   clearDomStorage: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire };
+    req: { tabId: number; frameId: number; area: DomStorageAreaWire; origin?: string };
     res: { ok: boolean };
   };
 
@@ -569,7 +575,7 @@ export interface DevToolsRpc {
    * IndexedDB reach (opaque origin, API unavailable).
    */
   listIndexedDbDatabases: {
-    req: { tabId: number; frameId: number };
+    req: { tabId: number; frameId: number; origin?: string };
     res: { databases: ReadonlyArray<IdbDatabaseWire> | null };
   };
 
@@ -592,6 +598,7 @@ export interface DevToolsRpc {
       page: number;
       pageSize: number;
       index?: string;
+      origin?: string;
     };
     res: { records: ReadonlyArray<IdbRecordWire> | null; truncated?: boolean };
   };
@@ -643,13 +650,13 @@ export interface DevToolsRpc {
    * failure, a gone database/store, and an undecodable key.
    */
   deleteIndexedDbRecord: {
-    req: { tabId: number; frameId: number; database: string; store: string; primaryKeyWire: string };
+    req: { tabId: number; frameId: number; database: string; store: string; primaryKeyWire: string; origin?: string };
     res: { ok: boolean };
   };
 
   /** Clear every record of one object store. */
   clearIndexedDbStore: {
-    req: { tabId: number; frameId: number; database: string; store: string };
+    req: { tabId: number; frameId: number; database: string; store: string; origin?: string };
     res: { ok: boolean };
   };
 
@@ -659,7 +666,7 @@ export interface DevToolsRpc {
    * indefinitely, so the panel surfaces failure rather than spinning.
    */
   deleteIndexedDbDatabase: {
-    req: { tabId: number; frameId: number; database: string };
+    req: { tabId: number; frameId: number; database: string; origin?: string };
     res: { ok: boolean };
   };
 
@@ -670,7 +677,7 @@ export interface DevToolsRpc {
    * panel renders an explanatory empty state, not an error).
    */
   listCacheStorageCaches: {
-    req: { tabId: number; frameId: number };
+    req: { tabId: number; frameId: number; origin?: string };
     res: { caches: ReadonlyArray<CacheStorageCacheWire> | null };
   };
 
@@ -682,7 +689,7 @@ export interface DevToolsRpc {
    * fails or the cache is gone.
    */
   getCacheStorageEntries: {
-    req: { tabId: number; frameId: number; cache: string; page: number; pageSize: number };
+    req: { tabId: number; frameId: number; cache: string; page: number; pageSize: number; origin?: string };
     res: { entries: ReadonlyArray<CacheEntryWire> | null; truncated?: boolean };
   };
 
@@ -695,7 +702,7 @@ export interface DevToolsRpc {
    * can answer.
    */
   getStorageQuota: {
-    req: { tabId: number; frameId: number };
+    req: { tabId: number; frameId: number; origin?: string };
     res: { quota: StorageQuotaWire | null };
   };
 
@@ -709,7 +716,7 @@ export interface DevToolsRpc {
    * to a subset; absent means all six.
    */
   clearSiteData: {
-    req: { tabId: number; frameId: number; types?: ReadonlyArray<SiteDataTypeWire> };
+    req: { tabId: number; frameId: number; types?: ReadonlyArray<SiteDataTypeWire>; origin?: string };
     res: { ok: boolean };
   };
 
@@ -722,7 +729,7 @@ export interface DevToolsRpc {
    * store alone), or the value is malformed.
    */
   setStorageQuotaOverride: {
-    req: { tabId: number; frameId: number; quotaBytes?: number };
+    req: { tabId: number; frameId: number; quotaBytes?: number; origin?: string };
     res: { ok: boolean };
   };
 
@@ -744,7 +751,7 @@ export interface DevToolsRpc {
 
   /** Delete a whole named cache. */
   deleteCacheStorageCache: {
-    req: { tabId: number; frameId: number; cache: string };
+    req: { tabId: number; frameId: number; cache: string; origin?: string };
     res: { ok: boolean };
   };
 

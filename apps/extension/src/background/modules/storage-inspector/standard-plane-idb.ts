@@ -85,7 +85,13 @@ type IdbKeyWireNode =
  * enumeration, paging and preview rules directly against a fake
  * IndexedDB implementation.
  */
-export async function listIdbDatabasesInPage(maxDatabases: number): Promise<{ databases: InjectedDatabase[] | null }> {
+export async function listIdbDatabasesInPage(
+  maxDatabases: number,
+  origin?: string | null,
+): Promise<{ databases: InjectedDatabase[] | null }> {
+  // `origin` names the store the read is for: a frame that holds
+  // another origin by now has no answer for it.
+  if (typeof origin === 'string' && self.origin !== origin) return { databases: null };
   if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return { databases: null };
   try {
     const infos = await indexedDB.databases();
@@ -145,10 +151,12 @@ export async function readIdbRecordsInPage(
   pageSize: number,
   previewMax: number,
   index: string | null = null,
+  origin?: string | null,
 ): Promise<{
   records: InjectedIdbRecord[] | null;
   truncated: boolean;
 }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { records: null, truncated: false };
   if (typeof indexedDB === 'undefined') return { records: null, truncated: false };
 
   // Type-tagged, depth- and length-capped preview of a structured-clone
@@ -843,11 +851,15 @@ export async function putIdbRecordInPage(
   }
 }
 
+/** `origin` names the store the delete is for — a frame that holds
+ *  another origin by now deletes nothing. */
 export async function deleteIdbRecordInPage(
   database: string,
   store: string,
   primaryKeyWire: string,
+  origin?: string | null,
 ): Promise<{ ok: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   if (typeof indexedDB === 'undefined') return { ok: false };
 
   // Decode the tagged wire key back into a real IDB key. Wrapped so a
@@ -937,7 +949,13 @@ export async function deleteIdbRecordInPage(
   }
 }
 
-export async function clearIdbStoreInPage(database: string, store: string): Promise<{ ok: boolean }> {
+/** `origin` as on `deleteIdbRecordInPage`. */
+export async function clearIdbStoreInPage(
+  database: string,
+  store: string,
+  origin?: string | null,
+): Promise<{ ok: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   if (typeof indexedDB === 'undefined') return { ok: false };
   try {
     const db = await new Promise<IDBDatabase | null>((resolve) => {
@@ -981,7 +999,9 @@ export async function clearIdbStoreInPage(database: string, store: string): Prom
   }
 }
 
-export async function deleteIdbDatabaseInPage(database: string): Promise<{ ok: boolean }> {
+/** `origin` as on `deleteIdbRecordInPage`. */
+export async function deleteIdbDatabaseInPage(database: string, origin?: string | null): Promise<{ ok: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   if (typeof indexedDB === 'undefined') return { ok: false };
   return new Promise<{ ok: boolean }>((resolve) => {
     try {
@@ -1000,8 +1020,9 @@ export async function deleteIdbDatabaseInPage(database: string): Promise<{ ok: b
 export async function listIndexedDbDatabases(
   tabId: number,
   frameId: number,
+  origin?: string,
 ): Promise<{ databases: IdbDatabaseWire[] | null }> {
-  const result = await runInFrame(tabId, frameId, listIdbDatabasesInPage, [IDB_MAX_DATABASES]);
+  const result = await runInFrame(tabId, frameId, listIdbDatabasesInPage, [IDB_MAX_DATABASES, storeOriginArg(origin)]);
   if (!result || !Array.isArray(result.databases)) return { databases: null };
   return {
     databases: result.databases.map((db) => ({
@@ -1025,6 +1046,7 @@ export async function getIndexedDbRecords(
   page: number,
   pageSize: number,
   index?: string,
+  origin?: string,
 ): Promise<{ records: IdbRecordWire[] | null; truncated?: boolean }> {
   if (typeof database !== 'string' || typeof store !== 'string') return { records: null };
   if (index !== undefined && typeof index !== 'string') return { records: null };
@@ -1038,6 +1060,7 @@ export async function getIndexedDbRecords(
     safePageSize,
     IDB_VALUE_PREVIEW_MAX,
     index ?? null,
+    storeOriginArg(origin),
   ]);
   if (!result || !Array.isArray(result.records)) return { records: null };
   return { records: result.records, ...(result.truncated ? { truncated: true } : {}) };
@@ -1102,11 +1125,17 @@ export async function deleteIndexedDbRecord(
   database: string,
   store: string,
   primaryKeyWire: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof database !== 'string' || typeof store !== 'string' || typeof primaryKeyWire !== 'string') {
     return { ok: false };
   }
-  const result = await runInFrame(tabId, frameId, deleteIdbRecordInPage, [database, store, primaryKeyWire]);
+  const result = await runInFrame(tabId, frameId, deleteIdbRecordInPage, [
+    database,
+    store,
+    primaryKeyWire,
+    storeOriginArg(origin),
+  ]);
   return { ok: result?.ok === true };
 }
 
@@ -1115,9 +1144,10 @@ export async function clearIndexedDbStore(
   frameId: number,
   database: string,
   store: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof database !== 'string' || typeof store !== 'string') return { ok: false };
-  const result = await runInFrame(tabId, frameId, clearIdbStoreInPage, [database, store]);
+  const result = await runInFrame(tabId, frameId, clearIdbStoreInPage, [database, store, storeOriginArg(origin)]);
   return { ok: result?.ok === true };
 }
 
@@ -1125,8 +1155,9 @@ export async function deleteIndexedDbDatabase(
   tabId: number,
   frameId: number,
   database: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof database !== 'string') return { ok: false };
-  const result = await runInFrame(tabId, frameId, deleteIdbDatabaseInPage, [database]);
+  const result = await runInFrame(tabId, frameId, deleteIdbDatabaseInPage, [database, storeOriginArg(origin)]);
   return { ok: result?.ok === true };
 }

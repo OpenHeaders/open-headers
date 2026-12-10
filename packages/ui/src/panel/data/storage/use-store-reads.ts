@@ -8,13 +8,16 @@
  * round reads every store at once and the consumer hears once.
  *
  * A read that fails keeps the store's last value; a store that has
- * never been read holds none. Every read returns fresh objects, so a
+ * never been read holds none. A store whose read goes unanswered where
+ * its last one was answered is noted (`store-unanswered-notifier.ts`):
+ * its frame is gone or holds another origin by now. Every read returns fresh objects, so a
  * round that changed nothing keeps the previous state object — the
  * consumers' lists and callbacks hang off its identity.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StorageStore } from './storage-stores';
+import { notifyStoreUnanswered } from './store-unanswered-notifier';
 
 export interface StoreRead<T> {
   /** `null` when the store has never been read. */
@@ -53,10 +56,13 @@ export function useStoreReads<T>(
   const generationRef = useRef(0);
   const rosterRef = useRef(roster);
   rosterRef.current = roster;
+  // The stores the last round left unanswered.
+  const unansweredRef = useRef<ReadonlySet<string>>(new Set());
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the read identity is the reset trigger
   useEffect(() => {
     generationRef.current++;
+    unansweredRef.current = new Set();
     setReads(NO_READS);
   }, [active, read]);
 
@@ -66,6 +72,10 @@ export function useStoreReads<T>(
     const stores = rosterRef.current;
     const results = await Promise.all(stores.map(read));
     if (generation !== generationRef.current) return;
+    const before = unansweredRef.current;
+    const unanswered = new Set(stores.filter((_, i) => results[i] === null).map((store) => store.key));
+    unansweredRef.current = unanswered;
+    if ([...unanswered].some((key) => !before.has(key))) notifyStoreUnanswered();
     setReads((prev) => {
       let changed = prev.size !== stores.length;
       const next = new Map<string, StoreRead<T>>();

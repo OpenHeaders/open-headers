@@ -40,7 +40,12 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   getDomStorageEntries: ({ message, respond }) => {
-    getDomStorageEntriesHandler(message.tabId as number, message.frameId as number, message.area as DomStorageAreaWire)
+    getDomStorageEntriesHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.area as DomStorageAreaWire,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageRead', `handler threw: ${err.message}`);
@@ -106,6 +111,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.frameId as number,
       message.area as DomStorageAreaWire,
       message.key as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -116,7 +122,12 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   clearDomStorage: ({ message, respond }) => {
-    clearDomStorageHandler(message.tabId as number, message.frameId as number, message.area as DomStorageAreaWire)
+    clearDomStorageHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.area as DomStorageAreaWire,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageWrite', `handler threw: ${err.message}`);
@@ -126,7 +137,11 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   listIndexedDbDatabases: ({ message, respond }) => {
-    listIndexedDbDatabasesHandler(message.tabId as number, message.frameId as number)
+    listIndexedDbDatabasesHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageIdb', `handler threw: ${err.message}`);
@@ -144,6 +159,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.page as number,
       message.pageSize as number,
       message.index as string | undefined,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -195,6 +211,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.database as string,
       message.store as string,
       message.primaryKeyWire as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -210,6 +227,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.frameId as number,
       message.database as string,
       message.store as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -220,7 +238,12 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   deleteIndexedDbDatabase: ({ message, respond }) => {
-    deleteIndexedDbDatabaseHandler(message.tabId as number, message.frameId as number, message.database as string)
+    deleteIndexedDbDatabaseHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.database as string,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageIdb', `handler threw: ${err.message}`);
@@ -230,7 +253,11 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   listCacheStorageCaches: ({ message, respond }) => {
-    listCacheStorageCachesHandler(message.tabId as number, message.frameId as number)
+    listCacheStorageCachesHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageCaches', `handler threw: ${err.message}`);
@@ -246,6 +273,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.cache as string,
       message.page as number,
       message.pageSize as number,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -273,7 +301,12 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   deleteCacheStorageCache: ({ message, respond }) => {
-    deleteCacheStorageCacheHandler(message.tabId as number, message.frameId as number, message.cache as string)
+    deleteCacheStorageCacheHandler(
+      message.tabId as number,
+      message.frameId as number,
+      message.cache as string,
+      message.origin as string | undefined,
+    )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageCaches', `handler threw: ${err.message}`);
@@ -283,7 +316,7 @@ export const storageInspectorHandlers: HandlerMap = {
   },
 
   getStorageQuota: ({ message, respond }) => {
-    getStorageQuotaHandler(message.tabId as number, message.frameId as number)
+    getStorageQuotaHandler(message.tabId as number, message.frameId as number, message.origin as string | undefined)
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageQuota', `handler threw: ${err.message}`);
@@ -297,6 +330,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.tabId as number,
       message.frameId as number,
       message.types as ReadonlyArray<SiteDataTypeWire> | undefined,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -311,6 +345,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.tabId as number,
       message.frameId as number,
       message.quotaBytes as number | undefined,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {

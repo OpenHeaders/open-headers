@@ -8,7 +8,9 @@
  * store of the roster while the area is wanted, listed or not. A read
  * that fails keeps the store's last entries (the view renders a soft
  * note instead of blanking); a store that has never been read is
- * unreadable. Writes ride the invalidation discipline: commit through
+ * unreadable. Every read and write names its store's origin: a frame
+ * that holds another origin by now answers nothing and writes nothing.
+ * Writes ride the invalidation discipline: commit through
  * the host, then refetch through the SAME read path — the grid never
  * renders data a write pushed, only what the next read observed.
  */
@@ -24,6 +26,7 @@ import type {
 } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 import type { StorageStore } from './storage-stores';
+import { notifyStoreUnanswered } from './store-unanswered-notifier';
 import { countStoreReads, joinListedReads, listedReadFailed, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const ENTRIES_POLL_MS = 2000;
@@ -97,7 +100,7 @@ export function useDomStorageSet(
     () =>
       host === null || tabId === null
         ? null
-        : (store: StorageStore) => host.readDomStorage(tabId, store.scope.frameId, area),
+        : (store: StorageStore) => host.readDomStorage(tabId, store.scope.frameId, area, store.scope.origin),
     [host, tabId, area],
   );
   const { reads, readAll } = useStoreReads(roster, active, ENTRIES_POLL_MS, readStore, snapshotsEqual);
@@ -121,6 +124,7 @@ export function useDomStorageSet(
   const settleWrite = useCallback(
     (ok: boolean): boolean => {
       setWriteFailed(!ok);
+      if (!ok) notifyStoreUnanswered();
       notifyDomStorageWrite();
       void readAll();
       return ok;
@@ -131,10 +135,10 @@ export function useDomStorageSet(
   const applyEdit = useCallback(
     async (store: StorageStore, originalKey: string | null, key: string, value: string): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      const { frameId } = store.scope;
-      let ok = await host.writeDomStorage(tabId, frameId, area, key, value);
+      const { frameId, origin } = store.scope;
+      let ok = await host.writeDomStorage(tabId, frameId, area, key, value, origin);
       if (ok && originalKey !== null && originalKey !== key) {
-        ok = await host.removeDomStorage(tabId, frameId, area, originalKey);
+        ok = await host.removeDomStorage(tabId, frameId, area, originalKey, origin);
       }
       return settleWrite(ok);
     },
@@ -144,7 +148,7 @@ export function useDomStorageSet(
   const removeEntry = useCallback(
     async (store: StorageStore, key: string): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      return settleWrite(await host.removeDomStorage(tabId, store.scope.frameId, area, key));
+      return settleWrite(await host.removeDomStorage(tabId, store.scope.frameId, area, key, store.scope.origin));
     },
     [host, tabId, area, settleWrite],
   );
@@ -152,14 +156,16 @@ export function useDomStorageSet(
   const clearListed = useCallback(async (): Promise<boolean> => {
     if (!host || tabId === null) return false;
     let ok = true;
-    for (const store of listed) ok = (await host.clearDomStorage(tabId, store.scope.frameId, area)) && ok;
+    for (const store of listed) {
+      ok = (await host.clearDomStorage(tabId, store.scope.frameId, area, store.scope.origin)) && ok;
+    }
     return settleWrite(ok);
   }, [host, tabId, area, listed, settleWrite]);
 
   const fetchFullValue = useCallback(
     async (store: StorageStore, key: string): Promise<DomStorageFullValue | null> => {
       if (!host || tabId === null) return null;
-      const read = await host.readDomStorageValue(tabId, store.scope.frameId, area, key);
+      const read = await host.readDomStorageValue(tabId, store.scope.frameId, area, key, store.scope.origin);
       return read.reached ? read.entry : null;
     },
     [host, tabId, area],

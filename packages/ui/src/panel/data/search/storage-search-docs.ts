@@ -108,7 +108,7 @@ async function readDomDoc(
   store: StorageStore,
   area: DomStorageArea,
 ): Promise<SearchDocInput | null> {
-  const snapshot = await host.readDomStorage(tabId, store.scope.frameId, area);
+  const snapshot = await host.readDomStorage(tabId, store.scope.frameId, area, store.scope.origin);
   if (!snapshot || snapshot.entries.length === 0) return null;
   return storageDoc(
     `st:dom:${area}:${store.key}`,
@@ -121,12 +121,21 @@ async function readDomDoc(
 }
 
 async function readIdbDocs(host: StorageInspectorHost, tabId: number, store: StorageStore): Promise<SearchDocInput[]> {
-  const frameId = store.scope.frameId;
-  const databases = await host.listIndexedDb(tabId, frameId);
+  const { frameId, origin } = store.scope;
+  const databases = await host.listIndexedDb(tabId, frameId, origin);
   if (!databases) return [];
   const reads = databases.flatMap((db) =>
     db.objectStores.map(async (objectStore) => {
-      const page = await host.readIndexedDbRecords(tabId, frameId, db.name, objectStore.name, 0, IDB_RECORDS_PAGE);
+      const page = await host.readIndexedDbRecords(
+        tabId,
+        frameId,
+        db.name,
+        objectStore.name,
+        0,
+        IDB_RECORDS_PAGE,
+        undefined,
+        origin,
+      );
       if (!page || page.records.length === 0) return null;
       return storageDoc(
         `st:idb:${store.key}:${db.name}/${objectStore.name}`,
@@ -149,11 +158,11 @@ async function readCacheDocs(
   tabId: number,
   store: StorageStore,
 ): Promise<SearchDocInput[]> {
-  const frameId = store.scope.frameId;
-  const caches = await host.listCaches(tabId, frameId);
+  const { frameId, origin } = store.scope;
+  const caches = await host.listCaches(tabId, frameId, origin);
   if (!caches) return [];
   const reads = caches.map(async (cache) => {
-    const page = await host.readCacheEntries(tabId, frameId, cache.name, 0, CACHE_ENTRIES_PAGE);
+    const page = await host.readCacheEntries(tabId, frameId, cache.name, 0, CACHE_ENTRIES_PAGE, origin);
     if (!page || page.entries.length === 0) return null;
     return storageDoc(
       `st:cache:${store.key}:${cache.name}`,

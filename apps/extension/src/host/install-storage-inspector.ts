@@ -43,9 +43,14 @@ setStorageInspectorHost({
       return null;
     }
   },
-  async readDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<DomStorageSnapshot | null> {
+  async readDomStorage(
+    tabId: number,
+    frameId: number,
+    area: DomStorageArea,
+    origin?: string,
+  ): Promise<DomStorageSnapshot | null> {
     try {
-      const res = await call('getDomStorageEntries', { tabId, frameId, area });
+      const res = await call('getDomStorageEntries', { tabId, frameId, area, origin });
       if (!res?.entries) return null;
       return { entries: res.entries, truncated: res.truncated ?? false };
     } catch (err) {
@@ -104,27 +109,33 @@ setStorageInspectorHost({
       return { ok: false };
     }
   },
-  async removeDomStorage(tabId: number, frameId: number, area: DomStorageArea, key: string): Promise<boolean> {
+  async removeDomStorage(
+    tabId: number,
+    frameId: number,
+    area: DomStorageArea,
+    key: string,
+    origin?: string,
+  ): Promise<boolean> {
     try {
-      const res = await call('removeDomStorageItem', { tabId, frameId, area, key });
+      const res = await call('removeDomStorageItem', { tabId, frameId, area, key, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `removeDomStorage ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async clearDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<boolean> {
+  async clearDomStorage(tabId: number, frameId: number, area: DomStorageArea, origin?: string): Promise<boolean> {
     try {
-      const res = await call('clearDomStorage', { tabId, frameId, area });
+      const res = await call('clearDomStorage', { tabId, frameId, area, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `clearDomStorage ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async listIndexedDb(tabId: number, frameId: number): Promise<readonly IdbDatabase[] | null> {
+  async listIndexedDb(tabId: number, frameId: number, origin?: string): Promise<readonly IdbDatabase[] | null> {
     try {
-      const res = await call('listIndexedDbDatabases', { tabId, frameId });
+      const res = await call('listIndexedDbDatabases', { tabId, frameId, origin });
       return res?.databases ?? null;
     } catch (err) {
       logger.info('StorageInspectorHost', `listIndexedDb ✗ tab ${tabId}: ${(err as Error).message}`);
@@ -139,9 +150,19 @@ setStorageInspectorHost({
     page: number,
     pageSize: number,
     index?: string,
+    origin?: string,
   ): Promise<IdbRecordsPage | null> {
     try {
-      const res = await call('getIndexedDbRecords', { tabId, frameId, database, store, page, pageSize, index });
+      const res = await call('getIndexedDbRecords', {
+        tabId,
+        frameId,
+        database,
+        store,
+        page,
+        pageSize,
+        index,
+        origin,
+      });
       if (!res?.records) return null;
       return { records: res.records, truncated: res.truncated ?? false };
     } catch (err) {
@@ -205,36 +226,43 @@ setStorageInspectorHost({
     database: string,
     store: string,
     primaryKeyWire: string,
+    origin?: string,
   ): Promise<boolean> {
     try {
-      const res = await call('deleteIndexedDbRecord', { tabId, frameId, database, store, primaryKeyWire });
+      const res = await call('deleteIndexedDbRecord', { tabId, frameId, database, store, primaryKeyWire, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `deleteIndexedDbRecord ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async clearIndexedDbStore(tabId: number, frameId: number, database: string, store: string): Promise<boolean> {
+  async clearIndexedDbStore(
+    tabId: number,
+    frameId: number,
+    database: string,
+    store: string,
+    origin?: string,
+  ): Promise<boolean> {
     try {
-      const res = await call('clearIndexedDbStore', { tabId, frameId, database, store });
+      const res = await call('clearIndexedDbStore', { tabId, frameId, database, store, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `clearIndexedDbStore ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async deleteIndexedDbDatabase(tabId: number, frameId: number, database: string): Promise<boolean> {
+  async deleteIndexedDbDatabase(tabId: number, frameId: number, database: string, origin?: string): Promise<boolean> {
     try {
-      const res = await call('deleteIndexedDbDatabase', { tabId, frameId, database });
+      const res = await call('deleteIndexedDbDatabase', { tabId, frameId, database, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `deleteIndexedDbDatabase ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async listCaches(tabId: number, frameId: number): Promise<readonly CacheSummary[] | null> {
+  async listCaches(tabId: number, frameId: number, origin?: string): Promise<readonly CacheSummary[] | null> {
     try {
-      const res = await call('listCacheStorageCaches', { tabId, frameId });
+      const res = await call('listCacheStorageCaches', { tabId, frameId, origin });
       return res?.caches ?? null;
     } catch (err) {
       logger.info('StorageInspectorHost', `listCaches ✗ tab ${tabId}: ${(err as Error).message}`);
@@ -247,9 +275,10 @@ setStorageInspectorHost({
     cache: string,
     page: number,
     pageSize: number,
+    origin?: string,
   ): Promise<CacheEntriesPage | null> {
     try {
-      const res = await call('getCacheStorageEntries', { tabId, frameId, cache, page, pageSize });
+      const res = await call('getCacheStorageEntries', { tabId, frameId, cache, page, pageSize, origin });
       if (!res?.entries) return null;
       return { entries: res.entries, truncated: res.truncated ?? false };
     } catch (err) {
@@ -274,30 +303,36 @@ setStorageInspectorHost({
       return { reached: false };
     }
   },
-  async readQuota(tabId: number, frameId: number): Promise<StorageQuota | null> {
+  async readQuota(tabId: number, frameId: number, origin?: string): Promise<StorageQuota | null> {
     try {
-      const res = await call('getStorageQuota', { tabId, frameId });
+      const res = await call('getStorageQuota', { tabId, frameId, origin });
       return res?.quota ?? null;
     } catch (err) {
       logger.info('StorageInspectorHost', `readQuota ✗ tab ${tabId}: ${(err as Error).message}`);
       return null;
     }
   },
-  async clearSiteData(tabId: number, frameId: number, types?: ReadonlyArray<SiteDataType>): Promise<boolean> {
+  async clearSiteData(
+    tabId: number,
+    frameId: number,
+    types?: ReadonlyArray<SiteDataType>,
+    origin?: string,
+  ): Promise<boolean> {
     try {
-      const res = await call('clearSiteData', { tabId, frameId, ...(types ? { types } : {}) });
+      const res = await call('clearSiteData', { tabId, frameId, ...(types ? { types } : {}), origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `clearSiteData ✗ tab ${tabId}: ${(err as Error).message}`);
       return false;
     }
   },
-  async setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null): Promise<boolean> {
+  async setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null, origin?: string): Promise<boolean> {
     try {
       const res = await call('setStorageQuotaOverride', {
         tabId,
         frameId,
         ...(quotaBytes === null ? {} : { quotaBytes }),
+        origin,
       });
       return res?.ok === true;
     } catch (err) {
@@ -305,9 +340,9 @@ setStorageInspectorHost({
       return false;
     }
   },
-  async deleteCache(tabId: number, frameId: number, cache: string): Promise<boolean> {
+  async deleteCache(tabId: number, frameId: number, cache: string, origin?: string): Promise<boolean> {
     try {
-      const res = await call('deleteCacheStorageCache', { tabId, frameId, cache });
+      const res = await call('deleteCacheStorageCache', { tabId, frameId, cache, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `deleteCache ✗ tab ${tabId}: ${(err as Error).message}`);

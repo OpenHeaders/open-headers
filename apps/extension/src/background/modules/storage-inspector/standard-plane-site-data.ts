@@ -28,7 +28,10 @@ export type StoreDataKind = Exclude<SiteDataTypeWire, 'cookies'>;
  * API for (Cache Storage and service workers outside a secure context)
  * holds nothing to clear.
  */
-export async function clearStoreInPage(kinds: StoreDataKind[]): Promise<{ ok: boolean }> {
+export async function clearStoreInPage(kinds: StoreDataKind[], origin?: string | null): Promise<{ ok: boolean }> {
+  // `origin` names the store the clear is for: a frame that holds
+  // another origin by now clears nothing.
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   let ok = true;
 
   if (kinds.includes('localStorage')) {
@@ -129,7 +132,8 @@ export async function clearFrameStore(
   tabId: number,
   frameId: number,
   kinds: ReadonlyArray<StoreDataKind>,
+  origin: string | null,
 ): Promise<{ ok: boolean }> {
-  const result = await runInFrame(tabId, frameId, clearStoreInPage, [[...kinds]]);
+  const result = await runInFrame(tabId, frameId, clearStoreInPage, [[...kinds], origin]);
   return { ok: result?.ok === true };
 }

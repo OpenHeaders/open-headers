@@ -183,7 +183,10 @@ describe('clearSiteData', () => {
     const injection = executeScriptSpy().mock.calls[0][0];
     expect(injection.target).toEqual({ tabId: 1, frameIds: [0] });
     expect(injection.func).toBe(clearStoreInPage);
-    expect(injection.args).toEqual([['cacheStorage', 'indexedDB', 'localStorage', 'serviceWorkers', 'sessionStorage']]);
+    expect(injection.args).toEqual([
+      ['cacheStorage', 'indexedDB', 'localStorage', 'serviceWorkers', 'sessionStorage'],
+      null,
+    ]);
     expect(cookiesGetAllSpy().mock.calls.map(([details]) => details)).toEqual([
       { domain: 'app.openheaders.io' },
       { url: 'https://app.openheaders.io/dashboard' },
@@ -197,7 +200,7 @@ describe('clearSiteData', () => {
     expect(await clearSiteData(1, 5, ['indexedDB', 'localStorage'])).toEqual({ ok: true });
 
     expect(executeScriptSpy().mock.calls[0][0].target).toEqual({ tabId: 1, frameIds: [5] });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['indexedDB', 'localStorage']]);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['indexedDB', 'localStorage'], null]);
     expect(chrome.browsingData.remove).not.toHaveBeenCalled();
   });
 
@@ -230,7 +233,7 @@ describe('clearSiteData', () => {
 
   it('leaves the cookies alone when they are not asked for', async () => {
     expect(await clearSiteData(1, 0, ['sessionStorage'])).toEqual({ ok: true });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['sessionStorage']]);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['sessionStorage'], null]);
     expect(getFrameSpy()).not.toHaveBeenCalled();
     expect(cookiesGetAllSpy()).not.toHaveBeenCalled();
   });
@@ -252,7 +255,7 @@ describe('clearSiteData', () => {
   it('narrows the clear to a provided types subset, dropping unknown entries', async () => {
     const withUnknown = ['cacheStorage', 'localStorage', 'passwords'] as ReadonlyArray<SiteDataTypeWire>;
     expect(await clearSiteData(1, 0, withUnknown)).toEqual({ ok: true });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['cacheStorage', 'localStorage']]);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([['cacheStorage', 'localStorage'], null]);
   });
 
   it('fails a provided-but-empty selection without touching anything', async () => {

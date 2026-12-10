@@ -16,7 +16,9 @@
  * every `setState` (RPCs return fresh identities), callbacks keyed on
  * primitives. Mutations (cache delete, entry delete) go to the store
  * their row came from and refetch through the read path — never trust
- * the local outcome.
+ * the local outcome. Every read and delete names its store's origin: a
+ * frame that holds another origin by now answers nothing and deletes
+ * nothing.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -24,6 +26,7 @@ import { useInspectedTabId } from '../inspected-tab-context';
 import type { CacheEntriesPage, CacheSummary } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 import type { StorageStore } from './storage-stores';
+import { notifyStoreUnanswered } from './store-unanswered-notifier';
 import { countStoreReads, joinListedReads, listedUnreadable, useStoreReads } from './use-store-reads';
 
 const CACHE_POLL_MS = 5000;
@@ -132,7 +135,9 @@ export function useCacheBrowser(
 
   const listStore = useMemo(
     () =>
-      host === null || tabId === null ? null : (store: StorageStore) => host.listCaches(tabId, store.scope.frameId),
+      host === null || tabId === null
+        ? null
+        : (store: StorageStore) => host.listCaches(tabId, store.scope.frameId, store.scope.origin),
     [host, tabId],
   );
   const { reads, readAll } = useStoreReads(roster, active, CACHE_POLL_MS, listStore, cachesEqual);
@@ -163,18 +168,19 @@ export function useCacheBrowser(
     [openedStore, cache],
   );
   const frameId = openedStore?.scope.frameId ?? null;
+  const origin = openedStore?.scope.origin;
   const target = openedStore === null ? null : JSON.stringify([openedStore.key, frameId, cache, page]);
 
   const readEntries = useCallback(async () => {
     if (!active || !host || tabId === null || frameId === null || cache === null || target === null) return;
     const token = tokenRef.current;
-    const result = await host.readCacheEntries(tabId, frameId, cache, page, CACHE_PAGE_SIZE);
+    const result = await host.readCacheEntries(tabId, frameId, cache, page, CACHE_PAGE_SIZE, origin);
     if (token !== tokenRef.current) return;
     if (result === null) return; // transient failure — keep the last page
     setEntriesRead((prev) =>
       prev && prev.target === target && cacheEntriesPageEqual(prev.page, result) ? prev : { target, page: result },
     );
-  }, [active, host, tabId, frameId, cache, page, target]);
+  }, [active, host, tabId, frameId, origin, cache, page, target]);
   const entriesPage = entriesRead !== null && entriesRead.target === target ? entriesRead.page : null;
 
   // Selection or page change → read immediately; the page held for the
@@ -238,42 +244,48 @@ export function useCacheBrowser(
     await Promise.all([readAll(), readEntries()]);
   }, [readAll, readEntries]);
 
+  const settleMutation = useCallback((ok: boolean): boolean => {
+    setMutationFailed(!ok);
+    if (!ok) notifyStoreUnanswered();
+    return ok;
+  }, []);
+
   // Mutations refetch through the same read path (invalidation
   // discipline) — the grid never trusts a delete's local outcome.
   const deleteCache = useCallback(
     async (target: StoredCache): Promise<boolean> => {
       if (!host || tabId === null) return false;
-      const ok = await host.deleteCache(tabId, target.store.scope.frameId, target.name);
-      setMutationFailed(!ok);
+      const ok = settleMutation(
+        await host.deleteCache(tabId, target.store.scope.frameId, target.name, target.store.scope.origin),
+      );
       // The stale-selection effect closes an entries view inside the
       // deleted cache once the re-list lands.
       void readAll();
       return ok;
     },
-    [host, tabId, readAll],
+    [host, tabId, readAll, settleMutation],
   );
 
   const deleteEntry = useCallback(
     async (url: string, method: string): Promise<boolean> => {
       if (!host || tabId === null || frameId === null || cache === null) return false;
-      const ok = await host.deleteCacheEntry(tabId, frameId, cache, url, method);
-      setMutationFailed(!ok);
+      const ok = settleMutation(await host.deleteCacheEntry(tabId, frameId, cache, url, method, origin));
       void readEntries();
       return ok;
     },
-    [host, tabId, frameId, cache, readEntries],
+    [host, tabId, frameId, origin, cache, readEntries, settleMutation],
   );
 
   const clearListed = useCallback(async (): Promise<boolean> => {
     if (!host || tabId === null) return false;
     let ok = true;
     for (const target of caches ?? []) {
-      ok = (await host.deleteCache(tabId, target.store.scope.frameId, target.name)) && ok;
+      ok = (await host.deleteCache(tabId, target.store.scope.frameId, target.name, target.store.scope.origin)) && ok;
     }
-    setMutationFailed(!ok);
+    settleMutation(ok);
     void readAll();
     return ok;
-  }, [host, tabId, caches, readAll]);
+  }, [host, tabId, caches, readAll, settleMutation]);
 
   return {
     caches,

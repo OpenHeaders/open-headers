@@ -9,7 +9,9 @@
  *
  * The CDP domain addresses caches per security origin, derived SW-side
  * through the shared `frame-origin.ts` helper — never trusted from the
- * panel. Page/pageSize clamps live here so both transports see the same
+ * panel. It reads by the frame's origin of the moment: a call made for
+ * a store that origin no longer is goes to the frame, which answers for
+ * itself. Page/pageSize clamps live here so both transports see the same
  * bounds.
  */
 
@@ -22,7 +24,7 @@ import {
   listCachesViaCdp,
 } from './cdp-plane-caches';
 import { getAttachedStorageCdpSend } from './cdp-tier';
-import { frameSecurityOrigin } from './frame-origin';
+import { storeSecurityOrigin } from './frame-origin';
 import { storeOriginArg } from './standard-plane';
 import {
   CACHE_PAGE_SIZE_DEFAULT,
@@ -38,16 +40,18 @@ import {
 export async function listCacheStorageCaches(
   tabId: number,
   frameId: number,
+  origin?: string,
 ): Promise<{ caches: CacheStorageCacheWire[] | null }> {
+  const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await listCachesViaCdp(send, origin, CACHES_MAX);
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
+      const viaCdp = await listCachesViaCdp(send, frameOrigin, CACHES_MAX);
       if (viaCdp !== null) return { caches: viaCdp };
     }
   }
-  return listCachesInjected(tabId, frameId);
+  return listCachesInjected(tabId, frameId, storeOrigin);
 }
 
 export async function getCacheStorageEntries(
@@ -56,20 +60,22 @@ export async function getCacheStorageEntries(
   cache: string,
   page: number,
   pageSize: number,
+  origin?: string,
 ): Promise<{ entries: CacheEntryWire[] | null; truncated?: boolean }> {
   if (typeof cache !== 'string') return { entries: null };
+  const storeOrigin = storeOriginArg(origin);
   const safePage = Number.isInteger(page) && page > 0 ? page : 0;
   const safePageSize =
     Number.isInteger(pageSize) && pageSize > 0 ? Math.min(pageSize, CACHE_PAGE_SIZE_MAX) : CACHE_PAGE_SIZE_DEFAULT;
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await getCacheEntriesViaCdp(send, origin, cache, safePage, safePageSize);
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
+      const viaCdp = await getCacheEntriesViaCdp(send, frameOrigin, cache, safePage, safePageSize);
       if (viaCdp !== null) return { entries: viaCdp.entries, ...(viaCdp.truncated ? { truncated: true } : {}) };
     }
   }
-  return getCacheEntriesInjected(tabId, frameId, cache, safePage, safePageSize);
+  return getCacheEntriesInjected(tabId, frameId, cache, safePage, safePageSize, storeOrigin);
 }
 
 export async function getCacheStorageEntryDocument(
@@ -84,10 +90,8 @@ export async function getCacheStorageEntryDocument(
   const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    // The CDP domain reads by the frame's origin of the moment: one that
-    // is no longer the store's is left to the frame's own answer.
-    const frameOrigin = await frameSecurityOrigin(tabId, frameId);
-    if (frameOrigin !== null && (storeOrigin === null || frameOrigin === storeOrigin)) {
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
       const viaCdp = await getCacheEntryDocumentViaCdp(send, frameOrigin, cache, url, method);
       if (viaCdp !== null) return { document: viaCdp };
     }
@@ -95,17 +99,23 @@ export async function getCacheStorageEntryDocument(
   return getCacheEntryDocumentInjected(tabId, frameId, cache, url, method, storeOrigin);
 }
 
-export async function deleteCacheStorageCache(tabId: number, frameId: number, cache: string): Promise<{ ok: boolean }> {
+export async function deleteCacheStorageCache(
+  tabId: number,
+  frameId: number,
+  cache: string,
+  origin?: string,
+): Promise<{ ok: boolean }> {
   if (typeof cache !== 'string') return { ok: false };
+  const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await deleteCacheViaCdp(send, origin, cache);
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
+      const viaCdp = await deleteCacheViaCdp(send, frameOrigin, cache);
       if (viaCdp !== null) return viaCdp;
     }
   }
-  return deleteCacheInjected(tabId, frameId, cache);
+  return deleteCacheInjected(tabId, frameId, cache, storeOrigin);
 }
 
 export async function deleteCacheStorageEntry(
@@ -120,10 +130,8 @@ export async function deleteCacheStorageEntry(
   const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    // As on the document read: a frame whose origin of the moment is not
-    // the store's is left to refuse the delete itself.
-    const frameOrigin = await frameSecurityOrigin(tabId, frameId);
-    if (frameOrigin !== null && (storeOrigin === null || frameOrigin === storeOrigin)) {
+    const frameOrigin = await storeSecurityOrigin(tabId, frameId, storeOrigin);
+    if (frameOrigin !== null) {
       const viaCdp = await deleteCacheEntryViaCdp(send, frameOrigin, cache, url);
       if (viaCdp !== null) return viaCdp;
     }

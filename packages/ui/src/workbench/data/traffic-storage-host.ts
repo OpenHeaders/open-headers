@@ -209,13 +209,18 @@ export function installTrafficStorageHost(): void {
       });
       return res?.scopes ?? null;
     },
-    async readDomStorage(handle: number, frameId: number, area: DomStorageArea): Promise<DomStorageSnapshot | null> {
+    async readDomStorage(
+      handle: number,
+      frameId: number,
+      area: DomStorageArea,
+      origin?: string,
+    ): Promise<DomStorageSnapshot | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{
         entries: ReadonlyArray<DomStorageSnapshot['entries'][number]> | null;
         truncated?: boolean;
-      }>(target.nodeId, 'getDomStorageEntries', { tabId: target.tabId, frameId, area });
+      }>(target.nodeId, 'getDomStorageEntries', { tabId: target.tabId, frameId, area, origin });
       if (!res?.entries) return null;
       return { entries: res.entries, truncated: res.truncated ?? false };
     },
@@ -280,7 +285,13 @@ export function installTrafficStorageHost(): void {
       if (!res) return { ok: false };
       return res.ok === true ? { ok: true } : { ok: false, ...(res.reason ? { reason: res.reason } : {}) };
     },
-    async removeDomStorage(handle: number, frameId: number, area: DomStorageArea, key: string): Promise<boolean> {
+    async removeDomStorage(
+      handle: number,
+      frameId: number,
+      area: DomStorageArea,
+      key: string,
+      origin?: string,
+    ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'removeDomStorageItem', {
@@ -288,26 +299,28 @@ export function installTrafficStorageHost(): void {
         frameId,
         area,
         key,
+        origin,
       });
       return res?.ok === true;
     },
-    async clearDomStorage(handle: number, frameId: number, area: DomStorageArea): Promise<boolean> {
+    async clearDomStorage(handle: number, frameId: number, area: DomStorageArea, origin?: string): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'clearDomStorage', {
         tabId: target.tabId,
         frameId,
         area,
+        origin,
       });
       return res?.ok === true;
     },
-    async listIndexedDb(handle: number, frameId: number): Promise<ReadonlyArray<IdbDatabase> | null> {
+    async listIndexedDb(handle: number, frameId: number, origin?: string): Promise<ReadonlyArray<IdbDatabase> | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{ databases: ReadonlyArray<IdbDatabase> | null }>(
         target.nodeId,
         'listIndexedDbDatabases',
-        { tabId: target.tabId, frameId },
+        { tabId: target.tabId, frameId, origin },
       );
       return res?.databases ?? null;
     },
@@ -319,13 +332,14 @@ export function installTrafficStorageHost(): void {
       page: number,
       pageSize: number,
       index?: string,
+      origin?: string,
     ): Promise<IdbRecordsPage | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{ records: IdbRecordsPage['records'] | null; truncated?: boolean }>(
         target.nodeId,
         'getIndexedDbRecords',
-        { tabId: target.tabId, frameId, database, store, page, pageSize, index },
+        { tabId: target.tabId, frameId, database, store, page, pageSize, index, origin },
       );
       if (!res?.records) return null;
       return { records: res.records, truncated: res.truncated ?? false };
@@ -377,6 +391,7 @@ export function installTrafficStorageHost(): void {
       database: string,
       store: string,
       primaryKeyWire: string,
+      origin?: string,
     ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
@@ -386,10 +401,17 @@ export function installTrafficStorageHost(): void {
         database,
         store,
         primaryKeyWire,
+        origin,
       });
       return res?.ok === true;
     },
-    async clearIndexedDbStore(handle: number, frameId: number, database: string, store: string): Promise<boolean> {
+    async clearIndexedDbStore(
+      handle: number,
+      frameId: number,
+      database: string,
+      store: string,
+      origin?: string,
+    ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'clearIndexedDbStore', {
@@ -397,26 +419,33 @@ export function installTrafficStorageHost(): void {
         frameId,
         database,
         store,
+        origin,
       });
       return res?.ok === true;
     },
-    async deleteIndexedDbDatabase(handle: number, frameId: number, database: string): Promise<boolean> {
+    async deleteIndexedDbDatabase(
+      handle: number,
+      frameId: number,
+      database: string,
+      origin?: string,
+    ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'deleteIndexedDbDatabase', {
         tabId: target.tabId,
         frameId,
         database,
+        origin,
       });
       return res?.ok === true;
     },
-    async listCaches(handle: number, frameId: number): Promise<ReadonlyArray<CacheSummary> | null> {
+    async listCaches(handle: number, frameId: number, origin?: string): Promise<ReadonlyArray<CacheSummary> | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{ caches: ReadonlyArray<CacheSummary> | null }>(
         target.nodeId,
         'listCacheStorageCaches',
-        { tabId: target.tabId, frameId },
+        { tabId: target.tabId, frameId, origin },
       );
       return res?.caches ?? null;
     },
@@ -426,13 +455,14 @@ export function installTrafficStorageHost(): void {
       cache: string,
       page: number,
       pageSize: number,
+      origin?: string,
     ): Promise<CacheEntriesPage | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{ entries: CacheEntriesPage['entries'] | null; truncated?: boolean }>(
         target.nodeId,
         'getCacheStorageEntries',
-        { tabId: target.tabId, frameId, cache, page, pageSize },
+        { tabId: target.tabId, frameId, cache, page, pageSize, origin },
       );
       if (!res?.entries) return null;
       return { entries: res.entries, truncated: res.truncated ?? false };
@@ -455,42 +485,56 @@ export function installTrafficStorageHost(): void {
       if (!res || res.unreachable) return { reached: false };
       return { reached: true, entry: res.document };
     },
-    async readQuota(handle: number, frameId: number): Promise<StorageQuota | null> {
+    async readQuota(handle: number, frameId: number, origin?: string): Promise<StorageQuota | null> {
       const target = targetOf(handle);
       if (!target) return null;
       const res = await relayCall<{ quota: StorageQuota | null }>(target.nodeId, 'getStorageQuota', {
         tabId: target.tabId,
         frameId,
+        origin,
       });
       return res?.quota ?? null;
     },
-    async clearSiteData(handle: number, frameId: number, types?: ReadonlyArray<SiteDataType>): Promise<boolean> {
+    async clearSiteData(
+      handle: number,
+      frameId: number,
+      types?: ReadonlyArray<SiteDataType>,
+      origin?: string,
+    ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'clearSiteData', {
         tabId: target.tabId,
         frameId,
         ...(types ? { types } : {}),
+        origin,
       });
       return res?.ok === true;
     },
-    async setQuotaOverride(handle: number, frameId: number, quotaBytes: number | null): Promise<boolean> {
+    async setQuotaOverride(
+      handle: number,
+      frameId: number,
+      quotaBytes: number | null,
+      origin?: string,
+    ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'setStorageQuotaOverride', {
         tabId: target.tabId,
         frameId,
         ...(quotaBytes === null ? {} : { quotaBytes }),
+        origin,
       });
       return res?.ok === true;
     },
-    async deleteCache(handle: number, frameId: number, cache: string): Promise<boolean> {
+    async deleteCache(handle: number, frameId: number, cache: string, origin?: string): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
       const res = await relayCall<{ ok: boolean }>(target.nodeId, 'deleteCacheStorageCache', {
         tabId: target.tabId,
         frameId,
         cache,
+        origin,
       });
       return res?.ok === true;
     },

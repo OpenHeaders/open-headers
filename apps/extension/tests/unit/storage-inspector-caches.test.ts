@@ -387,7 +387,7 @@ describe('arbitrated RPC surface — injected transport (detached)', () => {
   it('routes deletes through injection and forwards their args', async () => {
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
     expect(await deleteCacheStorageCache(1, 0, 'oh-assets-v1')).toEqual({ ok: true });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['oh-assets-v1']);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['oh-assets-v1', null]);
 
     executeScriptSpy().mockClear();
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
