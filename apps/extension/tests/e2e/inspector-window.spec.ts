@@ -113,6 +113,7 @@
  *      now says a body is kept only with Debug mode on, with the switch,
  *      which turns it on — the section then says the request was made too
  *      early, and the body the first debugger held stays gone.
+ *      The upload read as a text fills its pane, and the pane scrolls.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1345,7 +1346,7 @@ test('the Payload section shows a body its request event left out, and says why 
   // An upload with a file is drawn as its bytes, and reads as the form it is.
   await heldPage.evaluate(() => {
     const form = new FormData();
-    form.append('file', new Blob([new Uint8Array([0x00, 0xff, 0x10, 0x80])]), 'note.bin');
+    form.append('file', new Blob([new Uint8Array(20_000).fill(0xff)]), 'note.bin');
     return fetch('/api/user?oh-case=payload-upload', { method: 'POST', body: form }).then((answer) => answer.text());
   });
   await expect(rowsOf('payload-upload')).toHaveCount(1);
@@ -1354,6 +1355,18 @@ test('the Payload section shows a body its request event left out, and says why 
   await payload.getByRole('button', { name: 'UTF-8' }).click();
   await expect(payload).toContainText('filename="note.bin"', { timeout: 10_000 });
   await expect(notice).toHaveCount(0);
+  // The text is as tall as it is long: its pane scrolls, and the block inside is cut by no height of its own.
+  const block = payload.locator('pre.dt-body-pre');
+  await expect(block).toHaveCSS('max-height', 'none');
+  expect(
+    await block.evaluate((pre) => {
+      const pane = pre.closest('.dt-response-view-content');
+      return {
+        blockScrolls: pre.scrollHeight > pre.clientHeight + 1,
+        paneScrolls: pane !== null && pane.scrollHeight > pane.clientHeight + 1,
+      };
+    }),
+  ).toEqual({ blockScrolls: false, paneScrolls: true });
 
   // With the debugger off, the body it held went with it: no switch would bring it back.
   await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();

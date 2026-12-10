@@ -17,14 +17,14 @@
   color: var(--dt-text-muted);
 }
 
+/* A body as plain text. It is as tall as its text: the pane that holds it
+ * scrolls, never the block inside the pane. */
 .dt-body-pre {
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
   line-height: 1.5;
   margin: 0;
-  max-height: 480px;
-  overflow: auto;
-  overscroll-behavior: none;
+  flex: none;
   white-space: pre-wrap;
   word-break: break-word;
 }
