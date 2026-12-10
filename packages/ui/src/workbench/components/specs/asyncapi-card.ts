@@ -60,6 +60,7 @@ import {
   asyncApiSchemaRequiresAt,
 } from './asyncapi-schemas';
 import { joinedTypes, type SchemaDialect, schemaFields } from './schema-fields';
+import { SCHEMA_FACTS } from './schema-keywords';
 import {
   factsSection,
   fieldsSection,
@@ -145,18 +146,7 @@ function asyncApiReader(reading: AsyncApiReading): Reader {
     dialect: {
       root: reading.root,
       refPart: (ref) => namePart(reading, ref),
-      facts: [
-        ['format', 'bare'],
-        ['const', 'value'],
-        ['default', 'value'],
-        ['enum', 'list'],
-        ['minimum', 'value'],
-        ['maximum', 'value'],
-        ['minLength', 'value'],
-        ['maxLength', 'value'],
-        ['pattern', 'value'],
-        ['examples', 'list'],
-      ],
+      facts: SCHEMA_FACTS,
       writesAt: (at) => reading.plainKindAt(at) !== null,
       requiresAt: (at) => asyncApiSchemaRequiresAt(reading, at) && reading.takesWordsAt(at),
       allowsAt: (at) => asyncApiSchemaAllowsAt(reading, at) && reading.plainItemsAt(at) !== null,

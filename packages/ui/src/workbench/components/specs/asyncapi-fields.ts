@@ -25,7 +25,7 @@
  * written for it would pick for the person. An example is of its
  * message's payload; a binding's fields are its protocol's.
  *
- * A schema says what its type takes (`asyncapi-schema-keywords`), and
+ * A schema says what its type takes (`schema-keywords`), and
  * is asked wherever one in the format's own dialect is written
  * (`asyncapi-schemas`): a reusable schema, and any schema written
  * inside one or inside a message — a property, an array's items. One
@@ -42,13 +42,9 @@ import type { YAMLMap } from 'yaml';
 import { isMap, isScalar } from 'yaml';
 import { ASYNCAPI_COMPONENT_KINDS, type AsyncApiComponentKind } from './asyncapi-part-keys';
 import type { AsyncApiReading } from './asyncapi-reading';
-import {
-  type AsyncApiSchemaKeyword,
-  type AsyncApiSchemaSaid,
-  asyncApiSchemaKeywords,
-} from './asyncapi-schema-keywords';
 import { type AsyncApiSchemaFormatAt, asyncApiSchemaAt, asyncApiSchemaFormatRead } from './asyncapi-schemas';
 import { lastChannelRef, newBindingKey, newChannelAddress, newServerProtocol, scalarString } from './asyncapi-snippets';
+import { type SchemaKeyword, type SchemaSaid, schemaKeywords } from './schema-keywords';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
 import type { SpecPartField, SpecSnippet } from './spec-insertion';
 import { findPair, mapAt, yamlScalar } from './yaml-insert';
@@ -248,11 +244,11 @@ function fieldsOf(kind: AsyncApiComponentKind, type: string | undefined): readon
 }
 
 /** What the value written at a place says that its fields go by, and how a schema format is read of its text. */
-interface Written extends AsyncApiSchemaSaid {
+interface Written extends SchemaSaid {
   formatAt: AsyncApiSchemaFormatAt;
 }
 
-const schemaField = ({ keyword, snippet }: AsyncApiSchemaKeyword): Field => ({ keyword, text: () => snippet });
+const schemaField = ({ keyword, snippet }: SchemaKeyword): Field => ({ keyword, text: () => snippet });
 
 /**
  * What the value written at a place can say: a schema in the format's
@@ -260,7 +256,7 @@ const schemaField = ({ keyword, snippet }: AsyncApiSchemaKeyword): Field => ({ k
  * any other kind what its kind does.
  */
 function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
-  if (asyncApiSchemaAt(said.formatAt, path)) return asyncApiSchemaKeywords(said).map(schemaField);
+  if (asyncApiSchemaAt(said.formatAt, path)) return schemaKeywords(said).map(schemaField);
   const kind = kindAt(path);
   return kind === null ? [] : fieldsOf(kind, said.type);
 }
@@ -309,11 +305,11 @@ function formatWritten(root: YAMLMap): AsyncApiSchemaFormatAt {
 function schemaSnippet(root: YAMLMap, path: readonly string[], keyword: string): SpecSnippet | null {
   const schema = yamlMappingAt(root, path);
   if (schema === null || findPair(schema, '$ref') !== null || findPair(schema, keyword) !== null) return null;
-  const said: AsyncApiSchemaSaid = {
+  const said: SchemaSaid = {
     type: scalarString(schema, 'type') ?? undefined,
     says: (known) => findPair(schema, known) !== null,
   };
-  return asyncApiSchemaKeywords(said).find((known) => known.keyword === keyword)?.snippet ?? null;
+  return schemaKeywords(said).find((known) => known.keyword === keyword)?.snippet ?? null;
 }
 
 /**

@@ -2,8 +2,9 @@
  * AsyncAPI's schemas — the places of an AsyncAPI 3 document that hold a
  * schema, and what a schema's type is one of. What a schema's fields
  * read as is `schema-fields`'; what a schema can say by its type is
- * `asyncapi-schema-keywords`'; the sets the format closes for its other
- * parts are `asyncapi-fields`'.
+ * `schema-keywords`' — the format's dialect is JSON Schema's draft 07
+ * with a few keywords of its own; the sets the format closes for its
+ * other parts are `asyncapi-fields`'.
  *
  * A schema is written as a reusable one, as the payload or the headers
  * of a message — a reusable message, or a channel's own — and as the
