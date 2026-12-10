@@ -17,7 +17,8 @@
  * reader's to find (`spec-reading`). Two kinds of part are named by
  * their names and never by a reference: a tag by the operations that
  * list it, a security scheme by the requirements that ask for it — the
- * document's own, said as its `security` section, and an operation's.
+ * document's own, said as its `security` section, and an operation's
+ * (`openapi-security`).
  *
  * What names the part is said as the page says a part: an operation by
  * its method and the path or the webhook it is listed under, any other
@@ -28,7 +29,8 @@ import { openApiOperations, openApiOperationsTagged } from './openapi-links';
 import type { OpenApiComponentKind } from './openapi-part-keys';
 import { type OpenApiHeld, openApiHeldAt } from './openapi-places';
 import type { OpenApiPart, OpenApiReading } from './openapi-reading';
-import { isLocalRef, isRecord, list, own, pointerOf, pointerSegments, text, valueAt } from './spec-doc-values';
+import { openApiSecurityAsksFor } from './openapi-security';
+import { isLocalRef, own, pointerOf, pointerSegments, text, valueAt } from './spec-doc-values';
 import type { SpecValuePart } from './spec-value-shapes';
 
 /** The kind of reusable part a reference names, by what would stand in its place. */
@@ -78,17 +80,12 @@ function called(part: OpenApiPart): string {
     : part.name;
 }
 
-/** Whether a list of security requirements asks for a scheme. */
-function asksFor(security: unknown, scheme: string): boolean {
-  return list(security).some((requirement) => isRecord(requirement) && Object.hasOwn(requirement, scheme));
-}
-
 /** What asks for a security scheme by its name: the document's own requirements, then each operation that writes one. */
 function schemeUsers(reading: OpenApiReading, scheme: string): string[] {
   return [
-    ...(asksFor(reading.root.security, scheme) ? ['security'] : []),
+    ...(openApiSecurityAsksFor(reading.root.security, scheme) ? ['security'] : []),
     ...openApiOperations(reading)
-      .filter((operation) => asksFor(own(reading.read(operation).value, 'security'), scheme))
+      .filter((operation) => openApiSecurityAsksFor(own(reading.read(operation).value, 'security'), scheme))
       .map(called),
   ];
 }

@@ -5,9 +5,11 @@
  * part names; what refers to a reusable part.
  *
  * A scheme and a tag are named by their names, never by a reference: a
- * name leads to its part where the document lists one by that name. An
- * operation's tags say where their list is written (`openapi-tags`),
- * and so does an operation that names none yet.
+ * name leads to its part where the document lists one by that name.
+ * What a list of requirements says of its schemes is
+ * `openapi-security`'s. An operation's tags say where their list is
+ * written (`openapi-tags`), and so does an operation that names none
+ * yet.
  *
  * A schema the card's part writes itself says where its plain values
  * are written (`schema-fields`): a field's type and what it says beside
@@ -31,10 +33,10 @@
  */
 
 import { openApiPartLink } from './openapi-links';
-import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
+import { openApiSecurityWays } from './openapi-security';
 import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -50,7 +52,7 @@ import {
   type SpecCardSection,
   type SpecCardTypePart,
 } from './spec-card-shapes';
-import { isRecord, list, own, refOf, text } from './spec-doc-values';
+import { list, own, refOf, text } from './spec-doc-values';
 import { placeUnder } from './spec-reading';
 import { linksIfAny, namePart } from './spec-reading-card';
 
@@ -118,16 +120,12 @@ export function schemaSection(
 /** The schemes a list of requirements names, each once, leading to its own part, with the scopes asked of it. */
 export function schemeLinks({ reading }: OpenApiCardReader, security: unknown): SpecCardLink[] {
   const links = new Map<string, SpecCardLink>();
-  for (const requirement of list(security)) {
-    if (!isRecord(requirement)) continue;
-    for (const [name, scopes] of Object.entries(requirement)) {
-      const scheme = reading.partOf(openApiComponentKey('securitySchemes', name));
-      const detail = list(scopes)
-        .filter((scope) => typeof scope === 'string')
-        .join(', ');
+  for (const { schemes } of openApiSecurityWays(reading, security)) {
+    for (const { name, scopes, outlineKey } of schemes) {
+      const detail = scopes.join(', ');
       links.set(name, {
         label: name,
-        ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
+        ...(outlineKey !== undefined ? { outlineKey } : {}),
         ...(detail !== '' ? { detail } : {}),
       });
     }
