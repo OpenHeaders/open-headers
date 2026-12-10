@@ -153,11 +153,18 @@ describe('where a reusable schema of an OpenAPI text says its values are written
     const fields = fieldsOf(card?.sections.find((section) => section.kind === 'fields' && section.fields.length > 1));
     const title = fields.find((field) => field.name === 'title');
     expect(title?.type).toEqual([{ text: 'string', at: [...NOTE, 'properties', 'title', 'type'] }]);
+    // What it says beside its type is any keyword a JSON Schema says there: a bound, as a format is.
+    expect(title?.facts).toEqual([
+      { keyword: 'maxLength', text: '120', at: [...NOTE, 'properties', 'title', 'maxLength'] },
+    ]);
     expect(title?.requiredAt).toEqual([...NOTE, 'required']);
     expect(title?.required).toBe(true);
+    // It says where it is written itself, for what it can also say; one written as a reference says none.
+    expect(title?.at).toEqual([...NOTE, 'properties', 'title']);
     // A property written as a reference is the named schema's: its name leads there, and no place is said.
     const id = fields.find((field) => field.name === 'id');
     expect(id?.type).toEqual([{ text: 'NoteId', outlineKey: 'schema:NoteId' }]);
+    expect(id?.at).toBeUndefined();
     expect(fields.map((field) => field.requiredAt)).toEqual(fields.map(() => [...NOTE, 'required']));
   });
 
@@ -372,6 +379,8 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
     const own = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'component:responses:Unauthorized');
     expect((own?.sections ?? []).flatMap(placesOf)).toEqual([
       [...UNAUTHORIZED, 'headers', 'WWW-Authenticate', 'schema', 'type'],
+      // A property says where it is written itself, for what it can also say.
+      [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'required'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title', 'type'],
       // An example that says no value says what it does write, a plain value as any other.

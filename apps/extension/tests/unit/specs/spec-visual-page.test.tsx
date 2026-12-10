@@ -4454,6 +4454,40 @@ describe('an OpenAPI text on the page', () => {
     expect(within(field('WWW-Authenticate')).queryByTestId('spec-visual-value')).toBeNull();
   });
 
+  it('ends a schema’s property with the fold of what its type can also say, and asks the tab for the keyword pressed', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('components', 'components:schemas', 'schema:Note');
+    const row = within(rowOf('schema:Note'));
+    const property = (name: string) =>
+      row.getAllByTestId('spec-card-field').find((drawn) => drawn.getAttribute('data-field') === name) as HTMLElement;
+    const title = within(property('title'));
+    // The bound it says reads beside its type; what it does not say stands behind the fold at its line's end.
+    expect(property('title').textContent).toContain('maxLength: 120');
+    fireEvent.click(title.getByTestId('spec-visual-field-more-press'));
+    const keywords = title.getAllByTestId('spec-visual-field-add');
+    expect(keywords.map((keyword) => keyword.textContent)).toEqual([
+      'description',
+      'format',
+      'const',
+      'default',
+      'enum',
+      'minLength',
+      'pattern',
+      'examples',
+      'deprecated',
+    ]);
+    fireEvent.click(keywords[1]);
+    expect(asked.onField.mock.calls).toEqual([
+      [{ path: ['components', 'schemas', 'Note', 'properties', 'title'], keyword: 'format' }],
+    ]);
+    // A property written as a reference is the named schema's to say more of.
+    expect(within(property('id')).queryByTestId('spec-visual-field-more')).toBeNull();
+    // What the schema itself can also say stands at its row's foot.
+    expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields1');
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

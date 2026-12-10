@@ -5,13 +5,17 @@
  * Pins the contract: a part lists the keywords its kind says that it
  * does not, in its object's order — an operation, a parameter, a
  * server, a tag, a security scheme by the type it says; a part written
- * as a reference, a schema, a callback, a security requirement and a
- * place that is no part list none. A parameter's place, a security
- * scheme's type and where a key is carried are each one of a set. A
- * field is written as its part's last lines with its first value
- * selected — under an item of a list too, and under one whose only key
- * stands on its mark — and never where the part says it already, in a
- * text written in JSON, or for a keyword its kind does not say.
+ * as a reference, a callback, a security requirement and a place that
+ * is no part list none. A schema lists what a JSON Schema of its type
+ * takes that it does not say, wherever it is written — a reusable one,
+ * a property, a parameter's, a body's — less what the dialect of a 3.0
+ * text has not; one whose type is a list of types lists nothing of a
+ * type. A parameter's place, a security scheme's type and where a key
+ * is carried are each one of a set. A field is written as its part's
+ * or its schema's last lines with its first value selected — under an
+ * item of a list too, and under one whose only key stands on its mark —
+ * and never where it is said already, in a text written in JSON, or for
+ * a keyword its kind or its type does not say.
  */
 
 import { openApiFieldValues, openApiLackedFields } from '@openheaders/ui/workbench/components/specs/openapi-fields';
@@ -80,18 +84,108 @@ describe('what a part of an OpenAPI text can also say', () => {
     expect(lackedBy('operation:/gone:get')).toEqual([]);
   });
 
-  it('is nothing for a part written as a reference, a schema, a callback, a requirement, or a place that is no part', () => {
+  it('is nothing for a part written as a reference, a callback, a requirement, or a place that is no part', () => {
     const text = NOTES_HTTP.replace(
       '    Unused:\n      type: object\n',
       "    Unused:\n      $ref: '#/components/schemas/Note'\n",
     );
     expect(openApiLackedFields(readingOf(text), ['components', 'schemas', 'Unused'])).toEqual([]);
-    expect(lacked('components', 'schemas', 'Note')).toEqual([]);
     expect(lacked('components', 'callbacks', 'noteCreated')).toEqual([]);
     expect(lacked('security', '0')).toEqual([]);
     expect(lacked('paths', '/notes')).toEqual([]);
     expect(lacked('info')).toEqual([]);
     expect(lacked('paths', '/notes', 'get', 'responses')).toEqual([]);
+  });
+});
+
+describe('what a schema of an OpenAPI text can also say', () => {
+  const NOTE = ['components', 'schemas', 'Note'];
+  const TITLE = [...NOTE, 'properties', 'title'];
+  const OF_3_0 = NOTES_HTTP.replace('openapi: 3.1.0', 'openapi: 3.0.3');
+
+  it('is what its type takes that it does not say, in the order its row reads them: a string, an array, an object', () => {
+    expect(lacked(...TITLE)).toEqual([
+      'description',
+      'format',
+      'const',
+      'default',
+      'enum',
+      'minLength',
+      'pattern',
+      'examples',
+      'deprecated',
+    ]);
+    // An array that says what its items are, and an object: a description and whether it is still to be used.
+    expect(lacked(...NOTE, 'properties', 'tags')).toEqual(['description', 'deprecated']);
+    expect(lacked(...NOTE)).toEqual(['deprecated']);
+    expect(lacked('components', 'schemas', 'Unused')).toEqual(['description', 'deprecated']);
+  });
+
+  it('is asked wherever a schema is written: a parameter’s, a body’s under an operation, and by a schema’s row', () => {
+    expect(lacked('components', 'parameters', 'limit', 'schema')).toEqual([
+      'description',
+      'format',
+      'const',
+      'enum',
+      'minimum',
+      'maximum',
+      'examples',
+      'deprecated',
+    ]);
+    expect(lacked('paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv', 'schema')).toContain('pattern');
+    expect(lackedBy('schema:NoteId')).toEqual([
+      'format',
+      'const',
+      'default',
+      'enum',
+      'minLength',
+      'maxLength',
+      'examples',
+      'deprecated',
+    ]);
+  });
+
+  it('offers a schema of a 3.0 text neither one value nor examples, which its dialect has not', () => {
+    const keywords = openApiLackedFields(readingOf(OF_3_0), TITLE).map((field) => field.keyword);
+    expect(keywords).toEqual(['description', 'format', 'default', 'enum', 'minLength', 'pattern', 'deprecated']);
+  });
+
+  it('is nothing of a type for a schema whose type is a list, and nothing for one written as a reference or for data', () => {
+    expect(lacked('components', 'schemas', 'NotePage', 'properties', 'nextCursor')).toEqual([
+      'description',
+      'deprecated',
+    ]);
+    expect(lacked(...NOTE, 'properties', 'id')).toEqual([]);
+    // An example's value is data, whatever its keys say.
+    expect(lacked('components', 'examples', 'notePage', 'value')).toEqual([]);
+  });
+
+  it('is written as the schema’s last lines, a value of its type selected, under an item of a list too', () => {
+    expect(written(NOTES_HTTP, TITLE, 'format')).toBe(
+      NOTES_HTTP.replace('          maxLength: 120\n', '          maxLength: 120\n          format: date-time\n'),
+    );
+    expect(written(NOTES_HTTP, TITLE, 'enum')).toContain(
+      '          maxLength: 120\n          enum:\n            - value\n',
+    );
+    expect(written(NOTES_HTTP, ['components', 'parameters', 'limit', 'schema'], 'minimum')).toContain(
+      '        default: 20\n        minimum: 0\n',
+    );
+    // A parameter an operation writes in place stands in a list: its schema takes the line under its own keys.
+    expect(written(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '1', 'schema'], 'format')).toContain(
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n            format: date-time\n        - name: session\n',
+    );
+    const plan = planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: TITLE, keyword: 'default' });
+    if (plan === null) throw new Error('no plan for the keyword');
+    const next = NOTES_HTTP.slice(0, plan.offset) + plan.text + NOTES_HTTP.slice(plan.offset);
+    expect(next.slice(plan.selectionStart, plan.selectionEnd)).toBe('value');
+    expect(openApiLackedFields(readingOf(next), TITLE).map((field) => field.keyword)).not.toContain('default');
+  });
+
+  it('has no plan for a keyword the schema says, one its type does not take, or one its text’s dialect has not', () => {
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: TITLE, keyword: 'maxLength' })).toBeNull();
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: TITLE, keyword: 'minimum' })).toBeNull();
+    expect(planSpecField(OF_3_0, 'openapi-3.0', 'yaml', { path: TITLE, keyword: 'const' })).toBeNull();
+    expect(planSpecField(OF_3_0, 'openapi-3.0', 'yaml', { path: TITLE, keyword: 'pattern' })).not.toBeNull();
   });
 });
 

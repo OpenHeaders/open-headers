@@ -10,7 +10,10 @@
  * A schema the card's part writes itself says where its plain values
  * are written (`schema-fields`): a field's type and what it says beside
  * it, its description, the list that names the fields it requires and
- * the list of the values it allows, each where the text takes one anew.
+ * the list of the values it allows, each where the text takes one anew;
+ * a field says where it is written itself, where the text takes a
+ * keyword more under it. What a field says beside its type is what a
+ * JSON Schema says there (`schema-keywords`), in every version's text.
  * A reusable schema's card says so, and so does the card of whatever
  * writes a schema in place: a parameter and a header, a body under a
  * content type — a reusable part's, and those an operation writes under
@@ -23,8 +26,9 @@
 import { openApiPartLink } from './openapi-links';
 import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
-import { openApiSchemaAllowsAt, openApiSchemaRequiresAt } from './openapi-schemas';
+import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
+import { SCHEMA_FACTS } from './schema-keywords';
 import {
   factsSection,
   fieldsSection,
@@ -59,15 +63,12 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
     dialect: {
       root: reading.root,
       refPart: (ref) => namePart(reading, ref),
-      facts: [
-        ['format', 'bare'],
-        ['default', 'value'],
-        ['enum', 'list'],
-      ],
+      facts: SCHEMA_FACTS,
       writesAt: (at) => reading.plainKindAt(at) !== null,
       requiresAt: (at) => openApiSchemaRequiresAt(at) && reading.takesWordsAt(at),
       allowsAt: (at) => openApiSchemaAllowsAt(at) && reading.plainItemsAt(at) !== null,
       describesAt: (at) => reading.takesTextAt(at),
+      takesAt: (at) => openApiSchemaAt(at) && reading.takesFieldsAt(at),
     },
   };
 }

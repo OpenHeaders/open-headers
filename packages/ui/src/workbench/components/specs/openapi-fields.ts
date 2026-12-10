@@ -16,13 +16,18 @@
  * A field that names or lists other parts — an operation's tags, its
  * parameters, the schemes it asks for, a response's links — is not
  * listed: which parts it names is a pick, and a text written for it
- * would pick for the person. A schema's own keywords are not listed
- * yet, nor is anything of a callback or of a security requirement.
+ * would pick for the person. Nothing of a callback or of a security
+ * requirement is listed yet.
  *
- * A part is known by where it is written: an item of `servers` or of
- * `tags`, an entry of a section of `components`, and an operation under
- * a path, a webhook or a reusable path item. A field is listed only
- * where the text takes one: under a mapping in block style
+ * A schema says what its type takes in the dialect of the text's
+ * version (`openapi-schemas`), and is asked wherever one is written: a
+ * reusable schema, and any schema written inside one or under a part —
+ * a property, an array's items, a body's.
+ *
+ * Any other part is known by where it is written: an item of `servers`
+ * or of `tags`, an entry of a section of `components`, and an operation
+ * under a path, a webhook or a reusable path item. A field is listed
+ * only where the text takes one: under a mapping in block style
  * (`yaml-mapping`).
  */
 
@@ -30,6 +35,8 @@ import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
 import { isOpenApiOperationVerb, OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
 import type { OpenApiPartKind, OpenApiReading } from './openapi-reading';
+import { openApiSchemaAt, openApiSchemaKeywords } from './openapi-schemas';
+import type { SchemaSaid } from './schema-keywords';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
 import type { SpecPartField, SpecSnippet } from './spec-insertion';
 import { findPair } from './yaml-insert';
@@ -141,17 +148,35 @@ function fieldsOf(kind: OpenApiPartKind, type: string | undefined): readonly Fie
   return [...fields, ...SCHEME_FIELDS[type]];
 }
 
+/** What the value written at a place says that its fields go by, and the version its text says it is of. */
+interface Written extends SchemaSaid {
+  version: string | undefined;
+}
+
 /**
- * What the part written at a place can say and does not, as the reader
- * reads it. One written as a reference says what another says and takes
- * no field of its own; nor does one the text takes no field under.
+ * What the value written at a place can say: a schema what its type
+ * takes, wherever it is written; a part of any other kind what its kind
+ * does.
+ */
+function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
+  if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.version, said);
+  const kind = kindAt(path);
+  return kind === null ? [] : fieldsOf(kind, said.type);
+}
+
+/**
+ * What the part or the schema written at a place can say and does not,
+ * as the reader reads it. One written as a reference says what another
+ * says and takes no field of its own; nor does one the text takes no
+ * field under.
  */
 export function openApiLackedFields(reading: OpenApiReading, at: readonly string[]): SpecPartField[] {
-  const kind = kindAt(at);
   const written = valueAt(reading.root, at);
-  if (kind === null || !isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
-  return fieldsOf(kind, text(own(written, 'type')))
-    .filter((field) => !Object.hasOwn(written, field.keyword))
+  if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
+  const says = (keyword: string) => Object.hasOwn(written, keyword);
+  const said: Written = { type: text(own(written, 'type')), says, version: text(reading.root.openapi) };
+  return fieldsAt(at, said)
+    .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
 }
 
@@ -175,16 +200,26 @@ function typeWritten(part: YAMLMap): string | undefined {
   return isScalar(type) && typeof type.value === 'string' ? type.value : undefined;
 }
 
+/** The version a text says it is of, as the text's syntax reads it: a text, or the number it reads as. */
+function versionWritten(root: YAMLMap): string | undefined {
+  const version = findPair(root, 'openapi')?.value;
+  if (!isScalar(version)) return undefined;
+  return typeof version.value === 'string' || typeof version.value === 'number' ? String(version.value) : undefined;
+}
+
 /**
  * The text a field is first written with, into the document whose root
- * mapping is `root`; null for a place that holds no part, one written
- * as a reference, a keyword its kind does not say, and one it says
- * already.
+ * mapping is `root`; null for a place that holds neither a part nor a
+ * schema, one written as a reference, a keyword it does not say, and
+ * one it says already.
  */
 export function openApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartField): SpecSnippet | null {
-  const kind = kindAt(path);
-  const part = kind === null ? null : yamlMappingAt(root, path);
-  if (kind === null || part === null) return null;
-  if (findPair(part, '$ref') !== null || findPair(part, keyword) !== null) return null;
-  return fieldsOf(kind, typeWritten(part)).find((known) => known.keyword === keyword)?.snippet ?? null;
+  const written = yamlMappingAt(root, path);
+  if (written === null || findPair(written, '$ref') !== null || findPair(written, keyword) !== null) return null;
+  const said: Written = {
+    type: typeWritten(written),
+    says: (known) => findPair(written, known) !== null,
+    version: versionWritten(root),
+  };
+  return fieldsAt(path, said).find((known) => known.keyword === keyword)?.snippet ?? null;
 }
