@@ -115,6 +115,16 @@ function headerValue(request: HarRequest, lowerName: string): string | undefined
 }
 
 /**
+ * Whether the entry's request headers are the wire's own, its
+ * `Content-Length` among them. The capture with no feed takes them from the
+ * browser's request events, which leave that header out: its headers say
+ * nothing about a body.
+ */
+function listsTheWireLength(entry: InspectorHarEntry): boolean {
+  return entry._ohHeaderCapture?.request === 'effective' && entry._ohEntrySource !== 'webrequest-partial';
+}
+
+/**
  * The body the page produced: a string, `null` for none, `undefined` where
  * the record cannot say. A body is taken only where it is known whole — a
  * text whose length is the one the wire declared — and "none" only where the
@@ -165,7 +175,7 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
 
   const method = request.method.toUpperCase();
   const safeMethod = method === 'GET' || method === 'HEAD';
-  const body = safeMethod ? null : pageBody(lifecycle, request, first._ohHeaderCapture?.request === 'effective');
+  const body = safeMethod ? null : pageBody(lifecycle, request, listsTheWireLength(first));
   if (body === undefined) return { kind: 'refuse', reason: 'body-not-kept' };
 
   const headers: (readonly [string, string])[] = [];

@@ -285,6 +285,25 @@ describe('judgeSendAgain', () => {
         reason: 'body-not-kept',
       });
     });
+
+    describe('in a row the capture with no feed built, whose headers never list a length', () => {
+      const withNoFeed = (method: string): RequestLifecycle => {
+        const entry: InspectorHarEntry = {
+          ...makeEntry({ method, headers: [{ name: 'Content-Type', value: 'application/json' }] }),
+          _ohEntrySource: 'webrequest-partial',
+        };
+        return makeLifecycle({ method, har: [entry] });
+      };
+
+      it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s is refused: it may have had a body', (method) => {
+        expect(judgeSendAgain(withNoFeed(method), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+      });
+
+      it.each(['GET', 'HEAD'])('a %s is sent: it has none', (method) => {
+        const verdict = judgeSendAgain(withNoFeed(method), NO_RULE);
+        expect(verdict.kind === 'send' && verdict.request.body).toBeNull();
+      });
+    });
   });
 
   it('sends a redirected request to its first address, as its first hop was made', () => {
