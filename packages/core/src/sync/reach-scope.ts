@@ -27,6 +27,7 @@ import type { MutationEnvelope } from './envelope';
 import {
   ACTIVE_WORKSPACE_ENTITY_TYPE,
   LAYOUT_STATE_ENTITY_TYPE,
+  NOT_ACCEPTED_ENTITY_TYPE,
   SNAPSHOT_WATERMARK_ENTITY_TYPE,
   VAULT_ENTITY_TYPE,
 } from './mutators';
@@ -51,9 +52,10 @@ export function isSameDeviceOnlyMutation(envelope: MutationEnvelope): boolean {
 /**
  * Entity types that are host-local: per-host state (the dock layout
  * singleton, the active-workspace pointer, the snapshot watermark —
- * what this host has seen of a peer) whose LWW record only makes
- * sense to the host that wrote it. Unlike the same-device set — a
- * secrecy boundary keyed on peer reach — this is an ownership boundary:
+ * what this host has seen of a peer — and the "Not accepted" record —
+ * what a person changed here that the server refused) whose LWW record
+ * only makes sense to the host that wrote it. Unlike the same-device
+ * set — a secrecy boundary keyed on peer reach — this is an ownership boundary:
  * two hosts sharing a workspace list would fight over one pointer via
  * LWW, each switch moving the other host too. Mutations of these types
  * never cross any wire, in either direction, regardless of reach or
@@ -64,6 +66,7 @@ const HOST_LOCAL_ENTITY_TYPES: ReadonlySet<string> = new Set([
   LAYOUT_STATE_ENTITY_TYPE,
   ACTIVE_WORKSPACE_ENTITY_TYPE,
   SNAPSHOT_WATERMARK_ENTITY_TYPE,
+  NOT_ACCEPTED_ENTITY_TYPE,
 ]);
 
 /** True when mutations of `entityType` are host-local (never on any wire). */

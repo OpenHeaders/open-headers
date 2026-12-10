@@ -10,7 +10,14 @@
  * shared contract is here.
  */
 
-import type { FieldOrigin, MutationBatch, MutationEnvelope, MutatorOutcome, RowAuthors } from '../sync';
+import type {
+  FieldOrigin,
+  MutationBatch,
+  MutationEnvelope,
+  MutatorOutcome,
+  NotAcceptedEntry,
+  RowAuthors,
+} from '../sync';
 import type {
   Collection,
   Environment,
@@ -647,6 +654,18 @@ export interface SyncPeoplePostState extends SyncAuthoredPostState {
 }
 
 /**
+ * Post-commit projection for a not-accepted envelope. Singleton entity
+ * per workspace — one materialized record at the fixed id
+ * `not-accepted`. Carries the entries a list shows: those still kept,
+ * the latest refusal first.
+ *
+ * Host-local — it reaches this host's own surfaces and nothing else.
+ */
+export interface SyncNotAcceptedPostState extends SyncAuthoredPostState {
+  entries: NotAcceptedEntry[];
+}
+
+/**
  * Post-commit projection for a layout-state envelope. Singleton entity
  * per workspace — there is exactly one materialized record at the fixed
  * id `layout-state`. The catalog stores the layout as a whole-object
@@ -938,6 +957,11 @@ export interface SyncBroadcastEvent {
    * record in place. Rolled-back batches leave it `undefined`.
    */
   peoplePostState?: SyncPeoplePostState;
+  /**
+   * Populated for not-accepted envelopes whose batch left a materialized
+   * record in place. Rolled-back batches leave it `undefined`.
+   */
+  notAcceptedPostState?: SyncNotAcceptedPostState;
   /**
    * Populated for layout-state envelopes whose batch left a materialized
    * record in place. Tombstoned (singleton deletion is a workspace-level

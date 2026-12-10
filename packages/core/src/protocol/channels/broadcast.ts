@@ -40,6 +40,7 @@ import type {
   SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
+  SyncNotAcceptedPostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
   SyncPeoplePostState,
@@ -698,6 +699,12 @@ export interface BridgeBroadcastContract {
      * a name and a kind for each person a write of the workspace names.
      */
     peoplePostState?: SyncPeoplePostState;
+    /**
+     * Post-commit projection for not-accepted envelopes. Singleton
+     * entity, host-local — the entries a list shows of what a person
+     * changed here and the server refused.
+     */
+    notAcceptedPostState?: SyncNotAcceptedPostState;
     /**
      * Post-commit projection for layout-state envelopes (Phase B).
      * Singleton entity. Pure UX state, not secrets — broadcast + sync

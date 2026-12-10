@@ -34,6 +34,7 @@
 import * as v from 'valibot';
 
 import type { MutationBatch, MutationEnvelope } from '../sync';
+import { MutationEnvelopeSchema } from '../sync/envelope/schema';
 
 export const SYNC_MUTATION_TYPE = 'oh.sync.mutation' as const;
 export const SYNC_MUTATION_BATCH_TYPE = 'oh.sync.mutationBatch' as const;
@@ -90,32 +91,10 @@ export type SyncMutationReply = { ok: true } | SyncMutationRefusal;
 // discriminator + workspaceId + a typed envelope/batch carrier. Doing
 // more would couple this file to every entity schema for no gain.
 
-const HlcShape = v.object({
-  physicalMs: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  logical: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  nodeId: v.pipe(v.string(), v.minLength(1)),
-});
-
-const MutationOriginShape = v.object({
-  surfaceId: v.string(),
-  deviceId: v.string(),
-  userId: v.optional(v.string()),
-});
-
-const MutationEnvelopeShape = v.object({
-  mutationId: v.pipe(v.string(), v.minLength(1)),
-  hlc: HlcShape,
-  origin: MutationOriginShape,
-  workspaceId: v.pipe(v.string(), v.minLength(1)),
-  orgId: v.pipe(v.string(), v.minLength(1)),
-  mutatorVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
-  body: v.looseObject({ kind: v.string() }),
-});
-
 export const SyncMutationMessageSchema = v.object({
   type: v.literal(SYNC_MUTATION_TYPE),
   workspaceId: v.pipe(v.string(), v.minLength(1)),
-  envelope: MutationEnvelopeShape,
+  envelope: MutationEnvelopeSchema,
 });
 
 export const SyncMutationBatchMessageSchema = v.object({
@@ -123,7 +102,7 @@ export const SyncMutationBatchMessageSchema = v.object({
   workspaceId: v.pipe(v.string(), v.minLength(1)),
   batch: v.object({
     batchId: v.pipe(v.string(), v.minLength(1)),
-    mutations: v.array(MutationEnvelopeShape),
+    mutations: v.array(MutationEnvelopeSchema),
   }),
 });
 

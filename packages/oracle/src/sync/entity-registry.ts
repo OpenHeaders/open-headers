@@ -83,6 +83,8 @@ import {
   MQTT_REQUEST_TOPICS_PATH,
   MQTT_REQUEST_USER_PROPERTIES_PATH,
   MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE,
+  NOT_ACCEPTED_ENTITY_TYPE,
+  NOT_ACCEPTED_ENTRIES_PATH,
   OAUTH_BUNDLE_ENTITY_TYPE,
   OAUTH_CONFIGS_PATH,
   OAUTH_REFRESH_ERRORS_PATH,
@@ -196,6 +198,7 @@ import {
   projectMqttResponseExampleByUid,
   projectMqttResponseExamplePostState,
 } from './post-state/mqtt-response-example-post-state';
+import { projectNotAcceptedPostState, projectNotAcceptedSingleton } from './post-state/not-accepted-post-state';
 import { projectOAuthBundlePostState, projectOAuthBundleSingleton } from './post-state/oauth-bundle-post-state';
 import { projectPauseMarkersPostState, projectPauseMarkersSingleton } from './post-state/pause-markers-post-state';
 import { projectPeoplePostState, projectPeopleSingleton } from './post-state/people-post-state';
@@ -234,6 +237,7 @@ import {
   projectWsResponseExampleByUid,
   projectWsResponseExamplePostState,
 } from './post-state/ws-response-example-post-state';
+import { createNotAcceptedKeeper } from './refusal/not-accepted/keeper';
 import type { SwContextHandle } from './sw-context';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -764,6 +768,19 @@ export const PEOPLE_REGISTRATION = singletonEntity({
   localWriteSchema: null,
 });
 
+// What a person changed here and the server refused. Host-local, and
+// kept in the workspace's log alone: its member holds no stored copy,
+// and its pass at each load discards an entry kept past its time.
+export const NOT_ACCEPTED_REGISTRATION = singletonEntity({
+  entityType: NOT_ACCEPTED_ENTITY_TYPE,
+  createCache: (scope, oracle, _broadcast, contextFactory) => createNotAcceptedKeeper(scope, oracle, contextFactory),
+  postStateKey: 'notAcceptedPostState',
+  projectPostState: projectNotAcceptedPostState,
+  projectSingleton: projectNotAcceptedSingleton,
+  setPaths: [NOT_ACCEPTED_ENTRIES_PATH],
+  localWriteSchema: null,
+});
+
 export const LAYOUT_STATE_REGISTRATION = singletonEntity({
   entityType: LAYOUT_STATE_ENTITY_TYPE,
   createCache: createLayoutStateCache,
@@ -840,6 +857,7 @@ export const WORKSPACE_REGISTRY: EntityRegistration[] = [
   PEOPLE_REGISTRATION,
   LAYOUT_STATE_REGISTRATION,
   FILES_REGISTRATION,
+  NOT_ACCEPTED_REGISTRATION,
 ];
 
 /** Cross-workspace metadata registry, hosted by `global-service.ts`. */

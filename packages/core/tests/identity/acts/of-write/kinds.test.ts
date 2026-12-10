@@ -60,7 +60,7 @@ const ONE_ACT_BY_KIND: ReadonlyArray<readonly [kind: string, act: string]> = [
   ['spec-rules', 'spec:update'],
 ];
 
-const OUTSIDE_THE_TABLE = ['vault', 'layout-state', 'active-workspace', 'snapshot-watermark'];
+const OUTSIDE_THE_TABLE = ['vault', 'layout-state', 'active-workspace', 'snapshot-watermark', 'not-accepted'];
 
 /** The records the server writes by itself. */
 const THE_SERVERS_ALONE = ['people'];

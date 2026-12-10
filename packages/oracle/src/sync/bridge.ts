@@ -62,6 +62,7 @@ export type EntityPostState = Partial<
     | 'oauthBundlePostState'
     | 'pauseMarkersPostState'
     | 'peoplePostState'
+    | 'notAcceptedPostState'
     | 'trustedRootsPostState'
     | 'specRulesPostState'
     | 'workspaceRootsPostState'

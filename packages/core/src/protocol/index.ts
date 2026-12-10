@@ -220,6 +220,7 @@ export type {
   SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
+  SyncNotAcceptedPostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkerEntry,
   SyncPauseMarkersPostState,

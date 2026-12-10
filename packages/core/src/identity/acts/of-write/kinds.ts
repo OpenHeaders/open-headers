@@ -22,6 +22,7 @@ import { LIVE_WORKFLOW_ENTITY_TYPE } from '../../../sync/mutators/live-workflow/
 import { MOCK_ENTITY_TYPE } from '../../../sync/mutators/mock/types';
 import { MQTT_REQUEST_ENTITY_TYPE } from '../../../sync/mutators/mqtt-request/types';
 import { MQTT_RESPONSE_EXAMPLE_ENTITY_TYPE } from '../../../sync/mutators/mqtt-response-example/types';
+import { NOT_ACCEPTED_ENTITY_TYPE } from '../../../sync/mutators/not-accepted/types';
 import { OAUTH_BUNDLE_ENTITY_TYPE } from '../../../sync/mutators/oauth-bundle/types';
 import { PAUSE_MARKERS_ENTITY_TYPE } from '../../../sync/mutators/pause-markers/types';
 import { PEOPLE_ENTITY_TYPE } from '../../../sync/mutators/people/types';
@@ -141,6 +142,7 @@ const ROW_BY_KIND: ReadonlyMap<string, KindRow> = new Map<string, KindRow>([
   [LAYOUT_STATE_ENTITY_TYPE, OUTSIDE],
   [ACTIVE_WORKSPACE_ENTITY_TYPE, OUTSIDE],
   [SNAPSHOT_WATERMARK_ENTITY_TYPE, OUTSIDE],
+  [NOT_ACCEPTED_ENTITY_TYPE, OUTSIDE],
 
   [PEOPLE_ENTITY_TYPE, THE_SERVERS],
 ]);

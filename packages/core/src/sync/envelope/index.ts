@@ -8,6 +8,7 @@ export {
   setWorkspaceOrgResolver,
   type WorkspaceOrgResolver,
 } from './org-resolver';
+export { MutationEnvelopeSchema } from './schema';
 export type {
   AddToSetMutation,
   CreateMutation,
