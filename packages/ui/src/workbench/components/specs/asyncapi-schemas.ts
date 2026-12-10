@@ -8,8 +8,7 @@
  * A schema is written as a reusable one, as the payload or the headers
  * of a message — a reusable message, or a channel's own — and as the
  * headers of a reusable message trait. Inside one, a schema is written
- * under the keywords the format's dialect takes a schema at: a
- * property, an array's items, a part of a composition.
+ * under the keywords a JSON Schema takes a schema at (`schema-places`).
  *
  * A place may hold a schema of another language under a schema format
  * (`schemaFormat` with `schema`). The format reads the wrapped schema as
@@ -18,8 +17,8 @@
  * format's — the keywords are that language's, and nothing here is said
  * of them.
  *
- * In the format's dialect a type is one of JSON Schema's seven, in the
- * order its definition lists them. A type written as a list of them is
+ * In the format's dialect a type is one of JSON Schema's seven
+ * (`schema-places`). A type written as a list of them is
  * no plain value and is asked of nothing here. The dialect names the
  * properties a schema requires in a list beside them, each by its name,
  * and the values a schema allows in a list of its own; another language
@@ -27,38 +26,13 @@
  */
 
 import type { AsyncApiReading } from './asyncapi-reading';
+import { JSON_SCHEMA_TYPES, leadsToSchema } from './schema-places';
 import { isRecord, valueAt } from './spec-doc-values';
-
-const TYPES = ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'] as const;
 
 const REUSABLE = 'components';
 const WRAPPED = 'schema';
 /** The schema formats whose schema is the format's own dialect: its own names, and JSON Schema's. */
 const OWN_FORMATS = ['application/vnd.aai.asyncapi', 'application/schema+'] as const;
-
-/** The keywords a schema is written under by itself. */
-const SCHEMA_UNDER: ReadonlySet<string> = new Set([
-  'additionalItems',
-  'additionalProperties',
-  'contains',
-  'else',
-  'if',
-  'items',
-  'not',
-  'propertyNames',
-  'then',
-]);
-/** The keywords a schema is written under by a name, or by its place in a list. */
-const SCHEMAS_UNDER: ReadonlySet<string> = new Set([
-  'allOf',
-  'anyOf',
-  'definitions',
-  'dependencies',
-  'items',
-  'oneOf',
-  'patternProperties',
-  'properties',
-]);
 
 export interface AsyncApiSchemaHeld {
   /** The schema: the value itself, or the one a schema format wraps. */
@@ -92,19 +66,6 @@ function heldAt(at: readonly string[]): number | null {
   // A channel's message, by its name: the keyword stands after it.
   if (section === 'channels' && inner === 'messages') return messagePart(keyword) ? lead + 5 : null;
   return null;
-}
-
-/** Whether names lead from a schema down to a schema written inside it — or are none, the schema itself. */
-function leadsToSchema(names: readonly string[]): boolean {
-  let index = 0;
-  while (index < names.length) {
-    const keyword = names[index];
-    const next = names[index + 1];
-    if (SCHEMAS_UNDER.has(keyword) && next !== undefined && (keyword !== 'items' || /^\d+$/.test(next))) index += 2;
-    else if (SCHEMA_UNDER.has(keyword)) index += 1;
-    else return false;
-  }
-  return true;
 }
 
 /**
@@ -142,7 +103,7 @@ function ownSchemaAt(reading: AsyncApiReading, schema: readonly string[]): boole
  * place.
  */
 export function asyncApiSchemaTypesAt(reading: AsyncApiReading, at: readonly string[]): readonly string[] | null {
-  return at[at.length - 1] === 'type' && ownSchemaAt(reading, at.slice(0, -1)) ? TYPES : null;
+  return at[at.length - 1] === 'type' && ownSchemaAt(reading, at.slice(0, -1)) ? JSON_SCHEMA_TYPES : null;
 }
 
 /**
