@@ -79,6 +79,7 @@ export {
   snapshotMockPostStates,
   snapshotMqttRequestPostStates,
   snapshotMqttResponseExamplePostStates,
+  snapshotNotAcceptedPostStates,
   snapshotOAuthBundlePostStates,
   snapshotPauseMarkersPostStates,
   snapshotPeoplePostStates,

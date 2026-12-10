@@ -2,13 +2,14 @@
  * The gate table of the sync + awareness dispatcher: a rule that names
  * an act must answer exactly as the capability it is audited under —
  * the decision and its reason — and the channels that name none are
- * the two that have no act.
+ * the two that have no act. One channel is kept from a peer: the read
+ * of the host's own "Not accepted" record.
  */
 
 import { hasCapability, type IdentitySnapshot } from '@openheaders/core/identity';
 import { describe, expect, it } from 'vitest';
 
-import { judgeSyncGateRule, SYNC_GATE_RULES } from '../../src/rpc/sync-gate-rules';
+import { judgeSyncGateRule, SYNC_GATE_RULES, servesAPeer } from '../../src/rpc/sync-gate-rules';
 
 const WORKSPACE = '01900000-aaaa-7000-8000-000000000001';
 const USER_ID = '01900000-aaaa-7000-8000-000000000aaa';
@@ -96,5 +97,21 @@ describe("the sync dispatcher's gate table", () => {
     }
     expect(named.size).toBeGreaterThan(0);
     for (const [channel, act] of named) expect(act, channel).toBe('workspace:read');
+  });
+
+  it('serves a peer every channel but the read of the "Not accepted" record, which asks its own person the read', () => {
+    const keptFromAPeer = [...SYNC_GATE_RULES]
+      .filter(([, rule]) => rule.peer !== undefined)
+      .map(([channel]) => channel);
+    expect(keptFromAPeer).toEqual(['oh.sync.snapshotNotAccepted']);
+
+    for (const channel of SYNC_GATE_RULES.keys()) {
+      expect(servesAPeer(channel), channel).toBe(channel !== 'oh.sync.snapshotNotAccepted');
+    }
+    expect(servesAPeer('oh.sync.mutation')).toBe(true);
+
+    const rule = SYNC_GATE_RULES.get('oh.sync.snapshotNotAccepted');
+    expect(rule).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
+    expect(rule?.ownPerson).toBeUndefined();
   });
 });

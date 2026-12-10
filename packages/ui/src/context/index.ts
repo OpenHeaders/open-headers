@@ -37,6 +37,7 @@ export * from './mirrors/layout-state-sync-mirror';
 export * from './mirrors/live-fallback-priority-sync-mirror';
 export * from './mirrors/live-variable-sync-mirror';
 export * from './mirrors/live-workflow-sync-mirror';
+export * from './mirrors/not-accepted-sync-mirror';
 export * from './mirrors/pause-markers-sync-mirror';
 export * from './mirrors/people-sync-mirror';
 export * from './mirrors/per-workspace-mirror-registry';

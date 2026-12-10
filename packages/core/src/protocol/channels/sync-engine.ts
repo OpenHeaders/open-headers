@@ -22,6 +22,7 @@ import type {
   SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
+  SyncNotAcceptedPostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
   SyncPeoplePostState,
@@ -362,6 +363,16 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotPeople': {
     req: { workspaceId?: string };
     res: { entries: SyncPeoplePostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Snapshot the workspace's singleton "Not accepted" record — the
+   * entries a list shows now. Singleton `entries` carries 0 or 1
+   * element. The record is the host's own: its own surfaces are
+   * answered, a peer a hub serves is not.
+   */
+  'oh.sync.snapshotNotAccepted': {
+    req: { workspaceId?: string };
+    res: { entries: SyncNotAcceptedPostState[] } | SyncRpcNotReadyResponse;
   };
   /**
    * Snapshot the active workspace's singleton layout-state oracle

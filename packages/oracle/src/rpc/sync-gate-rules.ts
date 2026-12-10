@@ -11,7 +11,9 @@
  * its writes' own.
  *
  * A rule is asked of a peer a hub serves and of the host's own person
- * alike, unless it says why its own person is not asked.
+ * alike, unless it says why its own person is not asked. One rule says
+ * a peer is not served its channel at all: what it reads is the host's
+ * own.
  */
 
 import {
@@ -37,6 +39,12 @@ export interface SyncGateRule {
    * applied, by what each of its writes asks.
    */
   readonly ownPerson?: 'not-asked' | 'at-the-door';
+  /**
+   * Why a peer a hub serves is not answered, where it is not.
+   * `not-served`: the channel reads what is the host's own and never
+   * leaves it, so to a peer the dispatcher does not own the channel.
+   */
+  readonly peer?: 'not-served';
   /**
    * Resolve the workspaceId to gate against. Return `null` for
    * workspace-id-less capabilities (`workspace.list`, `daemon.admin`).
@@ -121,6 +129,10 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
 
   ...SNAPSHOT_READ_CHANNELS.map((type) => [type, aRead('workspace:read')] as const),
 
+  // The "Not accepted" record — what this host's person changed and the
+  // server refused. Never on a wire, so never read by a peer.
+  ['oh.sync.snapshotNotAccepted', { ...aRead('workspace:read'), peer: 'not-served' }],
+
   // Workspace metadata list — "which workspaces exist on this host".
   // Allow for any installed snapshot; per-workspace visibility enforced
   // downstream on each row and each snapshot read.
@@ -138,6 +150,11 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
   ['oh.awareness.publish', aRead('workspace:read')],
   ['oh.awareness.snapshot', aRead('workspace:read')],
 ]);
+
+/** Whether a peer a hub serves is answered on `type`. */
+export function servesAPeer(type: string): boolean {
+  return SYNC_GATE_RULES.get(type)?.peer !== 'not-served';
+}
 
 /** Ask the resolver what a rule asks, on the workspace the rule resolved. */
 export function judgeSyncGateRule(

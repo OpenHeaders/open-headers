@@ -90,6 +90,7 @@ import {
   snapshotMockPostStates,
   snapshotMqttRequestPostStates,
   snapshotMqttResponseExamplePostStates,
+  snapshotNotAcceptedPostStates,
   snapshotOAuthBundlePostStates,
   snapshotPauseMarkersPostStates,
   snapshotPeoplePostStates,
@@ -117,7 +118,7 @@ import { madeFor, type PersonWriteSource } from '../sync/write-source';
 import { mutationReplyOf } from './mutation-reply';
 import { applyPageWrite, withoutArrivalWord } from './page-write';
 import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
-import { SYNC_GATE_RULES } from './sync-gate-rules';
+import { SYNC_GATE_RULES, servesAPeer } from './sync-gate-rules';
 
 export type SyncRpcResult = { kind: 'sync'; response: unknown } | { kind: 'async'; promise: Promise<unknown> };
 
@@ -247,6 +248,7 @@ const SYNC_SNAPSHOT_DISPATCH: Record<string, (workspaceId?: string) => { entries
   'oh.sync.snapshotOAuthBundle': (ws) => ({ entries: snapshotOAuthBundlePostStates(ws) }),
   'oh.sync.snapshotPauseMarkers': (ws) => ({ entries: snapshotPauseMarkersPostStates(ws) }),
   'oh.sync.snapshotPeople': (ws) => ({ entries: snapshotPeoplePostStates(ws) }),
+  'oh.sync.snapshotNotAccepted': (ws) => ({ entries: snapshotNotAcceptedPostStates(ws) }),
   'oh.sync.snapshotLayoutState': (ws) => ({ entries: snapshotLayoutStatePostStates(ws) }),
   'oh.sync.snapshotFallbackPriority': (ws) => ({ entries: snapshotLiveFallbackPriorityPostStates(ws) }),
   'oh.sync.snapshotFiles': (ws) => ({ entries: snapshotFilesPostStates(ws) }),
@@ -403,7 +405,7 @@ export function dispatchSyncRpc(message: Record<string, unknown>, peer?: SyncRpc
   if (typeof type !== 'string') return null;
 
   if (peer) {
-    if (!ownsSyncRpcChannel(type)) return null;
+    if (!ownsSyncRpcChannel(type) || !servesAPeer(type)) return null;
     return { kind: 'async', promise: dispatchSyncRpcAsPeer(message, peer) };
   }
 

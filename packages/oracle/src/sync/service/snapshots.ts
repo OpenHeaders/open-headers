@@ -19,6 +19,7 @@ import type {
   SyncMockPostState,
   SyncMqttRequestPostState,
   SyncMqttResponseExamplePostState,
+  SyncNotAcceptedPostState,
   SyncOAuthBundlePostState,
   SyncPauseMarkersPostState,
   SyncPeoplePostState,
@@ -57,6 +58,7 @@ import {
   MOCK_REGISTRATION,
   MQTT_REQUEST_REGISTRATION,
   MQTT_RESPONSE_EXAMPLE_REGISTRATION,
+  NOT_ACCEPTED_REGISTRATION,
   OAUTH_BUNDLE_REGISTRATION,
   PAUSE_MARKERS_REGISTRATION,
   PEOPLE_REGISTRATION,
@@ -269,6 +271,12 @@ export function snapshotPauseMarkersPostStates(workspaceId?: string): SyncPauseM
 export function snapshotPeoplePostStates(workspaceId?: string): SyncPeoplePostState[] {
   const o = oracleForWorkspace(workspaceId);
   return o ? singletonSnapshot(o, PEOPLE_REGISTRATION) : [];
+}
+
+/** The host's own record: read by a page of this host, and given no slot in what a peer is sent. */
+export function snapshotNotAcceptedPostStates(workspaceId?: string): SyncNotAcceptedPostState[] {
+  const o = oracleForWorkspace(workspaceId);
+  return o ? singletonSnapshot(o, NOT_ACCEPTED_REGISTRATION) : [];
 }
 
 export function snapshotLayoutStatePostStates(workspaceId?: string): SyncLayoutStatePostState[] {
