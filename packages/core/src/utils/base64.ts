@@ -38,6 +38,12 @@ export function encodeBase64Bytes(bytes: Uint8Array): string {
   throw new Error('No base64 encoder available in this environment');
 }
 
+/** How many bytes a padded standard base64 string holds, without decoding it. */
+export function base64ByteLength(value: string): number {
+  const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  return (value.length / 4) * 3 - padding;
+}
+
 /** Decode standard or URL-safe base64 to raw bytes (padding optional);
  *  returns `null` on malformed input. */
 export function decodeBase64Bytes(value: string): Uint8Array | null {

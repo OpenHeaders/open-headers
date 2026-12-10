@@ -58,6 +58,11 @@ export interface CdpRequestParams {
    *  `request.postData.text`, the source for the panel's Payload tab.
    *  Absent for large/binary bodies (would need `getRequestPostData`). */
   readonly postData?: string;
+  /** The inline body in parts, each one's bytes in base64 — the bytes
+   *  themselves, where `postData` reads a body that is not UTF-8 as one
+   *  character a byte. A part with no `bytes` is one the browser left out
+   *  (a file). Absent wherever `postData` is. */
+  readonly postDataEntries?: readonly { readonly bytes?: string }[];
   /** Scheduler priority assigned at request start (`VeryLow`…`VeryHigh`) —
    *  HAR `_priority`. The later `resourceChangedPriority` refinement is not
    *  tracked; this initial value is the always-present one. */

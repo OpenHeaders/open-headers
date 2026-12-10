@@ -9,6 +9,7 @@
  */
 
 import type { InspectorHarEntry, InspectorRawTiming } from '@openheaders/core/types';
+import { base64ByteLength, decodeBase64Bytes, encodeBase64Bytes } from '@openheaders/core/utils';
 
 import type { CdpInitiator, CdpRequestParams, CdpResourceTiming, CdpResponseParams } from './events';
 
@@ -191,6 +192,38 @@ export function cdpRequestToHar(
 /** UTF-8 byte length of an inline request body, or `0` when absent. */
 function requestBodySize(postData: string | undefined): number {
   return postData === undefined ? 0 : new TextEncoder().encode(postData).length;
+}
+
+/**
+ * The inline request body's bytes in base64 where its text is not those
+ * bytes, else `undefined` — HAR-internal `_ohRequestBodyBase64`. The protocol
+ * writes a body that is not UTF-8 as one character a byte, so such a text is
+ * longer as UTF-8 than the bytes it stands for; a text of the bytes' own
+ * length is the bytes, and nothing more is kept. A part the browser left out
+ * leaves the body unknown.
+ */
+export function cdpRequestBodyBase64(request: CdpRequestParams): string | undefined {
+  const parts = request.postDataEntries;
+  if (parts === undefined || parts.length === 0) return undefined;
+  const held: string[] = [];
+  let length = 0;
+  for (const part of parts) {
+    if (part.bytes === undefined) return undefined;
+    held.push(part.bytes);
+    length += base64ByteLength(part.bytes);
+  }
+  if (request.postData !== undefined && length === requestBodySize(request.postData)) return undefined;
+  if (held.length === 1) return held[0];
+  // Parts end in their own padding: they are joined as bytes, never as text.
+  const bytes = new Uint8Array(length);
+  let at = 0;
+  for (const part of held) {
+    const decoded = decodeBase64Bytes(part);
+    if (decoded === null) return undefined;
+    bytes.set(decoded, at);
+    at += decoded.length;
+  }
+  return encodeBase64Bytes(bytes);
 }
 
 /**

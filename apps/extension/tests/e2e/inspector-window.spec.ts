@@ -78,9 +78,10 @@
  *      it: every text the footer shows from the press on is read.
  *  19. A listed request is made again by its page on an ask that names the
  *      row alone: a GET at once, a POST only with the person's yes and with
- *      the body it first carried — a form of text fields with its parts —
- *      and neither once the tab has loaded another page. With the debugger off a GET is made again the same
- *      way, and a POST is not: its row never held a body.
+ *      the body it first carried — a form of text fields with its parts,
+ *      a body that is not text with its bytes — and neither once the tab
+ *      has loaded another page. With the debugger off a GET is made again
+ *      the same way, and a POST is not: its row never held a body.
  *  20. The line over a comparison made ahead of time offers "Send again"
  *      first, filled, with "Reload page" plain beside it. A press has the
  *      page make that one request again without loading: the rule answers
@@ -151,7 +152,7 @@ interface Hold {
 
 let server: http.Server;
 let origin: string;
-/** What each request to the API carried, by its marker, in the order they arrived. */
+/** What each request to the API carried, a byte a character, by its marker, in the order they arrived. */
 const carried = new Map<string, string[]>();
 let context: BrowserContext;
 let workbench: WorkbenchPage;
@@ -214,7 +215,7 @@ test.beforeAll(async () => {
       const chunks: Buffer[] = [];
       req.on('data', (chunk: Buffer) => chunks.push(chunk));
       req.on('end', () => {
-        carried.set(marker, [...(carried.get(marker) ?? []), Buffer.concat(chunks).toString()]);
+        carried.set(marker, [...(carried.get(marker) ?? []), Buffer.concat(chunks).toString('latin1')]);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ name: 'John Doe', case: marker }));
       });
@@ -995,6 +996,18 @@ test('a listed request is made again by its page, on an ask that names the row a
   expect(forms).toHaveLength(2);
   expect(forms[0]).toContain('name="buyer"\r\n\r\nJohn Doe');
   expect(forms[1]).toBe(forms[0]);
+
+  // A body that is not text is held as its bytes: it is made again with them, not with a text of them.
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=again-bytes', {
+      method: 'POST',
+      body: new Uint8Array([0x00, 0xff, 0x10, 0x80, 0x4a, 0x6f, 0x68, 0x6e]),
+    }).then((answer) => answer.text()),
+  );
+  await expect(rowsOf('again-bytes')).toHaveCount(1);
+  expect(await sendAgain('again-bytes', true)).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-bytes')).toHaveCount(2);
+  expect(carried.get('again-bytes')).toEqual(['\u0000\u00ff\u0010\u0080John', '\u0000\u00ff\u0010\u0080John']);
 
   // The tab loads again: the page that made the request is gone, and nothing is sent in the new one.
   await heldPage.reload();

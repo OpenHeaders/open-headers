@@ -15,8 +15,9 @@
 
 import type { InspectorHarEntry } from '../types/har-source';
 import type { RuleSnapshot } from '../types/telemetry';
+import { base64ByteLength } from '../utils/base64';
 import { isTerminalPhase } from './invariants';
-import type { RequestLifecycle } from './types';
+import type { InspectorOverrideBody, RequestLifecycle } from './types';
 
 export type SendAgainRefusal =
   /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
@@ -33,7 +34,8 @@ export interface SendAgainRequest {
   readonly url: string;
   readonly method: string;
   readonly headers: readonly (readonly [name: string, value: string])[];
-  readonly body: string | null;
+  /** A text, or bytes in base64 where the page's body is not text. */
+  readonly body: InspectorOverrideBody | null;
   /** Cookies go to another site only where the first request carried them. */
   readonly credentials: 'same-origin' | 'include';
 }
@@ -137,26 +139,36 @@ function listsTheWireLength(entry: InspectorHarEntry): boolean {
 const NOT_TEXT = '\uFFFD';
 
 /**
- * The body the page produced: a string, `null` for none, `undefined` where
- * the record cannot say. A body is taken only where it is known whole — a
- * text whose length is the one the wire declared, with nothing a decoder
- * wrote in place of bytes — and "none" only where the headers are the wire's
- * own and declare none. A form's parts may be files, which a record's text
- * leaves out: its text is taken only where the wire's length is there to hold
- * it against.
+ * The body the page produced, `null` for none, `undefined` where the record
+ * cannot say. A body is taken only where it is known whole — the bytes the
+ * record keeps beside a text that is not them, or a text with nothing a
+ * decoder wrote in place of bytes, either as long as the wire declared — and
+ * "none" only where the headers are the wire's own and declare none. A form's
+ * parts may be files, which a record leaves out: its body is taken only where
+ * the wire's length is there to hold it against.
  */
-function pageBody(lifecycle: RequestLifecycle, request: HarRequest, wireHeaders: boolean): string | null | undefined {
+function pageBody(
+  lifecycle: RequestLifecycle,
+  entry: InspectorHarEntry,
+  request: HarRequest,
+): InspectorOverrideBody | null | undefined {
   const form = /^multipart\//i.test(headerValue(request, 'content-type') ?? '');
   const beforeRule = lifecycle.requestOverride?.original?.body;
-  if (beforeRule !== undefined) return !form && beforeRule.encoding === '' ? beforeRule.content : undefined;
+  if (beforeRule !== undefined) return !form && beforeRule.encoding === '' ? beforeRule : undefined;
   const declared = headerValue(request, 'content-length');
+  const whole = (body: InspectorOverrideBody, length: () => number): InspectorOverrideBody | undefined => {
+    if (declared === undefined) return form ? undefined : body;
+    return length() === Number(declared) ? body : undefined;
+  };
+  const bytes = entry._ohRequestBodyBase64;
+  if (bytes !== undefined) return whole({ content: bytes, encoding: 'base64' }, () => base64ByteLength(bytes));
   const text = request.postData?.text;
   if (text !== undefined) {
     if (text.includes(NOT_TEXT)) return undefined;
-    if (declared === undefined) return form ? undefined : text;
-    return new TextEncoder().encode(text).length === Number(declared) ? text : undefined;
+    return whole({ content: text, encoding: '' }, () => new TextEncoder().encode(text).length);
   }
   if (form) return undefined;
+  const wireHeaders = listsTheWireLength(entry);
   const declaresNone = declared === undefined || Number(declared) === 0;
   return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
 }
@@ -192,7 +204,7 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
 
   const method = request.method.toUpperCase();
   const safeMethod = method === 'GET' || method === 'HEAD';
-  const body = safeMethod ? null : pageBody(lifecycle, request, listsTheWireLength(first));
+  const body = safeMethod ? null : pageBody(lifecycle, first, request);
   if (body === undefined) return { kind: 'refuse', reason: keepsNoBody(first) ? 'body-never-held' : 'body-not-kept' };
 
   const headers: (readonly [string, string])[] = [];

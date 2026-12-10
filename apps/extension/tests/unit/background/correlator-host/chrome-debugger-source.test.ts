@@ -236,7 +236,7 @@ describe('ChromeDebuggerEventSource — normalize onEvent → CdpNetworkEvent', 
     });
   });
 
-  it('normalizes dataReceived (decoded chunk size) and request postData through', async () => {
+  it('normalizes dataReceived (decoded chunk size) and request postData, with its parts, through', async () => {
     source = new ChromeDebuggerEventSource();
     const out: CdpNetworkEvent[] = [];
     source.subscribe((e) => out.push(e));
@@ -251,6 +251,7 @@ describe('ChromeDebuggerEventSource — normalize onEvent → CdpNetworkEvent', 
           headers: { 'Content-Type': 'application/json' },
           hasPostData: true,
           postData: '{"name":"core"}',
+          postDataEntries: [{ bytes: 'eyJuYW1lIjoiY29yZSJ9' }],
         },
       }),
     );
@@ -259,6 +260,8 @@ describe('ChromeDebuggerEventSource — normalize onEvent → CdpNetworkEvent', 
     const started = out[0];
     if (started?.method !== 'Network.requestWillBeSent') throw new Error('expected requestWillBeSent');
     expect(started.request.postData).toBe('{"name":"core"}');
+    // The body's parts come through as the protocol hands them: their bytes, in base64.
+    expect(started.request.postDataEntries).toEqual([{ bytes: 'eyJuYW1lIjoiY29yZSJ9' }]);
 
     const data = out.at(-1);
     expect(data).toMatchObject({

@@ -915,6 +915,7 @@ export function normalizeRequest(r: RawRequest): CdpRequestParams {
     ...(r.headers !== undefined ? { headers: r.headers } : {}),
     ...(r.hasPostData !== undefined ? { hasPostData: r.hasPostData } : {}),
     ...(r.postData !== undefined ? { postData: r.postData } : {}),
+    ...(r.postDataEntries !== undefined ? { postDataEntries: r.postDataEntries } : {}),
     ...(r.initialPriority !== undefined ? { initialPriority: r.initialPriority } : {}),
   };
 }

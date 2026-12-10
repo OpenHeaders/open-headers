@@ -11,6 +11,7 @@ export interface RawRequest {
   readonly headers?: Record<string, string>;
   readonly hasPostData?: boolean;
   readonly postData?: string;
+  readonly postDataEntries?: readonly { readonly bytes?: string }[];
   readonly initialPriority?: string;
 }
 

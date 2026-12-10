@@ -264,6 +264,10 @@ export interface InspectorHarEntry {
   /** Producer that minted this entry (see {@link InspectorHarEntrySource}).
    *  Internal: HAR exports strip it. */
   _ohEntrySource?: InspectorHarEntrySource;
+  /** The request body's bytes in base64, kept only where
+   *  `request.postData.text` is not them: the debugger writes a body that is
+   *  not UTF-8 as one character a byte. Internal: HAR exports strip it. */
+  _ohRequestBodyBase64?: string;
   /** No response body will ever attach to this entry — nothing was there
    *  to read one: its host has no finished-request feed, or the tab's was
    *  closed (see {@link InspectorHarEntry._ohFeedClosed}). Internal: HAR

@@ -742,7 +742,13 @@ describe('CdpHarBuilder — decoded content size', () => {
 describe('CdpHarBuilder — request payload', () => {
   const ctx: TraceCtx = { tabId: TAB, requestId: 'payload' };
 
-  function entryWith(request: { url: string; method: string; headers?: Record<string, string>; postData?: string }) {
+  function entryWith(request: {
+    url: string;
+    method: string;
+    headers?: Record<string, string>;
+    postData?: string;
+    postDataEntries?: readonly { bytes?: string }[];
+  }) {
     const builder = new CdpHarBuilder();
     builder.observe(cdpStart(ctx, { request }));
     return lastHarEntry(builder.observe(cdpResponse(ctx)));
@@ -775,6 +781,47 @@ describe('CdpHarBuilder — request payload', () => {
   it('omits postData when the request carried no body', () => {
     const entry = entryWith({ url: 'https://api.openheaders.io/users', method: 'GET' });
     expect(entry.request?.postData).toBeUndefined();
+  });
+
+  describe('the body’s bytes beside its text', () => {
+    const upload = { url: 'https://api.openheaders.io/files', method: 'POST' };
+    // Twelve bytes, two of them no UTF-8: the protocol's text reads them as twelve characters.
+    const BYTES = 'AP8QgEpvaG4gRG9l';
+    const AS_TEXT = '\u0000\u00ff\u0010\u0080John Doe';
+
+    it('are kept where the text is not them, and the text stays for the Payload tab', () => {
+      const entry = entryWith({ ...upload, postData: AS_TEXT, postDataEntries: [{ bytes: BYTES }] });
+      expect(entry._ohRequestBodyBase64).toBe(BYTES);
+      expect(entry.request?.postData?.text).toBe(AS_TEXT);
+    });
+
+    it('are not kept where the text is them: plain, and of more than one byte a character', () => {
+      const plain = entryWith({
+        ...upload,
+        postData: '{"name":"core"}',
+        postDataEntries: [{ bytes: 'eyJuYW1lIjoiY29yZSJ9' }],
+      });
+      expect('_ohRequestBodyBase64' in plain).toBe(false);
+      const accented = entryWith({ ...upload, postData: 'J\u00f6hn', postDataEntries: [{ bytes: 'SsO2aG4=' }] });
+      expect('_ohRequestBodyBase64' in accented).toBe(false);
+    });
+
+    it('are joined as bytes where they came in parts, each with its own padding', () => {
+      // "\u0000\u00ff" and "\u0010\u0080John Doe": the first part ends in padding.
+      const entry = entryWith({
+        ...upload,
+        postData: AS_TEXT,
+        postDataEntries: [{ bytes: 'AP8=' }, { bytes: 'EIBKb2huIERvZQ==' }],
+      });
+      expect(entry._ohRequestBodyBase64).toBe(BYTES);
+    });
+
+    it('are not kept where a part came without its bytes, or no parts came at all', () => {
+      const withFile = entryWith({ ...upload, postData: AS_TEXT, postDataEntries: [{ bytes: 'AP8=' }, {}] });
+      expect('_ohRequestBodyBase64' in withFile).toBe(false);
+      expect('_ohRequestBodyBase64' in entryWith({ ...upload, postData: AS_TEXT })).toBe(false);
+      expect('_ohRequestBodyBase64' in entryWith({ ...upload, postData: AS_TEXT, postDataEntries: [] })).toBe(false);
+    });
   });
 });
 

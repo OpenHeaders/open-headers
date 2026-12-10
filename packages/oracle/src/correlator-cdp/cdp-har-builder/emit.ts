@@ -12,6 +12,7 @@ import {
   cdpBlockedTimings,
   cdpInitiatorToHar,
   cdpRawTiming,
+  cdpRequestBodyBase64,
   cdpRequestToHar,
   cdpResponseToHar,
   cdpTimingToHar,
@@ -83,6 +84,7 @@ export function emitHop(
   const time =
     hop.totalMs === undefined ? undefined : timings !== undefined ? harTimeFromTimings(timings) : hop.totalMs;
   const diskCacheHit = isDiskCacheHit(response, hop.transferSize);
+  const requestBodyBase64 = cdpRequestBodyBase64(hop.request);
   // Key order mirrors Chrome's exporter (`EntryDTO`); `pageref` is
   // appended downstream by the HAR exporter.
   const har: InspectorHarEntry = {
@@ -124,6 +126,7 @@ export function emitHop(
     ...(isDiskCacheHit(response, hop.transferSize) ? { _fromCache: 'disk' } : {}),
     ...(connectionId !== undefined ? { _connectionId: connectionId } : {}),
     ...(rawTiming !== undefined ? { _rawTiming: rawTiming } : {}),
+    ...(requestBodyBase64 !== undefined ? { _ohRequestBodyBase64: requestBodyBase64 } : {}),
   };
   return { kind: 'har-attached', tabId, requestId, hopIndex, har };
 }

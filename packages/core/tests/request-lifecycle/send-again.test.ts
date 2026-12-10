@@ -195,7 +195,7 @@ describe('judgeSendAgain', () => {
         url: 'https://api.openheaders.io/v2/orders?state=open',
         method: 'POST',
         headers: [['Content-Type', 'application/json']],
-        body: '{"user":"john.doe"}',
+        body: { content: '{"user":"john.doe"}', encoding: '' },
         credentials: 'same-origin',
       },
     });
@@ -207,7 +207,7 @@ describe('judgeSendAgain', () => {
       postData: { mimeType: 'text/plain', text: 'é' },
     });
     const verdict = judgeSendAgain(lifecycle, NO_RULE);
-    expect(verdict.kind === 'send' && verdict.request.body).toBe('é');
+    expect(verdict.kind === 'send' && verdict.request.body).toEqual({ content: 'é', encoding: '' });
   });
 
   it('refuses a text that is not the length the wire declared: the record does not hold the body whole', () => {
@@ -221,7 +221,7 @@ describe('judgeSendAgain', () => {
   it('takes a recorded text where no length was captured', () => {
     const lifecycle = post({ postData: { mimeType: 'text/plain', text: 'hello' } }, 'raw');
     const verdict = judgeSendAgain(lifecycle, NO_RULE);
-    expect(verdict.kind === 'send' && verdict.request.body).toBe('hello');
+    expect(verdict.kind === 'send' && verdict.request.body).toEqual({ content: 'hello', encoding: '' });
   });
 
   it('sends the body the page produced where a rule rewrote it on the way out', () => {
@@ -237,7 +237,7 @@ describe('judgeSendAgain', () => {
       },
     };
     const verdict = judgeSendAgain(lifecycle, NO_RULE);
-    expect(verdict.kind === 'send' && verdict.request.body).toBe('{"from":"the page"}');
+    expect(verdict.kind === 'send' && verdict.request.body).toEqual({ content: '{"from":"the page"}', encoding: '' });
   });
 
   it('refuses where the page’s own body was binary', () => {
@@ -263,6 +263,56 @@ describe('judgeSendAgain', () => {
     expect(judgeSendAgain(unmeasured, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
   });
 
+  describe('a body that is not text', () => {
+    // Twelve bytes, two of them no UTF-8: the debugger's text reads them as twelve characters.
+    const BYTES = 'AP8QgEpvaG4gRG9l';
+    const AS_TEXT = '\u0000\u00ff\u0010\u0080John Doe';
+    const bytes = (request: Partial<HarRequest>, capture: 'effective' | 'raw' = 'effective'): RequestLifecycle => {
+      const entry = makeEntry({ method: 'POST', ...request }, capture);
+      return makeLifecycle({ method: 'POST', har: [{ ...entry, _ohRequestBodyBase64: BYTES }] });
+    };
+    const postData = { mimeType: 'application/octet-stream', text: AS_TEXT };
+
+    it('is sent as its bytes where the record keeps them and they are the length the wire declared', () => {
+      const lifecycle = bytes({ headers: [{ name: 'Content-Length', value: '12' }], postData });
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toMatchObject({
+        kind: 'send',
+        safeMethod: false,
+        request: { method: 'POST', headers: [], body: { content: BYTES, encoding: 'base64' } },
+      });
+    });
+
+    it('is refused where the bytes kept are not the length the wire declared', () => {
+      const lifecycle = bytes({ headers: [{ name: 'Content-Length', value: '4096' }], postData });
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is sent as its bytes where no length was captured, and refused there for a form', () => {
+      const verdict = judgeSendAgain(bytes({ postData }, 'raw'), NO_RULE);
+      expect(verdict.kind === 'send' && verdict.request.body).toEqual({ content: BYTES, encoding: 'base64' });
+      const form = bytes({ headers: [{ name: 'Content-Type', value: 'multipart/form-data; boundary=x' }] }, 'raw');
+      expect(judgeSendAgain(form, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is refused as before where the record keeps its text alone', () => {
+      const lifecycle = post({ headers: [{ name: 'Content-Length', value: '12' }], postData });
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('gives way to the body the page produced where a rule rewrote it on the way out', () => {
+      const lifecycle: RequestLifecycle = {
+        ...bytes({ headers: [{ name: 'Content-Length', value: '12' }], postData }),
+        requestOverride: {
+          ruleUid: 'rb000001',
+          sent: { body: { content: AS_TEXT, encoding: '' } },
+          original: { body: { content: '{"from":"the page"}', encoding: '' } },
+        },
+      };
+      const verdict = judgeSendAgain(lifecycle, NO_RULE);
+      expect(verdict.kind === 'send' && verdict.request.body).toEqual({ content: '{"from":"the page"}', encoding: '' });
+    });
+  });
+
   describe('a form', () => {
     const TYPE = { name: 'Content-Type', value: 'multipart/form-data; boundary=----x' };
     const FIELDS = '------x\r\nContent-Disposition: form-data; name="buyer"\r\n\r\nJohn Doe\r\n------x--\r\n';
@@ -278,7 +328,7 @@ describe('judgeSendAgain', () => {
         method: 'POST',
         // The page's own type goes with it: it names the boundary the text is cut by.
         headers: [['Content-Type', TYPE.value]],
-        body: FIELDS,
+        body: { content: FIELDS, encoding: '' },
       });
     });
 

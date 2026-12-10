@@ -178,7 +178,7 @@ describe('createSendAgain', () => {
     it('is sent with it, body and all', async () => {
       const deps = makeDeps([post()]);
       await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: true, status: 200 });
-      expect(handedOver(deps)).toMatchObject({ method: 'POST', body: '{}' });
+      expect(handedOver(deps)).toMatchObject({ method: 'POST', body: { content: '{}', encoding: '' } });
     });
   });
 

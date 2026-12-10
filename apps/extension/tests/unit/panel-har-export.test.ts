@@ -411,6 +411,16 @@ describe('internal-field strip (`_rawTiming`)', () => {
     expect(r.lifecycle.har[0]?._ohBodyUnavailable).toBe(true);
   });
 
+  it('the request body’s kept bytes (`_ohRequestBodyBase64`) are stripped too, even on their own', () => {
+    const r = row('https://api.openheaders.io/bytes');
+    const har = r.lifecycle.har[0];
+    if (har == null) throw new Error('expected har');
+    har._ohRequestBodyBase64 = 'AP8QgEpvaG4gRG9l';
+    const doc = buildHar([r]);
+    expect(doc.log.entries[0]).not.toHaveProperty('_ohRequestBodyBase64');
+    expect(r.lifecycle.har[0]?._ohRequestBodyBase64).toBe('AP8QgEpvaG4gRG9l');
+  });
+
   it('the closed-feed mark (`_ohFeedClosed`) is stripped with it, and on its own', () => {
     const r = row('https://api.openheaders.io/feed-closed');
     const har = r.lifecycle.har[0];
