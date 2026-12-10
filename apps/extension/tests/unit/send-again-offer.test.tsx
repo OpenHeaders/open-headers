@@ -185,6 +185,46 @@ describe('what the panel reads for a row', () => {
       const left = [...shown({ loaderId: 'L1' }), ...shown({ loaderId: 'L2' })];
       expect(read(finished({ loaderId: 'L1' }), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
     });
+
+    it.each<TabKeeping | null>(['debug-mode', 'nothing', null])(
+      'says a frame inside the page made it, whatever its loader and whatever keeps the tab (%s)',
+      (keeping) => {
+        const inner = { requestId: 'r1', cannot: 'not-the-page' };
+        // A frame's loader is its own document's, never a listed page's.
+        expect(read(finished({ loaderId: 'L2', issuedByFrame: 'inner' }), pages, keeping)).toEqual(inner);
+        expect(read(finished({ loaderId: 'L2', issuedByFrame: 'inner' }), [], keeping)).toEqual(inner);
+      },
+    );
+
+    it('is offered where the main frame made it, and where the capture could not say which frame did', () => {
+      expect(read(finished({ loaderId: 'L1', issuedByFrame: 'main' }), pages, 'debug-mode')).toEqual({
+        requestId: 'r1',
+      });
+      // The page was loaded before the debugger came on, so no page lists its loader.
+      expect(read(finished({ loaderId: 'L2', issuedByFrame: 'main' }), pages, 'debug-mode')).toEqual({
+        requestId: 'r1',
+      });
+      expect(read(finished({ loaderId: 'L2' }), pages, 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
+
+    it.each<TabKeeping | null>(['debug-mode', 'nothing', null])(
+      'says the page is gone for a request no page lists that started before the latest page (%s)',
+      (keeping) => {
+        const gone = { requestId: 'r1', cannot: 'page-gone' };
+        const before = finished({ loaderId: 'L0', issuedByFrame: 'main', startedAtMs: 800, completedAtMs: 805 });
+        expect(read(before, pages, keeping)).toEqual(gone);
+        // The page that came after was listed by the other capture.
+        expect(read(before, shown({ documentId: 'D1' }), keeping)).toEqual(gone);
+        // Which frame made it was never told: it started before the page all the same.
+        const untold = finished({ loaderId: 'L0', startedAtMs: 800, completedAtMs: 805 });
+        expect(read(untold, pages, keeping)).toEqual(gone);
+      },
+    );
+
+    it('keeps the offer for a request no page lists while no page is listed at all', () => {
+      const row = finished({ loaderId: 'L0', issuedByFrame: 'main', startedAtMs: 800, completedAtMs: 805 });
+      expect(read(row, [], 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
   });
 
   it.each<TabKeeping>(['nothing', 'paused', 'devtools', 'debug-mode'])(

@@ -124,6 +124,17 @@ describe('cdpEventToUpdates — canonical redirect + completion trace', () => {
     expect('frameId' in withoutFrame.lifecycle).toBe(false);
   });
 
+  it.each(['main', 'inner'] as const)('keeps which frame issued the request on the started lifecycle: %s', (frame) => {
+    const told = cdpEventToUpdates({ ...initialRequest, frameId: 'F1', issuedByFrame: frame }, toWallMs)[0];
+    if (told?.kind !== 'started') throw new Error('expected started');
+    expect(told.lifecycle.issuedByFrame).toBe(frame);
+
+    // An adapter that does not know the tab's main frame says nothing, and neither does the row.
+    const untold = cdpEventToUpdates({ ...initialRequest, frameId: 'F1' }, toWallMs)[0];
+    if (untold?.kind !== 'started') throw new Error('expected started');
+    expect('issuedByFrame' in untold.lifecycle).toBe(false);
+  });
+
   it('lowercases the CDP resource type so the main document reads as `document`', () => {
     // CDP reports `'Document'`; the footer's `isMainDocument` matches lowercase
     // `'document'`. Without normalization a top-level CDP nav is never the main

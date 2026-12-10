@@ -67,3 +67,15 @@ export function isMainFrame(tabId: number, frameId: string | undefined): boolean
   if (frameId === undefined) return false;
   return mainFrameIdByTab.get(tabId) === frameId;
 }
+
+/**
+ * Which of the tab's frames `frameId` is, for a reader that keeps the answer:
+ * `undefined` while the tab's main frame is not known, where
+ * {@link isMainFrame} answers `false` — a kept "inner" would outlive the
+ * moment it was a guess.
+ */
+export function frameStandingOf(tabId: number, frameId: string | undefined): 'main' | 'inner' | undefined {
+  const mainFrameId = mainFrameIdByTab.get(tabId);
+  if (frameId === undefined || mainFrameId === undefined) return undefined;
+  return mainFrameId === frameId ? 'main' : 'inner';
+}

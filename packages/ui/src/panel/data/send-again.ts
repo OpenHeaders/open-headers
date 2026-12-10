@@ -10,9 +10,10 @@
  * developer tools nor the debugger is on the tab — so a request they cannot
  * place is still offered where it names its document, and the host, which
  * reads the tab live, settles whose it is at the press. One that names its
- * document by the debugger's loader is tied to the page only while the
- * debugger is on the tab. One that names no document was not made by the
- * page itself.
+ * document by the debugger's loader says which frame made it, is of a page
+ * left where it started before the latest page listed, and is tied to the
+ * page only while the debugger is on the tab. One that names no document
+ * was not made by the page itself.
  *
  * A request that may change something — anything but a GET or a HEAD — is
  * offered with a question: it is sent only with the person's yes, asked for
@@ -58,6 +59,15 @@ function namedByLoader(lifecycle: RequestLifecycle): boolean {
   return lifecycle.documentId === undefined && lifecycle.loaderId !== undefined;
 }
 
+/**
+ * The request started before the latest listed page did: a page the pages
+ * never listed made it, and the tab has left that page since. A request of
+ * the page shown, or of a frame inside it, cannot start before its page.
+ */
+function startedBeforeLatestPage(lifecycle: RequestLifecycle, anchor: SupersessionAnchor): boolean {
+  return anchor.latestNavStartedAtMs > 0 && lifecycle.startedAtMs < anchor.latestNavStartedAtMs;
+}
+
 /** A refusal no later press can change: whose request it is does not change. */
 const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-the-page', 'unknown-request']);
 
@@ -77,6 +87,8 @@ export function readSendAgain(
   const binding = latestPageBinding(lifecycle, anchor);
   if (binding === 'superseded') return { requestId, cannot: 'page-gone' };
   if (namedByLoader(lifecycle)) {
+    if (lifecycle.issuedByFrame === 'inner') return { requestId, cannot: 'not-the-page' };
+    if (binding === 'unbound' && startedBeforeLatestPage(lifecycle, anchor)) return { requestId, cannot: 'page-gone' };
     if (keeping !== null && keeping !== 'debug-mode') return { requestId, cannot: 'debugger-off' };
   } else if (binding === 'unbound' && lifecycle.documentId === undefined) {
     return { requestId, cannot: 'not-the-page' };

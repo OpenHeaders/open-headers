@@ -285,6 +285,17 @@ export interface RequestLifecycle {
    */
   readonly frameId?: string;
   /**
+   * Which of the tab's frames {@link frameId} was when the request started:
+   * its main frame, or a frame inside the page. Stamped once at `started` and
+   * never patched — a request's frame does not change, while the tab's main
+   * frame is live state only its host holds, so a consumer with no host to
+   * ask reads it here. CDP-only, and absent where the tab's main frame was
+   * not known yet at the start (the first events of an attachment) and for a
+   * request no frame issued; the heuristic path says the same through
+   * {@link documentId}.
+   */
+  readonly issuedByFrame?: 'main' | 'inner';
+  /**
    * Set when this request was issued by a worker on the origin rather than
    * by a page — the browser's gear-prefixed (⚙) Network rows. Currently the
    * only worker plane that mints lifecycles is the service-worker one: rows

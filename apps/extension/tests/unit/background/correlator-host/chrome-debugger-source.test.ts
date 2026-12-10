@@ -511,6 +511,32 @@ describe('ChromeDebuggerEventSource — Page-domain events (page timings)', () =
     expect(isMainFrame(TAB, 'F-main')).toBe(false);
   });
 
+  it('says which frame issued a request at its start, and nothing while the main frame is not known', async () => {
+    clearFrameRegistry(TAB);
+    source = new ChromeDebuggerEventSource();
+    const out: CdpNetworkEvent[] = [];
+    source.subscribe((e) => out.push(e));
+    await source.attach(TAB);
+    const start = (requestId: string, overrides: Record<string, unknown> = {}): void =>
+      emitRoot('Network.requestWillBeSent', rawRequestWillBeSent(requestId, 'https://api.openheaders.io/a', overrides));
+
+    // The attach's frame tree named no main frame: a guess would be kept on the row.
+    start('r-early', { frameId: 'F-main' });
+    emitRoot('Page.frameNavigated', { frame: { id: 'F-main', loaderId: 'L3', url: 'https://app.openheaders.io/' } });
+    start('r-main', { frameId: 'F-main' });
+    start('r-inner', { frameId: 'F-sub' });
+    start('r-worker');
+    emitRoot('Network.loadingFinished', rawLoadingFinished('r-main'));
+
+    expect(out.map((event) => ('issuedByFrame' in event ? event.issuedByFrame : null))).toEqual([
+      null,
+      'main',
+      'inner',
+      null,
+      null,
+    ]);
+  });
+
   it('preserves a sub-frame parentId on frameNavigated', async () => {
     source = new ChromeDebuggerEventSource();
     const out: CdpPageEvent[] = [];

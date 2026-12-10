@@ -96,6 +96,10 @@
  *      Debug mode on from the card after its own question; the card then
  *      says the request was made too early, and the row made under the
  *      debugger is offered again.
+ *  22. With the debugger on, under a page loaded before it came on, a
+ *      request a frame inside the page made is greyed and says so; the
+ *      page's own request is offered, and once the tab has loaded another
+ *      page it is greyed and says its page is gone. Neither is sent twice.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1181,4 +1185,62 @@ test('"Send again" asks first for a request that may change something, where its
   await openMenu('ask-post');
   await expect(sendAgain).toBeEnabled();
   await closeMenu();
+});
+
+test('"Send again" is greyed for a request a frame inside the page made, and for one of a page the tab has left', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const why = menu.getByTestId('send-again-why');
+  const openMenu = (marker: string) => rowsOf(marker).first().locator('.dt-col-name-text').click({ button: 'right' });
+  const closeMenu = async () => {
+    await windowPage.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  };
+  const greyedWith = async (marker: string, sentence: string) => {
+    await openMenu(marker);
+    await expect(menu.locator('> *').first()).toHaveText('Send again ▸');
+    await menu.getByTestId('send-again-why-item').hover();
+    await expect(why).toHaveText(sentence);
+    await expect(why.getByRole('switch')).toHaveCount(0);
+    await closeMenu();
+  };
+
+  // The debugger is on the tab, as the leg before left it, under a page loaded before it came on.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(async () => {
+    const frame = document.createElement('iframe');
+    frame.src = '/framed';
+    await new Promise((loaded) => {
+      frame.addEventListener('load', loaded);
+      document.body.append(frame);
+    });
+    await frame.contentWindow?.ohRequest('made-by-frame');
+  });
+  await expect(rowsOf('made-by-frame')).toHaveCount(1);
+  await heldPage.evaluate(() => window.ohRequest('left-behind'));
+  await expect(rowsOf('left-behind')).toHaveCount(1);
+  // Both have ended by now: a request still in flight is greyed too.
+  await windowPage.waitForTimeout(500);
+
+  // A frame's request is not the page's own: no press could send it.
+  await greyedWith(
+    'made-by-frame',
+    'This request was made by a frame inside the page or by a worker, not by the page itself.',
+  );
+
+  // The page's own request is offered while the tab shows its page.
+  await openMenu('left-behind');
+  await expect(menu.locator('> button').first()).toHaveText('Send again');
+  await expect(menu.locator('> button').first()).toBeEnabled();
+  await closeMenu();
+
+  // Once the tab has loaded another page, it says the page that made it is gone.
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  await greyedWith('left-behind', 'The page that made this request is gone, so it cannot be sent again.');
+  expect(carried.get('made-by-frame')).toHaveLength(1);
+  expect(carried.get('left-behind')).toHaveLength(1);
 });

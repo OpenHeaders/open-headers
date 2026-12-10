@@ -114,6 +114,7 @@ function startedUpdate(
     // The issuing frame — lets webRequest-vocabulary consumers split a CDP
     // `Document` into main_frame vs sub_frame. Absent for worker requests.
     ...(event.frameId ? { frameId: event.frameId } : {}),
+    ...(event.issuedByFrame ? { issuedByFrame: event.issuedByFrame } : {}),
     phase: 'pending',
     redirectHopCount: 0,
     redirectHops: [],

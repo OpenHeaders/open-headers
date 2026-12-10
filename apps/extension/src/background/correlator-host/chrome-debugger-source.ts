@@ -81,7 +81,14 @@ import type {
   RawStreamResourceContent,
 } from './cdp-raw-payloads';
 import { type CdpBindingFire, type ChildTargetKind, type KeptChildSession, ROOT_SESSION_ID } from './cdp-session';
-import { clearFrameRegistry, frameUrlOf, isMainFrame, setFrameUrl, setMainFrameId } from './main-frame-registry';
+import {
+  clearFrameRegistry,
+  frameStandingOf,
+  frameUrlOf,
+  isMainFrame,
+  setFrameUrl,
+  setMainFrameId,
+} from './main-frame-registry';
 
 export type { CdpBindingFire, ChildTargetKind, KeptChildSession } from './cdp-session';
 // Re-exported for importers that consumed these from this module before the
@@ -698,7 +705,15 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
 
   private handleNetworkEvent(method: string, tabId: number, sessionId: string, params: object): void {
     const event = normalizeNetworkEvent(tabId, sessionId, method, params);
-    if (event !== null) this.fan(event);
+    if (event === null) return;
+    if (event.method !== 'Network.requestWillBeSent') {
+      this.fan(event);
+      return;
+    }
+    // A request's frame is told from the tab's main one here, at its start:
+    // the row keeps the answer for readers that hold no registry.
+    const issuedByFrame = frameStandingOf(tabId, event.frameId);
+    this.fan(issuedByFrame !== undefined ? { ...event, issuedByFrame } : event);
   }
 
   private handlePageEvent(method: string, tabId: number, params: object): void {
