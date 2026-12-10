@@ -9,7 +9,10 @@
  * What is read says whether the part that reads it writes it itself
  * (`writesItself`): a value reached through a reference is another
  * part's to change, and so is everything read under it — a word each
- * value read under a holder is given as it is read (`heldBy`).
+ * value read under a holder is given as it is read (`heldBy`). The
+ * reference itself is its holder's: what was read through one says
+ * where it is written (`namedAt`), for a page that names another part
+ * in its place.
  *
  * Which entries of a document are parts, and which part a place is
  * inside, is its format's to say (`asyncapi-reading`,
@@ -53,6 +56,8 @@ export interface SpecFollowed {
   path: readonly string[];
   /** The first reference followed, as written. */
   ref?: string;
+  /** Where that reference is written: the names from the text's root down to it. */
+  refAt?: readonly string[];
   /**
    * The value is another part's to change though no reference was
    * followed to it: what holds it was read through one (`heldBy`), or
@@ -88,6 +93,16 @@ export function heldBy(holder: SpecFollowed, read: SpecFollowed): SpecFollowed {
  */
 export function placeUnder(read: SpecFollowed, ...names: string[]): readonly string[] | undefined {
   return writesItself(read) ? [...read.path, ...names] : undefined;
+}
+
+/**
+ * Where the reference a value was read through is written, for a page
+ * that names another part in its place: the first one followed, where
+ * what holds it writes it itself. Undefined where no reference was
+ * followed, and where the reference is another part's to change.
+ */
+export function namedAt(read: SpecFollowed): readonly string[] | undefined {
+  return read.ofAnother === true ? undefined : read.refAt;
 }
 
 /** What refers to a part: a part, or a place that is none, named by the section it is in. */
@@ -203,16 +218,16 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
   follow(value: unknown, path: readonly string[]): SpecFollowed {
     let at = value;
     let where = path;
-    let first: string | undefined;
+    let first: Pick<SpecFollowed, 'ref' | 'refAt'> | undefined;
     for (let hop = 0; hop < MAX_REFERENCE_HOPS; hop++) {
       const ref = refOf(at);
-      if (ref === undefined) return { value: at, path: where, ...(first !== undefined ? { ref: first } : {}) };
-      first ??= ref;
+      if (ref === undefined) return { value: at, path: where, ...first };
+      first ??= { ref, refAt: [...where, '$ref'] };
       if (!isLocalRef(ref)) break;
       where = pointerSegments(ref);
       at = valueAt(this.root, where);
     }
-    return { value: undefined, path: where, ...(first !== undefined ? { ref: first } : {}) };
+    return { value: undefined, path: where, ...first };
   }
 
   read(part: Part): SpecFollowed {

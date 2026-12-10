@@ -8,16 +8,24 @@
  * through a reference is another part's to change; so is whatever is
  * read under such a value, however deep it stands, though no reference
  * was followed to it; and a value read under one that writes itself is
- * as it was read.
+ * as it was read. A value read through a reference says where the first
+ * reference followed is written, however many it took to reach the
+ * value, and one to another file says it too; that place is its
+ * holder's, so it is said only where the holder writes itself.
  */
 
+import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
+import { valueAt } from '@openheaders/ui/workbench/components/specs/spec-doc-values';
 import {
   heldBy,
+  namedAt,
   placeUnder,
   type SpecFollowed,
   writesItself,
 } from '@openheaders/ui/workbench/components/specs/spec-reading';
+import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 const OPERATION: SpecFollowed = { value: {}, path: ['paths', '/notes', 'get'] };
 const NAMED: SpecFollowed = {
@@ -64,5 +72,50 @@ describe('where a value read off a document writes an entry', () => {
     expect(
       placeUnder(heldBy(NAMED, { value: {}, path: [...NAMED.path, 'headers', 'Link'] }), 'schema'),
     ).toBeUndefined();
+  });
+});
+
+describe('where the reference a value was read through is written', () => {
+  function followedAt(text: string, ...at: string[]): SpecFollowed {
+    const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
+    const reading = groups === null ? undefined : readSpecCardSource(text, 'openapi-3.1', groups).document?.reading;
+    if (reading === undefined) throw new Error('the fixture does not parse');
+    return reading.follow(valueAt(reading.root, at), at);
+  }
+  const UNAUTHORIZED = ['paths', '/notes', 'get', 'responses', '401'];
+
+  it('is said by what the reader followed one to, beside where the value itself is written', () => {
+    expect(followedAt(NOTES_HTTP, ...UNAUTHORIZED)).toMatchObject({
+      path: ['components', 'responses', 'Unauthorized'],
+      ref: '#/components/responses/Unauthorized',
+      refAt: [...UNAUTHORIZED, '$ref'],
+    });
+    expect(followedAt(NOTES_HTTP, 'paths', '/notes', 'get', 'responses', '200').refAt).toBeUndefined();
+  });
+
+  it('is the first one’s place where it took several, and is said of one to another file too', () => {
+    const chained = NOTES_HTTP.replace(
+      '    Unused:\n      type: object\n',
+      "    Unused:\n      $ref: '#/components/schemas/Other'\n    Other:\n      $ref: '#/components/schemas/Note'\n",
+    );
+    expect(followedAt(chained, 'components', 'schemas', 'Unused')).toMatchObject({
+      path: ['components', 'schemas', 'Note'],
+      ref: '#/components/schemas/Other',
+      refAt: ['components', 'schemas', 'Unused', '$ref'],
+    });
+    const elsewhere = ['paths', '/notes', 'get', 'responses', 'default'];
+    expect(followedAt(NOTES_HTTP, ...elsewhere)).toMatchObject({
+      value: undefined,
+      ref: './errors.yaml#/Problem',
+      refAt: [...elsewhere, '$ref'],
+    });
+  });
+
+  it('is its holder’s to write: said under a holder that writes itself, and nowhere under one that does not', () => {
+    const response = followedAt(NOTES_HTTP, ...UNAUTHORIZED);
+    expect(namedAt(response)).toEqual([...UNAUTHORIZED, '$ref']);
+    expect(namedAt(heldBy(OPERATION, response))).toEqual([...UNAUTHORIZED, '$ref']);
+    expect(namedAt(heldBy(NAMED, response))).toBeUndefined();
+    expect(namedAt(OPERATION)).toBeUndefined();
   });
 });

@@ -194,6 +194,7 @@ describe('what an OpenAPI document’s parts name', () => {
       value: undefined,
       path: ['paths', '/notes', 'get', 'responses', 'default'],
       ref: './errors.yaml#/Problem',
+      refAt: ['paths', '/notes', 'get', 'responses', 'default', '$ref'],
     });
   });
 

@@ -116,6 +116,7 @@ describe('what a part says', () => {
       value: { host: 'localhost:1883', protocol: 'mqtt' },
       path: ['components', 'servers', 'local'],
       ref: '#/components/servers/local',
+      refAt: ['servers', 'development', '$ref'],
     });
     const production = held.read(partOf(held, 'server:production'));
     expect(production.path).toEqual(['servers', 'production']);
@@ -129,6 +130,7 @@ describe('what a part says', () => {
       value: undefined,
       path: ['channels', 'noteCommands', 'messages', 'ping', 'payload'],
       ref: 'shared.yaml#/Ping',
+      refAt: ['channels', 'noteCommands', 'messages', 'ping', 'payload', '$ref'],
     });
   });
 
@@ -138,6 +140,7 @@ describe('what a part says', () => {
       value: undefined,
       path: ['components', 'schemas', 'Gone'],
       ref: '#/components/schemas/Gone',
+      refAt: ['x', '$ref'],
     });
     const loop = read(
       'asyncapi: 3.0.0\ninfo:\n  title: Loop\ncomponents:\n  schemas:\n    A:\n      $ref: "#/components/schemas/B"\n    B:\n      $ref: "#/components/schemas/A"\n',
