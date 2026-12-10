@@ -35,7 +35,9 @@ export type SendAgainRefusal =
   /** The capture that built the record keeps no request body at all. */
   | 'body-never-held'
   /** The record does not hold, whole, the body the page produced. */
-  | 'body-not-kept';
+  | 'body-not-kept'
+  /** Changed by hand into something a page's own code cannot send. */
+  | 'edit-not-sendable';
 
 export interface SendAgainRequest {
   readonly url: string;
@@ -124,7 +126,8 @@ const SET_BY_THE_BROWSER_ALONE: ReadonlySet<string> = new Set([
  */
 const WRITTEN_BY_THE_BROWSER: ReadonlySet<string> = new Set(['user-agent', 'priority']);
 
-function isLeftToTheBrowser(lowerName: string): boolean {
+/** Whether a request header, named in lower case, is one the browser writes by itself. */
+export function isLeftToTheBrowser(lowerName: string): boolean {
   return (
     lowerName.startsWith(':') ||
     lowerName.startsWith('sec-') ||
@@ -214,7 +217,8 @@ function bytesHeldByDebugger(
   return Number.isInteger(bytes) && bytes > 0 && bytes <= MAX_HELD_BODY_BYTES ? bytes : undefined;
 }
 
-function byteLength(body: InspectorOverrideBody): number {
+/** The length of a body as it goes out: of its bytes, or of its text in UTF-8. */
+export function sendAgainBodyBytes(body: InspectorOverrideBody): number {
   return body.encoding === 'base64' ? base64ByteLength(body.content) : new TextEncoder().encode(body.content).length;
 }
 
@@ -227,7 +231,7 @@ export function withHeldBody(
   body: InspectorOverrideBody,
   heldBodyBytes: number,
 ): SendAgainRequest | undefined {
-  return byteLength(body) === heldBodyBytes ? { ...request, body } : undefined;
+  return sendAgainBodyBytes(body) === heldBodyBytes ? { ...request, body } : undefined;
 }
 
 /** The request headers the rules that fired on one request wrote, in lower case — each rule as it stood when it fired. */

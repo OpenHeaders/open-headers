@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveBackgroundReady } from '@/background/bootstrap/background-ready';
 import { handleGeneralMessage } from '@/background/modules/message-handler';
+import { __resetEditAndSendForTests, registerEditAndSend } from '@/background/modules/net/edit-and-send';
 import { __resetSendAgainForTests, registerSendAgain } from '@/background/modules/net/send-again';
 import { __resetReadSentBodyForTests, registerReadSentBody } from '@/background/modules/net/sent-body';
 import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
@@ -16,6 +17,7 @@ import {
   registerInspectorWindowFollow,
   registerInspectorWindowUnsaved,
 } from '@/background/modules/tabs/inspector-window-open';
+import type { EditAndSend } from '@/background/send-again/edit-and-send';
 import type { SendAgain } from '@/background/send-again/send-again';
 import type { ReadSentBody } from '@/background/sent-body/read-sent-body';
 import type { MessageHandlerContext } from '@/types/browser';
@@ -41,6 +43,7 @@ describe('handleGeneralMessage sender gate', () => {
     __resetCdpTabControlsForTests();
     __resetInspectorWindowOpenForTests();
     __resetSendAgainForTests();
+    __resetEditAndSendForTests();
     __resetReadSentBodyForTests();
   });
 
@@ -205,6 +208,35 @@ describe('handleGeneralMessage sender gate', () => {
     handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(held));
     expect(reader).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+  });
+
+  it('drops the asks of a request changed by hand from a tab realm: only an extension page makes them', async () => {
+    const first = { url: 'https://openheaders.io/api/orders', method: 'GET', headers: [], body: null } as const;
+    const read = vi.fn<EditAndSend['read']>(async () => ({
+      ok: true,
+      request: { ...first, credentials: 'same-origin' },
+    }));
+    const send = vi.fn<EditAndSend['send']>(async () => ({ ok: true, status: 200 }));
+    registerEditAndSend({ read, send });
+    resolveBackgroundReady();
+
+    const asks = [
+      { type: 'readRequestToEdit', tabId: 7, requestId: 'r1' },
+      { type: 'sendEditedRequest', tabId: 7, requestId: 'r1', request: first, confirmed: true },
+    ];
+    for (const ask of asks) {
+      const respond = vi.fn();
+      expect(handleGeneralMessage(ask, tabSender(), respond, ctx)).toBe(false);
+      expect(respond).not.toHaveBeenCalled();
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+
+    const respond = vi.fn();
+    for (const ask of asks) handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
+    expect(read).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+    expect(send).toHaveBeenCalledExactlyOnceWith(7, 'r1', first, true);
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

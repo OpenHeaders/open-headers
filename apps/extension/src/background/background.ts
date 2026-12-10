@@ -100,6 +100,7 @@ import {
 import { installWorkflowRunPlaces } from './modules/live-workflow-run-places';
 import { resumeOrphanedMigrationPull } from './modules/migration-run/orphan-resume';
 import { rehydrateCacheBypassFromSessionRules } from './modules/net/cache-bypass';
+import { registerEditAndSend } from './modules/net/edit-and-send';
 import { rehydrateNetworkConditionsFromSession } from './modules/net/network-conditions';
 import { registerSendAgain } from './modules/net/send-again';
 import { registerReadSentBody } from './modules/net/sent-body';
@@ -261,6 +262,7 @@ async function initializeExtension(): Promise<void> {
     setInspectorWindowFollow,
     setInspectorWindowUnsaved,
     sendRequestAgain,
+    editAndSend,
     readSentBody,
   } = startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
@@ -270,6 +272,7 @@ async function initializeExtension(): Promise<void> {
   registerInspectorWindowFollow(setInspectorWindowFollow);
   registerInspectorWindowUnsaved(setInspectorWindowUnsaved);
   registerSendAgain(sendRequestAgain);
+  registerEditAndSend(editAndSend);
   registerReadSentBody(readSentBody);
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);

@@ -26,6 +26,7 @@ import {
   type SendAgainAnswer,
   type SendAgainHostRefusal,
   type SendAgainRequest,
+  type SendAgainVerdict,
   withHeldBody,
 } from '@openheaders/core/request-lifecycle';
 import type { MergedFire } from '@openheaders/core/rule-fire-stream';
@@ -71,45 +72,82 @@ function readOutcome(outcome: unknown): SendAgainAnswer {
   return { ok: true, status };
 }
 
-export function createSendAgain(deps: SendAgainDeps): SendAgain {
-  async function documentThatMade(lifecycle: RequestLifecycle): Promise<MakingDocument> {
-    if (lifecycle.documentId !== undefined) return { documentId: lifecycle.documentId };
-    if (lifecycle.loaderId === undefined) return { refusal: 'not-the-page' };
-    if (!deps.debugged(lifecycle.tabId)) return { refusal: 'debugger-off' };
-    if (!deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) return { refusal: 'not-the-page' };
-    // The document is read before the loader: a page that arrives between the two fails one of them.
-    const shown = await deps.documentShown(lifecycle.tabId);
-    if (shown === undefined || (await deps.loaderShown(lifecycle.tabId)) !== lifecycle.loaderId) {
-      return { refusal: 'page-gone' };
-    }
-    return { documentId: shown };
-  }
+type Refused = { refusal: Extract<SendAgainAnswer, { ok: false }>['reason'] };
 
+/** The row an ask names, judged: its record and the request it would be sent again as, or why not. */
+export function judgedRow(
+  deps: SendAgainDeps,
+  tabId: number,
+  requestId: string,
+): { lifecycle: RequestLifecycle; verdict: Extract<SendAgainVerdict, { kind: 'send' }> } | Refused {
+  const lifecycle = deps.lifecycleOf(tabId, requestId);
+  if (!lifecycle) return { refusal: 'unknown-request' };
+  const verdict = judgeSendAgain(lifecycle, ruleWrittenRequestHeaders(deps.firesOf(tabId), requestId));
+  return verdict.kind === 'refuse' ? { refusal: verdict.reason } : { lifecycle, verdict };
+}
+
+/** The document that made a row's request, where the tab still shows it. */
+export async function documentThatMade(deps: SendAgainDeps, lifecycle: RequestLifecycle): Promise<MakingDocument> {
+  if (lifecycle.documentId !== undefined) return { documentId: lifecycle.documentId };
+  if (lifecycle.loaderId === undefined) return { refusal: 'not-the-page' };
+  if (!deps.debugged(lifecycle.tabId)) return { refusal: 'debugger-off' };
+  if (!deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) return { refusal: 'not-the-page' };
+  // The document is read before the loader: a page that arrives between the two fails one of them.
+  const shown = await deps.documentShown(lifecycle.tabId);
+  if (shown === undefined || (await deps.loaderShown(lifecycle.tabId)) !== lifecycle.loaderId) {
+    return { refusal: 'page-gone' };
+  }
+  return { documentId: shown };
+}
+
+/**
+ * The request a row would be sent again as, its body whole, and the document
+ * to send it in. A body the record does not hold is asked of the debugger
+ * once the document is settled.
+ */
+export async function requestWithItsBody(
+  deps: SendAgainDeps,
+  tabId: number,
+  requestId: string,
+  lifecycle: RequestLifecycle,
+  verdict: Extract<SendAgainVerdict, { kind: 'send' }>,
+): Promise<{ documentId: string; request: SendAgainRequest } | Refused> {
+  const made = await documentThatMade(deps, lifecycle);
+  if ('refusal' in made) {
+    // A body its debugger held went with that debugger: Debug mode turned on again would not bring it back.
+    const bodyGone = made.refusal === 'debugger-off' && verdict.heldBodyBytes !== undefined;
+    return { refusal: bodyGone ? 'body-not-kept' : made.refusal };
+  }
+  if (verdict.heldBodyBytes === undefined) return { documentId: made.documentId, request: verdict.request };
+  const held = await deps.heldBody(tabId, requestId);
+  const request = held === null ? undefined : withHeldBody(verdict.request, held, verdict.heldBodyBytes);
+  return request ? { documentId: made.documentId, request } : { refusal: 'body-not-kept' };
+}
+
+/** Run the fixed function with one request in one document of the tab, and read what it hands back. */
+export async function runInItsDocument(
+  deps: SendAgainDeps,
+  tabId: number,
+  documentId: string,
+  request: SendAgainRequest,
+): Promise<SendAgainAnswer> {
+  let outcome: unknown;
+  try {
+    outcome = await deps.runInDocument(tabId, documentId, buildSendAgainInjection(request));
+  } catch {
+    // The browser found no such document in the tab: the page that made the request is gone.
+    return refused('page-gone');
+  }
+  return readOutcome(outcome);
+}
+
+export function createSendAgain(deps: SendAgainDeps): SendAgain {
   return async (tabId, requestId, confirmed) => {
-    const lifecycle = deps.lifecycleOf(tabId, requestId);
-    if (!lifecycle) return refused('unknown-request');
-    const verdict = judgeSendAgain(lifecycle, ruleWrittenRequestHeaders(deps.firesOf(tabId), requestId));
-    if (verdict.kind === 'refuse') return refused(verdict.reason);
-    if (!verdict.safeMethod && !confirmed) return refused('needs-asking');
-    const made = await documentThatMade(lifecycle);
-    if ('refusal' in made) {
-      // A body its debugger held went with that debugger: Debug mode turned on again would not bring it back.
-      const bodyGone = made.refusal === 'debugger-off' && verdict.heldBodyBytes !== undefined;
-      return refused(bodyGone ? 'body-not-kept' : made.refusal);
-    }
-    let request: SendAgainRequest | undefined = verdict.request;
-    if (verdict.heldBodyBytes !== undefined) {
-      const held = await deps.heldBody(tabId, requestId);
-      request = held === null ? undefined : withHeldBody(verdict.request, held, verdict.heldBodyBytes);
-      if (request === undefined) return refused('body-not-kept');
-    }
-    let outcome: unknown;
-    try {
-      outcome = await deps.runInDocument(tabId, made.documentId, buildSendAgainInjection(request));
-    } catch {
-      // The browser found no such document in the tab: the page that made the request is gone.
-      return refused('page-gone');
-    }
-    return readOutcome(outcome);
+    const row = judgedRow(deps, tabId, requestId);
+    if ('refusal' in row) return refused(row.refusal);
+    if (!row.verdict.safeMethod && !confirmed) return refused('needs-asking');
+    const ready = await requestWithItsBody(deps, tabId, requestId, row.lifecycle, row.verdict);
+    if ('refusal' in ready) return refused(ready.refusal);
+    return runInItsDocument(deps, tabId, ready.documentId, ready.request);
   };
 }

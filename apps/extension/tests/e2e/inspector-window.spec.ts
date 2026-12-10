@@ -202,6 +202,8 @@ let origin: string;
 const sockets: Array<{ destroy(): void }> = [];
 /** What each request to the API carried, a byte a character, by its marker, in the order they arrived. */
 const carried = new Map<string, string[]>();
+/** How each request to the API arrived, by its marker: its method, its `x-edit` header, and its cookie. */
+const arrivedAs = new Map<string, Array<{ method: string; note: string; cookie: string | null }>>();
 /** The answers begun and not ended: those to a marker that starts with "begun". Their leg ends them. */
 const begun: http.ServerResponse[] = [];
 /** The requests not answered at all: those whose marker starts with "unanswered". Their leg answers them. */
@@ -278,6 +280,12 @@ test.beforeAll(async () => {
       req.on('data', (chunk: Buffer) => chunks.push(chunk));
       req.on('end', () => {
         carried.set(marker, [...(carried.get(marker) ?? []), Buffer.concat(chunks).toString('latin1')]);
+        const how = {
+          method: req.method ?? '',
+          note: String(req.headers['x-edit'] ?? ''),
+          cookie: req.headers.cookie ?? null,
+        };
+        arrivedAs.set(marker, [...(arrivedAs.get(marker) ?? []), how]);
         if (marker.startsWith('unanswered')) {
           unanswered.push(res);
           return;
@@ -1929,4 +1937,111 @@ test('the Payload section shows the body of a request with no answer yet, and sa
   // Debug mode back on, as the leg found it.
   await setDebugMode(true);
   await expect.poll(debuggedTabs).toEqual([tabId]);
+});
+
+test('a listed request changed by hand is sent once by its page, as the ask naming its row carries it', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const tabId = held.tabId;
+  const FIRST = '{"name":"John Doe","total":129.5}';
+  const CHANGED = '{"name":"John Doe","total":0}';
+
+  interface Answer {
+    ok: boolean;
+    status?: number;
+    reason?: string;
+    request?: { url: string; method: string; headers: [string, string][]; body: object | null };
+  }
+
+  // The debugger is on the tab, as the leg before left it. A POST of the page's own, with a header it set.
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await heldPage.evaluate(
+    (body) =>
+      fetch('/api/user?oh-case=edit-first', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-edit': 'first' },
+        body,
+      }).then((answer) => answer.text()),
+    FIRST,
+  );
+  await expect(rowsOf('edit-first')).toHaveCount(1);
+  const requestId = await rowsOf('edit-first').first().getAttribute('data-row-id');
+
+  // The read hands back what the row would be sent again as, and sends nothing.
+  let read: Answer = { ok: false };
+  await expect(async () => {
+    read = await workbench.rpc<Answer>('readRequestToEdit', { tabId, requestId });
+    expect(read.ok).toBe(true);
+  }).toPass({ timeout: 5_000 });
+  expect(read.request).toMatchObject({
+    url: `${origin}/api/user?oh-case=edit-first`,
+    method: 'POST',
+    body: { content: FIRST, encoding: '' },
+  });
+  const own = new Map((read.request?.headers ?? []).map(([name, value]) => [name.toLowerCase(), value]));
+  expect(own.get('content-type')).toBe('application/json');
+  expect(own.get('x-edit')).toBe('first');
+  expect(own.has('cookie')).toBe(false);
+  expect(carried.get('edit-first')).toEqual([FIRST]);
+
+  // Changed by hand: another address, another header, another body, and a cookie typed in.
+  const changed = (marker: string, method = 'POST') => ({
+    url: `${origin}/api/user?oh-case=${marker}`,
+    method,
+    headers: [
+      ['content-type', 'application/json'],
+      ['x-edit', 'changed'],
+      ['Cookie', 'typed=1'],
+    ],
+    body: { content: CHANGED, encoding: '' },
+  });
+  const send = (request: object, confirmed?: boolean): Promise<Answer> =>
+    workbench.rpc<Answer>('sendEditedRequest', { tabId, requestId, request, confirmed });
+
+  // It may change something: not without the person's yes, and then once.
+  expect(await send(changed('edit-changed'))).toEqual({ ok: false, reason: 'needs-asking' });
+  await windowPage.waitForTimeout(500);
+  expect(arrivedAs.get('edit-changed')).toBeUndefined();
+  expect(await send(changed('edit-changed'), true)).toEqual({ ok: true, status: 200 });
+
+  // What arrived is the request as changed, with no cookie typed by hand; the first one did not arrive again.
+  expect(carried.get('edit-changed')).toEqual([CHANGED]);
+  expect(arrivedAs.get('edit-changed')).toEqual([{ method: 'POST', note: 'changed', cookie: null }]);
+  expect(carried.get('edit-first')).toEqual([FIRST]);
+
+  // It is listed as a request of the page, and ends in the list as it ended: not marked as interrupted.
+  await expect(rowsOf('edit-changed')).toHaveCount(1);
+  await expect(rowsOf('edit-changed')).toContainText('200');
+  await windowPage.waitForTimeout(1_000);
+  await expect(rowsOf('edit-changed').locator('.dt-annot-glyph--warn')).toHaveCount(0);
+
+  // Changed into a GET it asks nothing, and carries no body.
+  expect(await send(changed('edit-get', 'GET'))).toEqual({ ok: true, status: 200 });
+  expect(carried.get('edit-get')).toEqual(['']);
+  expect(arrivedAs.get('edit-get')).toEqual([{ method: 'GET', note: 'changed', cookie: null }]);
+  await expect(rowsOf('edit-get')).toHaveCount(1);
+
+  // What a page's own code cannot send is refused before the page is asked.
+  expect(await send({ ...changed('edit-refused'), url: 'javascript:alert(1)' }, true)).toEqual({
+    ok: false,
+    reason: 'edit-not-sendable',
+  });
+  expect(await send({ ...changed('edit-refused'), method: 'CONNECT' }, true)).toEqual({
+    ok: false,
+    reason: 'edit-not-sendable',
+  });
+
+  // The tab loads again: the page that made the row is gone, and nothing is sent in the new one.
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  expect(await send(changed('edit-gone'), true)).toEqual({ ok: false, reason: 'page-gone' });
+  expect(await workbench.rpc<Answer>('readRequestToEdit', { tabId, requestId })).toEqual({
+    ok: false,
+    reason: 'page-gone',
+  });
+  await windowPage.waitForTimeout(500);
+  expect(arrivedAs.get('edit-gone')).toBeUndefined();
+  expect(arrivedAs.get('edit-refused')).toBeUndefined();
 });

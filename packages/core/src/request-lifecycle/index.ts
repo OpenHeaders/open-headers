@@ -9,6 +9,8 @@
 
 export type { RequestCorrelator, RequestLifecycleListener, Unsubscribe } from './correlator';
 export { deriveHopNetworkStartMs } from './derived-timing';
+export type { EditedRequest, RequestToEditAnswer } from './edited-request';
+export { judgeEditedRequest, readEditedRequest } from './edited-request';
 export type {
   InvariantAssertion,
   InvariantEntry,
@@ -38,7 +40,14 @@ export type {
   SendAgainRequest,
   SendAgainVerdict,
 } from './send-again';
-export { judgeSendAgain, MAX_HELD_BODY_BYTES, requestHeadersWrittenBy, withHeldBody } from './send-again';
+export {
+  isLeftToTheBrowser,
+  judgeSendAgain,
+  MAX_HELD_BODY_BYTES,
+  requestHeadersWrittenBy,
+  sendAgainBodyBytes,
+  withHeldBody,
+} from './send-again';
 export type { SentBodyAnswer, SentBodyRefusal, SentBodyStanding } from './sent-body';
 export {
   declaredSentBodyBytes,

@@ -4,7 +4,7 @@
  * the delay-page bypass, and the view-mode transition RPC.
  */
 
-import type { SendAgainAnswer, SentBodyAnswer } from '../../request-lifecycle';
+import type { EditedRequest, RequestToEditAnswer, SendAgainAnswer, SentBodyAnswer } from '../../request-lifecycle';
 import type { ViewMode } from '../../types/view-mode';
 import type { IntentCallerContext, WorkspaceIntent } from '../../workspace-intent';
 import type { CompanionRevealTarget } from '../messages';
@@ -115,5 +115,20 @@ export interface NavigationRpc {
   readSentBody: {
     req: { tabId: number; requestId: string };
     res: SentBodyAnswer;
+  };
+
+  // ── Edit and send ────────────────────────────────────────────
+  // A listed request changed by hand, sent once by the page that made the
+  // first one. The read names the row alone and hands back the request it
+  // would be sent again as. The send names the row and carries the request as
+  // changed, which the background judges before any page is asked; `confirmed`
+  // is the person's yes, as for a request sent again unchanged.
+  readRequestToEdit: {
+    req: { tabId: number; requestId: string };
+    res: RequestToEditAnswer;
+  };
+  sendEditedRequest: {
+    req: { tabId: number; requestId: string; request: EditedRequest; confirmed?: boolean };
+    res: SendAgainAnswer;
   };
 }

@@ -65,7 +65,8 @@ import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
 import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
-import { createSendAgain, type SendAgain } from '../send-again/send-again';
+import { createEditAndSend, type EditAndSend } from '../send-again/edit-and-send';
+import { createSendAgain, type SendAgain, type SendAgainDeps } from '../send-again/send-again';
 import { documentShown, loaderShown } from '../send-again/shown-document';
 import { createReadSentBody, type ReadSentBody } from '../sent-body/read-sent-body';
 import { startTabGroupReactor } from '../tab-group-reactor';
@@ -136,6 +137,8 @@ interface LifecyclePipelineHandles {
   setInspectorWindowUnsaved: (askingTabId: number | undefined, unsaved: boolean) => Promise<boolean>;
   /** Have a listed request made again by the page that made it — a panel's "Send again". */
   sendRequestAgain: SendAgain;
+  /** Read a listed request to change it by hand, and have its page send it as changed. */
+  editAndSend: EditAndSend;
   /** Read the body a listed request was sent with, where its record left it with the debugger. */
   readSentBody: ReadSentBody;
 }
@@ -570,7 +573,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
 
   // Send again: what is sent comes from this pipeline's own record of the row
   // and of the rules that fired on it, never from the asker.
-  const sendRequestAgain = createSendAgain({
+  const sendAgainDeps: SendAgainDeps = {
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
     firesOf: (tabId) => ruleFireHub.snapshotTab(tabId),
     debugged: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
@@ -579,7 +582,11 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),
     heldBody,
     runInDocument,
-  });
+  };
+  const sendRequestAgain = createSendAgain(sendAgainDeps);
+
+  // Edit and send: a request changed by hand goes out from the same record, under the same walls.
+  const editAndSend = createEditAndSend(sendAgainDeps);
 
   // The same body read for a page that shows it: named by its row, as the send is.
   const readSentBody = createReadSentBody({
@@ -667,6 +674,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
     setInspectorWindowUnsaved: (askingTabId, unsaved) => inspectorWindow.setUnsaved(askingTabId, unsaved),
     sendRequestAgain,
+    editAndSend,
     readSentBody,
   };
 }

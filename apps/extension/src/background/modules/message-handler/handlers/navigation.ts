@@ -1,11 +1,13 @@
 /** Tab / app-launcher + cross-surface navigation RPCs. */
 
+import { readEditedRequest } from '@openheaders/core/request-lifecycle';
 import type { ViewMode } from '@openheaders/core/types';
 import { runtime as browserRuntime, tabs } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { getViewModeController } from '@/background/view-mode/controller';
 import { getBrowserAPI } from '@/types/browser';
 import { wsRequest } from '../../../ws-request';
+import { readRequestToEdit, sendEditedRequest } from '../../net/edit-and-send';
 import { sendRequestAgain } from '../../net/send-again';
 import { readSentBody } from '../../net/sent-body';
 import { openWorkspaceIntent } from '../../workspace/workspace-navigator';
@@ -98,6 +100,37 @@ export const navigationHandlers: HandlerMap = {
       return true;
     }
     readSentBody(tabId, requestId)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'unavailable' }));
+    return true;
+  },
+
+  readRequestToEdit: ({ message, respond }) => {
+    // The ask names a row. What is read is the request the background's own record of it would send again.
+    const { tabId, requestId } = message;
+    if (typeof tabId !== 'number' || tabId < 0 || typeof requestId !== 'string' || requestId === '') {
+      respond({ ok: false, reason: 'unknown-request' });
+      return true;
+    }
+    readRequestToEdit(tabId, requestId)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'unavailable' }));
+    return true;
+  },
+
+  sendEditedRequest: ({ message, respond }) => {
+    // The ask names a row and carries a request changed by hand, read here as a stranger's word.
+    const { tabId, requestId } = message;
+    if (typeof tabId !== 'number' || tabId < 0 || typeof requestId !== 'string' || requestId === '') {
+      respond({ ok: false, reason: 'unknown-request' });
+      return true;
+    }
+    const edited = readEditedRequest(message.request);
+    if (!edited) {
+      respond({ ok: false, reason: 'edit-not-sendable' });
+      return true;
+    }
+    sendEditedRequest(tabId, requestId, edited, message.confirmed === true)
       .then(respond)
       .catch(() => respond({ ok: false, reason: 'unavailable' }));
     return true;

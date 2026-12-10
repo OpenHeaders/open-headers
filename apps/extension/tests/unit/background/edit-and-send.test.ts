@@ -1,0 +1,344 @@
+/**
+ * Edit and send, the background's part: the read hands back what a row
+ * would be sent again as, and a request changed by hand is judged, then sent
+ * only in the document that made the row's own.
+ */
+
+import type { EditedRequest, RequestLifecycle } from '@openheaders/core/request-lifecycle';
+import type { InspectorHarEntry } from '@openheaders/core/types';
+import type { FuncInjection, SendAgainConfig } from '@openheaders/rule-engine/content-scripts';
+import { describe, expect, it, type Mock, vi } from 'vitest';
+import { createEditAndSend } from '@/background/send-again/edit-and-send';
+import type { SendAgainDeps } from '@/background/send-again/send-again';
+
+type HarRequest = NonNullable<InspectorHarEntry['request']>;
+
+function makeLifecycle(overrides: Partial<RequestLifecycle> = {}, request: Partial<HarRequest> = {}): RequestLifecycle {
+  return {
+    tabId: 7,
+    requestId: 'r1',
+    url: 'https://api.openheaders.io/v2/orders',
+    method: 'GET',
+    resourceType: 'xmlhttprequest',
+    documentId: 'DOC-FIRST',
+    phase: 'completed',
+    redirectHopCount: 0,
+    redirectHops: [],
+    startedAtMs: 1000,
+    hopStartedAtMs: 1000,
+    har: [
+      {
+        startedDateTime: '2026-12-10T10:00:00.000Z',
+        request: {
+          method: 'GET',
+          url: 'https://api.openheaders.io/v2/orders',
+          headers: [],
+          queryString: [],
+          ...request,
+        },
+        _ohHeaderCapture: { request: 'effective', response: 'raw' },
+      },
+    ],
+    harBodyByHop: [],
+    ...overrides,
+  };
+}
+
+const debugged = (overrides: Partial<RequestLifecycle> = {}, request: Partial<HarRequest> = {}): RequestLifecycle =>
+  makeLifecycle({ documentId: undefined, loaderId: 'LOADER-1', frameId: 'FRAME-MAIN', ...overrides }, request);
+
+/** A debugger's row whose twelve-byte body the record left with the debugger. */
+function upload(): RequestLifecycle {
+  const row = debugged({ method: 'POST' });
+  const request = {
+    method: 'POST',
+    url: 'https://api.openheaders.io/v2/orders',
+    queryString: [],
+    headers: [
+      { name: 'Content-Type', value: 'application/octet-stream' },
+      { name: 'Content-Length', value: '12' },
+    ],
+  };
+  return {
+    ...row,
+    har: [{ ...row.har[0], startedDateTime: '2026-12-10T10:00:00.000Z', request, _ohRequestHasBody: true }],
+  };
+}
+
+const BYTES = { content: 'AP8QgEpvaG4gRG9l', encoding: 'base64' } as const;
+
+type DepMocks = { [K in keyof SendAgainDeps]: Mock<SendAgainDeps[K]> };
+
+function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): DepMocks {
+  return {
+    lifecycleOf: vi.fn<SendAgainDeps['lifecycleOf']>((tabId, requestId) =>
+      rows.find((row) => row.tabId === tabId && row.requestId === requestId),
+    ),
+    firesOf: vi.fn<SendAgainDeps['firesOf']>(() => []),
+    debugged: vi.fn<SendAgainDeps['debugged']>(() => true),
+    isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => true),
+    documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => 'DOC-SHOWN'),
+    loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
+    heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => null),
+    runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 200 })),
+    ...overrides,
+  };
+}
+
+const handedOver = (deps: DepMocks): SendAgainConfig => {
+  const injection: FuncInjection | undefined = deps.runInDocument.mock.calls[0]?.[2];
+  if (!injection) throw new Error('nothing was run in the page');
+  return injection.args[0] as SendAgainConfig;
+};
+
+const edited = (overrides: Partial<EditedRequest> = {}): EditedRequest => ({
+  url: 'https://api.openheaders.io/v2/orders?state=closed',
+  method: 'GET',
+  headers: [['X-App', '2']],
+  body: null,
+  ...overrides,
+});
+
+describe('the read', () => {
+  it('answers a row it has no record of', async () => {
+    const deps = makeDeps([]);
+    await expect(createEditAndSend(deps).read(7, 'nope')).resolves.toEqual({ ok: false, reason: 'unknown-request' });
+  });
+
+  it('hands back the request the row would be sent again as, and runs nothing in the page', async () => {
+    const deps = makeDeps([
+      makeLifecycle(
+        {},
+        {
+          headers: [
+            { name: 'X-App', value: '1' },
+            { name: 'Cookie', value: 'sid=1' },
+          ],
+        },
+      ),
+    ]);
+    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({
+      ok: true,
+      request: {
+        url: 'https://api.openheaders.io/v2/orders',
+        method: 'GET',
+        headers: [['X-App', '1']],
+        body: null,
+        credentials: 'include',
+      },
+    });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('asks nobody’s yes: a request that may change something is read as any other', async () => {
+    const post = makeLifecycle(
+      { method: 'POST' },
+      {
+        method: 'POST',
+        headers: [{ name: 'Content-Length', value: '2' }],
+        postData: { mimeType: 'application/json', text: '{}' },
+      },
+    );
+    await expect(createEditAndSend(makeDeps([post])).read(7, 'r1')).resolves.toMatchObject({
+      ok: true,
+      request: { method: 'POST', body: { content: '{}', encoding: '' } },
+    });
+  });
+
+  it('asks the debugger for a body the record left with it, and hands it back whole', async () => {
+    const deps = makeDeps([upload()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES) });
+    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toMatchObject({ ok: true, request: { body: BYTES } });
+    expect(deps.heldBody).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+  });
+
+  it('says the body was not kept where the debugger hands back another length', async () => {
+    const deps = makeDeps([upload()], {
+      heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => ({ content: 'AP8QgEpvaG4=', encoding: 'base64' })),
+    });
+    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+  });
+
+  it('passes on what the record itself refuses', async () => {
+    const deps = makeDeps([makeLifecycle({ resourceType: 'image' })]);
+    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'not-page-code' });
+  });
+
+  it('reads nothing from a row of a page the tab has left', async () => {
+    const deps = makeDeps([upload()], {
+      heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES),
+      loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-2'),
+    });
+    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'page-gone' });
+    expect(deps.heldBody).not.toHaveBeenCalled();
+  });
+});
+
+describe('the send', () => {
+  it('answers a row it has no record of, and runs nothing', async () => {
+    const deps = makeDeps([]);
+    await expect(createEditAndSend(deps).send(7, 'nope', edited(), true)).resolves.toEqual({
+      ok: false,
+      reason: 'unknown-request',
+    });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('runs the request as changed in the document the row names, and answers the status', async () => {
+    const deps = makeDeps([makeLifecycle({}, { headers: [{ name: 'X-App', value: '1' }] })]);
+    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: true, status: 200 });
+    expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(
+      7,
+      'DOC-FIRST',
+      expect.objectContaining({ kind: 'func' }),
+    );
+    expect(handedOver(deps)).toEqual({
+      url: 'https://api.openheaders.io/v2/orders?state=closed',
+      method: 'GET',
+      headers: [['X-App', '2']],
+      body: null,
+      credentials: 'same-origin',
+    });
+  });
+
+  it('hands the page no cookie typed by hand', async () => {
+    const deps = makeDeps([makeLifecycle()]);
+    await createEditAndSend(deps).send(
+      7,
+      'r1',
+      edited({
+        headers: [
+          ['Cookie', 'sid=stolen'],
+          ['X-App', '2'],
+        ],
+      }),
+      false,
+    );
+    expect(handedOver(deps).headers).toEqual([['X-App', '2']]);
+  });
+
+  it('sends a GET changed into a POST only with the person’s yes', async () => {
+    const post = edited({ method: 'POST', body: { content: '{"total":0}', encoding: '' } });
+    const unasked = makeDeps([makeLifecycle()]);
+    await expect(createEditAndSend(unasked).send(7, 'r1', post, false)).resolves.toEqual({
+      ok: false,
+      reason: 'needs-asking',
+    });
+    expect(unasked.runInDocument).not.toHaveBeenCalled();
+    const asked = makeDeps([makeLifecycle()]);
+    await expect(createEditAndSend(asked).send(7, 'r1', post, true)).resolves.toEqual({ ok: true, status: 200 });
+    expect(handedOver(asked)).toMatchObject({ method: 'POST', body: { content: '{"total":0}', encoding: '' } });
+  });
+
+  it('sends a POST changed into a GET with no yes, and with no body', async () => {
+    const row = makeLifecycle(
+      { method: 'POST' },
+      {
+        method: 'POST',
+        headers: [{ name: 'Content-Length', value: '2' }],
+        postData: { mimeType: 'application/json', text: '{}' },
+      },
+    );
+    const deps = makeDeps([row]);
+    const get = edited({ body: { content: '{}', encoding: '' } });
+    await expect(createEditAndSend(deps).send(7, 'r1', get, false)).resolves.toEqual({ ok: true, status: 200 });
+    expect(handedOver(deps)).toMatchObject({ method: 'GET', body: null });
+  });
+
+  it.each([
+    ['an address that is no web address', { url: 'javascript:alert(1)' }],
+    ['a method a page may not use', { method: 'CONNECT' }],
+    ['a header that breaks the line', { headers: [['X-App', '1\r\nCookie: sid=1']] as const }],
+  ])('refuses %s before any page is asked', async (_what, overrides) => {
+    const deps = makeDeps([makeLifecycle()]);
+    await expect(createEditAndSend(deps).send(7, 'r1', edited(overrides), true)).resolves.toEqual({
+      ok: false,
+      reason: 'edit-not-sendable',
+    });
+    expect(deps.documentShown).not.toHaveBeenCalled();
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing from a row that cannot be sent again', async () => {
+    const deps = makeDeps([makeLifecycle({ resourceType: 'image' })]);
+    await expect(createEditAndSend(deps).send(7, 'r1', edited(), true)).resolves.toEqual({
+      ok: false,
+      reason: 'not-page-code',
+    });
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('sends cookies to another site only where the first request carried them there', async () => {
+    const carried = makeLifecycle({}, { headers: [{ name: 'Cookie', value: 'sid=1' }] });
+    const same = makeDeps([carried]);
+    await createEditAndSend(same).send(7, 'r1', edited(), false);
+    expect(handedOver(same).credentials).toBe('include');
+    const elsewhere = makeDeps([carried]);
+    await createEditAndSend(elsewhere).send(
+      7,
+      'r1',
+      edited({ url: 'https://billing.openheaders.io/v2/orders' }),
+      false,
+    );
+    expect(handedOver(elsewhere).credentials).toBe('same-origin');
+  });
+
+  describe('from a row the debugger captured', () => {
+    it('runs in the document shown now where the tab still shows the row’s loader', async () => {
+      const deps = makeDeps([debugged()]);
+      await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: true, status: 200 });
+      expect(deps.isMainFrame).toHaveBeenCalledWith(7, 'FRAME-MAIN');
+      expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(7, 'DOC-SHOWN', expect.anything());
+    });
+
+    it.each([
+      [
+        'the tab has left the page',
+        { loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-2') },
+        'page-gone',
+      ],
+      ['no debugger is on the tab', { debugged: vi.fn<SendAgainDeps['debugged']>(() => false) }, 'debugger-off'],
+      ['an inner frame made it', { isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false) }, 'not-the-page'],
+    ] as const)('is not sent where %s', async (_where, overrides, reason) => {
+      const deps = makeDeps([debugged()], overrides);
+      await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: false, reason });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('asks the debugger for no body: the changed request carries its own', async () => {
+      const deps = makeDeps([upload()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES) });
+      const own = edited({ method: 'POST', body: { content: 'typed', encoding: '' } });
+      await expect(createEditAndSend(deps).send(7, 'r1', own, true)).resolves.toEqual({ ok: true, status: 200 });
+      expect(deps.heldBody).not.toHaveBeenCalled();
+      expect(handedOver(deps).body).toEqual({ content: 'typed', encoding: '' });
+    });
+  });
+
+  it('answers the page gone where the browser finds no such document', async () => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => {
+        throw new Error('No document with id DOC-FIRST in tab with id 7');
+      }),
+    });
+    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
+      ok: false,
+      reason: 'page-gone',
+    });
+  });
+
+  it.each([
+    [undefined],
+    [null],
+    ['sent'],
+    [{ sent: false }],
+    [{ sent: true, status: '200' }],
+    [{ sent: true, status: 2000 }],
+  ])('reads %j from the page as not sent', async (outcome) => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => outcome),
+    });
+    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
+      ok: false,
+      reason: 'page-refused',
+    });
+  });
+});
