@@ -4554,6 +4554,31 @@ describe('an OpenAPI text on the page', () => {
     expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields1');
   });
 
+  it('types a schema’s format over the formats known for its type, and asks the tab for the one pressed', () => {
+    const status = '        status:\n          type: integer\n';
+    const formatted = NOTES_HTTP.replace(status, `${status}          format: int32\n`);
+    if (formatted === NOTES_HTTP) throw new Error('the fixture has no status');
+    sayOutline(formatted, false, 'yaml', 'openapi-3.1');
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('components', 'components:schemas', 'schema:Problem');
+    const property = within(rowOf('schema:Problem'))
+      .getAllByTestId('spec-card-field')
+      .find((drawn) => drawn.getAttribute('data-field') === 'status') as HTMLElement;
+    const format = within(property)
+      .getAllByTestId('spec-visual-value')
+      .find((value) => value.textContent === 'int32');
+    if (format === undefined) throw new Error('the property draws no format');
+    fireEvent.click(format);
+    expect((screen.getByTestId('spec-visual-value-input') as HTMLInputElement).value).toBe('int32');
+    const listed = screen.getAllByTestId('spec-visual-value-known-option');
+    expect(listed.map((option) => option.getAttribute('data-value'))).toEqual(['int32', 'int64']);
+    fireEvent.click(listed[1]);
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['components', 'schemas', 'Problem', 'properties', 'status', 'format'], text: 'int64' }],
+    ]);
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

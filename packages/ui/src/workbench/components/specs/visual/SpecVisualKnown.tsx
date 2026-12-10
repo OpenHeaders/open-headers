@@ -1,9 +1,9 @@
 /**
  * SpecVisualKnown — the field a spec's page has for a value of an open
- * set: a server's protocol, a content type. It is the field a text is
- * typed in (`SpecVisualInput`), with the set's known members listed
- * under it, open: all of them until a text is typed, then the ones that
- * hold what is typed.
+ * set: a server's protocol, a content type, a schema's format. It is
+ * the field a text is typed in (`SpecVisualInput`), with the set's known
+ * members listed under it, open: all of them until a text is typed, then
+ * the ones that hold what is typed.
  *
  * Any text is one of the set, so the field gives what is typed as that
  * field does: at Enter or when it is left, the spaces around it left

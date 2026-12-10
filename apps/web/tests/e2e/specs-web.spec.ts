@@ -179,7 +179,8 @@
  *       type of a parameter the operation writes itself is picked from
  *       its line; a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
- *       format is written under it from the fold at its line's end;
+ *       format is written under it from the fold at its line's end,
+ *       then typed anew over the formats known for its type;
  *       Add path leaves
  *       the path's name a field at its head, which holds its Add of an
  *       operation and, while the caret stands on it, its Delete; a tag
@@ -4117,6 +4118,22 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await title.locator('[data-testid="spec-visual-field-add"][data-field="format"]').click();
   await expect(title).toContainText('date-time');
   await expect(title.locator('[data-testid="spec-visual-field-add"][data-field="format"]')).toHaveCount(0);
+  await expect(note).toHaveAttribute('data-open', 'true');
+
+  // The format is of a set the format leaves open: its press is a field over the formats known for a
+  // string, a typed text narrows them to the ones that hold it, and Enter writes the one it marks.
+  const format = title.getByTestId('spec-visual-value').filter({ hasText: 'date-time' });
+  await format.click();
+  await expect(visual.getByTestId('spec-visual-value-input')).toHaveValue('date-time');
+  await expect(
+    page.locator('[data-testid="spec-visual-value-known-option"][data-value="date"]').filter({ visible: true }),
+  ).toHaveCount(1);
+  await page.keyboard.type('uu');
+  await expect(page.getByTestId('spec-visual-value-known-option').filter({ visible: true })).toHaveText(['uuid']);
+  await page.keyboard.press('Enter');
+  await expect(visual.getByTestId('spec-visual-value-known')).toHaveCount(0);
+  await expect(title).toContainText('uuid');
+  await expect(title).not.toContainText('date-time');
   await expect(note).toHaveAttribute('data-open', 'true');
 
   // A property that names a schema keeps the name as the link that leads there, with a press beside it

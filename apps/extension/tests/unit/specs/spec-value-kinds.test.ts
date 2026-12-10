@@ -16,8 +16,10 @@
  * reader reads. What the syntax says of a place holds in an OpenAPI
  * text too, where a string is one of a set for a field its format says
  * so of, one of the text's reusable parts where it is a reference to
- * one, and a text otherwise. A number refuses a text
- * the syntax reads as anything else; no other kind refuses a text here.
+ * one, a text with the formats known for its type where it is a
+ * schema's format (`openapi-open-sets`), and a text otherwise. A number
+ * refuses a text the syntax reads as anything else; no other kind
+ * refuses a text here.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -178,11 +180,12 @@ describe('what a plain value can be written as', () => {
   });
 
   it('is what the text’s syntax says of the place in an OpenAPI text too, and a text wherever it writes a string', () => {
-    const kindOf = (...at: string[]) => {
-      const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1');
+    const kindIn = (text: string, ...at: string[]) => {
+      const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
       if (groups === null) throw new Error('the text has no outline');
-      return specValueKind(readSpecCardSource(NOTES_HTTP, 'openapi-3.1', groups), at);
+      return specValueKind(readSpecCardSource(text, 'openapi-3.1', groups), at);
     };
+    const kindOf = (...at: string[]) => kindIn(NOTES_HTTP, ...at);
     expect(kindOf('paths', '/notes/{noteId}', 'get', 'deprecated')).toEqual({
       kind: 'oneOf',
       values: ['true', 'false'],
@@ -202,6 +205,16 @@ describe('what a plain value can be written as', () => {
         { written: '#/components/responses/NotFound', name: 'NotFound', said: false },
       ],
     });
+    // A schema's format is of a set the format leaves open: a text, with the formats known for its type.
+    const status = '        status:\n          type: integer\n';
+    const formatted = NOTES_HTTP.replace(status, `${status}          format: x-count\n`);
+    if (formatted === NOTES_HTTP) throw new Error('the fixture has no status');
+    const format = kindIn(formatted, 'components', 'schemas', 'Problem', 'properties', 'status', 'format');
+    expect(format).toEqual({ kind: 'text', known: ['int32', 'int64', 'x-count'] });
+    expect(specValueRefuses(format, 'x-house')).toBe(false);
+    // The text's word comes first there too: a format written as a number is a number.
+    const numbered = formatted.replace('format: x-count', 'format: 64');
+    expect(kindIn(numbered, 'components', 'schemas', 'Problem', 'properties', 'status', 'format')).toEqual(NUMBER);
   });
 });
 
