@@ -40,6 +40,7 @@ import type {
   SpecPartListed,
   SpecPartMember,
   SpecPartValue,
+  SpecPartWays,
 } from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import {
   __resetSpecLiveCaretsForTests,
@@ -96,6 +97,7 @@ interface Asks {
   onValue: (value: SpecPartValue) => void;
   onListed: (listed: SpecPartListed) => void;
   onMember: (member: SpecPartMember) => void;
+  onWays: (ways: SpecPartWays) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -115,6 +117,7 @@ const Face: React.FC<
   onValue,
   onListed,
   onMember,
+  onWays,
   onShowCode,
   onHistory,
 }) => {
@@ -134,6 +137,7 @@ const Face: React.FC<
       onValue={onValue}
       onListed={onListed}
       onMember={onMember}
+      onWays={onWays}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -175,6 +179,7 @@ function asks() {
     onValue: vi.fn<Asks['onValue']>(),
     onListed: vi.fn<Asks['onListed']>(),
     onMember: vi.fn<Asks['onMember']>(),
+    onWays: vi.fn<Asks['onWays']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -4772,15 +4777,28 @@ describe('an OpenAPI text on the page', () => {
             .queryAllByTestId('spec-card-scope')
             .map((scope) => scope.textContent),
         }));
-    /** The section of an open row under the heading a call's sign-in has. */
+    /** The section of an open row under the heading a call's sign-in has; the heading's own words lead its line. */
+    const signInOf = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-heading')
+        .find((drawn) => drawn.firstElementChild?.textContent === 'Authorization')
+        ?.closest('section') ?? null;
     function signIn(outlineKey: string): HTMLElement {
-      const heading = within(rowOf(outlineKey))
-        .getAllByTestId('spec-card-heading')
-        .find((drawn) => drawn.textContent === 'Authorization');
-      const section = heading?.closest('section');
-      if (section === null || section === undefined) throw new Error(`the row ${outlineKey} draws no sign-in`);
+      const section = signInOf(outlineKey);
+      if (section === null) throw new Error(`the row ${outlineKey} draws no sign-in`);
       return section;
     }
+    /** The choice beside the heading: its members as read, the one marked, and a press on one. */
+    const choice = (outlineKey: string) => within(signIn(outlineKey)).getByTestId('spec-visual-ways');
+    const members = (outlineKey: string) =>
+      within(choice(outlineKey))
+        .getAllByTestId('spec-visual-value-choice-option')
+        .map((option) => option.textContent);
+    const radios = (outlineKey: string) => within(choice(outlineKey)).getAllByRole('radio') as HTMLInputElement[];
+    const marked = (outlineKey: string) => members(outlineKey)[radios(outlineKey).findIndex((radio) => radio.checked)];
+    const pressMember = (outlineKey: string, member: string) =>
+      fireEvent.click(radios(outlineKey)[members(outlineKey).indexOf(member)]);
+    const OWN_LIST = (...operation: string[]) => ['paths', ...operation, 'security'];
 
     it('is the document’s ways where it writes no list: a row a way, and one line that leads to the document’s own', () => {
       sayNotes();
@@ -4803,6 +4821,89 @@ describe('an OpenAPI text on the page', () => {
       expect(within(signIn(LIST_NOTES)).queryAllByRole('button')).toEqual([]);
       expect(asked.onMember).not.toHaveBeenCalled();
       expect(asked.onValue).not.toHaveBeenCalled();
+      expect(asked.onWays).not.toHaveBeenCalled();
+    });
+
+    it('says whose they are in a choice of three beside the heading, the one the text says marked', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(members(LIST_NOTES)).toEqual(['The document’s', 'Its own', 'None']);
+      expect(marked(LIST_NOTES)).toBe('The document’s');
+      // The choice stands in the heading's own line, after its words.
+      expect(choice(LIST_NOTES).closest('[data-testid="spec-card-heading"]')).not.toBeNull();
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(marked(CREATE_NOTE)).toBe('Its own');
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(marked(DELETE_NOTE)).toBe('None');
+    });
+
+    it('asks the tab for the one pressed, by where the operation’s own list is written, and keeps none itself', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      pressMember(LIST_NOTES, 'None');
+      pressMember(LIST_NOTES, 'Its own');
+      expect(asked.onWays.mock.calls).toEqual([
+        [{ path: OWN_LIST('/notes', 'get'), whose: 'none' }],
+        [{ path: OWN_LIST('/notes', 'get'), whose: 'own' }],
+      ]);
+      // Nothing pressed is kept on the page: the mark says what the text says, and the row stays open.
+      expect(marked(LIST_NOTES)).toBe('The document’s');
+      expect(document.activeElement).toBe(within(choice(LIST_NOTES)).getByTestId('spec-visual-value-choice'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      // The member the text says already asks nothing.
+      pressMember(LIST_NOTES, 'The document’s');
+      expect(asked.onWays).toHaveBeenCalledTimes(2);
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      pressMember(DELETE_NOTE, 'The document’s');
+      expect(asked.onWays.mock.calls[2]).toEqual([{ path: OWN_LIST('/notes/{noteId}', 'delete'), whose: 'document' }]);
+      expect(asked.onReveal).not.toHaveBeenCalled();
+    });
+
+    it('reads the text the tab then says: the mark and the rows under the heading follow it', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      const none = NOTES_HTTP.replace(
+        '      operationId: listNotes\n',
+        '      operationId: listNotes\n      security: []\n',
+      );
+      expect(none).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(none, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      expect(marked(LIST_NOTES)).toBe('None');
+      expect(waysOf(LIST_NOTES)).toEqual([]);
+      expect(within(signIn(LIST_NOTES)).getByTestId('spec-card-ways-none').textContent).toBe('No sign-in is asked.');
+    });
+
+    it('stands with the choice alone, and says none is asked, where the document asks for no sign-in', () => {
+      const open = NOTES_HTTP.replace("security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n", '');
+      expect(open).not.toBe(NOTES_HTTP);
+      sayOutline(open, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(marked(LIST_NOTES)).toBe('The document’s');
+      expect(waysOf(LIST_NOTES)).toEqual([]);
+      expect(within(signIn(LIST_NOTES)).getByTestId('spec-card-ways-none').textContent).toBe('No sign-in is asked.');
+      expect(within(signIn(LIST_NOTES)).queryByTestId('spec-card-ways-from')).toBeNull();
+      pressMember(LIST_NOTES, 'Its own');
+      expect(asked.onWays.mock.calls).toEqual([[{ path: OWN_LIST('/notes', 'get'), whose: 'own' }]]);
+    });
+
+    it('leaves the undo keys the page’s: a member of the choice is no field a text is typed in', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+      const [first] = radios(LIST_NOTES);
+      act(() => first.focus());
+      expect(fireEvent.keyDown(first, { key: 'z', ...mod })).toBe(false);
+      expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+      expect(document.activeElement).toBe(first);
     });
 
     it('is its own ways where it writes a list, with no line on whose they are', () => {
@@ -4833,7 +4934,7 @@ describe('an OpenAPI text on the page', () => {
       expect(within(rowOf('security:1')).queryByTestId('spec-card-link')).toBeNull();
     });
 
-    it('reads the same on a text that takes no edit from the page: one written in JSON', () => {
+    it('reads the same, with no choice, on a text that takes no edit from the page: one written in JSON', () => {
       sayNotes('json');
       renderFace();
       sayCaret('paths', 'path:/notes', LIST_NOTES);
@@ -4841,6 +4942,15 @@ describe('an OpenAPI text on the page', () => {
         { or: '', schemes: 'bearerAuth', scopes: [] },
         { or: 'or', schemes: 'oauth2', scopes: ['notes:read'] },
       ]);
+      expect(within(signIn(LIST_NOTES)).queryByTestId('spec-visual-ways')).toBeNull();
+      expect(within(signIn(LIST_NOTES)).getByTestId('spec-card-ways-from').textContent).toBe(
+        'From the document’s Security',
+      );
+      // No choice stands there, so a sign-in that reads no way and says none is asked for draws nothing.
+      const open = NOTES_HTTP.replace("security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n", '');
+      act(() => sayOutline(open, false, 'json', 'openapi-3.1'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      expect(signInOf(LIST_NOTES)).toBeNull();
     });
   });
 

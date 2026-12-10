@@ -19,14 +19,18 @@
  * itself: its own ways where the list holds any entry, and none at all
  * where the list is empty — the format's way of saying no sign-in is
  * asked. So an operation says whose its ways are, wherever it is
- * written.
+ * written (`openapi-places`): under a path, a webhook, a reusable path
+ * item, and under an address a callback calls. The same keyword at the
+ * document's root is the document's own list, and no operation's.
  */
 
 import { openApiComponentKey } from './openapi-part-keys';
+import { openApiHeldAt } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import type { SpecCardScheme, SpecCardWay, SpecCardWaysOf } from './spec-card-shapes';
 import { isRecord, type Json, list, own } from './spec-doc-values';
 
+const SECURITY = 'security';
 const SCHEMES = 'securitySchemes';
 
 /** The requirements a list writes, in its order. */
@@ -40,16 +44,32 @@ function defines(root: Json, name: string): boolean {
   return isRecord(schemes) && Object.hasOwn(schemes, name);
 }
 
+/** A scheme a requirement names, with the scopes it asks of it. */
+export interface OpenApiSecurityNamed {
+  name: string;
+  scopes: string[];
+}
+
+/** What each requirement of a list names, in its order: its schemes in the order it names them. */
+export function openApiSecurityNamed(security: unknown): OpenApiSecurityNamed[][] {
+  return requirements(security).map((requirement) =>
+    Object.entries(requirement).map(([name, scopes]) => ({
+      name,
+      scopes: list(scopes).filter((scope): scope is string => typeof scope === 'string'),
+    })),
+  );
+}
+
 /** The ways a list of requirements accepts, in its order, each scheme in the order its requirement names it. */
 export function openApiSecurityWays(reading: OpenApiReading, security: unknown): SpecCardWay[] {
-  return requirements(security).map((requirement) => ({
-    schemes: Object.entries(requirement).map(([name, scopes]): SpecCardScheme => {
+  return openApiSecurityNamed(security).map((named) => ({
+    schemes: named.map(({ name, scopes }): SpecCardScheme => {
       const scheme = reading.partOf(openApiComponentKey(SCHEMES, name));
       return {
         name,
         ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
         ...(defines(reading.root, name) ? {} : { unknown: true }),
-        scopes: list(scopes).filter((scope): scope is string => typeof scope === 'string'),
+        scopes,
       };
     }),
   }));
@@ -68,9 +88,14 @@ export interface OpenApiSignIn {
 
 /** The sign-in of an operation, by what the operation writes: the document's ways where it writes no list. */
 export function openApiSignIn(reading: OpenApiReading, operation: unknown): OpenApiSignIn {
-  const written = own(operation, 'security');
+  const written = own(operation, SECURITY);
   if (!Array.isArray(written)) return { whose: 'document', ways: openApiSecurityWays(reading, reading.root.security) };
   return written.length === 0
     ? { whose: 'none', ways: [] }
     : { whose: 'own', ways: openApiSecurityWays(reading, written) };
+}
+
+/** Whether a place is the list by which an operation says its own sign-in. */
+export function openApiSignInAt(at: readonly string[]): boolean {
+  return at[at.length - 1] === SECURITY && openApiHeldAt(at.slice(0, -1)) === 'operation';
 }

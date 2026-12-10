@@ -198,6 +198,10 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': 'Delete {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'The references to it in {names} stay as written.',
   'workbench.editors.spec.visual.removeMember': 'Remove {value}',
+  // Whose an operation's ways to sign in are: the three members of the choice beside their heading.
+  'workbench.editors.spec.visual.ways.document': 'The document’s',
+  'workbench.editors.spec.visual.ways.own': 'Its own',
+  'workbench.editors.spec.visual.ways.none': 'None',
   'workbench.editors.spec.visual.more.kinds': 'More kinds',
   'workbench.editors.spec.visual.more.kindsNote': 'not in this text',
   'workbench.editors.spec.visual.more.fields': 'More fields',

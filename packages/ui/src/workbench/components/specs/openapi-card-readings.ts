@@ -8,7 +8,8 @@
  * name leads to its part where the document lists one by that name.
  * What a list of requirements says is `openapi-security`'s: its ways,
  * each the schemes it needs together, and for an operation whose its
- * ways are — the document's, its own, or none. An operation's tags say
+ * ways are — the document's, its own, or none — and where its own list
+ * is written, where the text takes one. An operation's tags say
  * where their list is written (`openapi-tags`), and so does an
  * operation that names none yet.
  *
@@ -37,7 +38,7 @@ import { openApiPartLink } from './openapi-links';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
-import { openApiSecurityWays, openApiSignIn } from './openapi-security';
+import { openApiSecurityWays, openApiSignIn, openApiSignInAt } from './openapi-security';
 import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -133,14 +134,25 @@ export function authorizationSection({ reading }: OpenApiCardReader, security: u
  * How a call of an operation may sign in, under the same heading: its
  * ways, and whose they are. The document's lead to the document's own
  * list, where the text holds it; an operation that asks for none says
- * so with no way under it. No section stands where the document's ways
- * are taken and the document accepts none.
+ * so with no way under it. An operation that writes itself says where
+ * its own list is written, where the text takes one written there, for
+ * a page that says anew whose its ways are. No section stands where no
+ * way is read, none is said to be asked, and the text takes no list
+ * there.
  */
 export function signInSection({ reading }: OpenApiCardReader, operation: OpenApiFollowed): SpecCardSection[] {
   const { whose, ways } = openApiSignIn(reading, operation.value);
-  if (whose !== 'none' && ways.length === 0) return [];
+  const place = placeUnder(operation, 'security');
+  const at = place !== undefined && openApiSignInAt(place) && reading.takesEntryAt(place) ? place : undefined;
+  if (whose !== 'none' && ways.length === 0 && at === undefined) return [];
   const leads = whose === 'document' && reading.security.length > 0;
-  return [waysSection(AUTHORIZATION, ways, { whose, ...(leads ? { documentKey: DOCUMENT_SECURITY } : {}) })];
+  return [
+    waysSection(AUTHORIZATION, ways, {
+      whose,
+      ...(leads ? { documentKey: DOCUMENT_SECURITY } : {}),
+      ...(at !== undefined ? { at } : {}),
+    }),
+  ];
 }
 
 /** The tags a part names, each by its name: one the document lists leads to it and says its description. */

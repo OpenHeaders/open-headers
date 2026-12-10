@@ -589,6 +589,23 @@ describe('SpecPreviewPanel', () => {
       expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
       expect(screen.queryByTestId('spec-card-link')).toBeNull();
     });
+
+    it('draws no choice of whose the ways are, and nothing of a sign-in where an operation writes no list and the document asks for none', () => {
+      sayOutline(false, NOTES_HTTP);
+      publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+      renderPanel(SPEC_TAB);
+      // The heading reads its own words alone: the window writes nothing.
+      expect(headings()).toContain('Authorization');
+      expect(screen.queryByTestId('spec-visual-ways')).toBeNull();
+      expect(screen.queryByRole('radio')).toBeNull();
+
+      const open = NOTES_HTTP.replace("security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n", '');
+      expect(open).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(false, open));
+      expect(textOf('spec-card-title')).toBe('List notes');
+      expect(headings()).not.toContain('Authorization');
+      expect(screen.queryByTestId('spec-card-ways-none')).toBeNull();
+    });
   });
 
   it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {

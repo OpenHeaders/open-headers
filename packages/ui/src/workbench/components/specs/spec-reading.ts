@@ -35,6 +35,7 @@ import {
   valueAt,
 } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
+import { yamlEntryTakesAt } from './yaml-entry-lines';
 import { yamlListAt } from './yaml-list';
 import { yamlMappingAt } from './yaml-mapping';
 import { type YamlPlainItems, yamlPlainItemsAt, yamlPlainListAt } from './yaml-plain-list';
@@ -164,6 +165,13 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
    * block style that holds an entry at least.
    */
   takesFieldsAt(path: readonly string[]): boolean;
+  /**
+   * Whether the text writes at a place an entry a page can write anew
+   * by itself whatever it says, write where its mapping holds none of
+   * its name yet, and take out (`yaml-entry-lines`): one of a mapping
+   * in block style, its key at the start of its line.
+   */
+  takesEntryAt(path: readonly string[]): boolean;
 }
 
 /** The outline keys of the rows that stand somewhere in the text. */
@@ -312,5 +320,9 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
 
   takesFieldsAt(path: readonly string[]): boolean {
     return yamlMappingAt(this.doc.contents, path) !== null;
+  }
+
+  takesEntryAt(path: readonly string[]): boolean {
+    return yamlEntryTakesAt(this.doc.contents, this.content, path);
   }
 }

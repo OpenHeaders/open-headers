@@ -16,14 +16,27 @@
  * A part that is in the text takes what it does not say yet the same
  * way: the field's text is `openapi-fields`', and it lands as the
  * part's last lines.
+ *
+ * An operation says whose its ways to sign in are by what it writes
+ * under `security` (`openapi-security`), so each of the three is a text
+ * of that entry: none at all to take the document's, an empty list for
+ * no sign-in, and for its own the document's ways written out as the
+ * operation's — a requirement a `- ` line, a scheme on it with the
+ * scopes asked — so a call signs in as before until a way is changed.
+ * Where the document asks for none, its own starts as the one
+ * requirement an Add writes. Where the entry lands is the syntax's
+ * (`yaml-entry-lines`).
  */
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
 import type { OpenApiComponentKind } from './openapi-part-keys';
+import type { OpenApiSecurityNamed } from './openapi-security';
+import type { SpecCardWaysOf } from './spec-card-shapes';
 import { type SpecPartField, type SpecSnippet, uniqueName } from './spec-insertion';
-import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection } from './yaml-insert';
+import { yamlFlowWord } from './yaml-flow-list';
+import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection, yamlScalar } from './yaml-insert';
 
 export type OpenApiInsertTarget =
   | { kind: 'server' }
@@ -166,4 +179,30 @@ export function openApiInsertPlan(root: YAMLMap, target: OpenApiInsertTarget): Y
 export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
   const snippet = openApiFieldSnippet(root, field);
   return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
+}
+
+const SECURITY = 'security';
+
+/** A requirement as the text writes one: a scheme a line, the scopes asked on it; one that names none an empty mapping. */
+function requirementLines(schemes: readonly OpenApiSecurityNamed[]): string[] {
+  if (schemes.length === 0) return ['{}'];
+  return schemes.map(({ name, scopes }) => `${yamlScalar(name)}: [${scopes.map(yamlFlowWord).join(', ')}]`);
+}
+
+/**
+ * What an operation of the text whose root mapping is `root` writes
+ * under `security` to say whose its ways to sign in are; null where it
+ * is to write none, and take the document's. `asked` is what the
+ * document's own list names, in its order.
+ */
+export function openApiWaysSnippet(
+  root: YAMLMap,
+  asked: readonly (readonly OpenApiSecurityNamed[])[],
+  whose: SpecCardWaysOf,
+): SpecSnippet | null {
+  if (whose === 'document') return null;
+  if (whose === 'none') return { lines: [`${SECURITY}: []`], token: SECURITY };
+  const ways = asked.length > 0 ? asked.map(requirementLines) : [securityRequirementSnippet(root).lines];
+  const items = ways.flatMap(([first, ...rest]) => [`  - ${first}`, ...rest.map((line) => `    ${line}`)]);
+  return { lines: [`${SECURITY}:`, ...items], token: SECURITY };
 }

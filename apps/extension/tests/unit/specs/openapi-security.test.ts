@@ -19,13 +19,20 @@
  * it writes no list, its own where the list it writes holds an entry,
  * none where that list is empty — wherever the operation is written,
  * and whatever the document itself asks.
+ *
+ * What a list's requirements name is said apart from any document: the
+ * names and the scopes alone. The place of an operation's own list is
+ * the keyword under an operation, wherever one is written, and under
+ * nothing else.
  */
 
 import type { OpenApiReading } from '@openheaders/ui/workbench/components/specs/openapi-reading';
 import {
   openApiSecurityAsksFor,
+  openApiSecurityNamed,
   openApiSecurityWays,
   openApiSignIn,
+  openApiSignInAt,
 } from '@openheaders/ui/workbench/components/specs/openapi-security';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
@@ -232,5 +239,41 @@ describe('the sign-in of an operation of an OpenAPI text', () => {
   it('is its own with no way where its list holds nothing that is a requirement', () => {
     const reading = readingOf(NOTES_HTTP);
     expect(openApiSignIn(reading, { security: ['bearerAuth'] })).toEqual({ whose: 'own', ways: [] });
+  });
+});
+
+describe('what the requirements of a list of an OpenAPI text name', () => {
+  it('is each requirement’s schemes in the order it names them, with the scopes asked, whatever the document defines', () => {
+    expect(openApiSecurityNamed([{ oauth2: ['notes:read', 4], legacyToken: null }, {}, 'bearerAuth'])).toEqual([
+      [
+        { name: 'oauth2', scopes: ['notes:read'] },
+        { name: 'legacyToken', scopes: [] },
+      ],
+      [],
+    ]);
+  });
+
+  it('is nothing for what is no list of requirements', () => {
+    expect(openApiSecurityNamed(undefined)).toEqual([]);
+    expect(openApiSecurityNamed({ bearerAuth: [] })).toEqual([]);
+  });
+});
+
+describe('the place of an operation’s own sign-in in an OpenAPI text', () => {
+  it('is the keyword under an operation, wherever the operation is written', () => {
+    expect(openApiSignInAt(['paths', '/notes', 'get', 'security'])).toBe(true);
+    expect(openApiSignInAt(['webhooks', 'noteChanged', 'post', 'security'])).toBe(true);
+    expect(openApiSignInAt(['components', 'pathItems', 'me', 'get', 'security'])).toBe(true);
+    expect(
+      openApiSignInAt(['paths', '/notes', 'post', 'callbacks', 'created', '{$request.body#/url}', 'post', 'security']),
+    ).toBe(true);
+  });
+
+  it('is no other place: the document’s own list, another keyword of an operation, the keyword under what is none', () => {
+    expect(openApiSignInAt(['security'])).toBe(false);
+    expect(openApiSignInAt(['paths', '/notes', 'get', 'tags'])).toBe(false);
+    expect(openApiSignInAt(['paths', '/notes', 'security'])).toBe(false);
+    expect(openApiSignInAt(['components', 'schemas', 'Note', 'properties', 'security'])).toBe(false);
+    expect(openApiSignInAt([])).toBe(false);
   });
 });

@@ -26,7 +26,12 @@
  * where the text writes none yet, and is taken out as the item that
  * says it, the key with its last; the caret is left in the part. A
  * value among those a schema allows joins and leaves its list the same
- * way, written plain where the member says it is a number.
+ * way, written plain where the member says it is a number. Whose an
+ * operation's ways to sign in are is said by its own list alone: an
+ * empty one for none, the document's ways written out for its own, and
+ * the list gone with its key for the document's — written as the
+ * operation's last lines, over the list's own, or taken out, the caret
+ * left in the operation.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -39,6 +44,7 @@ import {
   planSpecRemoval,
   planSpecRename,
   planSpecValue,
+  planSpecWays,
 } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
 import {
   ASYNCAPI_30_MQTT_SCAFFOLD,
@@ -836,6 +842,150 @@ describe('a word a list of plain values of a spec’s text holds from now on, or
     expect(planSpecMember(NOTE_SCHEMAS, 'asyncapi', 'json', ask)).toBeNull();
     expect(planSpecMember(NOTE_SCHEMAS, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecMember(NOTE_SCHEMAS, 'protobuf', 'yaml', ask)).toBeNull();
+  });
+});
+
+describe('whose an operation’s ways to sign in are, said anew in an OpenAPI text', () => {
+  const LIST = ['paths', '/notes', 'get'];
+  const CREATE = ['paths', '/notes', 'post'];
+  const DELETE = ['paths', '/notes/{noteId}', 'delete'];
+  const DOCUMENT_LIST = "security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n";
+  // The document's ways as an operation writes them out: a way a line of its own, a word quoted only where needed.
+  const AS_ITS_OWN = '      security:\n        - bearerAuth: []\n        - oauth2: [notes:read]\n';
+  const LIST_END = "          $ref: './errors.yaml#/Problem'\n";
+  const CREATE_OWN = "      security:\n        - oauth2: ['notes:write']\n";
+
+  const plan = (content: string, operation: string[], whose: 'document' | 'own' | 'none') =>
+    planSpecWays(content, 'openapi-3.1', 'yaml', { path: [...operation, 'security'], whose });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function said(content: string, operation: string[], whose: 'document' | 'own' | 'none'): string | null {
+    const asked = plan(content, operation, whose);
+    if (asked === null) return null;
+    const end = asked.kind === 'add' ? asked.plan.offset : asked.plan.end;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(end);
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes an empty list as the operation’s last line for none, where the operation writes no list', () => {
+    expect(said(NOTES_HTTP, LIST, 'none')).toBe(
+      NOTES_HTTP.replace(`${LIST_END}    post:\n`, `${LIST_END}      security: []\n    post:\n`),
+    );
+  });
+
+  it('writes the document’s ways out as the operation’s own, as its last lines, where it writes no list', () => {
+    expect(said(NOTES_HTTP, LIST, 'own')).toBe(
+      NOTES_HTTP.replace(`${LIST_END}    post:\n`, `${LIST_END}${AS_ITS_OWN}    post:\n`),
+    );
+  });
+
+  it('writes an empty list over the operation’s own, on its key’s line, and nothing else of the text', () => {
+    expect(said(NOTES_HTTP, CREATE, 'none')).toBe(NOTES_HTTP.replace(CREATE_OWN, '      security: []\n'));
+  });
+
+  it('writes the document’s ways over an empty list, where the key stands', () => {
+    expect(said(NOTES_HTTP, DELETE, 'own')).toBe(
+      NOTES_HTTP.replace('      security: []\n      responses:\n', `${AS_ITS_OWN}      responses:\n`),
+    );
+  });
+
+  it('takes the operation’s list out with its key for the document’s, from its own and from none', () => {
+    expect(said(NOTES_HTTP, CREATE, 'document')).toBe(NOTES_HTTP.replace(CREATE_OWN, ''));
+    expect(said(NOTES_HTTP, DELETE, 'document')).toBe(
+      NOTES_HTTP.replace('      security: []\n      responses:\n', '      responses:\n'),
+    );
+  });
+
+  it('takes back what it wrote: the document’s after none or its own is the text before', () => {
+    for (const whose of ['none', 'own'] as const) {
+      const next = said(NOTES_HTTP, LIST, whose);
+      if (next === null) throw new Error(`no plan for ${whose}`);
+      expect(said(next, LIST, 'document'), whose).toBe(NOTES_HTTP);
+    }
+  });
+
+  it('writes every scheme of a way together, the scopes asked of each, a way with no scheme, and no entry that is none', () => {
+    const asking = NOTES_HTTP.replace(
+      DOCUMENT_LIST,
+      "security:\n  - oauth2: ['notes:read', 'a, b']\n    bearerAuth: []\n  - {}\n  - legacy\n",
+    );
+    expect(asking).not.toBe(NOTES_HTTP);
+    expect(said(asking, DELETE, 'own')).toBe(
+      asking.replace(
+        '      security: []\n      responses:\n',
+        '      security:\n        - oauth2: [notes:read, "a, b"]\n          bearerAuth: []\n        - {}\n      responses:\n',
+      ),
+    );
+  });
+
+  it('starts its own as the one requirement an Add writes where the document asks for none: its first scheme, or a name for one', () => {
+    const open = NOTES_HTTP.replace(DOCUMENT_LIST, '');
+    expect(open).not.toBe(NOTES_HTTP);
+    expect(said(open, LIST, 'own')).toBe(
+      open.replace(`${LIST_END}    post:\n`, `${LIST_END}      security:\n        - bearerAuth: []\n    post:\n`),
+    );
+    const bare =
+      'openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\npaths:\n  /a:\n    get:\n      responses: {}\n';
+    expect(said(bare, ['paths', '/a', 'get'], 'own')).toBe(`${bare}      security:\n        - NewSecurityScheme: []\n`);
+  });
+
+  it('leaves the caret in the operation: on the key written where lines are added, on the operation’s own key otherwise', () => {
+    const added = plan(NOTES_HTTP, LIST, 'own');
+    if (added?.kind !== 'add') throw new Error('a list the operation did not write was planned as a stretch');
+    const next = said(NOTES_HTTP, LIST, 'own') ?? '';
+    expect(next.slice(added.plan.selectionStart, added.plan.selectionEnd)).toBe('security');
+    expect(chainIn(next, added.plan.selectionStart).at(-1)).toBe('operation:/notes:get');
+    const cases: Array<[operation: string[], whose: 'document' | 'none', key: string, at: string]> = [
+      [CREATE, 'none', 'operation:/notes:post', 'post:'],
+      [CREATE, 'document', 'operation:/notes:post', 'post:'],
+      [DELETE, 'document', 'operation:/notes/{noteId}:delete', 'delete:'],
+    ];
+    for (const [operation, whose, key, at] of cases) {
+      const over = plan(NOTES_HTTP, operation, whose);
+      if (over?.kind !== 'over') throw new Error(`no stretch planned for ${whose}`);
+      expect(NOTES_HTTP.slice(over.caret, over.caret + at.length), whose).toBe(at);
+      expect(over.caret).toBeLessThanOrEqual(over.plan.offset);
+      expect(chainIn(NOTES_HTTP, over.caret).at(-1), whose).toBe(key);
+      expect(chainIn(said(NOTES_HTTP, operation, whose) ?? '', over.caret).at(-1), whose).toBe(key);
+    }
+  });
+
+  it('writes under an operation wherever it is written: under a reusable path item a path names', () => {
+    const last = "          '401':\n            $ref: '#/components/responses/Unauthorized'\n\n  securitySchemes:\n";
+    expect(NOTES_HTTP).toContain(last);
+    expect(said(NOTES_HTTP, ['components', 'pathItems', 'me', 'get'], 'none')).toBe(
+      NOTES_HTTP.replace(
+        last,
+        "          '401':\n            $ref: '#/components/responses/Unauthorized'\n        security: []\n\n  securitySchemes:\n",
+      ),
+    );
+  });
+
+  it('has no plan for the document’s where the operation writes no list, a place that is no operation’s list, or an operation that is not there', () => {
+    expect(plan(NOTES_HTTP, LIST, 'document')).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: ['security'], whose: 'none' })).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: [...LIST, 'tags'], whose: 'none' })).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'patch'], 'none')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/nowhere', 'get'], 'own')).toBeNull();
+  });
+
+  it('has no plan under an operation written in flow style: the text would have to be written anew', () => {
+    const flowed =
+      'openapi: 3.1.0\ninfo:\n  title: Flowed\n  version: 1.0.0\npaths:\n  /a:\n    get: { responses: {} }\n';
+    expect(plan(flowed, ['paths', '/a', 'get'], 'none')).toBeNull();
+    expect(plan(flowed, ['paths', '/a', 'get'], 'own')).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that says no such list', () => {
+    const ask = { path: [...LIST, 'security'], whose: 'none' as const };
+    expect(planSpecWays('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'protobuf', 'yaml', ask)).toBeNull();
+    expect(planSpecWays(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
   });
 });
 

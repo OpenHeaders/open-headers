@@ -285,7 +285,7 @@ describe('an operation’s card', () => {
     });
   });
 
-  it('says how a call signs in: the document’s ways, each a row of its schemes, and that they are the document’s', () => {
+  it('says how a call signs in: the document’s ways, each a row of its schemes, that they are the document’s, and where its own list would be written', () => {
     expect(labelled(card, 'authorization')).toEqual({
       kind: 'ways',
       heading: { kind: 'label', label: 'authorization' },
@@ -296,6 +296,7 @@ describe('an operation’s card', () => {
       ],
       whose: 'document',
       documentKey: 'security',
+      at: ['paths', '/notes', 'get', 'security'],
     });
   });
 
@@ -405,6 +406,7 @@ describe('an operation’s card', () => {
       chips: [],
       ways: [],
       whose: 'none',
+      at: ['paths', '/notes', 'post', 'security'],
     });
     expect(post.external).toBe(false);
   });
@@ -431,17 +433,55 @@ describe('an operation’s card', () => {
         { schemes: [] },
       ],
       whose: 'own',
+      at: ['paths', '/notes', 'post', 'security'],
     });
   });
 
-  it('says nothing of a sign-in where it writes no list and the document asks for none', () => {
+  it('says the place of its own list alone where it writes none and the document asks for none', () => {
     const open = NOTES_API.replace('security:\n  - ApiKey: []\n  - Login: [notes:read]\n', '');
     expect(open).not.toBe(NOTES_API);
     const get = cardAt(open, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:get']);
-    expect(get.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'authorization')).toBe(false);
+    expect(labelled(get, 'authorization')).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      ways: [],
+      whose: 'document',
+      at: ['paths', '/notes', 'get', 'security'],
+    });
     // An empty list of its own still says none is asked.
     const post = cardAt(open, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:post']);
     expect(labelled(post, 'authorization')).toMatchObject({ kind: 'ways', ways: [], whose: 'none' });
+  });
+
+  it('says no place, and nothing of a sign-in none asks for, where the text takes no list from a page: one written in JSON', () => {
+    const asked = {
+      openapi: '3.1.0',
+      info: { title: 'Notes API', version: '1.0.0' },
+      security: [{ ApiKey: [] }],
+      paths: { '/notes': { get: { responses: {} }, post: { security: [], responses: {} } } },
+      components: { securitySchemes: { ApiKey: { type: 'apiKey', in: 'header', name: 'X-Key' } } },
+    };
+    const authorization = (document: object, verb: string) =>
+      cardAt(JSON.stringify(document, null, 2), 'openapi-3.1', [
+        'paths',
+        'path:/notes',
+        `operation:/notes:${verb}`,
+      ]).sections.filter((s) => s.heading?.kind === 'label' && s.heading.label === 'authorization');
+    expect(authorization(asked, 'get')).toEqual([
+      {
+        kind: 'ways',
+        heading: { kind: 'label', label: 'authorization' },
+        chips: [],
+        ways: [{ schemes: [{ name: 'ApiKey', outlineKey: 'securityScheme:ApiKey', scopes: [] }] }],
+        whose: 'document',
+        documentKey: 'security',
+      },
+    ]);
+    expect(authorization(asked, 'post')).toMatchObject([{ kind: 'ways', ways: [], whose: 'none' }]);
+    expect(authorization(asked, 'post')[0]).not.toHaveProperty('at');
+    const { security: _none, ...open } = asked;
+    expect(authorization(open, 'get')).toEqual([]);
   });
 
   it('reads its body’s fields through the schema it names, every part of an allOf', () => {
@@ -658,8 +698,8 @@ paths:
                 $ref: '#/components/schemas/constructor'
 `;
     const card = cardAt(text, 'openapi-3.1', ['paths', 'path:/odd', 'operation:/odd:get']);
-    // The operation names no tag: its first section is the place of that list alone.
-    const [, placed, named] = card.sections;
+    // The operation names no tag and writes no sign-in: its first two sections are the places of those lists alone.
+    const [, , placed, named] = card.sections;
     expect(placed).toMatchObject({ heading: { kind: 'text', text: 'toString' } });
     expect(fieldsOf(placed).map((field) => field.name)).toEqual(['constructor']);
     // A reference that leads to no parameter in this text is named as written, with no lead.

@@ -27,16 +27,19 @@
  * the names the card lists, or of plain values, in place of the fact
  * that reads them — how a description is (`DrawText`), a part's and a
  * field's own, how
- * a mark a field has or lacks is (`DrawMark`), and what stands at the
+ * a mark a field has or lacks is (`DrawMark`), what stands at the
  * end of a field's line for what the field does not say yet
- * (`DrawMore`); the window says none,
+ * (`DrawMore`), and what stands beside the heading of a part's ways to
+ * sign in to say anew whose they are (`DrawWays`); the window says none,
  * and a value reads as text, a part's name as the link it is, a list as
  * its names or its values, a description as its markdown, a mark as its
  * word on the field that has it, and nothing stands for what a field
- * lacks.
+ * lacks or beside a heading.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
- * stand with no heading and nothing under it.
+ * stand with no heading and nothing under it. So is a part's sign-in
+ * that reads no way and does not say none is asked: it stands only
+ * where a host draws beside its heading.
  *
  * A section that holds sections — a response, with its headers, its
  * bodies and its links — draws them set in under its heading. A field
@@ -52,7 +55,8 @@
  * says so in a chip of its own. Under the ways an operation takes from
  * the document stands one quiet line that leads to the document's own;
  * an operation that asks for no sign-in says so in one line and has no
- * row.
+ * row, and so does one that takes the document's where the document
+ * asks for none.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -200,6 +204,13 @@ export type DrawMark = (at: readonly string[], name: string, marked: boolean, wo
  * field lacks nothing the text takes there.
  */
 export type DrawMore = (at: readonly string[]) => React.ReactNode;
+
+/**
+ * How a host draws, beside the heading of a part's ways to sign in,
+ * what says anew whose they are: the part's own list by where it is
+ * written, and whose the ways are now.
+ */
+export type DrawWays = (at: readonly string[], whose: SpecCardWaysOf) => React.ReactNode;
 
 /**
  * A name that leads to its part — the app's link, reached by the
@@ -579,13 +590,15 @@ const WayRows: React.FC<{
 }> = ({ ways, whose, documentKey, onReveal }) => {
   const { token } = theme.useToken();
   const t = useT();
-  if (whose === 'none') {
+  // None is asked where the part says so, and where it takes the document's and the document asks for none.
+  if (whose === 'none' || (whose === 'document' && ways.length === 0)) {
     return (
       <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-ways-none">
         {t('workbench.editors.spec.preview.ways.none')}
       </div>
     );
   }
+  if (ways.length === 0) return null;
   const many = ways.length > 1;
   const quiet = token.colorTextSecondary;
   const fromDocument = t('workbench.editors.spec.preview.ways.fromDocument');
@@ -669,10 +682,17 @@ const Section: React.FC<{
   drawText?: DrawText;
   drawMark?: DrawMark;
   drawMore?: DrawMore;
-}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore }) => {
+  drawWays?: DrawWays;
+}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore, drawWays }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
+  const whose = section.kind === 'ways' ? section.whose : undefined;
+  const waysAt = section.kind === 'ways' ? section.at : undefined;
+  const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.(waysAt, whose) ?? null) : null;
+  // A sign-in that reads no way and does not say none is asked is its list's place alone: the host's to draw.
+  const waysAlone = section.kind === 'ways' && whose !== undefined && whose !== 'none' && section.ways.length === 0;
+  if (waysAlone && choice === null) return null;
   const nothingRefers =
     section.kind === 'links' && section.links.length === 0 && heading?.kind === 'label' && heading.label === 'usedBy';
   const listAt = section.kind === 'links' ? section.listAt : undefined;
@@ -694,8 +714,9 @@ const Section: React.FC<{
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            alignItems: 'baseline',
-            gap: 6,
+            // A host's control beside the heading is taller than its letters: the two are set on one middle.
+            alignItems: choice !== null ? 'center' : 'baseline',
+            gap: choice !== null ? 10 : 6,
             fontWeight: 600,
             paddingBottom: 4,
             marginBottom: 2,
@@ -723,6 +744,7 @@ const Section: React.FC<{
               <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
             </span>
           )}
+          {choice !== null && <span style={{ fontWeight: 400 }}>{choice}</span>}
         </div>
       )}
       {heading === null && section.kind === 'fields' && section.of.length > 0 && (
@@ -762,6 +784,7 @@ const Section: React.FC<{
               drawText={drawText}
               drawMark={drawMark}
               drawMore={drawMore}
+              drawWays={drawWays}
             />
           ))}
         </div>
@@ -825,6 +848,7 @@ interface SpecCardDraws {
   drawText?: DrawText;
   drawMark?: DrawMark;
   drawMore?: DrawMore;
+  drawWays?: DrawWays;
 }
 
 /** A card's description as markdown, as the host draws one the text takes anew. */

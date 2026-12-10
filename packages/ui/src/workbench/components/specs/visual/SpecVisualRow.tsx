@@ -36,7 +36,8 @@
  * so are the part's description and a field's own (`drawText`), a
  * mark a field of its has or lacks (`drawMark`), and what a field of
  * its can say and does not yet, at the end of the field's line
- * (`drawMore`).
+ * (`drawMore`), and what says anew whose its ways to sign in are,
+ * beside their heading (`drawWays`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -51,6 +52,7 @@ import {
   type DrawMore,
   type DrawText,
   type DrawValue,
+  type DrawWays,
   MethodMark,
   PartLink,
   SpecCardSections,
@@ -135,6 +137,8 @@ interface SpecVisualRowProps {
   drawMark: DrawMark | undefined;
   /** What stands for what a field of the part can also say; undefined where the text takes no edit from the page. */
   drawMore: DrawMore | undefined;
+  /** What says anew whose the part's ways to sign in are; undefined where the text takes no edit from the page. */
+  drawWays: DrawWays | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -155,6 +159,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawText,
   drawMark,
   drawMore,
+  drawWays,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -307,6 +312,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawText={drawText}
             drawMark={drawMark}
             drawMore={drawMore}
+            drawWays={drawWays}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

@@ -5,6 +5,8 @@
  * as a single undoable edit (`SpecInsertion`).
  */
 
+import type { SpecCardWaysOf } from './spec-card-shapes';
+
 /** The text of a part — its lines at a 2-space relative indent. */
 export interface SpecSnippet {
   lines: string[];
@@ -74,6 +76,17 @@ export interface SpecPartMember {
   held: boolean;
   /** What the value is where it is no word: a number, or true or false, as the text's syntax reads the text. */
   kind?: 'number' | 'boolean';
+}
+
+/**
+ * Whose the ways to sign in a part of a spec's text says are, said
+ * anew — the document's, its own, or none: the part's own list by the
+ * names from the text's root down to its key, which the text may not
+ * write yet.
+ */
+export interface SpecPartWays {
+  path: readonly string[];
+  whose: SpecCardWaysOf;
 }
 
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */

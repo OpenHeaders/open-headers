@@ -34,7 +34,8 @@
  * How a call may sign in is a section of its own (`ways`): each way one
  * that is accepted by itself, the schemes of a way needed together, a
  * scheme with the scopes asked of it. A part that takes the document's
- * ways unless it says its own says whose they are (`whose`).
+ * ways unless it says its own says whose they are (`whose`), and where
+ * its own list is written (`at`), for a page that says it anew.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -243,6 +244,14 @@ export type SpecCardSection =
       whose?: SpecCardWaysOf;
       /** The outline key of the document's own list, where the ways are the document's and the text holds it. */
       documentKey?: string;
+      /**
+       * Where the text writes the part's own list, when the part writes
+       * itself and a page can say anew whose its ways are: the names
+       * from the text's root down to the list's key, which may not be
+       * written yet. A section that says it with no way, and not that
+       * no sign-in is asked, is that place alone.
+       */
+      at?: readonly string[];
     })
   /** Lines of text kept as they are: the part's own lines of the file, or an example. */
   | (SpecCardSectionBase & { kind: 'lines'; text: string })
@@ -353,7 +362,7 @@ export function linksSection(
 export function waysSection(
   heading: SpecCardHeading | null,
   ways: SpecCardWay[],
-  more: { whose?: SpecCardWaysOf; documentKey?: string } = {},
+  more: { whose?: SpecCardWaysOf; documentKey?: string; at?: readonly string[] } = {},
 ): SpecCardSection {
   return {
     kind: 'ways',
@@ -362,6 +371,7 @@ export function waysSection(
     ways,
     ...(more.whose !== undefined ? { whose: more.whose } : {}),
     ...(more.documentKey !== undefined ? { documentKey: more.documentKey } : {}),
+    ...(more.at !== undefined ? { at: more.at } : {}),
   };
 }
 

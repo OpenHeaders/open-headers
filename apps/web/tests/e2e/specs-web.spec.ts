@@ -180,7 +180,11 @@
  *       its line; the tags it names are chips, a tag typed after the
  *       last written into its list and taken out at its own press, and
  *       one the text says that it names no longer pressed in the list
- *       under the new tag's field;
+ *       under the new tag's field; how a call signs in is rows of
+ *       chips, and whose the ways are a choice of three beside their
+ *       heading: its own writes the document's way out under the
+ *       operation, none an empty list, the document's takes the list
+ *       out, the page's undo key a step back;
  *       a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
  *       format is written under it from the fold at its line's end,
@@ -4148,6 +4152,33 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(way.getByRole('button')).toHaveCount(0);
   await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the document’s Security');
   await expect(operation.getByTestId('spec-card-ways-none')).toHaveCount(0);
+
+  // Whose the ways are is a choice of three beside the heading, the one the text says marked. "Its own"
+  // writes the document's way out under the operation: the row reads the same way, with no line on whose
+  // it is. "None" writes an empty list over it, and the row says none is asked; the page's undo key takes
+  // that one step back. "The document's" takes the operation's list out again. The row stays open.
+  const whose = operation.getByTestId('spec-visual-ways');
+  const whoseMember = (value: string) =>
+    whose.locator(`[data-testid="spec-visual-value-choice-option"][data-value="${value}"]`);
+  await expect(whose.getByTestId('spec-visual-value-choice-option')).toHaveText(['The document’s', 'Its own', 'None']);
+  await expect(whose).toHaveAttribute('data-whose', 'document');
+  await whoseMember('own').click();
+  await expect(whose).toHaveAttribute('data-whose', 'own');
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('BearerAuth');
+  await expect(operation.getByTestId('spec-card-ways-from')).toHaveCount(0);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await whoseMember('none').click();
+  await expect(whose).toHaveAttribute('data-whose', 'none');
+  await expect(way).toHaveCount(0);
+  await expect(operation.getByTestId('spec-card-ways-none')).toHaveText('No sign-in is asked.');
+  await page.keyboard.press(undo);
+  await expect(whose).toHaveAttribute('data-whose', 'own');
+  await expect(way).toHaveCount(1);
+  await whoseMember('document').click();
+  await expect(whose).toHaveAttribute('data-whose', 'document');
+  await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the document’s Security');
+  await expect(operation.getByTestId('spec-card-ways-none')).toHaveCount(0);
+  await expect(operation).toHaveAttribute('data-open', 'true');
 
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
   // reusable part goes by its key, so its row has Rename.

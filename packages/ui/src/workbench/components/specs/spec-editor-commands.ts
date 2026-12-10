@@ -5,8 +5,8 @@
  * part's name written anew, a part taken out, a field a part does not
  * say yet, a plain value saying another text, a part a list of names
  * names from now on or no longer, a value a list of plain values holds
- * from now on or no longer, and a step back or forward through the
- * text's own undo history.
+ * from now on or no longer, whose a part's ways to sign in are, and a
+ * step back or forward through the text's own undo history.
  *
  * A command names an outline key or a part's own names, never an
  * offset: the tab resolves them against its OWN text, so a row drawn
@@ -17,7 +17,7 @@
  * posture); a later command for the same spec replaces a parked one.
  */
 
-import type { SpecPartField, SpecPartListed, SpecPartMember, SpecPartValue } from './spec-insertion';
+import type { SpecPartField, SpecPartListed, SpecPartMember, SpecPartValue, SpecPartWays } from './spec-insertion';
 import type { SpecInsertTarget } from './spec-outline-insert';
 
 export type SpecEditorCommand =
@@ -37,6 +37,8 @@ export type SpecEditorCommand =
   | { kind: 'listed'; listed: SpecPartListed }
   /** Write a value into a list of plain values, or take it out; the tab finds the list and the item in its own text. */
   | { kind: 'member'; member: SpecPartMember }
+  /** Write whose a part's ways to sign in are; the tab finds the part's own list, and the document's ways, in its own text. */
+  | { kind: 'ways'; ways: SpecPartWays }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

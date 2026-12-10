@@ -30,7 +30,13 @@
  * values and one value — a property's name among those its schema
  * requires, a value among those it allows: how such a list is written,
  * in lines or in flow style, and how a value joins and leaves it is the
- * syntax's alone (`yaml-plain-list`).
+ * syntax's alone (`yaml-plain-list`). `planSpecWays` answers what an
+ * operation of an OpenAPI text writes to say whose its ways to sign in
+ * are — the document's, its own, or none: what the entry then says is
+ * its format's to say (`openapi-insert`), by what the document's own
+ * list says in the text as it stands (`openapi-security`); whether its
+ * lines are written as the operation's last, over the entry's own, or
+ * taken out is the syntax's (`yaml-entry-lines`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -40,19 +46,26 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
+import type { Document } from 'yaml';
+import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
-import { openApiFieldPlan } from './openapi-insert';
+import { openApiFieldPlan, openApiWaysSnippet } from './openapi-insert';
+import { openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
+import { parseSpecDocument } from './spec-doc-path';
+import { own } from './spec-doc-values';
 import type {
   SpecInsertion,
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
   SpecPartValue,
+  SpecPartWays,
   SpecReplacement,
 } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
+import { planYamlEntryLines } from './yaml-entry-lines';
 import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
@@ -67,6 +80,7 @@ export type {
   SpecPartListed,
   SpecPartMember,
   SpecPartValue,
+  SpecPartWays,
   SpecReplacement,
 } from './spec-insertion';
 
@@ -101,6 +115,16 @@ export interface SpecRenaming {
 
 /** A list of a spec's text holding an item it did not — a part named, a word — or one it held no longer. */
 export type SpecListedPlan = { kind: 'add'; plan: SpecInsertion } | { kind: 'take'; plan: SpecRemoval };
+
+/**
+ * An entry of a part of a spec's text said anew: lines the part did not
+ * hold, written as its last, or the entry's own lines written over —
+ * with others, or with none. `caret`: a place of the text as it was and
+ * of the text left, on the key of the part that holds the entry.
+ */
+export type SpecEntryPlan =
+  | { kind: 'add'; plan: SpecInsertion }
+  | { kind: 'over'; plan: SpecReplacement; caret: number };
 
 /**
  * Another name for the part that starts at `offset` of `content`: its
@@ -216,6 +240,40 @@ export function planSpecMember(
   const written = root === null ? null : planYamlPlainItem(root, content, path, text, held, kind);
   if (written === null) return null;
   return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
+}
+
+/** What a parsed text says, as plain values; undefined for one whose aliases cannot be written out. */
+function saidBy(doc: Document): unknown {
+  try {
+    return doc.toJS();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * An operation of `content` saying whose its ways to sign in are from
+ * now on: no list of its own, to take the document's; an empty one, for
+ * no sign-in; or its own, which starts as the document's ways written
+ * out under it. The operation's list is named by where it is written,
+ * and the document's ways are read off the same text, so the plan is of
+ * the text as it stands. No plan for a place that is no operation's
+ * list, and for one a page cannot write by itself.
+ */
+export function planSpecWays(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  ways: SpecPartWays,
+): SpecEntryPlan | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  if (!openApiSignInAt(ways.path)) return null;
+  const doc = parseSpecDocument(content);
+  const root = doc?.contents;
+  const said = doc === null ? undefined : saidBy(doc);
+  if (!isMap(root) || said === undefined) return null;
+  const asked = openApiSecurityNamed(own(said, 'security'));
+  return planYamlEntryLines(root, content, ways.path, openApiWaysSnippet(root, asked, ways.whose));
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

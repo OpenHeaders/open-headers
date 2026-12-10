@@ -84,6 +84,12 @@
  * document lists stays the link that leads to it, and an operation that
  * names none yet has the press for a first.
  *
+ * Whose an open operation's ways to sign in are — the document's, its
+ * own, or none — is a choice of three beside the heading of the ways
+ * (`SpecVisualWays`), where the card says the operation's own list has
+ * a place the text takes it at: a press asks the tab for what says the
+ * one pressed, and the caret stays in the operation.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * field of a schema the part writes itself, the document's own — reads
  * as the card draws it, with a press beside it that makes it a field of
@@ -115,12 +121,13 @@ import {
   type DrawMore,
   type DrawText,
   type DrawValue,
+  type DrawWays,
   SpecCardParts,
   SpecCardText,
 } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
-import type { SpecPartListed, SpecPartMember, SpecPartValue } from '../spec-insertion';
+import type { SpecPartListed, SpecPartMember, SpecPartValue, SpecPartWays } from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
@@ -137,6 +144,7 @@ import SpecVisualRow from './SpecVisualRow';
 import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
+import SpecVisualWays from './SpecVisualWays';
 import { bringToTop, partsTop, shows } from './spec-page-view';
 import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
@@ -204,6 +212,8 @@ interface SpecVisualPageProps {
   onListed: (listed: SpecPartListed) => void;
   /** Writes a word into a list of plain values, or takes it out of one. */
   onMember: (member: SpecPartMember) => void;
+  /** Writes whose a part's ways to sign in are: the document's, its own, or none. */
+  onWays: (ways: SpecPartWays) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -225,6 +235,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onValue,
   onListed,
   onMember,
+  onWays,
   onShowCode,
   onHistory,
 }) => {
@@ -275,6 +286,13 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, onMember],
+  );
+  const drawWays = useMemo<DrawWays | undefined>(
+    () =>
+      takesParts
+        ? (at, whose) => <SpecVisualWays whose={whose} onWhose={(next) => onWays({ path: at, whose: next })} />
+        : undefined,
+    [takesParts, onWays],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -480,6 +498,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawText={drawText}
         drawMark={drawMark}
         drawMore={drawMore}
+        drawWays={drawWays}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>
