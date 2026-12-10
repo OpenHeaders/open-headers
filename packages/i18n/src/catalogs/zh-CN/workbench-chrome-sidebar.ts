@@ -220,6 +220,15 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.kind.rehomedTip': '其文件夹被另一个节点删除或移入自身，此项已重新挂到集合根。',
   'workbench.activityFeed.rawRead': '未脱敏',
   'workbench.activityFeed.rawReadTip': '此次读取投影了原始值——工具 › 流量中的会话未脱敏读取授权处于开启状态。',
+  'workbench.activityFeed.source.fromOthers': '来自他人',
+  'workbench.activityFeed.source.notAccepted': '未被接受',
+  'workbench.activityFeed.notAccepted.kept': '在此设备上保留 30 天。',
+  'workbench.activityFeed.notAccepted.discard': '丢弃',
+  'workbench.activityFeed.notAccepted.discardAll': '全部丢弃',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': '要丢弃此处保留的所有更改吗？',
+  'workbench.activityFeed.notAccepted.discardFailed': '无法丢弃，未移除任何内容。',
+  'workbench.activityFeed.notAccepted.emptyTitle': '没有保留的更改',
+  'workbench.activityFeed.notAccepted.emptyHint': '服务器不接受的更改会在此处保留 30 天。',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

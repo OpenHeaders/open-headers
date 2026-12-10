@@ -258,6 +258,15 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': 'Без скрытия',
   'workbench.activityFeed.rawReadTip':
     'Это чтение вернуло исходные значения — было включено разрешение на чтение сеансов без скрытия в разделе «Инструменты › Трафик».',
+  'workbench.activityFeed.source.fromOthers': 'От других',
+  'workbench.activityFeed.source.notAccepted': 'Не принято',
+  'workbench.activityFeed.notAccepted.kept': 'Хранится на этом устройстве 30 дней.',
+  'workbench.activityFeed.notAccepted.discard': 'Отбросить',
+  'workbench.activityFeed.notAccepted.discardAll': 'Отбросить все',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'Отбросить все изменения, сохранённые здесь?',
+  'workbench.activityFeed.notAccepted.discardFailed': 'Отбросить не удалось: ничего не удалено.',
+  'workbench.activityFeed.notAccepted.emptyTitle': 'Ничего не сохранено',
+  'workbench.activityFeed.notAccepted.emptyHint': 'Изменение, которое сервер не принял, хранится здесь 30 дней.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

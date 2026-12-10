@@ -98,10 +98,14 @@ const SAVES_ALONE: Readonly<Record<string, string>> = {
 };
 
 /** A file that writes nothing a role is asked for. */
-const ASKS_NO_ROLE: readonly string[] = ['hooks/useResponsiveLayout.ts', 'services/env-switcher.tsx'];
+const ASKS_NO_ROLE: readonly string[] = [
+  'components/panels/not-accepted/useNotAcceptedDiscard.ts',
+  'hooks/useResponsiveLayout.ts',
+  'services/env-switcher.tsx',
+];
 
-/** The write client of a record outside the table: the panels' layout. */
-const OUTSIDE_THE_TABLE = /\/layout-state-write-client$/;
+/** The write client of a record outside the table: the panels' layout, and what a host kept of a refused change. */
+const OUTSIDE_THE_TABLE = /\/(layout-state|not-accepted)-write-client$/;
 
 /** The environments provider's pointers, kept in the device's own storage. */
 const DEVICE_KEPT: ReadonlySet<string> = new Set([

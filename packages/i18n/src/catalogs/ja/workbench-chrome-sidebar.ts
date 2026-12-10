@@ -231,6 +231,15 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': '秘匿解除',
   'workbench.activityFeed.rawReadTip':
     'この読み取りは生の値を投影しました。ツール › トラフィックのセッション秘匿解除読み取りの付与がオンでした。',
+  'workbench.activityFeed.source.fromOthers': '他のユーザーから',
+  'workbench.activityFeed.source.notAccepted': '未受理',
+  'workbench.activityFeed.notAccepted.kept': 'このデバイスに30日間保持されます。',
+  'workbench.activityFeed.notAccepted.discard': '破棄',
+  'workbench.activityFeed.notAccepted.discardAll': 'すべて破棄',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'ここに保持されている変更をすべて破棄しますか？',
+  'workbench.activityFeed.notAccepted.discardFailed': '破棄できなかったため、何も削除されていません。',
+  'workbench.activityFeed.notAccepted.emptyTitle': '保持中の変更はありません',
+  'workbench.activityFeed.notAccepted.emptyHint': 'サーバーが受け入れなかった変更は、ここに30日間保持されます。',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

@@ -229,6 +229,15 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': '가리기 해제',
   'workbench.activityFeed.rawReadTip':
     '이 읽기는 원본 값을 그대로 투사했습니다. 도구 › 트래픽에서 가리기 해제 세션 읽기 허용이 켜져 있었습니다.',
+  'workbench.activityFeed.source.fromOthers': '다른 사용자',
+  'workbench.activityFeed.source.notAccepted': '수락되지 않음',
+  'workbench.activityFeed.notAccepted.kept': '이 기기에 30일 동안 보관됩니다.',
+  'workbench.activityFeed.notAccepted.discard': '버리기',
+  'workbench.activityFeed.notAccepted.discardAll': '모두 버리기',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': '여기에 보관된 변경을 모두 버릴까요?',
+  'workbench.activityFeed.notAccepted.discardFailed': '버리지 못해 아무것도 제거되지 않았습니다.',
+  'workbench.activityFeed.notAccepted.emptyTitle': '보관된 변경이 없습니다',
+  'workbench.activityFeed.notAccepted.emptyHint': '서버가 수락하지 않은 변경은 여기에 30일 동안 보관됩니다.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

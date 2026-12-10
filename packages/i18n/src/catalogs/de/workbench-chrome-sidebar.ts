@@ -241,6 +241,16 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawReadTip':
     'Dieser Lesezugriff projizierte Rohwerte — die Freigabe für ungeschwärzte Sitzungs-Lesezugriffe war in ' +
     'Werkzeuge › Traffic aktiviert.',
+  'workbench.activityFeed.source.fromOthers': 'Von anderen',
+  'workbench.activityFeed.source.notAccepted': 'Nicht angenommen',
+  'workbench.activityFeed.notAccepted.kept': 'Wird 30 Tage auf diesem Gerät aufbewahrt.',
+  'workbench.activityFeed.notAccepted.discard': 'Verwerfen',
+  'workbench.activityFeed.notAccepted.discardAll': 'Alle verwerfen',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'Alle hier aufbewahrten Änderungen verwerfen?',
+  'workbench.activityFeed.notAccepted.discardFailed': 'Verwerfen fehlgeschlagen, es wurde nichts entfernt.',
+  'workbench.activityFeed.notAccepted.emptyTitle': 'Nichts aufbewahrt',
+  'workbench.activityFeed.notAccepted.emptyHint':
+    'Eine Änderung, die der Server nicht annimmt, wird hier 30 Tage aufbewahrt.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

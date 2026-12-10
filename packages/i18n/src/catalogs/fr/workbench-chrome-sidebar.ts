@@ -239,6 +239,16 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': 'Non caviardé',
   'workbench.activityFeed.rawReadTip':
     'Cette lecture a projeté les valeurs brutes — l’autorisation de lecture non caviardée des sessions était activée dans Outils › Trafic.',
+  'workbench.activityFeed.source.fromOthers': 'Des autres',
+  'workbench.activityFeed.source.notAccepted': 'Non acceptées',
+  'workbench.activityFeed.notAccepted.kept': 'Conservées sur cet appareil pendant 30 jours.',
+  'workbench.activityFeed.notAccepted.discard': 'Abandonner',
+  'workbench.activityFeed.notAccepted.discardAll': 'Tout abandonner',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'Abandonner toutes les modifications conservées ici ?',
+  'workbench.activityFeed.notAccepted.discardFailed': 'Abandon impossible : rien n’a été supprimé.',
+  'workbench.activityFeed.notAccepted.emptyTitle': 'Rien de conservé',
+  'workbench.activityFeed.notAccepted.emptyHint':
+    'Une modification que le serveur n’accepte pas est conservée ici pendant 30 jours.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

@@ -12,14 +12,15 @@
  * `isViewableEntityType` in `activity-view-router.ts`.
  */
 
-import type { MessageKey } from '@openheaders/i18n';
 import { Button, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import { useEffect, useMemo, useRef } from 'react';
-import type { ActivityEntry, ActivityEntryKind } from '@openheaders/core/sync';
+import type { ActivityEntry } from '@openheaders/core/sync';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { canRevertEntry, getEntryInverse, getEntryRevertUnavailableReason } from '@openheaders/ui/shared/hooks/activity/useActivityRevert';
 import { formatRelativeMs } from '../live/live-display';
+import { entityLabel } from './activity-entity-label';
 import type { ActivityFeedGroup } from './activity-feed-group';
+import { KIND_META } from './activity-kind-meta';
 import { isViewableEntityType } from './activity-view-router';
 
 const { Text } = Typography;
@@ -68,69 +69,6 @@ function pickRevertEntry(group: ActivityFeedGroup): ActivityEntry | null {
     if (getEntryInverse(entry) !== null) return entry;
   }
   return null;
-}
-
-interface KindMeta {
-  readonly labelKey: MessageKey;
-  readonly color: string;
-  readonly tooltipKey: MessageKey;
-}
-
-// Highlight kinds get a warning color; structural kinds use neutral
-// tags. The classifier keeps highlight kinds rare, so the warning
-// shade reading is intentional — these are the rows users should care
-// about most.
-const KIND_META: Record<ActivityEntryKind, KindMeta> = {
-  'create-entity': {
-    labelKey: 'workbench.activityFeed.kind.created',
-    color: 'green',
-    tooltipKey: 'workbench.activityFeed.kind.createdTip',
-  },
-  'edit-entity': {
-    labelKey: 'workbench.activityFeed.kind.edited',
-    color: 'blue',
-    tooltipKey: 'workbench.activityFeed.kind.editedTip',
-  },
-  'delete-entity': {
-    labelKey: 'workbench.activityFeed.kind.deleted',
-    color: 'red',
-    tooltipKey: 'workbench.activityFeed.kind.deletedTip',
-  },
-  'supersede-local-edit': {
-    labelKey: 'workbench.activityFeed.kind.superseded',
-    color: 'orange',
-    tooltipKey: 'workbench.activityFeed.kind.supersededTip',
-  },
-  'sensitive-field-rotation': {
-    labelKey: 'workbench.activityFeed.kind.sensitiveRotation',
-    color: 'gold',
-    tooltipKey: 'workbench.activityFeed.kind.sensitiveRotationTip',
-  },
-  'permission-scope-expansion': {
-    labelKey: 'workbench.activityFeed.kind.scopeWidened',
-    color: 'volcano',
-    tooltipKey: 'workbench.activityFeed.kind.scopeWidenedTip',
-  },
-  'agent-observe': {
-    labelKey: 'workbench.activityFeed.kind.agentObserved',
-    color: 'purple',
-    tooltipKey: 'workbench.activityFeed.kind.agentObservedTip',
-  },
-  'rehome-entity': {
-    labelKey: 'workbench.activityFeed.kind.rehomed',
-    color: 'orange',
-    tooltipKey: 'workbench.activityFeed.kind.rehomedTip',
-  },
-};
-
-function entityLabel(entityType: string, entityId: string): string {
-  // Singleton entities use a stable id (e.g. `vault` / `oauth`) — show
-  // the type alone in those cases so the row reads naturally. For
-  // multi-instance entities (rule / request / template / ...), show
-  // type + short id suffix.
-  if (entityId === entityType || entityId === 'workspace') return entityType;
-  const tail = entityId.length > 10 ? `${entityId.slice(0, 8)}…` : entityId;
-  return `${entityType} · ${tail}`;
 }
 
 const ActivityFeedCard: React.FC<ActivityFeedCardProps> = ({

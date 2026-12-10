@@ -226,6 +226,15 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': 'Unredacted',
   'workbench.activityFeed.rawReadTip':
     'This read projected raw values — the unredacted session reads grant was on in Tools › Traffic.',
+  'workbench.activityFeed.source.fromOthers': 'From others',
+  'workbench.activityFeed.source.notAccepted': 'Not accepted',
+  'workbench.activityFeed.notAccepted.kept': 'Kept on this device for 30 days.',
+  'workbench.activityFeed.notAccepted.discard': 'Discard',
+  'workbench.activityFeed.notAccepted.discardAll': 'Discard all',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'Discard every change kept here?',
+  'workbench.activityFeed.notAccepted.discardFailed': 'Could not discard, so nothing was removed.',
+  'workbench.activityFeed.notAccepted.emptyTitle': 'Nothing kept',
+  'workbench.activityFeed.notAccepted.emptyHint': 'A change the server does not accept is kept here for 30 days.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

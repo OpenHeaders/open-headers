@@ -1,0 +1,73 @@
+/**
+ * NotAcceptedRow — one entry of the "Not accepted" list: the item as
+ * its name (its kind and a short id where it had none), when its change
+ * was refused, what the change did, and the entry's links.
+ */
+
+import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { Button, Tag, Tooltip, Typography, theme } from 'antd';
+import type React from 'react';
+import { formatRelativeMs } from '../../live/live-display';
+import { entityLabel } from '../activity-entity-label';
+import { KIND_META } from '../activity-kind-meta';
+import { notAcceptedChipKind } from './not-accepted-chip';
+
+const { Text } = Typography;
+
+interface NotAcceptedRowProps {
+  entry: NotAcceptedEntry;
+  onDiscard: (entry: NotAcceptedEntry) => void;
+}
+
+const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onDiscard }) => {
+  const t = useT();
+  const { token } = theme.useToken();
+  const label = entry.name ?? entityLabel(entry.itemType, entry.itemId);
+  const chip = KIND_META[notAcceptedChipKind(entry.writes)];
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        padding: '8px 10px',
+        background: token.colorBgContainer,
+        borderLeft: '2px solid transparent',
+        borderRadius: token.borderRadiusSM,
+      }}
+      data-testid="not-accepted-row"
+      data-item={notAcceptedEntryKey(entry)}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text strong ellipsis={{ tooltip: label }} style={{ fontSize: 13, minWidth: 0 }}>
+          {label}
+        </Text>
+        <Tooltip title={new Date(entry.refusedAt).toISOString()}>
+          <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+            {formatRelativeMs(entry.refusedAt)}
+          </Text>
+        </Tooltip>
+      </div>
+      <div>
+        <Tag color={chip.color} style={{ marginInlineEnd: 0 }} data-testid="not-accepted-chip">
+          {t(chip.labelKey)}
+        </Tag>
+      </div>
+      <div style={{ marginTop: 2 }}>
+        <Button
+          size="small"
+          type="link"
+          style={{ padding: 0, height: 'auto', fontSize: 12 }}
+          onClick={() => onDiscard(entry)}
+          data-testid="not-accepted-discard"
+        >
+          {t('workbench.activityFeed.notAccepted.discard')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default NotAcceptedRow;

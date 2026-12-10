@@ -253,6 +253,16 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.rawRead': 'Nemascat',
   'workbench.activityFeed.rawReadTip':
     'Această citire a proiectat valori brute — acordarea de acces la citiri de sesiune nemascate era activă în „Instrumente › Trafic”.',
+  'workbench.activityFeed.source.fromOthers': 'De la alții',
+  'workbench.activityFeed.source.notAccepted': 'Neacceptate',
+  'workbench.activityFeed.notAccepted.kept': 'Păstrate pe acest dispozitiv timp de 30 de zile.',
+  'workbench.activityFeed.notAccepted.discard': 'Renunțare',
+  'workbench.activityFeed.notAccepted.discardAll': 'Renunțare la toate',
+  'workbench.activityFeed.notAccepted.discardAllConfirm': 'Renunțați la toate modificările păstrate aici?',
+  'workbench.activityFeed.notAccepted.discardFailed': 'Renunțarea nu a reușit; nu s-a eliminat nimic.',
+  'workbench.activityFeed.notAccepted.emptyTitle': 'Nimic păstrat',
+  'workbench.activityFeed.notAccepted.emptyHint':
+    'O modificare pe care serverul nu o acceptă este păstrată aici timp de 30 de zile.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

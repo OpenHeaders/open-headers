@@ -18,21 +18,30 @@
  *     panel-level still exists as a fallback for environments without
  *     IntersectionObserver (jsdom / very old browsers).
  *   - Revert results surface as toasts so failures aren't silent.
+ *
+ * A second list sits behind a switch: what the person changed on this
+ * host and the server did not accept ({@link NotAcceptedList}). The
+ * switch is drawn while the workspace's record holds an entry, and
+ * stays while the person is on that list.
  */
 
-import { HistoryOutlined } from '@ant-design/icons';
-import { App as AntApp, Empty, List, Spin, theme } from 'antd';
-import { useCallback, useMemo } from 'react';
+import { App as AntApp, List, Spin } from 'antd';
+import { useCallback, useMemo, useState } from 'react';
 import type { ActivityEntry } from '@openheaders/core/sync';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
+import { useNotAcceptedEntries } from '@openheaders/ui/shared/hooks/readers/useNotAcceptedEntries';
 import { useActivityFeed } from '@openheaders/ui/shared/hooks/activity/useActivityFeed';
 import { useActivityMutes } from '@openheaders/ui/shared/hooks/activity/useActivityMutes';
 import { humanizeRevertReason, useActivityRevert } from '@openheaders/ui/shared/hooks/activity/useActivityRevert';
 import { groupActivityEntriesByMutation } from './activity-feed-group';
 import ActivityFeedCard from './ActivityFeedCard';
+import ActivityFeedEmpty from './ActivityFeedEmpty';
+import ActivitySourceSwitch from './ActivitySourceSwitch';
+import NotAcceptedList from './not-accepted/NotAcceptedList';
+import { useNotAcceptedDiscard } from './not-accepted/useNotAcceptedDiscard';
 
 interface ActivityFeedPanelProps {
   /** Title-bar `(i)` popover copy. */
@@ -50,8 +59,13 @@ interface ActivityFeedPanelProps {
 const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, onViewEntity }) => {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
-  const { token } = theme.useToken();
   const workspaceId = useActiveWorkspaceId();
+  const notAccepted = useNotAcceptedEntries(workspaceId);
+  const discardNotAccepted = useNotAcceptedDiscard(workspaceId);
+  // The workspace whose "Not accepted" list the person chose: another
+  // workspace opens on what others changed.
+  const [notAcceptedChosenIn, setNotAcceptedChosenIn] = useState<string | null>(null);
+  const onNotAccepted = workspaceId !== null && notAcceptedChosenIn === workspaceId;
   const { entries, isLoading, markRead } = useActivityFeed(workspaceId);
   const { isMuted, mute, unmute } = useActivityMutes(workspaceId);
   const { revert } = useActivityRevert(workspaceId);
@@ -82,6 +96,13 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
       style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
     >
       <PanelHeader wiring={wiring} title={<strong>{t('workbench.toolWindows.activity')}</strong>} info={info} />
+      {(notAccepted.length > 0 || onNotAccepted) && (
+        <ActivitySourceSwitch
+          source={onNotAccepted ? 'not-accepted' : 'from-others'}
+          notAcceptedCount={notAccepted.length}
+          onChange={(source) => setNotAcceptedChosenIn(source === 'not-accepted' ? workspaceId : null)}
+        />
+      )}
       <div
         style={{
           flex: '1 1 auto',
@@ -90,7 +111,9 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
           flexDirection: 'column',
         }}
       >
-        {isLoading && entries.length === 0 ? (
+        {onNotAccepted ? (
+          <NotAcceptedList entries={notAccepted} onDiscard={discardNotAccepted} />
+        ) : isLoading && entries.length === 0 ? (
           <div
             style={{
               flex: '1 1 auto',
@@ -102,29 +125,10 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
             <Spin />
           </div>
         ) : entries.length === 0 ? (
-          <div
-            style={{
-              flex: '1 1 auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 16,
-              color: token.colorTextSecondary,
-            }}
-          >
-            <Empty
-              image={<HistoryOutlined style={{ fontSize: 32, color: token.colorTextQuaternary }} />}
-              imageStyle={{ height: 40 }}
-              description={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span>{t('workbench.activityFeed.emptyTitle')}</span>
-                  <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
-                    {t('workbench.activityFeed.emptyHint')}
-                  </span>
-                </div>
-              }
-            />
-          </div>
+          <ActivityFeedEmpty
+            title={t('workbench.activityFeed.emptyTitle')}
+            hint={t('workbench.activityFeed.emptyHint')}
+          />
         ) : (
           <List<(typeof groups)[number]>
             size="small"
