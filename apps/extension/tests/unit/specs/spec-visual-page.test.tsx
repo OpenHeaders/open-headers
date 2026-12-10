@@ -4643,6 +4643,108 @@ describe('an OpenAPI text on the page', () => {
       ]);
     });
 
+    describe('the field for a new one', () => {
+      const add = (outlineKey: string) => within(tags(outlineKey)).getByTestId('spec-visual-member-add');
+      const field = () => screen.getByTestId('spec-visual-member-input') as HTMLInputElement;
+      /** The tags the field lists under it, where it says it shows a list. */
+      const listed = () =>
+        field().getAttribute('aria-expanded') === 'true'
+          ? screen.queryAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'))
+          : [];
+      const enter = () => fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+
+      it('opens with no text, unmarked, over the tags the text says that the operation names none of', () => {
+        sayNotes();
+        const asked = asks();
+        render(<Face {...asked} />);
+        sayCaret('paths', 'path:/notes', LIST_NOTES);
+        fireEvent.click(add(LIST_NOTES));
+        expect(field().value).toBe('');
+        expect(document.activeElement).toBe(field());
+        expect(field().closest('.ant-input-status-error')).toBeNull();
+        expect(listed()).toEqual(['account']);
+        // The list narrows to the tags that hold what is typed, and none is listed for a word of its own.
+        fireEvent.change(field(), { target: { value: 'CC' } });
+        expect(listed()).toEqual(['account']);
+        fireEvent.change(field(), { target: { value: 'drafts' } });
+        expect(listed()).toEqual([]);
+        expect(asked.onMember).not.toHaveBeenCalled();
+      });
+
+      it('asks the tab for the tag pressed in its list, and hands the focus back to the press', () => {
+        sayNotes();
+        const asked = asks();
+        render(<Face {...asked} />);
+        sayCaret('paths', 'path:/notes', LIST_NOTES);
+        fireEvent.click(add(LIST_NOTES));
+        fireEvent.click(screen.getAllByTestId('spec-visual-value-known-option')[0]);
+        expect(asked.onMember.mock.calls).toEqual([[{ path: TAGS, text: 'account', held: true }]]);
+        expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+        expect(document.activeElement).toBe(add(LIST_NOTES));
+        expect(openRows()).toEqual([LIST_NOTES]);
+      });
+
+      it('gives none at Enter with no text typed, and at Enter the tag a typed text begins, once', () => {
+        const unnamed = NOTES_HTTP.replace('    delete:\n      tags: [notes]\n', '    delete:\n');
+        sayOutline(unnamed, false, 'yaml', 'openapi-3.1');
+        const asked = asks();
+        render(<Face {...asked} />);
+        sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+        fireEvent.click(add(DELETE_NOTE));
+        expect(listed()).toEqual(['account', 'notes']);
+        enter();
+        expect(asked.onMember).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+        expect(document.activeElement).toBe(add(DELETE_NOTE));
+        fireEvent.click(add(DELETE_NOTE));
+        fireEvent.change(field(), { target: { value: 'acc' } });
+        enter();
+        expect(asked.onMember.mock.calls).toEqual([
+          [{ path: ['paths', '/notes/{noteId}', 'delete', 'tags'], text: 'account', held: true }],
+        ]);
+      });
+
+      it('gives a word a known tag only holds as typed, and what was typed when it is left', () => {
+        sayNotes();
+        const asked = asks();
+        render(<Face {...asked} />);
+        sayCaret('paths', 'path:/notes', LIST_NOTES);
+        fireEvent.click(add(LIST_NOTES));
+        fireEvent.change(field(), { target: { value: ' count ' } });
+        expect(listed()).toEqual(['account']);
+        enter();
+        expect(asked.onMember.mock.calls).toEqual([[{ path: TAGS, text: 'count', held: true }]]);
+        fireEvent.click(add(LIST_NOTES));
+        fireEvent.change(field(), { target: { value: 'acc' } });
+        fireEvent.blur(field());
+        expect(asked.onMember.mock.calls[1]).toEqual([{ path: TAGS, text: 'acc', held: true }]);
+        // Escape gives none.
+        fireEvent.click(add(LIST_NOTES));
+        fireEvent.change(field(), { target: { value: 'acc' } });
+        fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+        expect(screen.queryByTestId('spec-visual-member-input')).toBeNull();
+        expect(asked.onMember).toHaveBeenCalledTimes(2);
+      });
+
+      it('is the plain field, with no list, where the operation names every tag the text says', () => {
+        const every = NOTES_HTTP.replace(
+          '    get:\n      tags: [notes]\n      summary: List notes',
+          '    get:\n      tags: [notes, account]\n      summary: List notes',
+        );
+        if (every === NOTES_HTTP) throw new Error('the fixture’s first operation names no tag');
+        sayOutline(every, false, 'yaml', 'openapi-3.1');
+        const asked = asks();
+        render(<Face {...asked} />);
+        sayCaret('paths', 'path:/notes', LIST_NOTES);
+        fireEvent.click(add(LIST_NOTES));
+        expect(field().value).toBe('');
+        expect(screen.queryByTestId('spec-visual-value-known')).toBeNull();
+        fireEvent.change(field(), { target: { value: 'drafts' } });
+        enter();
+        expect(asked.onMember.mock.calls).toEqual([[{ path: TAGS, text: 'drafts', held: true }]]);
+      });
+    });
+
     it('read as marks, with no press, where the text takes no edit from the page, and an operation that names none draws no tags', () => {
       const unnamed = NOTES_HTTP.replace('    delete:\n      tags: [notes]\n', '    delete:\n');
       sayOutline(unnamed, false, 'json', 'openapi-3.1');

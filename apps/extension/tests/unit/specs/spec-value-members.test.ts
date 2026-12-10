@@ -14,10 +14,12 @@
  * The tags an operation of an OpenAPI text names are such a list of
  * words, in either style, each word that is a tag of the document's
  * saying that tag's part; a list that holds none and one the text
- * writes none of yet hold no word and are a list all the same. No list
- * where an item is no word, at the document's own list of its tags, at
- * the keyword under anything but an operation, and in a text written in
- * JSON.
+ * writes none of yet hold no word and are a list all the same. The
+ * list says the tags known for a new word — the ones the text says that
+ * it holds none of — and says none where it holds them all; the values
+ * a schema allows say none. No list where an item is no word, at the
+ * document's own list of its tags, at the keyword under anything but an
+ * operation, and in a text written in JSON.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -104,6 +106,7 @@ describe('what the list of the tags an operation of an OpenAPI text names holds'
       kind: 'string',
       members: ['notes'],
       parts: new Map([['notes', NOTES]]),
+      known: ['account'],
     });
     expect(tagsAt(naming('\n        - notes\n        - drafts\n        - account'), ...LIST_NOTES)).toEqual({
       kind: 'string',
@@ -117,12 +120,27 @@ describe('what the list of the tags an operation of an OpenAPI text names holds'
 
   it('says no part where no word is a tag the document lists', () => {
     const held = tagsAt(naming(" [drafts, '2024']"), ...LIST_NOTES);
-    expect(held).toEqual({ kind: 'string', members: ['drafts', '2024'] });
+    expect(held).toEqual({ kind: 'string', members: ['drafts', '2024'], known: ['account', 'notes'] });
     expect(held).not.toHaveProperty('parts');
   });
 
+  it('says the tags known for a new word: the ones the text says that it holds none of', () => {
+    // The document's tags, and a word another operation names that the document lists no tag by.
+    const drafted = NOTES_HTTP.replace('    post:\n      tags: [notes]\n', '    post:\n      tags: [notes, drafts]\n');
+    expect(drafted).not.toBe(NOTES_HTTP);
+    expect(tagsAt(drafted, ...LIST_NOTES)?.known).toEqual(['account', 'drafts']);
+    expect(tagsAt(drafted, 'paths', '/notes', 'post', 'tags')?.known).toEqual(['account']);
+  });
+
+  it('says none known where it holds every tag the text says, and the values a schema allows say none', () => {
+    const every = tagsAt(naming(' [notes, account]'), ...LIST_NOTES);
+    expect(every?.members).toEqual(['notes', 'account']);
+    expect(every).not.toHaveProperty('known');
+    expect(membersAt(NOTE_SCHEMAS, ...STATE)).not.toHaveProperty('known');
+  });
+
   it('holds no word, and is a list all the same, where the operation names none yet and where its list holds none', () => {
-    const none = { kind: 'string', members: [] };
+    const none = { kind: 'string', members: [], known: ['account', 'notes'] };
     const unnamed = NOTES_HTTP.replace('    get:\n      tags: [notes]\n', '    get:\n');
     expect(unnamed).not.toBe(NOTES_HTTP);
     expect(tagsAt(unnamed, ...LIST_NOTES)).toEqual(none);

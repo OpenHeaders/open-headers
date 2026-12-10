@@ -78,4 +78,10 @@ export interface SpecValueMembers {
    * named by, where any of them names one; a list of values names none.
    */
   parts?: ReadonlyMap<string, SpecMemberPart>;
+  /**
+   * Where a member is one of an open set: the set's members a person is
+   * likeliest to mean by a new one, none of them held, a text before
+   * every longer one that starts with it. Left out where none is known.
+   */
+  known?: readonly string[];
 }

@@ -11,14 +11,38 @@
  * keyword at the document's root lists the tags themselves, each a part
  * of its own, and is no such list; nor is the keyword under anything
  * else — a schema's property of that name least of all.
+ *
+ * Any word is a tag, so the tags are an open set, and the ones known
+ * are what a person is likeliest to mean by a new one: the names the
+ * document lists a tag by, and the words its operations name tags by.
+ * A text is read for them once. They stand in one order, a word before
+ * every longer one that starts with it, as the members of the format's
+ * other open sets do (`openapi-open-sets`).
  */
 
 import { openApiHeldAt } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
-import { own, text } from './spec-doc-values';
+import { eachRecord, type Json, list, own, text } from './spec-doc-values';
 import type { SpecMemberPart } from './spec-value-shapes';
 
 const TAGS = 'tags';
+
+const knownBy = new WeakMap<OpenApiReading, readonly string[]>();
+
+/** Every tag a text says: the names its document lists a tag by, and the words its operations name. */
+function readKnown(root: Json): readonly string[] {
+  const known = new Set<string>();
+  for (const tag of list(root[TAGS])) {
+    const name = text(own(tag, 'name'));
+    if (name !== undefined) known.add(name);
+  }
+  eachRecord(root, (record, path) => {
+    const named = own(record, TAGS);
+    if (!Array.isArray(named) || openApiHeldAt(path) !== 'operation') return;
+    for (const word of named) if (typeof word === 'string' && word !== '') known.add(word);
+  });
+  return [...known].sort();
+}
 
 /** A tag the document lists: its own part, and what the document says of it. */
 export interface OpenApiTagListed {
@@ -52,4 +76,14 @@ export function openApiTagParts(
     parts.set(word, { outlineKey, ...(description !== undefined ? { detail: description } : {}) });
   }
   return parts;
+}
+
+/** The tags known for a new one of a list that holds these words: every tag the text says, less the ones held. */
+export function openApiTagsKnown(reading: OpenApiReading, held: readonly string[]): readonly string[] {
+  let known = knownBy.get(reading);
+  if (known === undefined) {
+    known = readKnown(reading.root);
+    knownBy.set(reading, known);
+  }
+  return known.filter((word) => !held.includes(word));
 }

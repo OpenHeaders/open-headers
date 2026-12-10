@@ -18,6 +18,10 @@
  * (`spec-value-members`). A member that says no text reads as the card
  * reads it, as two quotes.
  *
+ * Where a member is one of an open set — a tag — the field stands over
+ * the set's known members the list holds none of (`SpecVisualKnown`):
+ * one is given by a press on it, or typed as any other text is.
+ *
  * Enter gives the text typed and hands the focus back to the press, so
  * the next member is one press away and the page's keys go on from it;
  * a field that was left gives its text and takes no focus back; Escape
@@ -33,6 +37,7 @@ import { useRef, useState } from 'react';
 import { PartLink } from '../../panels/spec-preview/SpecCardView';
 import { type SpecValueMembers, specMemberRefuses } from '../spec-value-members';
 import SpecVisualInput from './SpecVisualInput';
+import SpecVisualKnown from './SpecVisualKnown';
 import './spec-visual.css';
 
 const CHIP_STYLE: React.CSSProperties = { fontSize: 11, lineHeight: '16px', marginInlineEnd: 4 };
@@ -55,6 +60,12 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, o
     if (press === null || !closedByKeyRef.current) return;
     closedByKeyRef.current = false;
     press.focus({ preventScroll: true });
+  };
+  const refuses = (typed: string) => specMemberRefuses(list, typed);
+  const give = (typed: string | null, left: boolean) => {
+    closedByKeyRef.current = !left;
+    setTyping(false);
+    if (typed !== null) onMember(typed, true);
   };
   return (
     <span data-testid="spec-visual-members">
@@ -86,15 +97,20 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, o
           </Tag>
         );
       })}
-      {typing ? (
+      {typing && list.known !== undefined ? (
+        <SpecVisualKnown
+          text=""
+          known={list.known}
+          refuses={refuses}
+          onGive={give}
+          style={FIELD_STYLE}
+          testId="spec-visual-member-input"
+        />
+      ) : typing ? (
         <SpecVisualInput
           text=""
-          refuses={(typed) => specMemberRefuses(list, typed)}
-          onGive={(typed, left) => {
-            closedByKeyRef.current = !left;
-            setTyping(false);
-            if (typed !== null) onMember(typed, true);
-          }}
+          refuses={refuses}
+          onGive={give}
           fit
           style={FIELD_STYLE}
           testId="spec-visual-member-input"

@@ -178,7 +178,9 @@
  *       field from the fold at its foot is written as its last line; the
  *       type of a parameter the operation writes itself is picked from
  *       its line; the tags it names are chips, a tag typed after the
- *       last written into its list and taken out at its own press;
+ *       last written into its list and taken out at its own press, and
+ *       one the text says that it names no longer pressed in the list
+ *       under the new tag's field;
  *       a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
  *       format is written under it from the fold at its line's end,
@@ -4102,11 +4104,29 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes']);
   await expect(tags.locator('[data-testid="spec-card-go"][data-outline-key="tag:notes"]')).toHaveCount(1);
   await tags.getByTestId('spec-visual-member-add').click();
+  // The text says no tag but the one the operation names: the field has no list under it.
+  await expect(tags.getByTestId('spec-visual-member-input')).toBeFocused();
+  await expect(visual.getByTestId('spec-visual-value-known')).toHaveCount(0);
   await tags.getByTestId('spec-visual-member-input').fill('drafts');
   await tags.getByTestId('spec-visual-member-input').press('Enter');
   await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes', 'drafts']);
   await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes', 'drafts']);
   await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(tags.getByTestId('spec-visual-member-add')).toBeFocused();
+
+  // A tag the text says that the operation names no longer is known for a new one: the field stands over
+  // it, empty and unmarked, and a press on it writes it after the last, the focus back on the press.
+  await tags.getByRole('button', { name: 'Remove notes' }).click();
+  await expect(tags.getByTestId('spec-visual-member')).toHaveText(['drafts']);
+  await tags.getByTestId('spec-visual-member-add').click();
+  const knownTags = page.getByTestId('spec-visual-value-known-option').filter({ visible: true });
+  await expect(tags.getByTestId('spec-visual-member-input')).toHaveValue('');
+  await expect(tags.locator('.ant-input-status-error')).toHaveCount(0);
+  await expect(knownTags).toHaveText(['notes']);
+  await knownTags.click();
+  await expect(tags.getByTestId('spec-visual-member')).toHaveText(['drafts', 'notes']);
+  await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['drafts', 'notes']);
+  await expect(visual.getByTestId('spec-visual-value-known')).toHaveCount(0);
   await expect(tags.getByTestId('spec-visual-member-add')).toBeFocused();
   await tags.getByRole('button', { name: 'Remove drafts' }).click();
   await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes']);

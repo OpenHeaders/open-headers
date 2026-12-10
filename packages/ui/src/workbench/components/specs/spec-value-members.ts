@@ -15,7 +15,8 @@
  * (`openapi-tags`), of words alone: one that holds none, and one the
  * text writes none of yet, is a list all the same, for the first word
  * to be written in. A word the document lists a tag by says that tag's
- * part, so a page leads there from it.
+ * part, so a page leads there from it. Any word is a tag, and the tags
+ * the text says elsewhere are the ones known for a new word.
  *
  * A card says where a list is written, and no more: a view that changes
  * no text asks nothing here.
@@ -23,7 +24,7 @@
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
-import { openApiTagParts, openApiTagsAt } from './openapi-tags';
+import { openApiTagParts, openApiTagsAt, openApiTagsKnown } from './openapi-tags';
 import type { SpecCardSource } from './spec-card';
 import { valueAt } from './spec-doc-values';
 import type { SpecReading } from './spec-reading';
@@ -55,7 +56,13 @@ export function specValueMembers(source: SpecCardSource, at: readonly string[]):
     const words = wordsAt(document.reading, at);
     if (words === null) return null;
     const parts = openApiTagParts(document.reading, words);
-    return { kind: 'string', members: words, ...(parts.size > 0 ? { parts } : {}) };
+    const known = openApiTagsKnown(document.reading, words);
+    return {
+      kind: 'string',
+      members: words,
+      ...(parts.size > 0 ? { parts } : {}),
+      ...(known.length > 0 ? { known } : {}),
+    };
   }
   const allows =
     document.format === 'asyncapi' ? asyncApiSchemaAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);
