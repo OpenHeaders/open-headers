@@ -1,5 +1,7 @@
 export { isNotAcceptedEntry, type NotAcceptedEntry, notAcceptedEntryKey } from './entry';
 export { NOT_ACCEPTED_MUTATOR_VERSION } from './envelope';
+export { nameInItemData } from './item-name';
+export { joinNotAccepted } from './join';
 export {
   isNotAcceptedEntryKept,
   NOT_ACCEPTED_KEPT_MS,

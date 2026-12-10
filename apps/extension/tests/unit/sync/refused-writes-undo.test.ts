@@ -38,7 +38,7 @@ import {
 } from '@openheaders/oracle/sync/mutation-stream-bridge';
 import { rememberApplied } from '@openheaders/oracle/sync/mutation-stream-bridge/seen';
 import type { EntityOracle } from '@openheaders/oracle/sync/oracle';
-import { undoRefusedWrites } from '@openheaders/oracle/sync/refusal';
+import { type RefusedWritesTaking, undoRefusedWrites } from '@openheaders/oracle/sync/refusal';
 import {
   __initSyncServiceForTests,
   dispose as disposeSyncService,
@@ -250,6 +250,54 @@ describe("the undo in a workspace's scope", () => {
     expect(await rowsOf(log)).toEqual(kept);
     expect(nameOf('env00001')).toBe('Renamed');
     expect(said).toEqual([]);
+  });
+
+  it('hands what it is about to take to a step that runs before anything leaves the log', async () => {
+    const refused = renamed('env00001', 'Renamed');
+    await oracle.apply(refused, 'person');
+    const held = await rowsOf(log);
+    const seen: Array<{ rows: string[]; name: string | undefined; taking: RefusedWritesTaking }> = [];
+
+    await undoRefusedWrites(WS, idsOf(refused), async (taking) => {
+      seen.push({ rows: await rowsOf(log), name: nameOf('env00001'), taking });
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0].rows).toEqual(held);
+    expect(seen[0].name).toBe('Renamed');
+    expect(seen[0].taking.writes).toEqual(refused.mutations);
+    expect(seen[0].taking.items).toMatchObject([
+      { type: ENVIRONMENT_ENTITY_TYPE, id: 'env00001', asLeft: { data: { name: 'Renamed' } } },
+    ]);
+    expect(nameOf('env00001')).toBe('Staging');
+  });
+
+  it('undoes nothing and rejects where the step before the take rejects', async () => {
+    const refused = renamed('env00001', 'Renamed');
+    await oracle.apply(refused, 'person');
+    const kept = await rowsOf(log);
+
+    await expect(
+      undoRefusedWrites(WS, idsOf(refused), async () => {
+        throw new Error('not kept');
+      }),
+    ).rejects.toThrow('not kept');
+
+    expect(await rowsOf(log)).toEqual(kept);
+    expect(nameOf('env00001')).toBe('Renamed');
+    expect(said).toEqual([]);
+  });
+
+  it('calls no step where nothing is undone', async () => {
+    const hosts = renamed('env00001', "The host's own");
+    await oracle.apply(hosts, 'host');
+    let called = 0;
+
+    await undoRefusedWrites(WS, idsOf(hosts), async () => {
+      called += 1;
+    });
+
+    expect(called).toBe(0);
   });
 
   it('builds a scope that is not resident for the undo and lets it go after', async () => {

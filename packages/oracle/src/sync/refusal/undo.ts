@@ -13,6 +13,10 @@
  * The pending-out queue and the pending intents are left as they are: a
  * refused write has left the queue by the road that refused it, and an
  * intent names no write and is run against the state it finds.
+ *
+ * A caller that keeps what is undone is handed it before anything leaves
+ * the log (`beforeTaking`): a write is never taken out ahead of the
+ * record that holds it.
  */
 
 import {
@@ -43,14 +47,30 @@ export interface RefusedWritesUndo {
   readonly leftAlone: ReadonlyMap<string, WriteLeftAlone>;
 }
 
+/** What an undo is about to take, read before anything leaves the log. */
+export interface RefusedWritesTaking {
+  /** The writes about to be taken out, in the log's stored order. */
+  readonly writes: readonly MutationEnvelope[];
+  /** Each item they touch, once, in the order first touched, as it reads with them in. */
+  readonly items: readonly UndoneItem[];
+}
+
 /**
  * Undo the writes of `scopeId` named by `mutationIds` — a workspace's
  * scope or the `__global__` workspace list. A scope that is not resident
  * is built for the undo and released after it. With nothing to undo the
  * engine is not re-made and no surface is told. Rejects, with the store
  * as it was, where the log's removal does.
+ *
+ * `beforeTaking`, when given, is handed what is about to leave and runs
+ * ahead of the engine's hold, so it may apply to this scope. Where it
+ * rejects, nothing is undone and the call rejects with it.
  */
-export async function undoRefusedWrites(scopeId: string, mutationIds: readonly string[]): Promise<RefusedWritesUndo> {
+export async function undoRefusedWrites(
+  scopeId: string,
+  mutationIds: readonly string[],
+  beforeTaking?: (taking: RefusedWritesTaking) => Promise<void>,
+): Promise<RefusedWritesUndo> {
   const scope = acquireScopeEngine(scopeId);
   try {
     await scope.hydrated;
@@ -59,22 +79,35 @@ export async function undoRefusedWrites(scopeId: string, mutationIds: readonly s
     const undone = named.filter((id) => !leftAlone.has(id));
     if (undone.length === 0) return { removed: [], items: [], leftAlone };
 
+    if (beforeTaking) {
+      const writes = await writesHeld(scope, new Set(undone));
+      await beforeTaking({ writes, items: itemsAsRead(scope, writes) });
+    }
+
     let removed: MutationEnvelope[] = [];
     let items: UndoneItem[] = [];
     await scope.oracle.remakeFromLog(async () => {
       removed = await scope.log.removeMutations(undone);
       // The store still folds the removed writes here: the replay follows this step.
-      items = itemsTouched(removed).map(({ type, id }) => ({
-        type,
-        id,
-        asLeft: scope.oracle.materializeOne(type, id),
-      }));
+      items = itemsAsRead(scope, removed);
     });
     forgetRecentlyApplied(removed.map((env) => env.mutationId));
     return { removed, items, leftAlone };
   } finally {
     scope.release();
   }
+}
+
+async function writesHeld(scope: ScopeEngineHandle, ids: ReadonlySet<string>): Promise<MutationEnvelope[]> {
+  const held: MutationEnvelope[] = [];
+  for await (const env of scope.log.readAll()) {
+    if (ids.has(env.mutationId)) held.push(env);
+  }
+  return held;
+}
+
+function itemsAsRead(scope: ScopeEngineHandle, writes: readonly MutationEnvelope[]): UndoneItem[] {
+  return itemsTouched(writes).map(({ type, id }) => ({ type, id, asLeft: scope.oracle.materializeOne(type, id) }));
 }
 
 async function writesLeftAlone(

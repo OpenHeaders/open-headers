@@ -8,14 +8,17 @@
  * `global-service.ts`; one acquire/release handle hides the split.
  */
 import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
-import { getGlobalMutationLog, getGlobalOracle, whenGlobalHydrated } from './global-service';
+import { getGlobalMutationLog, getGlobalOracle, nextGlobalSwContext, whenGlobalHydrated } from './global-service';
 import type { MutationLog } from './mutation-log';
 import type { EntityOracle } from './oracle';
 import { getOrCreateWorkspaceService, releaseWorkspaceService } from './service';
+import type { SwMutatorContextFactory } from './sw-context';
 
 export interface ScopeEngineHandle {
   oracle: EntityOracle;
   log: MutationLog;
+  /** Mints the context of a write the host makes in this scope, from the scope's own sequencer. */
+  mintContext: SwMutatorContextFactory;
   /** Resolves once the engine holds the log's replayed state and every cache has read it. */
   hydrated: Promise<void>;
   /** Drops the reference acquired here. Always call in `finally`. */
@@ -35,12 +38,19 @@ export function acquireScopeEngine(workspaceId: string): ScopeEngineHandle {
     if (!oracle || !log) {
       throw new Error('acquireScopeEngine: global sync service not initialized');
     }
-    return { oracle, log, hydrated: whenGlobalHydrated(), release: () => {} };
+    return {
+      oracle,
+      log,
+      mintContext: () => nextGlobalSwContext(),
+      hydrated: whenGlobalHydrated(),
+      release: () => {},
+    };
   }
   const svc = getOrCreateWorkspaceService(workspaceId);
   return {
     oracle: svc.oracle,
     log: svc.log,
+    mintContext: () => svc.context.next(),
     hydrated: svc.hydrated,
     release: () => releaseWorkspaceService(workspaceId),
   };
