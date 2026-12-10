@@ -309,7 +309,8 @@ function PendingRequestBodyView({ pending, links, ownPane, ownText, declaredMime
 }
 
 interface PayloadViewProps {
-  har: InspectorHarEntry;
+  /** The request's entry; `null` for a request with no answer yet, whose body is `sentBody`'s to draw. */
+  har: InspectorHarEntry | null;
   /** Query string the user just searched for. Highlighted in the
    *  matching section's body (Query Params or Request Body) so they
    *  can see where the match lives. */
@@ -364,14 +365,14 @@ export default function PayloadView({
 }: PayloadViewProps) {
   const t = useT();
   const rulePopover = useRulePopover();
-  const queryString = har.request?.queryString ?? [];
-  const postData = sentBody ? undefined : har.request?.postData;
+  const queryString = har?.request?.queryString ?? [];
+  const postData = sentBody ? undefined : har?.request?.postData;
   const [qsMode, setQsMode] = useState<QsViewMode>('parsed');
   const [dualMode, setDualMode] = useState<DualMode>('diff');
   const [swapped, setSwapped] = useState(false);
   // A body that is not text is kept as its bytes beside a text that is not
   // them: it is drawn as bytes are, as a response that is not text is.
-  const keptBytes = sentBody ? undefined : har._ohRequestBodyBase64;
+  const keptBytes = sentBody ? undefined : har?._ohRequestBodyBase64;
   const bytesState = useMemo<BodyState | null>(
     () => (keptBytes === undefined ? null : { kind: 'binary', base64: keptBytes }),
     [keptBytes],

@@ -8,13 +8,24 @@
  * and Debug mode turned on again does not bring it back. A request captured
  * with no debugger kept no body at all.
  *
+ * A request with no answer yet has no entry in the record: its row says
+ * where its body is. While the browser's DevTools keep the tab, a request
+ * that has not ended holds no body yet — its record comes at its end — and
+ * nothing says its body was not kept.
+ *
  * All of it is for a host that reads such a body, on a surface that knows
  * how Debug mode stands on its tab; elsewhere a request body is shown only
  * where the record holds it.
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
-import { type RequestLifecycle, type SentBodyAnswer, sentBodyStanding } from '@openheaders/core/request-lifecycle';
+import {
+  isTerminalPhase,
+  type RequestLifecycle,
+  type SentBodyAnswer,
+  sentBodyStanding,
+  unansweredBodyStanding,
+} from '@openheaders/core/request-lifecycle';
 import type { InspectorHarEntry } from '@openheaders/core/types';
 import { useEffect, useState } from 'react';
 import { watchedByDebuggerNow } from './send-again';
@@ -36,8 +47,10 @@ export function readSentBodyWay(
   standing: TabDebugStanding | null,
 ): SentBodyWay | null {
   if (standing === null || !hasCapability('readSentBody')) return null;
-  const where = sentBodyStanding(entry);
-  if (where === 'never-kept') return 'never-kept';
+  const where = entry ? sentBodyStanding(entry) : unansweredBodyStanding(lifecycle);
+  if (where === 'never-kept') {
+    return standing.keeping === 'devtools' && !isTerminalPhase(lifecycle.phase) ? null : 'never-kept';
+  }
   if (where !== 'with-debugger') return null;
   return watchedByDebuggerNow(lifecycle, standing.keeping, standing.debuggerSinceMs) ? 'ask' : 'gone';
 }

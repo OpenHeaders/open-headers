@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { declaredSentBodyBytes, sentBodyStanding } from '../../src/request-lifecycle';
+import {
+  declaredSentBodyBytes,
+  declaredUnansweredBodyBytes,
+  type RequestLifecycle,
+  sentBodyStanding,
+  unansweredBodyStanding,
+} from '../../src/request-lifecycle';
 import type { InspectorHarEntry } from '../../src/types/har-source';
 
 type HarRequest = NonNullable<InspectorHarEntry['request']>;
@@ -73,5 +79,83 @@ describe('declaredSentBodyBytes', () => {
 
   it('reads none where the headers declare none', () => {
     expect(declaredSentBodyBytes(makeEntry())).toBeUndefined();
+  });
+});
+
+describe('unansweredBodyStanding', () => {
+  /** A POST with no answer yet: its record holds no entry. */
+  function unanswered(over: Partial<RequestLifecycle> = {}): RequestLifecycle {
+    return {
+      tabId: 7,
+      requestId: 'r1',
+      url: 'https://api.openheaders.io/v2/orders',
+      method: 'POST',
+      resourceType: 'fetch',
+      phase: 'pending',
+      redirectHopCount: 0,
+      redirectHops: [],
+      startedAtMs: 1000,
+      hopStartedAtMs: 1000,
+      har: [],
+      harBodyByHop: [],
+      ...over,
+    };
+  }
+  /** What the debugger's row holds once the request has left: the wire's own headers. */
+  const wire = (bytes?: number): Partial<RequestLifecycle> => ({
+    loaderId: 'LOADER-1',
+    requestHeaders: bytes === undefined ? [] : [{ name: 'Content-Length', value: String(bytes) }],
+    requestHeadersProvisional: false,
+  });
+  /** What the row of the capture with no feed holds once the request is sent. */
+  const plain: Partial<RequestLifecycle> = {
+    documentId: 'DOC-1',
+    requestHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+    requestHeadersProvisional: true,
+  };
+
+  it('reads a body the wire declared a length for as one with the debugger', () => {
+    expect(unansweredBodyStanding(unanswered(wire(19)))).toBe('with-debugger');
+    expect(declaredUnansweredBodyBytes(unanswered(wire(19)))).toBe(19);
+  });
+
+  it.each([[undefined], [0]])('knows of no body where the wire declared none', (bytes) => {
+    expect(unansweredBodyStanding(unanswered(wire(bytes)))).toBe('none');
+  });
+
+  it('knows of none until the debugger’s row holds the wire’s own headers', () => {
+    const cooked = unanswered({ ...wire(19), requestHeadersProvisional: true });
+    expect(unansweredBodyStanding(cooked)).toBe('none');
+    expect(declaredUnansweredBodyBytes(cooked)).toBeUndefined();
+    expect(unansweredBodyStanding(unanswered({ loaderId: 'LOADER-1' }))).toBe('none');
+  });
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'post'])(
+    'reads a %s the capture with no feed lists as one whose body was never kept',
+    (method) => {
+      expect(unansweredBodyStanding(unanswered({ ...plain, method }))).toBe('never-kept');
+    },
+  );
+
+  it.each(['GET', 'HEAD'])('knows of no body for a %s the capture with no feed lists', (method) => {
+    expect(unansweredBodyStanding(unanswered({ ...plain, method }))).toBe('none');
+  });
+
+  it('knows of none for a request that has not left, and for one that has ended', () => {
+    expect(unansweredBodyStanding(unanswered({ documentId: 'DOC-1' }))).toBe('none');
+    expect(unansweredBodyStanding(unanswered({ ...wire(19), phase: 'failed' }))).toBe('none');
+    expect(unansweredBodyStanding(unanswered({ ...plain, phase: 'completed' }))).toBe('none');
+  });
+
+  it('leaves a body a rule rewrote on the way out to its entry', () => {
+    const rewritten = unanswered({
+      ...wire(15),
+      requestOverride: {
+        ruleUid: 'rb000001',
+        sent: { body: { content: '{"rewritten":1}', encoding: '' } },
+        original: { body: { content: '{"from":"the page"}', encoding: '' } },
+      },
+    });
+    expect(unansweredBodyStanding(rewritten)).toBe('none');
   });
 });

@@ -7,10 +7,14 @@
  * there is one: that body stays with the debugger that watched the request,
  * for as long as it is on the tab and the tab keeps its page. The capture with
  * no feed keeps no body at all, and cannot say whether a request had one.
+ *
+ * A request with no answer yet has no entry in the record: where its body is
+ * is read from its row.
  */
 
 import type { InspectorHarEntry } from '../types/har-source';
-import type { InspectorOverrideBody } from './types';
+import type { InspectorOverrideBody, RequestLifecycle } from './types';
+import { builtByDebugger, requestBeforeItsAnswer, type SentRequest } from './unanswered-request';
 
 /**
  * Where the body of one hop's request is:
@@ -33,10 +37,34 @@ export function sentBodyStanding(entry: InspectorHarEntry | null | undefined): S
   return method === 'GET' || method === 'HEAD' ? 'none' : 'never-kept';
 }
 
+function declaredBytes(request: SentRequest | undefined): number | undefined {
+  const declared = request?.headers.find((header) => header.name.toLowerCase() === 'content-length')?.value;
+  return declared !== undefined && /^\d+$/.test(declared) ? Number(declared) : undefined;
+}
+
 /** The length the wire declared for one hop's request body; `undefined` where its headers declare none. */
 export function declaredSentBodyBytes(entry: InspectorHarEntry): number | undefined {
-  const declared = entry.request?.headers.find((header) => header.name.toLowerCase() === 'content-length')?.value;
-  return declared !== undefined && /^\d+$/.test(declared) ? Number(declared) : undefined;
+  return declaredBytes(entry.request);
+}
+
+/**
+ * Where the body of a request with no answer yet is, read from its row. The
+ * debugger's row says there is one by the length the wire declared, and it is
+ * with the debugger; the row of the capture with no feed cannot say, as its
+ * entry cannot later. Never `recorded`: a row holds no body. A body a rule
+ * rewrote on the way out is told by its entry alone.
+ */
+export function unansweredBodyStanding(lifecycle: RequestLifecycle): SentBodyStanding {
+  const request = requestBeforeItsAnswer(lifecycle);
+  if (!request || lifecycle.requestOverride !== undefined) return 'none';
+  if (builtByDebugger(lifecycle)) return (declaredBytes(request) ?? 0) > 0 ? 'with-debugger' : 'none';
+  const method = request.method.toUpperCase();
+  return method === 'GET' || method === 'HEAD' ? 'none' : 'never-kept';
+}
+
+/** The length the wire declared for the body of a request with no answer yet; `undefined` where it declared none. */
+export function declaredUnansweredBodyBytes(lifecycle: RequestLifecycle): number | undefined {
+  return declaredBytes(requestBeforeItsAnswer(lifecycle));
 }
 
 export type SentBodyRefusal =

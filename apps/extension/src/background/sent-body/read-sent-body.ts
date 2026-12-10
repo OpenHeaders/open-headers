@@ -6,14 +6,19 @@
  * response's content is shown at: a larger one is refused by the length the
  * wire declared, before the debugger is asked, and by the length of what the
  * debugger hands back.
+ *
+ * A request with no answer yet has no entry in the record: its row says
+ * where its body is, and what length the wire declared for it.
  */
 
 import {
   declaredSentBodyBytes,
+  declaredUnansweredBodyBytes,
   type InspectorOverrideBody,
   type RequestLifecycle,
   type SentBodyAnswer,
   sentBodyStanding,
+  unansweredBodyStanding,
 } from '@openheaders/core/request-lifecycle';
 import { MAX_CDP_RESPONSE_BODY_CHARS } from '@openheaders/oracle/correlator-cdp';
 
@@ -30,8 +35,9 @@ export function createReadSentBody(deps: ReadSentBodyDeps): ReadSentBody {
     const lifecycle = deps.lifecycleOf(tabId, requestId);
     if (!lifecycle) return { ok: false, reason: 'unknown-request' };
     const entry = lifecycle.har[lifecycle.redirectHopCount];
-    if (!entry || sentBodyStanding(entry) !== 'with-debugger') return { ok: false, reason: 'not-kept' };
-    const bytes = declaredSentBodyBytes(entry);
+    const where = entry ? sentBodyStanding(entry) : unansweredBodyStanding(lifecycle);
+    if (where !== 'with-debugger') return { ok: false, reason: 'not-kept' };
+    const bytes = entry ? declaredSentBodyBytes(entry) : declaredUnansweredBodyBytes(lifecycle);
     const tooLarge: SentBodyAnswer = { ok: false, reason: 'too-large', ...(bytes !== undefined ? { bytes } : {}) };
     if (bytes !== undefined && bytes > MAX_CDP_RESPONSE_BODY_CHARS) return tooLarge;
     const body = await deps.heldBody(tabId, requestId);

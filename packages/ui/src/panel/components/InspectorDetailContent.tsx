@@ -135,9 +135,9 @@ function hasPayload(har: ReturnType<typeof currentHarEntry>): boolean {
   return !!har.request?.postData?.text;
 }
 
-/** The Content-Type a request declared; empty where it declared none. */
-function requestContentType(har: NonNullable<ReturnType<typeof currentHarEntry>>): string {
-  return har.request?.headers.find((header) => header.name.toLowerCase() === 'content-type')?.value ?? '';
+/** The Content-Type a request declared, among the headers it went out with; empty where it declared none. */
+function requestContentType(headers: readonly { name: string; value: string }[]): string {
+  return headers.find((header) => header.name.toLowerCase() === 'content-type')?.value ?? '';
 }
 
 function hasCookies(har: ReturnType<typeof currentHarEntry>): boolean {
@@ -461,7 +461,8 @@ export function InspectorDetailContent({
     : undefined;
   const mime = lifecycleMimeType(lc);
   // A request body the record does not hold, on a host that reads one: the
-  // Payload section is there for it, and says where the body is.
+  // Payload section is there for it, and says where the body is. A request
+  // with no answer yet has no entry, and the section all the same.
   const debugStanding = useTabDebugStanding();
   const sentBodyWay = readSentBodyWay(lc, har, debugStanding);
   const showEventStream =
@@ -619,7 +620,7 @@ export function InspectorDetailContent({
           />
         )}
 
-        {section === 'payload' && har && (
+        {section === 'payload' && (har || sentBodyWay) && (
           <PayloadView
             har={har}
             searchHighlight={searchHighlight}
@@ -635,7 +636,7 @@ export function InspectorDetailContent({
               sentBodyWay && {
                 requestId: lc.requestId,
                 way: sentBodyWay,
-                mime: requestContentType(har),
+                mime: requestContentType(requestHeaderSource),
                 links: sentBodyLinks,
               }
             }

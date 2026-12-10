@@ -57,6 +57,7 @@ function posted(mark: Mark, over: RowOverrides = {}): InspectorRowWithFires {
     method: 'POST',
     requestId: 'r1',
     startedAtMs: 2_000,
+    completedAtMs: 2_005,
     harOverrides: { method: 'POST' },
     ...over,
   });
@@ -367,5 +368,54 @@ describe('what the section draws', () => {
     rerender(view('r2'));
     await waitFor(() => expect(screen.getByTestId('text-body').textContent).toBe('body of r2'));
     expect(read.mock.calls).toEqual([['r1'], ['r2']]);
+  });
+});
+
+describe('the way the panel reads for a request that has not ended', () => {
+  type Held = Partial<InspectorRowWithFires['lifecycle']>;
+  /** A row with no entry: what the record holds of a request before its answer begins. */
+  function unanswered(held: Held, over: RowOverrides = {}): InspectorRowWithFires {
+    const row = makeRow({ method: 'POST', requestId: 'r1', startedAtMs: 2_000, phase: 'pending', ...over });
+    return { ...row, lifecycle: { ...row.lifecycle, har: [], ...held } };
+  }
+  const WIRE: Held = {
+    loaderId: 'L1',
+    requestHeaders: [{ name: 'Content-Length', value: '19' }],
+    requestHeadersProvisional: false,
+  };
+  const PLAIN: Held = { documentId: 'D1', requestHeaders: [], requestHeadersProvisional: true };
+  const WATCHING: TabDebugStanding = { keeping: 'debug-mode', debuggerSinceMs: 1_000 };
+  const read = (row: InspectorRowWithFires, tabStanding: TabDebugStanding | null) =>
+    readSentBodyWay(row.lifecycle, null, tabStanding);
+
+  it('asks the debugger where the wire declared a body, while the one that watched the request is on the tab', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    expect(read(unanswered(WIRE), WATCHING)).toBe('ask');
+    expect(read(unanswered(WIRE), { keeping: 'debug-mode', debuggerSinceMs: 2_001 })).toBe('gone');
+    expect(read(unanswered(WIRE), standing('nothing'))).toBe('gone');
+  });
+
+  it('reads no body where the wire declared none, or the row does not hold the headers that went out', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    expect(read(unanswered({ ...WIRE, requestHeaders: [] }), WATCHING)).toBeNull();
+    expect(read(unanswered({ ...WIRE, requestHeadersProvisional: true }), WATCHING)).toBeNull();
+    expect(read(unanswered({}), WATCHING)).toBeNull();
+  });
+
+  it('reads a body as never kept for a request captured with no debugger, and none for a GET', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    expect(read(unanswered(PLAIN), standing('nothing'))).toBe('never-kept');
+    expect(read(unanswered(PLAIN), WATCHING)).toBe('never-kept');
+    expect(read(unanswered(PLAIN, { method: 'GET' }), standing('nothing'))).toBeNull();
+  });
+
+  it('says nothing of a body while the browser’s DevTools keep the tab and the request has not ended', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    expect(read(unanswered(PLAIN), standing('devtools'))).toBeNull();
+    const begun = posted('no-feed', { completedAtMs: undefined, phase: 'headers-received' });
+    expect(way(begun, standing('devtools'))).toBeNull();
+    expect(way(begun, standing('nothing'))).toBe('never-kept');
+    // Ended with the plain capture's record still: it was made before DevTools was open.
+    expect(way(posted('no-feed'), standing('devtools'))).toBe('never-kept');
   });
 });

@@ -1855,3 +1855,74 @@ test('a request with no answer yet is made again by its page, with the body its 
   await setDebugMode(true);
   await expect.poll(debuggedTabs).toEqual([tabId]);
 });
+
+test('the Payload section shows the body of a request with no answer yet, and says why where it cannot', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const tabId = held.tabId;
+  const sections = windowPage.locator('.dt-detail-sections:visible button');
+  const payload = windowPage.locator('.dt-payload-view:visible');
+  const setDebugMode = (on: boolean): Promise<void> =>
+    workbenchPage.evaluate(async (enabled) => {
+      const kept = await chrome.storage.local.get('oh.settings.user');
+      await chrome.storage.local.set({
+        'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': enabled },
+      });
+    }, on);
+  /** A request the server holds without an answer, made by the page and left to wait. */
+  const make = (marker: string, body?: string) =>
+    heldPage.evaluate(
+      ([name, text]) => {
+        const init =
+          text === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: text };
+        void fetch(`/api/user?oh-case=${name}`, init)
+          .then((answer) => answer.text())
+          .catch(() => undefined);
+      },
+      [marker, body] as const,
+    );
+  const answerAll = () => {
+    for (const waiting of unanswered.splice(0)) {
+      waiting.writeHead(200, { 'content-type': 'application/json' }).end('{"name":"John Doe"}');
+    }
+  };
+  const listed = async (marker: string) => {
+    await make(marker, marker.endsWith('get') ? undefined : '{"buyer":"John Doe"}');
+    await expect(rowsOf(marker)).toHaveCount(1);
+    await expect(rowsOf(marker)).toContainText('(pending)');
+    await expect.poll(() => unanswered.length).toBeGreaterThan(0);
+    await openRow(marker);
+  };
+
+  // The debugger is on the tab, as the leg before left it. A POST the server does not answer: its section is
+  // there, and draws the body read from the debugger, laid out, under the request's own content type.
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await listed('unanswered-payload');
+  await expect(sections.filter({ hasText: /^Payload$/ })).toHaveCount(1);
+  await openSection('Payload');
+  await expect(payload).toContainText('Request Body (application/json)');
+  await expect(payload).toContainText('"buyer": "John Doe"', { timeout: 10_000 });
+  await expect(payload.locator('.dt-body-override-cta').filter({ hasText: 'Override request body' })).toBeVisible();
+
+  // A GET with no answer yet declares no body: no section.
+  await listed('unanswered-payload-get');
+  await expect(sections.first()).toBeVisible();
+  await expect(sections.filter({ hasText: /^Payload$/ })).toHaveCount(0);
+  answerAll();
+
+  // With the debugger off nothing keeps a body: the section says so, with the way to Debug mode.
+  await setDebugMode(false);
+  await expect.poll(debuggedTabs).toEqual([]);
+  await listed('unanswered-payload-plain');
+  await openSection('Payload');
+  await expect(payload).toContainText('Request body not kept');
+  await expect(payload).toContainText('A request body is kept only with Debug mode on.');
+  await expect(payload.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  answerAll();
+
+  // Debug mode back on, as the leg found it.
+  await setDebugMode(true);
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+});

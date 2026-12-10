@@ -131,3 +131,40 @@ describe('createReadSentBody', () => {
     expect(heldBody).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('createReadSentBody, for a request with no answer yet', () => {
+  /** The debugger's row once the request has left: no entry, and the wire's own headers. */
+  const unanswered = (overrides: Partial<RequestLifecycle> = {}): RequestLifecycle =>
+    makeLifecycle([], {
+      phase: 'pending',
+      loaderId: 'LOADER-1',
+      requestHeaders: [{ name: 'Content-Length', value: '5' }],
+      requestHeadersProvisional: false,
+      ...overrides,
+    });
+
+  it('hands back the body the debugger holds for a row that declares one', async () => {
+    const { read, heldBody } = makeReader([unanswered()]);
+    await expect(read(7, 'r1')).resolves.toEqual({ ok: true, body: HELLO });
+    expect(heldBody).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+  });
+
+  it.each<[string, Partial<RequestLifecycle>]>([
+    ['declares no body', { requestHeaders: [] }],
+    ['does not hold the wire’s own headers yet', { requestHeadersProvisional: true }],
+    ['was captured with no debugger', { loaderId: undefined, documentId: 'DOC-1', requestHeadersProvisional: true }],
+  ])('asks the debugger for nothing where the row %s', async (_what, overrides) => {
+    const { read, heldBody } = makeReader([unanswered(overrides)]);
+    await expect(read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'not-kept' });
+    expect(heldBody).not.toHaveBeenCalled();
+  });
+
+  it('refuses a body too large to show by the length the wire declared, before the debugger is asked', async () => {
+    const bytes = MAX_CDP_RESPONSE_BODY_CHARS + 1;
+    const { read, heldBody } = makeReader([
+      unanswered({ requestHeaders: [{ name: 'Content-Length', value: String(bytes) }] }),
+    ]);
+    await expect(read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'too-large', bytes });
+    expect(heldBody).not.toHaveBeenCalled();
+  });
+});

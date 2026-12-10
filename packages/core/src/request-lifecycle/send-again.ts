@@ -23,6 +23,7 @@ import type { RuleSnapshot } from '../types/telemetry';
 import { base64ByteLength } from '../utils/base64';
 import { isTerminalPhase } from './invariants';
 import type { InspectorOverrideBody, RequestLifecycle } from './types';
+import { builtByDebugger, requestBeforeItsAnswer, type SentRequest } from './unanswered-request';
 
 export type SendAgainRefusal =
   /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
@@ -123,12 +124,6 @@ const SET_BY_THE_BROWSER_ALONE: ReadonlySet<string> = new Set([
  */
 const WRITTEN_BY_THE_BROWSER: ReadonlySet<string> = new Set(['user-agent', 'priority']);
 
-/** A request as it went out: the request of an entry, or what a row holds of one before its answer. */
-interface SentRequest {
-  readonly method: string;
-  readonly headers: readonly { readonly name: string; readonly value: string }[];
-}
-
 function isLeftToTheBrowser(lowerName: string): boolean {
   return (
     lowerName.startsWith(':') ||
@@ -146,24 +141,6 @@ function headerValue(request: SentRequest, lowerName: string): string | undefine
 /** Whether the capture with no feed built the entry: it keeps no request body. */
 function keepsNoBody(entry: InspectorHarEntry): boolean {
   return entry._ohEntrySource === 'webrequest-partial';
-}
-
-/** The debugger built the row: it names its document by the debugger's loader. */
-function builtByDebugger(lifecycle: RequestLifecycle): boolean {
-  return lifecycle.loaderId !== undefined;
-}
-
-/**
- * The request of a row with no answer yet, from what the row holds from its
- * start; `undefined` until the headers it holds are those that went out. The
- * debugger's row holds the page's own set first and the wire's once the
- * request has left; the row of the capture with no feed holds none until its
- * request is sent, and then the set it was sent with.
- */
-function requestBeforeItsAnswer(lifecycle: RequestLifecycle): SentRequest | undefined {
-  if (isTerminalPhase(lifecycle.phase) || lifecycle.requestHeaders === undefined) return undefined;
-  if (builtByDebugger(lifecycle) && lifecycle.requestHeadersProvisional !== false) return undefined;
-  return { method: lifecycle.method, headers: lifecycle.requestHeaders };
 }
 
 /**

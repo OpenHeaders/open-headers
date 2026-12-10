@@ -14,10 +14,12 @@
  */
 
 import '../helpers/resize-observer';
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { InspectorHarEntry, RequestBodyRule } from '@openheaders/core/types';
 import PayloadView from '@openheaders/ui/panel/components/detail/PayloadView';
 import { PageReloadOfferContext } from '@openheaders/ui/panel/data/page-reload-offer';
 import type { PendingRequestBodyOverride } from '@openheaders/ui/panel/data/pending-request-body-override';
+import { TabDebugStandingContext } from '@openheaders/ui/panel/data/tab-debug-standing';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -284,5 +286,37 @@ describe('the Payload tab, for a request a live request-body rule would meet nex
     expect(screen.queryByTestId('pending-override-line')).toBeNull();
     expect(screen.getByTestId('diff-before').textContent).toBe('Original · page → server | {"buyer":"Page"}');
     expect(screen.getByTestId('diff-after').textContent).toBe(`Modified · page → Open Headers → server | ${OWN_BODY}`);
+  });
+});
+
+describe('the Payload view with no entry: a request with no answer yet', () => {
+  afterEach(() => unregisterCapability('readSentBody'));
+
+  it('draws the body the host hands back, under the request’s own content type, with the override', async () => {
+    registerCapability('readSentBody', async () => ({ ok: true, body: { content: OWN_BODY, encoding: '' } }));
+    render(
+      <TabDebugStandingContext.Provider value={{ keeping: 'debug-mode', debuggerSinceMs: 1_000 }}>
+        <PayloadView
+          har={null}
+          sentBody={{ requestId: 'r1', way: 'ask', mime: 'application/json' }}
+          onOverrideRequestBody={vi.fn()}
+        />
+      </TabDebugStandingContext.Provider>,
+    );
+    expect((await screen.findByTestId('text-body')).textContent).toBe(OWN_BODY);
+    expect(screen.getByText('Request Body (application/json)')).toBeTruthy();
+    expect(screen.queryByText('Query String Parameters')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Override request body' })).toBeTruthy();
+  });
+
+  it('draws the notice of a body never kept, with the way to Debug mode', () => {
+    const control = <button type="button">Debug mode</button>;
+    render(
+      <TabDebugStandingContext.Provider value={{ keeping: 'nothing', control }}>
+        <PayloadView har={null} sentBody={{ requestId: 'r1', way: 'never-kept', mime: 'application/json' }} />
+      </TabDebugStandingContext.Provider>,
+    );
+    expect(screen.getByText('A request body is kept only with Debug mode on.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Debug mode' })).toBeTruthy();
   });
 });

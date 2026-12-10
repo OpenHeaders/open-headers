@@ -40,7 +40,12 @@ export type {
 } from './send-again';
 export { judgeSendAgain, MAX_HELD_BODY_BYTES, requestHeadersWrittenBy, withHeldBody } from './send-again';
 export type { SentBodyAnswer, SentBodyRefusal, SentBodyStanding } from './sent-body';
-export { declaredSentBodyBytes, sentBodyStanding } from './sent-body';
+export {
+  declaredSentBodyBytes,
+  declaredUnansweredBodyBytes,
+  sentBodyStanding,
+  unansweredBodyStanding,
+} from './sent-body';
 export { appendStreamMessage, appendStreamMessageCapture } from './stream-messages';
 export type {
   InspectorOverrideBody,
