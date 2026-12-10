@@ -175,9 +175,12 @@
  *       sidebar's sections as tabs, a path a group of its operations, a
  *       sidebar row and a name on a row or in a card leading the page,
  *       an open operation's card; a summary typed is the row's name; a
- *       field from the fold at its foot is written as its last line; a
- *       row has Rename where its part goes by a name; a schema's
- *       property is ticked required from its row; Add path leaves
+ *       field from the fold at its foot is written as its last line; the
+ *       type of a parameter the operation writes itself is picked from
+ *       its line; a row has Rename where its part goes by a name; a
+ *       schema's property is ticked required from its row, and a
+ *       format is written under it from the fold at its line's end;
+ *       Add path leaves
  *       the path's name a field at its head, which holds its Add of an
  *       operation and, while the caret stands on it, its Delete; a tag
  *       operations list is taken out after a confirm that names them, a
@@ -4079,6 +4082,16 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(operation.getByTestId('spec-visual-field-add')).toHaveText(['requestBody', 'externalDocs']);
   await expect(operation.getByTestId('spec-visual-row-name')).toHaveCSS('text-decoration-line', 'line-through');
 
+  // A parameter the operation writes itself is its own to change: its schema's type is picked from the
+  // seven a type is one of, and its line reads the one picked.
+  const limit = operation.locator('[data-testid="spec-card-field"][data-field="limit"]');
+  await expect(limit.getByTestId('spec-card-field-type')).toHaveText('integer');
+  await limit.getByTestId('spec-card-field-type').getByTestId('spec-visual-value').click();
+  await expect(page.getByTestId('spec-visual-value-pick-option')).toHaveCount(7);
+  await page.locator('[data-testid="spec-visual-value-pick-option"][data-value="number"]').click();
+  await expect(limit.getByTestId('spec-card-field-type')).toHaveText('number');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
   // reusable part goes by its key, so its row has Rename.
   await operation.locator('[data-testid="spec-card-go"][data-outline-key="schema:Note"]').first().click();
@@ -4094,6 +4107,16 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(body).not.toBeChecked();
   await body.check();
   await expect(body).toBeChecked();
+  await expect(note).toHaveAttribute('data-open', 'true');
+
+  // What a property can also say stands behind the fold at its line's end: a format pressed is written
+  // under the property, and its line reads it.
+  const title = note.locator('[data-testid="spec-card-field"][data-field="title"]');
+  await title.getByTestId('spec-visual-field-more-press').click();
+  await expect(title.getByTestId('spec-visual-field-add')).toContainText(['format', 'pattern']);
+  await title.locator('[data-testid="spec-visual-field-add"][data-field="format"]').click();
+  await expect(title).toContainText('date-time');
+  await expect(title.locator('[data-testid="spec-visual-field-add"][data-field="format"]')).toHaveCount(0);
   await expect(note).toHaveAttribute('data-open', 'true');
 
   // Add path at the section's head: the new path's name is a field at its own head, and the name typed is
