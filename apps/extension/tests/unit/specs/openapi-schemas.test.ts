@@ -1,0 +1,187 @@
+/**
+ * The places of an OpenAPI document that hold a schema, and what a
+ * reusable schema's card says of where its values are written.
+ *
+ * Pins the contract: a schema is a reusable one, the schema of a
+ * parameter or a header, and that of a body under a content type —
+ * reached by what each object of the document holds, through a
+ * response, a request body, a callback and a reusable part of each —
+ * and any schema written inside one; a place reached another way holds
+ * none, an example's data among them. A schema's type is one of JSON
+ * Schema's seven, and the lists it names its required properties and
+ * its allowed values in are found the same way. A reusable schema's
+ * card says where its own values, its fields' and their descriptions
+ * are written, where each field's schema lists what it requires and
+ * where a field's allowed values are; one read through a reference says
+ * none; a reusable parameter says the same of the schema it writes; an
+ * operation's card says no place of a schema yet.
+ */
+
+import {
+  openApiSchemaAllowsAt,
+  openApiSchemaAt,
+  openApiSchemaRequiresAt,
+  openApiSchemaTypesAt,
+} from '@openheaders/ui/workbench/components/specs/openapi-schemas';
+import {
+  buildSpecCardOf,
+  readSpecCardSource,
+  type SpecCardSection,
+} from '@openheaders/ui/workbench/components/specs/spec-card';
+import { buildSpecRowCard } from '@openheaders/ui/workbench/components/specs/spec-page';
+import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
+import { specValueKind } from '@openheaders/ui/workbench/components/specs/spec-value-kinds';
+import { specValueMembers } from '@openheaders/ui/workbench/components/specs/spec-value-members';
+import { describe, expect, it } from 'vitest';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
+
+const at = (pointer: string) => pointer.split(' ');
+
+function sourceOf(text = NOTES_HTTP) {
+  const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
+  if (groups === null) throw new Error('the fixture does not parse');
+  return readSpecCardSource(text, 'openapi-3.1', groups);
+}
+
+const fieldsOf = (section: SpecCardSection | undefined) => (section?.kind === 'fields' ? section.fields : []);
+
+describe('a place of an OpenAPI document that holds a schema', () => {
+  it('is a reusable schema, and any schema written inside it', () => {
+    expect(openApiSchemaAt(at('components schemas Note'))).toBe(true);
+    expect(openApiSchemaAt(at('components schemas Note properties title'))).toBe(true);
+    expect(openApiSchemaAt(at('components schemas Note properties tags items'))).toBe(true);
+    expect(openApiSchemaAt(at('components schemas Note allOf 0 properties id'))).toBe(true);
+    // A keyword that holds no schema, and a property's name with no schema under it.
+    expect(openApiSchemaAt(at('components schemas Note required'))).toBe(false);
+    expect(openApiSchemaAt(at('components schemas Note properties'))).toBe(false);
+    expect(openApiSchemaAt(at('components schemas'))).toBe(false);
+  });
+
+  it('is the schema of a parameter and of a header, of a path, an operation or a reusable one', () => {
+    expect(openApiSchemaAt(at('components parameters limit schema'))).toBe(true);
+    expect(openApiSchemaAt(at('components headers RateLimitRemaining schema'))).toBe(true);
+    expect(openApiSchemaAt(at('paths /notes get parameters 1 schema'))).toBe(true);
+    expect(openApiSchemaAt(at('paths /notes/{noteId} parameters 0 schema'))).toBe(true);
+    expect(openApiSchemaAt(at('paths /notes get responses 200 headers Link schema'))).toBe(true);
+    expect(openApiSchemaAt(at('components parameters limit'))).toBe(false);
+  });
+
+  it('is the schema of a body under a content type: a response’s, a request body’s, a parameter’s', () => {
+    expect(openApiSchemaAt(at('paths /notes get responses 200 content application/json schema'))).toBe(true);
+    expect(openApiSchemaAt(at('paths /notes post requestBody content application/json schema properties title'))).toBe(
+      true,
+    );
+    expect(openApiSchemaAt(at('components responses NotFound content application/problem+json schema'))).toBe(true);
+    expect(openApiSchemaAt(at('components requestBodies NoteInput content application/json schema'))).toBe(true);
+    expect(openApiSchemaAt(at('components parameters filter content application/json schema'))).toBe(true);
+    expect(openApiSchemaAt(at('webhooks noteChanged post requestBody content application/json schema'))).toBe(true);
+  });
+
+  it('is reached through a callback and a reusable path item, each a path item of its own', () => {
+    expect(
+      openApiSchemaAt(at('paths /notes post callbacks created {$url} post requestBody content text/plain schema')),
+    ).toBe(true);
+    expect(openApiSchemaAt(at('components callbacks noteCreated {$url} post parameters 0 schema'))).toBe(true);
+    expect(openApiSchemaAt(at('components pathItems me get responses 200 content application/json schema'))).toBe(true);
+  });
+
+  it('is none where the way is no object’s: an example’s data, a keyword of no part, another section', () => {
+    expect(
+      openApiSchemaAt(at('paths /notes get responses 200 content application/json example parameters 0 schema')),
+    ).toBe(false);
+    expect(openApiSchemaAt(at('components examples notePage value schema'))).toBe(false);
+    expect(openApiSchemaAt(at('paths /notes get x-meta schema'))).toBe(false);
+    expect(openApiSchemaAt(at('paths /notes schema'))).toBe(false);
+    expect(openApiSchemaAt(at('info schema'))).toBe(false);
+    expect(openApiSchemaAt(at('components securitySchemes bearerAuth schema'))).toBe(false);
+    expect(openApiSchemaAt([])).toBe(false);
+  });
+});
+
+describe('what a schema of an OpenAPI document says in lists and sets', () => {
+  it('takes one of JSON Schema’s seven as its type, wherever the schema is written, and no set anywhere else', () => {
+    const types = ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'];
+    expect(openApiSchemaTypesAt(at('components schemas Note type'))).toEqual(types);
+    expect(openApiSchemaTypesAt(at('components schemas Note properties title type'))).toEqual(types);
+    expect(openApiSchemaTypesAt(at('components parameters limit schema type'))).toEqual(types);
+    expect(openApiSchemaTypesAt(at('components securitySchemes bearerAuth type'))).toBeNull();
+    expect(openApiSchemaTypesAt(at('components schemas Note properties type'))).toBeNull();
+  });
+
+  it('names what it requires and what it allows in lists of its own, and a parameter’s own word is no such list', () => {
+    expect(openApiSchemaRequiresAt(at('components schemas Note required'))).toBe(true);
+    expect(openApiSchemaAllowsAt(at('components schemas Note properties state enum'))).toBe(true);
+    expect(openApiSchemaRequiresAt(at('components parameters noteId required'))).toBe(false);
+    expect(openApiSchemaAllowsAt(at('servers 0 variables region enum'))).toBe(false);
+  });
+
+  it('is what the page’s doors say of a place of an OpenAPI text', () => {
+    const source = sourceOf();
+    expect(specValueKind(source, at('components schemas Note type'))).toEqual({
+      kind: 'oneOf',
+      values: ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'],
+    });
+    const text = NOTES_HTTP.replace(
+      '        title:\n          type: string\n          maxLength: 120\n',
+      '        title:\n          type: string\n          enum: [draft, done]\n',
+    );
+    expect(specValueMembers(sourceOf(text), at('components schemas Note properties title enum'))).toEqual({
+      kind: 'string',
+      members: ['draft', 'done'],
+    });
+    // A server variable's values are no schema's.
+    expect(specValueMembers(source, at('servers 0 variables region enum'))).toBeNull();
+  });
+});
+
+describe('where a reusable schema of an OpenAPI text says its values are written', () => {
+  const NOTE = ['components', 'schemas', 'Note'];
+
+  it('says its own type first in its row, by where the text writes it', () => {
+    const [own] = buildSpecRowCard(sourceOf(), 'schema:Note')?.sections ?? [];
+    expect(fieldsOf(own).map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
+      ['type', [[...NOTE, 'type']]],
+    ]);
+  });
+
+  it('says where a field’s type and what it says beside it are written, and where its schema lists what it requires', () => {
+    const card = buildSpecCardOf(sourceOf(), 'schema:Note');
+    const fields = fieldsOf(card?.sections.find((section) => section.kind === 'fields' && section.fields.length > 1));
+    const title = fields.find((field) => field.name === 'title');
+    expect(title?.type).toEqual([{ text: 'string', at: [...NOTE, 'properties', 'title', 'type'] }]);
+    expect(title?.requiredAt).toEqual([...NOTE, 'required']);
+    expect(title?.required).toBe(true);
+    // A property written as a reference is the named schema's: its name leads there, and no place is said.
+    const id = fields.find((field) => field.name === 'id');
+    expect(id?.type).toEqual([{ text: 'NoteId', outlineKey: 'schema:NoteId' }]);
+    expect(fields.map((field) => field.requiredAt)).toEqual(fields.map(() => [...NOTE, 'required']));
+  });
+
+  it('says where the schema’s description is written, and none for a schema read through a reference', () => {
+    expect(buildSpecCardOf(sourceOf(), 'schema:Note')?.descriptionAt).toEqual([...NOTE, 'description']);
+    const text = NOTES_HTTP.replace(
+      '    Unused:\n      type: object\n',
+      "    Unused:\n      $ref: '#/components/schemas/Note'\n",
+    );
+    const through = buildSpecRowCard(sourceOf(text), 'schema:Unused');
+    const places = (through?.sections ?? []).flatMap((section) =>
+      fieldsOf(section).flatMap((field) => [field.requiredAt, field.at, ...field.type.map((run) => run.at)]),
+    );
+    expect(places.filter((place) => place !== undefined)).toEqual([]);
+    expect(through?.descriptionAt).toBeUndefined();
+  });
+
+  it('says the same of the schema a reusable parameter writes, and nothing of a schema an operation writes', () => {
+    const parameter = buildSpecCardOf(sourceOf(), 'component:parameters:limit');
+    const schema = parameter?.sections.find(
+      (section) => section.heading?.kind === 'text' && section.heading.text === 'schema',
+    );
+    expect(fieldsOf(schema).map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
+      ['type', [['components', 'parameters', 'limit', 'schema', 'type']]],
+      ['default', [['components', 'parameters', 'limit', 'schema', 'default']]],
+    ]);
+    const operation = JSON.stringify(buildSpecCardOf(sourceOf(), 'operation:/notes:get'));
+    expect(operation).not.toContain('"schema","type"');
+    expect(operation).not.toContain('requiredAt');
+  });
+});

@@ -6,11 +6,20 @@
  *
  * A scheme and a tag are named by their names, never by a reference: a
  * name leads to its part where the document lists one by that name.
+ *
+ * A schema the card's part writes itself says where its plain values
+ * are written (`schema-fields`): a field's type and what it says beside
+ * it, its description, the list that names the fields it requires and
+ * the list of the values it allows, each where the text takes one anew.
+ * A reusable schema's card says so, and a reusable parameter's and
+ * header's of the schema it writes; a schema an operation writes under
+ * a body or a parameter of its own says no place yet.
  */
 
 import { openApiPartLink } from './openapi-links';
 import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
+import { openApiSchemaAllowsAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import {
   factsSection,
@@ -51,6 +60,10 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
         ['default', 'value'],
         ['enum', 'list'],
       ],
+      writesAt: (at) => reading.plainKindAt(at) !== null,
+      requiresAt: (at) => openApiSchemaRequiresAt(at) && reading.takesWordsAt(at),
+      allowsAt: (at) => openApiSchemaAllowsAt(at) && reading.plainItemsAt(at) !== null,
+      describesAt: (at) => reading.takesTextAt(at),
     },
   };
 }
@@ -60,17 +73,20 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
  * the heading and its fields under it. One with no field says itself
  * under the heading instead — its type and what it says beside it, each
  * under its keyword — and the type stands beside the heading only where
- * the schema writes none of its own.
+ * the schema writes none of its own. `at` is where the schema is
+ * written, given where the card's part writes it itself: its plain
+ * values then say their places, for a page that writes one anew.
  */
 export function schemaSection(
   { dialect }: OpenApiCardReader,
   heading: SpecCardHeading,
   schema: unknown,
+  at?: readonly string[],
 ): SpecCardSection {
   const type = schemaType(dialect, schema);
-  const fields = schemaFields(dialect, schema);
+  const fields = schemaFields(dialect, schema, at);
   if (fields.length > 0) return fieldsSection(heading, fields, { of: type });
-  const said = schemaOwnFields(dialect, schema);
+  const said = schemaOwnFields(dialect, schema, at);
   return factsSection(heading, said, { of: said.some((field) => field.name === 'type') ? [] : type });
 }
 

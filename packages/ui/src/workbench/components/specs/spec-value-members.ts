@@ -5,7 +5,7 @@
  * syntax and to its format. The shape is `spec-value-shapes`.
  *
  * The format says whether the place is such a list — the values a
- * schema allows (`asyncapi-schemas`); the text says what its items say,
+ * schema allows (`asyncapi-schemas`, `openapi-schemas`); the text says what its items say,
  * where a page can change the list by itself and every item is of one
  * kind (`yaml-plain-list`): a new member is then one of that kind. A
  * list of more than one kind, and one that holds nothing or a
@@ -14,6 +14,7 @@
  */
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
+import { openApiSchemaAllowsAt } from './openapi-schemas';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueMembers } from './spec-value-shapes';
 import { yamlSaid } from './yaml-value';
@@ -23,7 +24,10 @@ export type { SpecValueMembers } from './spec-value-shapes';
 /** The members the list written at `at` holds; null for a place no page takes a member at. */
 export function specValueMembers(source: SpecCardSource, at: readonly string[]): SpecValueMembers | null {
   const { document } = source;
-  if (document?.format !== 'asyncapi' || !asyncApiSchemaAllowsAt(document.reading, at)) return null;
+  if (document === null) return null;
+  const allows =
+    document.format === 'asyncapi' ? asyncApiSchemaAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);
+  if (!allows) return null;
   const items = document.reading.plainItemsAt(at);
   return items === null ? null : { kind: items.kind, members: items.said };
 }

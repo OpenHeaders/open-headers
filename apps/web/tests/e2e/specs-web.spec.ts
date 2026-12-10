@@ -176,7 +176,8 @@
  *       sidebar row and a name on a row or in a card leading the page,
  *       an open operation's card; a summary typed is the row's name; a
  *       field from the fold at its foot is written as its last line; a
- *       row has Rename where its part goes by a name; Add path leaves
+ *       row has Rename where its part goes by a name; a schema's
+ *       property is ticked required from its row; Add path leaves
  *       the path's name a field at its head, which holds its Add of an
  *       operation and, while the caret stands on it, its Delete; a tag
  *       operations list is taken out after a confirm that names them, a
@@ -4084,6 +4085,16 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(visualRow('schema:Note')).toHaveAttribute('data-open', 'true');
   await expect(openRows).toHaveCount(1);
   await expect(visualRow('schema:Note').getByTestId('spec-visual-row-rename')).toHaveText('Rename');
+
+  // A schema's own values are written from its row: a property its schema does not require is ticked, and
+  // the tick follows the text.
+  const note = visualRow('schema:Note');
+  const body = note.locator('[data-testid="spec-card-field"][data-field="body"]').getByTestId('spec-visual-mark');
+  await expect(note.getByTestId('spec-visual-mark')).toHaveCount(5);
+  await expect(body).not.toBeChecked();
+  await body.check();
+  await expect(body).toBeChecked();
+  await expect(note).toHaveAttribute('data-open', 'true');
 
   // Add path at the section's head: the new path's name is a field at its own head, and the name typed is
   // written. The caret stands on the path, so its head ends with what is done with it.

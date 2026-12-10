@@ -21,6 +21,7 @@ import { asyncApiKnownAt } from './asyncapi-open-sets';
 import { asyncApiNamedAt } from './asyncapi-relations';
 import { asyncApiSchemaTypesAt } from './asyncapi-schemas';
 import { openApiFieldValues } from './openapi-fields';
+import { openApiSchemaTypesAt } from './openapi-schemas';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueKind } from './spec-value-shapes';
 import { yamlPlain } from './yaml-value';
@@ -35,8 +36,9 @@ const TRUE_OR_FALSE: SpecValueKind = { kind: 'oneOf', values: ['true', 'false'] 
  * What the value written at `at` can be written as; a text for a place
  * no reader reads. What the text's syntax says of the place holds for
  * every format a reader reads. Of a string, an OpenAPI text says the
- * sets its parts' fields take one of (`openapi-fields`); what else a
- * format says is AsyncAPI's as yet.
+ * sets its parts' fields take one of (`openapi-fields`) and a schema's
+ * type (`openapi-schemas`); what else a format says is AsyncAPI's as
+ * yet.
  */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
   const { document } = source;
@@ -46,7 +48,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (written === 'number') return NUMBER;
   if (written !== 'string') return TEXT;
   if (document.format === 'openapi') {
-    const set = openApiFieldValues(document.reading, at);
+    const set = openApiFieldValues(document.reading, at) ?? openApiSchemaTypesAt(at);
     return set === null ? TEXT : { kind: 'oneOf', values: set };
   }
   const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);

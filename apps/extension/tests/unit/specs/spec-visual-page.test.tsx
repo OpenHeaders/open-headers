@@ -4396,6 +4396,30 @@ describe('an OpenAPI text on the page', () => {
     expect(asked.onValue.mock.calls).toEqual([[{ path: ['components', 'parameters', 'limit', 'in'], text: 'header' }]]);
   });
 
+  it('makes a reusable schema’s values a press, and ends each property with the tick of what its schema requires', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('components', 'components:schemas', 'schema:Note');
+    const NOTE = ['components', 'schemas', 'Note'];
+    // Its own type leads its row, one of the seven a schema's type is.
+    fireEvent.click(valuePress('schema:Note', 'type'));
+    expect(
+      screen.getAllByTestId('spec-visual-value-pick-option').map((option) => option.getAttribute('data-value')),
+    ).toEqual(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
+    // A tick a property, ticked where the schema's list names it; a press asks the tab for the name written there.
+    const ticks = within(rowOf('schema:Note')).getAllByTestId('spec-visual-mark') as HTMLInputElement[];
+    expect(ticks.map((tick) => tick.checked)).toEqual([true, true, false, false]);
+    fireEvent.click(ticks[2]);
+    expect(asked.onMember.mock.calls).toEqual([[{ path: [...NOTE, 'required'], text: 'tags', held: true }]]);
+    // A property's own type is a press, by where the property's schema writes it.
+    const title = within(rowOf('schema:Note'))
+      .getAllByTestId('spec-card-field')
+      .find((field) => field.getAttribute('data-field') === 'title') as HTMLElement;
+    expect(within(title).getAllByTestId('spec-visual-value')[0].textContent).toBe('string');
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

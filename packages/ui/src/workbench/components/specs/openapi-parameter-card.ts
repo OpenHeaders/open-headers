@@ -159,7 +159,17 @@ export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
-      ...(schema !== undefined ? [schemaSection(reader, { kind: 'text', text: 'schema' }, schema)] : []),
+      ...(schema !== undefined
+        ? [
+            schemaSection(
+              reader,
+              { kind: 'text', text: 'schema' },
+              schema,
+              // What a part read through a reference says is that part's to change.
+              read.ref === undefined ? [...read.path, 'schema'] : undefined,
+            ),
+          ]
+        : []),
       ...lines,
       usedBySection(reader, part),
     ],
