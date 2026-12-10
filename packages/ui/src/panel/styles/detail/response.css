@@ -60,16 +60,9 @@
 }
 
 /* The host's way forward under a notice (its Debug mode switch, or a
- * reload with its chord under the button). */
+ * reload). */
 .dt-response-notice-action {
   margin-top: 8px;
-}
-
-.dt-reload-offer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
 }
 
 /* The line over a comparison made ahead of time (a rule yet to fire): its
@@ -85,17 +78,12 @@
   background: var(--dt-bg-alt);
   border-bottom: 1px solid var(--dt-border);
 }
-.dt-pending-override .dt-reload-offer {
-  flex-direction: row;
-}
-
 /* A request's own "Send again" before the reload, with the sentence that
- * says why nothing was sent between them. Under a notice the buttons share
- * a top edge, since the reload carries its chord under it. */
+ * says why nothing was sent between them. */
 .dt-again-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 8px;
 }
@@ -113,7 +101,6 @@
 /* On the line the buttons keep one row beside its sentence, which wraps. */
 .dt-pending-override .dt-again-actions {
   flex-wrap: nowrap;
-  align-items: center;
   justify-content: flex-start;
 }
 

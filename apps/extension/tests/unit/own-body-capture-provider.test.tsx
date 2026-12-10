@@ -8,6 +8,7 @@
  * on what keeps a request now.
  */
 
+import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/inspection';
 import '@openheaders/ui/workbench/settings/schema/keyboard';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -139,7 +140,7 @@ afterEach(() => {
 });
 
 describe('OwnBodyCaptureProvider — inside DevTools', () => {
-  it('says the request was made before DevTools was open and offers a reload, with its chord and no switch', async () => {
+  it('says the request was made before DevTools was open and offers a reload, its chord on hover, and no switch', async () => {
     installStatus();
     const onReloadPage = vi.fn();
     const view = await renderNotice({ onReloadPage });
@@ -147,7 +148,12 @@ describe('OwnBodyCaptureProvider — inside DevTools', () => {
     expect(screen.getByText('Response body not available')).toBeTruthy();
     expect(screen.getByText(BEFORE_DEVTOOLS)).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(view.container.querySelector('.dt-reload-offer')?.textContent).toMatch(/^Reload page.*R$/);
+    // The chord is the button's hint, as the toolbar's reload says it: no caps stand under the button.
+    expect(view.container.querySelector('.dt-response-notice-action')?.textContent).toBe('Reload page');
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Reload page' }));
+    await waitFor(() =>
+      expect(document.querySelector('.ant-tooltip:not(.ant-tooltip-hidden)')?.textContent).toMatch(/R.*Reload page$/),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
     expect(onReloadPage).toHaveBeenCalledTimes(1);

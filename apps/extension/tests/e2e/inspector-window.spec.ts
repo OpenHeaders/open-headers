@@ -51,13 +51,13 @@
  *      again: the tab's page is a new document and the list fills.
  *  13. The toolbar's first button reloads the tab too, and so does its
  *      chord (Shift with R) from anywhere but a field; the button's hint
- *      and the empty list both draw the chord.
+ *      draws the chord, and so does the hint of the empty list's own button.
  *  14. The side pane and the editor open even; the divider between them
  *      moves with the pointer, pixel for pixel, and stays where it is let
  *      go.
  *  15. A request made with Debug mode off has no content and its notice
  *      offers the switch; once Debug mode is on the same request says it
- *      was made too early and offers "Reload page" with its chord. After
+ *      was made too early and offers "Reload page", its chord on hover. After
  *      the reload the notice says the page did not make it again; a
  *      request to the same path is offered as one whose query differs, and
  *      once the page makes the request itself again the notice opens that
@@ -66,7 +66,7 @@
  *      "Override Response", saved as the response was captured, sets the
  *      rule's body beside the request's own on Response and on Preview,
  *      under a line that says the rule applies from the next request and
- *      offers "Reload page" with its chord; the button under the pane now
+ *      offers "Reload page", its chord on hover; the button under the pane now
  *      edits that rule. Once the page makes the request again the line
  *      leads to that newer one, which the rule answered.
  *  17. A request made before a reload and opened only after it says its
@@ -211,6 +211,16 @@ function rowsOf(marker: string): Locator {
 /** The empty Network list's offer to reload: the one empty message that holds the button. */
 function reloadOffer(): Locator {
   return windowPage.locator('.dt-empty-hero').filter({ has: windowPage.getByRole('button', { name: 'Reload page' }) });
+}
+
+/** A "Reload page" button says its chord on hover, in the app's own hint, and draws no caps of its own. */
+async function expectChordOnHover(button: Locator): Promise<void> {
+  await expect(button).toHaveText('Reload page');
+  await button.hover();
+  const hint = windowPage.getByRole('tooltip').filter({ hasText: 'Reload page' });
+  await expect(hint).toHaveText(/^⇧\+RReload page$|^Shift\+RReload page$/);
+  await windowPage.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
 }
 
 /** Opens a row by its name: the middle of a row the debugger built is its initiator's link. */
@@ -787,11 +797,12 @@ test('the toolbar’s Reload page and its chord load the tab again, and both say
   expect(await loadedAt()).toBe(before);
   await prompt.fill('location.pathname');
 
-  // The empty list says the chord under its own button.
+  // The empty list's own button says the chord the same way, on hover, and no caps stand under it.
   await windowPage.getByRole('button', { name: 'Clear network log', exact: true }).click();
   const hero = reloadOffer();
   await expect(hero).toBeVisible();
-  await expect(hero).toContainText(/⇧\+R$|Shift\+R$/);
+  await expect(hero).toContainText(/Reload page$/);
+  await expectChordOnHover(hero.getByRole('button', { name: 'Reload page' }));
 });
 
 test('the divider between the side pane and the editor moves with the pointer and stays where it is let go', async () => {
@@ -856,7 +867,7 @@ test('a request made before Debug mode was on says so, and its notice reloads th
       'This request was made before Debug mode was last turned on, so its content was not kept.',
     );
     await expect(notice.getByRole('switch')).toHaveCount(0);
-    await expect(notice.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+    await expectChordOnHover(notice.getByTestId('reload-page-offer'));
   }
 
   const loaded = await heldPage.evaluate(() => performance.timeOrigin);
@@ -908,7 +919,7 @@ test('a saved Override Response shows what the next request gets, and leads to t
   for (const section of ['Response', 'Preview']) {
     await openSection(section);
     await expect(line).toContainText(/^The rule “.+” applies from the next request\./);
-    await expect(line.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+    await expectChordOnHover(line.getByTestId('reload-page-offer'));
     await expect(captions).toHaveText([/^This request$/, /^Next request · with the rule/]);
     await expect(cta('Edit override')).toBeVisible();
     await expect(cta('Override Response')).toHaveCount(0);
@@ -926,7 +937,7 @@ test('a saved Override Response shows what the next request gets, and leads to t
   // The page makes the request again: the rule answers it, and the line leads to that request.
   await heldPage.evaluate(() => window.ohRequest('to-override'));
   await expect(line).toContainText('The page has made this request again, with the rule applied.');
-  await expect(line.locator('.dt-reload-offer')).toHaveCount(0);
+  await expect(line.getByTestId('reload-page-offer')).toHaveCount(0);
   await line.getByRole('button', { name: 'Open the newer request' }).click();
   await expect(line).toHaveCount(0);
   await expect(cta('Edit override')).toBeVisible();
@@ -1148,7 +1159,7 @@ test('"Send again" on the line over a comparison has the page make the request a
   await expect(line.getByRole('button')).toHaveText(['Send again', 'Reload page']);
   await expect(line.getByTestId('send-again')).toHaveClass(/dt-btn-primary/);
   await expect(line.getByTestId('reload-page-offer')).not.toHaveClass(/dt-btn-primary/);
-  await expect(line.locator('.dt-reload-offer')).toHaveText(/^Reload page(⇧\+R|Shift\+R)$/);
+  await expectChordOnHover(line.getByTestId('reload-page-offer'));
 
   // The press: the page makes that one request again, and is not loaded again.
   const loaded = await heldPage.evaluate(() => performance.timeOrigin);

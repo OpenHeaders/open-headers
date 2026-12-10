@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ShortcutKbd } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { NETWORK_AUTO_COMPACT_MAX_PX } from '../responsive';
 import type { FilterConfig } from '../data/filter-engine';
@@ -33,6 +32,7 @@ import type { CallFrameLike } from '../data/initiator/call-frame-meta';
 import { frameKey, useResolvedFrames } from '../data/initiator/use-resolved-frames';
 import { extractName, getInitiatorFrame } from './traffic/formatters';
 import { type FilterHiddenHint, FilterHiddenNote } from './FilterHiddenNote';
+import { ReloadPageOffer } from './ReloadPageOffer';
 import { NetworkPanelHeader } from './traffic/NetworkPanelHeader';
 import { AnnotationRailHeader, FireRailHeader } from './traffic/RailHeaders';
 import { derivePreflightPairs } from './traffic/preflight-pairs';
@@ -683,14 +683,13 @@ export function TrafficList({
             <span className="dt-empty-hero-sub">
               {recording ? 'Perform a request or reload the page' : 'Record network log to display network activity'}
             </span>
-            <button
-              type="button"
-              className="dt-btn dt-btn-primary"
-              onClick={recording ? onReloadPage : onStartRecording}
-            >
-              {recording ? t('panel.network.reloadPage') : t('panel.network.startRecording')}
-            </button>
-            {recording && reloadPageShortcut && <ShortcutKbd label={reloadPageShortcut} surface="page" size={22} />}
+            {recording ? (
+              <ReloadPageOffer onReload={onReloadPage} shortcut={reloadPageShortcut ?? ''} />
+            ) : (
+              <button type="button" className="dt-btn dt-btn-primary" onClick={onStartRecording}>
+                {t('panel.network.startRecording')}
+              </button>
+            )}
           </div>
           ))
         ) : (
