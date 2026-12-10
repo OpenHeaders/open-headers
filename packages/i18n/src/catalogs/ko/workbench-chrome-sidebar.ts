@@ -234,6 +234,8 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': '이 기기에 30일 동안 보관됩니다.',
   'workbench.activityFeed.notAccepted.readOnly': '이 워크스페이스는 읽기만 할 수 있습니다.',
   'workbench.activityFeed.notAccepted.canEditAgain': '이 워크스페이스를 다시 편집할 수 있습니다.',
+  'workbench.activityFeed.notAccepted.copied': 'JSON 형식으로 복사됨',
+  'workbench.activityFeed.notAccepted.copyFailed': '이 변경을 복사하지 못했습니다.',
   'workbench.activityFeed.notAccepted.applyAgain': '다시 적용',
   'workbench.activityFeed.notAccepted.applyAll': '모두 적용',
   'workbench.activityFeed.notAccepted.deletedSince': '적용되지 않았습니다. 그 사이 서버에서 삭제되었습니다.',

@@ -10,6 +10,7 @@
  * not yet wired into the builder; lands in PR 4).
  */
 
+export { stripAuthSecrets, stripPoolSecrets } from './auth-secrets';
 export type {
   BuildWorkspaceExportInput,
   BuildWorkspaceExportOptions,

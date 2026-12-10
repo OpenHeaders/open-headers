@@ -42,6 +42,7 @@ import ActivityFeedEmpty from './ActivityFeedEmpty';
 import ActivitySourceSwitch from './ActivitySourceSwitch';
 import NotAcceptedList from './not-accepted/NotAcceptedList';
 import { useNotAcceptedApplyAgain } from './not-accepted/useNotAcceptedApplyAgain';
+import { useNotAcceptedCopy } from './not-accepted/useNotAcceptedCopy';
 import { useNotAcceptedDiscard } from './not-accepted/useNotAcceptedDiscard';
 
 interface ActivityFeedPanelProps {
@@ -63,6 +64,7 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
   const workspaceId = useActiveWorkspaceId();
   const notAccepted = useNotAcceptedEntries(workspaceId);
   const discardNotAccepted = useNotAcceptedDiscard(workspaceId);
+  const copyNotAccepted = useNotAcceptedCopy(workspaceId);
   const applyNotAccepted = useNotAcceptedApplyAgain(workspaceId, notAccepted);
   // The workspace whose "Not accepted" list the person chose: another
   // workspace opens on what others changed.
@@ -117,6 +119,7 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
           <NotAcceptedList
             entries={notAccepted}
             applyAgainStandings={applyNotAccepted.standings}
+            onCopy={copyNotAccepted}
             onApplyAgain={applyNotAccepted.applyAgain}
             onDiscard={discardNotAccepted}
           />

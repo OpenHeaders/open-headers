@@ -4,7 +4,8 @@
  * person may do in the workspace now and how long the host keeps them.
  *
  * Apply again is on a row, and Apply all on the head, only where the
- * person holds what the row's change asks.
+ * person holds what the row's change asks. Copy is on a row whose item
+ * has a version to read.
  */
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
@@ -14,12 +15,15 @@ import { Button, Popconfirm, theme } from 'antd';
 import type React from 'react';
 import ActivityFeedEmpty from '../ActivityFeedEmpty';
 import { type ApplyAgainStanding, type WorkspaceStandingSaid, workspaceStandingSaid } from './apply-again-standing';
+import { notAcceptedCopyOffered } from './copy-offered';
 import NotAcceptedRow from './NotAcceptedRow';
 
 interface NotAcceptedListProps {
   entries: readonly NotAcceptedEntry[];
   /** Each entry's standing by its key; an entry with none is offered no Apply again. */
   applyAgainStandings: ReadonlyMap<string, ApplyAgainStanding>;
+  /** Put the entry's item, as the person left it, on the clipboard. */
+  onCopy: (entry: NotAcceptedEntry) => void;
   /** Hand the named entries to the host to apply again. */
   onApplyAgain: (entries: readonly NotAcceptedEntry[]) => void;
   /** Take the named entries out of the workspace's record. */
@@ -36,6 +40,7 @@ const HEAD_LINK_STYLE: React.CSSProperties = { fontSize: 12, padding: 0, height:
 const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
   entries,
   applyAgainStandings,
+  onCopy,
   onApplyAgain,
   onDiscard,
 }) => {
@@ -97,6 +102,7 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
           <div key={notAcceptedEntryKey(entry)} style={{ padding: '6px 10px' }}>
             <NotAcceptedRow
               entry={entry}
+              onCopy={notAcceptedCopyOffered(entry) ? onCopy : undefined}
               onApplyAgain={mayApplyAgain(entry) ? (one) => onApplyAgain([one]) : undefined}
               onDiscard={(one) => onDiscard([one])}
             />

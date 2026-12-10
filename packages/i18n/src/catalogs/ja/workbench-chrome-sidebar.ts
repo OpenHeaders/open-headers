@@ -236,6 +236,8 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': 'このデバイスに30日間保持されます。',
   'workbench.activityFeed.notAccepted.readOnly': 'このワークスペースは閲覧のみ可能です。',
   'workbench.activityFeed.notAccepted.canEditAgain': 'このワークスペースを再び編集できます。',
+  'workbench.activityFeed.notAccepted.copied': 'JSON としてコピーしました',
+  'workbench.activityFeed.notAccepted.copyFailed': 'この変更をコピーできませんでした。',
   'workbench.activityFeed.notAccepted.applyAgain': '再適用',
   'workbench.activityFeed.notAccepted.applyAll': 'すべて適用',
   'workbench.activityFeed.notAccepted.deletedSince': '適用されませんでした。その後サーバーで削除されています。',

@@ -258,6 +258,8 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': 'Păstrate pe acest dispozitiv timp de 30 de zile.',
   'workbench.activityFeed.notAccepted.readOnly': 'Puteți doar citi acest spațiu de lucru.',
   'workbench.activityFeed.notAccepted.canEditAgain': 'Puteți edita din nou acest spațiu de lucru.',
+  'workbench.activityFeed.notAccepted.copied': 'Copiat ca JSON',
+  'workbench.activityFeed.notAccepted.copyFailed': 'Această modificare nu a putut fi copiată.',
   'workbench.activityFeed.notAccepted.applyAgain': 'Aplicare din nou',
   'workbench.activityFeed.notAccepted.applyAll': 'Aplicarea tuturor',
   'workbench.activityFeed.notAccepted.deletedSince': 'Nu s-a aplicat: elementul a fost șters între timp de pe server.',

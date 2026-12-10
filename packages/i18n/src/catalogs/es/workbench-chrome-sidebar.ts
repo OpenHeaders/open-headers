@@ -248,6 +248,8 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': 'Se conservan en este dispositivo durante 30 días.',
   'workbench.activityFeed.notAccepted.readOnly': 'Solo puedes leer este espacio de trabajo.',
   'workbench.activityFeed.notAccepted.canEditAgain': 'Puedes volver a editar este espacio de trabajo.',
+  'workbench.activityFeed.notAccepted.copied': 'Copiado como JSON',
+  'workbench.activityFeed.notAccepted.copyFailed': 'No se pudo copiar este cambio.',
   'workbench.activityFeed.notAccepted.applyAgain': 'Aplicar de nuevo',
   'workbench.activityFeed.notAccepted.applyAll': 'Aplicar todo',
   'workbench.activityFeed.notAccepted.deletedSince': 'No se aplicó: se eliminó en el servidor desde entonces.',

@@ -10,7 +10,12 @@
  * showed, with the writes over it.
  */
 
-import type { NotAcceptedVersion, NotAcceptedVersionKind, NotAcceptedVersionRead } from '@openheaders/core/protocol';
+import {
+  isNotAcceptedVersionKind,
+  type NotAcceptedVersion,
+  type NotAcceptedVersionKind,
+  type NotAcceptedVersionRead,
+} from '@openheaders/core/protocol';
 import {
   COLLECTION_ENTITY_TYPE,
   ENVIRONMENT_ENTITY_TYPE,
@@ -104,10 +109,6 @@ const VERSION_READERS: VersionReaders = {
   [MOCK_ENTITY_TYPE]: (reads, id) => versionOf(MOCK_ENTITY_TYPE, projectMockByUid(reads, id)?.mock),
 };
 
-function hasVersion(itemType: string): itemType is NotAcceptedVersionKind {
-  return Object.hasOwn(VERSION_READERS, itemType);
-}
-
 const NO_VERSION: NotAcceptedVersionRead = { found: false, reason: 'no-version' };
 
 /** The version of the entry of `workspaceId` that `item` names. */
@@ -121,7 +122,7 @@ export async function readNotAcceptedVersion(
     const entry = notAcceptedEntriesHeld(scope).get(notAcceptedEntryKey(item));
     if (!entry) return { found: false, reason: 'not-listed' };
     const { itemType, itemId } = entry;
-    if (!hasVersion(itemType)) return NO_VERSION;
+    if (!isNotAcceptedVersionKind(itemType)) return NO_VERSION;
 
     const fresh = freshNotAcceptedWrites(scope.mintContext(), entry);
     const reads = scope.oracle.readsWith(itemType, itemId, fresh, { pastDelete: true });

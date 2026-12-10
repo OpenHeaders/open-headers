@@ -225,6 +225,8 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': '在此设备上保留 30 天。',
   'workbench.activityFeed.notAccepted.readOnly': '你只能查看此工作区。',
   'workbench.activityFeed.notAccepted.canEditAgain': '你可以再次编辑此工作区。',
+  'workbench.activityFeed.notAccepted.copied': '已复制为 JSON',
+  'workbench.activityFeed.notAccepted.copyFailed': '无法复制此更改。',
   'workbench.activityFeed.notAccepted.applyAgain': '重新应用',
   'workbench.activityFeed.notAccepted.applyAll': '全部应用',
   'workbench.activityFeed.notAccepted.deletedSince': '未应用：该项目此后已在服务器上被删除。',

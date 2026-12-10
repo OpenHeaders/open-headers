@@ -1,7 +1,8 @@
 /**
  * NotAcceptedRow — one entry of the "Not accepted" list: the item as
  * its name (its kind and a short id where it had none), when its change
- * was refused, what the change did, and the entry's links.
+ * was refused, what the change did, and the entry's links: Copy, Apply
+ * again, Discard.
  */
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
@@ -17,12 +18,16 @@ const { Text } = Typography;
 
 interface NotAcceptedRowProps {
   entry: NotAcceptedEntry;
+  /** Handed in where the entry's item has a version to copy; the link is absent without it. */
+  onCopy?: (entry: NotAcceptedEntry) => void;
   /** Handed in where the person may apply the entry again; the link is absent without it. */
   onApplyAgain?: (entry: NotAcceptedEntry) => void;
   onDiscard: (entry: NotAcceptedEntry) => void;
 }
 
-const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onApplyAgain, onDiscard }) => {
+const LINK_STYLE: React.CSSProperties = { padding: 0, height: 'auto', fontSize: 12 };
+
+const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onCopy, onApplyAgain, onDiscard }) => {
   const t = useT();
   const { token } = theme.useToken();
   const label = entry.name ?? entityLabel(entry.itemType, entry.itemId);
@@ -58,11 +63,22 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onApplyAgain, on
         </Tag>
       </div>
       <Space size={8} style={{ marginTop: 2 }}>
+        {onCopy && (
+          <Button
+            size="small"
+            type="link"
+            style={LINK_STYLE}
+            onClick={() => onCopy(entry)}
+            data-testid="not-accepted-copy"
+          >
+            {t('shared.action.copy')}
+          </Button>
+        )}
         {onApplyAgain && (
           <Button
             size="small"
             type="link"
-            style={{ padding: 0, height: 'auto', fontSize: 12 }}
+            style={LINK_STYLE}
             onClick={() => onApplyAgain(entry)}
             data-testid="not-accepted-apply-again"
           >
@@ -72,7 +88,7 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onApplyAgain, on
         <Button
           size="small"
           type="link"
-          style={{ padding: 0, height: 'auto', fontSize: 12 }}
+          style={LINK_STYLE}
           onClick={() => onDiscard(entry)}
           data-testid="not-accepted-discard"
         >

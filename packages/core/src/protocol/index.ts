@@ -143,6 +143,7 @@ export {
   SyncMutationStreamMessageSchema,
 } from './mutation-stream';
 export type { NotAcceptedVersion, NotAcceptedVersionKind, NotAcceptedVersionRead } from './not-accepted-version';
+export { isNotAcceptedVersionKind } from './not-accepted-version';
 export type {
   ProxyRoutingAckMessage,
   ProxyRoutingHelloMessage,

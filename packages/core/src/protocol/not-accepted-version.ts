@@ -5,27 +5,25 @@
  * where its item is one a page shows whole.
  */
 
-import type {
-  COLLECTION_ENTITY_TYPE,
-  ENVIRONMENT_ENTITY_TYPE,
-  FOLDER_ENTITY_TYPE,
-  GRAPHQL_REQUEST_ENTITY_TYPE,
-  GRPC_REQUEST_ENTITY_TYPE,
-  LIVE_VARIABLE_ENTITY_TYPE,
-  LIVE_WORKFLOW_ENTITY_TYPE,
-  MOCK_ENTITY_TYPE,
-  MQTT_REQUEST_ENTITY_TYPE,
-  REQUEST_COLLECTION_ENTITY_TYPE,
-  REQUEST_ENTITY_TYPE,
-  REQUEST_FOLDER_ENTITY_TYPE,
-  RULE_ENTITY_TYPE,
-  SPEC_ENTITY_TYPE,
-  TEMPLATE_COLLECTION_ENTITY_TYPE,
-  TEMPLATE_ENTITY_TYPE,
-  TEMPLATE_FOLDER_ENTITY_TYPE,
-  WEBSOCKET_REQUEST_ENTITY_TYPE,
-  WORKSPACE_VARIABLES_ENTITY_TYPE,
-} from '../sync';
+import { COLLECTION_ENTITY_TYPE } from '../sync/mutators/collection/types';
+import { ENVIRONMENT_ENTITY_TYPE } from '../sync/mutators/environment/types';
+import { FOLDER_ENTITY_TYPE } from '../sync/mutators/folder/types';
+import { GRAPHQL_REQUEST_ENTITY_TYPE } from '../sync/mutators/graphql-request/types';
+import { GRPC_REQUEST_ENTITY_TYPE } from '../sync/mutators/grpc-request/types';
+import { LIVE_VARIABLE_ENTITY_TYPE } from '../sync/mutators/live-variable/types';
+import { LIVE_WORKFLOW_ENTITY_TYPE } from '../sync/mutators/live-workflow/types';
+import { MOCK_ENTITY_TYPE } from '../sync/mutators/mock/types';
+import { MQTT_REQUEST_ENTITY_TYPE } from '../sync/mutators/mqtt-request/types';
+import { REQUEST_ENTITY_TYPE } from '../sync/mutators/request/types';
+import { REQUEST_COLLECTION_ENTITY_TYPE } from '../sync/mutators/request-collection/types';
+import { REQUEST_FOLDER_ENTITY_TYPE } from '../sync/mutators/request-folder/types';
+import { RULE_ENTITY_TYPE } from '../sync/mutators/rule/types';
+import { SPEC_ENTITY_TYPE } from '../sync/mutators/spec/types';
+import { TEMPLATE_ENTITY_TYPE } from '../sync/mutators/template/types';
+import { TEMPLATE_COLLECTION_ENTITY_TYPE } from '../sync/mutators/template-collection/types';
+import { TEMPLATE_FOLDER_ENTITY_TYPE } from '../sync/mutators/template-folder/types';
+import { WEBSOCKET_REQUEST_ENTITY_TYPE } from '../sync/mutators/websocket-request/types';
+import { WORKSPACE_VARIABLES_ENTITY_TYPE } from '../sync/mutators/workspace-variables/types';
 import type {
   Collection,
   Environment,
@@ -67,6 +65,33 @@ export type NotAcceptedVersion =
 
 /** A kind whose entries have a version. */
 export type NotAcceptedVersionKind = NotAcceptedVersion['itemType'];
+
+const VERSION_KINDS: Readonly<Record<NotAcceptedVersionKind, true>> = {
+  [RULE_ENTITY_TYPE]: true,
+  [COLLECTION_ENTITY_TYPE]: true,
+  [FOLDER_ENTITY_TYPE]: true,
+  [REQUEST_ENTITY_TYPE]: true,
+  [GRPC_REQUEST_ENTITY_TYPE]: true,
+  [WEBSOCKET_REQUEST_ENTITY_TYPE]: true,
+  [MQTT_REQUEST_ENTITY_TYPE]: true,
+  [GRAPHQL_REQUEST_ENTITY_TYPE]: true,
+  [REQUEST_COLLECTION_ENTITY_TYPE]: true,
+  [REQUEST_FOLDER_ENTITY_TYPE]: true,
+  [TEMPLATE_ENTITY_TYPE]: true,
+  [TEMPLATE_COLLECTION_ENTITY_TYPE]: true,
+  [TEMPLATE_FOLDER_ENTITY_TYPE]: true,
+  [ENVIRONMENT_ENTITY_TYPE]: true,
+  [WORKSPACE_VARIABLES_ENTITY_TYPE]: true,
+  [LIVE_WORKFLOW_ENTITY_TYPE]: true,
+  [LIVE_VARIABLE_ENTITY_TYPE]: true,
+  [SPEC_ENTITY_TYPE]: true,
+  [MOCK_ENTITY_TYPE]: true,
+};
+
+/** Whether entries of the kind `itemType` have a version. */
+export function isNotAcceptedVersionKind(itemType: string): itemType is NotAcceptedVersionKind {
+  return Object.hasOwn(VERSION_KINDS, itemType);
+}
 
 /**
  * What a host answers a page that asks for an entry's version.
