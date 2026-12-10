@@ -116,6 +116,8 @@
  *      The upload read as a text fills its pane, and the pane scrolls.
  *      A body that is not text, short enough for the row to keep, is drawn
  *      as its bytes too.
+ *      The Response of the POST made too early says so once, and leads on
+ *      with the reload alone.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1404,6 +1406,15 @@ test('the Payload section shows a body its request event left out, and says why 
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
   await expect(notice).toContainText('This request was made before Debug mode was on, so its body was not kept.');
   await expect(notice.getByRole('switch')).toHaveCount(0);
+
+  // Its Response says once that it was made too early, and leads on with the reload alone.
+  await openSection('Response');
+  const responseNotice = windowPage.locator('.dt-response-notice:visible');
+  await expect(responseNotice).toContainText(
+    'This request was made before Debug mode was last turned on, so its content was not kept.',
+  );
+  await expect(responseNotice.getByTestId('send-again-cannot')).toHaveCount(0);
+  await expect(responseNotice.getByRole('button', { name: 'Reload page' })).toBeVisible();
 
   // The debugger now on the tab holds nothing of the first text.
   await openPayload('payload-large');

@@ -147,6 +147,17 @@ export function saidInLine(offer: SendAgainOffer): boolean {
   return offer.cannot === undefined || !NEVER_ITS_WAY.has(offer.cannot);
 }
 
+/** The refusals for want of the request's body: kept by nothing, or no longer. */
+const FOR_WANT_OF_THE_BODY: ReadonlySet<SendAgainRefusalReason> = new Set(['body-never-held', 'body-not-kept']);
+
+/**
+ * Whether the offer says something a notice that the request was not kept
+ * has not said: its button, or a reason other than the want of its body.
+ */
+export function addsToUnkeptNotice(offer: SendAgainOffer): boolean {
+  return offer.cannot === undefined || !FOR_WANT_OF_THE_BODY.has(offer.cannot);
+}
+
 /** `confirmed` is the person's yes to the request's own question; a request that asks none is sent without it. */
 export function sendRequestAgain(requestId: string, confirmed: boolean): Promise<SendAgainAnswer> {
   const send = getCapability('sendRequestAgain');

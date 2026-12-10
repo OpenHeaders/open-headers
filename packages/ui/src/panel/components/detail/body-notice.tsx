@@ -8,7 +8,9 @@
  *     address is the one to read, where one is listed; a page that has
  *     loaded again without making the request has nothing a reload would
  *     bring; otherwise the host's way to have the next one kept — and where
- *     that way is a reload, the request's own "Send again" before it.
+ *     that way is a reload, the request's own "Send again" before it. A
+ *     "Send again" that cannot for want of the request's body says
+ *     nothing there: the notice has said the request was not kept.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -22,7 +24,7 @@ import {
   notApplicableMessage,
   unavailableMessage,
 } from '../../data/response-body-state';
-import type { SendAgainOffer } from '../../data/send-again';
+import { addsToUnkeptNotice, type SendAgainOffer } from '../../data/send-again';
 import { RequestAgainActions } from './RequestAgainActions';
 
 export interface BodyNoticeLinks {
@@ -99,7 +101,10 @@ export function useBodyNotice(state: BodyState, links: BodyNoticeLinks = NO_LINK
   return {
     detail: (state.reason === 'feed-closed' && captureOffer?.detail) || unavailableMessage(t, state.reason),
     action: captureOffer?.reload ? (
-      <RequestAgainActions sendAgain={links.sendAgain} reload={captureOffer.reload} />
+      <RequestAgainActions
+        sendAgain={links.sendAgain && addsToUnkeptNotice(links.sendAgain) ? links.sendAgain : null}
+        reload={captureOffer.reload}
+      />
     ) : (
       captureOffer?.control
     ),
