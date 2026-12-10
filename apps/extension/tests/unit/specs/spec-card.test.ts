@@ -289,7 +289,7 @@ describe('an operation’s card', () => {
     ]);
   });
 
-  it('names its tags as marks, one the document lists leading to it with its description', () => {
+  it('names its tags as marks, one the document lists leading to it with its description, and says where their list is written', () => {
     const [facts] = card.sections;
     expect(fieldsOf(facts)).toEqual([
       {
@@ -299,6 +299,22 @@ describe('an operation’s card', () => {
         required: false,
         deprecated: false,
         marks: true,
+        listAt: ['paths', '/notes', 'get', 'tags'],
+      },
+    ]);
+  });
+
+  it('says the place of that list alone where it names no tag yet, for a page that writes a first', () => {
+    const [facts] = notesCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:get').sections;
+    expect(fieldsOf(facts)).toEqual([
+      {
+        name: 'tags',
+        type: [],
+        facts: [],
+        required: false,
+        deprecated: false,
+        marks: true,
+        listAt: ['paths', '/notes/{noteId}', 'get', 'tags'],
       },
     ]);
   });
@@ -577,11 +593,13 @@ paths:
                 $ref: '#/components/schemas/constructor'
 `;
     const card = cardAt(text, 'openapi-3.1', ['paths', 'path:/odd', 'operation:/odd:get']);
-    expect(card.sections[0]).toMatchObject({ heading: { kind: 'text', text: 'toString' } });
-    expect(fieldsOf(card.sections[0]).map((field) => field.name)).toEqual(['constructor']);
+    // The operation names no tag: its first section is the place of that list alone.
+    const [, placed, named] = card.sections;
+    expect(placed).toMatchObject({ heading: { kind: 'text', text: 'toString' } });
+    expect(fieldsOf(placed).map((field) => field.name)).toEqual(['constructor']);
     // A reference that leads to no parameter in this text is named as written, with no lead.
-    expect(card.sections[1]).toMatchObject({ heading: { kind: 'text', text: 'parameters' } });
-    expect(fieldsOf(card.sections[1])).toMatchObject([{ name: '$ref', type: [{ text: '__proto__' }] }]);
+    expect(named).toMatchObject({ heading: { kind: 'text', text: 'parameters' } });
+    expect(fieldsOf(named)).toMatchObject([{ name: '$ref', type: [{ text: '__proto__' }] }]);
     const [ok] = partsOf(labelled(card, 'responses'));
     expect(partsOf(ok)).toMatchObject([{ heading: { text: 'text/plain' }, of: [{ text: 'constructor' }] }]);
   });

@@ -1,6 +1,7 @@
 /**
  * What a plain value of a spec's text can be written as, what a list of
  * names holds and can hold, and what a list of plain values holds — the
+ * values a schema allows, the words a part names others by — the
  * shapes, whatever format the text is of. The doors that answer by a
  * place are `spec-value-kinds`, `spec-value-lists` and
  * `spec-value-members`.
@@ -53,6 +54,14 @@ export interface SpecValueList {
   strays: readonly SpecListStray[];
 }
 
+/** A part of the text a member of a list of words names by its word: a tag an operation names. */
+export interface SpecMemberPart {
+  /** The key of the part's row: the member's word leads there. */
+  outlineKey: string;
+  /** What the text says of the part, said when the pointer rests on the member: a tag's description. */
+  detail?: string;
+}
+
 /** What a list of plain values holds: its members, all of one kind. */
 export interface SpecValueMembers {
   /** What every member is, and a new one is written as: a word, a number, true or false. */
@@ -60,6 +69,13 @@ export interface SpecValueMembers {
   /**
    * What each member says, in the order the list writes them: a word
    * its own text, a number and true or false as the text writes them.
+   * None for a list of words that holds none yet, where the place takes
+   * a first.
    */
   members: readonly string[];
+  /**
+   * The parts of the text the members name, each by the word it is
+   * named by, where any of them names one; a list of values names none.
+   */
+  parts?: ReadonlyMap<string, SpecMemberPart>;
 }

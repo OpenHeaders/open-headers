@@ -1,11 +1,16 @@
 /**
  * SpecVisualMembers — a list of plain values on a spec's page: the
- * values a schema allows. Every member the text lists stands as a chip,
- * as the text says it, with a press of its own that asks for the member
- * to be held no longer; a press after the last makes a field a new
- * member is typed in (`SpecVisualInput`). The spec's tab writes both.
- * Nothing typed and nothing taken is kept here: the chips follow the
- * text.
+ * values a schema allows, the tags an operation names. Every member the
+ * text lists stands as a chip, as the text says it, with a press of its
+ * own that asks for the member to be held no longer; a press after the
+ * last makes a field a new member is typed in (`SpecVisualInput`). The
+ * spec's tab writes both. Nothing typed and nothing taken is kept here:
+ * the chips follow the text. A list that holds no member yet is that
+ * press alone.
+ *
+ * A member that names a part of the text — a tag the document lists —
+ * reads as the link that leads to it, and says what the text says of
+ * the part when the pointer rests on its chip.
  *
  * A new member is one of the kind the list's members are, so a text
  * that is none of that kind — no number in a list of numbers — is
@@ -25,6 +30,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tag } from 'antd';
 import type React from 'react';
 import { useRef, useState } from 'react';
+import { PartLink } from '../../panels/spec-preview/SpecCardView';
 import { type SpecValueMembers, specMemberRefuses } from '../spec-value-members';
 import SpecVisualInput from './SpecVisualInput';
 import './spec-visual.css';
@@ -34,11 +40,13 @@ const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inh
 
 interface SpecVisualMembersProps {
   list: SpecValueMembers;
+  /** A member that is a part of the same text moves the focus there. */
+  onReveal: (outlineKey: string) => void;
   /** A value for the list to hold from now on, or to hold no longer. */
   onMember: (text: string, held: boolean) => void;
 }
 
-const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onMember }) => {
+const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, onMember }) => {
   const t = useT();
   const [typing, setTyping] = useState(false);
   const closedByKeyRef = useRef(false);
@@ -52,6 +60,7 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onMember })
     <span data-testid="spec-visual-members">
       {list.members.map((member, index) => {
         const reads = member === '' ? '""' : member;
+        const part = list.parts?.get(member);
         return (
           <Tag
             // biome-ignore lint/suspicious/noArrayIndexKey: a list may hold one value twice, in the text's order
@@ -63,10 +72,17 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onMember })
               onMember(member, false);
             }}
             style={CHIP_STYLE}
+            title={part?.detail}
             data-testid="spec-visual-member"
             data-value={member}
           >
-            {reads}
+            {part !== undefined ? (
+              <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
+                {reads}
+              </PartLink>
+            ) : (
+              reads
+            )}
           </Tag>
         );
       })}

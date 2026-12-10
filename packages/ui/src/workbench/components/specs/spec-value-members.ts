@@ -9,22 +9,54 @@
  * where a page can change the list by itself and every item is of one
  * kind (`yaml-plain-list`): a new member is then one of that kind. A
  * list of more than one kind, and one that holds nothing or a
- * collection, is none here. A card says where a list is written, and no
- * more: a view that changes no text asks nothing here.
+ * collection, is none here.
+ *
+ * The tags an operation of an OpenAPI text names are such a list too
+ * (`openapi-tags`), of words alone: one that holds none, and one the
+ * text writes none of yet, is a list all the same, for the first word
+ * to be written in. A word the document lists a tag by says that tag's
+ * part, so a page leads there from it.
+ *
+ * A card says where a list is written, and no more: a view that changes
+ * no text asks nothing here.
  */
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
+import { openApiTagParts, openApiTagsAt } from './openapi-tags';
 import type { SpecCardSource } from './spec-card';
+import { valueAt } from './spec-doc-values';
+import type { SpecReading } from './spec-reading';
 import type { SpecValueMembers } from './spec-value-shapes';
 import { yamlSaid } from './yaml-value';
 
-export type { SpecValueMembers } from './spec-value-shapes';
+export type { SpecMemberPart, SpecValueMembers } from './spec-value-shapes';
+
+/**
+ * The words the list written at a place holds, where a page can change
+ * the list by itself and every item is a word; none for a list that
+ * holds no item and for one the text writes none of yet. Null where the
+ * text takes no word there, and where an item is no word.
+ */
+function wordsAt(reading: SpecReading, at: readonly string[]): readonly string[] | null {
+  if (!reading.takesWordsAt(at)) return null;
+  const items = reading.plainItemsAt(at);
+  if (items !== null) return items.kind === 'string' ? items.said : null;
+  // No item of one kind: a list of none, or of items that are no words together.
+  const written = valueAt(reading.root, at);
+  return Array.isArray(written) && written.length > 0 ? null : [];
+}
 
 /** The members the list written at `at` holds; null for a place no page takes a member at. */
 export function specValueMembers(source: SpecCardSource, at: readonly string[]): SpecValueMembers | null {
   const { document } = source;
   if (document === null) return null;
+  if (document.format === 'openapi' && openApiTagsAt(at)) {
+    const words = wordsAt(document.reading, at);
+    if (words === null) return null;
+    const parts = openApiTagParts(document.reading, words);
+    return { kind: 'string', members: words, ...(parts.size > 0 ? { parts } : {}) };
+  }
   const allows =
     document.format === 'asyncapi' ? asyncApiSchemaAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);
   if (!allows) return null;

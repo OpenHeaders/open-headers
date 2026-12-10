@@ -5,7 +5,9 @@
  * part names; what refers to a reusable part.
  *
  * A scheme and a tag are named by their names, never by a reference: a
- * name leads to its part where the document lists one by that name.
+ * name leads to its part where the document lists one by that name. An
+ * operation's tags say where their list is written (`openapi-tags`),
+ * and so does an operation that names none yet.
  *
  * A schema the card's part writes itself says where its plain values
  * are written (`schema-fields`): a field's type and what it says beside
@@ -33,7 +35,7 @@ import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
-import { openApiTagListed } from './openapi-tags';
+import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
 import {
@@ -49,6 +51,7 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isRecord, list, own, refOf, text } from './spec-doc-values';
+import { placeUnder } from './spec-reading';
 import { linksIfAny, namePart } from './spec-reading-card';
 
 export interface OpenApiCardReader {
@@ -152,10 +155,18 @@ export function tagNames(reading: OpenApiReading, read: OpenApiFollowed): SpecCa
   });
 }
 
-/** The tags a part names, as one field of their names. */
+/**
+ * The tags a part names, as one field of their names. A part that
+ * writes its tags itself says where their list is written, where the
+ * text takes a word there, for a page that adds a tag and takes one;
+ * one that names none yet is then the list's place alone.
+ */
 export function tagsField({ reading }: OpenApiCardReader, read: OpenApiFollowed): SpecCardField[] {
   const type = tagNames(reading, read);
-  return type.length > 0 ? [plainField('tags', { type, marks: true })] : [];
+  const at = placeUnder(read, 'tags');
+  const listAt = at !== undefined && openApiTagsAt(at) && reading.takesWordsAt(at) ? at : undefined;
+  if (type.length === 0 && listAt === undefined) return [];
+  return [plainField('tags', { type, marks: true, ...(listAt !== undefined ? { listAt } : {}) })];
 }
 
 /** What refers to a reusable part; the section stands, empty, where nothing does. */

@@ -4579,6 +4579,83 @@ describe('an OpenAPI text on the page', () => {
     ]);
   });
 
+  describe('the tags an open operation names', () => {
+    const TAGS = ['paths', '/notes', 'get', 'tags'];
+    const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
+    const tagsOf = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-field')
+        .find((drawn) => drawn.getAttribute('data-field') === 'tags');
+    function tags(outlineKey: string): HTMLElement {
+      const field = tagsOf(outlineKey);
+      if (field === undefined) throw new Error(`the row ${outlineKey} draws no tags`);
+      return field;
+    }
+
+    it('are chips in its row, one the document lists the link that leads to it and saying its description', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      const chips = within(tags(LIST_NOTES)).getAllByTestId('spec-visual-member');
+      expect(chips.map((chip) => chip.getAttribute('data-value'))).toEqual(['notes']);
+      expect(chips[0].getAttribute('title')).toBe('Notes and their content');
+      // The chips are the tags: no mark is drawn beside them.
+      expect(within(tags(LIST_NOTES)).queryByTestId('spec-card-mark')).toBeNull();
+      fireEvent.click(within(chips[0]).getByTestId('spec-card-go'));
+      expect(asked.onReveal.mock.calls.at(-1)).toEqual(['tag:notes']);
+      expect(asked.onMember).not.toHaveBeenCalled();
+    });
+
+    it('ask the tab for a tag out of the list at its chip’s press, and for the word typed after the last', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      fireEvent.click(within(tags(LIST_NOTES)).getByRole('button', { name: 'Remove notes' }));
+      expect(asked.onMember.mock.calls).toEqual([[{ path: TAGS, text: 'notes', held: false }]]);
+      fireEvent.click(within(tags(LIST_NOTES)).getByTestId('spec-visual-member-add'));
+      const field = screen.getByTestId('spec-visual-member-input') as HTMLInputElement;
+      // A tag the operation names already is marked and never given.
+      fireEvent.change(field, { target: { value: 'notes' } });
+      expect(field.closest('.ant-input-status-error')).not.toBeNull();
+      fireEvent.change(field, { target: { value: 'drafts' } });
+      expect(field.closest('.ant-input-status-error')).toBeNull();
+      fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onMember.mock.calls[1]).toEqual([{ path: TAGS, text: 'drafts', held: true }]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('are the press for a first alone in the row of an operation that names none yet', () => {
+      const unnamed = NOTES_HTTP.replace('    delete:\n      tags: [notes]\n', '    delete:\n');
+      if (unnamed === NOTES_HTTP) throw new Error('the fixture’s delete names no tag');
+      sayOutline(unnamed, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(within(tags(DELETE_NOTE)).queryAllByTestId('spec-visual-member')).toEqual([]);
+      fireEvent.click(within(tags(DELETE_NOTE)).getByTestId('spec-visual-member-add'));
+      const field = screen.getByTestId('spec-visual-member-input') as HTMLInputElement;
+      fireEvent.change(field, { target: { value: 'notes' } });
+      fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onMember.mock.calls).toEqual([
+        [{ path: ['paths', '/notes/{noteId}', 'delete', 'tags'], text: 'notes', held: true }],
+      ]);
+    });
+
+    it('read as marks, with no press, where the text takes no edit from the page, and an operation that names none draws no tags', () => {
+      const unnamed = NOTES_HTTP.replace('    delete:\n      tags: [notes]\n', '    delete:\n');
+      sayOutline(unnamed, false, 'json', 'openapi-3.1');
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(within(tags(LIST_NOTES)).getAllByTestId('spec-card-mark')).toHaveLength(1);
+      expect(within(tags(LIST_NOTES)).queryByTestId('spec-visual-members')).toBeNull();
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(openRows()).toEqual([DELETE_NOTE]);
+      expect(tagsOf(DELETE_NOTE)).toBeUndefined();
+    });
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

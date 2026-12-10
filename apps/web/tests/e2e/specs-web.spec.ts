@@ -177,7 +177,9 @@
  *       an open operation's card; a summary typed is the row's name; a
  *       field from the fold at its foot is written as its last line; the
  *       type of a parameter the operation writes itself is picked from
- *       its line; a row has Rename where its part goes by a name; a
+ *       its line; the tags it names are chips, a tag typed after the
+ *       last written into its list and taken out at its own press;
+ *       a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
  *       format is written under it from the fold at its line's end,
  *       then typed anew over the formats known for its type;
@@ -4091,6 +4093,24 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(page.getByTestId('spec-visual-value-pick-option')).toHaveCount(7);
   await page.locator('[data-testid="spec-visual-value-pick-option"][data-value="number"]').click();
   await expect(limit.getByTestId('spec-card-field-type')).toHaveText('number');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The tags the operation names are chips in its open row, the one the document lists the link that
+  // leads to it. The press after the last makes a field: a tag typed is written into the operation's
+  // list and joins its row's line, the focus back on the press; its own press takes it out again.
+  const tags = operation.locator('[data-testid="spec-card-field"][data-field="tags"]');
+  await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes']);
+  await expect(tags.locator('[data-testid="spec-card-go"][data-outline-key="tag:notes"]')).toHaveCount(1);
+  await tags.getByTestId('spec-visual-member-add').click();
+  await tags.getByTestId('spec-visual-member-input').fill('drafts');
+  await tags.getByTestId('spec-visual-member-input').press('Enter');
+  await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes', 'drafts']);
+  await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes', 'drafts']);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(tags.getByTestId('spec-visual-member-add')).toBeFocused();
+  await tags.getByRole('button', { name: 'Remove drafts' }).click();
+  await expect(tags.getByTestId('spec-visual-member')).toHaveText(['notes']);
+  await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes']);
   await expect(operation).toHaveAttribute('data-open', 'true');
 
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A

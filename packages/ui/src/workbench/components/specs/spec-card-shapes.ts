@@ -15,8 +15,9 @@
  * of names the part writes itself says where it is written the same
  * way (`listAt`), for a page that ticks them: on the section that
  * lists the names, or on the field that does; so does a list of plain
- * values — the values a schema allows — on the fact or the field that
- * reads it, for a page that adds one and takes one. A field its schema can
+ * values — the values a schema allows, the tags an operation names — on
+ * the fact or the field that reads it, for a page that adds one and
+ * takes one. A field its schema can
  * require says where that schema lists the names it requires
  * (`requiredAt`), for a page that marks it; a field its part writes
  * itself says where (`at`), for a page that writes under it what it

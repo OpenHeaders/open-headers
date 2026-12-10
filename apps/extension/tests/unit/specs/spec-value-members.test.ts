@@ -10,6 +10,14 @@
  * text typed for a new member is refused where it is no value of the
  * members' kind, and where the list holds that value already, however
  * the text writes it.
+ *
+ * The tags an operation of an OpenAPI text names are such a list of
+ * words, in either style, each word that is a tag of the document's
+ * saying that tag's part; a list that holds none and one the text
+ * writes none of yet hold no word and are a list all the same. No list
+ * where an item is no word, at the document's own list of its tags, at
+ * the keyword under anything but an operation, and in a text written in
+ * JSON.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -19,6 +27,7 @@ import { specMemberRefuses, specValueMembers } from '@openheaders/ui/workbench/c
 import { describe, expect, it } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
 function membersAt(text: string, ...at: string[]) {
   const groups = buildSpecOutlineGroups(text, 'asyncapi');
@@ -70,6 +79,78 @@ describe('what a list of plain values holds', () => {
     expect(membersAt(json.text, ...STATE)).toBeNull();
     const groups = buildSpecOutlineGroups(NOTE_SCHEMAS, 'asyncapi') ?? [];
     expect(specValueMembers({ format: 'asyncapi', groups, document: null }, STATE)).toBeNull();
+  });
+});
+
+describe('what the list of the tags an operation of an OpenAPI text names holds', () => {
+  const LIST_NOTES = ['paths', '/notes', 'get', 'tags'];
+  const NOTES = { outlineKey: 'tag:notes', detail: 'Notes and their content' };
+
+  function tagsAt(text: string, ...at: string[]) {
+    const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
+    if (groups === null) throw new Error('the text has no outline');
+    return specValueMembers(readSpecCardSource(text, 'openapi-3.1', groups), at);
+  }
+
+  /** The fixture with the tags its first operation names written another way. */
+  function naming(tags: string): string {
+    const text = NOTES_HTTP.replace('    get:\n      tags: [notes]\n', `    get:\n      tags:${tags}\n`);
+    if (text === NOTES_HTTP) throw new Error('the list is written no other way');
+    return text;
+  }
+
+  it('is its words, on one line or in lines, each that is a tag of the document’s saying its part', () => {
+    expect(tagsAt(NOTES_HTTP, ...LIST_NOTES)).toEqual({
+      kind: 'string',
+      members: ['notes'],
+      parts: new Map([['notes', NOTES]]),
+    });
+    expect(tagsAt(naming('\n        - notes\n        - drafts\n        - account'), ...LIST_NOTES)).toEqual({
+      kind: 'string',
+      members: ['notes', 'drafts', 'account'],
+      parts: new Map([
+        ['notes', NOTES],
+        ['account', { outlineKey: 'tag:account', detail: 'The signed-in person' }],
+      ]),
+    });
+  });
+
+  it('says no part where no word is a tag the document lists', () => {
+    const held = tagsAt(naming(" [drafts, '2024']"), ...LIST_NOTES);
+    expect(held).toEqual({ kind: 'string', members: ['drafts', '2024'] });
+    expect(held).not.toHaveProperty('parts');
+  });
+
+  it('holds no word, and is a list all the same, where the operation names none yet and where its list holds none', () => {
+    const none = { kind: 'string', members: [] };
+    const unnamed = NOTES_HTTP.replace('    get:\n      tags: [notes]\n', '    get:\n');
+    expect(unnamed).not.toBe(NOTES_HTTP);
+    expect(tagsAt(unnamed, ...LIST_NOTES)).toEqual(none);
+    expect(tagsAt(naming(''), ...LIST_NOTES)).toEqual(none);
+    expect(tagsAt(naming(' []'), ...LIST_NOTES)).toEqual(none);
+    // An operation written under an address a callback calls is one too.
+    const called = ['components', 'callbacks', 'noteCreated', '{$request.body#/callbackUrl}', 'post', 'tags'];
+    expect(tagsAt(NOTES_HTTP, ...called)).toEqual(none);
+  });
+
+  it('is none where an item is no word, and where the text writes no list there', () => {
+    expect(tagsAt(naming(' [notes, 1]'), ...LIST_NOTES)).toBeNull();
+    expect(tagsAt(naming(' [1, 2]'), ...LIST_NOTES)).toBeNull();
+    expect(tagsAt(naming(' [notes, null]'), ...LIST_NOTES)).toBeNull();
+    expect(tagsAt(naming(' notes'), ...LIST_NOTES)).toBeNull();
+  });
+
+  it('is none at the document’s own list of its tags, and at the keyword under anything but an operation', () => {
+    expect(tagsAt(NOTES_HTTP, 'tags')).toBeNull();
+    expect(tagsAt(NOTES_HTTP, 'paths', '/notes', 'tags')).toBeNull();
+    expect(tagsAt(NOTES_HTTP, 'components', 'schemas', 'Note', 'properties', 'tags')).toBeNull();
+  });
+
+  it('is none in a text written in JSON', () => {
+    const json = convertSpecText(NOTES_HTTP, 'json', { tabSize: 2, insertSpaces: true });
+    if (!json.ok) throw new Error('the fixture is not written as JSON');
+    expect(json.text).toContain('"tags": [');
+    expect(tagsAt(json.text, ...LIST_NOTES)).toBeNull();
   });
 });
 

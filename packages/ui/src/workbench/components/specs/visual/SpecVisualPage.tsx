@@ -79,7 +79,10 @@
  * (`SpecVisualMembers`): the page asks by where the list is written
  * what its members say and of what kind they are
  * (`spec-value-members`), a chip's press asks the tab for its member
- * taken out, and the field after the last for one written in.
+ * taken out, and the field after the last for one written in. The tags
+ * an operation names are chips the same way, in its open row: one the
+ * document lists stays the link that leads to it, and an operation that
+ * names none yet has the press for a first.
  *
  * A description the text takes anew — an open row's part's, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -309,6 +312,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             return (
               <SpecVisualMembers
                 list={members}
+                onReveal={onReveal}
                 onMember={(text, held) => {
                   // A member taken out takes its press with it.
                   if (!held) keepFocus();
