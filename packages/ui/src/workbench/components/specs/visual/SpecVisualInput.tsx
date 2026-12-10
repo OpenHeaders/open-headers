@@ -9,13 +9,14 @@
  * it left out; Escape, and a text left as it was, give none. No text,
  * and one its owner refuses, are never given, and marked unless they
  * are the text the field opened with: a field that opens with none
- * stands unmarked until a text is typed. The undo keys are the field's
- * own while it stands.
+ * stands unmarked until a text is typed (`spec-typed-text`). The undo
+ * keys are the field's own while it stands.
  */
 
 import { Input } from 'antd';
 import type React from 'react';
 import { useState } from 'react';
+import { specTypedText } from './spec-typed-text';
 
 interface SpecVisualInputProps {
   text: string;
@@ -31,15 +32,14 @@ interface SpecVisualInputProps {
 
 const SpecVisualInput: React.FC<SpecVisualInputProps> = ({ text, refuses, onGive, fit = false, style, testId }) => {
   const [typed, setTyped] = useState(text);
-  const next = typed.trim();
-  const refused = next === '' || refuses?.(next) === true;
-  const give = (left: boolean) => onGive(refused || next === text ? null : next, left);
+  const { given, marked } = specTypedText(text, typed, refuses);
+  const give = (left: boolean) => onGive(given, left);
   return (
     <Input
       autoFocus
       size="small"
       value={typed}
-      status={refused && next !== text ? 'error' : undefined}
+      status={marked ? 'error' : undefined}
       onChange={(event) => setTyped(event.target.value)}
       onFocus={(event) => event.target.select()}
       onPressEnter={(event) => {

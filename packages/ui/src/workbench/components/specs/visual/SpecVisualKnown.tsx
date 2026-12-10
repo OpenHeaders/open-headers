@@ -20,6 +20,7 @@
 import { AutoComplete, Input } from 'antd';
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
+import { specTypedText } from './spec-typed-text';
 
 interface SpecVisualKnownProps {
   text: string;
@@ -37,10 +38,11 @@ const SpecVisualKnown: React.FC<SpecVisualKnownProps> = ({ text, known, onGive, 
   const next = typed.trim();
   // Enter on a marked member reaches the list first and the key after it: the field gives once.
   const givenRef = useRef(false);
-  const give = (given: string | null, left: boolean) => {
+  const { given } = specTypedText(text, typed);
+  const give = (member: string | null, left: boolean) => {
     if (givenRef.current) return;
     givenRef.current = true;
-    onGive(given === null || given === '' || given === text ? null : given, left);
+    onGive(member, left);
   };
   const options = useMemo(() => {
     const held = typed.trim().toLowerCase();
@@ -60,14 +62,14 @@ const SpecVisualKnown: React.FC<SpecVisualKnownProps> = ({ text, known, onGive, 
         </span>
       )}
       onChange={setTyped}
-      onSelect={(member) => give(member, false)}
-      onBlur={() => give(next, true)}
+      onSelect={(member) => give(member === text ? null : member, false)}
+      onBlur={() => give(given, true)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') give(null, false);
         if (event.key !== 'Enter') return;
         // The key ends here: a control the focus is handed to would take the rest of it as its own press.
         event.preventDefault();
-        give(next, false);
+        give(given, false);
       }}
       // The list's own root stands between the value and the field: it hands the value's letters on.
       style={{ ...style, width: `${Math.max(typed.length, 12) + 3}ch`, maxWidth: '100%' }}
