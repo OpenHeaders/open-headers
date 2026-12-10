@@ -4,6 +4,7 @@
  * renderer surface uses to bootstrap its mirror.
  */
 
+import type { NotAcceptedApplyOutcome, NotAcceptedItem } from '../../sync';
 import type {
   SyncApplyRequest,
   SyncApplyResponse,
@@ -373,6 +374,19 @@ export interface SyncEngineRpc {
   'oh.sync.snapshotNotAccepted': {
     req: { workspaceId?: string };
     res: { entries: SyncNotAcceptedPostState[] } | SyncRpcNotReadyResponse;
+  };
+  /**
+   * Apply "Not accepted" entries again. The host mints each named
+   * entry's writes fresh and applies them with the entry's own discard,
+   * a batch an entry, the oldest change first; what the person may
+   * write is the door's to judge. One outcome an item named, in the
+   * order applied: an entry that is not applied stays in the record.
+   * The record is the host's own, so a peer a hub serves is not
+   * answered.
+   */
+  'oh.sync.applyNotAcceptedAgain': {
+    req: { workspaceId: string; items: NotAcceptedItem[] };
+    res: { outcomes: NotAcceptedApplyOutcome[] };
   };
   /**
    * Snapshot the active workspace's singleton layout-state oracle

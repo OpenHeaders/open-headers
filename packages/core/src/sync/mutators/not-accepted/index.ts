@@ -1,3 +1,11 @@
+export {
+  type ApplyNotAcceptedAgainArgs,
+  applyNotAcceptedAgain,
+  type NotAcceptedApplyOutcome,
+  type NotAcceptedItem,
+  type NotAcceptedNotAppliedReason,
+  notAcceptedEntryAppliesAgain,
+} from './again';
 export { isNotAcceptedEntry, type NotAcceptedEntry, notAcceptedEntryKey } from './entry';
 export { NOT_ACCEPTED_MUTATOR_VERSION } from './envelope';
 export { nameInItemData } from './item-name';

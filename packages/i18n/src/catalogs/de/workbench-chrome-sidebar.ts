@@ -244,6 +244,17 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': 'Von anderen',
   'workbench.activityFeed.source.notAccepted': 'Nicht angenommen',
   'workbench.activityFeed.notAccepted.kept': 'Wird 30 Tage auf diesem Gerät aufbewahrt.',
+  'workbench.activityFeed.notAccepted.readOnly': 'Du kannst diesen Arbeitsbereich nur lesen.',
+  'workbench.activityFeed.notAccepted.canEditAgain': 'Du kannst diesen Arbeitsbereich wieder bearbeiten.',
+  'workbench.activityFeed.notAccepted.applyAgain': 'Erneut anwenden',
+  'workbench.activityFeed.notAccepted.applyAll': 'Alle anwenden',
+  'workbench.activityFeed.notAccepted.deletedSince':
+    'Nicht angewendet: Das Element wurde inzwischen auf dem Server gelöscht.',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} Änderung wurde nicht angewendet und bleibt hier.',
+      other: '{count} Änderungen wurden nicht angewendet und bleiben hier.',
+    }),
   'workbench.activityFeed.notAccepted.discard': 'Verwerfen',
   'workbench.activityFeed.notAccepted.discardAll': 'Alle verwerfen',
   'workbench.activityFeed.notAccepted.discardAllConfirm': 'Alle hier aufbewahrten Änderungen verwerfen?',

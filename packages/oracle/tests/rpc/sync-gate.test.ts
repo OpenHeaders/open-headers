@@ -109,6 +109,13 @@ const theWorkspacesDelete = () =>
     itemId: WORKSPACE,
   });
 
+/** The batch this frame applies is minted by the host from its own "Not accepted" record. */
+const anEntryAppliedAgain = {
+  type: 'oh.sync.applyNotAcceptedAgain',
+  workspaceId: WORKSPACE,
+  items: [{ itemType: RULE_ENTITY_TYPE, itemId: 'rule0001' }],
+};
+
 const THE_HOSTS_OWN_FEED = ['oh.sync.markActivityRead', 'oh.sync.muteActivityEntity', 'oh.sync.unmuteActivityEntity'];
 
 let audits: ResolvedAuditEntry[];
@@ -133,13 +140,14 @@ function refusalOf(run: () => void): PermissionDeniedError {
 }
 
 describe('the table', () => {
-  it("says why the host's own person is not asked on four channels, and on no other", () => {
+  it("says why the host's own person is not asked on five channels, and on no other", () => {
     const told = [...SYNC_GATE_RULES].flatMap(([channel, rule]) =>
       rule.ownPerson === undefined ? [] : [`${channel} ${rule.ownPerson}`],
     );
 
     expect(told.sort()).toEqual([
       'oh.sync.apply at-the-door',
+      'oh.sync.applyNotAcceptedAgain at-the-door',
       'oh.sync.markActivityRead not-asked',
       'oh.sync.muteActivityEntity not-asked',
       'oh.sync.unmuteActivityEntity not-asked',
@@ -168,7 +176,7 @@ describe("the host's own person", () => {
     ['a viewer', VIEWER],
     ['nobody', null],
   ])('is not asked for a batch here, as %s — the door asks it where it is applied', (_who, snapshot) => {
-    for (const batch of [batchOf(aRuleWrite()), batchOf(theWorkspacesDelete()), batchOf()]) {
+    for (const batch of [batchOf(aRuleWrite()), batchOf(theWorkspacesDelete()), batchOf(), anEntryAppliedAgain]) {
       expect(() => gateSyncDispatch(batch, asTheHostsOwnPerson(snapshot))).not.toThrow();
     }
     expect(audits).toEqual([]);

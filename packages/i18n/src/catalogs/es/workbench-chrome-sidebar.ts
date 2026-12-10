@@ -246,6 +246,17 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': 'De otros',
   'workbench.activityFeed.source.notAccepted': 'No aceptados',
   'workbench.activityFeed.notAccepted.kept': 'Se conservan en este dispositivo durante 30 días.',
+  'workbench.activityFeed.notAccepted.readOnly': 'Solo puedes leer este espacio de trabajo.',
+  'workbench.activityFeed.notAccepted.canEditAgain': 'Puedes volver a editar este espacio de trabajo.',
+  'workbench.activityFeed.notAccepted.applyAgain': 'Aplicar de nuevo',
+  'workbench.activityFeed.notAccepted.applyAll': 'Aplicar todo',
+  'workbench.activityFeed.notAccepted.deletedSince': 'No se aplicó: se eliminó en el servidor desde entonces.',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} cambio no se aplicó y se queda aquí.',
+      many: '{count} cambios no se aplicaron y se quedan aquí.',
+      other: '{count} cambios no se aplicaron y se quedan aquí.',
+    }),
   'workbench.activityFeed.notAccepted.discard': 'Descartar',
   'workbench.activityFeed.notAccepted.discardAll': 'Descartar todo',
   'workbench.activityFeed.notAccepted.discardAllConfirm': '¿Descartar todos los cambios conservados aquí?',

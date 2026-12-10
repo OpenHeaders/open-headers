@@ -2,8 +2,9 @@
  * The gate table of the sync + awareness dispatcher: a rule that names
  * an act must answer exactly as the capability it is audited under —
  * the decision and its reason — and the channels that name none are
- * the two that have no act. One channel is kept from a peer: the read
- * of the host's own "Not accepted" record.
+ * the three that have no act. Two channels are kept from a peer: the
+ * read of the host's own "Not accepted" record, and an entry of it
+ * applied again.
  */
 
 import { hasCapability, type IdentitySnapshot } from '@openheaders/core/identity';
@@ -76,9 +77,13 @@ describe("the sync dispatcher's gate table", () => {
     }
   });
 
-  it('names no act for the workspace list and for a batch sent whole, and for no other channel', () => {
+  it('names no act for the workspace list and for the two that apply a batch, and for no other channel', () => {
     const withoutAnAct = [...SYNC_GATE_RULES].filter(([, rule]) => rule.act === undefined).map(([channel]) => channel);
-    expect(withoutAnAct.sort()).toEqual(['oh.sync.apply', 'oh.sync.snapshotExtensionWorkspaces']);
+    expect(withoutAnAct.sort()).toEqual([
+      'oh.sync.apply',
+      'oh.sync.applyNotAcceptedAgain',
+      'oh.sync.snapshotExtensionWorkspaces',
+    ]);
   });
 
   it("asks the activity's own acts on the activity channels, and the read of what syncs on every other", () => {
@@ -99,19 +104,23 @@ describe("the sync dispatcher's gate table", () => {
     for (const [channel, act] of named) expect(act, channel).toBe('workspace:read');
   });
 
-  it('serves a peer every channel but the read of the "Not accepted" record, which asks its own person the read', () => {
+  it('serves a peer every channel but the two of the "Not accepted" record: its read and its apply again', () => {
     const keptFromAPeer = [...SYNC_GATE_RULES]
       .filter(([, rule]) => rule.peer !== undefined)
       .map(([channel]) => channel);
-    expect(keptFromAPeer).toEqual(['oh.sync.snapshotNotAccepted']);
+    expect(keptFromAPeer.sort()).toEqual(['oh.sync.applyNotAcceptedAgain', 'oh.sync.snapshotNotAccepted']);
 
     for (const channel of SYNC_GATE_RULES.keys()) {
-      expect(servesAPeer(channel), channel).toBe(channel !== 'oh.sync.snapshotNotAccepted');
+      expect(servesAPeer(channel), channel).toBe(!keptFromAPeer.includes(channel));
     }
     expect(servesAPeer('oh.sync.mutation')).toBe(true);
 
-    const rule = SYNC_GATE_RULES.get('oh.sync.snapshotNotAccepted');
-    expect(rule).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
-    expect(rule?.ownPerson).toBeUndefined();
+    const read = SYNC_GATE_RULES.get('oh.sync.snapshotNotAccepted');
+    expect(read).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
+    expect(read?.ownPerson).toBeUndefined();
+
+    const again = SYNC_GATE_RULES.get('oh.sync.applyNotAcceptedAgain');
+    expect(again).toMatchObject({ capability: 'workspace.write', ownPerson: 'at-the-door', peer: 'not-served' });
+    expect(again?.resolveWorkspaceId({ workspaceId: WORKSPACE })).toBe(WORKSPACE);
   });
 });

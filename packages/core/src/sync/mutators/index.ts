@@ -255,6 +255,8 @@ export {
   setMqttResponseExampleField,
 } from './mqtt-response-example';
 export {
+  type ApplyNotAcceptedAgainArgs,
+  applyNotAcceptedAgain,
   type DiscardNotAcceptedArgs,
   discardNotAccepted,
   isNotAcceptedEntry,
@@ -267,10 +269,14 @@ export {
   NOT_ACCEPTED_ID,
   NOT_ACCEPTED_KEPT_MS,
   NOT_ACCEPTED_MUTATOR_VERSION,
+  type NotAcceptedApplyOutcome,
   type NotAcceptedEntry,
+  type NotAcceptedItem,
+  type NotAcceptedNotAppliedReason,
   nameInItemData,
   notAcceptedEntriesOf,
   notAcceptedEntriesShown,
+  notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
 } from './not-accepted';
 export {

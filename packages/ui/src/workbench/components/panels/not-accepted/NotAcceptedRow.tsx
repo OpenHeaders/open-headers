@@ -6,7 +6,7 @@
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { Button, Tag, Tooltip, Typography, theme } from 'antd';
+import { Button, Space, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
 import { formatRelativeMs } from '../../live/live-display';
 import { entityLabel } from '../activity-entity-label';
@@ -17,10 +17,12 @@ const { Text } = Typography;
 
 interface NotAcceptedRowProps {
   entry: NotAcceptedEntry;
+  /** Handed in where the person may apply the entry again; the link is absent without it. */
+  onApplyAgain?: (entry: NotAcceptedEntry) => void;
   onDiscard: (entry: NotAcceptedEntry) => void;
 }
 
-const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onDiscard }) => {
+const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onApplyAgain, onDiscard }) => {
   const t = useT();
   const { token } = theme.useToken();
   const label = entry.name ?? entityLabel(entry.itemType, entry.itemId);
@@ -55,7 +57,18 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onDiscard }) => 
           {t(chip.labelKey)}
         </Tag>
       </div>
-      <div style={{ marginTop: 2 }}>
+      <Space size={8} style={{ marginTop: 2 }}>
+        {onApplyAgain && (
+          <Button
+            size="small"
+            type="link"
+            style={{ padding: 0, height: 'auto', fontSize: 12 }}
+            onClick={() => onApplyAgain(entry)}
+            data-testid="not-accepted-apply-again"
+          >
+            {t('workbench.activityFeed.notAccepted.applyAgain')}
+          </Button>
+        )}
         <Button
           size="small"
           type="link"
@@ -65,7 +78,7 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onDiscard }) => 
         >
           {t('workbench.activityFeed.notAccepted.discard')}
         </Button>
-      </div>
+      </Space>
     </div>
   );
 };

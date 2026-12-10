@@ -229,6 +229,16 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': 'From others',
   'workbench.activityFeed.source.notAccepted': 'Not accepted',
   'workbench.activityFeed.notAccepted.kept': 'Kept on this device for 30 days.',
+  'workbench.activityFeed.notAccepted.readOnly': 'You can only read this workspace.',
+  'workbench.activityFeed.notAccepted.canEditAgain': 'You can edit this workspace again.',
+  'workbench.activityFeed.notAccepted.applyAgain': 'Apply again',
+  'workbench.activityFeed.notAccepted.applyAll': 'Apply all',
+  'workbench.activityFeed.notAccepted.deletedSince': 'Not applied: it was deleted on the server since.',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} change was not applied and stays here.',
+      other: '{count} changes were not applied and stay here.',
+    }),
   'workbench.activityFeed.notAccepted.discard': 'Discard',
   'workbench.activityFeed.notAccepted.discardAll': 'Discard all',
   'workbench.activityFeed.notAccepted.discardAllConfirm': 'Discard every change kept here?',

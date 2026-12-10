@@ -1,23 +1,44 @@
 /**
  * NotAcceptedList — what the person changed on this host and the server
- * did not accept, one row an item, under a line that says how long the
- * host keeps them.
+ * did not accept, one row an item, under a head line that says what the
+ * person may do in the workspace now and how long the host keeps them.
+ *
+ * Apply again is on a row, and Apply all on the head, only where the
+ * person holds what the row's change asks.
  */
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
+import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popconfirm, theme } from 'antd';
 import type React from 'react';
 import ActivityFeedEmpty from '../ActivityFeedEmpty';
+import { type ApplyAgainStanding, type WorkspaceStandingSaid, workspaceStandingSaid } from './apply-again-standing';
 import NotAcceptedRow from './NotAcceptedRow';
 
 interface NotAcceptedListProps {
   entries: readonly NotAcceptedEntry[];
+  /** Each entry's standing by its key; an entry with none is offered no Apply again. */
+  applyAgainStandings: ReadonlyMap<string, ApplyAgainStanding>;
+  /** Hand the named entries to the host to apply again. */
+  onApplyAgain: (entries: readonly NotAcceptedEntry[]) => void;
   /** Take the named entries out of the workspace's record. */
   onDiscard: (entries: readonly NotAcceptedEntry[]) => void;
 }
 
-const NotAcceptedList: React.FC<NotAcceptedListProps> = ({ entries, onDiscard }) => {
+const STANDING_KEY: Record<NonNullable<WorkspaceStandingSaid>, MessageKey> = {
+  'read-only': 'workbench.activityFeed.notAccepted.readOnly',
+  'can-edit-again': 'workbench.activityFeed.notAccepted.canEditAgain',
+};
+
+const HEAD_LINK_STYLE: React.CSSProperties = { fontSize: 12, padding: 0, height: 'auto' };
+
+const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
+  entries,
+  applyAgainStandings,
+  onApplyAgain,
+  onDiscard,
+}) => {
   const t = useT();
   const { token } = theme.useToken();
 
@@ -30,6 +51,11 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({ entries, onDiscard })
     );
   }
 
+  const mayApplyAgain = (entry: NotAcceptedEntry): boolean =>
+    applyAgainStandings.get(notAcceptedEntryKey(entry)) === 'held';
+  const offered = entries.filter(mayApplyAgain);
+  const said = workspaceStandingSaid(applyAgainStandings.values());
+
   return (
     <>
       <div
@@ -37,20 +63,31 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({ entries, onDiscard })
         data-testid="not-accepted-head"
       >
         <span style={{ flex: 1, fontSize: 12, color: token.colorTextSecondary }}>
+          {said !== null && (
+            <span style={{ marginInlineEnd: 4 }} data-testid="not-accepted-standing">
+              {t(STANDING_KEY[said])}
+            </span>
+          )}
           {t('workbench.activityFeed.notAccepted.kept')}
         </span>
+        {offered.length > 0 && (
+          <Button
+            size="small"
+            type="link"
+            style={HEAD_LINK_STYLE}
+            onClick={() => onApplyAgain(offered)}
+            data-testid="not-accepted-apply-all"
+          >
+            {t('workbench.activityFeed.notAccepted.applyAll')}
+          </Button>
+        )}
         <Popconfirm
           title={t('workbench.activityFeed.notAccepted.discardAllConfirm')}
           okText={t('workbench.activityFeed.notAccepted.discardAll')}
           okButtonProps={{ danger: true }}
           onConfirm={() => onDiscard(entries)}
         >
-          <Button
-            size="small"
-            type="link"
-            style={{ fontSize: 12, padding: 0, height: 'auto' }}
-            data-testid="not-accepted-discard-all"
-          >
+          <Button size="small" type="link" style={HEAD_LINK_STYLE} data-testid="not-accepted-discard-all">
             {t('workbench.activityFeed.notAccepted.discardAll')}
           </Button>
         </Popconfirm>
@@ -58,7 +95,11 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({ entries, onDiscard })
       <div style={{ overflow: 'auto', overscrollBehavior: 'none', flex: '1 1 auto' }} data-testid="not-accepted-list">
         {entries.map((entry) => (
           <div key={notAcceptedEntryKey(entry)} style={{ padding: '6px 10px' }}>
-            <NotAcceptedRow entry={entry} onDiscard={(one) => onDiscard([one])} />
+            <NotAcceptedRow
+              entry={entry}
+              onApplyAgain={mayApplyAgain(entry) ? (one) => onApplyAgain([one]) : undefined}
+              onDiscard={(one) => onDiscard([one])}
+            />
           </div>
         ))}
       </div>

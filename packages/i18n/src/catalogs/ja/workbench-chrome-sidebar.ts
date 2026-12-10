@@ -234,6 +234,13 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': '他のユーザーから',
   'workbench.activityFeed.source.notAccepted': '未受理',
   'workbench.activityFeed.notAccepted.kept': 'このデバイスに30日間保持されます。',
+  'workbench.activityFeed.notAccepted.readOnly': 'このワークスペースは閲覧のみ可能です。',
+  'workbench.activityFeed.notAccepted.canEditAgain': 'このワークスペースを再び編集できます。',
+  'workbench.activityFeed.notAccepted.applyAgain': '再適用',
+  'workbench.activityFeed.notAccepted.applyAll': 'すべて適用',
+  'workbench.activityFeed.notAccepted.deletedSince': '適用されませんでした。その後サーバーで削除されています。',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件の変更は適用されず、ここに残ります。' }),
   'workbench.activityFeed.notAccepted.discard': '破棄',
   'workbench.activityFeed.notAccepted.discardAll': 'すべて破棄',
   'workbench.activityFeed.notAccepted.discardAllConfirm': 'ここに保持されている変更をすべて破棄しますか？',

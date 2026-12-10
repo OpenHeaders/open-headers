@@ -1,8 +1,10 @@
 /**
  * The refusal (the Permissions plan, section 5): what a host does with a
- * write a gate on the person refused.
+ * write a gate on the person refused, and with what it kept of one when
+ * the person applies it again.
  */
 export { keepAndUndoRefusedWrites, type RefusalReason, type RefusedWritesKept } from './keep-and-undo';
+export { applyNotAcceptedEntriesAgain } from './not-accepted/apply-again';
 export type { NotAcceptedKept } from './not-accepted/writer';
 export {
   type RefusedWritesTaking,

@@ -223,6 +223,13 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': '来自他人',
   'workbench.activityFeed.source.notAccepted': '未被接受',
   'workbench.activityFeed.notAccepted.kept': '在此设备上保留 30 天。',
+  'workbench.activityFeed.notAccepted.readOnly': '你只能查看此工作区。',
+  'workbench.activityFeed.notAccepted.canEditAgain': '你可以再次编辑此工作区。',
+  'workbench.activityFeed.notAccepted.applyAgain': '重新应用',
+  'workbench.activityFeed.notAccepted.applyAll': '全部应用',
+  'workbench.activityFeed.notAccepted.deletedSince': '未应用：该项目此后已在服务器上被删除。',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 项更改未应用，仍保留在此处。' }),
   'workbench.activityFeed.notAccepted.discard': '丢弃',
   'workbench.activityFeed.notAccepted.discardAll': '全部丢弃',
   'workbench.activityFeed.notAccepted.discardAllConfirm': '要丢弃此处保留的所有更改吗？',

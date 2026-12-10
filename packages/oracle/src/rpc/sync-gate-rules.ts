@@ -5,15 +5,16 @@
  *
  * A rule names the capability its decision is audited and refused
  * under and, where the table of acts has a name for the channel (the
- * Permissions plan, section 2), the act the resolver is asked. Two
+ * Permissions plan, section 2), the act the resolver is asked. Three
  * channels name none and ask their capability: the workspace list,
- * which anyone admitted reads, and a batch sent whole, whose acts are
- * its writes' own.
+ * which anyone admitted reads, and the two that apply a batch whose
+ * acts are its writes' own — a batch sent whole, and a "Not accepted"
+ * entry applied again.
  *
  * A rule is asked of a peer a hub serves and of the host's own person
- * alike, unless it says why its own person is not asked. One rule says
- * a peer is not served its channel at all: what it reads is the host's
- * own.
+ * alike, unless it says why its own person is not asked. Two rules say
+ * a peer is not served their channel at all: what it reads or applies
+ * again is the host's own.
  */
 
 import {
@@ -35,14 +36,15 @@ export interface SyncGateRule {
   /**
    * Why the host's own person is not asked the rule, where they are not.
    * `not-asked`: the channel writes state that is the host's own and
-   * never syncs. `at-the-door`: a batch sent whole is judged where it is
-   * applied, by what each of its writes asks.
+   * never syncs. `at-the-door`: the batch the channel applies is judged
+   * where it is applied, by what each of its writes asks.
    */
   readonly ownPerson?: 'not-asked' | 'at-the-door';
   /**
    * Why a peer a hub serves is not answered, where it is not.
-   * `not-served`: the channel reads what is the host's own and never
-   * leaves it, so to a peer the dispatcher does not own the channel.
+   * `not-served`: the channel reads or applies again what is the host's
+   * own and never leaves it, so to a peer the dispatcher does not own
+   * the channel.
    */
   readonly peer?: 'not-served';
   /**
@@ -132,6 +134,18 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
   // The "Not accepted" record — what this host's person changed and the
   // server refused. Never on a wire, so never read by a peer.
   ['oh.sync.snapshotNotAccepted', { ...aRead('workspace:read'), peer: 'not-served' }],
+
+  // An entry of that record applied again: its writes minted fresh by
+  // this host and judged at the door, as a batch sent whole is.
+  [
+    'oh.sync.applyNotAcceptedAgain',
+    {
+      capability: 'workspace.write',
+      ownPerson: 'at-the-door',
+      peer: 'not-served',
+      resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE,
+    },
+  ],
 
   // Workspace metadata list — "which workspaces exist on this host".
   // Allow for any installed snapshot; per-workspace visibility enforced

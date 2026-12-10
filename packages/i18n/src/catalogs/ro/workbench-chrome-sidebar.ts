@@ -256,6 +256,17 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': 'De la alții',
   'workbench.activityFeed.source.notAccepted': 'Neacceptate',
   'workbench.activityFeed.notAccepted.kept': 'Păstrate pe acest dispozitiv timp de 30 de zile.',
+  'workbench.activityFeed.notAccepted.readOnly': 'Puteți doar citi acest spațiu de lucru.',
+  'workbench.activityFeed.notAccepted.canEditAgain': 'Puteți edita din nou acest spațiu de lucru.',
+  'workbench.activityFeed.notAccepted.applyAgain': 'Aplicare din nou',
+  'workbench.activityFeed.notAccepted.applyAll': 'Aplicarea tuturor',
+  'workbench.activityFeed.notAccepted.deletedSince': 'Nu s-a aplicat: elementul a fost șters între timp de pe server.',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} modificare nu a fost aplicată și rămâne aici.',
+      few: '{count} modificări nu au fost aplicate și rămân aici.',
+      other: '{count} de modificări nu au fost aplicate și rămân aici.',
+    }),
   'workbench.activityFeed.notAccepted.discard': 'Renunțare',
   'workbench.activityFeed.notAccepted.discardAll': 'Renunțare la toate',
   'workbench.activityFeed.notAccepted.discardAllConfirm': 'Renunțați la toate modificările păstrate aici?',

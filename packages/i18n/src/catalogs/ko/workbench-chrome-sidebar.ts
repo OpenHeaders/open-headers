@@ -232,6 +232,13 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.source.fromOthers': '다른 사용자',
   'workbench.activityFeed.source.notAccepted': '수락되지 않음',
   'workbench.activityFeed.notAccepted.kept': '이 기기에 30일 동안 보관됩니다.',
+  'workbench.activityFeed.notAccepted.readOnly': '이 워크스페이스는 읽기만 할 수 있습니다.',
+  'workbench.activityFeed.notAccepted.canEditAgain': '이 워크스페이스를 다시 편집할 수 있습니다.',
+  'workbench.activityFeed.notAccepted.applyAgain': '다시 적용',
+  'workbench.activityFeed.notAccepted.applyAll': '모두 적용',
+  'workbench.activityFeed.notAccepted.deletedSince': '적용되지 않았습니다. 그 사이 서버에서 삭제되었습니다.',
+  'workbench.activityFeed.notAccepted.notApplied': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '변경 {count}개가 적용되지 않아 여기에 남아 있습니다.' }),
   'workbench.activityFeed.notAccepted.discard': '버리기',
   'workbench.activityFeed.notAccepted.discardAll': '모두 버리기',
   'workbench.activityFeed.notAccepted.discardAllConfirm': '여기에 보관된 변경을 모두 버릴까요?',
