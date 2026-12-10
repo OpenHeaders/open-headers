@@ -1,0 +1,116 @@
+/**
+ * OpenAPI's places — what stands at a place of an OpenAPI document, by
+ * the way the format itself leads there. What a schema says is
+ * `openapi-schemas`'; which entries are parts with a row of their own
+ * is the reader's (`openapi-reading`).
+ *
+ * The way is the format's own, walked from the document's root by what
+ * each object holds: a path or a webhook its operations and its
+ * parameters; an operation its parameters, its request body, its
+ * responses and its callbacks; a callback a path item under each
+ * address; a parameter and a header a schema, or a body under a content
+ * type; a request body and a response a body under each content type, a
+ * response its headers too; a content type its schema. A reusable part
+ * of each kind stands under its section of `components`. Inside a
+ * schema, a schema stands where the dialect writes one
+ * (`schema-places`). A place reached any other way holds none of these
+ * — an example is data, whatever its keys say.
+ *
+ * A place is a place of the text as written: a part named by a
+ * reference is that part's to say, at its own place.
+ */
+
+import { isOpenApiOperationVerb } from './openapi-part-keys';
+import { leadsToSchema } from './schema-places';
+
+/** What an object of the document is, by the way that leads to it. */
+export type OpenApiHeld =
+  | 'pathItem'
+  | 'operation'
+  | 'parameter'
+  | 'header'
+  | 'requestBody'
+  | 'response'
+  | 'mediaType'
+  | 'callback'
+  | 'schema';
+
+/** A step of the way: how many names it takes, and what stands at its end. */
+interface Step {
+  takes: number;
+  held: OpenApiHeld;
+}
+
+/** The reusable parts the way goes through, by their section of `components`. */
+const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
+  schemas: 'schema',
+  parameters: 'parameter',
+  headers: 'header',
+  responses: 'response',
+  requestBodies: 'requestBody',
+  callbacks: 'callback',
+  pathItems: 'pathItem',
+};
+
+/** An entry of a map the object holds under a keyword: the keyword, then the entry's name. */
+function entry(names: readonly string[], keyword: string, held: OpenApiHeld): Step | null {
+  return names[0] === keyword && names[1] !== undefined ? { takes: 2, held } : null;
+}
+
+/** What the document holds at its start: a path, a webhook, a reusable part. */
+function start(at: readonly string[]): Step | null {
+  const [section, name, third] = at;
+  if ((section === 'paths' || section === 'webhooks') && name !== undefined) return { takes: 2, held: 'pathItem' };
+  if (section !== 'components' || name === undefined || third === undefined) return null;
+  return Object.hasOwn(REUSABLE, name) ? { takes: 3, held: REUSABLE[name] } : null;
+}
+
+/** What stands under an object by the names that follow it; null where the way goes no further. */
+function next(held: OpenApiHeld, names: readonly string[]): Step | null {
+  const [first] = names;
+  switch (held) {
+    case 'pathItem':
+      return (
+        entry(names, 'parameters', 'parameter') ??
+        (first !== undefined && isOpenApiOperationVerb(first) ? { takes: 1, held: 'operation' } : null)
+      );
+    case 'operation':
+      return (
+        entry(names, 'parameters', 'parameter') ??
+        entry(names, 'responses', 'response') ??
+        entry(names, 'callbacks', 'callback') ??
+        (first === 'requestBody' ? { takes: 1, held: 'requestBody' } : null)
+      );
+    case 'callback':
+      return first !== undefined ? { takes: 1, held: 'pathItem' } : null;
+    case 'parameter':
+    case 'header':
+      return first === 'schema' ? { takes: 1, held: 'schema' } : entry(names, 'content', 'mediaType');
+    case 'requestBody':
+      return entry(names, 'content', 'mediaType');
+    case 'response':
+      return entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType');
+    case 'mediaType':
+      return first === 'schema' ? { takes: 1, held: 'schema' } : null;
+    case 'schema':
+      return null;
+  }
+}
+
+/**
+ * What stands at a place: the object the way ends on where every name
+ * of the place is one of the way's, and a schema where the names past
+ * one lead to a schema written inside it. Null for a place on no way,
+ * and for one that is a keyword or a value of an object and no object
+ * itself.
+ */
+export function openApiHeldAt(at: readonly string[]): OpenApiHeld | null {
+  let taken = 0;
+  let held: OpenApiHeld | null = null;
+  for (let step = start(at); step !== null; step = next(step.held, at.slice(taken))) {
+    taken += step.takes;
+    held = step.held;
+  }
+  if (taken === at.length) return held;
+  return held === 'schema' && leadsToSchema(at.slice(taken)) ? 'schema' : null;
+}

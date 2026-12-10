@@ -2,8 +2,8 @@
  * The inside of a JSON Schema — what its type is one of, and where it
  * holds a schema of its own — said once for every format that writes a
  * schema in a dialect of JSON Schema (`asyncapi-schemas`,
- * `openapi-schemas`). Which places of a document hold a schema at all
- * is each format's to say.
+ * `openapi-schemas`, `openapi-places`). Which places of a document hold
+ * a schema at all is each format's to say.
  *
  * A type is one of JSON Schema's seven, in the order its definition
  * lists them. Inside a schema, a schema is written under the keywords
