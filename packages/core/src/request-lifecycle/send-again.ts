@@ -2,12 +2,12 @@
  * Whether a listed request can be made again by its page, and with what.
  *
  * A request is made again only as the page's own code made it: a fetch or
- * an XHR that has ended, with its first address, its method, the body the
- * page produced and the headers the page set. What a browser writes by
- * itself is left to the browser. That is also a wall: the request is sent
- * by a function in the page's own world, where the page can read what the
- * function is given, so a cookie the page's code cannot read is never part
- * of it.
+ * an XHR the record holds — one whose answer has begun, ended or not — with
+ * its first address, its method, the body the page produced and the headers
+ * the page set. What a browser writes by itself is left to the browser. That
+ * is also a wall: the request is sent by a function in the page's own world,
+ * where the page can read what the function is given, so a cookie the page's
+ * code cannot read is never part of it.
  *
  * Who made the request — the page shown now, a page the tab has left, an
  * inner frame — is the caller's to settle; this judges the request alone.
@@ -22,8 +22,9 @@ import type { InspectorOverrideBody, RequestLifecycle } from './types';
 export type SendAgainRefusal =
   /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
   | 'not-page-code'
+  /** Not answered yet: the record holds a request from the moment its answer begins. */
   | 'in-flight'
-  /** The record does not hold the request itself. */
+  /** The record of an ended request does not hold the request itself. */
   | 'not-kept'
   /** The capture that built the record keeps no request body at all. */
   | 'body-never-held'
@@ -240,10 +241,9 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   if (!PAGE_CODE_TYPES.has(lifecycle.resourceType) || lifecycle.issuedByWorker !== undefined) {
     return { kind: 'refuse', reason: 'not-page-code' };
   }
-  if (!isTerminalPhase(lifecycle.phase)) return { kind: 'refuse', reason: 'in-flight' };
   const first = lifecycle.har[0];
   const request = first?.request;
-  if (!request) return { kind: 'refuse', reason: 'not-kept' };
+  if (!request) return { kind: 'refuse', reason: isTerminalPhase(lifecycle.phase) ? 'not-kept' : 'in-flight' };
   // A preflight is the browser's own request, whatever type its capture gave it.
   if (headerValue(request, 'access-control-request-method') !== undefined) {
     return { kind: 'refuse', reason: 'not-page-code' };

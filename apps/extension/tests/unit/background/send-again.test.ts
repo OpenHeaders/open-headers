@@ -154,9 +154,15 @@ describe('createSendAgain', () => {
   });
 
   it('passes on what the record itself refuses', async () => {
-    const deps = makeDeps([makeLifecycle({ phase: 'pending' })]);
+    const deps = makeDeps([makeLifecycle({ phase: 'pending', har: [] })]);
     await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'in-flight' });
     expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  it('sends a request whose answer has begun and not ended', async () => {
+    const deps = makeDeps([makeLifecycle({ phase: 'headers-received' })]);
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+    expect(deps.runInDocument).toHaveBeenCalledTimes(1);
   });
 
   describe('a request that may change something', () => {

@@ -103,11 +103,24 @@ describe('judgeSendAgain', () => {
     expect(judgeSendAgain(preflight, NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-page-code' });
   });
 
-  it.each(['pending', 'headers-received'] as const)('refuses a request still %s', (phase) => {
-    expect(judgeSendAgain(makeLifecycle({ phase }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'in-flight' });
+  it.each([[[]], [[null]]])('refuses a request with no answer yet: its record holds no request', (har) => {
+    expect(judgeSendAgain(makeLifecycle({ phase: 'pending', har }), NO_RULE)).toEqual({
+      kind: 'refuse',
+      reason: 'in-flight',
+    });
   });
 
-  it('takes a failed request: it has ended', () => {
+  it.each(['pending', 'headers-received'] as const)('takes a request still %s once its record holds it', (phase) => {
+    expect(judgeSendAgain(makeLifecycle({ phase }), NO_RULE).kind).toBe('send');
+    const withBody = post({ postData: { mimeType: 'application/json', text: '{"user":"john.doe"}' } });
+    expect(judgeSendAgain({ ...withBody, phase }, NO_RULE)).toMatchObject({
+      kind: 'send',
+      safeMethod: false,
+      request: { body: { content: '{"user":"john.doe"}', encoding: '' } },
+    });
+  });
+
+  it('takes a failed request', () => {
     expect(judgeSendAgain(makeLifecycle({ phase: 'failed' }), NO_RULE).kind).toBe('send');
   });
 

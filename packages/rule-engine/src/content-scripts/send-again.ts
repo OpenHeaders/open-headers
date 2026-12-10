@@ -3,12 +3,13 @@
  * the page that made it.
  *
  * It goes through the page's own `fetch`, so every rule meets the new request
- * as it met the first, and the list shows it as a request of the page. The
- * answer is read to its end, which is what lets the request finish for the
- * capture, and thrown away: only the status goes back.
+ * as it met the first, and the list shows it as a request of the page. It
+ * hands back when the answer begins, with the status alone: an answer may
+ * never end. The answer is then read to its end, which is what lets the
+ * request finish for the capture, each part let go of as it comes.
  *
  * The request is data. The function is fixed, takes no code, and leaves
- * nothing behind in the page.
+ * nothing behind in the page but that reading.
  */
 
 import type { FuncInjection } from '../builders/types';
@@ -36,6 +37,14 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     credentials: cfg.credentials,
   };
   const notSent = (): SendAgainOutcome => ({ sent: false });
+  const readToItsEnd = (reader: ReadableStreamDefaultReader<Uint8Array>): void => {
+    reader.read().then(
+      (part) => {
+        if (!part.done) readToItsEnd(reader);
+      },
+      () => undefined,
+    );
+  };
   // The page may have put anything in place of `fetch` or `atob`: whatever they do, the answer is one of the two.
   try {
     // No body arrives as no `body` at all: the browser drops a `null` under a key of an argument.
@@ -48,9 +57,14 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     } else if (body !== null) {
       init.body = body.content;
     }
-    return window.fetch(cfg.url, init).then((response) => {
-      const ended = (): SendAgainOutcome => ({ sent: true, status: response.status });
-      return response.arrayBuffer().then(ended, ended);
+    return window.fetch(cfg.url, init).then((response): SendAgainOutcome => {
+      try {
+        const reader = response.body?.getReader();
+        if (reader) readToItsEnd(reader);
+      } catch {
+        // An answer the page's own `fetch` has taken already is the page's to end.
+      }
+      return { sent: true, status: response.status };
     }, notSent);
   } catch {
     return Promise.resolve(notSent());

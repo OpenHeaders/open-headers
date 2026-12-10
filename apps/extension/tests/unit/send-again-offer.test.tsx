@@ -305,8 +305,20 @@ describe('what the panel reads for a row', () => {
     expect(read(finished(), [])).toEqual({ requestId: 'r1', cannot: 'not-the-page' });
   });
 
+  it('says a request with no answer yet has not ended: its record holds no request', () => {
+    const row = finished({ documentId: 'D1', completedAtMs: undefined, phase: 'pending' });
+    const unanswered = { ...row, lifecycle: { ...row.lifecycle, har: [] } };
+    expect(read(unanswered, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', cannot: 'in-flight' });
+  });
+
+  it('offers a request whose answer has begun and not ended as it offers an ended one', () => {
+    const begun = { completedAtMs: undefined, phase: 'headers-received' } as const;
+    expect(read(finished({ documentId: 'D1', ...begun }), shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1' });
+    const post = finished({ method: 'POST', documentId: 'D1', harOverrides: { postDataText: BODY }, ...begun });
+    expect(read(post, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', ask: { method: 'POST' } });
+  });
+
   it.each<[string, RowOverrides, string]>([
-    ['a request still in flight', { completedAtMs: undefined, phase: 'pending' }, 'in-flight'],
     ['an image', { resourceType: 'image' }, 'not-page-code'],
     ['a worker’s request', { issuedByWorker: 'service-worker' }, 'not-page-code'],
   ])('says why for %s', (_what, over, cannot) => {

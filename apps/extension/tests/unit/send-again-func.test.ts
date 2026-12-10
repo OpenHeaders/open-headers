@@ -116,18 +116,56 @@ describe('the send-again function', () => {
     });
   });
 
-  it('reads the answer to its end before it hands back', async () => {
-    const response = new Response('{"orders":[]}', { status: 200 });
-    pageFetch.mockResolvedValue(response);
-    await runAsThePage(buildSendAgainInjection(CONFIG));
-    expect(response.bodyUsed).toBe(true);
+  /** An answer of parts the case hands over one by one, and whether its end has been read. */
+  function answerInParts(status: number) {
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        start(started) {
+          controller = started;
+        },
+        pull() {
+          pulls += 1;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const part = (text: string) => controller?.enqueue(new TextEncoder().encode(text));
+    return { response: new Response(body, { status }), part, end: () => controller?.close(), pulls: () => pulls };
+  }
+
+  it('hands back when the answer begins, and goes on reading it to its end', async () => {
+    const answer = answerInParts(200);
+    pageFetch.mockResolvedValue(answer.response);
+    await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: true, status: 200 });
+    // Nothing of the answer has come yet: the function has handed back, and is waiting for a part.
+    expect(answer.pulls()).toBe(1);
+    answer.part('{"orders":');
+    await vi.waitFor(() => expect(answer.pulls()).toBe(2));
+    answer.part('[]}');
+    await vi.waitFor(() => expect(answer.pulls()).toBe(3));
+    answer.end();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answer.pulls()).toBe(3);
+    expect(answer.response.bodyUsed).toBe(true);
   });
 
-  it('hands back the status where the answer cannot be read to its end', async () => {
-    const response = new Response('x', { status: 502 });
-    vi.spyOn(response, 'arrayBuffer').mockRejectedValue(new TypeError('network error'));
-    pageFetch.mockResolvedValue(response);
+  it('hands back the status where the answer breaks off before its end', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      pull() {
+        throw new TypeError('network error');
+      },
+    });
+    pageFetch.mockResolvedValue(new Response(body, { status: 502 }));
     await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: true, status: 502 });
+  });
+
+  it('hands back the status where the page’s own fetch has taken the answer already', async () => {
+    const response = new Response('{"orders":[]}', { status: 200 });
+    await response.text();
+    pageFetch.mockResolvedValue(response);
+    await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: true, status: 200 });
   });
 
   it('hands back not sent where the page’s fetch fails', async () => {

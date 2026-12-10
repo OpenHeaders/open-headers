@@ -202,6 +202,8 @@ let origin: string;
 const sockets: Array<{ destroy(): void }> = [];
 /** What each request to the API carried, a byte a character, by its marker, in the order they arrived. */
 const carried = new Map<string, string[]>();
+/** The answers begun and not ended: those to a marker that starts with "begun". Their leg ends them. */
+const begun: http.ServerResponse[] = [];
 let context: BrowserContext;
 let workbench: WorkbenchPage;
 let workbenchPage: Page;
@@ -275,6 +277,11 @@ test.beforeAll(async () => {
       req.on('end', () => {
         carried.set(marker, [...(carried.get(marker) ?? []), Buffer.concat(chunks).toString('latin1')]);
         res.writeHead(200, { 'content-type': 'application/json' });
+        if (marker.startsWith('begun')) {
+          res.write('{"name":"John Doe","case":"');
+          begun.push(res);
+          return;
+        }
         res.end(JSON.stringify({ name: 'John Doe', case: marker }));
       });
       return;
@@ -1704,4 +1711,48 @@ test('the question’s "Don’t show again", ticked with the yes, has the next p
   await expect(question).toHaveCount(0);
   await windowPage.waitForTimeout(500);
   await expect(rowsOf('ask-tick')).toHaveCount(3);
+});
+
+test('a request whose answer has begun and not ended is made again by its page, and the press does not wait for an end', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const BODY = '{"name":"John Doe"}';
+
+  // The debugger is on the tab, as the leg before left it. A POST whose answer begins and does not end.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate((body) => {
+    void fetch('/api/user?oh-case=begun-post', { method: 'POST', body })
+      .then((answer) => answer.text())
+      .catch(() => undefined);
+  }, BODY);
+  await expect(rowsOf('begun-post')).toHaveCount(1);
+  await expect(rowsOf('begun-post')).toContainText('200');
+  expect(begun).toHaveLength(1);
+
+  // Its "Send again" is offered while the answer is still coming, and asks first, a POST.
+  await rowsOf('begun-post').first().locator('.dt-col-name-text').click({ button: 'right' });
+  await expect(menu.locator('> button').first()).toHaveText('Send again');
+  await menu.locator('> button').first().click();
+  await expect(menu).toHaveCount(0);
+  await question.getByRole('button', { name: 'Send again' }).click();
+  await expect(question).toHaveCount(0);
+
+  // The page makes the request again with the same body: a second one at the server, a second row, neither ended.
+  await expect.poll(() => carried.get('begun-post'), { timeout: 10_000 }).toEqual([BODY, BODY]);
+  await expect(rowsOf('begun-post')).toHaveCount(2);
+
+  // Asked by the row alone, the press is answered when the answer begins: the server has ended none of the three.
+  const requestId = await rowsOf('begun-post').first().getAttribute('data-row-id');
+  expect(await workbench.rpc('sendRequestAgain', { tabId: held.tabId, requestId, confirmed: true })).toEqual({
+    ok: true,
+    status: 200,
+  });
+  await expect(rowsOf('begun-post')).toHaveCount(3);
+  expect(carried.get('begun-post')).toEqual([BODY, BODY, BODY]);
+  expect(begun.map((answer) => answer.writableEnded)).toEqual([false, false, false]);
+  for (const answer of begun) answer.end('"}');
 });
