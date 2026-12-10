@@ -780,6 +780,53 @@ describe('a new cookie’s draft, and a form handed over', () => {
     expect(valueInput().value).toBe('typed');
   });
 
+  it('a plain draft is held at Save by the Secure cookie of its name, and says why', async () => {
+    const plain = buildCookieDraftTab({
+      nonce: 'n2',
+      form: { ...FORM, secure: false },
+      title: 'Add cookie',
+      scopeUrl: SCOPE_URL,
+      timestamp: 1_770_000_000_000,
+    });
+    const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: WRITTEN }));
+    const onRekeyed = vi.fn();
+    // The Secure one is the whole domain’s: another identity, so no collision — the browser refuses the write.
+    installJar([makeJarCookie({ name: 'fresh', domain: '.openheaders.io', hostOnly: false })], { set });
+    render(<CookieEditorTab tab={plain} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    // A draft reads no jar: nothing holds Save before the press.
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/A Secure cookie named “fresh” already covers this host/)).toBeTruthy();
+    expect(set).not.toHaveBeenCalled();
+    expect(onRekeyed).not.toHaveBeenCalled();
+    expect(valueInput().value).toBe('typed');
+  });
+
+  it('a draft for a one-label host is never written over that host’s own cookie where the jar is Chromium’s', async () => {
+    const local = buildCookieDraftTab({
+      nonce: 'n3',
+      form: { ...FORM, domain: 'localhost', hostOnly: false, secure: false },
+      title: 'Add cookie',
+      scopeUrl: 'http://localhost/',
+      timestamp: 1_770_000_000_000,
+    });
+    const held = makeJarCookie({ name: 'fresh', value: 'held', domain: 'localhost', secure: false });
+    const stored = makeJarCookie({ name: 'fresh', value: 'typed', domain: 'localhost', secure: false });
+    const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: stored }));
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve([held])));
+    setCookieJarWriter({ engine: 'chromium', set, remove: vi.fn(() => Promise.resolve(false)) });
+    render(<CookieEditorTab tab={local} onRevealInStorage={vi.fn()} onRekeyed={vi.fn()} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(/already exists/)).toBeTruthy();
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('lays an edit’s handed-over fields over the jar’s, and a re-read shows the jar', async () => {
     const fetcher = vi.fn(() => Promise.resolve([COOKIE] as readonly SiteJarCookie[] | null));
     setSiteCookieJarFetcher(fetcher);

@@ -183,6 +183,14 @@ describe('planPastedCookies', () => {
     expect(theme.form).toMatchObject({ domain: 'app.openheaders.io', hostOnly: true, path: '/account' });
     expect(theme.replaces).toBe(false);
   });
+
+  it('says a line naming a one-label host lands on that host’s own cookie where the jar is Chromium’s', () => {
+    const held = jarCookie({ domain: 'localhost', secure: false });
+    const cookies = readCookieHeaders('Set-Cookie: session=rotated; Domain=localhost; Path=/', NOW);
+    expect(planPastedCookies(cookies, blankForm(), [held], 'chromium')[0].replaces).toBe(true);
+    // A jar whose engine the host does not say is held to no engine’s rule.
+    expect(planPastedCookies(cookies, blankForm(), [held])[0].replaces).toBe(false);
+  });
 });
 
 describe('fillFromPaste', () => {

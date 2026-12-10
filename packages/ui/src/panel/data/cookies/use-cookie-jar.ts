@@ -21,7 +21,7 @@ import {
 
 export function useCookieJar(url: string): readonly JarCookie[] | null {
   const [, force] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => subscribeCookieJar(force), [force]);
+  useEffect(() => subscribeCookieJar(force), []);
   return getJarCookiesForUrl(url);
 }
 

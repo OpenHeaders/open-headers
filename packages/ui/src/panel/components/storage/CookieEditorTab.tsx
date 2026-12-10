@@ -256,7 +256,7 @@ export function CookieEditorTab({
     if (doc === null || !savable) return false;
     const edit = formToEdit(resolvedForm);
     const oldKey = doc.jar === null ? null : jarCookieToKey(doc.jar);
-    const predicted = predictedJarKey(resolvedForm);
+    const predicted = predictedJarKey(resolvedForm, cookieJarEngine());
     setSaving(true);
     setRefusal(null);
     setSaveBlock(null);

@@ -17,6 +17,9 @@ import {
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import type { StorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
+// The Add cookie form's save chord reads `keyboard.save` from the
+// settings registry — import the schema barrel for its side effects.
+import '@openheaders/ui/workbench/settings/schema';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -180,5 +183,45 @@ describe('Storage scope bar — Add', () => {
     await openSection(section);
 
     expect(screen.queryByRole('button', { name: /^Add / })).toBeNull();
+  });
+});
+
+describe('Storage → Cookies — a cookie saved for a host the section does not list', () => {
+  // Another site: the page's own jar holds every cookie of its subdomains.
+  const OTHER = 'https://cdn-openheaders.io';
+  const SAVED = {
+    name: 'probe',
+    value: '1',
+    domain: '.cdn-openheaders.io',
+    path: '/',
+    hostOnly: false,
+    httpOnly: false,
+    secure: true,
+    session: true,
+  };
+
+  it('joins the listed hosts, so the save is read back and never lands out of sight', async () => {
+    const fetcher = vi.fn((url: string) => Promise.resolve(new URL(url).origin === OTHER ? [SAVED] : []));
+    const set = vi.fn().mockResolvedValue({ cookie: SAVED });
+    setCookieJarFetcher(fetcher);
+    setCookieJarWriter({ set, remove: vi.fn().mockResolvedValue(false) });
+    await renderPanel();
+    await openSection('Cookies');
+    const askedOf = (): string[] => fetcher.mock.calls.map(([url]) => new URL(url).origin);
+    expect(askedOf()).not.toContain(OTHER);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add cookie' }));
+    await flush();
+    fireEvent.paste(screen.getByLabelText('Paste a cookie header or code'), {
+      clipboardData: { getData: () => 'probe=1; Domain=cdn-openheaders.io; Path=/; Secure' },
+    });
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    for (let i = 0; i < 4; i++) await flush();
+
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.calls[0][0]).toMatchObject({ name: 'probe', domain: 'cdn-openheaders.io', hostOnly: false });
+    expect(askedOf()).toContain(OTHER);
+    expect(screen.getByText('probe')).toBeTruthy();
   });
 });

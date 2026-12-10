@@ -17,7 +17,7 @@
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { type CookieEditFormValues, isIpHost } from './cookie-edit';
+import { type CookieEditFormValues, isIpHost, isOneLabelHost } from './cookie-edit';
 import type { CookieJarEngine, JarCookie } from './cookie-jar-cache';
 import { cookiePartitionIdentity } from './cookie-partition';
 import { isEditFormExpired } from './cookie-paste';
@@ -173,7 +173,7 @@ export function checkCookieWrite(
   }
 
   if (chromium) {
-    if (!form.hostOnly && host !== '' && (isIpHost(host) || !host.includes('.'))) {
+    if (!form.hostOnly && (isIpHost(host) || isOneLabelHost(host))) {
       notes.push(t('panel.inspector.cookies.edit.storedNote.hostOnly', { host }));
     }
     const expiry = form.session ? undefined : form.expirationDate;

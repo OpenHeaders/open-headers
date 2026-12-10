@@ -82,7 +82,7 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
     [host],
   );
 
-  const plan = cookies === null || jar === null ? [] : planPastedCookies(cookies, shared, jar);
+  const plan = cookies === null || jar === null ? [] : planPastedCookies(cookies, shared, jar, cookieJarEngine());
   const rows = plan.map((row, index) => {
     const outcome = outcomes.get(index);
     const saved = outcome !== undefined && outcome.cookie !== null;

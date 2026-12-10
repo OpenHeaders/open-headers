@@ -173,6 +173,16 @@ describe('where a written cookie is read and listed', () => {
     expect(predictedJarKey({ ...base, hostOnly: false }).domain).toBe('.openheaders.io');
   });
 
+  it('predicts a one-label host’s cookie host-only where the jar is Chromium’s, and under no other engine', () => {
+    const form = { ...base, domain: 'localhost', hostOnly: false };
+    expect(predictedJarKey(form, 'chromium').domain).toBe('localhost');
+    expect(predictedJarKey({ ...form, domain: '.localhost' }, 'chromium').domain).toBe('localhost');
+    expect(predictedJarKey(form).domain).toBe('.localhost');
+    // A name under it has a domain above it to share a cookie with.
+    expect(predictedJarKey({ ...form, domain: 'app.localhost' }, 'chromium').domain).toBe('.app.localhost');
+    expect(predictedJarKey({ ...base, hostOnly: false }, 'chromium').domain).toBe('.openheaders.io');
+  });
+
   it('lists a cookie through a host whose jar holds it, else through its own host', () => {
     expect(cookieListingOrigin({ domain: '.openheaders.io', secure: true, hostOnly: false }, roster)).toBe(
       'https://app.openheaders.io',

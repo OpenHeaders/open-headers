@@ -14,7 +14,7 @@ import {
   normalizeSameSite,
   predictedJarKey,
 } from './cookie-edit';
-import type { SiteJarCookie } from './cookie-jar-cache';
+import type { CookieJarEngine, SiteJarCookie } from './cookie-jar-cache';
 import { cookiePartitionIdentity } from './cookie-partition';
 import type { PastedCookie, StatedCookie } from './cookie-paste-model';
 
@@ -188,18 +188,20 @@ function heldCookie(name: string, jar: readonly SiteJarCookie[]): SiteJarCookie 
  * just the new value — writing it under the shared attributes instead
  * would add a second cookie of the same name beside the first. A name
  * the jar doesn't hold is a new cookie under `shared`. A `Set-Cookie`
- * line states its own attributes and is written as stated.
+ * line states its own attributes and is written as stated. `engine` is
+ * the jar's, where the host says it: where a write lands follows it.
  */
 export function planPastedCookies(
   cookies: readonly PastedCookie[],
   shared: CookieEditFormValues,
   jar: readonly SiteJarCookie[],
+  engine?: CookieJarEngine,
 ): PastePlanRow[] {
   return cookies.map((pasted) => {
     const held = pasted.stated === undefined ? heldCookie(pasted.name, jar) : undefined;
     const form =
       held !== undefined ? { ...jarCookieToEditForm(held), value: pasted.value } : applyPastedCookie(shared, pasted);
-    const key = predictedJarKey(form);
+    const key = predictedJarKey(form, engine);
     const replaces = jar.some(
       (c) =>
         c.name === key.name &&

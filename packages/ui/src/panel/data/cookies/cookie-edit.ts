@@ -9,7 +9,7 @@
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import type { JarCookie, JarCookieEdit, JarCookieKey } from './cookie-jar-cache';
+import type { CookieJarEngine, JarCookie, JarCookieEdit, JarCookieKey } from './cookie-jar-cache';
 import { type CookieRow, jarToRow } from './cookie-model';
 import { cookiePartitionIdentity, cookiePartitionOf } from './cookie-partition';
 
@@ -174,18 +174,28 @@ export function isIpHost(host: string): boolean {
   return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || (host.startsWith('[') && host.endsWith(']'));
 }
 
+/** Whether a host is a name of one label (`localhost`, an intranet
+ *  name) — it has no domain above it to share a cookie with. */
+export function isOneLabelHost(host: string): boolean {
+  return host !== '' && !host.includes('.') && !isIpHost(host);
+}
+
 /**
  * The jar identity a Save of this form will land on. Mirrors the
  * writer's rules: a host-only cookie is pinned to the bare host (any
  * leading dot dropped), a domain cookie is stored with a leading dot
  * (the browser prepends one when the attribute lacks it). An IP address
  * has no subdomains: a browser keeps its cookie host-only whatever the
- * form says.
+ * form says. Where the host says its jar is Chromium's (`engine`), a
+ * host of one label is kept host-only too — that engine stores a Domain
+ * naming such a host as the host's own cookie; another engine's jar is
+ * not held to it.
  */
-export function predictedJarKey(v: CookieEditFormValues): JarCookieKey {
+export function predictedJarKey(v: CookieEditFormValues, engine?: CookieJarEngine): JarCookieKey {
   const domain = v.domain.trim();
   const bare = domain.replace(/^\./, '');
-  const stored = v.hostOnly || isIpHost(bare) ? bare : `.${bare}`;
+  const hostOnly = v.hostOnly || isIpHost(bare) || (engine === 'chromium' && isOneLabelHost(bare));
+  const stored = hostOnly ? bare : `.${bare}`;
   return {
     name: v.name.trim(),
     domain: stored,
