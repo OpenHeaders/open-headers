@@ -9,12 +9,13 @@
  * parameters; an operation its parameters, its request body, its
  * responses and its callbacks; a callback a path item under each
  * address; a parameter and a header a schema, or a body under a content
- * type; a request body and a response a body under each content type, a
- * response its headers too; a content type its schema. A reusable part
- * of each kind stands under its section of `components`. Inside a
- * schema, a schema stands where the dialect writes one
+ * type, and the examples each gives by name; a request body and a
+ * response a body under each content type, a response its headers and
+ * its links too; a content type its schema and its named examples. A
+ * reusable part of each kind stands under its section of `components`.
+ * Inside a schema, a schema stands where the dialect writes one
  * (`schema-places`). A place reached any other way holds none of these
- * — an example is data, whatever its keys say.
+ * — what an example says is data, whatever its keys say.
  *
  * A place is a place of the text as written: a part named by a
  * reference is that part's to say, at its own place.
@@ -33,7 +34,9 @@ export type OpenApiHeld =
   | 'response'
   | 'mediaType'
   | 'callback'
-  | 'schema';
+  | 'schema'
+  | 'example'
+  | 'link';
 
 /** A step of the way: how many names it takes, and what stands at its end. */
 interface Step {
@@ -50,6 +53,8 @@ const REUSABLE: Readonly<Record<string, OpenApiHeld>> = {
   requestBodies: 'requestBody',
   callbacks: 'callback',
   pathItems: 'pathItem',
+  examples: 'example',
+  links: 'link',
 };
 
 /** An entry of a map the object holds under a keyword: the keyword, then the entry's name. */
@@ -85,14 +90,18 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
       return first !== undefined ? { takes: 1, held: 'pathItem' } : null;
     case 'parameter':
     case 'header':
-      return first === 'schema' ? { takes: 1, held: 'schema' } : entry(names, 'content', 'mediaType');
+      return first === 'schema'
+        ? { takes: 1, held: 'schema' }
+        : (entry(names, 'content', 'mediaType') ?? entry(names, 'examples', 'example'));
     case 'requestBody':
       return entry(names, 'content', 'mediaType');
     case 'response':
-      return entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType');
+      return entry(names, 'headers', 'header') ?? entry(names, 'content', 'mediaType') ?? entry(names, 'links', 'link');
     case 'mediaType':
-      return first === 'schema' ? { takes: 1, held: 'schema' } : null;
+      return first === 'schema' ? { takes: 1, held: 'schema' } : entry(names, 'examples', 'example');
     case 'schema':
+    case 'example':
+    case 'link':
       return null;
   }
 }

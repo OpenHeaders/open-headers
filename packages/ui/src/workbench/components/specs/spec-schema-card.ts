@@ -61,9 +61,9 @@ export function schemaPartCard(
 ): SpecCardBody {
   const written = valueAt(reading.root, part.path);
   const named = refOf(written) !== undefined;
-  // What a schema read through a reference says is that schema's to change.
+  // What a schema read through a reference says is that schema's to change; the reference is this part's own.
   const at = placeUnder(read);
-  const type = schemaType(dialect, written);
+  const type = schemaType(dialect, written, named ? part.path : undefined);
   const facts = schemaFacts(dialect, read.value);
   const { fields, keyword } = schemaFieldsRead(dialect, read.value, at);
   const said = schemaOwnFields(dialect, read.value, at);

@@ -21,11 +21,17 @@
  * through a reference on the way is another part's to change, and so is
  * the schema under it (`heldBy`): a response an operation names says
  * its schema's places in its own card alone.
+ *
+ * A reference a part writes itself says where it is written, where the
+ * text writes it as a plain value and the format names parts of a kind
+ * there (`openapi-relations`): a schema a type names, the schema a body
+ * is of, and the reusable part an entry stands for (`namesAt`).
  */
 
 import { openApiPartLink } from './openapi-links';
 import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
+import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -41,12 +47,17 @@ import {
   type SpecCardSection,
   type SpecCardTypePart,
 } from './spec-card-shapes';
-import { isRecord, list, own, text } from './spec-doc-values';
+import { isRecord, list, own, refOf, text } from './spec-doc-values';
 import { linksIfAny, namePart } from './spec-reading-card';
 
 export interface OpenApiCardReader {
   reading: OpenApiReading;
   dialect: SchemaDialect;
+  /**
+   * Whether the text writes at a place a reference a page can write
+   * anew by itself, to name another reusable part of its kind.
+   */
+  namesAt: (at: readonly string[]) => boolean;
 }
 
 /** The card of one kind of part; `base` is what the outline gave it, with the part it stands for. */
@@ -58,8 +69,10 @@ export type OpenApiPartCard = (
 ) => SpecCardBody;
 
 export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
+  const namesAt = (at: readonly string[]) => openApiNamesAt(at) !== null && reading.plainKindAt(at) === 'string';
   return {
     reading,
+    namesAt,
     dialect: {
       root: reading.root,
       refPart: (ref) => namePart(reading, ref),
@@ -69,6 +82,7 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
       allowsAt: (at) => openApiSchemaAllowsAt(at) && reading.plainItemsAt(at) !== null,
       describesAt: (at) => reading.takesTextAt(at),
       takesAt: (at) => openApiSchemaAt(at) && reading.takesFieldsAt(at),
+      namesAt,
     },
   };
 }
@@ -80,7 +94,9 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
  * under its keyword — and the type stands beside the heading only where
  * the schema writes none of its own. `at` is where the schema is
  * written, given where the card's part writes it itself: its plain
- * values then say their places, for a page that writes one anew.
+ * values then say their places, for a page that writes one anew, and a
+ * schema written as a reference says beside the heading where that is
+ * written. A name a field of it says again is the field's to write.
  */
 export function schemaSection(
   { dialect }: OpenApiCardReader,
@@ -88,7 +104,7 @@ export function schemaSection(
   schema: unknown,
   at?: readonly string[],
 ): SpecCardSection {
-  const type = schemaType(dialect, schema);
+  const type = schemaType(dialect, schema, refOf(schema) !== undefined ? at : undefined);
   const fields = schemaFields(dialect, schema, at);
   if (fields.length > 0) return fieldsSection(heading, fields, { of: type });
   const said = schemaOwnFields(dialect, schema, at);

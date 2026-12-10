@@ -341,7 +341,12 @@ describe('an operation’s card', () => {
         facts: [],
         required: false,
         deprecated: false,
-        ref: { text: 'Trace', outlineKey: 'component:parameters:Trace' },
+        // The reference is the operation's own, and says where it is written.
+        ref: {
+          text: 'Trace',
+          outlineKey: 'component:parameters:Trace',
+          at: ['paths', '/notes', 'get', 'parameters', '2', '$ref'],
+        },
       },
     ]);
   });

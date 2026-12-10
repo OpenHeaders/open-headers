@@ -7,8 +7,10 @@
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
  * with sections of its own. One written as a reference is read through
- * it and says the reusable part it stands for; what is read under it is
- * that part's to change, and is said so at every step down (`heldBy`).
+ * it and says the reusable part it stands for, with where the reference
+ * is written where its holder writes it itself; what is read under it
+ * is that part's to change, and is said so at every step down
+ * (`heldBy`).
  *
  * An example is its value as the file writes it. A link says the
  * operation it leads to — by its id, or by where it is written — as a
@@ -73,7 +75,7 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
         ? linesSection(EXAMPLE_HEADING, lines)
         : factsSection(EXAMPLE_HEADING, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
       chips: [name],
-      ...standsFor(reading, example),
+      ...standsFor(reading, example, reader.namesAt),
       ...(summary !== undefined ? { summary } : {}),
     });
   }
@@ -113,7 +115,7 @@ export function requestBodySection(reader: OpenApiCardReader, operation: OpenApi
   const body = heldBy(operation, reading.follow(written, [...operation.path, 'requestBody']));
   return [
     partsSection({ kind: 'label', label: 'body' }, bodySections(reader, body), {
-      ...standsFor(reading, body),
+      ...standsFor(reading, body, reader.namesAt),
       ...described(body.value),
     }),
   ];
@@ -150,7 +152,7 @@ function linkField(reader: OpenApiCardReader, name: string, link: OpenApiFollowe
     facts: isRecord(passed)
       ? Object.entries(passed).map(([keyword, value]) => ({ keyword, text: text(value) ?? JSON.stringify(value) }))
       : [],
-    ...standsFor(reader.reading, link),
+    ...standsFor(reader.reading, link, reader.namesAt),
     ...described(link.value),
   });
 }
@@ -198,7 +200,7 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
           reading.follow(own(responses, status), [...operation.path, 'responses', status]),
         );
         return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
-          ...standsFor(reading, response),
+          ...standsFor(reading, response, reader.namesAt),
           ...described(response.value),
         });
       }),

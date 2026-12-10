@@ -4119,6 +4119,23 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(title.locator('[data-testid="spec-visual-field-add"][data-field="format"]')).toHaveCount(0);
   await expect(note).toHaveAttribute('data-open', 'true');
 
+  // A property that names a schema keeps the name as the link that leads there, with a press beside it
+  // that lists the text's schemas: the one picked is written as the reference, and the page's undo key
+  // takes it back from the press.
+  const id = note.locator('[data-testid="spec-card-field"][data-field="id"]');
+  await expect(id.getByTestId('spec-card-field-type')).toHaveText('NoteId');
+  await id.getByTestId('spec-visual-value-names').click();
+  await expect(page.getByTestId('spec-visual-value-pick-option')).toHaveText(['NoteId', 'Note', 'NoteInput', 'Error']);
+  await page
+    .locator('[data-testid="spec-visual-value-pick-option"][data-value="#/components/schemas/NoteInput"]')
+    .click();
+  await expect(id.getByTestId('spec-card-field-type')).toHaveText('NoteInput');
+  await expect(id.locator('[data-testid="spec-card-go"][data-outline-key="schema:NoteInput"]')).toHaveCount(1);
+  await expect(note).toHaveAttribute('data-open', 'true');
+  await expect(id.getByTestId('spec-visual-value-names')).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(id.getByTestId('spec-card-field-type')).toHaveText('NoteId');
+
   // Add path at the section's head: the new path's name is a field at its own head, and the name typed is
   // written. The caret stands on the path, so its head ends with what is done with it.
   await head('paths').getByTestId('spec-visual-add').click();

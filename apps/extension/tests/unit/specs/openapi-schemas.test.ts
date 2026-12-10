@@ -161,9 +161,12 @@ describe('where a reusable schema of an OpenAPI text says its values are written
     expect(title?.required).toBe(true);
     // It says where it is written itself, for what it can also say; one written as a reference says none.
     expect(title?.at).toEqual([...NOTE, 'properties', 'title']);
-    // A property written as a reference is the named schema's: its name leads there, and no place is said.
+    // A property written as a reference is the named schema's: its name leads there and says where the
+    // reference is written, and the property says no place of its own.
     const id = fields.find((field) => field.name === 'id');
-    expect(id?.type).toEqual([{ text: 'NoteId', outlineKey: 'schema:NoteId' }]);
+    expect(id?.type).toEqual([
+      { text: 'NoteId', outlineKey: 'schema:NoteId', at: [...NOTE, 'properties', 'id', '$ref'] },
+    ]);
     expect(id?.at).toBeUndefined();
     expect(fields.map((field) => field.requiredAt)).toEqual(fields.map(() => [...NOTE, 'required']));
   });

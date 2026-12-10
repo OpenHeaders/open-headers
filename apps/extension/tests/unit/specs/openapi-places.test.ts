@@ -9,9 +9,11 @@
  * response its headers and a body under each content type, as a request
  * body and a parameter offered by content type do; a schema stands
  * under a parameter, a header and a content type, and inside a schema
- * wherever the dialect writes one. A reusable part of each kind stands
- * under its section. A keyword or a value of an object is no object,
- * and a place reached another way holds none.
+ * wherever the dialect writes one; an example stands by its name under
+ * a content type, a parameter and a header, and a link under a
+ * response. A reusable part of each kind stands under its section. A
+ * keyword or a value of an object is no object, what an example says is
+ * data, and a place reached another way holds none.
  */
 
 import { openApiHeldAt } from '@openheaders/ui/workbench/components/specs/openapi-places';
@@ -61,6 +63,19 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('paths /notes get responses 200 content application/json schema')).toBe('schema');
     expect(held('components schemas Note properties tags items')).toBe('schema');
     expect(held('components schemas Note allOf 0 properties id')).toBe('schema');
+  });
+
+  it('is an example by its name under a content type, a parameter and a header, and a link under a response', () => {
+    expect(held('paths /notes get responses 200 content application/json examples firstPage')).toBe('example');
+    expect(held('components parameters limit examples small')).toBe('example');
+    expect(held('components headers RateLimitRemaining examples low')).toBe('example');
+    expect(held('components examples notePage')).toBe('example');
+    expect(held('paths /notes post responses 201 links readCreatedNote')).toBe('link');
+    expect(held('components links readNote')).toBe('link');
+    // What an example says is data, and the one example a content type writes itself has no name.
+    expect(held('components examples notePage value schema')).toBeNull();
+    expect(held('paths /notes get responses 200 content application/json example')).toBeNull();
+    expect(held('paths /notes post requestBody examples text')).toBeNull();
   });
 
   it('is nothing for a keyword or a value of an object, and for a place reached another way', () => {

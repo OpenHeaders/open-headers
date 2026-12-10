@@ -1,6 +1,17 @@
 /**
- * What else in an OpenAPI text names a part — asked before the part is
- * taken out, since what names it would then lead nowhere.
+ * OpenAPI's relations — which parts of an OpenAPI text a reference can
+ * name, and what else in the text names a part.
+ *
+ * A reference stands where an object of the document would
+ * (`openapi-places`), and names a reusable part of that object's kind:
+ * a schema a reusable schema, a response a reusable response, and so a
+ * parameter, a header, a request body, an example, a link, a callback
+ * and a path item. A content type and an operation are written in place
+ * and name none. A part is named by a pointer to where it is written,
+ * and a part written as a reference names another, never itself.
+ *
+ * What names a part is asked before the part is taken out, since what
+ * names it would then lead nowhere.
  *
  * A reference to the part, or to anything written under it, is the
  * reader's to find (`spec-reading`). Two kinds of part are named by
@@ -14,8 +25,51 @@
  */
 
 import { openApiOperations, openApiOperationsTagged } from './openapi-links';
+import type { OpenApiComponentKind } from './openapi-part-keys';
+import { type OpenApiHeld, openApiHeldAt } from './openapi-places';
 import type { OpenApiPart, OpenApiReading } from './openapi-reading';
-import { isRecord, list, own } from './spec-doc-values';
+import { isLocalRef, isRecord, list, own, pointerOf, pointerSegments, text, valueAt } from './spec-doc-values';
+import type { SpecValuePart } from './spec-value-shapes';
+
+/** The kind of reusable part a reference names, by what would stand in its place. */
+const NAMED: Readonly<Partial<Record<OpenApiHeld, OpenApiComponentKind>>> = {
+  schema: 'schemas',
+  parameter: 'parameters',
+  header: 'headers',
+  requestBody: 'requestBodies',
+  response: 'responses',
+  example: 'examples',
+  link: 'links',
+  callback: 'callbacks',
+  pathItem: 'pathItems',
+};
+
+/**
+ * The kind of reusable part the reference written at a place names;
+ * null for a place that is no reference, and for one where the format
+ * takes none.
+ */
+export function openApiNamesAt(at: readonly string[]): OpenApiComponentKind | null {
+  if (at[at.length - 1] !== '$ref') return null;
+  const held = openApiHeldAt(at.slice(0, -1));
+  return held === null ? null : (NAMED[held] ?? null);
+}
+
+/**
+ * The parts the reference written at a place can name, the one it names
+ * marked; null for a place that is no such reference.
+ */
+export function openApiNamedAt(reading: OpenApiReading, at: readonly string[]): readonly SpecValuePart[] | null {
+  const kind = openApiNamesAt(at);
+  if (kind === null) return null;
+  const holder = pointerOf(at.slice(0, -1));
+  const written = text(valueAt(reading.root, at));
+  const named = written !== undefined && isLocalRef(written) ? reading.partAt(pointerSegments(written)) : undefined;
+  return reading
+    .componentsOf(kind)
+    .map((part) => ({ written: pointerOf(part.path), name: part.name, said: part === named }))
+    .filter((part) => part.written !== holder);
+}
 
 /** What a part goes by where another is said to name it. */
 function called(part: OpenApiPart): string {

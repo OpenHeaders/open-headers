@@ -2,8 +2,9 @@
  * A parameter and a header as OpenAPI's cards say them: a field by its
  * name, with its schema's type, what the schema says beside it, whether
  * a call must carry it and its description. One written as a reference
- * is read through it and says the reusable part it stands for. One its
- * holder writes in place says where its schema's values are written;
+ * is read through it and says the reusable part it stands for, with
+ * where the reference is written where its holder writes it itself. One
+ * its holder writes in place says where its schema's values are written;
  * one read through a reference, and one an operation takes from its
  * path item, is another part's to change and says no place.
  *
@@ -31,7 +32,7 @@ import {
 } from './spec-card-shapes';
 import { isRecord, list, own, text } from './spec-doc-values';
 import { heldBy, placeUnder } from './spec-reading';
-import { described, describedAt, fieldsIfAny, lineFields, namePart, standsFor, unread } from './spec-reading-card';
+import { described, describedAt, fieldsIfAny, lineFields, standsFor, unread } from './spec-reading-card';
 
 const PLACE_LABELS: ReadonlyMap<string, SpecCardHeadingLabel> = new Map([
   ['path', 'pathParameters'],
@@ -68,7 +69,11 @@ function saidSchema(value: unknown): SaidSchema {
  * its schema's type and what the schema says beside it are written, for
  * a page that writes one anew.
  */
-function entryField({ reading, dialect }: OpenApiCardReader, name: string, entry: OpenApiFollowed): SpecCardField {
+function entryField(
+  { reading, dialect, namesAt }: OpenApiCardReader,
+  name: string,
+  entry: OpenApiFollowed,
+): SpecCardField {
   const { schema, under } = saidSchema(entry.value);
   const at = under !== undefined ? placeUnder(entry, ...under) : undefined;
   return {
@@ -77,7 +82,7 @@ function entryField({ reading, dialect }: OpenApiCardReader, name: string, entry
     facts: schemaFacts(dialect, schema, at),
     required: own(entry.value, 'required') === true,
     deprecated: own(entry.value, 'deprecated') === true,
-    ...standsFor(reading, entry),
+    ...standsFor(reading, entry, namesAt),
     ...described(entry.value),
   };
 }
@@ -95,7 +100,8 @@ function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Param
     const entry = heldBy(holder, reading.follow(raw, [...holder.path, 'parameters', String(index)]));
     const name = text(own(entry.value, 'name'));
     if (name === undefined) {
-      if (entry.ref !== undefined) parameters.unread.push(plainField('$ref', { type: [namePart(reading, entry.ref)] }));
+      const { ref } = standsFor(reading, entry, reader.namesAt);
+      if (ref !== undefined) parameters.unread.push(plainField('$ref', { type: [ref] }));
       return;
     }
     const place = text(own(entry.value, 'in')) ?? '';

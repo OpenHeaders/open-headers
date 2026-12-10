@@ -24,9 +24,11 @@
  * the reader's to say (`describesAt`). A property says where it is
  * written itself, for a page that writes under it what it does not say
  * yet: whether the text takes a keyword there is the reader's to say
- * (`takesAt`), and one written as a reference says none. A schema read
- * through a reference is another part's to change, and nothing under it
- * says a place.
+ * (`takesAt`), and one written as a reference says none. A schema a
+ * type names says where the reference to it is written, for a page that
+ * names another schema in its place: whether the text takes one there
+ * is the reader's to say (`namesAt`). A schema read through a reference
+ * is another part's to change, and nothing under it says a place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -65,6 +67,11 @@ export interface SchemaDialect {
    * so that the text takes a line more.
    */
   takesAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether the text writes at a place a reference a page can write
+   * anew by itself, to name another part of the text in its place.
+   */
+  namesAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -96,11 +103,18 @@ export function joinedTypes(members: SpecCardTypePart[][], joiner: string): Spec
   return members.flatMap((member, index) => (index === 0 ? member : [{ text: joiner }, ...member]));
 }
 
+/** A schema a schema written at `at` names by a reference: its name, and where the reference is written where the text takes another. */
+function namedSchema(dialect: SchemaDialect, ref: string, at: Place): SpecCardTypePart {
+  const place = under(at, '$ref');
+  const named = dialect.refPart(ref);
+  return place !== undefined && dialect.namesAt?.(place) === true ? { ...named, at: place } : named;
+}
+
 /** A schema's declared type, a schema it names kept as a name that leads to it. */
 export function schemaType(dialect: SchemaDialect, schema: unknown, at?: Place, depth = 0): SpecCardTypePart[] {
   if (!isRecord(schema) || depth > MAX_SCHEMA_DEPTH) return [];
   const ref = refOf(schema);
-  if (ref !== undefined) return [dialect.refPart(ref)];
+  if (ref !== undefined) return [namedSchema(dialect, ref, at)];
   for (const [keyword, joiner] of COMPOSERS) {
     const members = list(schema[keyword])
       .map((member, index) => schemaType(dialect, member, under(at, keyword, String(index)), depth + 1))

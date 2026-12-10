@@ -4454,6 +4454,72 @@ describe('an OpenAPI text on the page', () => {
     expect(within(field('WWW-Authenticate')).queryByTestId('spec-visual-value')).toBeNull();
   });
 
+  it('makes a name a reference writes a pick of the parts it can name, and asks the tab for the pointer to the one picked', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    const picks = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-value-names');
+    const listed = () => screen.getAllByTestId('spec-visual-value-pick-option');
+    // A property's schema: its name stays the link that leads to it, with a press of its own beside it.
+    sayCaret('components', 'components:schemas', 'schema:Note');
+    const id = within(rowOf('schema:Note'))
+      .getAllByTestId('spec-card-field')
+      .find((drawn) => drawn.getAttribute('data-field') === 'id') as HTMLElement;
+    expect(within(id).getByTestId('spec-card-go').textContent).toBe('NoteId');
+    expect(within(id).queryByTestId('spec-visual-value')).toBeNull();
+    fireEvent.click(within(id).getByTestId('spec-visual-value-names'));
+    expect(listed().map((option) => option.textContent)).toEqual([
+      'NoteId',
+      'Note',
+      'NoteInput',
+      'NotePage',
+      'Problem',
+      'Unused',
+    ]);
+    fireEvent.click(listed()[4]);
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['components', 'schemas', 'Note', 'properties', 'id', '$ref'], text: '#/components/schemas/Problem' }],
+    ]);
+    // An operation's own: a parameter it names, the schema a body is of beside its content type, the
+    // responses it stands for after their arrows. A header and an example have no other to name here,
+    // and what stands under a response it names is that response's row's to change.
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    expect(picks(LIST_NOTES).map((press) => press.getAttribute('aria-label'))).toEqual([
+      'limit',
+      'NotePage',
+      'Unauthorized',
+      './errors.yaml#/Problem',
+    ]);
+    const body = within(rowOf(LIST_NOTES)).getAllByTestId('spec-card-of')[0];
+    expect(within(body).getByTestId('spec-card-go').textContent).toBe('NotePage');
+    fireEvent.click(within(body).getByTestId('spec-visual-value-names'));
+    fireEvent.click(listed()[1]);
+    const LIST = ['paths', '/notes', 'get'];
+    expect(asked.onValue.mock.calls[1]).toEqual([
+      {
+        path: [...LIST, 'responses', '200', 'content', 'application/json', 'schema', '$ref'],
+        text: '#/components/schemas/Note',
+      },
+    ]);
+    fireEvent.click(picks(LIST_NOTES)[2]);
+    expect(listed().map((option) => option.textContent)).toEqual(['Unauthorized', 'NotFound']);
+    fireEvent.click(listed()[1]);
+    expect(asked.onValue.mock.calls[2]).toEqual([
+      { path: [...LIST, 'responses', '401', '$ref'], text: '#/components/responses/NotFound' },
+    ]);
+    // The row's own line names what its part stands for with no press: its values stand in its body.
+    sayCaret('paths', 'path:/me');
+    expect(screen.queryAllByTestId('spec-visual-value-names')).toEqual([]);
+  });
+
+  it('draws a name with no press beside it where the text takes no edit from the page: one written in JSON', () => {
+    sayNotes('json');
+    renderFace();
+    sayCaret('components', 'components:schemas', 'schema:Note');
+    expect(screen.queryAllByTestId('spec-visual-value-names')).toEqual([]);
+    expect(within(rowOf('schema:Note')).getAllByTestId('spec-card-go')[0].textContent).toBe('NoteId');
+  });
+
   it('ends a schema’s property with the fold of what its type can also say, and asks the tab for the keyword pressed', () => {
     sayNotes();
     const asked = asks();

@@ -13,7 +13,9 @@
  * it anew, and so does a description and a list of names — each only
  * where what says it writes it itself: one read through a reference is
  * another part's to change and says no place, and nor does anything
- * read under it (`writesItself`).
+ * read under it (`writesItself`). The reference itself is its holder's:
+ * the part an entry stands for says where the reference to it is
+ * written, where a format's cards say the text takes another there.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -31,7 +33,7 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
 import { SPEC_FORMAT_LABELS } from './spec-format-labels';
-import { type SpecFollowed, type SpecReading, writesItself } from './spec-reading';
+import { namedAt, type SpecFollowed, type SpecReading, writesItself } from './spec-reading';
 
 /** A reference as a name, leading to its part where the text holds one. */
 export function namePart(reading: SpecReading, ref: string): SpecCardTypePart {
@@ -68,8 +70,22 @@ export function describedAt(
   return writesItself(read) && reading.takesTextAt(at) ? { ...said, descriptionAt: at } : said;
 }
 
-export function standsFor(reading: SpecReading, followed: SpecFollowed): { ref?: SpecCardTypePart } {
-  return followed.ref !== undefined ? { ref: namePart(reading, followed.ref) } : {};
+/**
+ * The part an entry written as a reference stands for, as a name that
+ * leads to it. The name says where the reference is written, for a page
+ * that names another part in its place, where what holds the entry
+ * writes it itself and the format says the text takes one there
+ * (`namesAt`); a format that says nothing names no place.
+ */
+export function standsFor(
+  reading: SpecReading,
+  followed: SpecFollowed,
+  namesAt?: (at: readonly string[]) => boolean,
+): { ref?: SpecCardTypePart } {
+  if (followed.ref === undefined) return {};
+  const at = namedAt(followed);
+  const named = namePart(reading, followed.ref);
+  return { ref: at !== undefined && namesAt?.(at) === true ? { ...named, at } : named };
 }
 
 export function isPlain(value: unknown): boolean {

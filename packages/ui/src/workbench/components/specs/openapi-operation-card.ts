@@ -150,7 +150,7 @@ function callbacksSection(reader: OpenApiCardReader, operation: OpenApiFollowed)
   const written: SpecCardSection[] = [];
   for (const name of Object.keys(callbacks)) {
     const callback = heldBy(operation, reading.follow(own(callbacks, name), [...operation.path, 'callbacks', name]));
-    if (callback.ref !== undefined) named.push(plainField(name, standsFor(reading, callback)));
+    if (callback.ref !== undefined) named.push(plainField(name, standsFor(reading, callback, reader.namesAt)));
     else written.push(partsSection({ kind: 'text', text: name }, callbackSections(reader, callback)));
   }
   return [

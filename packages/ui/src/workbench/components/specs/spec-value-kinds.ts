@@ -9,11 +9,11 @@
  * the format says whether the place takes one of a set and no other —
  * a field of a part (`asyncapi-fields`), a schema's type
  * (`asyncapi-schemas`) — or names another part of the text and which it
- * can name (`asyncapi-relations`); anywhere else a value is a text, and
- * where the place takes one of a set the format leaves open the text
- * comes with the set's known members (`asyncapi-open-sets`). A card
- * says what the document wrote and where, and no more: a view that
- * changes no text asks nothing here.
+ * can name (`asyncapi-relations`, `openapi-relations`); anywhere else a
+ * value is a text, and where the place takes one of a set the format
+ * leaves open the text comes with the set's known members
+ * (`asyncapi-open-sets`). A card says what the document wrote and
+ * where, and no more: a view that changes no text asks nothing here.
  */
 
 import { asyncApiFieldValues } from './asyncapi-fields';
@@ -21,6 +21,7 @@ import { asyncApiKnownAt } from './asyncapi-open-sets';
 import { asyncApiNamedAt } from './asyncapi-relations';
 import { asyncApiSchemaTypesAt } from './asyncapi-schemas';
 import { openApiFieldValues } from './openapi-fields';
+import { openApiNamedAt } from './openapi-relations';
 import { openApiSchemaTypesAt } from './openapi-schemas';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueKind } from './spec-value-shapes';
@@ -36,9 +37,10 @@ const TRUE_OR_FALSE: SpecValueKind = { kind: 'oneOf', values: ['true', 'false'] 
  * What the value written at `at` can be written as; a text for a place
  * no reader reads. What the text's syntax says of the place holds for
  * every format a reader reads. Of a string, an OpenAPI text says the
- * sets its parts' fields take one of (`openapi-fields`) and a schema's
- * type (`openapi-schemas`); what else a format says is AsyncAPI's as
- * yet.
+ * sets its parts' fields take one of (`openapi-fields`), a schema's
+ * type (`openapi-schemas`) and the parts a reference can name
+ * (`openapi-relations`); the known members of an open set are
+ * AsyncAPI's as yet.
  */
 export function specValueKind(source: SpecCardSource, at: readonly string[]): SpecValueKind {
   const { document } = source;
@@ -49,7 +51,9 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (written !== 'string') return TEXT;
   if (document.format === 'openapi') {
     const set = openApiFieldValues(document.reading, at) ?? openApiSchemaTypesAt(at);
-    return set === null ? TEXT : { kind: 'oneOf', values: set };
+    if (set !== null) return { kind: 'oneOf', values: set };
+    const named = openApiNamedAt(document.reading, at);
+    return named === null ? TEXT : { kind: 'part', parts: named };
   }
   const values = asyncApiFieldValues(document.reading, at) ?? asyncApiSchemaTypesAt(document.reading, at);
   if (values !== null) return { kind: 'oneOf', values };

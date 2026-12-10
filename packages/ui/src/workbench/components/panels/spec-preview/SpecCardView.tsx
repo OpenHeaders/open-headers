@@ -18,8 +18,11 @@
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
- * value is drawn (`DrawValue`) — a field's own, and what a field says
- * beside its type — as a spec's page does for an open row
+ * value is drawn (`DrawValue`) — a field's own, what a field says
+ * beside its type, and a name whose reference the text takes anew: a
+ * schema a type names, the schema a section's fields are of, the
+ * reusable part a section or a field stands for — as a spec's page does
+ * for an open row
  * and for its head, how a list is (`DrawList`) — of names, in place of
  * the names the card lists, or of plain values, in place of the fact
  * that reads them — how a description is (`DrawText`), a part's and a
@@ -293,13 +296,21 @@ const TypeText: React.FC<{
   </span>
 );
 
-/** The reusable part a card or a section stands for, where the document wrote a reference. */
-export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal }> = ({ part, onReveal }) => {
+/**
+ * The reusable part a card, a section or a field stands for, where the
+ * document wrote a reference; drawn as the host says where the name
+ * says the reference's place.
+ */
+export const StandsFor: React.FC<{ part: SpecCardTypePart; onReveal: Reveal; drawValue?: DrawValue }> = ({
+  part,
+  onReveal,
+  drawValue,
+}) => {
   const { token } = theme.useToken();
   return (
     <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-ref">
       <span style={{ color: token.colorTextTertiary }}>→ </span>
-      <TypeText parts={[part]} onReveal={onReveal} />
+      <TypeText parts={[part]} onReveal={onReveal} drawValue={drawValue} />
     </span>
   );
 };
@@ -420,7 +431,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
       {field.ref !== undefined && (
         // A line of its own: a reusable part's name is as long as its author made it, and the columns keep their room.
         <div className="oh-spec-card-prop-ref" data-testid="spec-card-field-ref">
-          <StandsFor part={field.ref} onReveal={onReveal} />
+          <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />
         </div>
       )}
       {description !== null && (
@@ -474,7 +485,7 @@ const FactRow: React.FC<FieldRowProps> = ({
               marks={field.marks === true}
             />
           ))}
-        {field.ref !== undefined && <StandsFor part={field.ref} onReveal={onReveal} />}
+        {field.ref !== undefined && <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />}
         {field.facts.length > 0 && (
           <span style={{ color: token.colorTextSecondary, overflowWrap: 'anywhere' }}>
             <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
@@ -581,17 +592,17 @@ const Section: React.FC<{
               {chip}
             </Tag>
           ))}
-          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} />}
+          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />}
           {section.kind === 'fields' && section.of.length > 0 && (
-            <span style={{ color: token.colorTextSecondary, fontWeight: 400 }}>
-              <TypeText parts={section.of} onReveal={onReveal} />
+            <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-of">
+              <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
             </span>
           )}
         </div>
       )}
       {heading === null && section.kind === 'fields' && section.of.length > 0 && (
-        <div style={{ color: token.colorTextSecondary, padding: '3px 0' }}>
-          <TypeText parts={section.of} onReveal={onReveal} />
+        <div style={{ color: token.colorTextSecondary, padding: '3px 0' }} data-testid="spec-card-of">
+          <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
         </div>
       )}
       {section.summary !== undefined && (
