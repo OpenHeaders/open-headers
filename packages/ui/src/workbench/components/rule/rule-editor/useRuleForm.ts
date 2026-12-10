@@ -15,7 +15,7 @@ import type {
   WsRule,
 } from '@openheaders/core/types';
 import { buildEmptyRule, type DraftUrlStrategy, type RuleSeed } from '@openheaders/core/utils';
-import { useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { Form, type FormInstance } from 'antd';
 import {
@@ -38,6 +38,8 @@ import {
   buildDraftHeaders,
 } from '../../../draft-conditions';
 import { buildRule } from '../../rule-fields/build-rule';
+
+const handedRule = handedItemOf(RULE_ENTITY_TYPE);
 
 interface UseRuleFormArgs {
   liveRule: Rule | null | undefined;
@@ -346,6 +348,13 @@ export function useRuleForm({
           setDefaultHeaderTab(reqLen, resLen);
         }
       }
+    },
+    // The name and the switch are the saved rule's, never the draft's:
+    // a handed version is laid in under them.
+    handed: (version) => {
+      const rule = handedRule(version);
+      if (rule === null || liveRule == null) return null;
+      return { ...rule, name: liveRule.name, enabled: liveRule.enabled };
     },
   });
   // Create mode: the editor is dirty from the moment it opens — there's

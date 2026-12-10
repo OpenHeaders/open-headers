@@ -11,8 +11,10 @@
  * logic that every editor used to hand-roll.
  */
 
+import type { NotAcceptedVersion } from '@openheaders/core/protocol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type EntityReprimeScope, useEntityReprime } from '../forms';
+import { type HandedDraft, subscribeHandedDrafts } from './handed-draft-bus';
 
 export interface UseReprimeInput<E> {
   liveEntity: E | null | undefined;
@@ -31,6 +33,11 @@ export interface UseReprimeInput<E> {
    *  advance per-editor baselines (e.g. conflict tracker baseline)
    *  without re-implementing the gating. */
   onPrimed?: (entity: E) => void;
+  /** Reads this editor's entity out of a version handed to its scope
+   *  (`handed-draft-bus`). With it the editor shows such a version as
+   *  an unsaved draft over the saved entity — `populate` runs with it
+   *  and the baseline stays where it was. Without it none is taken. */
+  handed?: (version: NotAcceptedVersion) => E | null;
 }
 
 export interface UseReprimeOutput {
@@ -39,7 +46,7 @@ export interface UseReprimeOutput {
 }
 
 export function useReprime<E>(input: UseReprimeInput<E>): UseReprimeOutput {
-  const { liveEntity, scope, enabled, formFingerprint, signature, populate, onPrimed } = input;
+  const { liveEntity, scope, enabled, formFingerprint, signature, populate, onPrimed, handed } = input;
 
   const [primedFingerprint, setPrimedFingerprint] = useState<string | null>(null);
   // The baseline the form has actually converged onto at least once.
@@ -101,6 +108,41 @@ export function useReprime<E>(input: UseReprimeInput<E>): UseReprimeOutput {
     const entity = liveEntityRef.current;
     if (entity) onPrimedRef.current?.(entity);
   }, [formFingerprint, liveFingerprint, primedFingerprint]);
+
+  const handedRef = useRef(handed);
+  handedRef.current = handed;
+  const populateRef = useRef(populate);
+  populateRef.current = populate;
+  const signatureRef = useRef(signature);
+  signatureRef.current = signature;
+
+  const takesHanded = handed !== undefined;
+  const { entityType, entityId } = scope;
+  const [handedDraft, setHandedDraft] = useState<HandedDraft | null>(null);
+  useEffect(() => {
+    if (!takesHanded || !entityId) return;
+    return subscribeHandedDrafts(entityType, entityId, setHandedDraft);
+  }, [takesHanded, entityType, entityId]);
+
+  // A handed version waits for the form to settle on the saved entity:
+  // laid in sooner, its difference would read as the settling transient
+  // and never as a draft. Unsaved typing is the person's and stays.
+  const settled = primedFingerprint !== null && settledFingerprint === primedFingerprint;
+  useEffect(() => {
+    if (handedDraft === null || !enabled || !settled) return;
+    setHandedDraft(null);
+    if (isDirty) {
+      handedDraft.tell('typing-kept');
+      return;
+    }
+    const entity = handedRef.current?.(handedDraft.version) ?? null;
+    if (entity === null || signatureRef.current(entity) === primedFingerprint) {
+      handedDraft.tell('nothing-to-show');
+      return;
+    }
+    populateRef.current(entity);
+    handedDraft.tell('shown');
+  }, [handedDraft, enabled, settled, isDirty, primedFingerprint]);
 
   return { isDirty, primedFingerprint };
 }

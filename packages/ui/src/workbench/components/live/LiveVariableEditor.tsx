@@ -35,7 +35,7 @@ import { LIVE_VARIABLE_ENTITY_TYPE } from '@openheaders/core/sync';
 import { EntityScopeProvider, LIVE_VARIABLE_FIELD, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import type { LiveVariable } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { App, Button, Input, InputNumber, Select, Tag, Typography, theme } from 'antd';
@@ -134,6 +134,7 @@ const EditMode: React.FC<EditProps> = ({
       setBaselineRef.current(e);
       baselineLiveVariableRef.current = e;
     },
+    handed: handedItemOf(LIVE_VARIABLE_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

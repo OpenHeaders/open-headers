@@ -86,7 +86,7 @@ import { canonicalJson, LIVE_WORKFLOW_ENTITY_TYPE } from '@openheaders/core/sync
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { EntityConflictBanner, EntityConflictDialog, hasDialogOnlyConflict } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useLiveWorkflowConflictResolution } from './use-live-workflow-conflict-resolution';
 import { applyLiveWorkflowPublish } from '@openheaders/ui/shared/sync/live-workflow-write-client';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
@@ -168,6 +168,8 @@ const draftFromWorkflow = draftFromWorkflowCore;
 
 /** The place button's words on this header are a workflow's. */
 const WORKFLOW_SUBJECT: WorkflowPlaceSubject = { kind: 'workflow' };
+
+const handedWorkflow = handedItemOf(LIVE_WORKFLOW_ENTITY_TYPE);
 
 // ── The header's Run (both modes) ──────────────────────────────────
 
@@ -336,6 +338,8 @@ const EditMode: React.FC<EditProps> = ({
       seedAppliedRef.current = true;
       replaceDraft((d) => (d ? stageSeedSteps(d, seedSteps, { captureBody: false }) : d));
     },
+    // A workflow this build cannot edit takes no edit, a handed one neither.
+    handed: (version) => (needsUpdate ? null : handedWorkflow(version)),
   });
   const isDirty = reprime.isDirty;
 

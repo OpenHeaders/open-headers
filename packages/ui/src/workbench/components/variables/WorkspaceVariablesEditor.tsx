@@ -37,7 +37,7 @@ import {
   EntityConflictDialog,
   useAutoMergeForm,
 } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import EditorHeader from '../shell/EditorHeader';
 import VariableTable, { type VariableTableConflictBridge } from '../panels/VariableTable';
@@ -93,6 +93,7 @@ const WorkspaceVariablesEditor: React.FC<WorkspaceVariablesEditorProps> = ({ onD
       setBaselineRef.current({ uid: WORKSPACE_VARIABLES_ID, variables: e.variables });
       baselineVariablesRef.current = e.variables;
     },
+    handed: handedItemOf(WORKSPACE_VARIABLES_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

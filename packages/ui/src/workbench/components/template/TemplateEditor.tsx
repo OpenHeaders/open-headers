@@ -42,7 +42,7 @@ import {
   type PathConflict,
   useAutoMergeForm,
 } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { getRuleTypeLabel } from '../../hooks/tab-openers/shared';
 import ConditionEditor from '../rule/ConditionEditor';
@@ -180,6 +180,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({ templateUid, onDirtyCha
       setBaselineRef.current(t);
       baselineTemplateRef.current = t;
     },
+    handed: handedItemOf(TEMPLATE_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

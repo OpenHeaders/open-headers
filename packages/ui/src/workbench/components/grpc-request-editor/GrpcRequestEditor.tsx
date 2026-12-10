@@ -46,7 +46,7 @@ import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { applySpecCreate } from '@openheaders/ui/shared/sync/spec-write-client';
@@ -214,6 +214,7 @@ const GrpcRequestEditor: React.FC<GrpcRequestEditorProps> = ({
     formFingerprint,
     signature: (e) => stableStringify(canonicalGrpcRequestProjection(e)),
     populate: (e) => setDraft(draftFromGrpcRequest(e)),
+    handed: handedItemOf(GRPC_REQUEST_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

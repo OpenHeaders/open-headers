@@ -46,7 +46,7 @@ import type { Mock, MockRoute } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
 import { EntityConflictBanner, EntityConflictDialog } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useEnvironments } from '@openheaders/ui/shared/hooks/readers/useEnvironments';
 import { useMocks } from '@openheaders/ui/shared/hooks/readers/useMocks';
 import { applyMockSave } from '@openheaders/ui/shared/sync/mock-write-client';
@@ -191,6 +191,7 @@ const MockEditorTab: React.FC<MockEditorTabProps> = ({
     onPrimed: (saved) => {
       baseRef.current = draftFromMock(saved);
     },
+    handed: handedItemOf(MOCK_ENTITY_TYPE),
   });
 
   // Another surface saved while this draft holds edits: the draft takes

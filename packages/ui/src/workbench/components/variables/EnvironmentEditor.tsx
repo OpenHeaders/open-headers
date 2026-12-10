@@ -33,7 +33,7 @@ import {
   EntityConflictDialog,
   useAutoMergeForm,
 } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { useEnvSwitcher } from '../../services/env-switcher';
@@ -109,6 +109,7 @@ const EnvironmentEditor: React.FC<EnvironmentEditorProps> = ({ environmentUid, o
       setBaselineRef.current({ uid: e.uid, variables: e.variables });
       baselineVariablesRef.current = e.variables;
     },
+    handed: handedItemOf(ENVIRONMENT_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

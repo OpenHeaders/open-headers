@@ -49,7 +49,7 @@ import {
 import { EntityScopeProvider, useSetActiveFieldFocus } from '@openheaders/ui/shared/awareness';
 import { readFieldPath } from '@openheaders/ui/shared/awareness/field-path';
 import { EntityConflictBanner, EntityConflictDialog, hasDialogOnlyConflict } from '@openheaders/ui/shared/conflicts';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { ensureScheme, needsSchemeNormalization } from '@openheaders/ui/shared/fetch';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
@@ -394,6 +394,7 @@ const RequestEditor: React.FC<RequestEditorProps> = ({
       baselineRequestRef.current = e;
       setSavedRequest(e);
     },
+    handed: handedItemOf(REQUEST_ENTITY_TYPE),
   });
   // Create mode: dirty until Save mints the entity. Edit mode: hook owns
   // the `formFp !== primedFp` comparison (BC1 by construction).

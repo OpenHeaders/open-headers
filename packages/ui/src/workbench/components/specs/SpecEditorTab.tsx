@@ -74,7 +74,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider, PresenceBadge, useLocalInstanceId } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSpecRulesFile } from '@openheaders/ui/shared/hooks/readers/useSpecRulesFile';
 import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
@@ -150,6 +150,8 @@ const SURFACE_ID = 'workbench';
 /** Dirty keys on the buffer alone — rename reprimes nothing. */
 const fileSignature = (f: SpecFile) => f.content;
 
+const handedSpec = handedItemOf(SPEC_ENTITY_TYPE);
+
 interface SpecEditorTabProps {
   specUid: string;
   workspaceId: string | null;
@@ -186,6 +188,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     formFingerprint: draft,
     signature: fileSignature,
     populate: (f) => setDraft(f.content),
+    // The draft is the root file's text: a handed spec is read to that file.
+    handed: (version) => {
+      const handed = handedSpec(version);
+      return handed === null ? null : specRootFile(handed);
+    },
   });
   const isDirty = reprime.isDirty;
 

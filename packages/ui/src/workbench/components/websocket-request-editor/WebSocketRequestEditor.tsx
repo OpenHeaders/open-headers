@@ -43,7 +43,7 @@ import { binaryEncodingError, generateUid } from '@openheaders/core/utils';
 import { ShortcutHintTitle, ShortcutKbd } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { Allotment } from 'allotment';
@@ -206,6 +206,7 @@ const WebSocketRequestEditor: React.FC<WebSocketRequestEditorProps> = ({
     formFingerprint,
     signature: (e: WebSocketRequestEntity) => stableStringify(canonicalWebSocketRequestProjection(e)),
     populate: (e: WebSocketRequestEntity) => rawSetDraft(draftFromWebSocketRequest(e)),
+    handed: handedItemOf(WEBSOCKET_REQUEST_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

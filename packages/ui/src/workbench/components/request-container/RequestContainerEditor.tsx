@@ -43,7 +43,7 @@ import type {
 } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import type { SyncSimpleResult } from '@openheaders/ui/shared/sync/apply-payload';
 import { useVariableMutator } from '@openheaders/ui/shared/hooks/mutators/useVariableMutator';
@@ -258,6 +258,7 @@ const RequestContainerEditor: React.FC<RequestContainerEditorProps> = ({
     signature: (e) => draftSignature(draftOf(e)),
     populate: (e) => setDraft(draftOf(e)),
     onPrimed: (e) => onPrimedRef.current(e.variables ?? EMPTY_VARS),
+    handed: handedItemOf(REQUEST_COLLECTION_ENTITY_TYPE, REQUEST_FOLDER_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

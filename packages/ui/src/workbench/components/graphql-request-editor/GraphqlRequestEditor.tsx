@@ -57,7 +57,7 @@ import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { getResponseExampleSyncMirrorForWorkspace } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { useSecretManagerReferenceCount } from '@openheaders/ui/shared/secret-manager-references';
@@ -356,6 +356,7 @@ const GraphqlRequestEditor: React.FC<GraphqlRequestEditorProps> = ({
     formFingerprint,
     signature: (e: GraphqlRequestEntity) => stableStringify(canonicalGraphqlRequestProjection(e)),
     populate: (e: GraphqlRequestEntity) => setDraft(draftFromGraphqlRequest(e)),
+    handed: handedItemOf(GRAPHQL_REQUEST_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

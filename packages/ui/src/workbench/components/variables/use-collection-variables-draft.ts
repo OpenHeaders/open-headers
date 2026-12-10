@@ -20,7 +20,7 @@
 import { COLLECTION_ENTITY_TYPE, TEMPLATE_COLLECTION_ENTITY_TYPE } from '@openheaders/core/sync';
 import type { Collection, Variable } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useVariableMutator } from '@openheaders/ui/shared/hooks/mutators/useVariableMutator';
 import { useRules } from '@openheaders/ui/shared/hooks/readers/useRules';
@@ -87,6 +87,7 @@ export function useCollectionVariablesDraft(
     signature: (e) => variablesSignature(e.variables),
     populate: (e) => setDraft(e.variables),
     onPrimed: (e) => onPrimedRef.current(e.variables),
+    handed: handedItemOf(COLLECTION_ENTITY_TYPE, TEMPLATE_COLLECTION_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 

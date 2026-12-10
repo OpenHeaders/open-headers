@@ -48,7 +48,7 @@ import type { MqttRequest as MqttRequestEntity } from '@openheaders/core/types';
 import { ShortcutHintTitle, ShortcutKbd } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { EntityScopeProvider } from '@openheaders/ui/shared/awareness';
-import { useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
+import { handedItemOf, useEditorShell, useReprime } from '@openheaders/ui/shared/editor-shell';
 import { stableStringify } from '@openheaders/ui/shared/forms';
 import { useRequests } from '@openheaders/ui/shared/hooks/readers/useRequests';
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -228,6 +228,7 @@ const MqttRequestEditor: React.FC<MqttRequestEditorProps> = ({
     signature: (e: MqttRequestEntity) => stableStringify(canonicalMqttRequestProjection(e)),
     populate: (e: MqttRequestEntity) => rawSetDraft(draftFromMqttRequest(e)),
     onPrimed: setSavedEntity,
+    handed: handedItemOf(MQTT_REQUEST_ENTITY_TYPE),
   });
   const isDirty = reprime.isDirty;
 
