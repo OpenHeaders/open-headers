@@ -24,6 +24,7 @@
 import type { Document } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import {
+  eachRecord,
   isLocalRef,
   type Json,
   MAX_REFERENCE_HOPS,
@@ -165,9 +166,6 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
   takesFieldsAt(path: readonly string[]): boolean;
 }
 
-/** How deep a document is walked for its references. */
-const MAX_WALK_DEPTH = 64;
-
 /** The outline keys of the rows that stand somewhere in the text. */
 export function heldOutlineKeys(groups: readonly SpecOutlineNode[]): Set<string> {
   const keys = new Set<string>();
@@ -256,25 +254,15 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
   /** Every reference inside the text, by the place it names, said once for each part that holds one. */
   private readUses(): Map<string, SpecUse<Part>[]> {
     const uses = new Map<string, SpecUse<Part>[]>();
-    const walk = (value: unknown, path: string[], depth: number): void => {
-      if (typeof value !== 'object' || value === null || depth > MAX_WALK_DEPTH) return;
-      if (Array.isArray(value)) {
-        value.forEach((entry, index) => {
-          walk(entry, [...path, String(index)], depth + 1);
-        });
-        return;
-      }
-      const ref = refOf(value);
-      if (ref !== undefined && isLocalRef(ref)) {
-        const named = pointerOf(pointerSegments(ref));
-        const user = this.holderOf(path);
-        const held = uses.get(named) ?? [];
-        if (!held.some((use) => use.part === user.part && use.name === user.name)) held.push(user);
-        uses.set(named, held);
-      }
-      for (const [key, entry] of Object.entries(value)) walk(entry, [...path, key], depth + 1);
-    };
-    walk(this.root, [], 0);
+    eachRecord(this.root, (record, path) => {
+      const ref = refOf(record);
+      if (ref === undefined || !isLocalRef(ref)) return;
+      const named = pointerOf(pointerSegments(ref));
+      const user = this.holderOf(path);
+      const held = uses.get(named) ?? [];
+      if (!held.some((use) => use.part === user.part && use.name === user.name)) held.push(user);
+      uses.set(named, held);
+    });
     return uses;
   }
 

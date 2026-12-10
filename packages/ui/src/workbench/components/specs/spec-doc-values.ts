@@ -2,7 +2,8 @@
  * A spec's document as plain values — what a card or a reader walks
  * once a YAML or JSON text is parsed: a value under a name its author
  * chose, a JSON Pointer's segments, a local reference followed or
- * given another name for a place it goes through. No format's anatomy
+ * given another name for a place it goes through, and every mapping
+ * the document holds with the names down to it. No format's anatomy
  * lives here.
  */
 
@@ -10,6 +11,9 @@ export type Json = Record<string, unknown>;
 
 /** How many references in a row are followed before a value reads as unsaid. */
 export const MAX_REFERENCE_HOPS = 4;
+
+/** How deep a document is walked for its mappings. */
+const MAX_WALK_DEPTH = 64;
 
 export function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -81,6 +85,27 @@ export function valueAt(root: Json, segments: readonly string[]): unknown {
 
 export function pointerTarget(root: Json, pointer: string): unknown {
   return valueAt(root, pointerSegments(pointer));
+}
+
+/**
+ * Every mapping a document holds, the document itself first and each
+ * before what it holds, with the names from the root down to it; an
+ * item of a list goes by its place in the list.
+ */
+export function eachRecord(root: Json, visit: (record: Json, path: readonly string[]) => void): void {
+  const walk = (value: unknown, path: readonly string[], depth: number): void => {
+    if (depth > MAX_WALK_DEPTH) return;
+    if (Array.isArray(value)) {
+      value.forEach((entry, index) => {
+        walk(entry, [...path, String(index)], depth + 1);
+      });
+      return;
+    }
+    if (!isRecord(value)) return;
+    visit(value, path);
+    for (const [key, entry] of Object.entries(value)) walk(entry, [...path, key], depth + 1);
+  };
+  walk(root, [], 0);
 }
 
 /** What a value is once its local references are followed; a reference to another file stays as written. */
