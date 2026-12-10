@@ -29,12 +29,15 @@
  * field's own, how
  * a mark a field has or lacks is (`DrawMark`), what stands at the
  * end of a field's line for what the field does not say yet
- * (`DrawMore`), and what stands beside the heading of a part's ways to
- * sign in to say anew whose they are (`DrawWays`); the window says none,
+ * (`DrawMore`), and what a part's ways to sign in take anew
+ * (`DrawWays`): what stands beside their heading to say whose they are,
+ * a chip of a way a scheme is taken out of, and what gives a way a
+ * scheme more, or the part's own list a way more; the window says none,
  * and a value reads as text, a part's name as the link it is, a list as
  * its names or its values, a description as its markdown, a mark as its
- * word on the field that has it, and nothing stands for what a field
- * lacks or beside a heading.
+ * word on the field that has it, a way's chips as they read, and
+ * nothing stands for what a field lacks, beside a heading or after a
+ * way.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it. So is a part's sign-in
@@ -56,7 +59,8 @@
  * the document stands one quiet line that leads to the document's own;
  * an operation that asks for no sign-in says so in one line and has no
  * row, and so does one that takes the document's where the document
- * asks for none.
+ * asks for none. Where a host gives a part's own list a way more, that
+ * stands on a line of its own under the last way, led by "or".
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -205,12 +209,26 @@ export type DrawMark = (at: readonly string[], name: string, marked: boolean, wo
  */
 export type DrawMore = (at: readonly string[]) => React.ReactNode;
 
-/**
- * How a host draws, beside the heading of a part's ways to sign in,
- * what says anew whose they are: the part's own list by where it is
- * written, and whose the ways are now.
- */
-export type DrawWays = (at: readonly string[], whose: SpecCardWaysOf) => React.ReactNode;
+/** What a host draws of a part's ways to sign in, where the text takes them anew. */
+export interface DrawWays {
+  /**
+   * Beside the heading, what says anew whose the ways are: the part's
+   * own list by where it is written, and whose the ways are now.
+   */
+  whose: (at: readonly string[], whose: SpecCardWaysOf) => React.ReactNode;
+  /**
+   * A chip of a way a scheme is taken out of: the way by where it is
+   * written, the scheme the chip is of by its name — none for the chip
+   * of a way that needs no scheme — and what the chip reads as.
+   */
+  chip: (at: readonly string[], scheme: string | null, reads: React.ReactNode) => React.ReactNode;
+  /**
+   * What gives a way a scheme more, after its last, or a list a way
+   * more, under its last: the way, or the list, by where it is written.
+   * Nothing where the host gives none there.
+   */
+  more: (at: readonly string[]) => React.ReactNode;
+}
 
 /**
  * A name that leads to its part — the app's link, reached by the
@@ -560,19 +578,32 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
   );
 };
 
-/** A scheme a way needs, as a chip: the link to its own part, or its name as written where the document defines none by it. */
-const SchemeChip: React.FC<{ scheme: SpecCardScheme; onReveal: Reveal }> = ({ scheme, onReveal }) => {
+/**
+ * A scheme a way needs, as a chip: the link to its own part, or its
+ * name as written where the document defines none by it. `at` is where
+ * its way is written, where a host draws the chip of a way a scheme is
+ * taken out of.
+ */
+const SchemeChip: React.FC<{
+  scheme: SpecCardScheme;
+  at: readonly string[] | undefined;
+  onReveal: Reveal;
+  drawWays: DrawWays | undefined;
+}> = ({ scheme, at, onReveal, drawWays }) => {
   const { token } = theme.useToken();
   const unknown = scheme.unknown === true;
+  const reads =
+    scheme.outlineKey !== undefined ? (
+      <PartLink outlineKey={scheme.outlineKey} onReveal={onReveal}>
+        {scheme.name}
+      </PartLink>
+    ) : (
+      <span style={unknown ? { fontFamily: MONO, color: token.colorWarningText } : undefined}>{scheme.name}</span>
+    );
+  if (at !== undefined && drawWays !== undefined) return drawWays.chip(at, scheme.name, reads);
   return (
     <Tag style={CHIP_STYLE} data-testid="spec-card-scheme" data-scheme={scheme.name} data-unknown={unknown}>
-      {scheme.outlineKey !== undefined ? (
-        <PartLink outlineKey={scheme.outlineKey} onReveal={onReveal}>
-          {scheme.name}
-        </PartLink>
-      ) : (
-        <span style={unknown ? { fontFamily: MONO, color: token.colorWarningText } : undefined}>{scheme.name}</span>
-      )}
+      {reads}
     </Tag>
   );
 };
@@ -581,13 +612,17 @@ const SchemeChip: React.FC<{ scheme: SpecCardScheme; onReveal: Reveal }> = ({ sc
  * The accepted ways to sign in, a row a way: what sets it apart from
  * the way before, the schemes it needs, the scopes asked of them. Where
  * a way needs two schemes, the scopes of each are led by its name.
+ * `listAt` is where the part's own list is written: under its own ways
+ * a host gives it a way more.
  */
 const WayRows: React.FC<{
   ways: readonly SpecCardWay[];
   whose: SpecCardWaysOf | undefined;
   documentKey: string | undefined;
+  listAt: readonly string[] | undefined;
   onReveal: Reveal;
-}> = ({ ways, whose, documentKey, onReveal }) => {
+  drawWays: DrawWays | undefined;
+}> = ({ ways, whose, documentKey, listAt, onReveal, drawWays }) => {
   const { token } = theme.useToken();
   const t = useT();
   // None is asked where the part says so, and where it takes the document's and the document asks for none.
@@ -599,8 +634,12 @@ const WayRows: React.FC<{
     );
   }
   if (ways.length === 0) return null;
-  const many = ways.length > 1;
+  const another = whose === 'own' && listAt !== undefined ? (drawWays?.more(listAt) ?? null) : null;
+  // The line that gives the list a way more is led by "or" too.
+  const many = ways.length > 1 || another !== null;
   const quiet = token.colorTextSecondary;
+  const or = t('workbench.editors.spec.preview.ways.or');
+  const noSignIn = t('workbench.editors.spec.preview.ways.noSignIn');
   const fromDocument = t('workbench.editors.spec.preview.ways.fromDocument');
   return (
     <>
@@ -613,15 +652,18 @@ const WayRows: React.FC<{
           <div key={index} className="oh-spec-card-way" data-testid="spec-card-way">
             {many && (
               <span className="oh-spec-card-way-cell" style={{ color: quiet }} data-testid="spec-card-way-or">
-                {index > 0 && t('workbench.editors.spec.preview.ways.or')}
+                {index > 0 && or}
               </span>
             )}
             <span className="oh-spec-card-way-cell" data-testid="spec-card-way-schemes">
-              {way.schemes.length === 0 && (
-                <Tag style={CHIP_STYLE} data-testid="spec-card-way-open">
-                  {t('workbench.editors.spec.preview.ways.noSignIn')}
-                </Tag>
-              )}
+              {way.schemes.length === 0 &&
+                (way.at !== undefined && drawWays !== undefined ? (
+                  drawWays.chip(way.at, null, noSignIn)
+                ) : (
+                  <Tag style={CHIP_STYLE} data-testid="spec-card-way-open">
+                    {noSignIn}
+                  </Tag>
+                ))}
               {way.schemes.map((scheme, at) => (
                 <Fragment key={scheme.name}>
                   {at > 0 && (
@@ -629,9 +671,10 @@ const WayRows: React.FC<{
                       {t('workbench.editors.spec.preview.ways.and')}
                     </span>
                   )}
-                  <SchemeChip scheme={scheme} onReveal={onReveal} />
+                  <SchemeChip scheme={scheme} at={way.at} onReveal={onReveal} drawWays={drawWays} />
                 </Fragment>
               ))}
+              {way.at !== undefined && drawWays?.more(way.at)}
             </span>
             <span className="oh-spec-card-way-cell" data-testid="spec-card-way-scopes">
               {way.schemes.map(
@@ -656,6 +699,15 @@ const WayRows: React.FC<{
             </span>
           </div>
         ))}
+        {another !== null && (
+          <div className="oh-spec-card-way" data-testid="spec-card-way-more">
+            <span className="oh-spec-card-way-cell" style={{ color: quiet }}>
+              {or}
+            </span>
+            <span className="oh-spec-card-way-cell">{another}</span>
+            <span className="oh-spec-card-way-cell" />
+          </div>
+        )}
       </div>
       {whose === 'document' && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-ways-from">
@@ -689,7 +741,7 @@ const Section: React.FC<{
   const { heading } = section;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
-  const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.(waysAt, whose) ?? null) : null;
+  const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
   // A sign-in that reads no way and does not say none is asked is its list's place alone: the host's to draw.
   const waysAlone = section.kind === 'ways' && whose !== undefined && whose !== 'none' && section.ways.length === 0;
   if (waysAlone && choice === null) return null;
@@ -812,7 +864,14 @@ const Section: React.FC<{
             <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
           )))}
       {section.kind === 'ways' && (
-        <WayRows ways={section.ways} whose={section.whose} documentKey={section.documentKey} onReveal={onReveal} />
+        <WayRows
+          ways={section.ways}
+          whose={section.whose}
+          documentKey={section.documentKey}
+          listAt={section.at}
+          onReveal={onReveal}
+          drawWays={drawWays}
+        />
       )}
       {section.kind === 'lines' && (
         <pre

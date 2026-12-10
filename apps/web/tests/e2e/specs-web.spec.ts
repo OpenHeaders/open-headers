@@ -184,7 +184,9 @@
  *       chips, and whose the ways are a choice of three beside their
  *       heading: its own writes the document's way out under the
  *       operation, none an empty list, the document's takes the list
- *       out, the page's undo key a step back;
+ *       out, the page's undo key a step back; under its own ways a
+ *       scheme is picked into a way and as a way more, and taken out at
+ *       its chip's press, the list going with its last way;
  *       a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
  *       format is written under it from the fold at its line's end,
@@ -4178,6 +4180,52 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(whose).toHaveAttribute('data-whose', 'document');
   await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the document’s Security');
   await expect(operation.getByTestId('spec-card-ways-none')).toHaveCount(0);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // A way's schemes are written from its row. The starter defines one scheme, so a second is written first,
+  // by the Add at the head of its kind. Under the document's ways no chip has a press; under its own, each
+  // has one, a press after the way's last scheme opens the list of the schemes it does not name, and one
+  // under the last way, led by "or", the list of those that are no way by themselves.
+  await head('components:securitySchemes').getByTestId('spec-visual-add').click();
+  await expect(nameField).toBeFocused();
+  await nameField.fill('ApiKeyAuth');
+  await nameField.press('Enter');
+  await expect(visualRow('securityScheme:ApiKeyAuth')).toHaveAttribute('data-open', 'true');
+  await row(LIST_NOTES).click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  const scheme = operation.getByTestId('spec-visual-scheme');
+  const schemeAdd = operation.getByTestId('spec-visual-scheme-add');
+  const schemePick = page.getByTestId('spec-visual-value-pick-option').filter({ visible: true });
+  await expect(scheme).toHaveCount(0);
+  await expect(schemeAdd).toHaveCount(0);
+  await whoseMember('own').click();
+  await expect(whose).toHaveAttribute('data-whose', 'own');
+  await expect(scheme).toHaveText(['BearerAuth']);
+  await expect(schemeAdd).toHaveCount(2);
+  await schemeAdd.first().click();
+  await expect(schemePick).toHaveText(['ApiKeyAuthapiKey']);
+  await schemePick.click();
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('BearerAuthandApiKeyAuth');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  // The first scheme of the two is taken out: the second then stands on the way's own line of the text.
+  await operation.getByRole('button', { name: 'Remove BearerAuth' }).click();
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('ApiKeyAuth');
+  await expect(whose).toHaveAttribute('data-whose', 'own');
+  // The press under the last way gives the list a way more, and the page's undo key takes it back.
+  await operation.getByTestId('spec-card-way-more').getByTestId('spec-visual-scheme-add').click();
+  await expect(schemePick).toHaveText(['BearerAuthhttp']);
+  await schemePick.click();
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText(['ApiKeyAuth', 'BearerAuth']);
+  await expect(way.getByTestId('spec-card-way-or')).toHaveText(['', 'or']);
+  await page.keyboard.press(undo);
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText(['ApiKeyAuth']);
+  // The way goes with its last scheme, and the operation's list with its last way: its ways are the
+  // document's again, and the row stays open.
+  await operation.getByRole('button', { name: 'Remove ApiKeyAuth' }).click();
+  await expect(whose).toHaveAttribute('data-whose', 'document');
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('BearerAuth');
+  await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the document’s Security');
+  await expect(scheme).toHaveCount(0);
   await expect(operation).toHaveAttribute('data-open', 'true');
 
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A

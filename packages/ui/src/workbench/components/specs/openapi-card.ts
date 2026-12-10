@@ -26,7 +26,7 @@ import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
 import { callbackCard, operationCard, pathItemCard } from './openapi-operation-card';
 import { parameterCard } from './openapi-parameter-card';
 import type { OpenApiFollowed, OpenApiPartKind, OpenApiReading } from './openapi-reading';
-import { openApiSecurityWays } from './openapi-security';
+import { openApiSecurityWay } from './openapi-security';
 import {
   fieldsSection,
   linksSection,
@@ -37,7 +37,7 @@ import {
   waysSection,
 } from './spec-card-shapes';
 import { isRecord, own, text } from './spec-doc-values';
-import { heldBy } from './spec-reading';
+import { heldBy, placeUnder } from './spec-reading';
 import {
   describedAt,
   fieldsIfAny,
@@ -140,10 +140,16 @@ const securitySchemeCard: OpenApiPartCard = ({ reading }, base, _part, read) => 
   };
 };
 
-/** A requirement is one way to sign in: the schemes it needs together, or none where it accepts a call with no sign-in. */
+/**
+ * A requirement is one way to sign in: the schemes it needs together,
+ * or none where it accepts a call with no sign-in. It says where it is
+ * written, for a page that changes its schemes.
+ */
 const requirementCard: OpenApiPartCard = ({ reading }, base, _part, read) => ({
   ...base,
-  sections: [waysSection(null, openApiSecurityWays(reading, [read.value]))],
+  sections: isRecord(read.value)
+    ? [waysSection(null, [openApiSecurityWay(reading, read.value, placeUnder(read))])]
+    : [],
 });
 
 const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {

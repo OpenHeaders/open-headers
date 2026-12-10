@@ -22,13 +22,22 @@
  * written (`openapi-places`): under a path, a webhook, a reusable path
  * item, and under an address a callback calls. The same keyword at the
  * document's root is the document's own list, and no operation's.
+ *
+ * A way says where its requirement is written, where the part that
+ * reads it writes it itself and a page changes its schemes by itself:
+ * the list it is of takes an item (`yaml-list`), and the requirement is
+ * a mapping in block style — or names one scheme at most, and goes
+ * whole with it. Such a requirement can be given each scheme the
+ * document defines that it does not name, needed together with those it
+ * names; a list that holds a way, each scheme that is not one of its
+ * ways already by itself with no scope asked, as one more way.
  */
 
 import { openApiComponentKey } from './openapi-part-keys';
 import { openApiHeldAt } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import type { SpecCardScheme, SpecCardWay, SpecCardWaysOf } from './spec-card-shapes';
-import { isRecord, type Json, list, own } from './spec-doc-values';
+import { isRecord, type Json, list, own, text, valueAt } from './spec-doc-values';
 
 const SECURITY = 'security';
 const SCHEMES = 'securitySchemes';
@@ -50,29 +59,54 @@ export interface OpenApiSecurityNamed {
   scopes: string[];
 }
 
-/** What each requirement of a list names, in its order: its schemes in the order it names them. */
-export function openApiSecurityNamed(security: unknown): OpenApiSecurityNamed[][] {
-  return requirements(security).map((requirement) =>
-    Object.entries(requirement).map(([name, scopes]) => ({
-      name,
-      scopes: list(scopes).filter((scope): scope is string => typeof scope === 'string'),
-    })),
-  );
+/** What a requirement names: its schemes in the order it names them. */
+function named(requirement: Json): OpenApiSecurityNamed[] {
+  return Object.entries(requirement).map(([name, scopes]) => ({
+    name,
+    scopes: list(scopes).filter((scope): scope is string => typeof scope === 'string'),
+  }));
 }
 
-/** The ways a list of requirements accepts, in its order, each scheme in the order its requirement names it. */
-export function openApiSecurityWays(reading: OpenApiReading, security: unknown): SpecCardWay[] {
-  return openApiSecurityNamed(security).map((named) => ({
-    schemes: named.map(({ name, scopes }): SpecCardScheme => {
-      const scheme = reading.partOf(openApiComponentKey(SCHEMES, name));
-      return {
-        name,
-        ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
-        ...(defines(reading.root, name) ? {} : { unknown: true }),
-        scopes,
-      };
-    }),
-  }));
+/** What each requirement of a list names, in its order: its schemes in the order it names them. */
+export function openApiSecurityNamed(security: unknown): OpenApiSecurityNamed[][] {
+  return requirements(security).map(named);
+}
+
+/**
+ * The way a requirement is: each scheme in the order it names them.
+ * `at` is where the requirement is written, given where the part that
+ * reads it writes it itself: the way says it where a page changes its
+ * schemes by itself.
+ */
+export function openApiSecurityWay(reading: OpenApiReading, requirement: Json, at?: readonly string[]): SpecCardWay {
+  const schemes = named(requirement).map(({ name, scopes }): SpecCardScheme => {
+    const scheme = reading.partOf(openApiComponentKey(SCHEMES, name));
+    return {
+      name,
+      ...(scheme !== undefined ? { outlineKey: scheme.outlineKey } : {}),
+      ...(defines(reading.root, name) ? {} : { unknown: true }),
+      scopes,
+    };
+  });
+  const changes =
+    at !== undefined &&
+    reading.takesItemsAt(at.slice(0, -1)) &&
+    // A scheme that is all its way names goes with the way, an item of its list; any other is a line of its own.
+    (schemes.length <= 1 || reading.takesFieldsAt(at));
+  return { schemes, ...(changes ? { at } : {}) };
+}
+
+/**
+ * The ways a list of requirements accepts, in its order. `at` is where
+ * the list is written, given where the part that reads it writes it
+ * itself: each way is then written at its index in the list.
+ */
+export function openApiSecurityWays(reading: OpenApiReading, security: unknown, at?: readonly string[]): SpecCardWay[] {
+  return list(security).flatMap((requirement, index) =>
+    isRecord(requirement)
+      ? [openApiSecurityWay(reading, requirement, at !== undefined ? [...at, String(index)] : undefined)]
+      : [],
+  );
 }
 
 /** Whether a list of requirements asks for a scheme, in any of its ways. */
@@ -86,16 +120,76 @@ export interface OpenApiSignIn {
   ways: SpecCardWay[];
 }
 
-/** The sign-in of an operation, by what the operation writes: the document's ways where it writes no list. */
-export function openApiSignIn(reading: OpenApiReading, operation: unknown): OpenApiSignIn {
+/**
+ * The sign-in of an operation, by what the operation writes: the
+ * document's ways where it writes no list. `at` is where its own list
+ * is written, given where the operation writes itself: its own ways
+ * then say their places, and the document's never do.
+ */
+export function openApiSignIn(reading: OpenApiReading, operation: unknown, at?: readonly string[]): OpenApiSignIn {
   const written = own(operation, SECURITY);
   if (!Array.isArray(written)) return { whose: 'document', ways: openApiSecurityWays(reading, reading.root.security) };
   return written.length === 0
     ? { whose: 'none', ways: [] }
-    : { whose: 'own', ways: openApiSecurityWays(reading, written) };
+    : { whose: 'own', ways: openApiSecurityWays(reading, written, at) };
 }
 
 /** Whether a place is the list by which an operation says its own sign-in. */
 export function openApiSignInAt(at: readonly string[]): boolean {
   return at[at.length - 1] === SECURITY && openApiHeldAt(at.slice(0, -1)) === 'operation';
+}
+
+/** Whether a place is a list of requirements: the document's own, or an operation's. */
+function listsWays(at: readonly string[]): boolean {
+  return (at.length === 1 && at[0] === SECURITY) || openApiSignInAt(at);
+}
+
+/**
+ * What a place is of what a document says of signing in: a list of
+ * requirements, or a requirement — a way — at its index in one. Null
+ * for any other place.
+ */
+export function openApiSecurityAt(at: readonly string[]): 'list' | 'way' | null {
+  if (listsWays(at)) return 'list';
+  const index = at[at.length - 1];
+  return index !== undefined && /^\d+$/.test(index) && listsWays(at.slice(0, -1)) ? 'way' : null;
+}
+
+/** A scheme the document defines, for a page that gives it to a way: its name, and its type as the document says it. */
+export interface OpenApiSchemeOffered {
+  name: string;
+  type?: string;
+}
+
+/**
+ * The schemes a place can be given, in the order the document defines
+ * them: a way those it does not name, a list those that are no way of
+ * it by themselves. Null for a place that is neither, for one a page
+ * writes no scheme at by itself, for a list that holds no way — whose
+ * the ways are is said first (`openApiSignIn`) — and where no scheme is
+ * left to give.
+ */
+export function openApiSchemesFor(reading: OpenApiReading, at: readonly string[]): OpenApiSchemeOffered[] | null {
+  const place = openApiSecurityAt(at);
+  if (place === null || !reading.takesItemsAt(place === 'list' ? at : at.slice(0, -1))) return null;
+  const written = valueAt(reading.root, at);
+  const taken = new Set<string>();
+  if (place === 'way') {
+    if (!isRecord(written) || !reading.takesFieldsAt(at)) return null;
+    for (const name of Object.keys(written)) taken.add(name);
+  } else {
+    const ways = openApiSecurityNamed(written);
+    if (ways.length === 0) return null;
+    for (const [only, ...others] of ways) {
+      if (only !== undefined && others.length === 0 && only.scopes.length === 0) taken.add(only.name);
+    }
+  }
+  const schemes = own(reading.root.components, SCHEMES);
+  const offered = (isRecord(schemes) ? Object.keys(schemes) : [])
+    .filter((name) => !taken.has(name))
+    .map((name): OpenApiSchemeOffered => {
+      const type = text(own(own(schemes, name), 'type'));
+      return { name, ...(type !== undefined ? { type } : {}) };
+    });
+  return offered.length > 0 ? offered : null;
 }

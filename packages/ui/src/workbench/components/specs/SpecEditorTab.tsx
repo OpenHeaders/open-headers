@@ -53,7 +53,9 @@
  * a name is; an item a list takes or loses — a part it names, a word
  * it holds — is the item alone, the list's key with its first and its
  * last; whose an operation's ways to sign in are is the operation's own
- * list alone, written, written over or taken out; and the page's undo
+ * list alone, written, written over or taken out; a scheme a way to
+ * sign in needs, or needs no longer, is its own line alone, the way's
+ * with its last and the list's key with its last way; and the page's undo
  * and redo keys are steps of the text's own history. Each of these changes the text whole, so its text is
  * read at once and the caret is not said until it has been: the
  * outline's places are the text before's. A name and a value put the
@@ -112,12 +114,14 @@ import {
   planSpecMember,
   planSpecRemoval,
   planSpecRename,
+  planSpecScheme,
   planSpecValue,
   planSpecWays,
   type SpecInsertion,
   type SpecPartField,
   type SpecPartListed,
   type SpecPartMember,
+  type SpecPartScheme,
   type SpecPartValue,
   type SpecPartWays,
   type SpecReplacement,
@@ -536,6 +540,27 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeInsertion, writeStretches],
   );
 
+  // A press on a way to sign in the page draws → a scheme written as
+  // the way's last line, or as a way of its own, the list's last — an
+  // Add's own edit, the scheme's name selected — or the scheme's lines
+  // taken out, the way's with its last scheme and the list's key with
+  // its last way. The way is found in the LIVE model text by the names
+  // it is written under and its index in its list; the caret is left
+  // in the way while it stands, so the part that holds it stays the
+  // open one.
+  const handleScheme = useCallback(
+    (scheme: SpecPartScheme) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const written = planSpecScheme(text, format, specTextSyntax(text, syntaxRef.current), scheme);
+      if (written?.kind === 'add') writeInsertion(written.plan, 'spec-part-scheme', false);
+      if (written?.kind === 'over') writeStretches([written.plan], 'spec-part-scheme', written.caret);
+    },
+    [writeInsertion, writeStretches],
+  );
+
   // The page's name field → the part's name written anew, and with it
   // every reference of the text that goes through the part, as the one
   // edit. The part's place is one of the text the outline was read
@@ -721,6 +746,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleWays(command.ways);
         return;
       }
+      if (command.kind === 'scheme') {
+        handleScheme(command.scheme);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -743,6 +772,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleListed,
     handleMember,
     handleWays,
+    handleScheme,
     handleRename,
     handleRemove,
     handleHistory,
@@ -831,6 +861,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageWays = useCallback(
     (ways: SpecPartWays) => postSpecEditorCommand(specUid, { kind: 'ways', ways }),
+    [specUid],
+  );
+  const handlePageScheme = useCallback(
+    (scheme: SpecPartScheme) => postSpecEditorCommand(specUid, { kind: 'scheme', scheme }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -1092,6 +1126,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
               onListed={handlePageListed}
               onMember={handlePageMember}
               onWays={handlePageWays}
+              onScheme={handlePageScheme}
               onShowCode={handleShowCode}
               onHistory={handlePageHistory}
             />

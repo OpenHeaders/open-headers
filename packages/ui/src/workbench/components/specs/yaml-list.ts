@@ -39,6 +39,11 @@ export interface YamlList {
 
 const MARKER = /^[ \t]*-[ \t]*$/;
 
+/** Whether what starts at `offset` stands on the line of a sequence's `- `, with nothing but that marker before it. */
+export function yamlOnItemMarker(content: string, offset: number): boolean {
+  return MARKER.test(content.slice(lineStart(content, offset), offset));
+}
+
 /** The list written at `path` under `root`, in the text `content`; null where a page can change none there. */
 export function yamlListAt(root: unknown, content: string, path: readonly string[]): YamlList | null {
   let node: unknown = root;
@@ -69,7 +74,7 @@ export function yamlListAt(root: unknown, content: string, path: readonly string
   if (!isSeq(value) || value.flow) return null;
   const marked = value.items.every((item) => {
     const start = nodeRange(item)?.[0];
-    return start !== undefined && MARKER.test(content.slice(lineStart(content, start), start));
+    return start !== undefined && yamlOnItemMarker(content, start);
   });
   return marked ? { key, holder, items: value.items } : null;
 }

@@ -31,7 +31,12 @@
  * empty one for none, the document's ways written out for its own, and
  * the list gone with its key for the document's — written as the
  * operation's last lines, over the list's own, or taken out, the caret
- * left in the operation.
+ * left in the operation. A scheme a way to sign in is to need is
+ * written as the way's last line, and one a list of ways is to take as
+ * a way of its own as the list's last; one a way is to need no longer
+ * loses its own lines — the first of a way's, up to the scheme after
+ * it — the way with its last scheme, the list's key with its last way,
+ * and the caret is left in the way while it stands.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -43,6 +48,7 @@ import {
   planSpecMember,
   planSpecRemoval,
   planSpecRename,
+  planSpecScheme,
   planSpecValue,
   planSpecWays,
 } from '@openheaders/ui/workbench/components/specs/spec-part-edits';
@@ -989,6 +995,231 @@ describe('whose an operation’s ways to sign in are, said anew in an OpenAPI te
   });
 });
 
+describe('a scheme a way to sign in of an OpenAPI text needs from now on, or no longer', () => {
+  const CREATE_LIST = ['paths', '/notes', 'post', 'security'];
+  const CREATE_WAY = [...CREATE_LIST, '0'];
+  const DOCUMENT_LIST = "security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n";
+  const CREATE_OWN = "      security:\n        - oauth2: ['notes:write']\n";
+  const CREATE_TWO = "      security:\n        - oauth2: ['notes:write']\n          bearerAuth: []\n";
+
+  const plan = (content: string, path: string[], name: string | null, held: boolean) =>
+    planSpecScheme(content, 'openapi-3.1', 'yaml', { path, name, held });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function said(content: string, path: string[], name: string | null, held: boolean): string | null {
+    const asked = plan(content, path, name, held);
+    if (asked === null) return null;
+    const end = asked.kind === 'add' ? asked.plan.offset : asked.plan.end;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(end);
+  }
+
+  /** The Notes text with another list written for the operation that creates a note. */
+  function creating(list: string): string {
+    const text = NOTES_HTTP.replace(CREATE_OWN, list);
+    if (text === NOTES_HTTP) throw new Error('the text has no such list');
+    return text;
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  /** The text with the part an outline key is the row of taken out, as the page's Delete takes it. */
+  function deleted(content: string, outlineKey: string): string | null {
+    const groups = buildOpenApiOutline(content);
+    if (groups === null) throw new Error('the text does not parse');
+    const asked = planSpecRemoval(content, 'openapi-3.1', 'yaml', groups, outlineKey);
+    return asked === null ? null : content.slice(0, asked.offset) + content.slice(asked.end);
+  }
+
+  it('gives a way a scheme more as its last line, with no scope asked: an operation’s way, and the document’s', () => {
+    expect(said(NOTES_HTTP, CREATE_WAY, 'bearerAuth', true)).toBe(creating(CREATE_TWO));
+    expect(said(NOTES_HTTP, ['security', '0'], 'oauth2', true)).toBe(
+      NOTES_HTTP.replace(DOCUMENT_LIST, "security:\n  - bearerAuth: []\n    oauth2: []\n  - oauth2: ['notes:read']\n"),
+    );
+  });
+
+  it('gives a list a way more, of the one scheme, as its last', () => {
+    expect(said(NOTES_HTTP, CREATE_LIST, 'bearerAuth', true)).toBe(
+      creating("      security:\n        - oauth2: ['notes:write']\n        - bearerAuth: []\n"),
+    );
+    expect(said(NOTES_HTTP, ['security'], 'oauth2', true)).toBe(
+      NOTES_HTTP.replace(DOCUMENT_LIST, `${DOCUMENT_LIST}  - oauth2: []\n`),
+    );
+  });
+
+  it('takes a later scheme out of its way: its own line, and nothing else of the text', () => {
+    expect(said(creating(CREATE_TWO), CREATE_WAY, 'bearerAuth', false)).toBe(NOTES_HTTP);
+  });
+
+  it('takes the first scheme out of a way of two: the next then stands on the way’s own line', () => {
+    const first = '      security:\n        - bearerAuth: []\n';
+    expect(said(creating(CREATE_TWO), CREATE_WAY, 'oauth2', false)).toBe(creating(first));
+    // Whatever lines the first scheme's scopes are written over go with it.
+    const lined = '      security:\n        - oauth2:\n            - notes:write\n          bearerAuth: []\n';
+    expect(said(creating(lined), CREATE_WAY, 'oauth2', false)).toBe(creating(first));
+    const three = '      security:\n        - oauth2: []\n          bearerAuth: []\n          legacy: []\n';
+    expect(said(creating(three), CREATE_WAY, 'oauth2', false)).toBe(
+      creating('      security:\n        - bearerAuth: []\n          legacy: []\n'),
+    );
+  });
+
+  it('takes a way out with its last scheme, and a way that needs none whole, where its list holds another', () => {
+    const ways = "      security:\n        - oauth2: ['notes:write']\n        - legacy: []\n        - {}\n";
+    expect(said(creating(ways), CREATE_WAY, 'oauth2', false)).toBe(
+      creating('      security:\n        - legacy: []\n        - {}\n'),
+    );
+    expect(said(creating(ways), [...CREATE_LIST, '1'], 'legacy', false)).toBe(
+      creating("      security:\n        - oauth2: ['notes:write']\n        - {}\n"),
+    );
+    expect(said(creating(ways), [...CREATE_LIST, '2'], null, false)).toBe(
+      creating("      security:\n        - oauth2: ['notes:write']\n        - legacy: []\n"),
+    );
+  });
+
+  it('takes an operation’s list out with its last way, key and all: its ways are the document’s again', () => {
+    const back = NOTES_HTTP.replace(CREATE_OWN, '');
+    expect(said(NOTES_HTTP, CREATE_WAY, 'oauth2', false)).toBe(back);
+    expect(back).toBe(
+      (() => {
+        const asked = planSpecWays(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: CREATE_LIST, whose: 'document' });
+        if (asked?.kind !== 'over') throw new Error('the document’s was not planned as a stretch');
+        return NOTES_HTTP.slice(0, asked.plan.offset) + asked.plan.text + NOTES_HTTP.slice(asked.plan.end);
+      })(),
+    );
+    expect(said(creating('      security:\n        - {}\n'), CREATE_WAY, null, false)).toBe(back);
+  });
+
+  it('takes the document’s list out with its last way, as its last requirement goes', () => {
+    const one = NOTES_HTTP.replace(DOCUMENT_LIST, 'security:\n  - bearerAuth: []\n');
+    expect(one).not.toBe(NOTES_HTTP);
+    expect(said(NOTES_HTTP, ['security', '1'], 'oauth2', false)).toBe(one);
+    const none = said(one, ['security', '0'], 'bearerAuth', false);
+    expect(none).toBe(deleted(one, 'security:0'));
+    expect(none).not.toContain('\nsecurity:');
+  });
+
+  it('takes back what it wrote: a scheme given and taken out is the text before', () => {
+    const more = said(NOTES_HTTP, CREATE_WAY, 'bearerAuth', true) ?? '';
+    expect(said(more, CREATE_WAY, 'bearerAuth', false)).toBe(NOTES_HTTP);
+    const another = said(NOTES_HTTP, CREATE_LIST, 'bearerAuth', true) ?? '';
+    expect(said(another, [...CREATE_LIST, '1'], 'bearerAuth', false)).toBe(NOTES_HTTP);
+  });
+
+  it('selects the scheme written, in the part that holds its way', () => {
+    for (const path of [CREATE_WAY, CREATE_LIST]) {
+      const added = plan(NOTES_HTTP, path, 'bearerAuth', true);
+      if (added?.kind !== 'add') throw new Error('a scheme given was planned as a stretch');
+      const next = said(NOTES_HTTP, path, 'bearerAuth', true) ?? '';
+      expect(next.slice(added.plan.selectionStart, added.plan.selectionEnd)).toBe('bearerAuth');
+      expect(chainIn(next, added.plan.selectionStart).at(-1)).toBe('operation:/notes:post');
+    }
+    const row = plan(NOTES_HTTP, ['security', '0'], 'oauth2', true);
+    if (row?.kind !== 'add') throw new Error('a scheme given was planned as a stretch');
+    const next = said(NOTES_HTTP, ['security', '0'], 'oauth2', true) ?? '';
+    expect(chainIn(next, row.plan.selectionStart).at(-1)).toBe('security:0');
+  });
+
+  it('leaves the caret of lines taken in the way while it stands, on its list’s key once it is gone, above the list where that went too', () => {
+    const two = creating(CREATE_TWO);
+    const cases: Array<[content: string, path: string[], name: string | null, at: string, key: string | undefined]> = [
+      // A scheme of a way that stands: where the way starts, the first scheme or a later one.
+      [two, CREATE_WAY, 'oauth2', 'oauth2:', 'operation:/notes:post'],
+      [two, CREATE_WAY, 'bearerAuth', 'oauth2:', 'operation:/notes:post'],
+      [
+        NOTES_HTTP.replace(DOCUMENT_LIST, 'security:\n  - bearerAuth: []\n    oauth2: []\n'),
+        ['security', '0'],
+        'oauth2',
+        'bearerAuth:',
+        'security:0',
+      ],
+      // A way gone from a list that stands: the list's key.
+      [
+        creating("      security:\n        - oauth2: ['notes:write']\n        - {}\n"),
+        [...CREATE_LIST, '1'],
+        null,
+        'security:',
+        'operation:/notes:post',
+      ],
+      [NOTES_HTTP, ['security', '1'], 'oauth2', 'security:', 'security'],
+      // The list gone with its last way: the key of what held it.
+      [NOTES_HTTP, CREATE_WAY, 'oauth2', 'post:', 'operation:/notes:post'],
+    ];
+    for (const [content, path, name, at, key] of cases) {
+      const over = plan(content, path, name, false);
+      if (over?.kind !== 'over') throw new Error(`no stretch planned for ${name} at ${path.join('/')}`);
+      const label = `${name} at ${path.join('/')}`;
+      expect(content.slice(over.caret, over.caret + at.length), label).toBe(at);
+      expect(over.caret, label).toBeLessThanOrEqual(over.plan.offset);
+      expect(chainIn(content, over.caret).at(-1), label).toBe(key);
+      expect(chainIn(said(content, path, name, false) ?? '', over.caret).at(-1), label).toBe(key);
+    }
+    const last = NOTES_HTTP.replace(DOCUMENT_LIST, 'security:\n  - bearerAuth: []\n');
+    const gone = plan(last, ['security', '0'], 'bearerAuth', false);
+    expect(gone?.kind === 'over' ? gone.caret : null).toBe(0);
+  });
+
+  it('changes a way written on one line in braces only by taking it whole with its one scheme', () => {
+    const braced = creating('      security:\n        - {oauth2: []}\n        - {oauth2: [], bearerAuth: []}\n');
+    expect(said(braced, CREATE_WAY, 'oauth2', false)).toBe(
+      creating('      security:\n        - {oauth2: [], bearerAuth: []}\n'),
+    );
+    expect(plan(braced, CREATE_WAY, 'bearerAuth', true)).toBeNull();
+    expect(plan(braced, [...CREATE_LIST, '1'], 'oauth2', false)).toBeNull();
+    expect(plan(braced, [...CREATE_LIST, '1'], 'bearerAuth', false)).toBeNull();
+    // A way more is a line of the list's own, whatever style its ways are in.
+    expect(said(braced, CREATE_LIST, 'bearerAuth', true)).toBe(
+      creating(
+        '      security:\n        - {oauth2: []}\n        - {oauth2: [], bearerAuth: []}\n        - bearerAuth: []\n',
+      ),
+    );
+  });
+
+  it('has no plan for a list written on one line: the text would have to be written anew', () => {
+    const flowed = creating('      security: [{oauth2: []}, {}]\n');
+    expect(plan(flowed, CREATE_LIST, 'bearerAuth', true)).toBeNull();
+    expect(plan(flowed, CREATE_WAY, 'bearerAuth', true)).toBeNull();
+    expect(plan(flowed, CREATE_WAY, 'oauth2', false)).toBeNull();
+    expect(plan(flowed, [...CREATE_LIST, '1'], null, false)).toBeNull();
+  });
+
+  it('has no plan for a scheme the way names already, one it does not name, a way that is not there, or no name where the way names one', () => {
+    expect(plan(NOTES_HTTP, CREATE_WAY, 'oauth2', true)).toBeNull();
+    expect(plan(NOTES_HTTP, CREATE_WAY, 'bearerAuth', false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...CREATE_LIST, '1'], 'oauth2', false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...CREATE_LIST, '1'], 'oauth2', true)).toBeNull();
+    expect(plan(NOTES_HTTP, CREATE_WAY, null, false)).toBeNull();
+    expect(plan(NOTES_HTTP, CREATE_WAY, null, true)).toBeNull();
+    // A way that needs none names no scheme to take out.
+    expect(plan(creating('      security:\n        - {}\n'), CREATE_WAY, 'oauth2', false)).toBeNull();
+  });
+
+  it('has no plan for a list that holds no way: whose the ways are is said first', () => {
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'security'], 'bearerAuth', true)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes/{noteId}', 'delete', 'security'], 'bearerAuth', true)).toBeNull();
+    expect(plan(NOTES_HTTP.replace(DOCUMENT_LIST, ''), ['security'], 'bearerAuth', true)).toBeNull();
+    // Nor is a list taken a scheme from: a way is.
+    expect(plan(NOTES_HTTP, CREATE_LIST, 'oauth2', false)).toBeNull();
+  });
+
+  it('has no plan for a place that is neither a way nor a list of ways', () => {
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'post', 'tags'], 'bearerAuth', true)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'post', 'tags', '0'], 'notes', false)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'security', '0'], 'bearerAuth', true)).toBeNull();
+    expect(plan(NOTES_HTTP, ['components', 'securitySchemes'], 'bearerAuth', true)).toBeNull();
+    expect(plan(NOTES_HTTP, [], 'bearerAuth', true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that says no such list', () => {
+    const ask = { path: CREATE_WAY, name: 'bearerAuth', held: true };
+    expect(planSpecScheme('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecScheme(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecScheme(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecScheme(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecScheme(NOTES_HTTP, 'protobuf', 'yaml', ask)).toBeNull();
+    expect(planSpecScheme(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
 describe('an entry taken out of a YAML text', () => {
   function taken(content: string, key: string): string | null {
     const root = parseYamlRoot(content);
@@ -1048,10 +1279,10 @@ describe('an entry taken out of a YAML text', () => {
     expect(taken('a: 1\r\n\r\nb:\r\n  x: 1\r\n\r\nc: 3\r\n', 'b')).toBe('a: 1\r\n\r\nc: 3\r\n');
   });
 
-  it('has no plan in a flow collection, on a sequence’s line, for a mapping’s only entry nothing names, or where an alias would be left', () => {
+  it('has no plan in a flow collection, after anything else on its line, for a mapping’s only entry nothing names, or where an alias would be left', () => {
     expect(taken('a: {b: 1, c: 2}\n', 'b')).toBeNull();
     expect(taken('a: {\n  b: 1,\n  c: 2\n}\nd: 4\n', 'b')).toBeNull();
-    expect(taken('a:\n  - b: 1\n    c: 2\n', 'b')).toBeNull();
+    expect(taken('a:\n  - - b: 1\n      c: 2\n', 'b')).toBeNull();
     expect(taken('a:\n  - b: 1\n', 'b')).toBeNull();
     expect(taken('a: 1\n', 'a')).toBeNull();
     expect(taken('a: &one\n  x: 1\nb: *one\n', 'a')).toBeNull();
@@ -1060,6 +1291,18 @@ describe('an entry taken out of a YAML text', () => {
 
   it('takes an entry of a mapping a sequence lists once its key starts a line', () => {
     expect(taken('a:\n  - b: 1\n    c: 2\n', 'c')).toBe('a:\n  - b: 1\n');
+  });
+
+  it('takes an entry that stands on a sequence’s line up to the key after it, which then stands there', () => {
+    expect(taken('a:\n  - b: 1\n    c: 2\n', 'b')).toBe('a:\n  - c: 2\n');
+    expect(taken('a:\n  - b:\n      - x\n      - y\n    c: 2\n    d: 3\ne: 4\n', 'b')).toBe(
+      'a:\n  - c: 2\n    d: 3\ne: 4\n',
+    );
+    expect(taken('a:\r\n  - b: 1\r\n    c: 2\r\n', 'b')).toBe('a:\r\n  - c: 2\r\n');
+    // What is written between the two keys goes with it: a comment has no line left to stand on.
+    expect(taken('a:\n  - b: 1 # one\n    # about c\n    c: 2\n', 'b')).toBe('a:\n  - c: 2\n');
+    // The text is left reading: an alias to an anchor the entry held keeps it.
+    expect(taken('a:\n  - b: &one 1\n    c: *one\n', 'b')).toBeNull();
   });
 
   it('takes an entry and no entry above it where it is asked so: a mapping’s only entry leaves it written as an empty one', () => {

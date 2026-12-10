@@ -183,6 +183,12 @@ export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInser
 
 const SECURITY = 'security';
 
+/** A scheme as a requirement first names it: one line, with no scope asked. */
+export function openApiSchemeSnippet(name: string): SpecSnippet {
+  const token = yamlScalar(name);
+  return { lines: [`${token}: []`], token };
+}
+
 /** A requirement as the text writes one: a scheme a line, the scopes asked on it; one that names none an empty mapping. */
 function requirementLines(schemes: readonly OpenApiSecurityNamed[]): string[] {
   if (schemes.length === 0) return ['{}'];

@@ -39,6 +39,7 @@ import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs
 import type {
   SpecPartListed,
   SpecPartMember,
+  SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
 } from '@openheaders/ui/workbench/components/specs/spec-insertion';
@@ -98,6 +99,7 @@ interface Asks {
   onListed: (listed: SpecPartListed) => void;
   onMember: (member: SpecPartMember) => void;
   onWays: (ways: SpecPartWays) => void;
+  onScheme: (scheme: SpecPartScheme) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -118,6 +120,7 @@ const Face: React.FC<
   onListed,
   onMember,
   onWays,
+  onScheme,
   onShowCode,
   onHistory,
 }) => {
@@ -138,6 +141,7 @@ const Face: React.FC<
       onListed={onListed}
       onMember={onMember}
       onWays={onWays}
+      onScheme={onScheme}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -180,6 +184,7 @@ function asks() {
     onListed: vi.fn<Asks['onListed']>(),
     onMember: vi.fn<Asks['onMember']>(),
     onWays: vi.fn<Asks['onWays']>(),
+    onScheme: vi.fn<Asks['onScheme']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -4910,9 +4915,142 @@ describe('an OpenAPI text on the page', () => {
       sayNotes();
       renderFace();
       sayCaret('paths', 'path:/notes', CREATE_NOTE);
-      expect(waysOf(CREATE_NOTE)).toEqual([{ or: null, schemes: 'oauth2', scopes: ['notes:write'] }]);
+      // The line that gives its list a way more is led by "or", so its one way has that column too.
+      expect(waysOf(CREATE_NOTE)).toEqual([{ or: '', schemes: 'oauth2', scopes: ['notes:write'] }]);
       expect(within(signIn(CREATE_NOTE)).queryByTestId('spec-card-ways-from')).toBeNull();
       expect(within(signIn(CREATE_NOTE)).queryByTestId('spec-card-ways-none')).toBeNull();
+    });
+
+    /** The chips of an open row's ways that have a press of their own, each by the scheme it is of. */
+    const chips = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-visual-scheme')
+        .map((chip) => chip.getAttribute('data-value'));
+    const takeOut = (outlineKey: string, reads: string) =>
+      fireEvent.click(within(rowOf(outlineKey)).getByRole('button', { name: `Remove ${reads}` }));
+    /** The presses of an open row that give a scheme more, in the order the row draws them. */
+    const adds = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-scheme-add');
+    const options = () => screen.getAllByTestId('spec-visual-value-pick-option');
+    const offered = () => options().map((option) => option.getAttribute('data-value'));
+    const CREATE_LIST = OWN_LIST('/notes', 'post');
+
+    it('gives each scheme of its own ways a press that takes it out, asked of the tab by where its way is written', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(chips(CREATE_NOTE)).toEqual(['oauth2']);
+      // The chip still reads as the link to the scheme's part.
+      const [chip] = within(rowOf(CREATE_NOTE)).getAllByTestId('spec-visual-scheme');
+      fireEvent.click(within(chip).getByTestId('spec-card-go'));
+      expect(asked.onReveal.mock.calls.at(-1)).toEqual(['securityScheme:oauth2']);
+      takeOut(CREATE_NOTE, 'oauth2');
+      expect(asked.onScheme.mock.calls).toEqual([[{ path: [...CREATE_LIST, '0'], name: 'oauth2', held: false }]]);
+      // Nothing taken is kept on the page: the chip stands until the text says it is gone, and the page has the focus.
+      expect(chips(CREATE_NOTE)).toEqual(['oauth2']);
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+      expect(openRows()).toEqual([CREATE_NOTE]);
+      expect(asked.onWays).not.toHaveBeenCalled();
+    });
+
+    it('gives a way a scheme more after its last, from the list of those it does not name, and its list a way more under the last way', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(adds(CREATE_NOTE)).toHaveLength(2);
+      const [inWay, another] = adds(CREATE_NOTE);
+      // The first stands with the way's schemes; the second on a line of its own under the last way, led by "or".
+      expect(inWay.closest('[data-testid="spec-card-way-schemes"]')).not.toBeNull();
+      const more = within(rowOf(CREATE_NOTE)).getByTestId('spec-card-way-more');
+      expect(more.contains(another)).toBe(true);
+      expect(more.textContent).toBe('or');
+      fireEvent.click(inWay);
+      expect(offered()).toEqual(['bearerAuth']);
+      // A scheme reads by its name, with its type beside it.
+      expect(options()[0].textContent).toBe('bearerAuthhttp');
+      fireEvent.click(options()[0]);
+      expect(asked.onScheme.mock.calls).toEqual([[{ path: [...CREATE_LIST, '0'], name: 'bearerAuth', held: true }]]);
+      // The last scheme there was to give takes its press with it: the page has the focus.
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+      fireEvent.click(adds(CREATE_NOTE)[1]);
+      expect(offered()).toEqual(['bearerAuth', 'oauth2']);
+      fireEvent.click(options()[1]);
+      expect(asked.onScheme.mock.calls[1]).toEqual([{ path: CREATE_LIST, name: 'oauth2', held: true }]);
+      // Another is left to give: the press has the focus again, one press from the next.
+      expect(document.activeElement).toBe(adds(CREATE_NOTE)[1]);
+      expect(openRows()).toEqual([CREATE_NOTE]);
+      expect(asked.onWays).not.toHaveBeenCalled();
+    });
+
+    it('gives none where the list is left, and none where Escape closes it', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      fireEvent.click(adds(CREATE_NOTE)[0]);
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
+      expect(adds(CREATE_NOTE)).toHaveLength(2);
+      expect(document.activeElement).toBe(adds(CREATE_NOTE)[0]);
+      expect(asked.onScheme).not.toHaveBeenCalled();
+    });
+
+    it('reads the text the tab then says: a press on every chip of a way, a name of no scheme and a way that needs none too', () => {
+      const own = NOTES_HTTP.replace(
+        "        - oauth2: ['notes:write']\n",
+        "        - oauth2: ['notes:write']\n          bearerAuth: []\n        - legacy: []\n        - {}\n",
+      );
+      expect(own).not.toBe(NOTES_HTTP);
+      sayOutline(own, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(waysOf(CREATE_NOTE)).toEqual([
+        { or: '', schemes: 'oauth2andbearerAuth', scopes: ['notes:write'] },
+        { or: 'or', schemes: 'legacy', scopes: [] },
+        { or: 'or', schemes: 'No sign-in', scopes: [] },
+      ]);
+      expect(chips(CREATE_NOTE)).toEqual(['oauth2', 'bearerAuth', 'legacy', '']);
+      // A way that names every scheme takes none more, nor does one that needs none; the second way and the list do.
+      expect(adds(CREATE_NOTE)).toHaveLength(2);
+      expect(adds(CREATE_NOTE)[0].closest('[data-testid="spec-card-way"]')?.textContent).toContain('legacy');
+      takeOut(CREATE_NOTE, 'oauth2');
+      takeOut(CREATE_NOTE, 'legacy');
+      takeOut(CREATE_NOTE, 'No sign-in');
+      expect(asked.onScheme.mock.calls).toEqual([
+        [{ path: [...CREATE_LIST, '0'], name: 'oauth2', held: false }],
+        [{ path: [...CREATE_LIST, '1'], name: 'legacy', held: false }],
+        [{ path: [...CREATE_LIST, '2'], name: null, held: false }],
+      ]);
+    });
+
+    it('gives a requirement of the document’s own the same presses in its row, and no line for a way more', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('security', 'security:1');
+      expect(chips('security:1')).toEqual(['oauth2']);
+      expect(adds('security:1')).toHaveLength(1);
+      expect(within(rowOf('security:1')).queryByTestId('spec-card-way-more')).toBeNull();
+      fireEvent.click(adds('security:1')[0]);
+      expect(offered()).toEqual(['bearerAuth']);
+      fireEvent.click(options()[0]);
+      takeOut('security:1', 'oauth2');
+      expect(asked.onScheme.mock.calls).toEqual([
+        [{ path: ['security', '1'], name: 'bearerAuth', held: true }],
+        [{ path: ['security', '1'], name: 'oauth2', held: false }],
+      ]);
+      expect(openRows()).toEqual(['security:1']);
+    });
+
+    it('draws no press on a way where the text takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(waysOf(CREATE_NOTE)).toEqual([{ or: null, schemes: 'oauth2', scopes: ['notes:write'] }]);
+      expect(chips(CREATE_NOTE)).toEqual([]);
+      expect(adds(CREATE_NOTE)).toEqual([]);
+      expect(within(rowOf(CREATE_NOTE)).getAllByTestId('spec-card-scheme')).toHaveLength(1);
     });
 
     it('is one line alone where the list it writes is empty', () => {

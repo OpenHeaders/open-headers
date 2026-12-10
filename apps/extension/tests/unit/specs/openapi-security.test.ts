@@ -24,11 +24,21 @@
  * names and the scopes alone. The place of an operation's own list is
  * the keyword under an operation, wherever one is written, and under
  * nothing else.
+ *
+ * A way says where it is written — its index in its list — only where
+ * its list is given its place, the text takes an item there, and the
+ * way is in lines or names one scheme at most; the document's ways
+ * never say it under an operation. A place is a list of ways, a way,
+ * or neither. A way can be given the schemes the document defines that
+ * it does not name; a list that holds a way, those that are no way of
+ * it by themselves with no scope asked; each says its type.
  */
 
 import type { OpenApiReading } from '@openheaders/ui/workbench/components/specs/openapi-reading';
 import {
+  openApiSchemesFor,
   openApiSecurityAsksFor,
+  openApiSecurityAt,
   openApiSecurityNamed,
   openApiSecurityWays,
   openApiSignIn,
@@ -275,5 +285,146 @@ describe('the place of an operation’s own sign-in in an OpenAPI text', () => {
     expect(openApiSignInAt(['paths', '/notes', 'security'])).toBe(false);
     expect(openApiSignInAt(['components', 'schemas', 'Note', 'properties', 'security'])).toBe(false);
     expect(openApiSignInAt([])).toBe(false);
+  });
+});
+
+describe('where a way of an OpenAPI text is written, for a page that changes its schemes', () => {
+  const places = (reading: OpenApiReading, security: unknown, at?: readonly string[]) =>
+    openApiSecurityWays(reading, security, at).map((way) => way.at);
+
+  it('is its index in its list, where the list is given its place and the text takes an item there', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(places(reading, reading.root.security, ['security'])).toEqual([
+      ['security', '0'],
+      ['security', '1'],
+    ]);
+  });
+
+  it('is said by no way of a list that is given no place', () => {
+    const reading = readingOf(NOTES_HTTP);
+    for (const way of openApiSecurityWays(reading, reading.root.security)) expect('at' in way).toBe(false);
+  });
+
+  it('counts an entry that is no requirement, which is no way itself', () => {
+    const reading = notesAsking('security:\n  - bearerAuth\n  - oauth2: []\n');
+    expect(places(reading, reading.root.security, ['security'])).toEqual([['security', '1']]);
+  });
+
+  it('is said by a way written in braces only where it names one scheme at most, which goes whole', () => {
+    const reading = notesAsking('security:\n  - {bearerAuth: []}\n  - {bearerAuth: [], oauth2: []}\n  - {}\n');
+    expect(places(reading, reading.root.security, ['security'])).toEqual([
+      ['security', '0'],
+      undefined,
+      ['security', '2'],
+    ]);
+  });
+
+  it('is said by no way of a list written on one line', () => {
+    const reading = notesAsking('security: [{bearerAuth: []}, {}]\n');
+    expect(places(reading, reading.root.security, ['security'])).toEqual([undefined, undefined]);
+  });
+
+  it('is said by an operation’s own ways where its list is given its place, and never by the document’s under it', () => {
+    const reading = readingOf(NOTES_HTTP);
+    const signIn = (outlineKey: string) => {
+      const operation = reading.partOf(outlineKey);
+      if (operation === undefined) throw new Error(`the text has no operation ${outlineKey}`);
+      return openApiSignIn(reading, reading.read(operation).value, [...operation.path, 'security']);
+    };
+    expect(signIn('operation:/notes:post').ways.map((way) => way.at)).toEqual([
+      ['paths', '/notes', 'post', 'security', '0'],
+    ]);
+    expect(signIn('operation:/notes:get').ways.map((way) => way.at)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('what a place is of what an OpenAPI text says of signing in', () => {
+  it('is a list of ways: the document’s own, and an operation’s wherever it is written', () => {
+    expect(openApiSecurityAt(['security'])).toBe('list');
+    expect(openApiSecurityAt(['paths', '/notes', 'get', 'security'])).toBe('list');
+    expect(openApiSecurityAt(['components', 'pathItems', 'me', 'get', 'security'])).toBe('list');
+  });
+
+  it('is a way: an index in such a list', () => {
+    expect(openApiSecurityAt(['security', '0'])).toBe('way');
+    expect(openApiSecurityAt(['paths', '/notes', 'post', 'security', '12'])).toBe('way');
+  });
+
+  it('is neither anywhere else: a scheme of a way, a name that is no index, another list, the keyword under what is no operation', () => {
+    expect(openApiSecurityAt(['security', '0', 'bearerAuth'])).toBeNull();
+    expect(openApiSecurityAt(['security', 'first'])).toBeNull();
+    expect(openApiSecurityAt(['security', '-1'])).toBeNull();
+    expect(openApiSecurityAt(['paths', '/notes', 'get', 'tags', '0'])).toBeNull();
+    expect(openApiSecurityAt(['paths', '/notes', 'security', '0'])).toBeNull();
+    expect(openApiSecurityAt(['0'])).toBeNull();
+    expect(openApiSecurityAt([])).toBeNull();
+  });
+});
+
+describe('the schemes a place of an OpenAPI text can be given', () => {
+  const CREATE_LIST = ['paths', '/notes', 'post', 'security'];
+
+  it('are, for a way, those the document defines that it does not name, each with its type', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiSchemesFor(reading, ['security', '0'])).toEqual([{ name: 'oauth2', type: 'oauth2' }]);
+    expect(openApiSchemesFor(reading, ['security', '1'])).toEqual([{ name: 'bearerAuth', type: 'http' }]);
+    expect(openApiSchemesFor(reading, [...CREATE_LIST, '0'])).toEqual([{ name: 'bearerAuth', type: 'http' }]);
+  });
+
+  it('are, for a list, those that are no way of it by themselves with no scope asked, in the order the document defines them', () => {
+    const reading = readingOf(NOTES_HTTP);
+    // The document accepts the token by itself already; its other way asks a scope of the second scheme.
+    expect(openApiSchemesFor(reading, ['security'])).toEqual([{ name: 'oauth2', type: 'oauth2' }]);
+    expect(openApiSchemesFor(reading, CREATE_LIST)).toEqual([
+      { name: 'bearerAuth', type: 'http' },
+      { name: 'oauth2', type: 'oauth2' },
+    ]);
+    // A scheme a way needs with another is no way by itself.
+    const together = notesAsking('security:\n  - bearerAuth: []\n    oauth2: []\n');
+    expect(openApiSchemesFor(together, ['security'])?.map((scheme) => scheme.name)).toEqual(['bearerAuth', 'oauth2']);
+  });
+
+  it('are none where no scheme is left to give', () => {
+    const both = notesAsking('security:\n  - bearerAuth: []\n    oauth2: []\n  - bearerAuth: []\n  - oauth2: []\n');
+    expect(openApiSchemesFor(both, ['security', '0'])).toBeNull();
+    expect(openApiSchemesFor(both, ['security'])).toBeNull();
+    const bare = readingOf(
+      'openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\nsecurity:\n  - bearerAuth: []\npaths: {}\n',
+    );
+    expect(openApiSchemesFor(bare, ['security', '0'])).toBeNull();
+    expect(openApiSchemesFor(bare, ['security'])).toBeNull();
+  });
+
+  it('are none for a list that holds no way: whose the ways are is said first', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiSchemesFor(reading, ['paths', '/notes', 'get', 'security'])).toBeNull();
+    expect(openApiSchemesFor(reading, ['paths', '/notes/{noteId}', 'delete', 'security'])).toBeNull();
+    expect(openApiSchemesFor(notesAsking(''), ['security'])).toBeNull();
+  });
+
+  it('are none where a page writes no scheme by itself: a way in braces, a list on one line, a way that is not there', () => {
+    const braced = notesAsking('security:\n  - {bearerAuth: []}\n  - {}\n');
+    expect(openApiSchemesFor(braced, ['security', '0'])).toBeNull();
+    expect(openApiSchemesFor(braced, ['security', '1'])).toBeNull();
+    // The list itself is in lines, and takes a way more.
+    expect(openApiSchemesFor(braced, ['security'])).toEqual([{ name: 'oauth2', type: 'oauth2' }]);
+    const flowed = notesAsking('security: [{bearerAuth: []}]\n');
+    expect(openApiSchemesFor(flowed, ['security'])).toBeNull();
+    expect(openApiSchemesFor(flowed, ['security', '0'])).toBeNull();
+    expect(openApiSchemesFor(readingOf(NOTES_HTTP), ['security', '7'])).toBeNull();
+  });
+
+  it('are none for a place that is neither a way nor a list of ways', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiSchemesFor(reading, ['paths', '/notes', 'post', 'tags'])).toBeNull();
+    expect(openApiSchemesFor(reading, ['components', 'securitySchemes'])).toBeNull();
+    expect(openApiSchemesFor(reading, [])).toBeNull();
+  });
+
+  it('say no type for a scheme that writes none', () => {
+    const reading = readingOf(
+      'openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\nsecurity:\n  - first: []\npaths: {}\ncomponents:\n  securitySchemes:\n    first:\n      type: http\n    second:\n      description: Not said yet\n',
+    );
+    expect(openApiSchemesFor(reading, ['security', '0'])).toEqual([{ name: 'second' }]);
   });
 });

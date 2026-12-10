@@ -11,11 +11,16 @@
  * those after go too, and a text never ends on the blank lines that led
  * to its last entry.
  *
+ * An entry whose key stands on a sequence's `- ` — the first of the
+ * mapping an item is — has no line of its own to go with: it is taken
+ * out up to the key of the entry after it, which then stands on the
+ * `- `. What is written between the two keys goes with it, a comment
+ * line too: no line is left for it to stand on.
+ *
  * No plan for a place that starts no key, an entry of a flow collection,
- * a key that does not start its line (an entry on a sequence's `- `),
- * the only entry of a mapping nothing names, and a text that would no
- * longer read with the lines gone — an alias left to an anchor they
- * held (`yaml-reads`).
+ * a key that stands after anything else on its line, the only entry of
+ * a mapping nothing names, and a text that would no longer read with
+ * the lines gone — an alias left to an anchor they held (`yaml-reads`).
  *
  * An entry is taken out with no entry above it, too
  * (`planYamlEntryRemoval`): where it was all its mapping said, the
@@ -31,7 +36,7 @@ import type { YAMLMap } from 'yaml';
 import type { SpecReplacement } from './spec-insertion';
 import { type YamlEntry, yamlEntryAt, yamlEntryEnd, yamlLinesEnd } from './yaml-entry';
 import { lineStart, nodeRange } from './yaml-insert';
-import type { YamlList } from './yaml-list';
+import { type YamlList, yamlOnItemMarker } from './yaml-list';
 import { yamlWrittenWhole } from './yaml-reads';
 
 /** Where the blank lines that end at a line's start begin. */
@@ -67,11 +72,19 @@ function emptied(entry: YamlEntry): YamlEntry | null {
   return target;
 }
 
+/** An entry on a sequence's `- ` taken out of `content`, up to the key of the entry after it. */
+function takeOffMarker(content: string, target: YamlEntry): SpecReplacement | null {
+  if (!yamlOnItemMarker(content, target.start)) return null;
+  const after = target.map.items[target.map.items.indexOf(target.pair) + 1];
+  const end = nodeRange(after?.key)?.[0];
+  return end === undefined ? null : yamlWrittenWhole(content, { offset: target.start, end, text: '' });
+}
+
 /** An entry's own lines taken out of `content`, with the blank lines that would stand doubled. */
 function takeOut(content: string, target: YamlEntry): SpecReplacement | null {
   if (target.map.flow === true) return null;
   const start = lineStart(content, target.start);
-  if (content.slice(start, target.start).trim() !== '') return null;
+  if (content.slice(start, target.start).trim() !== '') return takeOffMarker(content, target);
   const end = yamlEntryEnd(content, target);
   const before = blankLinesBefore(content, start);
   const after = blankLinesAfter(content, end);

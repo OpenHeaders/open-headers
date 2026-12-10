@@ -36,8 +36,9 @@
  * so are the part's description and a field's own (`drawText`), a
  * mark a field of its has or lacks (`drawMark`), and what a field of
  * its can say and does not yet, at the end of the field's line
- * (`drawMore`), and what says anew whose its ways to sign in are,
- * beside their heading (`drawWays`).
+ * (`drawMore`), and what its ways to sign in take anew (`drawWays`):
+ * what says whose they are, beside their heading, a way's chips and
+ * what gives a way a scheme more.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';

@@ -35,7 +35,9 @@
  * that is accepted by itself, the schemes of a way needed together, a
  * scheme with the scopes asked of it. A part that takes the document's
  * ways unless it says its own says whose they are (`whose`), and where
- * its own list is written (`at`), for a page that says it anew.
+ * its own list is written (`at`), for a page that says it anew. A way
+ * the part writes itself says where it is written too, for a page that
+ * takes a scheme out of it and gives it another.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -160,6 +162,12 @@ export interface SpecCardScheme {
  */
 export interface SpecCardWay {
   schemes: SpecCardScheme[];
+  /**
+   * Where the text writes the way, when the part writes it itself and a
+   * page can take a scheme out of it: the names from the text's root
+   * down to the list it is of, then its index in that list.
+   */
+  at?: readonly string[];
 }
 
 /**
@@ -249,7 +257,8 @@ export type SpecCardSection =
        * itself and a page can say anew whose its ways are: the names
        * from the text's root down to the list's key, which may not be
        * written yet. A section that says it with no way, and not that
-       * no sign-in is asked, is that place alone.
+       * no sign-in is asked, is that place alone. Under its own ways it
+       * is where a page gives the list one more.
        */
       at?: readonly string[];
     })

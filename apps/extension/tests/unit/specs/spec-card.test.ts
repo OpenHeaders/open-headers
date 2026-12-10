@@ -422,19 +422,36 @@ describe('an operation’s card', () => {
       kind: 'ways',
       heading: { kind: 'label', label: 'authorization' },
       chips: [],
+      // Each way of its own says where it is written: its index in the list.
       ways: [
         {
           schemes: [
             { name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] },
             { name: 'ApiKey', outlineKey: 'securityScheme:ApiKey', scopes: [] },
           ],
+          at: ['paths', '/notes', 'post', 'security', '0'],
         },
-        { schemes: [{ name: 'Legacy', unknown: true, scopes: [] }] },
-        { schemes: [] },
+        { schemes: [{ name: 'Legacy', unknown: true, scopes: [] }], at: ['paths', '/notes', 'post', 'security', '1'] },
+        { schemes: [], at: ['paths', '/notes', 'post', 'security', '2'] },
       ],
       whose: 'own',
       at: ['paths', '/notes', 'post', 'security'],
     });
+  });
+
+  it('says no place for a way of its own a page cannot change by itself: one of two schemes in braces, any of a list on one line', () => {
+    const waysOf = (list: string) => {
+      const own = NOTES_API.replace('      security: []\n', list);
+      expect(own).not.toBe(NOTES_API);
+      const post = cardAt(own, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:post']);
+      const section = labelled(post, 'authorization');
+      return section.kind === 'ways' ? section.ways.map((way) => way.at) : null;
+    };
+    expect(waysOf('      security:\n        - {Login: [], ApiKey: []}\n        - {Login: []}\n')).toEqual([
+      undefined,
+      ['paths', '/notes', 'post', 'security', '1'],
+    ]);
+    expect(waysOf('      security: [{Login: []}]\n')).toEqual([undefined]);
   });
 
   it('says the place of its own list alone where it writes none and the document asks for none', () => {
@@ -651,7 +668,13 @@ describe('the other OpenAPI cards', () => {
         kind: 'ways',
         heading: null,
         chips: [],
-        ways: [{ schemes: [{ name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] }] }],
+        // The way says where the requirement is written: the part's own place.
+        ways: [
+          {
+            schemes: [{ name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] }],
+            at: ['security', '1'],
+          },
+        ],
       },
     ]);
   });

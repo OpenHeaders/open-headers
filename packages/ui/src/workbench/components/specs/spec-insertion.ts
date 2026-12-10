@@ -89,6 +89,20 @@ export interface SpecPartWays {
   whose: SpecCardWaysOf;
 }
 
+/**
+ * A scheme the ways to sign in of a spec's text need from now on, or
+ * need no longer. The place says which: a way — by the names from the
+ * text's root down to its list, then its index there — needs the scheme
+ * together with those it names, or needs it no longer; a list of ways,
+ * by the names down to its key, takes the scheme as a way more. No name
+ * for a way that needs no scheme, which is held no longer.
+ */
+export interface SpecPartScheme {
+  path: readonly string[];
+  name: string | null;
+  held: boolean;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

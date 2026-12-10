@@ -534,6 +534,11 @@ describe('SpecPreviewPanel', () => {
       // One way alone has no column for what sets it apart.
       expect(ways()).toEqual([{ or: null, schemes: 'oauth2', scopesOf: ['Scopes'], scopes: ['notes:write'] }]);
       expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
+      // The window changes no text: a way's chip has no press, none gives it a scheme, and no line gives the list a way.
+      expect(screen.getAllByTestId('spec-card-scheme')).toHaveLength(1);
+      expect(screen.queryByTestId('spec-visual-scheme')).toBeNull();
+      expect(screen.queryByTestId('spec-visual-scheme-add')).toBeNull();
+      expect(screen.queryByTestId('spec-card-way-more')).toBeNull();
 
       act(() =>
         publishSpecLiveCaret('spc00001', ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete']),

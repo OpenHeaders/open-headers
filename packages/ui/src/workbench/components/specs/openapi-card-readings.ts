@@ -136,14 +136,16 @@ export function authorizationSection({ reading }: OpenApiCardReader, security: u
  * list, where the text holds it; an operation that asks for none says
  * so with no way under it. An operation that writes itself says where
  * its own list is written, where the text takes one written there, for
- * a page that says anew whose its ways are. No section stands where no
- * way is read, none is said to be asked, and the text takes no list
- * there.
+ * a page that says anew whose its ways are; its own ways then say
+ * where each is written, for a page that changes a way's schemes. No
+ * section stands where no way is read, none is said to be asked, and
+ * the text takes no list there.
  */
 export function signInSection({ reading }: OpenApiCardReader, operation: OpenApiFollowed): SpecCardSection[] {
-  const { whose, ways } = openApiSignIn(reading, operation.value);
   const place = placeUnder(operation, 'security');
-  const at = place !== undefined && openApiSignInAt(place) && reading.takesEntryAt(place) ? place : undefined;
+  const listAt = place !== undefined && openApiSignInAt(place) ? place : undefined;
+  const { whose, ways } = openApiSignIn(reading, operation.value, listAt);
+  const at = listAt !== undefined && reading.takesEntryAt(listAt) ? listAt : undefined;
   if (whose !== 'none' && ways.length === 0 && at === undefined) return [];
   const leads = whose === 'document' && reading.security.length > 0;
   return [

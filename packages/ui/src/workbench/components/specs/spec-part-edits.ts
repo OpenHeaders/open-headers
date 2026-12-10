@@ -36,7 +36,15 @@
  * its format's to say (`openapi-insert`), by what the document's own
  * list says in the text as it stands (`openapi-security`); whether its
  * lines are written as the operation's last, over the entry's own, or
- * taken out is the syntax's (`yaml-entry-lines`).
+ * taken out is the syntax's (`yaml-entry-lines`). `planSpecScheme`
+ * answers what a way to sign in of an OpenAPI text is given to need a
+ * scheme more, what a list of ways is given to take one as a way of
+ * its own, and which lines go for a way to need a scheme no longer:
+ * what a place is, how a scheme is first named, and that a way goes
+ * with its last scheme is its format's to say (`openapi-security`,
+ * `openapi-insert`); which lists a page can change, where a line lands
+ * and which lines are a key's or an item's the syntax's (`yaml-list`,
+ * `yaml-insert`, `yaml-remove`).
  * The caller applies the plan to the MONACO BUFFER as one undoable
  * edit, never to the mirror.
  *
@@ -49,8 +57,8 @@ import type { SpecFormat } from '@openheaders/core/types';
 import type { Document } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
-import { openApiFieldPlan, openApiWaysSnippet } from './openapi-insert';
-import { openApiSecurityNamed, openApiSignInAt } from './openapi-security';
+import { openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
+import { openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
 import { own } from './spec-doc-values';
@@ -59,6 +67,7 @@ import type {
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
+  SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
   SpecReplacement,
@@ -66,10 +75,10 @@ import type {
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { planYamlEntryLines } from './yaml-entry-lines';
-import { parseYamlRoot, placeYamlSnippet } from './yaml-insert';
+import { findPair, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
-import { planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
+import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename } from './yaml-rename';
 import { planYamlText } from './yaml-text';
 import { planYamlValue } from './yaml-value';
@@ -79,6 +88,7 @@ export type {
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
+  SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
   SpecReplacement,
@@ -120,7 +130,8 @@ export type SpecListedPlan = { kind: 'add'; plan: SpecInsertion } | { kind: 'tak
  * An entry of a part of a spec's text said anew: lines the part did not
  * hold, written as its last, or the entry's own lines written over —
  * with others, or with none. `caret`: a place of the text as it was and
- * of the text left, on the key of the part that holds the entry.
+ * of the text left, on the key of the part that holds the entry — or,
+ * for a scheme taken out of a way that stands, where that way starts.
  */
 export type SpecEntryPlan =
   | { kind: 'add'; plan: SpecInsertion }
@@ -274,6 +285,67 @@ export function planSpecWays(
   if (!isMap(root) || said === undefined) return null;
   const asked = openApiSecurityNamed(own(said, 'security'));
   return planYamlEntryLines(root, content, ways.path, openApiWaysSnippet(root, asked, ways.whose));
+}
+
+/**
+ * A way to sign in of `content` needing a scheme from now on — one line
+ * more, as the way's last — a list of ways taking it as a way of its
+ * own, the list's last, or a way needing a scheme no longer: the
+ * scheme's own lines, the way's with its last scheme, the list's key
+ * with its last way — which for an operation is the document's ways
+ * again. The way and the list are named by where they are written, so
+ * the plan is of the text as it stands. The caret of lines taken is
+ * left in the way while it stands, on its list's key once it is gone,
+ * and above the list where that went too.
+ *
+ * No plan for a place that is neither, a list a page cannot change by
+ * itself, one that holds no way yet, a scheme the way names already,
+ * and one it does not name.
+ */
+export function planSpecScheme(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  scheme: SpecPartScheme,
+): SpecEntryPlan | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  const { path, name, held } = scheme;
+  const place = openApiSecurityAt(path);
+  const root = parseYamlRoot(content);
+  if (place === null || root === null) return null;
+  const list = yamlListAt(root, content, place === 'list' ? path : path.slice(0, -1));
+  if (list === null || list.items.length === 0) return null;
+  if (place === 'list') {
+    if (!held || name === null) return null;
+    const plan = placeYamlSnippet(content, root, {
+      snippet: openApiSchemeSnippet(name),
+      section: { path: [...path], seq: true },
+    });
+    return plan === null ? null : { kind: 'add', plan };
+  }
+  const index = Number(path[path.length - 1]);
+  const way = list.items[index];
+  if (!isMap(way)) return null;
+  const pair = name === null ? null : findPair(way, name);
+  if (held) {
+    if (name === null || pair !== null) return null;
+    const plan = placeYamlSnippet(content, root, {
+      snippet: openApiSchemeSnippet(name),
+      section: { path: [...path], seq: false },
+    });
+    return plan === null ? null : { kind: 'add', plan };
+  }
+  if (name !== null && pair === null) return null;
+  // A way goes with the last scheme it names, and one that names none goes whole.
+  if (way.items.length === (pair === null ? 0 : 1)) {
+    const plan = planYamlItemRemoval(content, root, list, index);
+    const caret = list.items.length > 1 ? list.key : list.holder;
+    return plan === null ? null : { kind: 'over', plan, caret: caret ?? 0 };
+  }
+  const key = nodeRange(pair?.key)?.[0];
+  const start = nodeRange(way)?.[0];
+  const plan = key === undefined ? null : planYamlEntryRemoval(content, root, key);
+  return plan === null || start === undefined ? null : { kind: 'over', plan, caret: start };
 }
 
 /** The part with this outline key taken out of `content`, the text `groups` were read from; a group is no part. */

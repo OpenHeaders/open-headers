@@ -1,10 +1,11 @@
 /**
  * What a plain value of a spec's text can be written as, what a list of
- * names holds and can hold, and what a list of plain values holds — the
- * values a schema allows, the words a part names others by — the
- * shapes, whatever format the text is of. The doors that answer by a
- * place are `spec-value-kinds`, `spec-value-lists` and
- * `spec-value-members`.
+ * names holds and can hold, what a list of plain values holds — the
+ * values a schema allows, the words a part names others by — and which
+ * schemes a way to sign in can be given — the shapes, whatever format
+ * the text is of. The doors that answer by a place are
+ * `spec-value-kinds`, `spec-value-lists`, `spec-value-members` and
+ * `spec-value-schemes`.
  */
 
 /** A part of the text a value can name: read by its name, written as a pointer to where it is. */
@@ -84,4 +85,11 @@ export interface SpecValueMembers {
    * every longer one that starts with it. Left out where none is known.
    */
   known?: readonly string[];
+}
+
+/** A scheme of the text a way to sign in can be given, by its name. */
+export interface SpecValueScheme {
+  name: string;
+  /** Quiet text beside the name: the scheme's type, as the text says it. */
+  detail?: string;
 }
