@@ -19,6 +19,10 @@
  * that watched the request stays on the tab: once it has gone, the body was
  * not kept, and Debug mode turned on again does not bring it back.
  *
+ * The browser's DevTools hand a request's record over when the request
+ * ends. While they keep the tab, a request that has not ended holds no body
+ * yet, and says that it has not ended: nothing says its body was not kept.
+ *
  * A request that may change something — anything but a GET or a HEAD — is
  * offered with a question: it is sent only with the person's yes, asked for
  * that one request, or given once for all by the question's tick
@@ -32,6 +36,7 @@
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
 import type { Page } from '@openheaders/core/page-stream';
 import {
+  isTerminalPhase,
   judgeSendAgain,
   type RequestLifecycle,
   requestHeadersWrittenBy,
@@ -86,6 +91,11 @@ export function watchedByDebuggerNow(
   return keeping === 'debug-mode' && debuggerSinceMs !== undefined && lifecycle.startedAtMs >= debuggerSinceMs;
 }
 
+/** Whether a body the row does not hold is still to come, with the record the browser's DevTools hand over. */
+function bodyComesAtTheEnd(lifecycle: RequestLifecycle, keeping: TabKeeping | null): boolean {
+  return keeping === 'devtools' && !isTerminalPhase(lifecycle.phase);
+}
+
 /** A refusal no later press can change: whose request it is does not change. */
 const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-the-page', 'unknown-request']);
 
@@ -103,7 +113,10 @@ export function readSendAgain(
   const lifecycle = row.lifecycle;
   const requestId = lifecycle.requestId;
   const verdict = judgeSendAgain(lifecycle, requestHeadersWrittenBy(row.fires.map((fire) => fire.ruleSnapshot)));
-  if (verdict.kind === 'refuse') return { requestId, cannot: verdict.reason };
+  if (verdict.kind === 'refuse') {
+    const toCome = verdict.reason === 'body-never-held' && bodyComesAtTheEnd(lifecycle, keeping);
+    return { requestId, cannot: toCome ? 'in-flight' : verdict.reason };
+  }
   const binding = latestPageBinding(lifecycle, anchor);
   if (binding === 'superseded') return { requestId, cannot: 'page-gone' };
   if (namedByLoader(lifecycle)) {

@@ -392,3 +392,87 @@ describe('ruleWrittenRequestHeaders', () => {
     expect([...ruleWrittenRequestHeaders(fires, 'r1')]).toEqual([]);
   });
 });
+
+describe('createSendAgain, for a request with no answer yet', () => {
+  const BODY = '{"name":"John Doe"}';
+  /** The debugger's row once the request has left: no entry, the wire's own headers, its document by the loader. */
+  const unanswered = (overrides: Partial<RequestLifecycle> = {}): RequestLifecycle =>
+    makeLifecycle({
+      method: 'POST',
+      phase: 'pending',
+      har: [],
+      documentId: undefined,
+      loaderId: 'LOADER-1',
+      frameId: 'FRAME-MAIN',
+      requestHeaders: [
+        { name: 'Content-Type', value: 'application/json' },
+        { name: 'Content-Length', value: String(BODY.length) },
+      ],
+      requestHeadersProvisional: false,
+      ...overrides,
+    });
+  const holding = (held: Awaited<ReturnType<SendAgainDeps['heldBody']>>) =>
+    makeDeps([unanswered()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => held) });
+
+  it('asks the debugger for the body, and has the page make the request with it', async () => {
+    const deps = holding({ content: BODY, encoding: '' });
+    await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: true, status: 200 });
+    expect(deps.heldBody).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+    expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(
+      7,
+      'DOC-SHOWN',
+      expect.objectContaining({ kind: 'func' }),
+    );
+    expect(handedOver(deps)).toEqual({
+      url: 'https://api.openheaders.io/v2/orders',
+      method: 'POST',
+      headers: [['Content-Type', 'application/json']],
+      body: { content: BODY, encoding: '' },
+      credentials: 'same-origin',
+    });
+  });
+
+  it.each([[null], [{ content: '{"name":"John"}', encoding: '' as const }]])(
+    'sends nothing where the debugger does not hand the body back whole',
+    async (held) => {
+      const deps = holding(held);
+      await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks nothing of the debugger without the person’s yes', async () => {
+    const deps = holding({ content: BODY, encoding: '' });
+    await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'needs-asking' });
+    expect(deps.heldBody).not.toHaveBeenCalled();
+    expect(deps.runInDocument).not.toHaveBeenCalled();
+  });
+
+  describe('captured with no debugger', () => {
+    const plain = (overrides: Partial<RequestLifecycle> = {}): RequestLifecycle =>
+      makeLifecycle({
+        phase: 'pending',
+        har: [],
+        requestHeaders: [{ name: 'X-App', value: '1' }],
+        requestHeadersProvisional: true,
+        ...overrides,
+      });
+
+    it('has the document its row names make a GET again, with the headers it went out with', async () => {
+      const deps = makeDeps([plain()]);
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+      expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(
+        7,
+        'DOC-FIRST',
+        expect.objectContaining({ kind: 'func' }),
+      );
+      expect(handedOver(deps)).toMatchObject({ method: 'GET', headers: [['X-App', '1']], body: null });
+    });
+
+    it('passes on that a body was never held', async () => {
+      const deps = makeDeps([plain({ method: 'POST' })]);
+      await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'body-never-held' });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -2,12 +2,17 @@
  * Whether a listed request can be made again by its page, and with what.
  *
  * A request is made again only as the page's own code made it: a fetch or
- * an XHR the record holds — one whose answer has begun, ended or not — with
- * its first address, its method, the body the page produced and the headers
- * the page set. What a browser writes by itself is left to the browser. That
- * is also a wall: the request is sent by a function in the page's own world,
- * where the page can read what the function is given, so a cookie the page's
- * code cannot read is never part of it.
+ * an XHR, ended or not, with its first address, its method, the body the
+ * page produced and the headers the page set. What a browser writes by itself
+ * is left to the browser. That is also a wall: the request is sent by a
+ * function in the page's own world, where the page can read what the function
+ * is given, so a cookie the page's code cannot read is never part of it.
+ *
+ * The record holds a request from the moment its answer begins. Before that
+ * the request is read from what its row holds from the start: its method, its
+ * address, and the headers it went out with once the row holds those. A body
+ * is never among them: it is the debugger's to hand back, where a debugger
+ * watched the request.
  *
  * Who made the request — the page shown now, a page the tab has left, an
  * inner frame — is the caller's to settle; this judges the request alone.
@@ -22,7 +27,7 @@ import type { InspectorOverrideBody, RequestLifecycle } from './types';
 export type SendAgainRefusal =
   /** Not a fetch or an XHR: a document, an image, a socket, a stream, a preflight. */
   | 'not-page-code'
-  /** Not answered yet: the record holds a request from the moment its answer begins. */
+  /** Not answered yet, and its row does not hold the headers it went out with: it may not have left. */
   | 'in-flight'
   /** The record of an ended request does not hold the request itself. */
   | 'not-kept'
@@ -118,7 +123,11 @@ const SET_BY_THE_BROWSER_ALONE: ReadonlySet<string> = new Set([
  */
 const WRITTEN_BY_THE_BROWSER: ReadonlySet<string> = new Set(['user-agent', 'priority']);
 
-type HarRequest = NonNullable<InspectorHarEntry['request']>;
+/** A request as it went out: the request of an entry, or what a row holds of one before its answer. */
+interface SentRequest {
+  readonly method: string;
+  readonly headers: readonly { readonly name: string; readonly value: string }[];
+}
 
 function isLeftToTheBrowser(lowerName: string): boolean {
   return (
@@ -130,13 +139,31 @@ function isLeftToTheBrowser(lowerName: string): boolean {
   );
 }
 
-function headerValue(request: HarRequest, lowerName: string): string | undefined {
+function headerValue(request: SentRequest, lowerName: string): string | undefined {
   return request.headers.find((header) => header.name.toLowerCase() === lowerName)?.value;
 }
 
 /** Whether the capture with no feed built the entry: it keeps no request body. */
 function keepsNoBody(entry: InspectorHarEntry): boolean {
   return entry._ohEntrySource === 'webrequest-partial';
+}
+
+/** The debugger built the row: it names its document by the debugger's loader. */
+function builtByDebugger(lifecycle: RequestLifecycle): boolean {
+  return lifecycle.loaderId !== undefined;
+}
+
+/**
+ * The request of a row with no answer yet, from what the row holds from its
+ * start; `undefined` until the headers it holds are those that went out. The
+ * debugger's row holds the page's own set first and the wire's once the
+ * request has left; the row of the capture with no feed holds none until its
+ * request is sent, and then the set it was sent with.
+ */
+function requestBeforeItsAnswer(lifecycle: RequestLifecycle): SentRequest | undefined {
+  if (isTerminalPhase(lifecycle.phase) || lifecycle.requestHeaders === undefined) return undefined;
+  if (builtByDebugger(lifecycle) && lifecycle.requestHeadersProvisional !== false) return undefined;
+  return { method: lifecycle.method, headers: lifecycle.requestHeaders };
 }
 
 /**
@@ -159,12 +186,14 @@ const NOT_TEXT = '\uFFFD';
  * decoder wrote in place of bytes, either as long as the wire declared — and
  * "none" only where the headers are the wire's own and declare none. A form's
  * parts may be files, which a record leaves out: its body is taken only where
- * the wire's length is there to hold it against.
+ * the wire's length is there to hold it against. `entry` is absent for a
+ * request with no answer yet: nothing of its body is recorded, and its
+ * headers are the wire's own where the debugger built the row.
  */
 function pageBody(
   lifecycle: RequestLifecycle,
-  entry: InspectorHarEntry,
-  request: HarRequest,
+  entry: InspectorHarEntry | undefined,
+  request: SentRequest,
 ): InspectorOverrideBody | null | undefined {
   const form = /^multipart\//i.test(headerValue(request, 'content-type') ?? '');
   const beforeRule = lifecycle.requestOverride?.original?.body;
@@ -174,15 +203,15 @@ function pageBody(
     if (declared === undefined) return form ? undefined : body;
     return length() === Number(declared) ? body : undefined;
   };
-  const bytes = entry._ohRequestBodyBase64;
+  const bytes = entry?._ohRequestBodyBase64;
   if (bytes !== undefined) return whole({ content: bytes, encoding: 'base64' }, () => base64ByteLength(bytes));
-  const text = request.postData?.text;
+  const text = entry?.request?.postData?.text;
   if (text !== undefined) {
     if (text.includes(NOT_TEXT)) return undefined;
     return whole({ content: text, encoding: '' }, () => new TextEncoder().encode(text).length);
   }
   if (form) return undefined;
-  const wireHeaders = listsTheWireLength(entry);
+  const wireHeaders = entry ? listsTheWireLength(entry) : builtByDebugger(lifecycle);
   const declaresNone = declared === undefined || Number(declared) === 0;
   return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
 }
@@ -192,13 +221,16 @@ function pageBody(
  * the request may: one its request event announced, of a length the wire
  * declared, no larger than a debugger is asked for. Not where a rule rewrote
  * the body on the way out — the wire's length is then the rewritten body's.
+ * `entry` is absent for a request with no answer yet: the length the wire
+ * declared is then all that says a debugger's request has a body.
  */
 function bytesHeldByDebugger(
   lifecycle: RequestLifecycle,
-  entry: InspectorHarEntry,
-  request: HarRequest,
+  entry: InspectorHarEntry | undefined,
+  request: SentRequest,
 ): number | undefined {
-  if (entry._ohRequestHasBody !== true || lifecycle.requestOverride !== undefined) return undefined;
+  const announced = entry ? entry._ohRequestHasBody === true : builtByDebugger(lifecycle);
+  if (!announced || lifecycle.requestOverride !== undefined) return undefined;
   const declared = headerValue(request, 'content-length');
   if (declared === undefined) return undefined;
   const bytes = Number(declared);
@@ -241,8 +273,9 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   if (!PAGE_CODE_TYPES.has(lifecycle.resourceType) || lifecycle.issuedByWorker !== undefined) {
     return { kind: 'refuse', reason: 'not-page-code' };
   }
-  const first = lifecycle.har[0];
-  const request = first?.request;
+  const entry = lifecycle.har[0] ?? undefined;
+  const first = entry?.request ? entry : undefined;
+  const request: SentRequest | undefined = first?.request ?? requestBeforeItsAnswer(lifecycle);
   if (!request) return { kind: 'refuse', reason: isTerminalPhase(lifecycle.phase) ? 'not-kept' : 'in-flight' };
   // A preflight is the browser's own request, whatever type its capture gave it.
   if (headerValue(request, 'access-control-request-method') !== undefined) {
@@ -254,7 +287,9 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   const body = safeMethod ? null : pageBody(lifecycle, first, request);
   const heldBodyBytes = body === undefined ? bytesHeldByDebugger(lifecycle, first, request) : undefined;
   if (body === undefined && heldBodyBytes === undefined) {
-    return { kind: 'refuse', reason: keepsNoBody(first) ? 'body-never-held' : 'body-not-kept' };
+    // With no answer yet there is no entry to say what built the record: the row itself does.
+    const neverHeld = first ? keepsNoBody(first) : !builtByDebugger(lifecycle);
+    return { kind: 'refuse', reason: neverHeld ? 'body-never-held' : 'body-not-kept' };
   }
 
   const headers: (readonly [string, string])[] = [];

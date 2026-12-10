@@ -204,6 +204,8 @@ const sockets: Array<{ destroy(): void }> = [];
 const carried = new Map<string, string[]>();
 /** The answers begun and not ended: those to a marker that starts with "begun". Their leg ends them. */
 const begun: http.ServerResponse[] = [];
+/** The requests not answered at all: those whose marker starts with "unanswered". Their leg answers them. */
+const unanswered: http.ServerResponse[] = [];
 let context: BrowserContext;
 let workbench: WorkbenchPage;
 let workbenchPage: Page;
@@ -276,6 +278,10 @@ test.beforeAll(async () => {
       req.on('data', (chunk: Buffer) => chunks.push(chunk));
       req.on('end', () => {
         carried.set(marker, [...(carried.get(marker) ?? []), Buffer.concat(chunks).toString('latin1')]);
+        if (marker.startsWith('unanswered')) {
+          unanswered.push(res);
+          return;
+        }
         res.writeHead(200, { 'content-type': 'application/json' });
         if (marker.startsWith('begun')) {
           res.write('{"name":"John Doe","case":"');
@@ -1755,4 +1761,97 @@ test('a request whose answer has begun and not ended is made again by its page, 
   expect(carried.get('begun-post')).toEqual([BODY, BODY, BODY]);
   expect(begun.map((answer) => answer.writableEnded)).toEqual([false, false, false]);
   for (const answer of begun) answer.end('"}');
+});
+
+test('a request with no answer yet is made again by its page, with the body its debugger holds', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const tabId = held.tabId;
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const BODY = '{"name":"John Doe"}';
+  const setDebugMode = (on: boolean): Promise<void> =>
+    workbenchPage.evaluate(async (enabled) => {
+      const kept = await chrome.storage.local.get('oh.settings.user');
+      await chrome.storage.local.set({
+        'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': enabled },
+      });
+    }, on);
+  /** A request the server holds without an answer, made by the page and left to wait. */
+  const make = (marker: string, body?: string) =>
+    heldPage.evaluate(
+      ([name, text]) => {
+        void fetch(`/api/user?oh-case=${name}`, text === undefined ? {} : { method: 'POST', body: text })
+          .then((answer) => answer.text())
+          .catch(() => undefined);
+      },
+      [marker, body] as const,
+    );
+  const answerAll = () => {
+    for (const waiting of unanswered.splice(0)) {
+      waiting.writeHead(200, { 'content-type': 'application/json' }).end('{"name":"John Doe"}');
+    }
+  };
+
+  // The debugger is on the tab, as the leg before left it. A POST the server does not answer is listed, pending.
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await make('unanswered-post', BODY);
+  await expect(rowsOf('unanswered-post')).toHaveCount(1);
+  await expect(rowsOf('unanswered-post')).toContainText('(pending)');
+  await expect.poll(() => unanswered.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+
+  // Its "Send again" is offered with no answer yet, and asks first, a POST.
+  await rowsOf('unanswered-post').first().locator('.dt-col-name-text').click({ button: 'right' });
+  await expect(menu.locator('> button').first()).toHaveText('Send again');
+  await menu.locator('> button').first().click();
+  await expect(menu).toHaveCount(0);
+  await question.getByRole('button', { name: 'Send again' }).click();
+  await expect(question).toHaveCount(0);
+
+  // The page makes it again with the body the debugger handed back: the same one, a second time, at the server.
+  await expect.poll(() => carried.get('unanswered-post'), { timeout: 10_000 }).toEqual([BODY, BODY]);
+  await expect(rowsOf('unanswered-post')).toHaveCount(2);
+  expect(unanswered).toHaveLength(2);
+  answerAll();
+
+  // With the debugger off a row holds no body: a GET with no answer is made again from what its row holds.
+  await setDebugMode(false);
+  await expect.poll(debuggedTabs).toEqual([]);
+  await make('unanswered-plain');
+  await expect(rowsOf('unanswered-plain')).toHaveCount(1);
+  await expect.poll(() => unanswered.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+  const plain = await rowsOf('unanswered-plain').first().getAttribute('data-row-id');
+  // The press is answered when the answer to the request it made begins: it waits here, as that request does.
+  const pressed = workbench.rpc('sendRequestAgain', { tabId, requestId: plain });
+  await expect(rowsOf('unanswered-plain')).toHaveCount(2);
+  // The browser holds a GET behind an unanswered one to the same address, the page's own too, for up to twenty
+  // seconds: the request made again goes out once the first is answered.
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('unanswered-plain')).toHaveLength(1);
+  unanswered.shift()?.writeHead(200, { 'content-type': 'application/json' }).end('{"name":"John Doe"}');
+  await expect.poll(() => carried.get('unanswered-plain')?.length, { timeout: 10_000 }).toBe(2);
+  answerAll();
+  expect(await pressed).toEqual({ ok: true, status: 200 });
+
+  // A POST's body was never held: it is not made again, with the yes or without.
+  await make('unanswered-plain-post', BODY);
+  await expect(rowsOf('unanswered-plain-post')).toHaveCount(1);
+  await expect.poll(() => unanswered.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+  const plainPost = await rowsOf('unanswered-plain-post').first().getAttribute('data-row-id');
+  expect(await workbench.rpc('sendRequestAgain', { tabId, requestId: plainPost, confirmed: true })).toEqual({
+    ok: false,
+    reason: 'body-never-held',
+  });
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('unanswered-plain-post')).toEqual([BODY]);
+  answerAll();
+
+  // Debug mode back on, as the leg found it.
+  await setDebugMode(true);
+  await expect.poll(debuggedTabs).toEqual([tabId]);
 });

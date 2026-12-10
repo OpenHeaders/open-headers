@@ -557,3 +557,130 @@ describe('judgeSendAgain', () => {
     });
   });
 });
+
+describe('judgeSendAgain, for a request with no answer yet', () => {
+  const SENT = [
+    { name: 'X-App', value: '1' },
+    { name: 'User-Agent', value: 'Browser' },
+  ];
+  const withLength = (bytes: number) => [...SENT, { name: 'Content-Length', value: String(bytes) }];
+  /** The debugger's row once the request has left: no entry, and the wire's own headers. */
+  const debugged = (over: Partial<RequestLifecycle> = {}, headers = SENT): RequestLifecycle =>
+    makeLifecycle({
+      phase: 'pending',
+      har: [],
+      loaderId: 'LOADER-1',
+      requestHeaders: headers,
+      requestHeadersProvisional: false,
+      ...over,
+    });
+  /** The row of the capture with no feed once the request is sent: no entry, its headers provisional. */
+  const plain = (over: Partial<RequestLifecycle> = {}, headers = SENT): RequestLifecycle =>
+    makeLifecycle({
+      phase: 'pending',
+      har: [],
+      documentId: 'DOC-1',
+      requestHeaders: headers,
+      requestHeadersProvisional: true,
+      ...over,
+    });
+
+  it.each<[string, RequestLifecycle]>([
+    ['the debugger’s', debugged()],
+    ['the plain capture’s', plain()],
+  ])('sends a GET from what %s row holds', (_whose, row) => {
+    expect(judgeSendAgain(row, NO_RULE)).toEqual({
+      kind: 'send',
+      safeMethod: true,
+      request: {
+        url: 'https://api.openheaders.io/v2/orders?state=open',
+        method: 'GET',
+        headers: [['X-App', '1']],
+        body: null,
+        credentials: 'same-origin',
+      },
+    });
+  });
+
+  it('sends cookies to another site only where the request went out with them', () => {
+    const verdict = judgeSendAgain(debugged({}, [...SENT, { name: 'Cookie', value: 'sid=1' }]), NO_RULE);
+    expect(verdict).toMatchObject({ kind: 'send', request: { headers: [['X-App', '1']], credentials: 'include' } });
+  });
+
+  it('leaves out a header a rule that fired wrote', () => {
+    expect(judgeSendAgain(debugged(), new Set(['x-app']))).toMatchObject({ kind: 'send', request: { headers: [] } });
+  });
+
+  it.each<[string, RequestLifecycle]>([
+    ['a row that holds no headers yet', makeLifecycle({ phase: 'pending', har: [] })],
+    ['the debugger’s row with the page’s own headers alone', debugged({ requestHeadersProvisional: true })],
+  ])('waits for the headers that went out: %s', (_what, row) => {
+    expect(judgeSendAgain(row, NO_RULE)).toEqual({ kind: 'refuse', reason: 'in-flight' });
+  });
+
+  it('says a body was never held for the plain capture’s row', () => {
+    expect(judgeSendAgain(plain({ method: 'POST' }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-never-held' });
+  });
+
+  it('leaves the body to the debugger, by the length the wire declared', () => {
+    expect(judgeSendAgain(debugged({ method: 'POST' }, withLength(19)), NO_RULE)).toMatchObject({
+      kind: 'send',
+      safeMethod: false,
+      heldBodyBytes: 19,
+      request: { method: 'POST', body: null },
+    });
+    const form = [...withLength(304), { name: 'Content-Type', value: 'multipart/form-data; boundary=x' }];
+    expect(judgeSendAgain(debugged({ method: 'POST' }, form), NO_RULE)).toMatchObject({
+      kind: 'send',
+      heldBodyBytes: 304,
+    });
+  });
+
+  it.each([[SENT], [withLength(0)]])('sends no body where the wire declared none', (headers) => {
+    const verdict = judgeSendAgain(debugged({ method: 'POST' }, headers), NO_RULE);
+    expect(verdict).toMatchObject({ kind: 'send', safeMethod: false, request: { body: null } });
+    expect(verdict).not.toHaveProperty('heldBodyBytes');
+  });
+
+  it.each<[string, { name: string; value: string }[]]>([
+    ['the wire gave no length for', [...SENT, { name: 'Transfer-Encoding', value: 'chunked' }]],
+    ['is larger than a debugger is asked for', withLength(MAX_HELD_BODY_BYTES + 1)],
+  ])('refuses a body that %s', (_what, headers) => {
+    expect(judgeSendAgain(debugged({ method: 'POST' }, headers), NO_RULE)).toEqual({
+      kind: 'refuse',
+      reason: 'body-not-kept',
+    });
+  });
+
+  it('sends the text the page produced where a rule rewrote the body on the way out', () => {
+    const row = debugged(
+      {
+        method: 'POST',
+        requestOverride: {
+          ruleUid: 'rb000001',
+          sent: { body: { content: '{"rewritten":1}', encoding: '' } },
+          original: { body: { content: '{"from":"the page"}', encoding: '' } },
+        },
+      },
+      withLength(15),
+    );
+    const verdict = judgeSendAgain(row, NO_RULE);
+    expect(verdict).toMatchObject({
+      kind: 'send',
+      request: { body: { content: '{"from":"the page"}', encoding: '' } },
+    });
+    expect(verdict).not.toHaveProperty('heldBodyBytes');
+  });
+
+  it('takes a preflight as the browser’s own', () => {
+    const preflight = [...SENT, { name: 'Access-Control-Request-Method', value: 'POST' }];
+    expect(judgeSendAgain(debugged({ method: 'OPTIONS' }, preflight), NO_RULE)).toEqual({
+      kind: 'refuse',
+      reason: 'not-page-code',
+    });
+  });
+
+  it('reads nothing from the row of a request that has ended', () => {
+    expect(judgeSendAgain(debugged({ phase: 'failed' }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'not-kept' });
+  });
+});

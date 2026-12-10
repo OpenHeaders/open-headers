@@ -715,3 +715,77 @@ describe('the question a row’s menu leaves in its place', () => {
     expect(await screen.findByText(PAGE_GONE)).toBeTruthy();
   });
 });
+
+describe('what the panel reads for a request with no answer yet', () => {
+  const SINCE = 900;
+  type Sent = { name: string; value: string }[];
+  /** A row with no entry: what the record holds of a request before its answer begins. */
+  function unanswered(
+    over: RowOverrides,
+    held: { documentId?: string; headers?: Sent; provisional?: boolean },
+  ): InspectorRowWithFires {
+    const row = makeRow({ url: ADDRESS, requestId: 'r1', phase: 'pending', ...over });
+    return {
+      ...row,
+      lifecycle: {
+        ...row.lifecycle,
+        har: [],
+        ...(held.documentId ? { documentId: held.documentId } : {}),
+        ...(held.headers ? { requestHeaders: held.headers, requestHeadersProvisional: held.provisional ?? false } : {}),
+      },
+    };
+  }
+  const WITH_BODY: Sent = [{ name: 'Content-Length', value: '19' }];
+  const debugged = (over: RowOverrides = {}, headers: Sent = []) =>
+    unanswered({ loaderId: 'L1', issuedByFrame: 'main', ...over }, { headers });
+  const plain = (over: RowOverrides = {}) => unanswered(over, { documentId: 'D1', headers: [], provisional: true });
+
+  it('offers a GET the page shown made, under either capture', () => {
+    expect(read(plain(), shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1' });
+    expect(read(debugged(), shown({ loaderId: 'L1' }), 'debug-mode', SINCE)).toEqual({ requestId: 'r1' });
+  });
+
+  it('says a body needs Debug mode for a request captured with none', () => {
+    expect(read(plain({ method: 'POST' }), shown({ documentId: 'D1' }), 'nothing')).toEqual({
+      requestId: 'r1',
+      cannot: 'body-never-held',
+    });
+  });
+
+  it('offers a request with a body, with its question, while the debugger that watched it is on the tab', () => {
+    const post = debugged({ method: 'POST' }, WITH_BODY);
+    const pages = shown({ loaderId: 'L1' });
+    expect(read(post, pages, 'debug-mode', SINCE)).toEqual({ requestId: 'r1', ask: { method: 'POST' } });
+    expect(read(post, pages, 'debug-mode', 1_001)).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
+    expect(read(post, pages, 'nothing')).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
+  });
+
+  it('says a request with a body has not ended while the browser’s DevTools keep the tab', () => {
+    const pages = shown({ documentId: 'D1' });
+    const notEnded = { requestId: 'r1', cannot: 'in-flight' };
+    expect(read(plain({ method: 'POST' }), pages, 'devtools')).toEqual(notEnded);
+    const begun = finished({ method: 'POST', documentId: 'D1', completedAtMs: undefined, phase: 'headers-received' });
+    expect(read(withNoFeed(begun), pages, 'devtools')).toEqual(notEnded);
+    // Ended with the plain capture's record still: it was made before DevTools was open.
+    expect(read(withNoFeed(finished({ method: 'POST', documentId: 'D1' })), pages, 'devtools')).toEqual({
+      requestId: 'r1',
+      cannot: 'body-never-held',
+    });
+  });
+
+  it('says Debug mode is the way for the debugger’s GET once the debugger has left the tab', () => {
+    expect(read(debugged(), shown({ loaderId: 'L1' }), 'nothing')).toEqual({ requestId: 'r1', cannot: 'debugger-off' });
+  });
+
+  it('says it has not ended while its row does not hold the headers it went out with', () => {
+    const cooked = unanswered({ loaderId: 'L1', issuedByFrame: 'main' }, { headers: [], provisional: true });
+    expect(read(cooked, shown({ loaderId: 'L1' }), 'debug-mode', SINCE)).toEqual({
+      requestId: 'r1',
+      cannot: 'in-flight',
+    });
+    expect(read(unanswered({}, { documentId: 'D1' }), shown({ documentId: 'D1' }))).toEqual({
+      requestId: 'r1',
+      cannot: 'in-flight',
+    });
+  });
+});
