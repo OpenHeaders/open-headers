@@ -9,7 +9,9 @@
  * body as the host hands it back, and one notice for each reason it is not
  * there, with the control that brings Debug mode where that is the way —
  * and, for a body nothing kept that no control here brings, the way on: a
- * later copy of the request whose body is shown, else the host's reload.
+ * later copy of the request whose body is shown, else the host's reload —
+ * or, once the page has loaded again without making the request, that said
+ * in the sentence's place.
  */
 
 import '../helpers/resize-observer';
@@ -45,6 +47,7 @@ const BEFORE_DEVTOOLS = 'This request was made before DevTools was open, so its 
 const PAUSED = 'Debug mode is paused on this tab.';
 const TOO_LARGE = 'Content is too large to show here.';
 const NOT_READ = 'This body could not be read.';
+const LOADED_AGAIN = 'The page has loaded again since, without making this request.';
 
 type Mark = 'left-out' | 'no-feed' | 'none';
 
@@ -282,11 +285,46 @@ describe('what the section draws', () => {
     expect(onReload).not.toHaveBeenCalled();
   });
 
-  it('offers no reload once the page has loaded again without making the request', () => {
+  it.each([
+    ['never-kept', BEFORE_DEBUG_MODE],
+    ['gone', NO_LONGER_KEPT],
+  ] as const)(
+    'says the page has loaded again without making the request, a body %s, and offers no reload',
+    (sentWay, ownSentence) => {
+      hostAnswers({ ok: false, reason: 'not-kept' });
+      drawLed(sentWay, 'debug-mode', { loadedAgain: true });
+      expect(screen.getByText(NOT_KEPT_TITLE)).toBeTruthy();
+      expect(screen.getByText(LOADED_AGAIN)).toBeTruthy();
+      expect(screen.queryByText(ownSentence)).toBeNull();
+      expect(buttons()).toEqual([]);
+    },
+  );
+
+  it('keeps its own sentence beside a later copy of the request, the page loaded again or not', () => {
     hostAnswers({ ok: false, reason: 'not-kept' });
-    drawLed('never-kept', 'debug-mode', { loadedAgain: true });
+    drawLed('never-kept', 'debug-mode', { loadedAgain: true, onOpenNewerRequest: () => undefined });
     expect(screen.getByText(BEFORE_DEBUG_MODE)).toBeTruthy();
-    expect(buttons()).toEqual([]);
+    expect(screen.queryByText(LOADED_AGAIN)).toBeNull();
+    expect(buttons()).toEqual(['Open the newer request']);
+  });
+
+  it('keeps its own sentence after the page has loaded again on a host with no reload', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    render(
+      <TabDebugStandingContext.Provider value={standing('debug-mode')}>
+        <SentBodyView requestId="r1" way="gone" links={{ loadedAgain: true }} declaredMime="application/json" />
+      </TabDebugStandingContext.Provider>,
+    );
+    expect(screen.getByText(NO_LONGER_KEPT)).toBeTruthy();
+    expect(screen.queryByText(LOADED_AGAIN)).toBeNull();
+  });
+
+  it('keeps the sentence of the control that brings Debug mode after the page has loaded again', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    drawLed('never-kept', 'nothing', { loadedAgain: true });
+    expect(screen.getByText(KEPT_WITH_DEBUG_MODE)).toBeTruthy();
+    expect(screen.queryByText(LOADED_AGAIN)).toBeNull();
+    expect(buttons()).toEqual(['way: nothing']);
   });
 
   it.each(['nothing', 'paused'] as const)(

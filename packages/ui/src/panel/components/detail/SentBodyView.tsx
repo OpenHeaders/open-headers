@@ -25,30 +25,41 @@ interface SentBodyViewProps {
   toolbarAction?: React.ReactNode;
 }
 
+interface WayForward {
+  action?: React.ReactNode;
+  /** Said in the place of the notice's own sentence. */
+  detail?: string;
+}
+
+const NO_WAY: WayForward = {};
+
 /**
  * Where a notice of a body nothing kept leads, as a response's notice does:
  * to a later copy of the request whose body is shown, else to the host's
- * reload — beside the point once the page has loaded again without making
- * the request.
+ * reload — and once the page has loaded again without making the request, a
+ * reload would bring nothing: the notice says that, and offers none.
  */
-function useWayForward(leadsOn: boolean, links: SentBodyLinks | undefined): React.ReactNode {
+function useWayForward(leadsOn: boolean, links: SentBodyLinks | undefined): WayForward {
   const t = useT();
   const reload = useBodyCaptureControl()?.reload;
-  if (!leadsOn) return undefined;
+  if (!leadsOn) return NO_WAY;
   if (links?.onOpenNewerRequest) {
-    return (
-      <button
-        type="button"
-        className="dt-btn dt-btn-primary"
-        data-testid="open-newer-request"
-        onClick={links.onOpenNewerRequest}
-      >
-        {t('panel.inspector.bodyState.openNewerRequest')}
-      </button>
-    );
+    return {
+      action: (
+        <button
+          type="button"
+          className="dt-btn dt-btn-primary"
+          data-testid="open-newer-request"
+          onClick={links.onOpenNewerRequest}
+        >
+          {t('panel.inspector.bodyState.openNewerRequest')}
+        </button>
+      ),
+    };
   }
-  if (reload && !links?.loadedAgain) return <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} />;
-  return undefined;
+  if (!reload) return NO_WAY;
+  if (links?.loadedAgain) return { detail: t('panel.inspector.bodyState.unavailable.notMadeAgain') };
+  return { action: <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} /> };
 }
 
 /**
@@ -68,7 +79,11 @@ export default function SentBodyView({ requestId, way, links, declaredMime, tool
     return (
       <div className="dt-response-view" data-testid="sent-body-notice">
         <div className="dt-response-view-content">
-          <ResponseNotice title={notice.title} detail={notice.detail} action={notice.control ?? wayForward} />
+          <ResponseNotice
+            title={notice.title}
+            detail={wayForward.detail ?? notice.detail}
+            action={notice.control ?? wayForward.action}
+          />
         </div>
         {toolbarAction && (
           <div className="dt-response-toolbar">

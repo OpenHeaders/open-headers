@@ -122,7 +122,9 @@
  *      A Payload notice of a body nothing kept leads on too: with Debug mode
  *      on, to "Reload page", its chord on hover, and once the page has made
  *      the request again to "Open the newer request", which shows that
- *      one's body; with Debug mode off it offers nothing.
+ *      one's body; with Debug mode off it offers nothing. Once the page has
+ *      loaded again without making the request it says that, as a
+ *      response's notice does, and offers no reload.
  *  24. A socket message that is not text, 200 KB of it, is drawn as a
  *      window of its rows in each way its toolbar reads it: its hex rows,
  *      its Base64 cut to the pane's columns — the last of it there once the
@@ -1469,6 +1471,13 @@ test('the Payload section shows a body its request event left out, and says why 
   await openPayload('payload-large');
   await expect(notice).toContainText('Debug mode no longer keeps this body.');
   await expect(notice.getByTestId('reload-page-offer')).toBeVisible();
+
+  // The page loads again without making that POST: the notice says so, as a response's does, and offers no reload.
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  await expect(notice).toContainText('The page has loaded again since, without making this request.');
+  await expect(notice).not.toContainText('Debug mode no longer keeps this body.');
+  await expect(notice.getByTestId('reload-page-offer')).toHaveCount(0);
 
   // Once the page has made the POST again, the first one's notice opens that newer request, with its body.
   await heldPage.evaluate(() =>
