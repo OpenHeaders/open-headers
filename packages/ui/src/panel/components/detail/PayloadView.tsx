@@ -5,9 +5,11 @@ import type { InspectorHarEntry, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { detectValueType } from '@openheaders/ui/shared/value-detection';
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
+import type { BodyState } from '../../data/response-body-state';
 import type { SentBodyWay } from '../../data/sent-body';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
 import { useRulePopover } from '../RulePopoverHost';
+import BodyStateView from './BodyStateView';
 import { type DualMode, DualModeButtons, SwapSidesButton } from './DualViewControls';
 import { HighlightedText } from './HighlightedText';
 import { overrideLabels } from './override-labels';
@@ -260,6 +262,13 @@ export default function PayloadView({
   const [qsMode, setQsMode] = useState<QsViewMode>('parsed');
   const [dualMode, setDualMode] = useState<DualMode>('diff');
   const [swapped, setSwapped] = useState(false);
+  // A body that is not text is kept as its bytes beside a text that is not
+  // them: it is drawn as bytes are, as a response that is not text is.
+  const keptBytes = sentBody ? undefined : har._ohRequestBodyBase64;
+  const bytesState = useMemo<BodyState | null>(
+    () => (keptBytes === undefined ? null : { kind: 'binary', base64: keptBytes }),
+    [keptBytes],
+  );
   // Both override CTAs are rule scaffolds, not mirrors of the captured
   // data (same as the Headers tab's always-present Redirect/Delay/Cancel):
   // a request can take a query string or body it doesn't currently carry,
@@ -374,6 +383,14 @@ export default function PayloadView({
                 onSwapSides={() => setSwapped((s) => !s)}
                 overrideAction={toolbarCtas}
               />
+            ) : bytesState ? (
+              <div className="dt-payload-body-wrap">
+                <BodyStateView
+                  state={bytesState}
+                  declaredMime={postData.mimeType ?? ''}
+                  toolbarAction={toolbarCtas}
+                />
+              </div>
             ) : (
               <div className="dt-payload-body-wrap">
                 <TextBodyViewer

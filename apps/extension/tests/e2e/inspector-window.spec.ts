@@ -114,6 +114,8 @@
  *      which turns it on — the section then says the request was made too
  *      early, and the body the first debugger held stays gone.
  *      The upload read as a text fills its pane, and the pane scrolls.
+ *      A body that is not text, short enough for the row to keep, is drawn
+ *      as its bytes too.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1367,6 +1369,19 @@ test('the Payload section shows a body its request event left out, and says why 
       };
     }),
   ).toEqual({ blockScrolls: false, paneScrolls: true });
+
+  // A body that is not text, short enough for the row to keep, is drawn as its bytes too.
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=payload-bytes', {
+      method: 'POST',
+      body: new Uint8Array([0x00, 0xff, 0x10, 0x80, 0x4a, 0x6f, 0x68, 0x6e]),
+    }).then((answer) => answer.text()),
+  );
+  await expect(rowsOf('payload-bytes')).toHaveCount(1);
+  await openPayload('payload-bytes');
+  await expect(payload.getByRole('button', { name: 'Hex Viewer' })).toBeVisible();
+  await expect(payload.locator('.dt-hex-viewer')).toContainText('00 FF 10 80 4A 6F 68 6E');
+  await openPayload('payload-upload');
 
   // With the debugger off, the body it held went with it: no switch would bring it back.
   await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
