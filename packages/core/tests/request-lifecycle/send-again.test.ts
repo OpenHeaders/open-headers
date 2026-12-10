@@ -252,12 +252,67 @@ describe('judgeSendAgain', () => {
     expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
   });
 
-  it('refuses an upload', () => {
+  it('refuses a text that holds what a decoder writes in place of bytes, whatever its length', () => {
+    // Three bytes that were not text read as one such character, which is three bytes again.
     const lifecycle = post({
-      headers: [{ name: 'Content-Type', value: 'multipart/form-data; boundary=----x' }],
-      postData: { mimeType: 'multipart/form-data', text: '------x--' },
+      headers: [{ name: 'Content-Length', value: '5' }],
+      postData: { mimeType: 'application/octet-stream', text: 'a\uFFFDb' },
     });
     expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    const unmeasured = post({ postData: { mimeType: 'text/plain', text: 'a\uFFFDb' } }, 'raw');
+    expect(judgeSendAgain(unmeasured, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+  });
+
+  describe('a form', () => {
+    const TYPE = { name: 'Content-Type', value: 'multipart/form-data; boundary=----x' };
+    const FIELDS = '------x\r\nContent-Disposition: form-data; name="buyer"\r\n\r\nJohn Doe\r\n------x--\r\n';
+    const length = (text: string) => ({ name: 'Content-Length', value: String(new TextEncoder().encode(text).length) });
+
+    it('is sent where its text is the length the wire declared: every part is a field', () => {
+      const lifecycle = post({
+        headers: [TYPE, length(FIELDS)],
+        postData: { mimeType: TYPE.value, text: FIELDS },
+      });
+      const verdict = judgeSendAgain(lifecycle, NO_RULE);
+      expect(verdict.kind === 'send' && verdict.request).toMatchObject({
+        method: 'POST',
+        // The page's own type goes with it: it names the boundary the text is cut by.
+        headers: [['Content-Type', TYPE.value]],
+        body: FIELDS,
+      });
+    });
+
+    it('is refused where its text is shorter than the wire: a part was a file', () => {
+      const lifecycle = post({
+        headers: [TYPE, { name: 'Content-Length', value: '4096' }],
+        postData: { mimeType: TYPE.value, text: FIELDS },
+      });
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is refused where no length was captured to hold its text against', () => {
+      const lifecycle = post({ headers: [TYPE], postData: { mimeType: TYPE.value, text: FIELDS } }, 'raw');
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is refused where the record holds no text of it: an upload', () => {
+      const declared = post({ headers: [TYPE, { name: 'Content-Length', value: '304' }] });
+      expect(judgeSendAgain(declared, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+      // Never read as "no body": a form always has one.
+      expect(judgeSendAgain(post({ headers: [TYPE] }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is refused where a rule rewrote its body on the way out', () => {
+      const lifecycle: RequestLifecycle = {
+        ...post({ headers: [TYPE, length(FIELDS)], postData: { mimeType: TYPE.value, text: FIELDS } }),
+        requestOverride: {
+          ruleUid: 'rb000001',
+          sent: { body: { content: FIELDS, encoding: '' } },
+          original: { body: { content: FIELDS, encoding: '' } },
+        },
+      };
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
   });
 
   describe('a request that is not a GET, with no body recorded', () => {

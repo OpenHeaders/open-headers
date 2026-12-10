@@ -78,8 +78,8 @@
  *      it: every text the footer shows from the press on is read.
  *  19. A listed request is made again by its page on an ask that names the
  *      row alone: a GET at once, a POST only with the person's yes and with
- *      the body it first carried, and neither once the tab has loaded
- *      another page. With the debugger off a GET is made again the same
+ *      the body it first carried — a form of text fields with its parts —
+ *      and neither once the tab has loaded another page. With the debugger off a GET is made again the same
  *      way, and a POST is not: its row never held a body.
  *  20. The line over a comparison made ahead of time offers "Send again"
  *      first, filled, with "Reload page" plain beside it. A press has the
@@ -976,6 +976,21 @@ test('a listed request is made again by its page, on an ask that names the row a
   expect(await sendAgain('again-post', true)).toEqual({ ok: true, status: 200 });
   await expect(rowsOf('again-post')).toHaveCount(2);
   expect(carried.get('again-post')).toEqual(['{"name":"John Doe"}', '{"name":"John Doe"}']);
+
+  // A form of text fields is held whole: it is made again with the same parts, cut by the same boundary.
+  await heldPage.evaluate(() => {
+    const form = new FormData();
+    form.append('note', 'hello');
+    form.append('buyer', 'John Doe');
+    return fetch('/api/user?oh-case=again-form', { method: 'POST', body: form }).then((answer) => answer.text());
+  });
+  await expect(rowsOf('again-form')).toHaveCount(1);
+  expect(await sendAgain('again-form', true)).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-form')).toHaveCount(2);
+  const forms = carried.get('again-form') ?? [];
+  expect(forms).toHaveLength(2);
+  expect(forms[0]).toContain('name="buyer"\r\n\r\nJohn Doe');
+  expect(forms[1]).toBe(forms[0]);
 
   // The tab loads again: the page that made the request is gone, and nothing is sent in the new one.
   await heldPage.reload();

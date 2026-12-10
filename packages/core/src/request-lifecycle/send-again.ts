@@ -133,22 +133,30 @@ function listsTheWireLength(entry: InspectorHarEntry): boolean {
   return entry._ohHeaderCapture?.request === 'effective' && !keepsNoBody(entry);
 }
 
+/** What a decoder writes in place of bytes that were not text: a text that holds one may not be the body. */
+const NOT_TEXT = '\uFFFD';
+
 /**
  * The body the page produced: a string, `null` for none, `undefined` where
  * the record cannot say. A body is taken only where it is known whole — a
- * text whose length is the one the wire declared — and "none" only where the
- * headers are the wire's own and declare none.
+ * text whose length is the one the wire declared, with nothing a decoder
+ * wrote in place of bytes — and "none" only where the headers are the wire's
+ * own and declare none. A form's parts may be files, which a record's text
+ * leaves out: its text is taken only where the wire's length is there to hold
+ * it against.
  */
 function pageBody(lifecycle: RequestLifecycle, request: HarRequest, wireHeaders: boolean): string | null | undefined {
-  if (/^multipart\//i.test(headerValue(request, 'content-type') ?? '')) return undefined;
+  const form = /^multipart\//i.test(headerValue(request, 'content-type') ?? '');
   const beforeRule = lifecycle.requestOverride?.original?.body;
-  if (beforeRule !== undefined) return beforeRule.encoding === '' ? beforeRule.content : undefined;
+  if (beforeRule !== undefined) return !form && beforeRule.encoding === '' ? beforeRule.content : undefined;
   const declared = headerValue(request, 'content-length');
   const text = request.postData?.text;
   if (text !== undefined) {
-    if (declared !== undefined && new TextEncoder().encode(text).length !== Number(declared)) return undefined;
-    return text;
+    if (text.includes(NOT_TEXT)) return undefined;
+    if (declared === undefined) return form ? undefined : text;
+    return new TextEncoder().encode(text).length === Number(declared) ? text : undefined;
   }
+  if (form) return undefined;
   const declaresNone = declared === undefined || Number(declared) === 0;
   return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
 }
