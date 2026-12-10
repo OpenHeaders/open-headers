@@ -7,6 +7,7 @@ import { getViewModeController } from '@/background/view-mode/controller';
 import { getBrowserAPI } from '@/types/browser';
 import { wsRequest } from '../../../ws-request';
 import { sendRequestAgain } from '../../net/send-again';
+import { readSentBody } from '../../net/sent-body';
 import { openWorkspaceIntent } from '../../workspace/workspace-navigator';
 import type { HandlerMap } from '../types';
 
@@ -84,6 +85,19 @@ export const navigationHandlers: HandlerMap = {
       return true;
     }
     sendRequestAgain(tabId, requestId, message.confirmed === true)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'unavailable' }));
+    return true;
+  },
+
+  readSentBody: ({ message, respond }) => {
+    // The ask names a row. What is read is the body the background's own record of it left with its debugger.
+    const { tabId, requestId } = message;
+    if (typeof tabId !== 'number' || tabId < 0 || typeof requestId !== 'string' || requestId === '') {
+      respond({ ok: false, reason: 'unknown-request' });
+      return true;
+    }
+    readSentBody(tabId, requestId)
       .then(respond)
       .catch(() => respond({ ok: false, reason: 'unavailable' }));
     return true;

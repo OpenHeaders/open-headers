@@ -5,12 +5,14 @@ import type { InspectorHarEntry, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { detectValueType } from '@openheaders/ui/shared/value-detection';
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
+import type { SentBodyWay } from '../../data/sent-body';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
 import { useRulePopover } from '../RulePopoverHost';
 import { type DualMode, DualModeButtons, SwapSidesButton } from './DualViewControls';
 import { HighlightedText } from './HighlightedText';
 import { overrideLabels } from './override-labels';
 import OverrideBodyButton from './OverrideBodyButton';
+import SentBodyView from './SentBodyView';
 import Skeleton from './Skeleton';
 import SplitBodyView from './SplitBodyView';
 import TextBodyViewer from './TextBodyViewer';
@@ -234,6 +236,10 @@ interface PayloadViewProps {
    *  original body beside what actually went on the wire. Splits the Request
    *  Body section when present. */
   requestOverride?: RequestOverride;
+  /** The way to a body the record does not hold, with the Content-Type the
+   *  request declared: the Request Body section draws that body, or why it is
+   *  not there. Absent where the record holds the body or knows of none. */
+  sentBody?: { requestId: string; way: SentBodyWay; mime: string } | null;
 }
 
 export default function PayloadView({
@@ -245,11 +251,12 @@ export default function PayloadView({
   firedRequestBodyRule,
   firedQueryParamRule,
   requestOverride,
+  sentBody,
 }: PayloadViewProps) {
   const t = useT();
   const rulePopover = useRulePopover();
   const queryString = har.request?.queryString ?? [];
-  const postData = har.request?.postData;
+  const postData = sentBody ? undefined : har.request?.postData;
   const [qsMode, setQsMode] = useState<QsViewMode>('parsed');
   const [dualMode, setDualMode] = useState<DualMode>('diff');
   const [swapped, setSwapped] = useState(false);
@@ -300,6 +307,7 @@ export default function PayloadView({
   // readout, behind its divider — same slot as the Response tab's
   // Override CTA). The pinned footer only remains for layouts without
   // that toolbar: the structured form-param table and the no-body case.
+  // A body the record does not hold carries them in its own toolbar.
   const toolbarCtas =
     queryOverrideAction || bodyOverrideAction ? (
       <>
@@ -307,7 +315,7 @@ export default function PayloadView({
         {bodyOverrideAction}
       </>
     ) : undefined;
-  const bodyHostsToolbarCtas = postData != null && !hasStructuredPostData;
+  const bodyHostsToolbarCtas = sentBody != null || (postData != null && !hasStructuredPostData);
 
   return (
     <div className="dt-payload-view">
@@ -376,6 +384,20 @@ export default function PayloadView({
                 />
               </div>
             )}
+          </details>
+        )}
+
+        {sentBody && (
+          <details className="dt-section dt-payload-body-section" open>
+            <summary>{t('panel.inspector.payload.requestBody', { mime: sentBody.mime })}</summary>
+            <div className="dt-payload-body-wrap">
+              <SentBodyView
+                requestId={sentBody.requestId}
+                way={sentBody.way}
+                declaredMime={sentBody.mime}
+                toolbarAction={toolbarCtas}
+              />
+            </div>
           </details>
         )}
       </div>

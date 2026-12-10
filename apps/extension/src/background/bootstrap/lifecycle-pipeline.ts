@@ -1,5 +1,5 @@
 import { hasCapability } from '@openheaders/core/capabilities';
-import { scrubLifecycleUpdate } from '@openheaders/core/request-lifecycle';
+import { type InspectorOverrideBody, scrubLifecycleUpdate } from '@openheaders/core/request-lifecycle';
 import type { CdpScopeMode, RequestRecord, Rule } from '@openheaders/core/types';
 import { isRuleEffective } from '@openheaders/core/utils';
 import { ConsoleStreamHub } from '@openheaders/oracle/console-stream-hub';
@@ -67,6 +67,7 @@ import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
 import { createSendAgain, type SendAgain } from '../send-again/send-again';
 import { documentShown, loaderShown } from '../send-again/shown-document';
+import { createReadSentBody, type ReadSentBody } from '../sent-body/read-sent-body';
 import { startTabGroupReactor } from '../tab-group-reactor';
 import { startTabTelemetrySource } from '../tab-telemetry-source';
 import { startTelemetryStreamHost } from '../telemetry-stream-host';
@@ -135,6 +136,8 @@ interface LifecyclePipelineHandles {
   setInspectorWindowUnsaved: (askingTabId: number | undefined, unsaved: boolean) => Promise<boolean>;
   /** Have a listed request made again by the page that made it — a panel's "Send again". */
   sendRequestAgain: SendAgain;
+  /** Read the body a listed request was sent with, where its record left it with the debugger. */
+  readSentBody: ReadSentBody;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -559,6 +562,12 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   });
   reportFire = (tabId, record) => firesBridge.notifyAuthoritativeFire(tabId, record);
 
+  // The body a request was sent with, asked of the debugger that watched it.
+  const heldBody = async (tabId: number, requestId: string): Promise<InspectorOverrideBody | null> => {
+    const held = await lifecycleHost.cdpCorrelator.requestSentBody(tabId, requestId);
+    return held && { content: held.postData, encoding: held.base64Encoded ? 'base64' : '' };
+  };
+
   // Send again: what is sent comes from this pipeline's own record of the row
   // and of the rules that fired on it, never from the asker.
   const sendRequestAgain = createSendAgain({
@@ -568,11 +577,14 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     isMainFrame,
     documentShown,
     loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),
-    heldBody: async (tabId, requestId) => {
-      const held = await lifecycleHost.cdpCorrelator.requestSentBody(tabId, requestId);
-      return held && { content: held.postData, encoding: held.base64Encoded ? 'base64' : '' };
-    },
+    heldBody,
     runInDocument,
+  });
+
+  // The same body read for a page that shows it: named by its row, as the send is.
+  const readSentBody = createReadSentBody({
+    lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
+    heldBody,
   });
 
   // JS-contexts registry (JS contexts Phase A): the live execution-context
@@ -655,5 +667,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     setInspectorWindowFollow: (askingTabId, follow) => inspectorWindow.setFollow(askingTabId, follow),
     setInspectorWindowUnsaved: (askingTabId, unsaved) => inspectorWindow.setUnsaved(askingTabId, unsaved),
     sendRequestAgain,
+    readSentBody,
   };
 }

@@ -221,6 +221,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': 'Параметры строки запроса',
   'panel.inspector.payload.requestBody': 'Тело запроса ({mime})',
+  'panel.inspector.payload.notKeptTitle': 'Тело запроса не сохранено',
+  'panel.inspector.payload.notShownTitle': 'Тело запроса не показано',
+  'panel.inspector.payload.noLongerKept': 'Режим отладки больше не хранит это тело.',
+  'panel.inspector.payload.keptWithDebugMode': 'Тело запроса сохраняется только при включённом режиме отладки.',
+  'panel.inspector.payload.tooLargeSized': 'Это тело слишком велико для отображения здесь ({size}).',
+  'panel.inspector.payload.notRead': 'Не удалось прочитать это тело.',
   'panel.inspector.payload.viewSource': 'Показать исходник',
   'panel.inspector.payload.viewParsed': 'Показать разобранное',
   'panel.inspector.payload.viewUrlEncoded': 'Показать в URL-кодировке',

@@ -77,7 +77,7 @@ function startedBeforeLatestPage(lifecycle: RequestLifecycle, anchor: Supersessi
  * a body the record left with it: it was asked onto the tab before the request
  * started. One that came on later holds nothing of it.
  */
-function watchedByDebuggerNow(
+export function watchedByDebuggerNow(
   lifecycle: RequestLifecycle,
   keeping: TabKeeping,
   debuggerSinceMs: number | undefined,

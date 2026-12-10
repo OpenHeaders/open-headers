@@ -228,6 +228,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': 'Parametrii șirului de interogare',
   'panel.inspector.payload.requestBody': 'Corpul cererii ({mime})',
+  'panel.inspector.payload.notKeptTitle': 'Corpul cererii nu a fost păstrat',
+  'panel.inspector.payload.notShownTitle': 'Corpul cererii nu este afișat',
+  'panel.inspector.payload.noLongerKept': 'Modul Depanare nu mai păstrează acest corp.',
+  'panel.inspector.payload.keptWithDebugMode': 'Corpul unei cereri este păstrat doar cu modul Depanare pornit.',
+  'panel.inspector.payload.tooLargeSized': 'Acest corp este prea mare pentru a fi afișat aici ({size}).',
+  'panel.inspector.payload.notRead': 'Acest corp nu a putut fi citit.',
   'panel.inspector.payload.viewSource': 'Afișare sursă',
   'panel.inspector.payload.viewParsed': 'Afișare analizat',
   'panel.inspector.payload.viewUrlEncoded': 'Afișare codificat URL',

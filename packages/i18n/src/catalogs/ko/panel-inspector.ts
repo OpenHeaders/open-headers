@@ -214,6 +214,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': '쿼리 문자열 매개변수',
   'panel.inspector.payload.requestBody': '요청 본문 ({mime})',
+  'panel.inspector.payload.notKeptTitle': '요청 본문이 보관되지 않았습니다',
+  'panel.inspector.payload.notShownTitle': '요청 본문이 표시되지 않습니다',
+  'panel.inspector.payload.noLongerKept': '디버그 모드가 이 본문을 더 이상 보관하지 않습니다.',
+  'panel.inspector.payload.keptWithDebugMode': '요청 본문은 디버그 모드가 켜져 있을 때만 보관됩니다.',
+  'panel.inspector.payload.tooLargeSized': '이 본문은 너무 커서 여기에 표시할 수 없습니다 ({size}).',
+  'panel.inspector.payload.notRead': '이 본문을 읽을 수 없습니다.',
   'panel.inspector.payload.viewSource': '소스 보기',
   'panel.inspector.payload.viewParsed': '파싱 결과 보기',
   'panel.inspector.payload.viewUrlEncoded': 'URL 인코딩 형식 보기',

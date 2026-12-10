@@ -37,6 +37,8 @@ import { usePendingResponseOverride } from '../data/pending-response-override';
 import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
 import { useSendAgainOffer } from '../data/send-again';
+import { readSentBodyWay } from '../data/sent-body';
+import { useTabDebugStanding } from '../data/tab-debug-standing';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
 import {
   buildBlockDraftFromRequest,
@@ -126,6 +128,11 @@ function hasPayload(har: ReturnType<typeof currentHarEntry>): boolean {
   if (!har) return false;
   if (har.request?.queryString && har.request.queryString.length > 0) return true;
   return !!har.request?.postData?.text;
+}
+
+/** The Content-Type a request declared; empty where it declared none. */
+function requestContentType(har: NonNullable<ReturnType<typeof currentHarEntry>>): string {
+  return har.request?.headers.find((header) => header.name.toLowerCase() === 'content-type')?.value ?? '';
 }
 
 function hasCookies(har: ReturnType<typeof currentHarEntry>): boolean {
@@ -447,13 +454,17 @@ export function InspectorDetailContent({
     ? () => buildResponseDraftFromRequest(lc, capturedResponseDraftInput(lc, har))
     : undefined;
   const mime = lifecycleMimeType(lc);
+  // A request body the record does not hold, on a host that reads one: the
+  // Payload section is there for it, and says where the body is.
+  const debugStanding = useTabDebugStanding();
+  const sentBodyWay = readSentBodyWay(lc, har, debugStanding);
   const showEventStream =
     isEventStream(mime) || lc.resourceType === 'eventsource' || (lc.messages ?? []).some((m) => m.kind === 'sse');
   const sections: SectionTab[] = [
     { key: 'headers', labelKey: 'panel.inspector.sections.headers' },
     ...(showMessages ? [MESSAGES_SECTION] : []),
     ...(showEventStream ? [EVENTSTREAM_SECTION] : []),
-    ...(hasPayload(har) ? [PAYLOAD_SECTION] : []),
+    ...(hasPayload(har) || sentBodyWay !== null ? [PAYLOAD_SECTION] : []),
     { key: 'preview', labelKey: 'panel.inspector.sections.preview' },
     { key: 'response', labelKey: 'panel.inspector.sections.response' },
     { key: 'initiator', labelKey: 'panel.inspector.sections.initiator' },
@@ -594,6 +605,9 @@ export function InspectorDetailContent({
             firedRequestBodyRule={firedRequestBodyRule}
             firedQueryParamRule={firedQueryParamRule}
             requestOverride={lc.requestOverride}
+            sentBody={
+              sentBodyWay && { requestId: lc.requestId, way: sentBodyWay, mime: requestContentType(har) }
+            }
           />
         )}
 

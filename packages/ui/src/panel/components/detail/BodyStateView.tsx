@@ -29,7 +29,7 @@ interface BodyStateViewProps {
 
 /** Center a short explanatory message for a deliberately-absent body, with
  *  the host's way forward under it where there is one. */
-function ResponseNotice({ title, detail, action }: { title: string; detail: string; action?: React.ReactNode }) {
+export function ResponseNotice({ title, detail, action }: { title: string; detail: string; action?: React.ReactNode }) {
   return (
     <div className="dt-response-notice">
       <strong>{title}</strong>

@@ -66,6 +66,13 @@ if (getBrowserAPI().debugger !== undefined) {
     if (tabId === null) return { ok: false, reason: 'unavailable' };
     return hostBridge.call('sendRequestAgain', { tabId, requestId, confirmed });
   });
+  // The body such a request was sent with, where its record left it with the debugger that
+  // watched it: read from that debugger for the page that shows it.
+  registerCapability('readSentBody', async (requestId) => {
+    const tabId = inspectedTabId();
+    if (tabId === null) return { ok: false, reason: 'unavailable' };
+    return hostBridge.call('readSentBody', { tabId, requestId });
+  });
 }
 
 // Kicks the SW into rebroadcasting current state to the just-mounted

@@ -52,7 +52,7 @@ import type { LocalDataRemovalResult } from '../protocol/channels/local-data';
 import type { PackageSwitchState } from '../protocol/channels/package-switch';
 import type { CompanionRevealTarget } from '../protocol/messages';
 import type { PublicWorkspaceSnapshotSummary } from '../protocol/public-workspace-snapshot';
-import type { SendAgainAnswer } from '../request-lifecycle';
+import type { SendAgainAnswer, SentBodyAnswer } from '../request-lifecycle';
 import type { ScriptExecutionMode } from '../scripts';
 
 /**
@@ -802,6 +802,16 @@ export interface Capabilities {
    * why nothing was sent.
    */
   sendRequestAgain?: (requestId: string, confirmed: boolean) => Promise<SendAgainAnswer>;
+
+  /**
+   * Read the body one listed request of the tab this page inspects was sent
+   * with, where its record left it with the debugger that watched it. Present
+   * only on a page of a host with such a debugger (the Chromium-family
+   * extension surfaces); absent elsewhere, where shared UI shows a request
+   * body only where the record holds it. `ok: false` carries why none is
+   * handed back.
+   */
+  readSentBody?: (requestId: string) => Promise<SentBodyAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

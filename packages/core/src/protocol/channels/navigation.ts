@@ -4,7 +4,7 @@
  * the delay-page bypass, and the view-mode transition RPC.
  */
 
-import type { SendAgainAnswer } from '../../request-lifecycle';
+import type { SendAgainAnswer, SentBodyAnswer } from '../../request-lifecycle';
 import type { ViewMode } from '../../types/view-mode';
 import type { IntentCallerContext, WorkspaceIntent } from '../../workspace-intent';
 import type { CompanionRevealTarget } from '../messages';
@@ -107,5 +107,13 @@ export interface NavigationRpc {
   sendRequestAgain: {
     req: { tabId: number; requestId: string; confirmed?: boolean };
     res: SendAgainAnswer;
+  };
+
+  // ── Sent body ────────────────────────────────────────────────
+  // Read the body one listed request was sent with, where its record left
+  // it with the debugger that watched it. The ask names the row alone.
+  readSentBody: {
+    req: { tabId: number; requestId: string };
+    res: SentBodyAnswer;
   };
 }

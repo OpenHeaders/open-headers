@@ -194,6 +194,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': '查询字符串参数',
   'panel.inspector.payload.requestBody': '请求体（{mime}）',
+  'panel.inspector.payload.notKeptTitle': '请求体未保留',
+  'panel.inspector.payload.notShownTitle': '请求体未显示',
+  'panel.inspector.payload.noLongerKept': '调试模式已不再保留此请求体。',
+  'panel.inspector.payload.keptWithDebugMode': '仅在调试模式开启时才会保留请求体。',
+  'panel.inspector.payload.tooLargeSized': '此请求体过大，无法在此处显示（{size}）。',
+  'panel.inspector.payload.notRead': '无法读取此请求体。',
   'panel.inspector.payload.viewSource': '查看源代码',
   'panel.inspector.payload.viewParsed': '查看解析结果',
   'panel.inspector.payload.viewUrlEncoded': '查看 URL 编码形式',

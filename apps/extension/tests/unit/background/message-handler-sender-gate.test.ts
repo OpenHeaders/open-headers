@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveBackgroundReady } from '@/background/bootstrap/background-ready';
 import { handleGeneralMessage } from '@/background/modules/message-handler';
 import { __resetSendAgainForTests, registerSendAgain } from '@/background/modules/net/send-again';
+import { __resetReadSentBodyForTests, registerReadSentBody } from '@/background/modules/net/sent-body';
 import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
 import {
   __resetInspectorWindowOpenForTests,
@@ -16,6 +17,7 @@ import {
   registerInspectorWindowUnsaved,
 } from '@/background/modules/tabs/inspector-window-open';
 import type { SendAgain } from '@/background/send-again/send-again';
+import type { ReadSentBody } from '@/background/sent-body/read-sent-body';
 import type { MessageHandlerContext } from '@/types/browser';
 
 const ctx = {
@@ -39,6 +41,7 @@ describe('handleGeneralMessage sender gate', () => {
     __resetCdpTabControlsForTests();
     __resetInspectorWindowOpenForTests();
     __resetSendAgainForTests();
+    __resetReadSentBodyForTests();
   });
 
   it('drops a non-allowlisted RPC from a tab realm without dispatching', () => {
@@ -184,6 +187,24 @@ describe('handleGeneralMessage sender gate', () => {
     handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true, status: 200 }));
     expect(sender).toHaveBeenCalledExactlyOnceWith(7, 'r1', true);
+  });
+
+  it('drops an ask for a request’s sent body from a tab realm: only an extension page reads one', async () => {
+    const respond = vi.fn();
+    const held = { ok: true, body: { content: 'hello', encoding: '' } } as const;
+    const reader = vi.fn<ReadSentBody>(async () => held);
+    registerReadSentBody(reader);
+    resolveBackgroundReady();
+
+    const ask = { type: 'readSentBody', tabId: 7, requestId: 'r1' };
+    const result = handleGeneralMessage(ask, tabSender(), respond, ctx);
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(reader).not.toHaveBeenCalled();
+
+    handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(held));
+    expect(reader).toHaveBeenCalledExactlyOnceWith(7, 'r1');
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

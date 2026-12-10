@@ -219,6 +219,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': 'Query-String-Parameter',
   'panel.inspector.payload.requestBody': 'Anfrage-Body ({mime})',
+  'panel.inspector.payload.notKeptTitle': 'Anfrage-Body nicht aufbewahrt',
+  'panel.inspector.payload.notShownTitle': 'Anfrage-Body nicht angezeigt',
+  'panel.inspector.payload.noLongerKept': 'Der Debug-Modus bewahrt diesen Body nicht mehr auf.',
+  'panel.inspector.payload.keptWithDebugMode': 'Ein Anfrage-Body wird nur bei eingeschaltetem Debug-Modus aufbewahrt.',
+  'panel.inspector.payload.tooLargeSized': 'Dieser Body ist zu groß, um hier angezeigt zu werden ({size}).',
+  'panel.inspector.payload.notRead': 'Dieser Body konnte nicht gelesen werden.',
   'panel.inspector.payload.viewSource': 'Quelle anzeigen',
   'panel.inspector.payload.viewParsed': 'Geparst anzeigen',
   'panel.inspector.payload.viewUrlEncoded': 'URL-codiert anzeigen',

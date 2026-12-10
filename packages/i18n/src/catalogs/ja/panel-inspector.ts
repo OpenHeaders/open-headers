@@ -222,6 +222,12 @@ export const panelInspector = {
   // Payload tab chrome. The section titles carry the captured MIME raw.
   'panel.inspector.payload.queryStringParameters': 'クエリ文字列パラメーター',
   'panel.inspector.payload.requestBody': 'リクエストボディ（{mime}）',
+  'panel.inspector.payload.notKeptTitle': 'リクエストボディは保持されていません',
+  'panel.inspector.payload.notShownTitle': 'リクエストボディは表示されません',
+  'panel.inspector.payload.noLongerKept': 'デバッグモードはこのボディをもう保持していません。',
+  'panel.inspector.payload.keptWithDebugMode': 'リクエストボディは、デバッグモードがオンのときだけ保持されます。',
+  'panel.inspector.payload.tooLargeSized': 'このボディは大きすぎるため、ここには表示できません（{size}）。',
+  'panel.inspector.payload.notRead': 'このボディを読み取れませんでした。',
   'panel.inspector.payload.viewSource': 'ソースを表示',
   'panel.inspector.payload.viewParsed': '解析結果を表示',
   'panel.inspector.payload.viewUrlEncoded': 'URL エンコード形式を表示',

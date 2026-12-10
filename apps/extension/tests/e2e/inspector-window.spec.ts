@@ -105,6 +105,14 @@
  *      request a frame inside the page made is greyed and says so; the
  *      page's own request is offered, and once the tab has loaded another
  *      page it is greyed and says its page is gone. Neither is sent twice.
+ *  23. A request body its request event left out — a text of 100 KB, an
+ *      upload with a file — is in the Payload section all the same: read
+ *      from the debugger when the section is shown, the text laid out and
+ *      the upload as its bytes. With the debugger off the section says
+ *      Debug mode no longer keeps the body, with no switch; a POST made
+ *      now says a body is kept only with Debug mode on, with the switch,
+ *      which turns it on — the section then says the request was made too
+ *      early, and the body the first debugger held stays gone.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1305,4 +1313,71 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
   await greyedWith('left-behind', 'The page that made this request is gone, so it cannot be sent again.');
   expect(carried.get('made-by-frame')).toHaveLength(1);
   expect(carried.get('left-behind')).toHaveLength(1);
+});
+
+test('the Payload section shows a body its request event left out, and says why where it cannot', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const payload = windowPage.locator('.dt-payload-view:visible');
+  const notice = payload.getByTestId('sent-body-notice');
+  const openPayload = async (marker: string) => {
+    await openRow(marker);
+    await openSection('Payload');
+  };
+
+  // The debugger is on the tab, as the leg before left it: a text too long for the event to carry is asked of it.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=payload-large', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'John Doe', pad: 'x'.repeat(100_000) }),
+    }).then((answer) => answer.text()),
+  );
+  await expect(rowsOf('payload-large')).toHaveCount(1);
+  await openPayload('payload-large');
+  await expect(payload).toContainText('Request Body (application/json)');
+  await expect(payload).toContainText('"name": "John Doe"', { timeout: 10_000 });
+  await expect(notice).toHaveCount(0);
+
+  // An upload with a file is drawn as its bytes, and reads as the form it is.
+  await heldPage.evaluate(() => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array([0x00, 0xff, 0x10, 0x80])]), 'note.bin');
+    return fetch('/api/user?oh-case=payload-upload', { method: 'POST', body: form }).then((answer) => answer.text());
+  });
+  await expect(rowsOf('payload-upload')).toHaveCount(1);
+  await openPayload('payload-upload');
+  await expect(payload).toContainText('Request Body (multipart/form-data');
+  await payload.getByRole('button', { name: 'UTF-8' }).click();
+  await expect(payload).toContainText('filename="note.bin"', { timeout: 10_000 });
+  await expect(notice).toHaveCount(0);
+
+  // With the debugger off, the body it held went with it: no switch would bring it back.
+  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
+  await expect.poll(debuggedTabs).toEqual([]);
+  await expect(notice).toContainText('Debug mode no longer keeps this body.');
+  await expect(notice.getByRole('switch')).toHaveCount(0);
+
+  // A POST made now never held a body: the section says what keeps one, and its switch turns Debug mode on.
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=payload-plain', { method: 'POST', body: '{"name":"John Doe"}' }).then((answer) =>
+      answer.text(),
+    ),
+  );
+  await expect(rowsOf('payload-plain')).toHaveCount(1);
+  await openPayload('payload-plain');
+  await expect(notice).toContainText('A request body is kept only with Debug mode on.');
+  await expect(notice.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await notice.getByRole('switch').click();
+  await windowPage.getByTestId('debug-mode-ask').getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await expect(notice).toContainText('This request was made before Debug mode was on, so its body was not kept.');
+  await expect(notice.getByRole('switch')).toHaveCount(0);
+
+  // The debugger now on the tab holds nothing of the first text.
+  await openPayload('payload-large');
+  await expect(notice).toContainText('Debug mode no longer keeps this body.');
 });
