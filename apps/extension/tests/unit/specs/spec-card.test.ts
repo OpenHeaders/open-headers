@@ -304,10 +304,20 @@ describe('an operation’s card', () => {
   });
 
   it('lists its parameters by place, a named parameter read where it is defined and saying the part it stands for', () => {
+    // One it writes in place says where its schema's values are written.
+    const written = (index: number, keyword: string) => [
+      'paths',
+      '/notes',
+      'get',
+      'parameters',
+      String(index),
+      'schema',
+      keyword,
+    ];
     expect(fieldsOf(labelled(card, 'queryParameters'))).toEqual([
       {
         name: 'tag',
-        type: [{ text: 'string' }],
+        type: [{ text: 'string', at: written(0, 'type') }],
         facts: [],
         required: false,
         deprecated: false,
@@ -315,8 +325,11 @@ describe('an operation’s card', () => {
       },
       {
         name: 'limit',
-        type: [{ text: 'integer' }],
-        facts: [{ text: 'int32' }, { keyword: 'default', text: '20' }],
+        type: [{ text: 'integer', at: written(1, 'type') }],
+        facts: [
+          { text: 'int32', at: written(1, 'format') },
+          { keyword: 'default', text: '20', at: written(1, 'default') },
+        ],
         required: false,
         deprecated: false,
       },
@@ -377,11 +390,12 @@ describe('an operation’s card', () => {
     const byPath = read.sections.filter((s) => s.heading?.kind === 'label' && s.heading.label === 'pathParameters');
     expect(byPath).toHaveLength(1);
     expect(byPath[0].note).toBeUndefined();
+    const schema = ['paths', '/notes/{noteId}', 'get', 'parameters', '0', 'schema'];
     expect(fieldsOf(byPath[0])).toEqual([
       {
         name: 'noteId',
-        type: [{ text: 'string' }],
-        facts: [{ text: 'uuid' }],
+        type: [{ text: 'string', at: [...schema, 'type'] }],
+        facts: [{ text: 'uuid', at: [...schema, 'format'] }],
         required: true,
         deprecated: false,
         description: 'The id of the note to read',

@@ -18,6 +18,10 @@
  * it; one it writes itself is said in place, as a reusable callback's
  * card says it: under each address it calls, the operations that
  * address takes.
+ *
+ * What an operation writes in place it says the place of, down through
+ * a callback's own operations; an entry read through a reference on the
+ * way is another part's to change, said at every step (`heldBy`).
  */
 
 import {
@@ -42,6 +46,7 @@ import {
   type SpecCardSection,
 } from './spec-card-shapes';
 import { isRecord, list, own, text } from './spec-doc-values';
+import { heldBy } from './spec-reading';
 import {
   described,
   describedAt,
@@ -107,7 +112,7 @@ function operationsOf(reader: OpenApiCardReader, item: OpenApiFollowed, address?
       listed.push(openApiOperationLink(reading, part));
       continue;
     }
-    const operation: OpenApiFollowed = { value: own(item.value, verb), path };
+    const operation = heldBy(item, { value: own(item.value, verb), path });
     const summary = text(own(operation.value, 'summary'));
     // An operation in place is named by the address it is called at, its method beside; by its method where it has none.
     const heading: SpecCardHeading = { kind: 'text', text: address ?? verb.toUpperCase() };
@@ -128,7 +133,7 @@ function callbackSections(reader: OpenApiCardReader, callback: OpenApiFollowed):
   if (!isRecord(callback.value)) return [];
   return Object.keys(callback.value).flatMap((address) => {
     if (address.startsWith('x-')) return [];
-    const item = reading.follow(own(callback.value, address), [...callback.path, address]);
+    const item = heldBy(callback, reading.follow(own(callback.value, address), [...callback.path, address]));
     return operationsOf(reader, item, address);
   });
 }
@@ -144,7 +149,7 @@ function callbacksSection(reader: OpenApiCardReader, operation: OpenApiFollowed)
   const named: SpecCardField[] = [];
   const written: SpecCardSection[] = [];
   for (const name of Object.keys(callbacks)) {
-    const callback = reading.follow(own(callbacks, name), [...operation.path, 'callbacks', name]);
+    const callback = heldBy(operation, reading.follow(own(callbacks, name), [...operation.path, 'callbacks', name]));
     if (callback.ref !== undefined) named.push(plainField(name, standsFor(reading, callback)));
     else written.push(partsSection({ kind: 'text', text: name }, callbackSections(reader, callback)));
   }

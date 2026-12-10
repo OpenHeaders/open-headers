@@ -11,9 +11,13 @@
  * are written (`schema-fields`): a field's type and what it says beside
  * it, its description, the list that names the fields it requires and
  * the list of the values it allows, each where the text takes one anew.
- * A reusable schema's card says so, and a reusable parameter's and
- * header's of the schema it writes; a schema an operation writes under
- * a body or a parameter of its own says no place yet.
+ * A reusable schema's card says so, and so does the card of whatever
+ * writes a schema in place: a parameter and a header, a body under a
+ * content type — a reusable part's, and those an operation writes under
+ * itself, down through its responses and its callbacks. An entry read
+ * through a reference on the way is another part's to change, and so is
+ * the schema under it (`heldBy`): a response an operation names says
+ * its schema's places in its own card alone.
  */
 
 import { openApiPartLink } from './openapi-links';

@@ -13,8 +13,12 @@
  * card says where its own values, its fields' and their descriptions
  * are written, where each field's schema lists what it requires and
  * where a field's allowed values are; one read through a reference says
- * none; a reusable parameter says the same of the schema it writes; an
- * operation's card says no place of a schema yet.
+ * none; a reusable parameter says the same of the schema it writes. An
+ * operation's card says the same of every schema the operation writes
+ * in place — under its body, a response's body and header, a parameter
+ * of its own, a callback's operation — and no place of what it reads
+ * through a reference or takes from its path, which that part's own
+ * card says.
  */
 
 import {
@@ -171,7 +175,7 @@ describe('where a reusable schema of an OpenAPI text says its values are written
     expect(through?.descriptionAt).toBeUndefined();
   });
 
-  it('says the same of the schema a reusable parameter writes, and nothing of a schema an operation writes', () => {
+  it('says the same of the schema a reusable parameter writes', () => {
     const parameter = buildSpecCardOf(sourceOf(), 'component:parameters:limit');
     const schema = parameter?.sections.find(
       (section) => section.heading?.kind === 'text' && section.heading.text === 'schema',
@@ -180,8 +184,213 @@ describe('where a reusable schema of an OpenAPI text says its values are written
       ['type', [['components', 'parameters', 'limit', 'schema', 'type']]],
       ['default', [['components', 'parameters', 'limit', 'schema', 'default']]],
     ]);
-    const operation = JSON.stringify(buildSpecCardOf(sourceOf(), 'operation:/notes:get'));
-    expect(operation).not.toContain('"schema","type"');
-    expect(operation).not.toContain('requiredAt');
+  });
+});
+
+const NOTES_IN_PLACE = `openapi: 3.1.0
+info:
+  title: Notes API
+  version: 1.0.0
+paths:
+  /notes:
+    parameters:
+      - name: trace
+        in: header
+        schema:
+          type: string
+    post:
+      summary: Create a note
+      parameters:
+        - name: dryRun
+          in: query
+          schema:
+            type: boolean
+            default: false
+        - name: filter
+          in: query
+          content:
+            application/json:
+              schema:
+                type: object
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  description: What the note is called
+                state:
+                  type: string
+                  enum: [draft, done]
+      responses:
+        '201':
+          description: The created note
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      callbacks:
+        created:
+          '{$request.body#/callbackUrl}':
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+              responses:
+                '204':
+                  description: Taken
+components:
+  responses:
+    Unauthorized:
+      description: No sign-in, or one that has ended
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              title:
+                type: string
+          examples:
+            expired:
+              summary: The sign-in ended
+              externalValue: https://openheaders.io/examples/expired.json
+`;
+
+/** Every place a section says something of its is written at, the sections it holds read too. */
+function placesOf(section: SpecCardSection): (readonly string[])[] {
+  if (section.kind === 'parts') return section.sections.flatMap(placesOf);
+  if (section.kind === 'links') return section.listAt !== undefined ? [section.listAt] : [];
+  if (section.kind !== 'fields') return [];
+  return section.fields.flatMap((field) =>
+    [
+      field.at,
+      field.descriptionAt,
+      field.listAt,
+      field.requiredAt,
+      ...field.type.map((run) => run.at),
+      ...field.facts.flatMap((fact) => [fact.at, fact.listAt]),
+    ].filter((place) => place !== undefined),
+  );
+}
+
+describe('where a schema an operation of an OpenAPI text writes itself says its values are written', () => {
+  const CREATE = ['paths', '/notes', 'post'];
+  const card = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'operation:/notes:post');
+  const labelled = (label: string) =>
+    card?.sections.find((section) => section.heading?.kind === 'label' && section.heading.label === label);
+  const partsOf = (section: SpecCardSection | undefined) => (section?.kind === 'parts' ? section.sections : []);
+  const named = (section: SpecCardSection | undefined, name: string) =>
+    fieldsOf(section).find((field) => field.name === name);
+
+  it('says a body’s fields as a reusable schema says its own: a type, a description, the lists of what it requires and allows', () => {
+    const SCHEMA = [...CREATE, 'requestBody', 'content', 'application/json', 'schema'];
+    const [json] = partsOf(labelled('body'));
+    expect(named(json, 'title')).toMatchObject({
+      type: [{ text: 'string', at: [...SCHEMA, 'properties', 'title', 'type'] }],
+      required: true,
+      requiredAt: [...SCHEMA, 'required'],
+      descriptionAt: [...SCHEMA, 'properties', 'title', 'description'],
+    });
+    expect(named(json, 'state')?.facts).toEqual([
+      { keyword: 'enum', text: 'draft, done', listAt: [...SCHEMA, 'properties', 'state', 'enum'] },
+    ]);
+    // The doors answer for the places it says.
+    const source = sourceOf(NOTES_IN_PLACE);
+    expect(specValueKind(source, [...SCHEMA, 'properties', 'title', 'type'])).toMatchObject({ kind: 'oneOf' });
+    expect(specValueMembers(source, [...SCHEMA, 'properties', 'state', 'enum'])).toEqual({
+      kind: 'string',
+      members: ['draft', 'done'],
+    });
+  });
+
+  it('says a parameter of its own by its schema’s type and what it says beside it, under a content type too', () => {
+    const query = labelled('queryParameters');
+    expect(named(query, 'dryRun')).toMatchObject({
+      type: [{ text: 'boolean', at: [...CREATE, 'parameters', '0', 'schema', 'type'] }],
+      facts: [{ keyword: 'default', text: 'false', at: [...CREATE, 'parameters', '0', 'schema', 'default'] }],
+    });
+    expect(named(query, 'filter')?.type).toEqual([
+      { text: 'object', at: [...CREATE, 'parameters', '1', 'content', 'application/json', 'schema', 'type'] },
+    ]);
+  });
+
+  it('says a response’s header and a body that is one plain type, each where the response writes it', () => {
+    const CREATED = [...CREATE, 'responses', '201'];
+    const [created] = partsOf(labelled('responses'));
+    const [headers, plain] = partsOf(created);
+    expect(named(headers, 'Location')?.type).toEqual([
+      { text: 'string', at: [...CREATED, 'headers', 'Location', 'schema', 'type'] },
+    ]);
+    expect(named(plain, 'type')?.type).toEqual([
+      { text: 'string', at: [...CREATED, 'content', 'text/plain', 'schema', 'type'] },
+    ]);
+  });
+
+  it('says the same down through a callback it writes in place', () => {
+    const callbacks = card?.sections.find(
+      (section) => section.heading?.kind === 'group' && section.heading.text === 'callbacks',
+    );
+    expect(callbacks === undefined ? [] : placesOf(callbacks)).toContainEqual([
+      ...CREATE,
+      'callbacks',
+      'created',
+      '{$request.body#/callbackUrl}',
+      'post',
+      'requestBody',
+      'content',
+      'application/json',
+      'schema',
+      'properties',
+      'id',
+      'type',
+    ]);
+  });
+
+  it('says no place under a response it names by a reference, which the response’s own card says', () => {
+    const [, unauthorized] = partsOf(labelled('responses'));
+    expect(partsOf(unauthorized).length).toBeGreaterThan(0);
+    expect(unauthorized === undefined ? null : placesOf(unauthorized)).toEqual([]);
+    const UNAUTHORIZED = ['components', 'responses', 'Unauthorized'];
+    const own = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'component:responses:Unauthorized');
+    expect((own?.sections ?? []).flatMap(placesOf)).toEqual([
+      [...UNAUTHORIZED, 'headers', 'WWW-Authenticate', 'schema', 'type'],
+      [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'required'],
+      [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title', 'type'],
+      // An example that says no value says what it does write, a plain value as any other.
+      [...UNAUTHORIZED, 'content', 'application/problem+json', 'examples', 'expired', 'externalValue'],
+    ]);
+  });
+
+  it('says no place of a parameter it takes from its path, which the path’s own card says', () => {
+    const shared = labelled('headerParameters');
+    expect(shared?.note).toBe('sharedParameters');
+    expect(shared === undefined ? null : placesOf(shared)).toEqual([]);
+    const path = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'path:/notes');
+    expect((path?.sections ?? []).flatMap(placesOf)).toContainEqual([
+      'paths',
+      '/notes',
+      'parameters',
+      '0',
+      'schema',
+      'type',
+    ]);
   });
 });

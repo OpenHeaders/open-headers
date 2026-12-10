@@ -2,7 +2,10 @@
  * A parameter and a header as OpenAPI's cards say them: a field by its
  * name, with its schema's type, what the schema says beside it, whether
  * a call must carry it and its description. One written as a reference
- * is read through it and says the reusable part it stands for.
+ * is read through it and says the reusable part it stands for. One its
+ * holder writes in place says where its schema's values are written;
+ * one read through a reference, and one an operation takes from its
+ * path item, is another part's to change and says no place.
  *
  * Parameters stand by place — path, query, header, cookie, then any
  * other place as the document names it. An operation takes its path
@@ -27,6 +30,7 @@ import {
   type SpecCardSection,
 } from './spec-card-shapes';
 import { isRecord, list, own, text } from './spec-doc-values';
+import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, lineFields, namePart, standsFor, unread } from './spec-reading-card';
 
 const PLACE_LABELS: ReadonlyMap<string, SpecCardHeadingLabel> = new Map([
@@ -38,26 +42,39 @@ const PLACE_LABELS: ReadonlyMap<string, SpecCardHeadingLabel> = new Map([
 
 const ENTRY_READ: ReadonlySet<string> = new Set(['description', 'schema', 'deprecated', 'in']);
 
+/** The schema a parameter or a header is of, and the names it is written under where the entry writes one. */
+interface SaidSchema {
+  schema: unknown;
+  under?: readonly string[];
+}
+
 /**
  * The schema a parameter or a header is of: the one it says, the one of
  * the first content type it is offered in, or — in the 2.0 shape — the
- * type it says itself.
+ * type it says itself, which is no schema the text writes.
  */
-function saidSchema(value: unknown): unknown {
+function saidSchema(value: unknown): SaidSchema {
   const schema = own(value, 'schema');
-  if (schema !== undefined) return schema;
+  if (schema !== undefined) return { schema, under: ['schema'] };
   const content = own(value, 'content');
-  if (isRecord(content) && Object.keys(content).length > 0) return own(Object.values(content)[0], 'schema');
+  const [first] = isRecord(content) ? Object.keys(content) : [];
+  if (first !== undefined) return { schema: own(own(content, first), 'schema'), under: ['content', first, 'schema'] };
   const declared = text(own(value, 'type'));
-  return declared !== undefined ? { type: declared } : undefined;
+  return { schema: declared !== undefined ? { type: declared } : undefined };
 }
 
+/**
+ * A parameter or a header as a field. One written in place says where
+ * its schema's type and what the schema says beside it are written, for
+ * a page that writes one anew.
+ */
 function entryField({ reading, dialect }: OpenApiCardReader, name: string, entry: OpenApiFollowed): SpecCardField {
-  const schema = saidSchema(entry.value);
+  const { schema, under } = saidSchema(entry.value);
+  const at = under !== undefined ? placeUnder(entry, ...under) : undefined;
   return {
     name,
-    type: schemaType(dialect, schema),
-    facts: schemaFacts(dialect, schema),
+    type: schemaType(dialect, schema, at),
+    facts: schemaFacts(dialect, schema, at),
     required: own(entry.value, 'required') === true,
     deprecated: own(entry.value, 'deprecated') === true,
     ...standsFor(reading, entry),
@@ -75,7 +92,7 @@ function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Param
   const { reading } = reader;
   const parameters: Parameters = { byPlace: new Map(), unread: [] };
   list(own(holder.value, 'parameters')).forEach((raw, index) => {
-    const entry = reading.follow(raw, [...holder.path, 'parameters', String(index)]);
+    const entry = heldBy(holder, reading.follow(raw, [...holder.path, 'parameters', String(index)]));
     const name = text(own(entry.value, 'name'));
     if (name === undefined) {
       if (entry.ref !== undefined) parameters.unread.push(plainField('$ref', { type: [namePart(reading, entry.ref)] }));
@@ -120,7 +137,8 @@ export function operationParameterSections(
 ): SpecCardSection[] {
   const written = parametersOf(reader, operation);
   if (pathItem === undefined) return [...placeSections(written), ...unreadSection(written.unread)];
-  const shared = parametersOf(reader, pathItem);
+  // What its path item shares is the path item's to change.
+  const shared = parametersOf(reader, { ...pathItem, ofAnother: true });
   for (const [place, fields] of shared.byPlace) {
     for (const name of written.byPlace.get(place)?.keys() ?? []) fields.delete(name);
   }
@@ -136,7 +154,11 @@ export function headerFields(reader: OpenApiCardReader, holder: OpenApiFollowed)
   const headers = own(holder.value, 'headers');
   if (!isRecord(headers)) return [];
   return Object.keys(headers).map((name) =>
-    entryField(reader, name, reader.reading.follow(own(headers, name), [...holder.path, 'headers', name])),
+    entryField(
+      reader,
+      name,
+      heldBy(holder, reader.reading.follow(own(headers, name), [...holder.path, 'headers', name])),
+    ),
   );
 }
 
@@ -160,15 +182,7 @@ export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
     sections: [
       ...fieldsIfAny(fields),
       ...(schema !== undefined
-        ? [
-            schemaSection(
-              reader,
-              { kind: 'text', text: 'schema' },
-              schema,
-              // What a part read through a reference says is that part's to change.
-              read.ref === undefined ? [...read.path, 'schema'] : undefined,
-            ),
-          ]
+        ? [schemaSection(reader, { kind: 'text', text: 'schema' }, schema, placeUnder(read, 'schema'))]
         : []),
       ...lines,
       usedBySection(reader, part),

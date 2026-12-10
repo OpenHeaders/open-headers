@@ -41,6 +41,7 @@ import {
   type SpecCardSection,
 } from './spec-card-shapes';
 import { isRecord, own, text } from './spec-doc-values';
+import { heldBy } from './spec-reading';
 import {
   describedAt,
   fieldsIfAny,
@@ -134,7 +135,7 @@ const securitySchemeCard: OpenApiPartCard = ({ reading }, base, _part, read) => 
       ...fieldsIfAny(fields),
       ...(isRecord(flows)
         ? Object.keys(flows).flatMap((name) => {
-            const flow: OpenApiFollowed = { value: own(flows, name), path: [...read.path, 'flows', name] };
+            const flow = heldBy(read, { value: own(flows, name), path: [...read.path, 'flows', name] });
             return isRecord(flow.value) ? [flowSection(reading, flow, name)] : [];
           })
         : []),

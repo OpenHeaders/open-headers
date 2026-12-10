@@ -4420,6 +4420,40 @@ describe('an OpenAPI text on the page', () => {
     expect(within(title).getAllByTestId('spec-visual-value')[0].textContent).toBe('string');
   });
 
+  it('makes a press of a schema an operation writes itself, and none of one it reads through a reference', () => {
+    sayNotes();
+    const asked = asks();
+    render(<Face {...asked} />);
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const field = (name: string) =>
+      within(rowOf(LIST_NOTES))
+        .getAllByTestId('spec-card-field')
+        .find((drawn) => drawn.getAttribute('data-field') === name) as HTMLElement;
+    // A parameter of its own: its schema's type is one of the seven, written where the parameter writes it.
+    fireEvent.click(within(field('tag')).getByTestId('spec-visual-value'));
+    const listed = screen.getAllByTestId('spec-visual-value-pick-option');
+    expect(listed.map((option) => option.getAttribute('data-value'))).toEqual([
+      'array',
+      'boolean',
+      'integer',
+      'null',
+      'number',
+      'object',
+      'string',
+    ]);
+    fireEvent.click(listed[2]);
+    expect(asked.onValue.mock.calls).toEqual([
+      [{ path: ['paths', '/notes', 'get', 'parameters', '1', 'schema', 'type'], text: 'integer' }],
+    ]);
+    // A header a response of its own writes, and a body that is one plain type.
+    expect(within(field('Link')).getByTestId('spec-visual-value').textContent).toBe('string');
+    expect(within(field('type')).getByTestId('spec-visual-value').textContent).toBe('string');
+    // What a reference names is its own row's to change: a parameter, a header, a response whole.
+    expect(within(field('limit')).queryByTestId('spec-visual-value')).toBeNull();
+    expect(within(field('X-RateLimit-Remaining')).queryByTestId('spec-visual-value')).toBeNull();
+    expect(within(field('WWW-Authenticate')).queryByTestId('spec-visual-value')).toBeNull();
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

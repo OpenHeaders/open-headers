@@ -7,7 +7,8 @@
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
  * with sections of its own. One written as a reference is read through
- * it and says the reusable part it stands for.
+ * it and says the reusable part it stands for; what is read under it is
+ * that part's to change, and is said so at every step down (`heldBy`).
  *
  * An example is its value as the file writes it. A link says the
  * operation it leads to — by its id, or by where it is written — as a
@@ -34,6 +35,7 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, own, pointerSegments, text } from './spec-doc-values';
+import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
 
 const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
@@ -62,7 +64,7 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
   const examples = own(media.value, 'examples');
   if (!isRecord(examples)) return sections;
   for (const name of Object.keys(examples)) {
-    const example = reading.follow(own(examples, name), [...media.path, 'examples', name]);
+    const example = heldBy(media, reading.follow(own(examples, name), [...media.path, 'examples', name]));
     const lines = writtenLines(reader, example, 'value');
     const summary = text(own(example.value, 'summary'));
     sections.push({
@@ -78,15 +80,19 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
   return sections;
 }
 
-/** A body under each content type its holder offers it in, each with its examples and what else it says, as written. */
+/**
+ * A body under each content type its holder offers it in, each with its
+ * examples and what else it says, as written. A schema written in place
+ * says where, for a page that writes its values anew.
+ */
 export function contentSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   const content = own(holder.value, 'content');
   if (!isRecord(content)) return [];
   return Object.keys(content).flatMap((mediaType) => {
-    const media = reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]);
+    const media = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
     return [
-      schemaSection(reader, { kind: 'text', text: mediaType }, own(media.value, 'schema')),
+      schemaSection(reader, { kind: 'text', text: mediaType }, own(media.value, 'schema'), placeUnder(media, 'schema')),
       ...exampleSections(reader, media),
       ...unread(reading, media, MEDIA_READ).lines,
     ];
@@ -104,7 +110,7 @@ export function requestBodySection(reader: OpenApiCardReader, operation: OpenApi
   const { reading } = reader;
   const written = own(operation.value, 'requestBody');
   if (written === undefined) return [];
-  const body = reading.follow(written, [...operation.path, 'requestBody']);
+  const body = heldBy(operation, reading.follow(written, [...operation.path, 'requestBody']));
   return [
     partsSection({ kind: 'label', label: 'body' }, bodySections(reader, body), {
       ...standsFor(reading, body),
@@ -153,7 +159,11 @@ function linkSections(reader: OpenApiCardReader, response: OpenApiFollowed): Spe
   const links = own(response.value, 'links');
   if (!isRecord(links) || Object.keys(links).length === 0) return [];
   const fields = Object.keys(links).map((name) =>
-    linkField(reader, name, reader.reading.follow(own(links, name), [...response.path, 'links', name])),
+    linkField(
+      reader,
+      name,
+      heldBy(response, reader.reading.follow(own(links, name), [...response.path, 'links', name])),
+    ),
   );
   return [fieldsSection(groupHeading(openApiComponentGroupKey('links'), 'links'), fields)];
 }
@@ -183,7 +193,10 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
     partsSection(
       { kind: 'label', label: 'responses' },
       Object.keys(responses).map((status) => {
-        const response = reading.follow(own(responses, status), [...operation.path, 'responses', status]);
+        const response = heldBy(
+          operation,
+          reading.follow(own(responses, status), [...operation.path, 'responses', status]),
+        );
         return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
           ...standsFor(reading, response),
           ...described(response.value),

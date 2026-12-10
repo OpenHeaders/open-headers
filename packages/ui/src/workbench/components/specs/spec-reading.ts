@@ -54,9 +54,10 @@ export interface SpecFollowed {
   /** The first reference followed, as written. */
   ref?: string;
   /**
-   * What holds the value was read through a reference: the value is
-   * written in another part, though no reference was followed to the
-   * value itself (`heldBy`).
+   * The value is another part's to change though no reference was
+   * followed to it: what holds it was read through one (`heldBy`), or
+   * what reads it is written under the part that writes it — an
+   * operation its path's parameters.
    */
   ofAnother?: true;
 }
