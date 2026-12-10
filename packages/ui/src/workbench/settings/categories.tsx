@@ -317,6 +317,7 @@ registerCategory({
     { id: 'table', labelKey: 'workbench.settings.category.devpanelNetwork.sub.table', order: 10 },
     { id: 'sorting', labelKey: 'workbench.settings.category.devpanelNetwork.sub.sorting', order: 20 },
     { id: 'waterfall', labelKey: 'workbench.settings.category.devpanelNetwork.sub.waterfall', order: 30 },
+    { id: 'sendAgain', labelKey: 'workbench.settings.category.devpanelNetwork.sub.sendAgain', order: 40 },
   ],
 });
 

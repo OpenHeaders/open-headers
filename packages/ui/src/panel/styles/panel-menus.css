@@ -304,6 +304,15 @@
   font-size: 11px;
   line-height: 16px;
 }
+/* A choice that goes with the yes — the tick that stops a question — under
+ * the sentence, in the question's own text size. */
+.dt-confirm-popover-footnote {
+  margin-top: 6px;
+}
+.dt-confirm-popover-footnote .ant-checkbox-wrapper {
+  font-size: 11px;
+  line-height: 16px;
+}
 .dt-confirm-popover .ant-popconfirm-buttons .ant-btn {
   height: 20px;
   padding: 0 7px;

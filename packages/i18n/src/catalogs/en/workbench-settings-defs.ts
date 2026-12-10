@@ -337,6 +337,11 @@ export const workbenchSettingsDefs = {
     'Chip groups mirror their adjacent panel heights. Closed docks collapse to content and live neighbors absorb the space.',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Ask before sending a request again',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    'Asks first, each time a request that may change something — any but a GET or a HEAD — is sent again.',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '“Send again” is available in Chrome and Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Debug mode',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'Inspect and modify requests with the same depth as your browser’s built-in developer tools — page loads, workers, and iframes, not just page-level fetches. The browser shows a debugging banner on each attached tab while this is on; it’s off by default, and you can turn it on any time.',

@@ -184,6 +184,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Only a fetch or an XHR made by the code of the page is sent again.',
   'panel.inspector.sendAgain.notThePage':
     'This request was made by a frame inside the page or by a worker, not by the page itself.',
+  'panel.inspector.sendAgain.ask.dontShow': "Don't show again",
   'panel.inspector.sendAgain.ask.title': 'Send this request again?',
   'panel.inspector.sendAgain.ask.body':
     'The page makes this {method} request again. What it did the first time happens a second time.',

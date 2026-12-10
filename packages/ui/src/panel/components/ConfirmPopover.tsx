@@ -20,6 +20,8 @@ interface Props {
   title: string;
   /** What the act does, in a sentence. */
   description: string;
+  /** A choice that goes with the yes, drawn under the sentence. */
+  footnote?: ReactNode;
   /** The confirming button's word — the act's own name. */
   okText: string;
   onConfirm: () => void;
@@ -43,6 +45,7 @@ interface Props {
 export function ConfirmPopover({
   title,
   description,
+  footnote,
   okText,
   onConfirm,
   onOpenChange,
@@ -57,7 +60,16 @@ export function ConfirmPopover({
   return (
     <Popconfirm
       title={title}
-      description={description}
+      description={
+        footnote ? (
+          <>
+            {description}
+            <div className="dt-confirm-popover-footnote">{footnote}</div>
+          </>
+        ) : (
+          description
+        )
+      }
       okText={okText}
       okButtonProps={{ danger: !plain }}
       cancelText={t('shared.action.cancel')}

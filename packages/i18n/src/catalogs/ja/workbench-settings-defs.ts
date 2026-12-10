@@ -348,6 +348,11 @@ export const workbenchSettingsDefs = {
     'チップのグループは隣接するパネルの高さに追従します。閉じたドックは内容まで縮み、開いている隣が空間を吸収します。',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'リクエストを再送信する前に確認する',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    '何かを変更する可能性のあるリクエスト（GET と HEAD 以外）を再送信するたびに、先に確認します。',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '「再送信」は Chrome と Edge で利用できます。',
   'workbench.settings.def.inspection.cdpEnabled.label': 'デバッグモード',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'ブラウザーの組み込みの開発者ツールと同じ深さでリクエストを検査し、変更します。ページレベルの fetch だけでなく、ページの読み込み、ワーカー、iframe も対象です。オンの間、ブラウザーはアタッチされた各タブにデバッグ中のバナーを表示します。デフォルトはオフで、いつでもオンにできます。',

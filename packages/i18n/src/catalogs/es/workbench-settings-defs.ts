@@ -433,6 +433,11 @@ export const workbenchSettingsDefs = {
     'contenido y los vecinos activos absorben el espacio.',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Preguntar antes de enviar una solicitud de nuevo',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    'Pregunta primero, cada vez que se envía de nuevo una solicitud que puede cambiar algo: cualquiera que no sea GET o HEAD.',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '«Enviar de nuevo» está disponible en Chrome y Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Modo de depuración',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'Inspecciona y modifica solicitudes con la misma profundidad que las herramientas de desarrollo ' +

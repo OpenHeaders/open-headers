@@ -144,6 +144,7 @@ export const workbenchSettings = {
     'DevTools パネルの Network リクエストテーブルのデフォルト。レイアウト、並べ替え、ドット列。',
   'workbench.settings.category.devpanelNetwork.sub.table': 'テーブル',
   'workbench.settings.category.devpanelNetwork.sub.sorting': '並べ替え',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': '再送信',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

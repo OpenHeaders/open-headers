@@ -197,6 +197,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': '再送信できるのは、ページのコードが行った fetch または XHR のみです。',
   'panel.inspector.sendAgain.notThePage':
     'このリクエストは、ページ自体ではなく、ページ内のフレームまたはワーカーによって行われました。',
+  'panel.inspector.sendAgain.ask.dontShow': '今後表示しない',
   'panel.inspector.sendAgain.ask.title': 'このリクエストを再送信しますか？',
   'panel.inspector.sendAgain.ask.body':
     'ページがこの {method} リクエストをもう一度行います。最初に起きたことが、もう一度起こります。',

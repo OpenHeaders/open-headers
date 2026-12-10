@@ -21,7 +21,8 @@
  *
  * A request that may change something — anything but a GET or a HEAD — is
  * offered with a question: it is sent only with the person's yes, asked for
- * that one request.
+ * that one request, or given once for all by the question's tick
+ * (`send-again-asking.ts`).
  *
  * Why a request cannot be sent is one sentence, read from the reason and
  * from how Debug mode stands on the tab now — never kept on the row — and
@@ -158,7 +159,11 @@ export function addsToUnkeptNotice(offer: SendAgainOffer): boolean {
   return offer.cannot === undefined || !FOR_WANT_OF_THE_BODY.has(offer.cannot);
 }
 
-/** `confirmed` is the person's yes to the request's own question; a request that asks none is sent without it. */
+/**
+ * `confirmed` is the person's yes for a request that may change something —
+ * to its own question, or standing since the question's tick; a request
+ * that asks none is sent without it.
+ */
 export function sendRequestAgain(requestId: string, confirmed: boolean): Promise<SendAgainAnswer> {
   const send = getCapability('sendRequestAgain');
   if (!send) return Promise.resolve({ ok: false, reason: 'unavailable' });

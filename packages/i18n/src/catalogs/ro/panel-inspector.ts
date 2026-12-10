@@ -197,6 +197,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Se trimite din nou doar un fetch sau un XHR făcut de codul paginii.',
   'panel.inspector.sendAgain.notThePage':
     'Această cerere a fost făcută de un cadru din pagină sau de un worker, nu de pagina însăși.',
+  'panel.inspector.sendAgain.ask.dontShow': 'Nu se mai afișează',
   'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',
   'panel.inspector.sendAgain.ask.body':
     'Pagina face din nou această cerere {method}. Ce a făcut prima dată se întâmplă a doua oară.',

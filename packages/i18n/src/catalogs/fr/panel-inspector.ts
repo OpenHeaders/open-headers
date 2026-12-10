@@ -178,6 +178,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Seul un fetch ou un XHR fait par le code de la page est renvoyé.',
   'panel.inspector.sendAgain.notThePage':
     'Cette requête a été faite par un cadre dans la page ou par un worker, pas par la page elle-même.',
+  'panel.inspector.sendAgain.ask.dontShow': 'Ne plus afficher',
   'panel.inspector.sendAgain.ask.title': 'Renvoyer cette requête ?',
   'panel.inspector.sendAgain.ask.body':
     "La page refait cette requête {method}. Ce qu'elle a fait la première fois se produit une seconde fois.",

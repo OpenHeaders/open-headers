@@ -170,6 +170,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.inFlight': '此请求尚未结束。',
   'panel.inspector.sendAgain.notPageCode': '只有页面代码发出的 fetch 或 XHR 才能再次发送。',
   'panel.inspector.sendAgain.notThePage': '此请求由页面内的框架或 Worker 发出，而非页面本身。',
+  'panel.inspector.sendAgain.ask.dontShow': '不再显示',
   'panel.inspector.sendAgain.ask.title': '再次发送此请求？',
   'panel.inspector.sendAgain.ask.body': '页面会再次发出这个 {method} 请求。它第一次所做的事会再发生一次。',
 

@@ -381,6 +381,11 @@ export const workbenchSettingsDefs = {
     'Grupurile de cipuri urmează înălțimile panourilor adiacente. Docurile închise se restrâng la conținut, iar vecinii activi preiau spațiul.',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Întreabă înainte de a trimite din nou o cerere',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    'Întreabă mai întâi, de fiecare dată când o cerere care poate schimba ceva (oricare în afară de GET sau HEAD) este trimisă din nou.',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '„Trimiteți din nou” este disponibil în browserele Chrome și Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Modul Depanare',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'Inspectați și modificați cererile cu aceeași profunzime ca instrumentele pentru dezvoltatori încorporate ale browserului — încărcări de pagină, workeri și iframe-uri, nu doar fetch-urile la nivel de pagină. Cât timp este activ, browserul afișează un banner de depanare pe fiecare filă atașată; este dezactivat implicit și îl puteți activa oricând.',

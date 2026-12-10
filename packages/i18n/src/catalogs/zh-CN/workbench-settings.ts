@@ -134,6 +134,7 @@ export const workbenchSettings = {
     'DevTools 面板中 Network 请求表格的默认值——布局、排序、圆点列。',
   'workbench.settings.category.devpanelNetwork.sub.table': '表格',
   'workbench.settings.category.devpanelNetwork.sub.sorting': '排序',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': '再次发送',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

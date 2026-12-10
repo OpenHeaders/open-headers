@@ -183,6 +183,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Solo se envía de nuevo un fetch o un XHR hecho por el código de la página.',
   'panel.inspector.sendAgain.notThePage':
     'Esta solicitud la hizo un marco dentro de la página o un worker, no la página misma.',
+  'panel.inspector.sendAgain.ask.dontShow': 'No volver a mostrar',
   'panel.inspector.sendAgain.ask.title': '¿Enviar esta solicitud de nuevo?',
   'panel.inspector.sendAgain.ask.body':
     'La página vuelve a hacer esta solicitud {method}. Lo que hizo la primera vez ocurre una segunda vez.',

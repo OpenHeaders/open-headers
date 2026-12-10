@@ -319,6 +319,11 @@ export const workbenchSettingsDefs = {
     '图标分组镜像相邻面板的高度。关闭的停靠区收缩到内容大小，活动的邻居吸收空出的空间。',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': '再次发送请求前先询问',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    '每次再次发送可能更改内容的请求（GET 和 HEAD 以外）时，先询问。',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '“再次发送”在 Chrome 和 Edge 中可用。',
   'workbench.settings.def.inspection.cdpEnabled.label': '调试模式',
   'workbench.settings.def.inspection.cdpEnabled.description':
     '以与浏览器内置开发者工具相同的深度检查和修改请求——页面加载、worker 和 iframe，而不只是页面级 fetch。开启期间浏览器会在每个已附加的标签页上显示调试横幅；它默认关闭，你可以随时开启。',

@@ -166,6 +166,7 @@ export const workbenchSettings = {
     'Значения по умолчанию для таблицы запросов Network в панели DevTools — компоновка, сортировка, столбец точек.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Таблица',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Сортировка',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Отправить снова',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

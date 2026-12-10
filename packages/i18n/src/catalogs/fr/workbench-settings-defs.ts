@@ -415,6 +415,11 @@ export const workbenchSettingsDefs = {
     "contenu et les voisins actifs absorbent l'espace.",
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Demander avant de renvoyer une requête',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    'Demande d’abord, chaque fois qu’une requête qui peut modifier quelque chose (toute requête autre que GET ou HEAD) est renvoyée.',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '« Renvoyer » est disponible dans Chrome et Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Mode débogage',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'Inspectez et modifiez les requêtes avec la même profondeur que les outils de développement intégrés de ' +

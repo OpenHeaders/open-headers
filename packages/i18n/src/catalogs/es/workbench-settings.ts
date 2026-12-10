@@ -159,6 +159,7 @@ export const workbenchSettings = {
     'columna de puntos.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Tabla',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Ordenación',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Enviar de nuevo',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

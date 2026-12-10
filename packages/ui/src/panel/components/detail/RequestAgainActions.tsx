@@ -5,8 +5,9 @@
  *
  *   - A request that can be sent again: "Send again" is the filled button
  *     and the reload stands plain beside it. One that may change something
- *     asks first, from the button. A press that sent nothing puts the
- *     button back with the reason beside it.
+ *     asks first, from the button, unless the question's tick has stopped
+ *     it. A press that sent nothing puts the button back with the reason
+ *     beside it.
  *   - One that cannot — as the panel reads it, or as the host answered a
  *     press: a sentence says why in the button's place, with the Debug mode
  *     control beside it where Debug mode is the way, and the reload after.
@@ -17,6 +18,7 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { PageReloadOffer } from '../../data/page-reload-offer';
 import { type SendAgainOffer, saidInLine, sendAgainWhy, useSendAgainPress } from '../../data/send-again';
+import { useSendAgainAsking } from '../../data/send-again-asking';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import { ReloadPageOffer } from '../ReloadPageOffer';
 import { SendAgainAsk } from '../SendAgainAsk';
@@ -41,13 +43,17 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
   const reason = offer.cannot ?? refusal;
   const why = reason != null ? sendAgainWhy(t, reason, standing) : null;
   const canSend = offer.cannot === undefined && !settled;
+  // A request that may change something goes on the person's yes: given at
+  // the question, or once for all by its tick.
+  const { asks } = useSendAgainAsking();
+  const question = asks ? offer.ask : undefined;
   const button = (
     <button
       type="button"
       className="dt-btn dt-btn-primary"
       data-testid="send-again"
       disabled={sending}
-      onClick={offer.ask ? undefined : () => send(false)}
+      onClick={question ? undefined : () => send(offer.ask !== undefined)}
     >
       {t('panel.inspector.sendAgain.action')}
     </button>
@@ -55,8 +61,8 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
   return (
     <div className="dt-again-actions">
       {canSend &&
-        (offer.ask ? (
-          <SendAgainAsk question={offer.ask} onConfirm={() => send(true)}>
+        (question ? (
+          <SendAgainAsk question={question} onConfirm={() => send(true)}>
             {button}
           </SendAgainAsk>
         ) : (

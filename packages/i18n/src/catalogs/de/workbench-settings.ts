@@ -153,6 +153,7 @@ export const workbenchSettings = {
     'Standardwerte für die Anfragen-Tabelle Network im DevTools-Panel — Layout, Sortierung, Punktspalte.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Tabelle',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Sortierung',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Erneut senden',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

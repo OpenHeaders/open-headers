@@ -28,6 +28,7 @@ import { formatCurl, formatFetch, formatRequestHeaders, formatResponseHeaders } 
 import { handOffRuleDraft } from '../../data/rule-create/rule-draft-bridge';
 import { useSendAgainOffer } from '../../data/send-again';
 import { usePanelOffers } from '../../offers/PanelOffersContext';
+import { useSendAgainAsking } from '../../data/send-again-asking';
 import { type RowSendAgainAskState, RowSendAgainWhy, useRowSendAgain } from './row-send-again';
 
 export interface RequestContextMenuState {
@@ -140,6 +141,7 @@ export function RequestContextMenu({
   const { createRule: mayCreate } = usePanelOffers();
   const sendAgain = useSendAgainOffer(row, pages);
   const rowSendAgain = useRowSendAgain();
+  const { asks } = useSendAgainAsking();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -182,10 +184,12 @@ export function RequestContextMenu({
 
   const sendAgainFromMenu = () => {
     if (!sendAgain) return;
-    if (sendAgain.ask) {
+    // A request that may change something goes on the person's yes: given at
+    // the question, or once for all by its tick.
+    if (sendAgain.ask && asks) {
       onAskSendAgain({ x: state.x, y: state.y, requestId: sendAgain.requestId, question: sendAgain.ask });
     } else {
-      rowSendAgain(sendAgain.requestId, false);
+      rowSendAgain(sendAgain.requestId, sendAgain.ask !== undefined);
     }
   };
 

@@ -365,6 +365,11 @@ export const workbenchSettingsDefs = {
     'Группы чипов повторяют высоту соседних панелей. Закрытые доки сжимаются по содержимому, а живые соседи занимают освободившееся место.',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Спрашивать перед повторной отправкой запроса',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    'Сначала спрашивает — каждый раз, когда снова отправляется запрос, который может что-то изменить (любой, кроме GET и HEAD).',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '«Отправить снова» доступно в браузерах Chrome и Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Режим отладки',
   'workbench.settings.def.inspection.cdpEnabled.description':
     'Изучайте и изменяйте запросы с той же глубиной, что и встроенные инструменты разработчика браузера — загрузки страниц, воркеры и iframe, а не только запросы уровня страницы. Пока это включено, браузер показывает баннер отладки на каждой подключённой вкладке; по умолчанию выключено, и включить можно в любой момент.',

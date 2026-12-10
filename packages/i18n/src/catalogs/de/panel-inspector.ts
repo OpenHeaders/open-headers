@@ -192,6 +192,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Nur ein Fetch oder ein XHR aus dem Code der Seite wird erneut gesendet.',
   'panel.inspector.sendAgain.notThePage':
     'Diese Anfrage wurde von einem Frame innerhalb der Seite oder von einem Worker gestellt, nicht von der Seite selbst.',
+  'panel.inspector.sendAgain.ask.dontShow': 'Nicht mehr anzeigen',
   'panel.inspector.sendAgain.ask.title': 'Diese Anfrage erneut senden?',
   'panel.inspector.sendAgain.ask.body':
     'Die Seite stellt diese {method}-Anfrage erneut. Was sie beim ersten Mal bewirkt hat, geschieht ein zweites Mal.',

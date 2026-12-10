@@ -342,6 +342,11 @@ export const workbenchSettingsDefs = {
     '칩 그룹이 인접한 패널 높이를 따릅니다. 닫힌 도크는 내용 크기로 접히고 살아 있는 이웃이 그 공간을 흡수합니다.',
 
   // ── Debug mode (inspection) category defs ──────────────────────────
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': '요청을 다시 보내기 전에 확인',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
+    '무언가를 변경할 수 있는 요청(GET과 HEAD 제외)을 다시 보낼 때마다 먼저 확인합니다.',
+  'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
+    '“다시 보내기”는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
   'workbench.settings.def.inspection.cdpEnabled.label': '디버그 모드',
   'workbench.settings.def.inspection.cdpEnabled.description':
     '브라우저 내장 개발자 도구와 같은 깊이로 요청을 검사하고 수정합니다. 페이지 수준 fetch 호출만이 아니라 페이지 로드, 워커, iframe까지입니다. 켜져 있는 동안 브라우저는 연결된 각 탭에 디버깅 배너를 표시합니다. 기본값은 꺼짐이며 언제든 켤 수 있습니다.',

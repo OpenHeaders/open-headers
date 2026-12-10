@@ -125,6 +125,7 @@ declare module '@openheaders/ui/workbench/settings/types' {
     'devpanelNetwork.waterfallTimestampTz': DevpanelNetworkWaterfallTimestampTzSetting;
     'devpanelNetwork.waterfallExplainValue': boolean;
     'devpanelNetwork.waterfallPopoverLayout': DevpanelNetworkWaterfallPopoverLayoutSetting;
+    'devpanelNetwork.askBeforeSendAgain': boolean;
   }
 }
 
@@ -575,4 +576,22 @@ registerSetting({
       descriptionKey: 'workbench.settings.def.devpanelNetwork.waterfallPopoverLayout.option.auto.description',
     },
   ],
+});
+
+registerSetting({
+  key: 'devpanelNetwork.askBeforeSendAgain',
+  type: 'boolean',
+  // ON by default: "Send again" asks first for a request that may change
+  // something. The question's own tick writes this off; this row is the
+  // way back.
+  default: true,
+  schema: v.boolean(),
+  labelKey: 'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label',
+  descriptionKey: 'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description',
+  category: 'devpanelNetwork',
+  subcategory: 'sendAgain',
+  tags: ['network', 'send', 'again', 'resend', 'confirm', 'devtools'],
+  scope: 'user',
+  requiresCapability: 'sendRequestAgain',
+  capabilityUnavailableHintKey: 'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint',
 });

@@ -138,6 +138,11 @@
  *      first, then the page makes the request again and the server receives
  *      the rule's body; the line then leads to that request, whose
  *      comparison is the real one.
+ *  26. The question "Send again" asks carries "Don't show again". Ticked
+ *      and cancelled it counts for nothing; ticked with the yes it writes
+ *      the setting off, and the next press has the page make the request at
+ *      once, with no question. The setting turned on again brings the
+ *      question back.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1630,4 +1635,73 @@ test('a saved Override request body shows what the next request sends, and "Send
   await expect(line).toHaveCount(0);
   await expect(payload.locator('.dt-body-dual')).toBeVisible();
   await expect(cta('Edit request body override')).toBeVisible();
+});
+
+test('the question’s "Don’t show again", ticked with the yes, has the next press send at once', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const SETTING = 'devpanelNetwork.askBeforeSendAgain';
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const tick = question.getByRole('checkbox', { name: "Don't show again" });
+  const stored = (): Promise<unknown> =>
+    workbenchPage.evaluate(
+      async (key) => (await chrome.storage.local.get('oh.settings.user'))['oh.settings.user']?.[key],
+      SETTING,
+    );
+  // The row's menu, and its "Send again" pressed.
+  const sendAgainFromMenu = async () => {
+    await rowsOf('ask-tick').first().locator('.dt-col-name-text').click({ button: 'right' });
+    await expect(menu.locator('> button').first()).toHaveText('Send again');
+    await menu.locator('> button').first().click();
+    await expect(menu).toHaveCount(0);
+  };
+
+  // The debugger is on the tab, as the leg before left it: a POST's body is kept, and its "Send again" asks.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=ask-tick', { method: 'POST', body: '{"name":"John Doe"}' }).then((answer) =>
+      answer.text(),
+    ),
+  );
+  await expect(rowsOf('ask-tick')).toHaveCount(1);
+
+  // Ticked and cancelled, the tick counts for nothing: nothing is sent, and the question comes back unticked.
+  await sendAgainFromMenu();
+  await expect(question).toContainText('Send this request again?');
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await sendAgainFromMenu();
+  await expect(tick).not.toBeChecked();
+  await expect(rowsOf('ask-tick')).toHaveCount(1);
+
+  // Ticked with the yes: the page makes the request once, and the setting is written off.
+  await tick.check();
+  await question.getByRole('button', { name: 'Send again' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(rowsOf('ask-tick')).toHaveCount(2);
+  await expect.poll(stored).toBe(false);
+
+  // From then on the press sends at once: no question, and one more request at the server.
+  await sendAgainFromMenu();
+  await expect(rowsOf('ask-tick')).toHaveCount(3);
+  await expect(question).toHaveCount(0);
+  expect(carried.get('ask-tick')).toHaveLength(3);
+
+  // The setting turned on again, as its row in Settings turns it, brings the question back.
+  await workbenchPage.evaluate(async (key) => {
+    const kept = await chrome.storage.local.get('oh.settings.user');
+    await chrome.storage.local.set({ 'oh.settings.user': { ...kept['oh.settings.user'], [key]: true } });
+  }, SETTING);
+  await windowPage.waitForTimeout(500);
+  await sendAgainFromMenu();
+  await expect(question).toContainText('Send this request again?');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  await expect(rowsOf('ask-tick')).toHaveCount(3);
 });

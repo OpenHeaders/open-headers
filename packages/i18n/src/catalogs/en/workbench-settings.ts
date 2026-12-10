@@ -137,6 +137,7 @@ export const workbenchSettings = {
     'Defaults for the Network requests table in the DevTools panel — layout, sort, dot column.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Table',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Sorting',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Send again',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

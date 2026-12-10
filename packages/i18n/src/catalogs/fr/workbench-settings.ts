@@ -152,6 +152,7 @@ export const workbenchSettings = {
     'de points.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Tableau',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Tri',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Renvoyer',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

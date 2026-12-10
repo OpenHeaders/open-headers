@@ -189,6 +189,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.inFlight': '이 요청은 아직 끝나지 않았습니다.',
   'panel.inspector.sendAgain.notPageCode': '페이지의 코드가 보낸 fetch 또는 XHR만 다시 보낼 수 있습니다.',
   'panel.inspector.sendAgain.notThePage': '이 요청은 페이지 자체가 아니라 페이지 안의 프레임이나 워커가 보낸 것입니다.',
+  'panel.inspector.sendAgain.ask.dontShow': '다시 표시 안 함',
   'panel.inspector.sendAgain.ask.title': '이 요청을 다시 보내시겠습니까?',
   'panel.inspector.sendAgain.ask.body':
     '페이지가 이 {method} 요청을 다시 보냅니다. 처음에 일어난 일이 한 번 더 일어납니다.',

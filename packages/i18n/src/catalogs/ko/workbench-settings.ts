@@ -145,6 +145,7 @@ export const workbenchSettings = {
     'DevTools 패널의 Network 요청 표 기본값입니다. 레이아웃, 정렬, 점 열.',
   'workbench.settings.category.devpanelNetwork.sub.table': '표',
   'workbench.settings.category.devpanelNetwork.sub.sorting': '정렬',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': '다시 보내기',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

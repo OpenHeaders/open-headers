@@ -169,6 +169,7 @@ export const workbenchSettings = {
     'Valorile implicite pentru tabelul de cereri Network din panoul DevTools — aspect, sortare, coloana de puncte.',
   'workbench.settings.category.devpanelNetwork.sub.table': 'Tabel',
   'workbench.settings.category.devpanelNetwork.sub.sorting': 'Sortare',
+  'workbench.settings.category.devpanelNetwork.sub.sendAgain': 'Trimiteți din nou',
   'workbench.settings.category.devpanelNetwork.sub.waterfall': 'Waterfall',
   'workbench.settings.category.devpanelHeaders.label': 'Headers',
   'workbench.settings.category.devpanelHeaders.description':

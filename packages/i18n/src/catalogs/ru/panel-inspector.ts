@@ -190,6 +190,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notPageCode': 'Снова отправляется только fetch или XHR, сделанный кодом страницы.',
   'panel.inspector.sendAgain.notThePage':
     'Этот запрос сделан фреймом внутри страницы или воркером, а не самой страницей.',
+  'panel.inspector.sendAgain.ask.dontShow': 'Больше не показывать',
   'panel.inspector.sendAgain.ask.title': 'Отправить этот запрос снова?',
   'panel.inspector.sendAgain.ask.body':
     'Страница снова выполнит этот запрос {method}. То, что он сделал в первый раз, произойдёт ещё раз.',
