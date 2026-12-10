@@ -55,11 +55,12 @@ export const storageInspectorHandlers: HandlerMap = {
       message.frameId as number,
       message.area as DomStorageAreaWire,
       message.key as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageRead', `handler threw: ${err.message}`);
-        respond({ value: null });
+        respond({ value: null, unreachable: true });
       });
     return true;
   },
@@ -71,6 +72,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.area as DomStorageAreaWire,
       message.key as string,
       message.value as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -88,6 +90,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.key as string,
       message.newKey as string,
       message.value as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -157,11 +160,12 @@ export const storageInspectorHandlers: HandlerMap = {
       message.database as string,
       message.store as string,
       message.primaryKeyWire as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageIdb', `handler threw: ${err.message}`);
-        respond({ document: null });
+        respond({ document: null, unreachable: true });
       });
     return true;
   },
@@ -174,6 +178,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.store as string,
       message.primaryKeyWire as string,
       message.valueText as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
@@ -257,11 +262,12 @@ export const storageInspectorHandlers: HandlerMap = {
       message.cache as string,
       message.url as string,
       message.method as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {
         logger.info('StorageCaches', `handler threw: ${err.message}`);
-        respond({ document: null });
+        respond({ document: null, unreachable: true });
       });
     return true;
   },
@@ -321,6 +327,7 @@ export const storageInspectorHandlers: HandlerMap = {
       message.cache as string,
       message.url as string,
       message.method as string,
+      message.origin as string | undefined,
     )
       .then((res) => respond(res))
       .catch((err: Error) => {

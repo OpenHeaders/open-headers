@@ -348,6 +348,7 @@ export const panelStorage = {
     '読むためのビューで、違いは空白だけです。このドキュメントは読み取り専用で、「整形」が保存されたバイトを変えることはありません。',
   'panel.storage.doc.formatInfoRawDesc': '保存されているそのままのバイトです。',
   'panel.storage.doc.unavailableSub': '削除されたか、フレームが今は読み取れない可能性があります。更新で再試行します。',
+  'panel.storage.doc.awayNote': '{origin} は今このページで読み取れません。読み取れるようになり次第、再度読み取ります。',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '…（あと {count} 文字）' }),
   // Cookie document.

@@ -254,6 +254,19 @@ describe('readCacheEntryDocumentInPage', () => {
     removeCachesGlobal();
     expect((await readCacheEntryDocumentInPage('any', 'https://openheaders.io/x', 'GET', 1024)).document).toBeNull();
   });
+
+  it('answers for the store named alone — a frame of another origin reads nothing', async () => {
+    const request = new Request('https://openheaders.io/api/data');
+    installCachesStub({ 'oh-api-v2': [request] }, new Map([[request, new Response('ok', { status: 200 })]]));
+
+    const own = await readCacheEntryDocumentInPage('oh-api-v2', request.url, 'GET', 1024, self.origin);
+    expect(own.document?.status).toBe(200);
+    expect(own.otherOrigin).toBeUndefined();
+
+    expect(
+      await readCacheEntryDocumentInPage('oh-api-v2', request.url, 'GET', 1024, 'https://auth.openheaders.io'),
+    ).toEqual({ document: null, otherOrigin: true });
+  });
 });
 
 describe('injected delete plane', () => {
@@ -276,6 +289,17 @@ describe('injected delete plane', () => {
     expect(await deleteCacheEntryInPage('oh-api-v2', 'https://openheaders.io/api/submit', 'POST')).toEqual({
       ok: true,
     });
+    expect(store.get('oh-api-v2')).toHaveLength(0);
+  });
+
+  it('a delete that names another origin’s store leaves this frame’s entry in its cache', async () => {
+    const store = installCachesStub({ 'oh-api-v2': [new Request('https://openheaders.io/api/data')] });
+    const entry = ['oh-api-v2', 'https://openheaders.io/api/data', 'GET'] as const;
+
+    expect(await deleteCacheEntryInPage(...entry, 'https://auth.openheaders.io')).toEqual({ ok: false });
+    expect(store.get('oh-api-v2')).toHaveLength(1);
+
+    expect(await deleteCacheEntryInPage(...entry, self.origin)).toEqual({ ok: true });
     expect(store.get('oh-api-v2')).toHaveLength(0);
   });
 
@@ -333,11 +357,31 @@ describe('arbitrated RPC surface — injected transport (detached)', () => {
       'https://openheaders.io/a.js',
       'GET',
       CACHE_BODY_DOCUMENT_MAX,
+      null,
     ]);
 
     executeScriptSpy().mockClear();
     expect((await getCacheStorageEntryDocument(1, 0, 'c', undefined as unknown as string, 'GET')).document).toBeNull();
     expect(executeScriptSpy()).not.toHaveBeenCalled();
+  });
+
+  it('tells a missing entry from a frame that did not answer for the store', async () => {
+    const read = (origin?: string) =>
+      getCacheStorageEntryDocument(1, 0, 'oh-assets-v1', 'https://openheaders.io/a.js', 'GET', origin);
+
+    // The frame answered: the cache holds no such entry.
+    executeScriptSpy().mockResolvedValue([{ result: { document: null } }]);
+    expect(await read()).toEqual({ document: null });
+
+    // The frame is gone.
+    executeScriptSpy().mockRejectedValue(new Error('No frame with id'));
+    expect(await read()).toEqual({ document: null, unreachable: true });
+
+    // The frame holds another origin by now — the read named the store.
+    executeScriptSpy().mockClear();
+    executeScriptSpy().mockResolvedValue([{ result: { document: null, otherOrigin: true } }]);
+    expect(await read('https://auth.openheaders.io')).toEqual({ document: null, unreachable: true });
+    expect(executeScriptSpy().mock.calls[0][0].args[4]).toBe('https://auth.openheaders.io');
   });
 
   it('routes deletes through injection and forwards their args', async () => {
@@ -350,7 +394,12 @@ describe('arbitrated RPC surface — injected transport (detached)', () => {
     expect(await deleteCacheStorageEntry(1, 0, 'oh-assets-v1', 'https://openheaders.io/a.js', 'GET')).toEqual({
       ok: true,
     });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['oh-assets-v1', 'https://openheaders.io/a.js', 'GET']);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([
+      'oh-assets-v1',
+      'https://openheaders.io/a.js',
+      'GET',
+      null,
+    ]);
   });
 
   it('reports injection failure as null and bad args without injecting', async () => {
@@ -500,6 +549,56 @@ describe('arbitrated RPC surface — CDP transport (attached)', () => {
       (await getCacheStorageEntryDocument(1, 0, 'oh-assets-v1', 'https://openheaders.io/gone.js', 'GET')).document,
     ).toBeNull();
     expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
+  });
+
+  it('a frame that holds another origin by now is not read by its origin of the moment — the frame says so itself', async () => {
+    const calls = installCdp(() => Promise.reject(new Error('the debugger tier must not be asked')));
+    executeScriptSpy().mockResolvedValue([{ result: { document: null, otherOrigin: true } }]);
+
+    expect(
+      await getCacheStorageEntryDocument(
+        1,
+        0,
+        'oh-assets-v1',
+        'https://openheaders.io/a.js',
+        'GET',
+        'https://auth.openheaders.io',
+      ),
+    ).toEqual({ document: null, unreachable: true });
+    expect(calls).toEqual([]);
+    expect(executeScriptSpy()).toHaveBeenCalledTimes(1);
+  });
+
+  it('a delete for a store the frame no longer holds is not made by the frame’s origin of the moment', async () => {
+    const calls = installCdp(() => Promise.reject(new Error('the debugger tier must not be asked')));
+    executeScriptSpy().mockResolvedValue([{ result: { ok: false } }]);
+
+    expect(
+      await deleteCacheStorageEntry(
+        1,
+        0,
+        'oh-assets-v1',
+        'https://openheaders.io/a.js',
+        'GET',
+        'https://auth.openheaders.io',
+      ),
+    ).toEqual({ ok: false });
+    expect(calls).toEqual([]);
+    expect(executeScriptSpy().mock.calls[0][0].args[3]).toBe('https://auth.openheaders.io');
+  });
+
+  it('a read that names the frame’s own origin still rides the debugger tier', async () => {
+    const calls = installCdp((_tabId, method) => {
+      if (method === 'CacheStorage.requestCacheNames') return Promise.resolve({ caches: RAW_CACHES });
+      if (method === 'CacheStorage.requestEntries') return Promise.resolve({ cacheDataEntries: [], returnCount: 0 });
+      return Promise.reject(new Error(`unexpected ${method}`));
+    });
+    executeScriptSpy().mockResolvedValue([{ result: { document: null } }]);
+
+    expect(
+      await getCacheStorageEntryDocument(1, 0, 'oh-assets-v1', 'https://openheaders.io/gone.js', 'GET', ORIGIN),
+    ).toEqual({ document: null });
+    expect(calls.map((call) => call.method)).toContain('CacheStorage.requestEntries');
   });
 
   it('deletes through the CDP domain by resolved cacheId', async () => {

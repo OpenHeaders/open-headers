@@ -36,7 +36,7 @@ import type {
   IdbRecordWire,
   IdbRecordWriteFailureWire,
 } from '@openheaders/core/bridge';
-import { runInFrame } from './standard-plane';
+import { runInFrame, storeOriginArg } from './standard-plane';
 
 /** Database-count cap per enumeration (an origin rarely has more). */
 export const IDB_MAX_DATABASES = 100;
@@ -314,12 +314,17 @@ export async function readIdbRecordsInPage(
   }
 }
 
+/** `origin` names the store the read is for — a frame that holds
+ *  another origin by now says so (`otherOrigin`) and nothing of the
+ *  record. */
 export async function readIdbRecordDocumentInPage(
   database: string,
   store: string,
   primaryKeyWire: string,
   textMax: number,
-): Promise<{ document: InjectedIdbRecordDocument | null }> {
+  origin?: string | null,
+): Promise<{ document: InjectedIdbRecordDocument | null; otherOrigin?: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { document: null, otherOrigin: true };
   if (typeof indexedDB === 'undefined') return { document: null };
 
   // Loose-path recursion backstop — past it a container renders as its
@@ -705,12 +710,17 @@ export async function readIdbRecordDocumentInPage(
   }
 }
 
+/** `origin` names the store the write is for — a frame that holds
+ *  another origin by now writes nothing: the record can't be reached
+ *  through it. */
 export async function putIdbRecordInPage(
   database: string,
   store: string,
   primaryKeyWire: string,
   valueText: string,
+  origin?: string | null,
 ): Promise<{ ok: boolean; reason?: 'parse' | 'key-changed' | 'gone' | 'write' }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false, reason: 'gone' };
   if (typeof indexedDB === 'undefined') return { ok: false, reason: 'gone' };
 
   function decodeKeyNode(node: unknown): { key: IDBValidKey } | null {
@@ -1039,7 +1049,8 @@ export async function getIndexedDbRecordDocument(
   database: string,
   store: string,
   primaryKeyWire: string,
-): Promise<{ document: IdbRecordDocumentWire | null }> {
+  origin?: string,
+): Promise<{ document: IdbRecordDocumentWire | null; unreachable?: boolean }> {
   if (typeof database !== 'string' || typeof store !== 'string' || typeof primaryKeyWire !== 'string') {
     return { document: null };
   }
@@ -1048,8 +1059,12 @@ export async function getIndexedDbRecordDocument(
     store,
     primaryKeyWire,
     IDB_DOCUMENT_TEXT_MAX,
+    storeOriginArg(origin),
   ]);
-  return { document: result?.document ?? null };
+  // No answer for the store is not a missing record: the frame is gone,
+  // holds another origin, or refuses scripts.
+  if (!result || result.otherOrigin) return { document: null, unreachable: true };
+  return { document: result.document ?? null };
 }
 
 export async function putIndexedDbRecord(
@@ -1059,6 +1074,7 @@ export async function putIndexedDbRecord(
   store: string,
   primaryKeyWire: string,
   valueText: string,
+  origin?: string,
 ): Promise<{ ok: boolean; reason?: IdbRecordWriteFailureWire }> {
   if (
     typeof database !== 'string' ||
@@ -1068,7 +1084,13 @@ export async function putIndexedDbRecord(
   ) {
     return { ok: false };
   }
-  const result = await runInFrame(tabId, frameId, putIdbRecordInPage, [database, store, primaryKeyWire, valueText]);
+  const result = await runInFrame(tabId, frameId, putIdbRecordInPage, [
+    database,
+    store,
+    primaryKeyWire,
+    valueText,
+    storeOriginArg(origin),
+  ]);
   if (!result) return { ok: false, reason: 'gone' };
   if (result.ok === true) return { ok: true };
   return { ok: false, ...(result.reason ? { reason: result.reason } : {}) };

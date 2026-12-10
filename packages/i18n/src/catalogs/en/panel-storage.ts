@@ -345,6 +345,7 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'The exact stored bytes.',
   'panel.storage.doc.unavailableSub':
     'It may have been deleted, or the frame can’t be read right now — Refresh retries.',
+  'panel.storage.doc.awayNote': '{origin} can’t be read on this page right now — it is re-read as soon as it can be.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { one: '… ({count} more character)', other: '… ({count} more characters)' }),
   // Cookie document.

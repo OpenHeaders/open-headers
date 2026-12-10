@@ -319,6 +319,7 @@ export const panelStorage = {
     '阅读视图——只有空白字符不同。此文档为只读，“格式化”绝不会改变存储的字节。',
   'panel.storage.doc.formatInfoRawDesc': '存储的原样字节。',
   'panel.storage.doc.unavailableSub': '它可能已被删除，或框架当前无法读取——刷新会重试。',
+  'panel.storage.doc.awayNote': '{origin} 当前无法在此页面读取——一旦可以读取就会重新读取。',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '…（还有 {count} 个字符）' }),
   // Cookie document.

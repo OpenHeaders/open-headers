@@ -36,7 +36,15 @@
  *   9. An open document is its store's, not a frame's: after the page
  *      reloads — every frame made again under a new id — the document's
  *      row is still the lit one, and opened from that row again the
- *      same tab reads through the new frame.
+ *      same tab reads through the new frame. A document left behind
+ *      another tab is read through its store's new frame as well: an
+ *      entry's pressed from its row, a record's shown by its tab alone.
+ *      And a document whose store leaves the page — the tab goes to
+ *      another site, which holds an entry of the same name — says its
+ *      store can't be read, keeps what it shows and what was typed with
+ *      Save held, never shows the other site's entry, and reads again
+ *      by itself once the page is back. A write that names its store
+ *      is refused by the frame that holds the other site's.
  *  10. The origins choice stays while Search is shown in the Storage
  *      window's place (the dock keeps a shown window alive): back, it
  *      lists what it listed, and a jump's store joins it. Four stores'
@@ -795,6 +803,16 @@ test('an open document outlives its frame: after a reload its row is still lit, 
   await expect(row('oh_frame_token', APP, 1)).toHaveClass(/dt-storage-row--active/);
   await expect(row('oh_frame_token', APP, 0)).not.toHaveClass(/dt-storage-row--active/);
 
+  // A document left behind another tab is its store's too. Pressed from its row, the other site's
+  // entry is shown — the document does not go on waiting for an answer it was given…
+  await row('oh_frame_token', OTHER).click();
+  await expect(tabs).toHaveCount(openTabs);
+  await expect(shownDocument()).toContainText('127-token');
+  // …and the nested store's record (its tab is from the record leg), shown by its tab alone, is
+  // read through the frame that store has now.
+  await panelPage.locator(`.dt-editor-tab[title^="${APP} › oh-frame-db › kv › "]`).click();
+  await expect(shownDocument()).toContainText('app/nested');
+
   // Opened again from its row: the same tab, now reading through the new frame — what it shows
   // follows a write to that frame's store.
   await row('oh_frame_token', APP, 1).click();
@@ -808,6 +826,58 @@ test('an open document outlives its frame: after a reload its row is still lit, 
   await expect.poll(() => localItem(frameAt(NESTED_URL), 'oh_frame_token')).toBe('after-reload');
   await expect(editor).toContainText('after-reload');
   expect(await localItem(frameAt(`${APP}${FRAME_PATH}?mark=top`), 'oh_frame_token')).toBe('app/top-token');
+});
+
+test('a document whose store leaves the page says so, never shows another site’s entry of its name, and reads again once the page is back', async () => {
+  await openSection('Local storage');
+  // The page's own token: its store is read through the main frame, whose id outlives a navigation.
+  await row('oh_frame_token', APP, 0).click();
+  const doc = shownDocument();
+  await expect(doc).toContainText('app/top-token');
+  const key = doc.getByLabel('Entry key');
+  const save = doc.getByRole('button', { name: 'Save' });
+  await key.fill('oh_frame_token_typed');
+  await expect(save).toBeEnabled();
+
+  // The tab goes to the other site, whose own store holds a token of the same name.
+  await sitePage.goto(`${OTHER}${FRAME_PATH}?mark=away`);
+  await sitePage.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+  expect(await localItem(sitePage.mainFrame(), 'oh_frame_token')).toBe('127/away-token');
+
+  const away = doc.locator('.dt-storagedoc-note', { hasText: `${APP} can’t be read on this page right now` });
+  await expect(away).toBeVisible({ timeout: 10_000 });
+  await expect(doc).toContainText('app/top-token');
+  await expect(doc).not.toContainText('127/away-token');
+  await expect(doc).not.toContainText('Entry no longer available');
+  await expect(key).toHaveValue('oh_frame_token_typed');
+  await expect(save).toBeDisabled();
+
+  // A write that names the page's store is refused by the frame, which holds the other site's now.
+  const awayTab = await workbench.tabIdForUrl(`${OTHER}${FRAME_PATH}?mark=away`);
+  const stray = { tabId: awayTab, frameId: 0, area: 'local', key: 'oh_frame_token', value: 'stray' };
+  expect(await workbench.rpc('setDomStorageItem', { ...stray, origin: APP })).toEqual({ ok: false });
+  expect(await localItem(sitePage.mainFrame(), 'oh_frame_token')).toBe('127/away-token');
+
+  // Back on the page: the document reads its store again by itself, the typing still there.
+  await sitePage.goto(PAGE_URL);
+  await expect(async () => {
+    expect(sitePage.frames()).toHaveLength(5);
+    for (const frame of sitePage.frames()) {
+      await frame.evaluate(() => (window as unknown as { ohFrame: Promise<unknown> }).ohFrame);
+    }
+  }).toPass({ timeout: 10_000 });
+  await expect(away).toHaveCount(0, { timeout: 15_000 });
+  await expect(doc).toContainText('app/top-token');
+  await expect(key).toHaveValue('oh_frame_token_typed');
+  await expect(save).toBeEnabled();
+  await key.fill('oh_frame_token');
+  await expect(save).toBeDisabled();
+
+  // The Storage window lists the page's stores again before the next leg reads it.
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(storageRows()).toHaveCount(8, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test('the origins choice stays while Search is shown, a jump’s store joins it, and pills of one key say their stores', async () => {

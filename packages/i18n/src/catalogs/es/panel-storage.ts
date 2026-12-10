@@ -400,6 +400,8 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'Los bytes almacenados exactos.',
   'panel.storage.doc.unavailableSub':
     'Puede que se haya eliminado, o el marco no se puede leer ahora mismo — Actualizar reintenta.',
+  'panel.storage.doc.awayNote':
+    '{origin} no se puede leer en esta página ahora mismo — se vuelve a leer en cuanto sea posible.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '… ({count} carácter más)',

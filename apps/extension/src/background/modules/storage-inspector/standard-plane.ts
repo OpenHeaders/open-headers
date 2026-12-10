@@ -58,11 +58,15 @@ export function readDomStorageInPage(area: 'local' | 'session', maxEntries: numb
   return { entries, truncated };
 }
 
+/** `origin` names the store the read is for — a frame that holds
+ *  another origin by now says so (`otherOrigin`) and nothing of the key. */
 export function readDomStorageValueInPage(
   area: 'local' | 'session',
   key: string,
   maxLength: number,
-): { value: string | null; tooLarge?: boolean } {
+  origin?: string | null,
+): { value: string | null; tooLarge?: boolean; otherOrigin?: boolean } {
+  if (typeof origin === 'string' && self.origin !== origin) return { value: null, otherOrigin: true };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   const value = storage.getItem(key);
   if (value === null) return { value: null };
@@ -70,7 +74,10 @@ export function readDomStorageValueInPage(
   return { value };
 }
 
-export function writeDomStorageInPage(area: 'local' | 'session', key: string, value: string) {
+/** `origin` names the store the write is for — a frame that holds
+ *  another origin by now writes nothing. */
+export function writeDomStorageInPage(area: 'local' | 'session', key: string, value: string, origin?: string | null) {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   try {
     storage.setItem(key, value);
@@ -88,14 +95,18 @@ export function writeDomStorageInPage(area: 'local' | 'session', key: string, va
  * honest equivalent: nothing of ours interleaves between the steps, and
  * a set failure leaves the original entry intact. `value` is the
  * caller's current draft so a combined key+value edit commits as one
- * save. A same-key call degrades to a plain value write.
+ * save. A same-key call degrades to a plain value write. `origin` names
+ * the store the move is for — a frame that holds another origin by now
+ * moves nothing: the entry can't be reached through it.
  */
 export function renameDomStorageInPage(
   area: 'local' | 'session',
   key: string,
   newKey: string,
   value: string,
+  origin?: string | null,
 ): { ok: boolean; reason?: 'collision' | 'gone' | 'quota' } {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false, reason: 'gone' };
   const storage = area === 'local' ? window.localStorage : window.sessionStorage;
   if (storage.getItem(key) === null) return { ok: false, reason: 'gone' };
   if (newKey !== key && storage.getItem(newKey) !== null) return { ok: false, reason: 'collision' };
@@ -153,6 +164,12 @@ function coerceArea(area: DomStorageAreaWire): 'local' | 'session' {
   return area === 'session' ? 'session' : 'local';
 }
 
+/** The store's origin as an injection argument (JSON-only): `null`
+ *  when the caller names none, and the frame is read as it is. */
+export function storeOriginArg(origin: unknown): string | null {
+  return typeof origin === 'string' ? origin : null;
+}
+
 export async function getDomStorageEntries(
   tabId: number,
   frameId: number,
@@ -172,14 +189,18 @@ export async function getDomStorageValue(
   frameId: number,
   area: DomStorageAreaWire,
   key: string,
-): Promise<{ value: string | null; tooLarge?: boolean }> {
+  origin?: string,
+): Promise<{ value: string | null; tooLarge?: boolean; unreachable?: boolean }> {
   if (typeof key !== 'string') return { value: null };
   const result = await runInFrame(tabId, frameId, readDomStorageValueInPage, [
     coerceArea(area),
     key,
     DOM_STORAGE_FULL_VALUE_MAX,
+    storeOriginArg(origin),
   ]);
-  if (!result) return { value: null };
+  // No answer for the store is not a missing key: the frame is gone,
+  // holds another origin, or refuses scripts.
+  if (!result || result.otherOrigin) return { value: null, unreachable: true };
   return { value: result.value, ...(result.tooLarge ? { tooLarge: true } : {}) };
 }
 
@@ -189,9 +210,15 @@ export async function setDomStorageItem(
   area: DomStorageAreaWire,
   key: string,
   value: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof key !== 'string' || typeof value !== 'string') return { ok: false };
-  const result = await runInFrame(tabId, frameId, writeDomStorageInPage, [coerceArea(area), key, value]);
+  const result = await runInFrame(tabId, frameId, writeDomStorageInPage, [
+    coerceArea(area),
+    key,
+    value,
+    storeOriginArg(origin),
+  ]);
   return { ok: result?.ok === true };
 }
 
@@ -202,11 +229,18 @@ export async function renameDomStorageItem(
   key: string,
   newKey: string,
   value: string,
+  origin?: string,
 ): Promise<{ ok: boolean; reason?: DomStorageRenameFailureWire }> {
   if (typeof key !== 'string' || typeof newKey !== 'string' || typeof value !== 'string' || newKey.length === 0) {
     return { ok: false };
   }
-  const result = await runInFrame(tabId, frameId, renameDomStorageInPage, [coerceArea(area), key, newKey, value]);
+  const result = await runInFrame(tabId, frameId, renameDomStorageInPage, [
+    coerceArea(area),
+    key,
+    newKey,
+    value,
+    storeOriginArg(origin),
+  ]);
   // Injection failure means the frame itself is unreachable — same
   // honesty bucket as a deleted entry.
   if (!result) return { ok: false, reason: 'gone' };

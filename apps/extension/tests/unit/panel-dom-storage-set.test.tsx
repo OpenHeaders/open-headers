@@ -17,13 +17,18 @@ import { useStorageScopes } from '@openheaders/ui/panel/data/storage/use-storage
 import { useStoreScope } from '@openheaders/ui/panel/data/storage/use-store-scope';
 import type {
   DomStorageArea,
+  DomStorageFullValue,
   DomStorageSnapshot,
   StorageInspectorHost,
   StorageScope,
+  StoreRead,
 } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** No frame answered for the store: nothing is said of the entry. */
+const UNREACHED: { reached: false } = { reached: false };
 
 const NAV: HostNavigation = {
   switchViewMode: () => Promise.resolve({ opened: false }),
@@ -84,7 +89,10 @@ function installHost() {
   const writeDomStorage = vi.fn(() => Promise.resolve(true));
   const removeDomStorage = vi.fn(() => Promise.resolve(true));
   const clearDomStorage = vi.fn(() => Promise.resolve(true));
-  const readDomStorageValue = vi.fn(() => Promise.resolve({ value: 'full', tooLarge: false }));
+  const readDomStorageValue = vi.fn(
+    (): Promise<StoreRead<DomStorageFullValue>> =>
+      Promise.resolve({ reached: true, entry: { value: 'full', tooLarge: false } }),
+  );
   const host: StorageInspectorHost = {
     listScopes,
     readDomStorage,
@@ -95,14 +103,14 @@ function installHost() {
     clearDomStorage,
     listIndexedDb: vi.fn(() => Promise.resolve(null)),
     readIndexedDbRecords: vi.fn(() => Promise.resolve(null)),
-    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(null)),
+    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: true })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(true)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(true)),
     listCaches: vi.fn(() => Promise.resolve(null)),
     readCacheEntries: vi.fn(() => Promise.resolve(null)),
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota: vi.fn(() => Promise.resolve(null)),
     clearSiteData: vi.fn(() => Promise.resolve(true)),
     setQuotaOverride: vi.fn(() => Promise.resolve(true)),

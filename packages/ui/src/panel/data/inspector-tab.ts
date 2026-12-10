@@ -65,8 +65,10 @@ export interface IdbRecordInspectorTab {
    *  with the record's own, and what "Reveal in Storage" names. */
   storeKey: string;
   /** The frame that store is read and written through — the address
-   *  of the moment: a frame the page makes again has a new id, and a
-   *  re-open from the row hands the tab the current one. */
+   *  of the moment: a frame the page makes again has a new id. A
+   *  re-open from the row hands the tab the current one, and the
+   *  document finds its store's frame itself when this one answers
+   *  nothing (`use-store-frame.ts`). */
   frameId: number;
   database: string;
   store: string;

@@ -15,7 +15,7 @@ import { useInspectedTabId } from '../inspected-tab-context';
 import type { StorageScope } from './storage-inspector-host';
 import { getStorageInspectorHost } from './storage-inspector-host';
 
-const SCOPES_POLL_MS = 10_000;
+export const SCOPES_POLL_MS = 10_000;
 
 /**
  * Structural compare for a scope re-list. Every poll returns a FRESH

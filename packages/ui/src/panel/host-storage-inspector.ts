@@ -37,5 +37,6 @@ export type {
   StorageQuota,
   StorageQuotaBreakdownRow,
   StorageScope,
+  StoreRead,
 } from './data/storage/storage-inspector-host';
 export { getStorageInspectorHost, setStorageInspectorHost } from './data/storage/storage-inspector-host';

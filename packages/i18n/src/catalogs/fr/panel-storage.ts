@@ -391,6 +391,8 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'Les octets stockés exacts.',
   'panel.storage.doc.unavailableSub':
     "L'élément a peut-être été supprimé, ou le cadre ne peut pas être lu pour le moment — Actualiser réessaie.",
+  'panel.storage.doc.awayNote':
+    '{origin} ne peut pas être lu sur cette page pour le moment — la lecture reprend dès que possible.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '… ({count} caractère de plus)',

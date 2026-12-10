@@ -26,6 +26,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** No frame answered for the store: nothing is said of the entry. */
+const UNREACHED: { reached: false } = { reached: false };
+
 const scrolled: Element[] = [];
 
 beforeAll(() => {
@@ -75,21 +78,21 @@ function installHost(): void {
   const host: StorageInspectorHost = {
     listScopes: vi.fn(() => Promise.resolve([{ ...SCOPE }])),
     readDomStorage: vi.fn(() => Promise.resolve({ entries: [], truncated: false })),
-    readDomStorageValue: vi.fn(() => Promise.resolve(null)),
+    readDomStorageValue: vi.fn(() => Promise.resolve(UNREACHED)),
     writeDomStorage: vi.fn(() => Promise.resolve(true)),
     renameDomStorage: vi.fn(() => Promise.resolve({ ok: true })),
     removeDomStorage: vi.fn(() => Promise.resolve(true)),
     clearDomStorage: vi.fn(() => Promise.resolve(true)),
     listIndexedDb: vi.fn(() => Promise.resolve([])),
     readIndexedDbRecords: vi.fn(() => Promise.resolve({ records: [], truncated: false })),
-    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(null)),
+    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: true })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(true)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(true)),
     listCaches: vi.fn(() => Promise.resolve([])),
     readCacheEntries: vi.fn(() => Promise.resolve({ entries: [], truncated: false })),
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota: vi.fn(() => Promise.resolve({ usage: 4096, quota: 120_000_000, breakdown: [] })),
     clearSiteData: vi.fn(() => Promise.resolve(true)),
     setQuotaOverride: vi.fn(() => Promise.resolve(true)),

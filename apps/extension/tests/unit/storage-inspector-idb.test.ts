@@ -400,6 +400,33 @@ describe('readIdbRecordDocumentInPage', () => {
     const names = (await indexedDB.databases()).map((d) => d.name);
     expect(names).toEqual(['oh-app']);
   });
+
+  it('a write that names another origin’s store leaves this frame’s record as it was', async () => {
+    await seedDb('oh-app', 1, (db) => db.createObjectStore('kv'));
+    await putRecords('oh-app', 'kv', [{ key: 'present', value: 1 }]);
+
+    expect(await putIdbRecordInPage('oh-app', 'kv', '{"s":"present"}', '2', 'https://auth.openheaders.io')).toEqual({
+      ok: false,
+      reason: 'gone',
+    });
+    expect((await readIdbRecordDocumentInPage('oh-app', 'kv', '{"s":"present"}', 1_000_000)).document?.text).toBe('1');
+
+    expect(await putIdbRecordInPage('oh-app', 'kv', '{"s":"present"}', '2', self.origin)).toEqual({ ok: true });
+    expect((await readIdbRecordDocumentInPage('oh-app', 'kv', '{"s":"present"}', 1_000_000)).document?.text).toBe('2');
+  });
+
+  it('answers for the store named alone — a frame of another origin reads nothing', async () => {
+    await seedDb('oh-app', 1, (db) => db.createObjectStore('kv'));
+    await putRecords('oh-app', 'kv', [{ key: 'present', value: 1 }]);
+
+    const own = await readIdbRecordDocumentInPage('oh-app', 'kv', '{"s":"present"}', 1_000_000, self.origin);
+    expect(own.document?.text).toBe('1');
+    expect(own.otherOrigin).toBeUndefined();
+
+    expect(
+      await readIdbRecordDocumentInPage('oh-app', 'kv', '{"s":"present"}', 1_000_000, 'https://auth.openheaders.io'),
+    ).toEqual({ document: null, otherOrigin: true });
+  });
 });
 
 describe('putIdbRecordInPage', () => {
@@ -667,16 +694,43 @@ describe('SW wrappers over the injection transport', () => {
     const { document } = await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', '{"s":"k"}');
     expect(document).toEqual({ text: '{}', editable: true });
     const [{ args }] = executeScriptSpy().mock.calls[0] as [{ args: unknown[] }];
-    expect(args).toEqual(['oh-app', 'kv', '{"s":"k"}', IDB_DOCUMENT_TEXT_MAX]);
+    expect(args).toEqual(['oh-app', 'kv', '{"s":"k"}', IDB_DOCUMENT_TEXT_MAX, null]);
 
     executeScriptSpy().mockClear();
     expect(
       (await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', undefined as unknown as string)).document,
     ).toBeNull();
     expect(executeScriptSpy()).not.toHaveBeenCalled();
+  });
 
+  it('names the store a record put is for', async () => {
+    executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
+    await putIndexedDbRecord(1, 0, 'oh-app', 'bulk', '{"n":7}', '{"id":7}', 'https://auth.openheaders.io');
+    const [{ args }] = executeScriptSpy().mock.calls[0] as [{ args: unknown[] }];
+    expect(args[4]).toBe('https://auth.openheaders.io');
+  });
+
+  it('tells a missing record from a frame that did not answer for the store', async () => {
+    // The frame answered: the store holds no such record.
+    executeScriptSpy().mockResolvedValue([{ result: { document: null } }]);
+    expect(await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', '{"s":"k"}')).toEqual({ document: null });
+
+    // The frame is gone.
     executeScriptSpy().mockRejectedValue(new Error('No frame with id'));
-    expect((await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', '{"s":"k"}')).document).toBeNull();
+    expect(await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', '{"s":"k"}')).toEqual({
+      document: null,
+      unreachable: true,
+    });
+
+    // The frame holds another origin by now — the read named the store.
+    executeScriptSpy().mockClear();
+    executeScriptSpy().mockResolvedValue([{ result: { document: null, otherOrigin: true } }]);
+    expect(await getIndexedDbRecordDocument(1, 0, 'oh-app', 'kv', '{"s":"k"}', 'https://auth.openheaders.io')).toEqual({
+      document: null,
+      unreachable: true,
+    });
+    const [{ args }] = executeScriptSpy().mock.calls[0] as [{ args: unknown[] }];
+    expect(args[4]).toBe('https://auth.openheaders.io');
   });
 
   it('relays the record put with its args and passes the failure reason through', async () => {
@@ -686,7 +740,7 @@ describe('SW wrappers over the injection transport', () => {
       reason: 'key-changed',
     });
     const [{ args }] = executeScriptSpy().mock.calls[0] as [{ args: unknown[] }];
-    expect(args).toEqual(['oh-app', 'bulk', '{"n":7}', '{"id":8}']);
+    expect(args).toEqual(['oh-app', 'bulk', '{"n":7}', '{"id":8}', null]);
 
     executeScriptSpy().mockClear();
     executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);

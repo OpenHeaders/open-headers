@@ -35,6 +35,12 @@ export function storageStoreKey(scope: Pick<StorageScope, 'origin' | 'partition'
   return scope.partition?.crossSite ? `${scope.origin} ^${scope.partition.topLevelSite}` : scope.origin;
 }
 
+/** The frame a store is read through now — `null` when the page holds
+ *  no such store. */
+export function storeFrameId(scopes: readonly StorageScope[], storeKey: string): number | null {
+  return scopes.find((scope) => storageStoreKey(scope) === storeKey)?.frameId ?? null;
+}
+
 /** What a store's key says of the store, for a surface that holds the
  *  key alone (an editor tab): its origin, and the site its frame sits
  *  under when the browser keeps the store apart. */

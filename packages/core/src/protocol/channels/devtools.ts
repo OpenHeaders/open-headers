@@ -493,12 +493,18 @@ export interface DevToolsRpc {
    * it before editing a clipped entry (saving a clipped preview back would
    * corrupt the value). Still bounded: a value past the sanity ceiling
    * returns `value: null` with `tooLarge: true` and the panel blocks the
-   * edit instead. `value` is also `null` when the key is gone or the
-   * injection failed (`tooLarge` absent).
+   * edit instead. `value` is also `null` when the key is gone (`tooLarge`
+   * absent).
+   *
+   * `origin` names the store the read is for: a frame that holds another
+   * origin by now does not answer for it. `unreachable` says the frame
+   * did not answer — it is gone, holds another origin, or refuses
+   * scripts — and `value: null` then says nothing of the key. A sender
+   * that leaves `unreachable` out cannot tell the two apart.
    */
   getDomStorageValue: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string };
-    res: { value: string | null; tooLarge?: boolean };
+    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string; origin?: string };
+    res: { value: string | null; tooLarge?: boolean; unreachable?: boolean };
   };
 
   /**
@@ -507,10 +513,12 @@ export interface DevToolsRpc {
    * world shares the page origin's storage, and the CDP `DOMStorage`
    * domain is blocked for extension debugger clients, so injection is
    * the only write path in BOTH inspection modes. `ok` is `false` when
-   * the injection failed or the write threw (quota exceeded).
+   * the injection failed or the write threw (quota exceeded). `origin`
+   * names the store the write is for: a frame that holds another origin
+   * by now writes nothing.
    */
   setDomStorageItem: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string; value: string };
+    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string; value: string; origin?: string };
     res: { ok: boolean };
   };
 
@@ -523,10 +531,19 @@ export interface DevToolsRpc {
    * under `newKey` with `value` (the editor's current draft, so a
    * combined key+value edit commits as one save) and the original key
    * removed. A write throw reports `quota` with the original entry left
-   * intact.
+   * intact. `origin` is `setDomStorageItem`'s; a frame of another origin
+   * reports `gone`.
    */
   renameDomStorageItem: {
-    req: { tabId: number; frameId: number; area: DomStorageAreaWire; key: string; newKey: string; value: string };
+    req: {
+      tabId: number;
+      frameId: number;
+      area: DomStorageAreaWire;
+      key: string;
+      newKey: string;
+      value: string;
+      origin?: string;
+    };
     res: { ok: boolean; reason?: DomStorageRenameFailureWire };
   };
 
@@ -584,12 +601,14 @@ export interface DevToolsRpc {
    * (see {@link IdbRecordDocumentWire}) — the record-list previews stay
    * flat strings; this is what an editor-tab open pays for.
    * `primaryKeyWire` is the record identity the read RPC returned.
-   * `document` is `null` when injection fails, the database/store/record
-   * is gone, or the key can't be decoded.
+   * `document` is `null` when the database/store/record is gone or the
+   * key can't be decoded. `origin` and `unreachable` are
+   * `getDomStorageValue`'s: a frame that did not answer for the store
+   * says nothing of the record.
    */
   getIndexedDbRecordDocument: {
-    req: { tabId: number; frameId: number; database: string; store: string; primaryKeyWire: string };
-    res: { document: IdbRecordDocumentWire | null };
+    req: { tabId: number; frameId: number; database: string; store: string; primaryKeyWire: string; origin?: string };
+    res: { document: IdbRecordDocumentWire | null; unreachable?: boolean };
   };
 
   /**
@@ -601,10 +620,19 @@ export interface DevToolsRpc {
    * record's (`key-changed`) instead of silently creating a duplicate;
    * out-of-line keys put with the decoded wire key. `reason` explains a
    * failure (see {@link IdbRecordWriteFailureWire}), absent on invalid
-   * arguments.
+   * arguments. `origin` is `setDomStorageItem`'s; a frame of another
+   * origin reports `gone`.
    */
   putIndexedDbRecord: {
-    req: { tabId: number; frameId: number; database: string; store: string; primaryKeyWire: string; valueText: string };
+    req: {
+      tabId: number;
+      frameId: number;
+      database: string;
+      store: string;
+      primaryKeyWire: string;
+      valueText: string;
+      origin?: string;
+    };
     res: { ok: boolean; reason?: IdbRecordWriteFailureWire };
   };
 
@@ -705,12 +733,13 @@ export interface DevToolsRpc {
    * Storage ops: the CDP tier resolves the entry and its base64 body
    * when the tab is attached, degrading to an injected `cache.match` on
    * any failure; `method` relaxes the match for non-GET entries, as on
-   * delete. `document` is `null` when the entry is gone or neither
-   * transport can read it.
+   * delete. `document` is `null` when the entry is gone. `origin` and
+   * `unreachable` are `getDomStorageValue`'s: a frame that did not
+   * answer for the store says nothing of the entry.
    */
   getCacheStorageEntryDocument: {
-    req: { tabId: number; frameId: number; cache: string; url: string; method: string };
-    res: { document: CacheEntryDocumentWire | null };
+    req: { tabId: number; frameId: number; cache: string; url: string; method: string; origin?: string };
+    res: { document: CacheEntryDocumentWire | null; unreachable?: boolean };
   };
 
   /** Delete a whole named cache. */
@@ -723,10 +752,12 @@ export interface DevToolsRpc {
    * Delete one cache entry by its request URL. `method` is the entry's
    * request method as the read RPC returned it — a non-GET entry is
    * matched with the method check relaxed, since URL strings are the
-   * only match key both transports share.
+   * only match key both transports share. `origin` names the store the
+   * delete is for: a frame that holds another origin by now deletes
+   * nothing.
    */
   deleteCacheStorageEntry: {
-    req: { tabId: number; frameId: number; cache: string; url: string; method: string };
+    req: { tabId: number; frameId: number; cache: string; url: string; method: string; origin?: string };
     res: { ok: boolean };
   };
 }

@@ -340,6 +340,8 @@ export const panelStorage = {
     '읽기용 보기로, 공백만 다릅니다. 이 문서는 읽기 전용이며 “정리됨” 보기는 저장된 바이트를 바꾸지 않습니다.',
   'panel.storage.doc.formatInfoRawDesc': '저장된 그대로의 바이트입니다.',
   'panel.storage.doc.unavailableSub': '삭제되었거나 프레임을 지금은 읽을 수 없습니다. 새로 고침으로 다시 시도합니다.',
+  'panel.storage.doc.awayNote':
+    '{origin}을(를) 지금 이 페이지에서 읽을 수 없습니다. 읽을 수 있게 되면 바로 다시 읽습니다.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { other: '… ({count}자 더)' }),
   // Cookie document.

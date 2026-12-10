@@ -405,6 +405,8 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'Octeții stocați exact.',
   'panel.storage.doc.unavailableSub':
     'Este posibil să fi fost ștearsă sau cadrul nu poate fi citit în acest moment — Reîmprospătarea reîncearcă.',
+  'panel.storage.doc.awayNote':
+    '{origin} nu poate fi citit pe această pagină în acest moment — se citește din nou de îndată ce se poate.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '… (încă {count} caracter)',

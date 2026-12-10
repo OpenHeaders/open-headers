@@ -411,6 +411,8 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'Точные хранимые байты.',
   'panel.storage.doc.unavailableSub':
     'Возможно, она удалена, либо фрейм сейчас не читается — «Обновить» повторит попытку.',
+  'panel.storage.doc.awayNote':
+    '{origin} сейчас не читается на этой странице — чтение повторится, как только это станет возможно.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), {
       one: '… (ещё {count} символ)',

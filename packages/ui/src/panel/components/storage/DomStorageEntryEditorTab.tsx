@@ -31,9 +31,17 @@ import {
 } from '../../data/inspector-tab';
 import { clipConflictValue, useStorageDocConflicts } from '../../data/storage/doc-conflicts';
 import { notifyDomStorageWrite, subscribeDomStorageWrites } from '../../data/storage/dom-storage-write-notifier';
-import type { DomStorageArea, DomStorageRenameFailure } from '../../data/storage/storage-inspector-host';
+import type {
+  DomStorageArea,
+  DomStorageFullValue,
+  DomStorageRenameFailure,
+  StoreRead,
+} from '../../data/storage/storage-inspector-host';
 import { getStorageInspectorHost } from '../../data/storage/storage-inspector-host';
+import { storeKeyParts } from '../../data/storage/storage-stores';
+import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
+import { useStoreFrame } from '../../data/storage/use-store-frame';
 import Skeleton from '../detail/Skeleton';
 import { JsonTree } from '../JsonTree';
 import { ArmedIconButton } from './ArmedIconButton';
@@ -53,9 +61,14 @@ interface EntryDocument {
    *  visible with an honest note instead of blanking (a clean editor
    *  re-seeds to the unavailable state instead). */
   gone?: boolean;
+  /** The last catch-up reached no frame of the store: `value` is the
+   *  last one read, and nothing is known of the entry since. */
+  away?: boolean;
 }
 
-type DocumentSlot = 'loading' | 'unavailable' | 'too-large' | EntryDocument;
+/** `away` is a document not read yet whose store is out of reach — it
+ *  keeps looking, unlike `unavailable`, which a frame of the store said. */
+type DocumentSlot = 'loading' | 'unavailable' | 'too-large' | 'away' | EntryDocument;
 
 type ViewMode = 'source' | 'preview';
 
@@ -104,9 +117,10 @@ export function DomStorageEntryEditorTab({
   const [valueDraft, setValueDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<SaveFailure | null>(null);
-  const fetchTokenRef = useRef(0);
+  const reads = useDocumentReads();
 
   const { frameId, area, entryKey, storeKey } = tab;
+  const frame = useStoreFrame(storeKey, frameId);
 
   const doc = typeof slot === 'object' ? slot : null;
   const sourceText = valueDraft ?? doc?.value ?? '';
@@ -138,26 +152,38 @@ export function DomStorageEntryEditorTab({
   const valueConflict = conflicts.get('value') ?? null;
   const [reviewOpen, setReviewOpen] = useState(false);
 
+  // A read the document starts from: what it shows, with no draft.
+  const seat = useCallback(
+    (read: StoreRead<DomStorageFullValue>) => {
+      if (!read.reached) setSlot('away');
+      else if (read.entry === null) setSlot('unavailable');
+      else if (read.entry.value === null) setSlot('too-large');
+      else {
+        setSlot({ value: read.entry.value });
+        seedConflicts({ value: read.entry.value });
+      }
+      setKeyDraft(null);
+      setValueDraft(null);
+      setSaveError(null);
+    },
+    [seedConflicts],
+  );
+
   const fetchDocument = useCallback(async () => {
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
-    const token = ++fetchTokenRef.current;
     if (!host || tabId === null) {
+      reads.supersede();
       setSlot('unavailable');
       return;
     }
+    const lands = reads.own();
     setSlot('loading');
-    const full = await host.readDomStorageValue(tabId, frameId, area, entryKey);
-    if (token !== fetchTokenRef.current) return;
-    if (full === null || full.value === null) setSlot(full?.tooLarge ? 'too-large' : 'unavailable');
-    else {
-      setSlot({ value: full.value });
-      seedConflicts({ value: full.value });
-    }
-    setKeyDraft(null);
-    setValueDraft(null);
-    setSaveError(null);
-  }, [frameId, area, entryKey, seedConflicts, inspectedTabId]);
+    const read = await frame.read(host, tabId, (through, origin) =>
+      host.readDomStorageValue(tabId, through, area, entryKey, origin),
+    );
+    if (lands()) seat(read);
+  }, [area, entryKey, seat, inspectedTabId, reads, frame]);
 
   useEffect(() => {
     void fetchDocument();
@@ -175,8 +201,10 @@ export function DomStorageEntryEditorTab({
   const dirty =
     doc !== null &&
     ((keyDraft !== null && keyDraft !== entryKey) || (valueDraft !== null && valueDraft !== doc.value));
-  // A rename to an empty key can never commit — Save stays disabled.
-  const savable = dirty && keyText.length > 0;
+  // A rename to an empty key can never commit, and nothing is written
+  // through a frame that did not answer for the store — Save stays
+  // disabled.
+  const savable = dirty && keyText.length > 0 && doc?.away !== true;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -187,6 +215,8 @@ export function DomStorageEntryEditorTab({
   // the ones captured when the fetch started.
   const docRef = useRef(doc);
   docRef.current = doc;
+  const slotRef = useRef(slot);
+  slotRef.current = slot;
   const keyDraftRef = useRef(keyDraft);
   keyDraftRef.current = keyDraft;
   const valueDraftRef = useRef(valueDraft);
@@ -195,40 +225,62 @@ export function DomStorageEntryEditorTab({
   // Live canonical catch-up: on a write notify or a poll tick, re-read
   // the entry and fold the fresh value in — a pristine editor adopts
   // it, a touched value draft is kept while the canonical underneath
-  // advances. Never flips the document back to loading.
+  // advances. Never flips the document back to loading. A read that
+  // reaches no frame of the store keeps what is shown, marked as the
+  // last value read; a document with nothing read yet waits for one.
   const syncDocument = useCallback(async () => {
-    if (docRef.current === null) return;
+    if (docRef.current === null && slotRef.current !== 'away') return;
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
     if (!host || tabId === null) return;
-    const token = ++fetchTokenRef.current;
-    const full = await host.readDomStorageValue(tabId, frameId, area, entryKey);
-    if (token !== fetchTokenRef.current) return;
+    const lands = reads.catchUp();
+    if (lands === null) return;
+    const read = await frame.catchUp(host, tabId, (through, origin) =>
+      host.readDomStorageValue(tabId, through, area, entryKey, origin),
+    );
+    if (!lands()) return;
     const current = docRef.current;
-    if (current === null) return;
+    if (current === null) {
+      if (slotRef.current === 'away' && read.reached) seat(read);
+      return;
+    }
+    if (!read.reached) {
+      if (current.away !== true) setSlot({ ...current, away: true });
+      return;
+    }
+    const full = read.entry;
     const keyTouched = keyDraftRef.current !== null && keyDraftRef.current !== entryKey;
     const valueTouched = valueDraftRef.current !== null && valueDraftRef.current !== current.value;
     if (full === null || full.value === null) {
       // Deleted under the document: a clean editor re-seeds to the
       // honest empty state; drafts stay visible with a note.
       if (keyTouched || valueTouched) {
-        if (current.gone !== true) setSlot({ ...current, gone: true });
+        if (current.gone !== true || current.away === true) setSlot({ value: current.value, gone: true });
       } else {
-        setSlot(full?.tooLarge ? 'too-large' : 'unavailable');
+        setSlot(full === null ? 'unavailable' : 'too-large');
       }
       return;
     }
-    if (current.gone !== true && full.value === current.value) return;
+    if (current.gone !== true && current.away !== true && full.value === current.value) return;
     setSlot({ value: full.value });
     if (!valueTouched) setValueDraft(null);
-  }, [frameId, area, entryKey, inspectedTabId]);
+  }, [area, entryKey, inspectedTabId, reads, frame, seat]);
 
   const runSync = useCallback(() => {
     void syncDocument();
   }, [syncDocument]);
 
+  // The tab hands another frame — the entry's row was opened again after
+  // the page made its frames anew. The address moved, not the document:
+  // one already shown catches up through it and keeps its drafts.
+  useEffect(() => {
+    if (!frame.handed(frameId)) return;
+    if (docRef.current === null) void fetchDocument();
+    else void syncDocument();
+  }, [frameId, frame, fetchDocument, syncDocument]);
+
   useDocumentSync({
-    enabled: doc !== null && !saving,
+    enabled: (doc !== null || slot === 'away') && !saving,
     sync: runSync,
     subscribe: subscribeDomStorageWrites,
   });
@@ -241,10 +293,12 @@ export function DomStorageEntryEditorTab({
     const nextValue = valueDraft ?? doc.value;
     setSaving(true);
     if (nextKey === entryKey) {
-      const ok = await host.writeDomStorage(tabId, frameId, area, entryKey, nextValue);
+      const ok = await host.writeDomStorage(tabId, frame.current(), area, entryKey, nextValue, frame.origin);
       setSaving(false);
       if (!ok) {
         setSaveError('write');
+        // The read path says why: the store may be out of reach.
+        void syncDocument();
         return false;
       }
       // Commit-then-refetch through the read path — the document becomes
@@ -253,10 +307,19 @@ export function DomStorageEntryEditorTab({
       await fetchDocument();
       return true;
     }
-    const result = await host.renameDomStorage(tabId, frameId, area, entryKey, nextKey, nextValue);
+    const result = await host.renameDomStorage(
+      tabId,
+      frame.current(),
+      area,
+      entryKey,
+      nextKey,
+      nextValue,
+      frame.origin,
+    );
     setSaving(false);
     if (!result.ok) {
       setSaveError(result.reason ?? 'write');
+      void syncDocument();
       return false;
     }
     notifyDomStorageWrite();
@@ -265,7 +328,20 @@ export function DomStorageEntryEditorTab({
     leaveWriteLanding(domStorageEntryTabId(storeKey, area, nextKey), 'success');
     onRenamed?.(nextKey);
     return true;
-  }, [doc, savable, keyDraft, valueDraft, frameId, area, entryKey, storeKey, fetchDocument, onRenamed, inspectedTabId]);
+  }, [
+    doc,
+    savable,
+    keyDraft,
+    valueDraft,
+    frame,
+    area,
+    entryKey,
+    storeKey,
+    fetchDocument,
+    syncDocument,
+    onRenamed,
+    inspectedTabId,
+  ]);
 
   useEffect(() => {
     registerSave?.(handleSave);
@@ -310,6 +386,7 @@ export function DomStorageEntryEditorTab({
   );
 
   const errorNote = saveError === null ? null : t(SAVE_FAILURE_NOTES[saveError]);
+  const awayNote = t('panel.storage.doc.awayNote', { origin: storeKeyParts(storeKey).origin });
   const crumbTitle = `${domStorageAreaName(area)} › ${entryKey}`;
 
   return (
@@ -360,7 +437,7 @@ export function DomStorageEntryEditorTab({
             saving={saving}
             dirty={dirty}
             saveHint={t('panel.storage.doc.dom.saveHint')}
-            blockedHint={t('panel.storage.doc.dom.blockedHint')}
+            blockedHint={doc.away === true ? awayNote : t('panel.storage.doc.dom.blockedHint')}
             isActiveDocument={isActiveDocument}
             onSave={() => void saved.ask(handleSave)}
           />
@@ -437,7 +514,8 @@ export function DomStorageEntryEditorTab({
           />
         </Suspense>
       )}
-      {doc?.gone === true && (
+      {doc?.away === true && <div className="dt-storagedoc-note">{awayNote}</div>}
+      {doc?.gone === true && doc.away !== true && (
         <div className="dt-storagedoc-note">
           {t('panel.storage.doc.dom.goneNote')}
           <button
@@ -460,6 +538,8 @@ export function DomStorageEntryEditorTab({
       )}
       {slot === 'loading' ? (
         <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
+      ) : slot === 'away' ? (
+        <div className="dt-empty">{awayNote}</div>
       ) : slot === 'unavailable' ? (
         <div className="dt-empty-hero">
           <strong>{t('panel.storage.doc.dom.unavailableTitle')}</strong>

@@ -8,7 +8,9 @@
  * honest note for other binaries. Live-synced like the editable
  * documents, but with no draft to protect: an entry that changes
  * underneath silently adopts the fresh truth, and one that vanishes
- * falls to the unavailable state.
+ * falls to the unavailable state. A read that reaches no frame of the
+ * store says nothing of the entry: the document keeps the last one
+ * read, says so, and keeps looking.
  */
 
 import { DeleteOutlined } from '@ant-design/icons';
@@ -20,9 +22,12 @@ import { detectLanguage } from '@openheaders/ui/shared/mime';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInspectedTabId } from '../../data/inspected-tab-context';
 import type { CacheEntryInspectorTab } from '../../data/inspector-tab';
-import type { CacheEntryDocument } from '../../data/storage/storage-inspector-host';
+import type { CacheEntryDocument, StoreRead } from '../../data/storage/storage-inspector-host';
 import { getStorageInspectorHost } from '../../data/storage/storage-inspector-host';
+import { storeKeyParts } from '../../data/storage/storage-stores';
+import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
+import { useStoreFrame } from '../../data/storage/use-store-frame';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import Skeleton from '../detail/Skeleton';
 import { FilterInput } from '../FilterInput';
@@ -34,7 +39,13 @@ import { FormatModeToggle, type SourceFormatMode } from './format-aware-source';
 // pull Monaco back into the panel's initial chunk.
 const CodeViewer = lazy(() => import('../detail/CodeViewer'));
 
-type DocumentSlot = 'loading' | 'unavailable' | CacheEntryDocument;
+/** `away` marks a document whose last catch-up reached no frame of
+ *  the store: it is the last one read. */
+type EntryDocument = CacheEntryDocument & { away?: boolean };
+
+/** `away` is a document not read yet whose store is out of reach — it
+ *  keeps looking, unlike `unavailable`, which a frame of the store said. */
+type DocumentSlot = 'loading' | 'unavailable' | 'away' | EntryDocument;
 
 type BodyLanguage = 'json' | 'css' | 'javascript' | 'html' | 'plaintext';
 
@@ -73,26 +84,34 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
   const [bodyOpen, setBodyOpen] = useState(true);
   const [bodyFormat, setBodyFormat] = useState<SourceFormatMode>('formatted');
   const [deleteFailed, setDeleteFailed] = useState(false);
-  const fetchTokenRef = useRef(0);
+  const reads = useDocumentReads();
 
   const { frameId, cache, url, method } = tab;
+  const frame = useStoreFrame(tab.storeKey, frameId);
 
-  const doc = slot !== 'loading' && slot !== 'unavailable' ? slot : null;
+  const doc = typeof slot === 'object' ? slot : null;
+
+  // A read the document starts from: what it shows.
+  const seat = useCallback((read: StoreRead<CacheEntryDocument>) => {
+    setSlot(read.reached ? (read.entry ?? 'unavailable') : 'away');
+    setDeleteFailed(false);
+  }, []);
 
   const fetchDocument = useCallback(async () => {
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
-    const token = ++fetchTokenRef.current;
     if (!host || tabId === null) {
+      reads.supersede();
       setSlot('unavailable');
       return;
     }
+    const lands = reads.own();
     setSlot('loading');
-    const next = await host.readCacheEntryDocument(tabId, frameId, cache, url, method);
-    if (token !== fetchTokenRef.current) return;
-    setSlot(next ?? 'unavailable');
-    setDeleteFailed(false);
-  }, [frameId, cache, url, method, inspectedTabId]);
+    const read = await frame.read(host, tabId, (through, origin) =>
+      host.readCacheEntryDocument(tabId, through, cache, url, method, origin),
+    );
+    if (lands()) seat(read);
+  }, [cache, url, method, seat, inspectedTabId, reads, frame]);
 
   useEffect(() => {
     void fetchDocument();
@@ -106,31 +125,54 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
   // await and must compare against the CURRENT document.
   const docRef = useRef(doc);
   docRef.current = doc;
+  const slotRef = useRef(slot);
+  slotRef.current = slot;
 
   // Live catch-up: re-read on invalidation pushes and the poll tick.
   // Read-only means no draft to protect — a changed entry adopts the
   // fresh truth, a vanished one falls to unavailable. Never flips back
-  // to loading.
+  // to loading. A read that reaches no frame of the store keeps what is
+  // shown, marked as the last document read; a document with nothing
+  // read yet waits for one.
   const syncDocument = useCallback(async () => {
-    if (docRef.current === null) return;
+    if (docRef.current === null && slotRef.current !== 'away') return;
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
     if (!host || tabId === null) return;
-    const token = ++fetchTokenRef.current;
-    const next = await host.readCacheEntryDocument(tabId, frameId, cache, url, method);
-    if (token !== fetchTokenRef.current) return;
+    const lands = reads.catchUp();
+    if (lands === null) return;
+    const read = await frame.catchUp(host, tabId, (through, origin) =>
+      host.readCacheEntryDocument(tabId, through, cache, url, method, origin),
+    );
+    if (!lands()) return;
     const current = docRef.current;
-    if (current === null) return;
-    if (next === null) {
+    if (current === null) {
+      if (slotRef.current === 'away' && read.reached) seat(read);
+      return;
+    }
+    if (!read.reached) {
+      if (current.away !== true) setSlot({ ...current, away: true });
+      return;
+    }
+    if (read.entry === null) {
       setSlot('unavailable');
       return;
     }
-    if (!documentsEqual(current, next)) setSlot(next);
-  }, [frameId, cache, url, method, inspectedTabId]);
+    if (current.away === true || !documentsEqual(current, read.entry)) setSlot(read.entry);
+  }, [cache, url, method, inspectedTabId, reads, frame, seat]);
 
   const runSync = useCallback(() => {
     void syncDocument();
   }, [syncDocument]);
+
+  // The tab hands another frame — the entry's row was opened again after
+  // the page made its frames anew. The address moved, not the document:
+  // one already shown catches up through it.
+  useEffect(() => {
+    if (!frame.handed(frameId)) return;
+    if (docRef.current === null) void fetchDocument();
+    else void syncDocument();
+  }, [frameId, frame, fetchDocument, syncDocument]);
 
   const subscribeInvalidations = useCallback((listener: () => void) => {
     const host = getStorageInspectorHost();
@@ -140,16 +182,20 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
   }, [inspectedTabId]);
 
   useDocumentSync({
-    enabled: doc !== null,
+    enabled: doc !== null || slot === 'away',
     sync: runSync,
     subscribe: subscribeInvalidations,
   });
+
+  // Nothing is deleted through a frame that did not answer for the store.
+  const away = slot === 'away' || doc?.away === true;
+  const awayNote = t('panel.storage.doc.awayNote', { origin: storeKeyParts(tab.storeKey).origin });
 
   const handleDelete = useCallback(async () => {
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
     if (!host || tabId === null) return;
-    const ok = await host.deleteCacheEntry(tabId, frameId, cache, url, method);
+    const ok = await host.deleteCacheEntry(tabId, frame.current(), cache, url, method, frame.origin);
     if (ok) {
       setSlot('unavailable');
     } else {
@@ -158,7 +204,7 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
       setDeleteFailed(true);
       void syncDocument();
     }
-  }, [frameId, cache, url, method, syncDocument, inspectedTabId]);
+  }, [frame, cache, url, method, syncDocument, inspectedTabId]);
 
   const contentType = useMemo(
     () => doc?.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? '',
@@ -200,13 +246,15 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
           {cache} › <span className="dt-storagedoc-crumb-key">{url}</span>
         </span>
         <span className="dt-storagedoc-toolbar-spacer" />
-        <ArmedIconButton
-          icon={<DeleteOutlined />}
-          title={t('panel.storage.doc.cache.deleteTitle')}
-          confirmTitle={t('panel.storage.doc.cache.deleteConfirmTitle')}
-          ariaLabel={t('panel.storage.doc.cache.deleteAria')}
-          onConfirm={() => void handleDelete()}
-        />
+        {!away && (
+          <ArmedIconButton
+            icon={<DeleteOutlined />}
+            title={t('panel.storage.doc.cache.deleteTitle')}
+            confirmTitle={t('panel.storage.doc.cache.deleteConfirmTitle')}
+            ariaLabel={t('panel.storage.doc.cache.deleteAria')}
+            onConfirm={() => void handleDelete()}
+          />
+        )}
         <button
           type="button"
           className="dt-storage-action"
@@ -231,8 +279,11 @@ export function CacheEntryEditorTab({ tab, onRevealInStorage }: CacheEntryEditor
           {t('panel.storage.doc.cache.deleteFailed')}
         </div>
       )}
+      {doc?.away === true && <div className="dt-storagedoc-note">{awayNote}</div>}
       {slot === 'loading' ? (
         <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
+      ) : slot === 'away' ? (
+        <div className="dt-empty">{awayNote}</div>
       ) : slot === 'unavailable' ? (
         <div className="dt-empty-hero">
           <strong>{t('panel.storage.doc.cache.unavailableTitle')}</strong>

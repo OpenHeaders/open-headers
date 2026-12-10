@@ -48,15 +48,24 @@ export interface DomStorageSnapshot {
 }
 
 /**
- * A clipped entry's full value, fetched lazily before an edit.
- * `value: null` with `tooLarge` means the value is past the host's
- * sanity ceiling and can't be edited; `null` without it means the key
- * is gone or the frame can't be read.
+ * An entry's full value, fetched lazily. `value: null` comes with
+ * `tooLarge`: the value is past the host's sanity ceiling and can't be
+ * edited.
  */
 export interface DomStorageFullValue {
   value: string | null;
   tooLarge: boolean;
 }
+
+/**
+ * What one entry's read through its store's frame answers. Not
+ * `reached`: the frame did not answer for the store — it is gone, holds
+ * another origin by now, refuses scripts, or the host could not ask —
+ * and nothing is said of the entry. Reached with no `entry`: the store
+ * holds no such entry. A host that cannot tell the two apart answers
+ * the second.
+ */
+export type StoreRead<T> = { reached: true; entry: T | null } | { reached: false };
 
 /**
  * Why a DOM storage rename was rejected: `collision` — an entry already
@@ -245,16 +254,30 @@ export type StorageInvalidationKind = 'indexeddb' | 'cachestorage';
 export interface StorageInspectorHost {
   listScopes(tabId: number): Promise<ReadonlyArray<StorageScope> | null>;
   readDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<DomStorageSnapshot | null>;
+  /** One entry's full value. `origin` names the store the read is for:
+   *  a frame that holds another origin by now does not answer for it. */
   readDomStorageValue(
     tabId: number,
     frameId: number,
     area: DomStorageArea,
     key: string,
-  ): Promise<DomStorageFullValue | null>;
-  /** Add or overwrite one entry; resolves `false` on failure (quota, frame gone). */
-  writeDomStorage(tabId: number, frameId: number, area: DomStorageArea, key: string, value: string): Promise<boolean>;
+    origin?: string,
+  ): Promise<StoreRead<DomStorageFullValue>>;
+  /** Add or overwrite one entry; resolves `false` on failure (quota,
+   *  frame gone). `origin` names the store the write is for: a frame
+   *  that holds another origin by now writes nothing. */
+  writeDomStorage(
+    tabId: number,
+    frameId: number,
+    area: DomStorageArea,
+    key: string,
+    value: string,
+    origin?: string,
+  ): Promise<boolean>;
   /** Move one entry to a new key (writing `value` under it) in a single
-   *  host-side pass — collision-guarded, never a silent overwrite. */
+   *  host-side pass — collision-guarded, never a silent overwrite.
+   *  `origin` as on `writeDomStorage`; a frame of another origin reports
+   *  `gone`. */
   renameDomStorage(
     tabId: number,
     frameId: number,
@@ -262,6 +285,7 @@ export interface StorageInspectorHost {
     key: string,
     newKey: string,
     value: string,
+    origin?: string,
   ): Promise<DomStorageRenameResult>;
   removeDomStorage(tabId: number, frameId: number, area: DomStorageArea, key: string): Promise<boolean>;
   clearDomStorage(tabId: number, frameId: number, area: DomStorageArea): Promise<boolean>;
@@ -281,16 +305,19 @@ export interface StorageInspectorHost {
     index?: string,
   ): Promise<IdbRecordsPage | null>;
   /** Lazy one-shot fetch of one record's value as a full text document;
-   *  `null` when the record is gone or the frame can't be read. */
+   *  `origin` as on `readDomStorageValue`. */
   readIndexedDbRecordDocument(
     tabId: number,
     frameId: number,
     database: string,
     store: string,
     primaryKeyWire: string,
-  ): Promise<IdbRecordDocument | null>;
+    origin?: string,
+  ): Promise<StoreRead<IdbRecordDocument>>;
   /** Write one record's value back from its edited document text —
-   *  same-key only, exact-JSON documents only (see the wire contract). */
+   *  same-key only, exact-JSON documents only (see the wire contract).
+   *  `origin` as on `writeDomStorage`; a frame of another origin reports
+   *  `gone`. */
   writeIndexedDbRecord(
     tabId: number,
     frameId: number,
@@ -298,6 +325,7 @@ export interface StorageInspectorHost {
     store: string,
     primaryKeyWire: string,
     valueText: string,
+    origin?: string,
   ): Promise<IdbRecordWriteResult>;
   /** Delete one record by its opaque wire key; `false` on any failure. */
   deleteIndexedDbRecord(
@@ -322,15 +350,15 @@ export interface StorageInspectorHost {
     pageSize: number,
   ): Promise<CacheEntriesPage | null>;
   /** Lazy one-shot fetch of one cache entry's stored response as a full
-   *  editor document; `null` when the entry is gone or the frame can't
-   *  be read. */
+   *  editor document; `origin` as on `readDomStorageValue`. */
   readCacheEntryDocument(
     tabId: number,
     frameId: number,
     cache: string,
     url: string,
     method: string,
-  ): Promise<CacheEntryDocument | null>;
+    origin?: string,
+  ): Promise<StoreRead<CacheEntryDocument>>;
   /** Read the scope's storage usage against its origin quota; `null`
    *  when neither transport can answer (non-secure context, frame gone). */
   readQuota(tabId: number, frameId: number): Promise<StorageQuota | null>;
@@ -346,8 +374,16 @@ export interface StorageInspectorHost {
   setQuotaOverride(tabId: number, frameId: number, quotaBytes: number | null): Promise<boolean>;
   /** Delete a whole named cache; `false` on any failure. */
   deleteCache(tabId: number, frameId: number, cache: string): Promise<boolean>;
-  /** Delete one cache entry by its request URL (+ method, see the read shape). */
-  deleteCacheEntry(tabId: number, frameId: number, cache: string, url: string, method: string): Promise<boolean>;
+  /** Delete one cache entry by its request URL (+ method, see the read
+   *  shape). `origin` as on `writeDomStorage`. */
+  deleteCacheEntry(
+    tabId: number,
+    frameId: number,
+    cache: string,
+    url: string,
+    method: string,
+    origin?: string,
+  ): Promise<boolean>;
   /**
    * Subscribe to host-pushed storage invalidations of one kind for the
    * tab (fired while the host's CDP tier tracks it; never fired on a

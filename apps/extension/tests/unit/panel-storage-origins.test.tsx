@@ -22,6 +22,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** No frame answered for the store: nothing is said of the entry. */
+const UNREACHED: { reached: false } = { reached: false };
+
 // React registers onAnimationIteration under a vendor-prefixed name when
 // the window lacks AnimationEvent, as jsdom's does.
 vi.hoisted(() => {
@@ -145,21 +148,21 @@ function installHost(scopes: StorageScope[]) {
     readDomStorage: vi.fn((_tabId: number, frameId: number, area: DomStorageArea) =>
       Promise.resolve(structuredClone(area === 'local' ? (LOCAL[frameId] ?? snapshot({})) : snapshot({}))),
     ),
-    readDomStorageValue: vi.fn(() => Promise.resolve(null)),
+    readDomStorageValue: vi.fn(() => Promise.resolve(UNREACHED)),
     writeDomStorage: vi.fn(() => Promise.resolve(true)),
     renameDomStorage: vi.fn(() => Promise.resolve({ ok: true })),
     removeDomStorage,
     clearDomStorage,
     listIndexedDb,
     readIndexedDbRecords,
-    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(null)),
+    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: true })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(true)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(true)),
     deleteIndexedDbDatabase,
     listCaches: vi.fn(() => Promise.resolve([{ name: 'oh-assets' }])),
     readCacheEntries,
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota,
     clearSiteData,
     setQuotaOverride: vi.fn(() => Promise.resolve(true)),

@@ -57,6 +57,7 @@ import type {
   StorageInvalidationKind,
   StorageQuota,
   StorageScope,
+  StoreRead,
 } from '../../panel/host-storage-inspector';
 import { setStorageInspectorHost } from '../../panel/host-storage-inspector';
 
@@ -223,17 +224,18 @@ export function installTrafficStorageHost(): void {
       frameId: number,
       area: DomStorageArea,
       key: string,
-    ): Promise<DomStorageFullValue | null> {
+      origin?: string,
+    ): Promise<StoreRead<DomStorageFullValue>> {
       const target = targetOf(handle);
-      if (!target) return null;
-      const res = await relayCall<{ value: string | null; tooLarge?: boolean }>(target.nodeId, 'getDomStorageValue', {
-        tabId: target.tabId,
-        frameId,
-        area,
-        key,
-      });
-      if (!res) return null;
-      return { value: res.value, tooLarge: res.tooLarge ?? false };
+      if (!target) return { reached: false };
+      const res = await relayCall<{ value: string | null; tooLarge?: boolean; unreachable?: boolean }>(
+        target.nodeId,
+        'getDomStorageValue',
+        { tabId: target.tabId, frameId, area, key, origin },
+      );
+      if (!res || res.unreachable) return { reached: false };
+      const tooLarge = res.tooLarge ?? false;
+      return { reached: true, entry: res.value === null && !tooLarge ? null : { value: res.value, tooLarge } };
     },
     async writeDomStorage(
       handle: number,
@@ -241,6 +243,7 @@ export function installTrafficStorageHost(): void {
       area: DomStorageArea,
       key: string,
       value: string,
+      origin?: string,
     ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
@@ -250,6 +253,7 @@ export function installTrafficStorageHost(): void {
         area,
         key,
         value,
+        origin,
       });
       return res?.ok === true;
     },
@@ -260,6 +264,7 @@ export function installTrafficStorageHost(): void {
       key: string,
       newKey: string,
       value: string,
+      origin?: string,
     ): Promise<DomStorageRenameResult> {
       const target = targetOf(handle);
       if (!target) return { ok: false };
@@ -270,6 +275,7 @@ export function installTrafficStorageHost(): void {
         key,
         newKey,
         value,
+        origin,
       });
       if (!res) return { ok: false };
       return res.ok === true ? { ok: true } : { ok: false, ...(res.reason ? { reason: res.reason } : {}) };
@@ -330,17 +336,17 @@ export function installTrafficStorageHost(): void {
       database: string,
       store: string,
       primaryKeyWire: string,
-    ): Promise<IdbRecordDocument | null> {
+      origin?: string,
+    ): Promise<StoreRead<IdbRecordDocument>> {
       const target = targetOf(handle);
-      if (!target) return null;
-      const res = await relayCall<{ document: IdbRecordDocument | null }>(target.nodeId, 'getIndexedDbRecordDocument', {
-        tabId: target.tabId,
-        frameId,
-        database,
-        store,
-        primaryKeyWire,
-      });
-      return res?.document ?? null;
+      if (!target) return { reached: false };
+      const res = await relayCall<{ document: IdbRecordDocument | null; unreachable?: boolean }>(
+        target.nodeId,
+        'getIndexedDbRecordDocument',
+        { tabId: target.tabId, frameId, database, store, primaryKeyWire, origin },
+      );
+      if (!res || res.unreachable) return { reached: false };
+      return { reached: true, entry: res.document };
     },
     async writeIndexedDbRecord(
       handle: number,
@@ -349,6 +355,7 @@ export function installTrafficStorageHost(): void {
       store: string,
       primaryKeyWire: string,
       valueText: string,
+      origin?: string,
     ): Promise<IdbRecordWriteResult> {
       const target = targetOf(handle);
       if (!target) return { ok: false };
@@ -359,6 +366,7 @@ export function installTrafficStorageHost(): void {
         store,
         primaryKeyWire,
         valueText,
+        origin,
       });
       if (!res) return { ok: false };
       return res.ok === true ? { ok: true } : { ok: false, ...(res.reason ? { reason: res.reason } : {}) };
@@ -435,15 +443,17 @@ export function installTrafficStorageHost(): void {
       cache: string,
       url: string,
       method: string,
-    ): Promise<CacheEntryDocument | null> {
+      origin?: string,
+    ): Promise<StoreRead<CacheEntryDocument>> {
       const target = targetOf(handle);
-      if (!target) return null;
-      const res = await relayCall<{ document: CacheEntryDocument | null }>(
+      if (!target) return { reached: false };
+      const res = await relayCall<{ document: CacheEntryDocument | null; unreachable?: boolean }>(
         target.nodeId,
         'getCacheStorageEntryDocument',
-        { tabId: target.tabId, frameId, cache, url, method },
+        { tabId: target.tabId, frameId, cache, url, method, origin },
       );
-      return res?.document ?? null;
+      if (!res || res.unreachable) return { reached: false };
+      return { reached: true, entry: res.document };
     },
     async readQuota(handle: number, frameId: number): Promise<StorageQuota | null> {
       const target = targetOf(handle);
@@ -490,6 +500,7 @@ export function installTrafficStorageHost(): void {
       cache: string,
       url: string,
       method: string,
+      origin?: string,
     ): Promise<boolean> {
       const target = targetOf(handle);
       if (!target) return false;
@@ -499,6 +510,7 @@ export function installTrafficStorageHost(): void {
         cache,
         url,
         method,
+        origin,
       });
       return res?.ok === true;
     },

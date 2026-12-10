@@ -25,6 +25,7 @@ import type {
   StorageInvalidationKind,
   StorageQuota,
   StorageScope,
+  StoreRead,
 } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { call, subscribe } from '@utils/bridge';
@@ -57,14 +58,16 @@ setStorageInspectorHost({
     frameId: number,
     area: DomStorageArea,
     key: string,
-  ): Promise<DomStorageFullValue | null> {
+    origin?: string,
+  ): Promise<StoreRead<DomStorageFullValue>> {
     try {
-      const res = await call('getDomStorageValue', { tabId, frameId, area, key });
-      if (!res) return null;
-      return { value: res.value, tooLarge: res.tooLarge ?? false };
+      const res = await call('getDomStorageValue', { tabId, frameId, area, key, origin });
+      if (!res || res.unreachable) return { reached: false };
+      const tooLarge = res.tooLarge ?? false;
+      return { reached: true, entry: res.value === null && !tooLarge ? null : { value: res.value, tooLarge } };
     } catch (err) {
       logger.info('StorageInspectorHost', `readDomStorageValue ✗ tab ${tabId}: ${(err as Error).message}`);
-      return null;
+      return { reached: false };
     }
   },
   async writeDomStorage(
@@ -73,9 +76,10 @@ setStorageInspectorHost({
     area: DomStorageArea,
     key: string,
     value: string,
+    origin?: string,
   ): Promise<boolean> {
     try {
-      const res = await call('setDomStorageItem', { tabId, frameId, area, key, value });
+      const res = await call('setDomStorageItem', { tabId, frameId, area, key, value, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `writeDomStorage ✗ tab ${tabId}: ${(err as Error).message}`);
@@ -89,9 +93,10 @@ setStorageInspectorHost({
     key: string,
     newKey: string,
     value: string,
+    origin?: string,
   ): Promise<DomStorageRenameResult> {
     try {
-      const res = await call('renameDomStorageItem', { tabId, frameId, area, key, newKey, value });
+      const res = await call('renameDomStorageItem', { tabId, frameId, area, key, newKey, value, origin });
       if (!res) return { ok: false };
       return res.ok === true ? { ok: true } : { ok: false, ...(res.reason ? { reason: res.reason } : {}) };
     } catch (err) {
@@ -150,13 +155,22 @@ setStorageInspectorHost({
     database: string,
     store: string,
     primaryKeyWire: string,
-  ): Promise<IdbRecordDocument | null> {
+    origin?: string,
+  ): Promise<StoreRead<IdbRecordDocument>> {
     try {
-      const res = await call('getIndexedDbRecordDocument', { tabId, frameId, database, store, primaryKeyWire });
-      return res?.document ?? null;
+      const res = await call('getIndexedDbRecordDocument', {
+        tabId,
+        frameId,
+        database,
+        store,
+        primaryKeyWire,
+        origin,
+      });
+      if (!res || res.unreachable) return { reached: false };
+      return { reached: true, entry: res.document };
     } catch (err) {
       logger.info('StorageInspectorHost', `readIndexedDbRecordDocument ✗ tab ${tabId}: ${(err as Error).message}`);
-      return null;
+      return { reached: false };
     }
   },
   async writeIndexedDbRecord(
@@ -166,9 +180,18 @@ setStorageInspectorHost({
     store: string,
     primaryKeyWire: string,
     valueText: string,
+    origin?: string,
   ): Promise<IdbRecordWriteResult> {
     try {
-      const res = await call('putIndexedDbRecord', { tabId, frameId, database, store, primaryKeyWire, valueText });
+      const res = await call('putIndexedDbRecord', {
+        tabId,
+        frameId,
+        database,
+        store,
+        primaryKeyWire,
+        valueText,
+        origin,
+      });
       if (!res) return { ok: false };
       return res.ok === true ? { ok: true } : { ok: false, ...(res.reason ? { reason: res.reason } : {}) };
     } catch (err) {
@@ -240,13 +263,15 @@ setStorageInspectorHost({
     cache: string,
     url: string,
     method: string,
-  ): Promise<CacheEntryDocument | null> {
+    origin?: string,
+  ): Promise<StoreRead<CacheEntryDocument>> {
     try {
-      const res = await call('getCacheStorageEntryDocument', { tabId, frameId, cache, url, method });
-      return res?.document ?? null;
+      const res = await call('getCacheStorageEntryDocument', { tabId, frameId, cache, url, method, origin });
+      if (!res || res.unreachable) return { reached: false };
+      return { reached: true, entry: res.document };
     } catch (err) {
       logger.info('StorageInspectorHost', `readCacheEntryDocument ✗ tab ${tabId}: ${(err as Error).message}`);
-      return null;
+      return { reached: false };
     }
   },
   async readQuota(tabId: number, frameId: number): Promise<StorageQuota | null> {
@@ -289,9 +314,16 @@ setStorageInspectorHost({
       return false;
     }
   },
-  async deleteCacheEntry(tabId: number, frameId: number, cache: string, url: string, method: string): Promise<boolean> {
+  async deleteCacheEntry(
+    tabId: number,
+    frameId: number,
+    cache: string,
+    url: string,
+    method: string,
+    origin?: string,
+  ): Promise<boolean> {
     try {
-      const res = await call('deleteCacheStorageEntry', { tabId, frameId, cache, url, method });
+      const res = await call('deleteCacheStorageEntry', { tabId, frameId, cache, url, method, origin });
       return res?.ok === true;
     } catch (err) {
       logger.info('StorageInspectorHost', `deleteCacheEntry ✗ tab ${tabId}: ${(err as Error).message}`);

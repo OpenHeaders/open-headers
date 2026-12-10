@@ -526,6 +526,22 @@ describe('injected writers', () => {
     });
   });
 
+  it('a write and a move that name another origin’s store leave this frame’s untouched', () => {
+    const local: Record<string, string> = { theme: 'dark' };
+    withWindowAreas(mutableStorage(local), mutableStorage({}), () => {
+      expect(writeDomStorageInPage('local', 'theme', 'stray', 'https://auth.openheaders.io')).toEqual({ ok: false });
+      expect(renameDomStorageInPage('local', 'theme', 'moved', 'stray', 'https://auth.openheaders.io')).toEqual({
+        ok: false,
+        reason: 'gone',
+      });
+      expect(local).toEqual({ theme: 'dark' });
+
+      expect(writeDomStorageInPage('local', 'theme', 'light', self.origin)).toEqual({ ok: true });
+      expect(renameDomStorageInPage('local', 'theme', 'appearance', 'light', self.origin)).toEqual({ ok: true });
+      expect(local).toEqual({ appearance: 'light' });
+    });
+  });
+
   it('removeDomStorageInPage deletes the key; clearDomStorageInPage empties the area', () => {
     const local: Record<string, string> = { a: '1', b: '2' };
     withWindowAreas(mutableStorage(local), mutableStorage({}), () => {
@@ -551,6 +567,17 @@ describe('injected writers', () => {
   it('readDomStorageValueInPage returns null (no tooLarge) for a missing key', () => {
     withWindowAreas(mutableStorage({}), mutableStorage({}), () => {
       expect(readDomStorageValueInPage('local', 'gone', 10)).toEqual({ value: null });
+    });
+  });
+
+  it('readDomStorageValueInPage answers for the store named alone — a frame of another origin reads nothing', () => {
+    withWindowAreas(mutableStorage({ token: 'of-this-frame' }), mutableStorage({}), () => {
+      expect(readDomStorageValueInPage('local', 'token', 100, self.origin)).toEqual({ value: 'of-this-frame' });
+      expect(readDomStorageValueInPage('local', 'token', 100, null)).toEqual({ value: 'of-this-frame' });
+      expect(readDomStorageValueInPage('local', 'token', 100, 'https://auth.openheaders.io')).toEqual({
+        value: null,
+        otherOrigin: true,
+      });
     });
   });
 
@@ -609,7 +636,7 @@ describe('write wrappers', () => {
     expect(res).toEqual({ ok: true });
     const call = executeScriptSpy().mock.calls[0][0];
     expect(call.target).toEqual({ tabId: 42, frameIds: [7] });
-    expect(call.args).toEqual(['session', 'theme', 'dark']);
+    expect(call.args).toEqual(['session', 'theme', 'dark', null]);
   });
 
   it('setDomStorageItem is ok: false when injection fails or reports failure', async () => {
@@ -626,7 +653,7 @@ describe('write wrappers', () => {
     expect(res).toEqual({ ok: true });
     const call = executeScriptSpy().mock.calls[0][0];
     expect(call.target).toEqual({ tabId: 42, frameIds: [7] });
-    expect(call.args).toEqual(['local', 'old', 'new', 'v']);
+    expect(call.args).toEqual(['local', 'old', 'new', 'v', null]);
   });
 
   it('renameDomStorageItem relays the reasoned rejection and maps injection failure to gone', async () => {
@@ -654,19 +681,56 @@ describe('write wrappers', () => {
     expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['session']);
   });
 
+  it('setDomStorageItem and renameDomStorageItem name the store the write is for', async () => {
+    executeScriptSpy().mockResolvedValue([{ result: { ok: true } }]);
+    await setDomStorageItem(42, 0, 'local', 'k', 'v', 'https://auth.openheaders.io');
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'k', 'v', 'https://auth.openheaders.io']);
+
+    executeScriptSpy().mockClear();
+    await renameDomStorageItem(42, 0, 'local', 'a', 'b', 'v', 'https://auth.openheaders.io');
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'a', 'b', 'v', 'https://auth.openheaders.io']);
+  });
+
   it('getDomStorageValue forwards the key with the full-value ceiling', async () => {
     executeScriptSpy().mockResolvedValue([{ result: { value: 'v' } }]);
     const res = await getDomStorageValue(42, 0, 'local', 'k');
     expect(res).toEqual({ value: 'v' });
-    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'k', DOM_STORAGE_FULL_VALUE_MAX]);
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual(['local', 'k', DOM_STORAGE_FULL_VALUE_MAX, null]);
   });
 
-  it('getDomStorageValue surfaces tooLarge and injection failure distinctly', async () => {
+  it('getDomStorageValue names the store the read is for', async () => {
+    executeScriptSpy().mockResolvedValue([{ result: { value: 'v' } }]);
+    await getDomStorageValue(42, 7, 'local', 'k', 'https://auth.openheaders.io');
+    expect(executeScriptSpy().mock.calls[0][0].args).toEqual([
+      'local',
+      'k',
+      DOM_STORAGE_FULL_VALUE_MAX,
+      'https://auth.openheaders.io',
+    ]);
+  });
+
+  it('getDomStorageValue tells a missing key from a frame that did not answer for the store', async () => {
     executeScriptSpy().mockResolvedValue([{ result: { value: null, tooLarge: true } }]);
     expect(await getDomStorageValue(42, 0, 'local', 'big')).toEqual({ value: null, tooLarge: true });
 
-    executeScriptSpy().mockRejectedValue(new Error('gone'));
+    // The frame answered: the store holds no such key.
+    executeScriptSpy().mockResolvedValue([{ result: { value: null } }]);
     expect(await getDomStorageValue(42, 0, 'local', 'k')).toEqual({ value: null });
+
+    // The frame is gone.
+    executeScriptSpy().mockRejectedValue(new Error('No frame with id 0'));
+    expect(await getDomStorageValue(42, 0, 'local', 'k')).toEqual({ value: null, unreachable: true });
+
+    // The frame holds another origin by now.
+    executeScriptSpy().mockResolvedValue([{ result: { value: null, otherOrigin: true } }]);
+    expect(await getDomStorageValue(42, 0, 'local', 'k', 'https://auth.openheaders.io')).toEqual({
+      value: null,
+      unreachable: true,
+    });
+
+    // The page refuses scripts: the injection returns nothing.
+    executeScriptSpy().mockResolvedValue([{ result: null }]);
+    expect(await getDomStorageValue(42, 0, 'local', 'k')).toEqual({ value: null, unreachable: true });
   });
 });
 

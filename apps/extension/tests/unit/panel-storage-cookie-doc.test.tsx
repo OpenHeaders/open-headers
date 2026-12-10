@@ -22,6 +22,7 @@ import {
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import { buildCookieDraftTab, buildCookieTab } from '@openheaders/ui/panel/data/inspector-tab';
+import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -823,5 +824,23 @@ describe('a new cookie’s draft, and a form handed over', () => {
 
     await waitFor(() => expect(onRekeyed).toHaveBeenCalledWith(jarCookieToKey(COOKIE)));
     expect(set.mock.calls[0]).toMatchObject([{ name: 'sid', value: 'mid-edit' }]);
+  });
+
+  it('a read the document waits on lands though a catch-up starts beside it', async () => {
+    installJar([COOKIE], {});
+    const tabOfStrip = (active: boolean, scopeUrl: string) => (
+      <TabActiveProvider value={active}>
+        <CookieEditorTab tab={{ ...TAB, scopeUrl }} onRevealInStorage={vi.fn()} />
+      </TabActiveProvider>
+    );
+    const view = render(tabOfStrip(false, SCOPE_URL));
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+
+    // Another address to read the jar through and the document shown, in
+    // one step: its own read and a shown tab's catch-up start together.
+    view.rerender(tabOfStrip(true, `${SCOPE_URL}account`));
+
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 });

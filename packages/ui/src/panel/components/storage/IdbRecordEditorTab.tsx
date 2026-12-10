@@ -26,9 +26,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useInspectedTabId } from '../../data/inspected-tab-context';
 import type { IdbRecordInspectorTab } from '../../data/inspector-tab';
 import { clipConflictValue, useStorageDocConflicts } from '../../data/storage/doc-conflicts';
-import type { IdbRecordDocument, IdbRecordWriteFailure } from '../../data/storage/storage-inspector-host';
+import type { IdbRecordDocument, IdbRecordWriteFailure, StoreRead } from '../../data/storage/storage-inspector-host';
 import { getStorageInspectorHost } from '../../data/storage/storage-inspector-host';
+import { storeKeyParts } from '../../data/storage/storage-stores';
+import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
+import { useStoreFrame } from '../../data/storage/use-store-frame';
 import Skeleton from '../detail/Skeleton';
 import { JsonTree } from '../JsonTree';
 import { ArmedIconButton } from './ArmedIconButton';
@@ -45,10 +48,14 @@ const EntityConflictDialog = lazy(() => import('@openheaders/ui/shared/conflicts
 /** `gone` marks a canonical that vanished (or stopped being readable
  *  as before) under a dirty editor — the draft stays visible with an
  *  honest note instead of blanking (a clean editor re-seeds to the
- *  unavailable state instead). */
-type RecordDocument = IdbRecordDocument & { gone?: boolean };
+ *  unavailable state instead). `away` marks a document whose last
+ *  catch-up reached no frame of the store: it is the last one read,
+ *  and nothing is known of the record since. */
+type RecordDocument = IdbRecordDocument & { gone?: boolean; away?: boolean };
 
-type DocumentSlot = 'loading' | 'unavailable' | RecordDocument;
+/** `away` is a document not read yet whose store is out of reach — it
+ *  keeps looking, unlike `unavailable`, which a frame of the store said. */
+type DocumentSlot = 'loading' | 'unavailable' | 'away' | RecordDocument;
 
 type ViewMode = 'source' | 'preview';
 
@@ -89,11 +96,12 @@ export function IdbRecordEditorTab({
   const [draftText, setDraftText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<IdbRecordWriteFailure | null>(null);
-  const fetchTokenRef = useRef(0);
+  const reads = useDocumentReads();
 
   const { frameId, database, store, primaryKeyWire } = tab;
+  const frame = useStoreFrame(tab.storeKey, frameId);
 
-  const doc = slot !== 'loading' && slot !== 'unavailable' ? slot : null;
+  const doc = typeof slot === 'object' ? slot : null;
   const sourceText = draftText ?? doc?.text ?? '';
 
   // Conflict tier over the single document-text leaf. Suppressed while
@@ -112,22 +120,36 @@ export function IdbRecordEditorTab({
   const textConflict = conflicts.get('text') ?? null;
   const [reviewOpen, setReviewOpen] = useState(false);
 
+  // A read the document starts from: what it shows, with no draft.
+  const seat = useCallback(
+    (read: StoreRead<IdbRecordDocument>) => {
+      if (!read.reached) setSlot('away');
+      else if (read.entry === null) setSlot('unavailable');
+      else {
+        setSlot(read.entry);
+        seedConflicts({ text: read.entry.text });
+      }
+      setDraftText(null);
+      setSaveError(null);
+    },
+    [seedConflicts],
+  );
+
   const fetchDocument = useCallback(async () => {
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
-    const token = ++fetchTokenRef.current;
     if (!host || tabId === null) {
+      reads.supersede();
       setSlot('unavailable');
       return;
     }
+    const lands = reads.own();
     setSlot('loading');
-    const doc = await host.readIndexedDbRecordDocument(tabId, frameId, database, store, primaryKeyWire);
-    if (token !== fetchTokenRef.current) return;
-    setSlot(doc ?? 'unavailable');
-    if (doc) seedConflicts({ text: doc.text });
-    setDraftText(null);
-    setSaveError(null);
-  }, [frameId, database, store, primaryKeyWire, seedConflicts, inspectedTabId]);
+    const read = await frame.read(host, tabId, (through, origin) =>
+      host.readIndexedDbRecordDocument(tabId, through, database, store, primaryKeyWire, origin),
+    );
+    if (lands()) seat(read);
+  }, [database, store, primaryKeyWire, seat, inspectedTabId, reads, frame]);
 
   useEffect(() => {
     void fetchDocument();
@@ -139,6 +161,8 @@ export function IdbRecordEditorTab({
   // A Save, pressed: the same line, landing on how the write went.
   const saved = useAskedWrite();
   const dirty = doc?.editable === true && draftText !== null && draftText !== doc.text;
+  // Nothing is written through a frame that did not answer for the store.
+  const savable = dirty && doc?.away !== true;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -149,49 +173,76 @@ export function IdbRecordEditorTab({
   // ones captured when the fetch started.
   const docRef = useRef(doc);
   docRef.current = doc;
+  const slotRef = useRef(slot);
+  slotRef.current = slot;
   const draftTextRef = useRef(draftText);
   draftTextRef.current = draftText;
 
   // Live canonical catch-up: on a host invalidation push or a poll
   // tick, re-read the record and fold the fresh document in — a
   // pristine editor adopts it, a touched draft is kept while the
-  // canonical underneath advances. Never flips back to loading.
+  // canonical underneath advances. Never flips back to loading. A read
+  // that reaches no frame of the store keeps what is shown, marked as
+  // the last document read; a document with nothing read yet waits for
+  // one.
   const syncDocument = useCallback(async () => {
-    if (docRef.current === null) return;
+    if (docRef.current === null && slotRef.current !== 'away') return;
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
     if (!host || tabId === null) return;
-    const token = ++fetchTokenRef.current;
-    const next = await host.readIndexedDbRecordDocument(tabId, frameId, database, store, primaryKeyWire);
-    if (token !== fetchTokenRef.current) return;
+    const lands = reads.catchUp();
+    if (lands === null) return;
+    const read = await frame.catchUp(host, tabId, (through, origin) =>
+      host.readIndexedDbRecordDocument(tabId, through, database, store, primaryKeyWire, origin),
+    );
+    if (!lands()) return;
     const current = docRef.current;
-    if (current === null) return;
+    if (current === null) {
+      if (slotRef.current === 'away' && read.reached) seat(read);
+      return;
+    }
+    if (!read.reached) {
+      if (current.away !== true) setSlot({ ...current, away: true });
+      return;
+    }
+    const next = read.entry;
     const touched = current.editable && draftTextRef.current !== null && draftTextRef.current !== current.text;
+    const markGone = () => {
+      if (current.gone !== true || current.away === true) setSlot({ ...current, gone: true, away: false });
+    };
     if (next === null) {
       // Deleted under the document: a clean editor re-seeds to the
       // honest empty state; the draft stays visible with a note.
-      if (touched) {
-        if (current.gone !== true) setSlot({ ...current, gone: true });
-      } else {
-        setSlot('unavailable');
-      }
+      if (touched) markGone();
+      else setSlot('unavailable');
       return;
     }
     if (touched && !next.editable) {
       // The record stopped being an editable JSON document under the
       // draft — adopting it would hide the draft and Save; keep the
       // document with the honest note instead.
-      if (current.gone !== true) setSlot({ ...current, gone: true });
+      markGone();
       return;
     }
-    if (current.gone !== true && next.text === current.text && next.editable === current.editable) return;
+    const shown = current.gone !== true && current.away !== true;
+    if (shown && next.text === current.text && next.editable === current.editable) return;
     setSlot(next);
     if (!touched) setDraftText(null);
-  }, [frameId, database, store, primaryKeyWire, inspectedTabId]);
+  }, [database, store, primaryKeyWire, inspectedTabId, reads, frame, seat]);
 
   const runSync = useCallback(() => {
     void syncDocument();
   }, [syncDocument]);
+
+  // The tab hands another frame — the record's row was opened again
+  // after the page made its frames anew. The address moved, not the
+  // document: one already shown catches up through it and keeps its
+  // draft.
+  useEffect(() => {
+    if (!frame.handed(frameId)) return;
+    if (docRef.current === null) void fetchDocument();
+    else void syncDocument();
+  }, [frameId, frame, fetchDocument, syncDocument]);
 
   const subscribeInvalidations = useCallback((listener: () => void) => {
     const host = getStorageInspectorHost();
@@ -201,7 +252,7 @@ export function IdbRecordEditorTab({
   }, [inspectedTabId]);
 
   useDocumentSync({
-    enabled: doc !== null && !saving,
+    enabled: (doc !== null || slot === 'away') && !saving,
     sync: runSync,
     subscribe: subscribeInvalidations,
   });
@@ -209,9 +260,17 @@ export function IdbRecordEditorTab({
   const handleSave = useCallback(async (): Promise<boolean> => {
     const host = getStorageInspectorHost();
     const tabId = inspectedTabId;
-    if (!host || tabId === null || draftText === null) return false;
+    if (!host || tabId === null || draftText === null || !savable) return false;
     setSaving(true);
-    const result = await host.writeIndexedDbRecord(tabId, frameId, database, store, primaryKeyWire, draftText);
+    const result = await host.writeIndexedDbRecord(
+      tabId,
+      frame.current(),
+      database,
+      store,
+      primaryKeyWire,
+      draftText,
+      frame.origin,
+    );
     setSaving(false);
     if (result.ok) {
       // Commit-then-refetch through the read path — the document becomes
@@ -220,8 +279,10 @@ export function IdbRecordEditorTab({
       return true;
     }
     setSaveError(result.reason ?? 'write');
+    // The read path says why: the store may be out of reach.
+    void syncDocument();
     return false;
-  }, [draftText, frameId, database, store, primaryKeyWire, fetchDocument, inspectedTabId]);
+  }, [draftText, savable, frame, database, store, primaryKeyWire, fetchDocument, syncDocument, inspectedTabId]);
 
   useEffect(() => {
     registerSave?.(handleSave);
@@ -265,6 +326,7 @@ export function IdbRecordEditorTab({
           ? null
           : t('panel.storage.doc.idb.nonJsonNote');
   const errorNote = saveError === null ? null : t(WRITE_FAILURE_NOTES[saveError]);
+  const awayNote = t('panel.storage.doc.awayNote', { origin: storeKeyParts(tab.storeKey).origin });
 
   return (
     <div className="dt-storagedoc">
@@ -303,10 +365,11 @@ export function IdbRecordEditorTab({
         <span className="dt-storagedoc-toolbar-spacer" />
         {doc?.editable === true && (
           <StorageDocSaveButton
-            savable={dirty}
+            savable={savable}
             saving={saving}
             dirty={dirty}
             saveHint={t('panel.storage.doc.idb.saveHint')}
+            blockedHint={awayNote}
             isActiveDocument={isActiveDocument}
             onSave={() => void saved.ask(handleSave)}
           />
@@ -369,7 +432,8 @@ export function IdbRecordEditorTab({
           />
         </Suspense>
       )}
-      {doc?.gone === true && (
+      {doc?.away === true && <div className="dt-storagedoc-note">{awayNote}</div>}
+      {doc?.gone === true && doc.away !== true && (
         <div className="dt-storagedoc-note">
           {t('panel.storage.doc.idb.goneNote')}
           <button
@@ -391,6 +455,8 @@ export function IdbRecordEditorTab({
       )}
       {slot === 'loading' ? (
         <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
+      ) : slot === 'away' ? (
+        <div className="dt-empty">{awayNote}</div>
       ) : slot === 'unavailable' ? (
         <div className="dt-empty-hero">
           <strong>{t('panel.storage.doc.idb.unavailableTitle')}</strong>

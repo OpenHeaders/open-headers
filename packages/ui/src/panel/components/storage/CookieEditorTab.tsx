@@ -55,6 +55,7 @@ import {
 } from '../../data/cookies/cookie-jar-cache';
 import { checkCookieWrite } from '../../data/cookies/cookie-write-check';
 import { type CookieInspectorTab, cookieTabId } from '../../data/inspector-tab';
+import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from '../detail/cookies/CookieEditFields';
 import { useCookieConflictTier } from '../detail/cookies/useCookieConflictTier';
@@ -118,7 +119,7 @@ export function CookieEditorTab({
   // reads before it writes, and says here why it did not write.
   const [jar, setJar] = useState<readonly SiteJarCookie[] | null>(null);
   const [saveBlock, setSaveBlock] = useState<string | null>(null);
-  const fetchTokenRef = useRef(0);
+  const reads = useDocumentReads();
 
   const { cookieKey, handOff } = tab;
   const isDraft = cookieKey === null;
@@ -146,18 +147,19 @@ export function CookieEditorTab({
   const seedConflicts = conflictTier.seed;
 
   const fetchDocument = useCallback(async () => {
-    const token = ++fetchTokenRef.current;
     if (cookieKey === null) {
       // A draft: the handed-over form is the document.
+      reads.supersede();
       const form = handOff ?? emptyEditForm();
       setSlot({ jar: null, canonical: form });
       setValues(form);
       setSaveError(null);
       return;
     }
+    const lands = reads.own();
     setSlot('loading');
     const site = await fetchSiteJarCookiesOnce(scopeUrl);
-    if (token !== fetchTokenRef.current) return;
+    if (!lands()) return;
     setJar(site);
     const held = site?.find((c) => jarKeysSameCookie(jarCookieToKey(c), cookieKey)) ?? null;
     if (held === null) {
@@ -171,7 +173,7 @@ export function CookieEditorTab({
       seedConflicts(canonical);
     }
     setSaveError(null);
-  }, [scopeUrl, cookieKey, handOff, seedConflicts]);
+  }, [scopeUrl, cookieKey, handOff, seedConflicts, reads]);
 
   useEffect(() => {
     void fetchDocument();
@@ -203,9 +205,10 @@ export function CookieEditorTab({
   // flips the document back to loading.
   const syncDocument = useCallback(async () => {
     if (docRef.current === null || cookieKey === null) return;
-    const token = ++fetchTokenRef.current;
+    const lands = reads.catchUp();
+    if (lands === null) return;
     const site = await fetchSiteJarCookiesOnce(scopeUrl);
-    if (token !== fetchTokenRef.current) return;
+    if (!lands()) return;
     const current = docRef.current;
     if (current === null || site === null) return;
     const jar = site.find((c) => jarKeysSameCookie(jarCookieToKey(c), cookieKey)) ?? null;
@@ -221,7 +224,7 @@ export function CookieEditorTab({
     if (current.gone !== true && editFormsEqual(next, current.canonical)) return;
     setValues(mergeEditFormWithCanonical(current.canonical, form, next));
     setSlot({ jar, canonical: next });
-  }, [scopeUrl, cookieKey]);
+  }, [scopeUrl, cookieKey, reads]);
 
   const runSync = useCallback(() => {
     void syncDocument();

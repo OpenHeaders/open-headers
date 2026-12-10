@@ -27,10 +27,14 @@ import type {
   IdbRecordsPage,
   StorageInspectorHost,
   StorageQuota,
+  StoreRead,
 } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** No frame answered for the store: nothing is said of the entry. */
+const UNREACHED: { reached: false } = { reached: false };
 
 const NAV: HostNavigation = {
   switchViewMode: () => Promise.resolve({ opened: false }),
@@ -101,7 +105,8 @@ function installHost() {
   );
   const readIndexedDbRecords = vi.fn(() => Promise.resolve(structuredClone(IDB_PAGE)));
   const readIndexedDbRecordDocument = vi.fn(
-    (): Promise<IdbRecordDocument | null> => Promise.resolve({ text: '{\n  "id": 1\n}', editable: true }),
+    (): Promise<StoreRead<IdbRecordDocument>> =>
+      Promise.resolve({ reached: true, entry: { text: '{\n  "id": 1\n}', editable: true } }),
   );
   const deleteIndexedDbRecord = vi.fn(() => Promise.resolve(true));
   const clearIndexedDbStore = vi.fn(() => Promise.resolve(true));
@@ -124,7 +129,7 @@ function installHost() {
   const host: StorageInspectorHost = {
     listScopes,
     readDomStorage,
-    readDomStorageValue: vi.fn(() => Promise.resolve(null)),
+    readDomStorageValue: vi.fn(() => Promise.resolve(UNREACHED)),
     writeDomStorage: vi.fn(() => Promise.resolve(true)),
     renameDomStorage: vi.fn(() => Promise.resolve({ ok: true })),
     removeDomStorage: vi.fn(() => Promise.resolve(true)),
@@ -138,7 +143,7 @@ function installHost() {
     deleteIndexedDbDatabase,
     listCaches,
     readCacheEntries,
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota,
     clearSiteData,
     setQuotaOverride,

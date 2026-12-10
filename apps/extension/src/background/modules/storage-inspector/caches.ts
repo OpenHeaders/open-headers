@@ -23,6 +23,7 @@ import {
 } from './cdp-plane-caches';
 import { getAttachedStorageCdpSend } from './cdp-tier';
 import { frameSecurityOrigin } from './frame-origin';
+import { storeOriginArg } from './standard-plane';
 import {
   CACHE_PAGE_SIZE_DEFAULT,
   CACHE_PAGE_SIZE_MAX,
@@ -77,17 +78,21 @@ export async function getCacheStorageEntryDocument(
   cache: string,
   url: string,
   method: string,
-): Promise<{ document: CacheEntryDocumentWire | null }> {
+  origin?: string,
+): Promise<{ document: CacheEntryDocumentWire | null; unreachable?: boolean }> {
   if (typeof cache !== 'string' || typeof url !== 'string' || typeof method !== 'string') return { document: null };
+  const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await getCacheEntryDocumentViaCdp(send, origin, cache, url, method);
+    // The CDP domain reads by the frame's origin of the moment: one that
+    // is no longer the store's is left to the frame's own answer.
+    const frameOrigin = await frameSecurityOrigin(tabId, frameId);
+    if (frameOrigin !== null && (storeOrigin === null || frameOrigin === storeOrigin)) {
+      const viaCdp = await getCacheEntryDocumentViaCdp(send, frameOrigin, cache, url, method);
       if (viaCdp !== null) return { document: viaCdp };
     }
   }
-  return getCacheEntryDocumentInjected(tabId, frameId, cache, url, method);
+  return getCacheEntryDocumentInjected(tabId, frameId, cache, url, method, storeOrigin);
 }
 
 export async function deleteCacheStorageCache(tabId: number, frameId: number, cache: string): Promise<{ ok: boolean }> {
@@ -109,15 +114,19 @@ export async function deleteCacheStorageEntry(
   cache: string,
   url: string,
   method: string,
+  origin?: string,
 ): Promise<{ ok: boolean }> {
   if (typeof cache !== 'string' || typeof url !== 'string' || typeof method !== 'string') return { ok: false };
+  const storeOrigin = storeOriginArg(origin);
   const send = getAttachedStorageCdpSend(tabId);
   if (send) {
-    const origin = await frameSecurityOrigin(tabId, frameId);
-    if (origin !== null) {
-      const viaCdp = await deleteCacheEntryViaCdp(send, origin, cache, url);
+    // As on the document read: a frame whose origin of the moment is not
+    // the store's is left to refuse the delete itself.
+    const frameOrigin = await frameSecurityOrigin(tabId, frameId);
+    if (frameOrigin !== null && (storeOrigin === null || frameOrigin === storeOrigin)) {
+      const viaCdp = await deleteCacheEntryViaCdp(send, frameOrigin, cache, url);
       if (viaCdp !== null) return viaCdp;
     }
   }
-  return deleteCacheEntryInjected(tabId, frameId, cache, url, method);
+  return deleteCacheEntryInjected(tabId, frameId, cache, url, method, storeOrigin);
 }

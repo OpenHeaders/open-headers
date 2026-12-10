@@ -378,6 +378,8 @@ export const panelStorage = {
   'panel.storage.doc.formatInfoRawDesc': 'Die exakten gespeicherten Bytes.',
   'panel.storage.doc.unavailableSub':
     'Vielleicht wurde es gelöscht, oder der Frame lässt sich gerade nicht lesen — Aktualisieren versucht es erneut.',
+  'panel.storage.doc.awayNote':
+    '{origin} lässt sich auf dieser Seite gerade nicht lesen — es wird erneut gelesen, sobald das wieder geht.',
   'panel.storage.doc.clippedSuffix': ({ count }, locale) =>
     plural(locale, Number(count), { one: '… ({count} weiteres Zeichen)', other: '… ({count} weitere Zeichen)' }),
   // Cookie document.

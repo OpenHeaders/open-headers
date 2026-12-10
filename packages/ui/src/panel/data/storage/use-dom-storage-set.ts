@@ -159,7 +159,8 @@ export function useDomStorageSet(
   const fetchFullValue = useCallback(
     async (store: StorageStore, key: string): Promise<DomStorageFullValue | null> => {
       if (!host || tabId === null) return null;
-      return host.readDomStorageValue(tabId, store.scope.frameId, area, key);
+      const read = await host.readDomStorageValue(tabId, store.scope.frameId, area, key);
+      return read.reached ? read.entry : null;
     },
     [host, tabId, area],
   );

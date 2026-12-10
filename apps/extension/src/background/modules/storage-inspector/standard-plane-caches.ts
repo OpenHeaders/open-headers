@@ -111,12 +111,17 @@ export async function readCacheEntriesInPage(
   }
 }
 
+/** `origin` names the store the read is for — a frame that holds
+ *  another origin by now says so (`otherOrigin`) and nothing of the
+ *  entry. */
 export async function readCacheEntryDocumentInPage(
   cache: string,
   url: string,
   method: string,
   bodyMax: number,
-): Promise<{ document: CacheEntryDocumentWire | null }> {
+  origin?: string | null,
+): Promise<{ document: CacheEntryDocumentWire | null; otherOrigin?: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { document: null, otherOrigin: true };
   if (typeof caches === 'undefined') return { document: null };
   try {
     // Same ghost guard as the reads — open() creates a missing cache.
@@ -169,7 +174,15 @@ export async function deleteCacheInPage(cache: string): Promise<{ ok: boolean }>
   }
 }
 
-export async function deleteCacheEntryInPage(cache: string, url: string, method: string): Promise<{ ok: boolean }> {
+/** `origin` names the store the delete is for — a frame that holds
+ *  another origin by now deletes nothing. */
+export async function deleteCacheEntryInPage(
+  cache: string,
+  url: string,
+  method: string,
+  origin?: string | null,
+): Promise<{ ok: boolean }> {
+  if (typeof origin === 'string' && self.origin !== origin) return { ok: false };
   if (typeof caches === 'undefined') return { ok: false };
   try {
     // Same ghost guard as the reads — open() creates a missing cache.
@@ -215,14 +228,19 @@ export async function getCacheEntryDocumentInjected(
   cache: string,
   url: string,
   method: string,
-): Promise<{ document: CacheEntryDocumentWire | null }> {
+  origin: string | null,
+): Promise<{ document: CacheEntryDocumentWire | null; unreachable?: boolean }> {
   const result = await runInFrame(tabId, frameId, readCacheEntryDocumentInPage, [
     cache,
     url,
     method,
     CACHE_BODY_DOCUMENT_MAX,
+    origin,
   ]);
-  if (!result || typeof result.document?.body !== 'string') return { document: null };
+  // No answer for the store is not a missing entry: the frame is gone,
+  // holds another origin, or refuses scripts.
+  if (!result || result.otherOrigin) return { document: null, unreachable: true };
+  if (typeof result.document?.body !== 'string') return { document: null };
   return { document: result.document };
 }
 
@@ -237,7 +255,8 @@ export async function deleteCacheEntryInjected(
   cache: string,
   url: string,
   method: string,
+  origin: string | null,
 ): Promise<{ ok: boolean }> {
-  const result = await runInFrame(tabId, frameId, deleteCacheEntryInPage, [cache, url, method]);
+  const result = await runInFrame(tabId, frameId, deleteCacheEntryInPage, [cache, url, method, origin]);
   return { ok: result?.ok === true };
 }

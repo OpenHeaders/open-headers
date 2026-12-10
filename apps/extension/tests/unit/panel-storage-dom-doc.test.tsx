@@ -12,10 +12,17 @@
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { DomStorageEntryEditorTab } from '@openheaders/ui/panel/components/storage/DomStorageEntryEditorTab';
+import { InspectedTabContext } from '@openheaders/ui/panel/data/inspected-tab-context';
 import { buildDomStorageEntryTab } from '@openheaders/ui/panel/data/inspector-tab';
 import { notifyDomStorageWrite } from '@openheaders/ui/panel/data/storage/dom-storage-write-notifier';
-import type { DomStorageFullValue, StorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
+import type {
+  DomStorageFullValue,
+  StorageInspectorHost,
+  StorageScope,
+  StoreRead,
+} from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
+import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
 import { formatBody } from '@openheaders/ui/shared/body-format';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
@@ -116,9 +123,15 @@ function installHost(
   readDomStorageValue: StorageInspectorHost['readDomStorageValue'],
   writeDomStorage: StorageInspectorHost['writeDomStorage'] = vi.fn(() => Promise.resolve(false)),
   renameDomStorage: StorageInspectorHost['renameDomStorage'] = vi.fn(() => Promise.resolve({ ok: false })),
+  // The page lists the tab's store, read through the tab's own frame.
+  listScopes: StorageInspectorHost['listScopes'] = vi.fn(() =>
+    Promise.resolve([
+      { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true },
+    ]),
+  ),
 ) {
   const host: StorageInspectorHost = {
-    listScopes: vi.fn(() => Promise.resolve(null)),
+    listScopes,
     readDomStorage: vi.fn(() => Promise.resolve(null)),
     readDomStorageValue,
     writeDomStorage,
@@ -127,14 +140,14 @@ function installHost(
     clearDomStorage: vi.fn(() => Promise.resolve(false)),
     listIndexedDb: vi.fn(() => Promise.resolve(null)),
     readIndexedDbRecords: vi.fn(() => Promise.resolve(null)),
-    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(null)),
+    readIndexedDbRecordDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     writeIndexedDbRecord: vi.fn(() => Promise.resolve({ ok: false })),
     deleteIndexedDbRecord: vi.fn(() => Promise.resolve(false)),
     clearIndexedDbStore: vi.fn(() => Promise.resolve(false)),
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(false)),
     listCaches: vi.fn(() => Promise.resolve(null)),
     readCacheEntries: vi.fn(() => Promise.resolve(null)),
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota: vi.fn(() => Promise.resolve(null)),
     clearSiteData: vi.fn(() => Promise.resolve(false)),
     setQuotaOverride: vi.fn(() => Promise.resolve(false)),
@@ -145,9 +158,23 @@ function installHost(
   setStorageInspectorHost(host);
 }
 
-function fullValue(value: string): Promise<DomStorageFullValue | null> {
-  return Promise.resolve({ value, tooLarge: false });
+type EntryRead = StoreRead<DomStorageFullValue>;
+
+/** No frame answered for the store: nothing is said of the entry. */
+const UNREACHED: { reached: false } = { reached: false };
+/** The store's frame answered: it holds no such entry. */
+const MISSING: EntryRead = { reached: true, entry: null };
+const TOO_LARGE: EntryRead = { reached: true, entry: { value: null, tooLarge: true } };
+
+function found(value: string): EntryRead {
+  return { reached: true, entry: { value, tooLarge: false } };
 }
+
+function fullValue(value: string): Promise<EntryRead> {
+  return Promise.resolve(found(value));
+}
+
+const ORIGIN = 'https://openheaders.io';
 
 const TAB = buildDomStorageEntryTab({
   storeKey: 'https://openheaders.io',
@@ -172,7 +199,7 @@ describe('DomStorageEntryEditorTab', () => {
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
-    expect(read).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme');
+    expect(read).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', ORIGIN);
     expect(viewer.value).toBe('dark');
     expect(viewer.readOnly).toBe(false);
     expect(viewer.getAttribute('data-language')).toBe('plaintext');
@@ -236,9 +263,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('saves a value-only edit through the plain write and re-fetches', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'light', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('light'));
     const write = vi.fn(() => Promise.resolve(true));
     installHost(read, write);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
@@ -247,7 +274,7 @@ describe('DomStorageEntryEditorTab', () => {
     fireEvent.change(viewer, { target: { value: 'light' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'light');
+    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'light', ORIGIN);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true));
   });
@@ -269,7 +296,7 @@ describe('DomStorageEntryEditorTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onRenamed).toHaveBeenCalledWith('oh-appearance'));
-    expect(rename).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'oh-appearance', 'light');
+    expect(rename).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'oh-appearance', 'light', ORIGIN);
     expect(write).not.toHaveBeenCalled();
   });
 
@@ -310,7 +337,7 @@ describe('DomStorageEntryEditorTab', () => {
   });
 
   it('gates a value past the edit ceiling as a read-only too-large state', async () => {
-    installHost(vi.fn(() => Promise.resolve({ value: null, tooLarge: true })));
+    installHost(vi.fn(() => Promise.resolve(TOO_LARGE)));
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     expect(await screen.findByText('Too large to open')).toBeTruthy();
@@ -321,9 +348,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('degrades to the honest empty state when the entry is gone, and Refresh retries', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: null, tooLarge: false })
-      .mockResolvedValue({ value: 'back', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(MISSING)
+      .mockResolvedValue(found('back'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -380,15 +407,15 @@ describe('DomStorageEntryEditorTab', () => {
     expect(save).toBeDefined();
     const ok = save ? await save() : false;
     expect(ok).toBe(true);
-    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'light');
+    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', 'light', ORIGIN);
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
   });
 
   it('silently adopts an external value change while pristine (live canonical)', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'light', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('light'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -402,9 +429,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('keeps a touched value draft while the canonical underneath advances', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'theirs', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('theirs'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -419,9 +446,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('keeps a dirty editor with an honest note when the entry is deleted underneath', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue(null as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(MISSING);
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -436,9 +463,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('re-seeds a clean editor to the honest empty state when the entry is deleted underneath', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue(null as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(MISSING);
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -450,10 +477,10 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('chips a touched draft when the value ALSO changed in the browser — Use saved adopts, Keep mine dismisses until the next divergence', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValueOnce({ value: 'theirs', tooLarge: false })
-      .mockResolvedValue({ value: 'theirs-2', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValueOnce(found('theirs'))
+      .mockResolvedValue(found('theirs-2'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -483,9 +510,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('Open merge view resolves a value conflict through the 3-pane dialog — the merged text becomes the draft', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'theirs', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('theirs'));
     installHost(read);
     // The merge commit toasts via App.useApp() — the provider must exist.
     render(
@@ -521,9 +548,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('cancelling the merge dialog is inert — the draft and the conflict note stay', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'theirs', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('theirs'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -543,9 +570,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('a convergent edit (draft equals the new live value) never chips', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue({ value: 'same', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(found('same'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -560,9 +587,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('deleted-under-you: Discard my edits drops the drafts to the honest empty state', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: 'dark', tooLarge: false })
-      .mockResolvedValue(null as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('dark'))
+      .mockResolvedValue(MISSING);
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -627,7 +654,7 @@ describe('DomStorageEntryEditorTab', () => {
     fireEvent.change(viewer, { target: { value: edited } });
     fireEvent.click(save);
     // The wire write is the MINIFIED re-emission — the stored profile.
-    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', '{"nested":{"ok":false}}');
+    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', '{"nested":{"ok":false}}', ORIGIN);
   });
 
   it('Raw-mode edits pass through verbatim — whitespace included', async () => {
@@ -645,7 +672,7 @@ describe('DomStorageEntryEditorTab', () => {
     const rawEdit = '{"nested":{ "ok":true }}';
     fireEvent.change(viewer, { target: { value: rawEdit } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', rawEdit);
+    expect(write).toHaveBeenCalledWith(42, 0, 'local', 'oh-theme', rawEdit, ORIGIN);
   });
 
   it('a non-JSON value opens Raw with Formatted disabled', async () => {
@@ -660,9 +687,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('an external advance under a pristine Formatted editor reseeds the view', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: '{"a":1}', tooLarge: false })
-      .mockResolvedValue({ value: '{"a":2}', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('{"a":1}'))
+      .mockResolvedValue(found('{"a":2}'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -676,9 +703,9 @@ describe('DomStorageEntryEditorTab', () => {
 
   it('the conflict tier and the merge panes keep comparing WIRE text under a Formatted edit', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ value: '{"a":1}', tooLarge: false })
-      .mockResolvedValue({ value: '{"a":9}', tooLarge: false } as DomStorageFullValue | null);
+      .fn<StorageInspectorHost['readDomStorageValue']>()
+      .mockResolvedValueOnce(found('{"a":1}'))
+      .mockResolvedValue(found('{"a":9}'));
     installHost(read);
     render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -704,5 +731,251 @@ describe('DomStorageEntryEditorTab', () => {
     await screen.findByTestId('code-viewer');
     fireEvent.click(screen.getByText('Reveal in Storage'));
     expect(onReveal).toHaveBeenCalledWith('local');
+  });
+});
+
+/** The document as a tab of the strip holds it: shown, or kept mounted
+ *  behind another tab. */
+function tabOfStrip(active: boolean, frameId: number, inspectedTab = 42) {
+  return (
+    <InspectedTabContext.Provider value={inspectedTab}>
+      <TabActiveProvider value={active}>
+        <DomStorageEntryEditorTab tab={{ ...TAB, frameId }} onRevealInStorage={vi.fn()} />
+      </TabActiveProvider>
+    </InspectedTabContext.Provider>
+  );
+}
+
+/** The tab's store, read through `frameId`. */
+function storeAt(frameId: number): StorageScope {
+  return { frameId, origin: ORIGIN, url: `${ORIGIN}/`, isMainFrame: false };
+}
+
+/** A page whose stores the test moves under the document. */
+function pageListing(scopes: readonly StorageScope[]) {
+  const page = { scopes };
+  const listScopes = vi.fn<StorageInspectorHost['listScopes']>(() => Promise.resolve(page.scopes));
+  return { page, listScopes };
+}
+
+const AWAY = /can’t be read on this page right now/;
+
+function shownValue(): string {
+  return (screen.getByTestId('code-viewer') as HTMLTextAreaElement).value;
+}
+
+function framesRead(read: { mock: { calls: unknown[][] } }): unknown[] {
+  return read.mock.calls.map((call) => call[1]);
+}
+
+describe('DomStorageEntryEditorTab — the frame its store is read through', () => {
+  it('a document behind another tab, handed a new frame and shown in one step, shows the entry read through it', async () => {
+    const read = vi.fn((_tabId: number, frameId: number) => fullValue(frameId === 9 ? 'nine' : 'seven'));
+    installHost(read);
+    const view = render(tabOfStrip(false, 7));
+    await screen.findByTestId('code-viewer');
+    expect(shownValue()).toBe('seven');
+
+    view.rerender(tabOfStrip(true, 9));
+
+    await waitFor(() => expect(shownValue()).toBe('nine'));
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('a read the document waits on lands though a catch-up starts beside it', async () => {
+    const read = vi.fn((tabId: number) => fullValue(tabId === 43 ? 'of-the-other-tab' : 'dark'));
+    installHost(read);
+    const view = render(tabOfStrip(false, 0, 42));
+    await screen.findByTestId('code-viewer');
+
+    // Another inspected tab and the document shown, in one step: its own
+    // read and a shown tab's catch-up start together.
+    view.rerender(tabOfStrip(true, 0, 43));
+
+    await waitFor(() => expect(shownValue()).toBe('of-the-other-tab'));
+  });
+
+  it('an entry whose frame is gone is read through the frame its store has now, and saved through it', async () => {
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      frameId === 9 ? fullValue('dark') : Promise.resolve<EntryRead>(UNREACHED),
+    );
+    const write = vi.fn(() => Promise.resolve(true));
+    const { listScopes } = pageListing([storeAt(9)]);
+    installHost(read, write, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    expect(viewer.value).toBe('dark');
+    expect(framesRead(read)).toEqual([5, 9]);
+    expect(listScopes).toHaveBeenCalledWith(42);
+
+    fireEvent.change(viewer, { target: { value: 'light' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(write).toHaveBeenCalledWith(42, 9, 'local', 'oh-theme', 'light', ORIGIN);
+  });
+
+  it('an entry its store’s frame says is gone is unavailable at once — the page is asked nothing', async () => {
+    const read = vi.fn(() => Promise.resolve(MISSING));
+    const { listScopes } = pageListing([storeAt(9)]);
+    installHost(read, undefined, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    expect(await screen.findByText('Entry no longer available')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(listScopes).not.toHaveBeenCalled();
+  });
+
+  it('a document opened while its store is out of reach says so, never that the entry is gone, and reads it by itself once the page holds the store again', async () => {
+    const { page, listScopes } = pageListing([]);
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      frameId === 9 ? fullValue('dark') : Promise.resolve<EntryRead>(UNREACHED),
+    );
+    installHost(read, undefined, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(screen.getByText(/^https:\/\/openheaders\.io can’t be read/)).toBeTruthy();
+    expect(screen.queryByText('Entry no longer available')).toBeNull();
+    expect(screen.queryByTestId('code-viewer')).toBeNull();
+
+    page.scopes = [storeAt(9)];
+    notifyDomStorageWrite();
+
+    await waitFor(() => expect(shownValue()).toBe('dark'));
+    expect(screen.queryByText(AWAY)).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('a shown entry whose store goes out of reach keeps its value and the typing, says so, and holds Save until the store is back', async () => {
+    const { page, listScopes } = pageListing([storeAt(5)]);
+    const reach: { frame: number | null } = { frame: 5 };
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      frameId === reach.frame ? fullValue('dark') : Promise.resolve<EntryRead>(UNREACHED),
+    );
+    const write = vi.fn(() => Promise.resolve(true));
+    installHost(read, write, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: 'my-draft' } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.hasAttribute('disabled')).toBe(false);
+
+    // The tab goes to another site: no frame answers for the store.
+    reach.frame = null;
+    page.scopes = [];
+    notifyDomStorageWrite();
+
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownValue()).toBe('my-draft');
+    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByText(/deleted in the browser/)).toBeNull();
+    expect(screen.queryByText('Entry no longer available')).toBeNull();
+
+    // Back, its frame made again under another id.
+    reach.frame = 9;
+    page.scopes = [storeAt(9)];
+    notifyDomStorageWrite();
+
+    await waitFor(() => expect(screen.queryByText(AWAY)).toBeNull());
+    expect(shownValue()).toBe('my-draft');
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    expect(write).toHaveBeenCalledWith(42, 9, 'local', 'oh-theme', 'my-draft', ORIGIN);
+  });
+
+  it('a clean shown entry whose store goes out of reach keeps its last value, and takes the store’s value when it is back', async () => {
+    const reach: { value: string | null } = { value: 'dark' };
+    const read = vi.fn(() => (reach.value === null ? Promise.resolve<EntryRead>(UNREACHED) : fullValue(reach.value)));
+    installHost(read);
+    render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
+    await screen.findByTestId('code-viewer');
+
+    reach.value = null;
+    notifyDomStorageWrite();
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownValue()).toBe('dark');
+
+    reach.value = 'light';
+    notifyDomStorageWrite();
+    await waitFor(() => expect(shownValue()).toBe('light'));
+    expect(screen.queryByText(AWAY)).toBeNull();
+  });
+
+  it('an entry deleted while its store was out of reach is said gone once the store’s frame answers', async () => {
+    const reach: { answer: EntryRead } = { answer: found('dark') };
+    installHost(vi.fn(() => Promise.resolve(reach.answer)));
+    render(<DomStorageEntryEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
+    await screen.findByTestId('code-viewer');
+
+    reach.answer = UNREACHED;
+    notifyDomStorageWrite();
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+
+    reach.answer = MISSING;
+    notifyDomStorageWrite();
+    expect(await screen.findByText('Entry no longer available')).toBeTruthy();
+    expect(screen.queryByText(AWAY)).toBeNull();
+  });
+
+  it('typing is kept when the page makes the frame again under the document', async () => {
+    const { page, listScopes } = pageListing([storeAt(5)]);
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      frameId === page.scopes[0].frameId ? fullValue('dark') : Promise.resolve<EntryRead>(UNREACHED),
+    );
+    installHost(read, undefined, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: 'my-draft' } });
+    page.scopes = [storeAt(9)];
+    notifyDomStorageWrite();
+    await waitFor(() => expect(framesRead(read)).toEqual([5, 5, 9]));
+    // A second catch-up reads straight through the new frame: the first has landed by then.
+    notifyDomStorageWrite();
+    await waitFor(() => expect(framesRead(read)).toEqual([5, 5, 9, 9]));
+
+    expect(shownValue()).toBe('my-draft');
+    expect(screen.queryByText(AWAY)).toBeNull();
+    expect(screen.queryByText(/deleted in the browser/)).toBeNull();
+    expect(screen.queryByText('Entry no longer available')).toBeNull();
+    expect(listScopes).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Save the frame refuses is re-checked through the read path: the store out of reach is said, the typing kept', async () => {
+    const { page, listScopes } = pageListing([storeAt(5)]);
+    const reach: { frame: number | null } = { frame: 5 };
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      frameId === reach.frame ? fullValue('dark') : Promise.resolve<EntryRead>(UNREACHED),
+    );
+    // The frame holds another origin by the time Save is pressed: it writes nothing.
+    const write = vi.fn(() => Promise.resolve(false));
+    installHost(read, write, undefined, listScopes);
+    render(<DomStorageEntryEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: 'my-draft' } });
+    reach.frame = null;
+    page.scopes = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(write).toHaveBeenCalledWith(42, 5, 'local', 'oh-theme', 'my-draft', ORIGIN);
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownValue()).toBe('my-draft');
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('a frame handed to a shown document with typing in it keeps the typing', async () => {
+    const read = vi.fn((_tabId: number, _frameId: number) => fullValue('dark'));
+    installHost(read);
+    const view = render(tabOfStrip(true, 5));
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: 'my-draft' } });
+
+    view.rerender(tabOfStrip(true, 9));
+
+    await waitFor(() => expect(framesRead(read).at(-1)).toBe(9));
+    expect(shownValue()).toBe('my-draft');
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 });

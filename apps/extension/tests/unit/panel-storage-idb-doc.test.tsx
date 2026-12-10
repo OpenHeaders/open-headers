@@ -11,8 +11,14 @@ import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { IdbRecordEditorTab } from '@openheaders/ui/panel/components/storage/IdbRecordEditorTab';
 import { buildIdbRecordTab } from '@openheaders/ui/panel/data/inspector-tab';
-import type { IdbRecordDocument, StorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
+import type {
+  IdbRecordDocument,
+  StorageInspectorHost,
+  StorageScope,
+  StoreRead,
+} from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
+import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,11 +118,17 @@ function installHost(
   readIndexedDbRecordDocument: StorageInspectorHost['readIndexedDbRecordDocument'],
   writeIndexedDbRecord: StorageInspectorHost['writeIndexedDbRecord'] = vi.fn(() => Promise.resolve({ ok: false })),
   subscribeStorageInvalidations: StorageInspectorHost['subscribeStorageInvalidations'] = () => () => {},
+  // The page lists the tab's store, read through the tab's own frame.
+  listScopes: StorageInspectorHost['listScopes'] = vi.fn(() =>
+    Promise.resolve([
+      { frameId: 0, origin: 'https://openheaders.io', url: 'https://openheaders.io/', isMainFrame: true },
+    ]),
+  ),
 ) {
   const host: StorageInspectorHost = {
-    listScopes: vi.fn(() => Promise.resolve(null)),
+    listScopes,
     readDomStorage: vi.fn(() => Promise.resolve(null)),
-    readDomStorageValue: vi.fn(() => Promise.resolve(null)),
+    readDomStorageValue: vi.fn(() => Promise.resolve(UNREACHED)),
     writeDomStorage: vi.fn(() => Promise.resolve(false)),
     renameDomStorage: vi.fn(() => Promise.resolve({ ok: false })),
     removeDomStorage: vi.fn(() => Promise.resolve(false)),
@@ -130,7 +142,7 @@ function installHost(
     deleteIndexedDbDatabase: vi.fn(() => Promise.resolve(false)),
     listCaches: vi.fn(() => Promise.resolve(null)),
     readCacheEntries: vi.fn(() => Promise.resolve(null)),
-    readCacheEntryDocument: vi.fn(() => Promise.resolve(null)),
+    readCacheEntryDocument: vi.fn(() => Promise.resolve(UNREACHED)),
     readQuota: vi.fn(() => Promise.resolve(null)),
     clearSiteData: vi.fn(() => Promise.resolve(false)),
     setQuotaOverride: vi.fn(() => Promise.resolve(false)),
@@ -140,6 +152,19 @@ function installHost(
   };
   setStorageInspectorHost(host);
 }
+
+type RecordRead = StoreRead<IdbRecordDocument>;
+
+/** No frame answered for the store: nothing is said of the record. */
+const UNREACHED: { reached: false } = { reached: false };
+/** The store's frame answered: it holds no such record. */
+const MISSING: RecordRead = { reached: true, entry: null };
+
+function found(entry: IdbRecordDocument): RecordRead {
+  return { reached: true, entry };
+}
+
+const ORIGIN = 'https://openheaders.io';
 
 const TAB = buildIdbRecordTab({
   storeKey: 'https://openheaders.io',
@@ -162,12 +187,12 @@ afterEach(() => {
 describe('IdbRecordEditorTab', () => {
   it('fetches the document with the tab coordinates and renders exact JSON as Source', async () => {
     const doc: IdbRecordDocument = { text: '{\n  "user": "user-1",\n  "seq": 1\n}', editable: true };
-    const read = vi.fn(() => Promise.resolve<IdbRecordDocument | null>(doc));
+    const read = vi.fn(() => Promise.resolve(found(doc)));
     installHost(read);
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const viewer = await screen.findByTestId('code-viewer');
-    expect(read).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', '{"a":[{"s":"user-1"},{"n":1}]}');
+    expect(read).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', '{"a":[{"s":"user-1"},{"n":1}]}', ORIGIN);
     expect(viewer.getAttribute('data-language')).toBe('json');
     expect((viewer as HTMLTextAreaElement).value).toBe(doc.text);
     // Exact JSON carries no read-only note.
@@ -175,7 +200,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('switches to the Preview tree for exact-JSON documents', async () => {
-    installHost(vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{"user": "user-1"}', editable: true })));
+    installHost(vi.fn(() => Promise.resolve(found({ text: '{"user": "user-1"}', editable: true }))));
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const preview = await screen.findByRole('tab', { name: 'Preview' });
@@ -187,11 +212,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('renders a JSON-ish document read-only: note shown, non-json language, Preview disabled without a tree', async () => {
-    installHost(
-      vi.fn(() =>
-        Promise.resolve<IdbRecordDocument | null>({ text: '{\n  "when": Date("2026-07-08")\n}', editable: false }),
-      ),
-    );
+    installHost(vi.fn(() => Promise.resolve(found({ text: '{\n  "when": Date("2026-07-08")\n}', editable: false }))));
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const viewer = await screen.findByTestId('code-viewer');
@@ -203,25 +224,27 @@ describe('IdbRecordEditorTab', () => {
   it('previews a JSON-ish document through the host-serialized tree', async () => {
     installHost(
       vi.fn(() =>
-        Promise.resolve<IdbRecordDocument | null>({
-          text: '{\n  "when": Date("2026-07-08")\n}',
-          editable: false,
-          preview: {
-            kind: 'container',
-            label: '{2}',
-            entries: [
-              { key: '"when": ', node: { kind: 'atom', type: 'tag', text: 'Date("2026-07-08T00:00:00.000Z")' } },
-              {
-                key: '"lookup": ',
-                node: {
-                  kind: 'container',
-                  label: 'Map(1)',
-                  entries: [{ key: '"a" => ', node: { kind: 'atom', type: 'number', text: '1' } }],
+        Promise.resolve(
+          found({
+            text: '{\n  "when": Date("2026-07-08")\n}',
+            editable: false,
+            preview: {
+              kind: 'container',
+              label: '{2}',
+              entries: [
+                { key: '"when": ', node: { kind: 'atom', type: 'tag', text: 'Date("2026-07-08T00:00:00.000Z")' } },
+                {
+                  key: '"lookup": ',
+                  node: {
+                    kind: 'container',
+                    label: 'Map(1)',
+                    entries: [{ key: '"a" => ', node: { kind: 'atom', type: 'number', text: '1' } }],
+                  },
                 },
-              },
-            ],
-          },
-        }),
+              ],
+            },
+          }),
+        ),
       ),
     );
     const { container } = render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
@@ -248,7 +271,7 @@ describe('IdbRecordEditorTab', () => {
   it('mirrors dirty up through onDirtyChange and registers its save action', async () => {
     const write = vi.fn(() => Promise.resolve({ ok: true }));
     installHost(
-      vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{\n  "seq": 1\n}', editable: true })),
+      vi.fn(() => Promise.resolve(found({ text: '{\n  "seq": 1\n}', editable: true }))),
       write,
     );
     const onDirtyChange = vi.fn();
@@ -275,14 +298,12 @@ describe('IdbRecordEditorTab', () => {
     expect(save).toBeDefined();
     const ok = save ? await save() : false;
     expect(ok).toBe(true);
-    expect(write).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', TAB.primaryKeyWire, '{\n  "seq": 2\n}');
+    expect(write).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', TAB.primaryKeyWire, '{\n  "seq": 2\n}', ORIGIN);
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
   });
 
   it('notes a truncated document', async () => {
-    installHost(
-      vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{"a"…', editable: false, truncated: true })),
-    );
+    installHost(vi.fn(() => Promise.resolve(found({ text: '{"a"…', editable: false, truncated: true }))));
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
     expect(await screen.findByText(/Truncated at the size cap/)).toBeTruthy();
   });
@@ -290,9 +311,9 @@ describe('IdbRecordEditorTab', () => {
   it('degrades to the honest empty state when the record is gone, and Refresh retries', async () => {
     const doc: IdbRecordDocument = { text: '1', editable: true };
     const read = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(doc as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(MISSING)
+      .mockResolvedValue(found(doc));
     installHost(read);
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -304,7 +325,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('routes Reveal in Storage back to the originating store', async () => {
-    installHost(vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{}', editable: true })));
+    installHost(vi.fn(() => Promise.resolve(found({ text: '{}', editable: true }))));
     const onReveal = vi.fn();
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={onReveal} />);
 
@@ -314,7 +335,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('derives dirty from draft-vs-document equality and gates Save on it', async () => {
-    installHost(vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{\n  "seq": 1\n}', editable: true })));
+    installHost(vi.fn(() => Promise.resolve(found({ text: '{\n  "seq": 1\n}', editable: true }))));
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
@@ -330,7 +351,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('never offers Save or an editable buffer for a read-only document', async () => {
-    installHost(vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: 'Date("x")', editable: false })));
+    installHost(vi.fn(() => Promise.resolve(found({ text: 'Date("x")', editable: false }))));
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
     const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
@@ -340,9 +361,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('saves the draft through the seam and re-fetches through the read path', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true } as IdbRecordDocument | null)
-      .mockResolvedValue({ text: '{\n  "seq": 2\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 2\n}', editable: true }));
     const write = vi.fn(() => Promise.resolve({ ok: true }));
     installHost(read, write);
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
@@ -351,7 +372,7 @@ describe('IdbRecordEditorTab', () => {
     fireEvent.change(viewer, { target: { value: '{\n  "seq": 2\n}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(write).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', TAB.primaryKeyWire, '{\n  "seq": 2\n}');
+    expect(write).toHaveBeenCalledWith(42, 0, 'oh-store-app', 'orders', TAB.primaryKeyWire, '{\n  "seq": 2\n}', ORIGIN);
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true));
   });
@@ -359,7 +380,7 @@ describe('IdbRecordEditorTab', () => {
   it('renders the reasoned failure note, keeps the draft, and clears the note on edit', async () => {
     const write = vi.fn(() => Promise.resolve({ ok: false, reason: 'key-changed' as const }));
     installHost(
-      vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{\n  "seq": 1\n}', editable: true })),
+      vi.fn(() => Promise.resolve(found({ text: '{\n  "seq": 1\n}', editable: true }))),
       write,
     );
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
@@ -376,7 +397,7 @@ describe('IdbRecordEditorTab', () => {
   });
 
   it('arms Refresh while dirty — only the confirm discards the draft', async () => {
-    const read = vi.fn(() => Promise.resolve<IdbRecordDocument | null>({ text: '{\n  "seq": 1\n}', editable: true }));
+    const read = vi.fn(() => Promise.resolve(found({ text: '{\n  "seq": 1\n}', editable: true })));
     installHost(read);
     render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
 
@@ -398,9 +419,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('silently adopts an external change on a host invalidation push while pristine', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 2\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 2\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (tabId, kind, listener) => {
       expect(tabId).toBe(42);
@@ -421,9 +442,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('keeps a touched draft while the canonical underneath advances', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 9\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 9\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -443,9 +464,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('keeps a dirty editor with an honest note when the record is deleted underneath', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue(null as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(MISSING);
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -465,9 +486,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('re-seeds a clean editor to the honest empty state when the record is deleted underneath', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue(null as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(MISSING);
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -484,9 +505,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('chips a touched draft when the record ALSO changed in the browser — Use saved adopts the live text', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 9\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 9\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -514,9 +535,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('Keep mine dismisses across syncs of the same canonical', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 9\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 9\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -543,9 +564,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('Open merge view resolves a record conflict through the 3-pane dialog — the merged text becomes the draft', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 9\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 9\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -587,9 +608,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('cancelling the merge dialog is inert — the draft and the conflict note stay', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue({ text: '{\n  "seq": 9\n}', editable: true } as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(found({ text: '{\n  "seq": 9\n}', editable: true }));
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -614,9 +635,9 @@ describe('IdbRecordEditorTab', () => {
 
   it('deleted-under-you: Discard my edits drops the draft to the honest empty state', async () => {
     const read = vi
-      .fn()
-      .mockResolvedValueOnce({ text: '{\n  "seq": 1\n}', editable: true })
-      .mockResolvedValue(null as IdbRecordDocument | null);
+      .fn<StorageInspectorHost['readIndexedDbRecordDocument']>()
+      .mockResolvedValueOnce(found({ text: '{\n  "seq": 1\n}', editable: true }))
+      .mockResolvedValue(MISSING);
     const captured: { invalidate: (() => void) | null } = { invalidate: null };
     installHost(read, undefined, (_tabId, _kind, listener) => {
       captured.invalidate = listener;
@@ -633,5 +654,219 @@ describe('IdbRecordEditorTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard my edits' }));
     expect(await screen.findByText('Record no longer available')).toBeTruthy();
     expect(screen.queryByText(/deleted or changed shape/)).toBeNull();
+  });
+});
+
+/** The document as a tab of the strip holds it: shown, or kept mounted
+ *  behind another tab. */
+function tabOfStrip(active: boolean, frameId: number) {
+  return (
+    <TabActiveProvider value={active}>
+      <IdbRecordEditorTab tab={{ ...TAB, frameId }} onRevealInStorage={vi.fn()} />
+    </TabActiveProvider>
+  );
+}
+
+/** The tab's store, read through `frameId`. */
+function storeAt(frameId: number): StorageScope {
+  return { frameId, origin: ORIGIN, url: `${ORIGIN}/`, isMainFrame: false };
+}
+
+/** A page whose stores the test moves under the document. */
+function pageListing(scopes: readonly StorageScope[]) {
+  const page = { scopes };
+  const listScopes = vi.fn<StorageInspectorHost['listScopes']>(() => Promise.resolve(page.scopes));
+  return { page, listScopes };
+}
+
+/** A host that pushes "went stale" when the test says so. */
+function invalidations() {
+  const captured: { invalidate: (() => void) | null } = { invalidate: null };
+  const subscribe: StorageInspectorHost['subscribeStorageInvalidations'] = (_tabId, _kind, listener) => {
+    captured.invalidate = listener;
+    return () => {};
+  };
+  const push = async () => {
+    await waitFor(() => expect(captured.invalidate).not.toBeNull());
+    captured.invalidate?.();
+  };
+  return { subscribe, push };
+}
+
+const AWAY = /can’t be read on this page right now/;
+
+function recordOf(seq: number): IdbRecordDocument {
+  return { text: `{\n  "seq": ${seq}\n}`, editable: true };
+}
+
+function shownText(): string {
+  return (screen.getByTestId('code-viewer') as HTMLTextAreaElement).value;
+}
+
+function framesRead(read: { mock: { calls: unknown[][] } }): unknown[] {
+  return read.mock.calls.map((call) => call[1]);
+}
+
+describe('IdbRecordEditorTab — the frame its store is read through', () => {
+  it('a document behind another tab, handed a new frame and shown in one step, shows the record read through it', async () => {
+    const read = vi.fn((_tabId: number, frameId: number) => Promise.resolve(found(recordOf(frameId))));
+    installHost(read);
+    const view = render(tabOfStrip(false, 7));
+    await screen.findByTestId('code-viewer');
+    expect(shownText()).toBe(recordOf(7).text);
+
+    view.rerender(tabOfStrip(true, 9));
+
+    await waitFor(() => expect(shownText()).toBe(recordOf(9).text));
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('a record whose frame is gone is read through the frame its store has now, and saved through it', async () => {
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      Promise.resolve<RecordRead>(frameId === 9 ? found(recordOf(1)) : UNREACHED),
+    );
+    const write = vi.fn(() => Promise.resolve({ ok: true }));
+    const { listScopes } = pageListing([storeAt(9)]);
+    installHost(read, write, undefined, listScopes);
+    render(<IdbRecordEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    expect(viewer.value).toBe(recordOf(1).text);
+    expect(framesRead(read)).toEqual([5, 9]);
+    expect(listScopes).toHaveBeenCalledWith(42);
+
+    fireEvent.change(viewer, { target: { value: recordOf(2).text } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(write).toHaveBeenCalledWith(42, 9, 'oh-store-app', 'orders', TAB.primaryKeyWire, recordOf(2).text, ORIGIN);
+  });
+
+  it('a record its store’s frame says is gone is unavailable at once — the page is asked nothing', async () => {
+    const read = vi.fn(() => Promise.resolve(MISSING));
+    const { listScopes } = pageListing([storeAt(9)]);
+    installHost(read, undefined, undefined, listScopes);
+    render(<IdbRecordEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    expect(await screen.findByText('Record no longer available')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(listScopes).not.toHaveBeenCalled();
+  });
+
+  it('a document opened while its store is out of reach says so, never that the record is gone, and reads it by itself once the page holds the store again', async () => {
+    const { page, listScopes } = pageListing([]);
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      Promise.resolve<RecordRead>(frameId === 9 ? found(recordOf(1)) : UNREACHED),
+    );
+    const { subscribe, push } = invalidations();
+    installHost(read, undefined, subscribe, listScopes);
+    render(<IdbRecordEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(screen.queryByText('Record no longer available')).toBeNull();
+    expect(screen.queryByTestId('code-viewer')).toBeNull();
+
+    page.scopes = [storeAt(9)];
+    await push();
+
+    await waitFor(() => expect(shownText()).toBe(recordOf(1).text));
+    expect(screen.queryByText(AWAY)).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('a shown record whose store goes out of reach keeps its text and the typing, says so, and holds Save until the store is back', async () => {
+    const { page, listScopes } = pageListing([storeAt(5)]);
+    const reach: { frame: number | null } = { frame: 5 };
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      Promise.resolve<RecordRead>(frameId === reach.frame ? found(recordOf(1)) : UNREACHED),
+    );
+    const write = vi.fn(() => Promise.resolve({ ok: true }));
+    const { subscribe, push } = invalidations();
+    installHost(read, write, subscribe, listScopes);
+    render(<IdbRecordEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: recordOf(5).text } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save.hasAttribute('disabled')).toBe(false);
+
+    // The tab goes to another site: no frame answers for the store.
+    reach.frame = null;
+    page.scopes = [];
+    await push();
+
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownText()).toBe(recordOf(5).text);
+    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByText(/deleted or changed shape/)).toBeNull();
+    expect(screen.queryByText('Record no longer available')).toBeNull();
+
+    // Back, its frame made again under another id.
+    reach.frame = 9;
+    page.scopes = [storeAt(9)];
+    await push();
+
+    await waitFor(() => expect(screen.queryByText(AWAY)).toBeNull());
+    expect(shownText()).toBe(recordOf(5).text);
+    expect(save.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(save);
+    expect(write).toHaveBeenCalledWith(42, 9, 'oh-store-app', 'orders', TAB.primaryKeyWire, recordOf(5).text, ORIGIN);
+  });
+
+  it('a record deleted while its store was out of reach is said gone once the store’s frame answers', async () => {
+    const reach: { answer: RecordRead } = { answer: found(recordOf(1)) };
+    const { subscribe, push } = invalidations();
+    installHost(
+      vi.fn(() => Promise.resolve(reach.answer)),
+      undefined,
+      subscribe,
+    );
+    render(<IdbRecordEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
+    await screen.findByTestId('code-viewer');
+
+    reach.answer = UNREACHED;
+    await push();
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownText()).toBe(recordOf(1).text);
+
+    reach.answer = MISSING;
+    await push();
+    expect(await screen.findByText('Record no longer available')).toBeTruthy();
+    expect(screen.queryByText(AWAY)).toBeNull();
+  });
+
+  it('a Save the frame refuses is re-checked through the read path: the store out of reach is said, the typing kept', async () => {
+    const { page, listScopes } = pageListing([storeAt(5)]);
+    const reach: { frame: number | null } = { frame: 5 };
+    const read = vi.fn((_tabId: number, frameId: number) =>
+      Promise.resolve<RecordRead>(frameId === reach.frame ? found(recordOf(1)) : UNREACHED),
+    );
+    // The frame holds another origin by the time Save is pressed: it writes nothing.
+    const write = vi.fn(() => Promise.resolve({ ok: false, reason: 'gone' as const }));
+    installHost(read, write, undefined, listScopes);
+    render(<IdbRecordEditorTab tab={{ ...TAB, frameId: 5 }} onRevealInStorage={vi.fn()} />);
+
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: recordOf(5).text } });
+    reach.frame = null;
+    page.scopes = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(write).toHaveBeenCalledWith(42, 5, 'oh-store-app', 'orders', TAB.primaryKeyWire, recordOf(5).text, ORIGIN);
+    expect(await screen.findByText(AWAY)).toBeTruthy();
+    expect(shownText()).toBe(recordOf(5).text);
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('a frame handed to a shown document with typing in it keeps the typing', async () => {
+    const read = vi.fn((_tabId: number, _frameId: number) => Promise.resolve(found(recordOf(1))));
+    installHost(read);
+    const view = render(tabOfStrip(true, 5));
+    const viewer = (await screen.findByTestId('code-viewer')) as HTMLTextAreaElement;
+    fireEvent.change(viewer, { target: { value: recordOf(5).text } });
+
+    view.rerender(tabOfStrip(true, 9));
+
+    await waitFor(() => expect(framesRead(read).at(-1)).toBe(9));
+    expect(shownText()).toBe(recordOf(5).text);
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 });
