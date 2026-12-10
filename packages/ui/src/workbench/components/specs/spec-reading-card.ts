@@ -12,7 +12,8 @@
  * A plain value says where the text writes it, for a page that writes
  * it anew, and so does a description and a list of names — each only
  * where what says it writes it itself: one read through a reference is
- * another part's to change and says no place.
+ * another part's to change and says no place, and nor does anything
+ * read under it (`writesItself`).
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
@@ -30,7 +31,7 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
 import { SPEC_FORMAT_LABELS } from './spec-format-labels';
-import type { SpecFollowed, SpecReading } from './spec-reading';
+import { type SpecFollowed, type SpecReading, writesItself } from './spec-reading';
 
 /** A reference as a name, leading to its part where the text holds one. */
 export function namePart(reading: SpecReading, ref: string): SpecCardTypePart {
@@ -64,7 +65,7 @@ export function describedAt(
 ): Pick<SpecCardBody, 'description' | 'descriptionAt'> {
   const said = described(read.value);
   const at = [...read.path, 'description'];
-  return read.ref === undefined && reading.takesTextAt(at) ? { ...said, descriptionAt: at } : said;
+  return writesItself(read) && reading.takesTextAt(at) ? { ...said, descriptionAt: at } : said;
 }
 
 export function standsFor(reading: SpecReading, followed: SpecFollowed): { ref?: SpecCardTypePart } {
@@ -83,7 +84,7 @@ export function isPlain(value: unknown): boolean {
  */
 export function writtenAt(reading: SpecReading, read: SpecFollowed, ...names: string[]): readonly string[] | undefined {
   const at = [...read.path, ...names];
-  return read.ref === undefined && reading.plainKindAt(at) !== null ? at : undefined;
+  return writesItself(read) && reading.plainKindAt(at) !== null ? at : undefined;
 }
 
 /**
@@ -94,7 +95,7 @@ export function writtenAt(reading: SpecReading, read: SpecFollowed, ...names: st
  */
 export function listedAt(reading: SpecReading, read: SpecFollowed, keyword: string): readonly string[] | undefined {
   const at = [...read.path, keyword];
-  return read.ref === undefined && reading.takesItemsAt(at) ? at : undefined;
+  return writesItself(read) && reading.takesItemsAt(at) ? at : undefined;
 }
 
 /**

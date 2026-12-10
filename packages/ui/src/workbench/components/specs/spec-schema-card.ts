@@ -21,7 +21,7 @@ import {
   type SpecCardField,
 } from './spec-card-shapes';
 import { isRecord, own, refOf, text, valueAt } from './spec-doc-values';
-import type { SpecFollowed, SpecPart, SpecReading } from './spec-reading';
+import { placeUnder, type SpecFollowed, type SpecPart, type SpecReading } from './spec-reading';
 import { described, describedAt, namePart } from './spec-reading-card';
 
 /** A map of named entries that each say a default, allowed values or examples — a server's variables, a channel's parameters. */
@@ -62,7 +62,7 @@ export function schemaPartCard(
   const written = valueAt(reading.root, part.path);
   const named = refOf(written) !== undefined;
   // What a schema read through a reference says is that schema's to change.
-  const at = read.ref === undefined ? read.path : undefined;
+  const at = placeUnder(read);
   const type = schemaType(dialect, written);
   const facts = schemaFacts(dialect, read.value);
   const { fields, keyword } = schemaFieldsRead(dialect, read.value, at);

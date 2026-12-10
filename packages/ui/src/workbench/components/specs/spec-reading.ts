@@ -6,6 +6,11 @@
  * place where a page writes by itself. Read off the text and never
  * stored.
  *
+ * What is read says whether the part that reads it writes it itself
+ * (`writesItself`): a value reached through a reference is another
+ * part's to change, and so is everything read under it — a word each
+ * value read under a holder is given as it is read (`heldBy`).
+ *
  * Which entries of a document are parts, and which part a place is
  * inside, is its format's to say (`asyncapi-reading`,
  * `openapi-reading`): a format's reader holds each part it reads, and
@@ -48,6 +53,40 @@ export interface SpecFollowed {
   path: readonly string[];
   /** The first reference followed, as written. */
   ref?: string;
+  /**
+   * What holds the value was read through a reference: the value is
+   * written in another part, though no reference was followed to the
+   * value itself (`heldBy`).
+   */
+  ofAnother?: true;
+}
+
+/**
+ * Whether what was read is written by the part that reads it: through
+ * no reference, itself and everything it is written under. What a
+ * reference names is another part's to change, and so is all that part
+ * holds.
+ */
+export function writesItself(read: SpecFollowed): boolean {
+  return read.ref === undefined && read.ofAnother !== true;
+}
+
+/**
+ * What was read under a holder, said as the holder's: under one that
+ * does not write itself it is another part's too, however deep it
+ * stands.
+ */
+export function heldBy(holder: SpecFollowed, read: SpecFollowed): SpecFollowed {
+  return writesItself(holder) ? read : { ...read, ofAnother: true };
+}
+
+/**
+ * Where what was read writes an entry, by the names from the text's
+ * root down to it — its own place, or one under names of its own;
+ * undefined where it is another part's to change.
+ */
+export function placeUnder(read: SpecFollowed, ...names: string[]): readonly string[] | undefined {
+  return writesItself(read) ? [...read.path, ...names] : undefined;
 }
 
 /** What refers to a part: a part, or a place that is none, named by the section it is in. */

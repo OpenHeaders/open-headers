@@ -74,6 +74,7 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, type Json, list, own, pointerSegments, refOf, text, valueAt } from './spec-doc-values';
+import { heldBy } from './spec-reading';
 import {
   described,
   describedAt,
@@ -443,11 +444,10 @@ function replyFields(reader: Reader, reply: AsyncApiFollowed): SpecCardField[] {
 function replySection(reader: Reader, read: AsyncApiFollowed): SpecCardSection[] {
   const reply = reader.reading.follow(own(read.value, 'reply'), [...read.path, 'reply']);
   if (reply.ref === undefined && !isRecord(reply.value)) return [];
-  // What an operation read through a reference says of its reply is that operation's to change.
-  const said = read.ref !== undefined && reply.ref === undefined ? { ...reply, ref: read.ref } : reply;
   return [
     {
-      ...factsSection({ kind: 'label', label: 'reply' }, replyFields(reader, said)),
+      // What an operation read through a reference says of its reply is that operation's to change.
+      ...factsSection({ kind: 'label', label: 'reply' }, replyFields(reader, heldBy(read, reply))),
       ...standsFor(reader.reading, reply),
     },
   ];
