@@ -169,6 +169,18 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notSent': 'Esta solicitud no se pudo enviar de nuevo.',
   'panel.inspector.sendAgain.bodyNotKept':
     'El cuerpo de esta solicitud no se conservó, así que no se puede enviar de nuevo.',
+  'panel.inspector.sendAgain.needsDebugMode':
+    'Enviar de nuevo una solicitud con cuerpo requiere el modo de depuración.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'Esta solicitud se hizo antes de activar el modo de depuración, por lo que no se conservó su cuerpo.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'Esta solicitud se hizo antes de que se abrieran las DevTools, por lo que no se conservó su cuerpo.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'Esta solicitud se hizo con el modo de depuración activado; para enviarla de nuevo debe estar activado.',
+  'panel.inspector.sendAgain.inFlight': 'Esta solicitud aún no ha terminado.',
+  'panel.inspector.sendAgain.notPageCode': 'Solo se envía de nuevo un fetch o un XHR hecho por el código de la página.',
+  'panel.inspector.sendAgain.notThePage':
+    'Esta solicitud la hizo un marco dentro de la página o un worker, no la página misma.',
   'panel.inspector.sendAgain.ask.title': '¿Enviar esta solicitud de nuevo?',
   'panel.inspector.sendAgain.ask.body':
     'La página vuelve a hacer esta solicitud {method}. Lo que hizo la primera vez ocurre una segunda vez.',

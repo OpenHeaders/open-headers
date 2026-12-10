@@ -24,6 +24,8 @@ export type SendAgainRefusal =
   | 'in-flight'
   /** The record does not hold the request itself. */
   | 'not-kept'
+  /** The capture that built the record keeps no request body at all. */
+  | 'body-never-held'
   /** The record does not hold, whole, the body the page produced. */
   | 'body-not-kept';
 
@@ -52,6 +54,8 @@ export type SendAgainHostRefusal =
   | 'unknown-request'
   /** Made by an inner frame, or by nothing the record ties to the tab's own page. */
   | 'not-the-page'
+  /** Made under the debugger, which is no longer on the tab: nothing ties the row to the page shown. */
+  | 'debugger-off'
   /** The tab has left the page that made it. */
   | 'page-gone'
   /** It may change something, and the ask did not carry the person's yes. */
@@ -114,6 +118,11 @@ function headerValue(request: HarRequest, lowerName: string): string | undefined
   return request.headers.find((header) => header.name.toLowerCase() === lowerName)?.value;
 }
 
+/** Whether the capture with no feed built the entry: it keeps no request body. */
+function keepsNoBody(entry: InspectorHarEntry): boolean {
+  return entry._ohEntrySource === 'webrequest-partial';
+}
+
 /**
  * Whether the entry's request headers are the wire's own, its
  * `Content-Length` among them. The capture with no feed takes them from the
@@ -121,7 +130,7 @@ function headerValue(request: HarRequest, lowerName: string): string | undefined
  * nothing about a body.
  */
 function listsTheWireLength(entry: InspectorHarEntry): boolean {
-  return entry._ohHeaderCapture?.request === 'effective' && entry._ohEntrySource !== 'webrequest-partial';
+  return entry._ohHeaderCapture?.request === 'effective' && !keepsNoBody(entry);
 }
 
 /**
@@ -176,7 +185,7 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   const method = request.method.toUpperCase();
   const safeMethod = method === 'GET' || method === 'HEAD';
   const body = safeMethod ? null : pageBody(lifecycle, request, listsTheWireLength(first));
-  if (body === undefined) return { kind: 'refuse', reason: 'body-not-kept' };
+  if (body === undefined) return { kind: 'refuse', reason: keepsNoBody(first) ? 'body-never-held' : 'body-not-kept' };
 
   const headers: (readonly [string, string])[] = [];
   for (const header of request.headers) {

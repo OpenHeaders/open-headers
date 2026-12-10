@@ -179,6 +179,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notSent': 'Diese Anfrage konnte nicht erneut gesendet werden.',
   'panel.inspector.sendAgain.bodyNotKept':
     'Der Body dieser Anfrage wurde nicht aufbewahrt, daher kann sie nicht erneut gesendet werden.',
+  'panel.inspector.sendAgain.needsDebugMode': 'Eine Anfrage mit Body erneut zu senden, erfordert den Debug-Modus.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'Diese Anfrage wurde gestellt, bevor der Debug-Modus eingeschaltet war; ihr Body wurde daher nicht aufbewahrt.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'Diese Anfrage wurde gestellt, bevor die DevTools geöffnet waren; ihr Body wurde daher nicht aufbewahrt.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'Diese Anfrage wurde mit eingeschaltetem Debug-Modus gestellt; zum erneuten Senden muss er eingeschaltet sein.',
+  'panel.inspector.sendAgain.inFlight': 'Diese Anfrage ist noch nicht abgeschlossen.',
+  'panel.inspector.sendAgain.notPageCode': 'Nur ein Fetch oder ein XHR aus dem Code der Seite wird erneut gesendet.',
+  'panel.inspector.sendAgain.notThePage':
+    'Diese Anfrage wurde von einem Frame innerhalb der Seite oder von einem Worker gestellt, nicht von der Seite selbst.',
   'panel.inspector.sendAgain.ask.title': 'Diese Anfrage erneut senden?',
   'panel.inspector.sendAgain.ask.body':
     'Die Seite stellt diese {method}-Anfrage erneut. Was sie beim ersten Mal bewirkt hat, geschieht ein zweites Mal.',

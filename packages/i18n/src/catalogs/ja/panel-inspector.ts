@@ -184,6 +184,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageRefused': 'ページはこのリクエストを送信できませんでした。',
   'panel.inspector.sendAgain.notSent': 'このリクエストを再送信できませんでした。',
   'panel.inspector.sendAgain.bodyNotKept': 'このリクエストのボディは保持されていないため、再送信できません。',
+  'panel.inspector.sendAgain.needsDebugMode': 'ボディのあるリクエストを再送信するには、デバッグモードが必要です。',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'このリクエストはデバッグモードをオンにする前に行われたため、ボディは保持されていません。',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'このリクエストは DevTools を開く前に行われたため、ボディは保持されていません。',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'このリクエストはデバッグモードがオンの状態で行われました。再送信するにはデバッグモードをオンにしてください。',
+  'panel.inspector.sendAgain.inFlight': 'このリクエストはまだ完了していません。',
+  'panel.inspector.sendAgain.notPageCode': '再送信できるのは、ページのコードが行った fetch または XHR のみです。',
+  'panel.inspector.sendAgain.notThePage':
+    'このリクエストは、ページ自体ではなく、ページ内のフレームまたはワーカーによって行われました。',
   'panel.inspector.sendAgain.ask.title': 'このリクエストを再送信しますか？',
   'panel.inspector.sendAgain.ask.body':
     'ページがこの {method} リクエストをもう一度行います。最初に起きたことが、もう一度起こります。',

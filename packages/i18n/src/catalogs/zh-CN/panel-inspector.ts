@@ -162,6 +162,13 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageRefused': '页面未能发送此请求。',
   'panel.inspector.sendAgain.notSent': '未能再次发送此请求。',
   'panel.inspector.sendAgain.bodyNotKept': '此请求的请求体未保留，因此无法再次发送。',
+  'panel.inspector.sendAgain.needsDebugMode': '再次发送带请求体的请求需要调试模式。',
+  'panel.inspector.sendAgain.madeBeforeDebugMode': '此请求是在开启调试模式之前发出的，因此未保留其请求体。',
+  'panel.inspector.sendAgain.madeBeforeDevtools': '此请求是在 DevTools 打开之前发出的，因此未保留其请求体。',
+  'panel.inspector.sendAgain.madeUnderDebugMode': '此请求是在调试模式开启时发出的：开启调试模式后才能再次发送。',
+  'panel.inspector.sendAgain.inFlight': '此请求尚未结束。',
+  'panel.inspector.sendAgain.notPageCode': '只有页面代码发出的 fetch 或 XHR 才能再次发送。',
+  'panel.inspector.sendAgain.notThePage': '此请求由页面内的框架或 Worker 发出，而非页面本身。',
   'panel.inspector.sendAgain.ask.title': '再次发送此请求？',
   'panel.inspector.sendAgain.ask.body': '页面会再次发出这个 {method} 请求。它第一次所做的事会再发生一次。',
 

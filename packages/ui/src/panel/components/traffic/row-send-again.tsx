@@ -5,24 +5,74 @@
  *   - The send itself: a refusal is said in a short message.
  *   - The question for a request that may change something: the row's menu
  *     has closed at the press, so the question opens in the menu's place.
+ *   - A request that cannot be sent again: the menu's item is grey and
+ *     opens a card beside it, as a submenu opens, with the sentence that
+ *     says why and the Debug mode control where Debug mode is the way.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { App } from 'antd';
-import { useCallback } from 'react';
-import { cannotSendAgainMessage, type SendAgainQuestion, sendRequestAgain } from '../../data/send-again';
+import { App, ConfigProvider } from 'antd';
+import { useCallback, useRef, useState } from 'react';
+import {
+  type SendAgainQuestion,
+  type SendAgainRefusalReason,
+  sendAgainWhy,
+  sendRequestAgain,
+} from '../../data/send-again';
+import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import { SendAgainAsk } from '../SendAgainAsk';
 
 export function useRowSendAgain(): (requestId: string, confirmed: boolean) => void {
   const t = useT();
   const { message } = App.useApp();
+  const standing = useTabDebugStanding();
   return useCallback(
     (requestId, confirmed) => {
       void sendRequestAgain(requestId, confirmed).then((answer) => {
-        if (!answer.ok) message.error(cannotSendAgainMessage(t, answer.reason));
+        if (!answer.ok) message.error(sendAgainWhy(t, answer.reason, standing).sentence);
       });
     },
-    [t, message],
+    [t, message, standing],
+  );
+}
+
+/**
+ * The menu's greyed "Send again". The card's own popups — the question
+ * the Debug mode switch asks — open inside the card, so a press on them is
+ * a press inside the menu and does not close it; and once something in the
+ * card was pressed the card stays while the pointer crosses to that popup.
+ */
+export function RowSendAgainWhy({ reason }: { reason: SendAgainRefusalReason }) {
+  const t = useT();
+  const standing = useTabDebugStanding();
+  const [open, setOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const why = sendAgainWhy(t, reason, standing);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover card, as the menu's submenus
+    <div
+      className="dt-ctx-item dt-ctx-sub disabled"
+      data-testid="send-again-why-item"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => {
+        if (!cardRef.current?.contains(document.activeElement)) setOpen(false);
+      }}
+    >
+      {/* The label alone is disabled: the card's control is not. */}
+      <span aria-disabled>
+        {t('panel.inspector.sendAgain.action')} {'▸'}
+      </span>
+      {open && (
+        <div ref={cardRef} className="dt-ctx-menu dt-ctx-submenu dt-ctx-why" data-testid="send-again-why">
+          {why.sentence}
+          {why.control != null && (
+            <ConfigProvider getPopupContainer={() => cardRef.current ?? document.body}>
+              <div className="dt-ctx-why-way">{why.control}</div>
+            </ConfigProvider>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -15,6 +15,9 @@
  *   - The user paused the tab (Cancel on the browser's debugging bar): the
  *     switch is already on and says nothing of why content is missing, so
  *     the offer is the pause itself, with Resume.
+ *
+ * The same reading is provided as the tab's standing, for the other
+ * sentences that turn on what keeps a request now.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -22,6 +25,7 @@ import { OwnDebugModeSwitch } from '@openheaders/ui/shared/debug-mode';
 import type React from 'react';
 import { useMemo } from 'react';
 import { type BodyCaptureOffer, BodyCaptureControlContext } from '../data/body-capture-control';
+import { type TabDebugStanding, TabDebugStandingContext } from '../data/tab-debug-standing';
 import { useInspectedTabCdp } from '../data/use-inspected-tab-cdp';
 
 interface OwnBodyCaptureProviderProps {
@@ -42,11 +46,11 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
 }) => {
   const t = useT();
   const { paused, resume, cdpOwned, attaching } = useInspectedTabCdp();
-  const keptNow = ownWindow ? cdpOwned || attaching : true;
-  const offer = useMemo<BodyCaptureOffer>(() => {
+  const debugged = cdpOwned || attaching;
+  const standing = useMemo<TabDebugStanding>(() => {
     if (paused) {
       return {
-        detail: t('shared.chrome.debug.pausedOnTab'),
+        keeping: 'paused',
         control: (
           <button type="button" className="dt-btn dt-btn-primary" data-testid="debug-mode-resume" onClick={resume}>
             {t('shared.chrome.debug.resume')}
@@ -54,6 +58,12 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
         ),
       };
     }
+    if (debugged) return { keeping: 'debug-mode' };
+    return { keeping: ownWindow ? 'nothing' : 'devtools', control: <OwnDebugModeSwitch /> };
+  }, [paused, resume, debugged, ownWindow, t]);
+  const keptNow = ownWindow ? debugged : true;
+  const offer = useMemo<BodyCaptureOffer>(() => {
+    if (paused) return { detail: t('shared.chrome.debug.pausedOnTab'), control: standing.control };
     if (keptNow) {
       const detail = t(
         ownWindow
@@ -63,7 +73,11 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
       if (!onReloadPage) return { detail, control: null };
       return { detail, control: null, reload: { onReload: onReloadPage, shortcut: reloadPageShortcut } };
     }
-    return { detail: t('panel.inspector.bodyState.unavailable.feedClosedWindow'), control: <OwnDebugModeSwitch /> };
-  }, [paused, resume, keptNow, ownWindow, onReloadPage, reloadPageShortcut, t]);
-  return <BodyCaptureControlContext.Provider value={offer}>{children}</BodyCaptureControlContext.Provider>;
+    return { detail: t('panel.inspector.bodyState.unavailable.feedClosedWindow'), control: standing.control };
+  }, [paused, standing, keptNow, ownWindow, onReloadPage, reloadPageShortcut, t]);
+  return (
+    <TabDebugStandingContext.Provider value={standing}>
+      <BodyCaptureControlContext.Provider value={offer}>{children}</BodyCaptureControlContext.Provider>
+    </TabDebugStandingContext.Provider>
+  );
 };

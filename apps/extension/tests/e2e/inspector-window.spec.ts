@@ -80,7 +80,7 @@
  *      row alone: a GET at once, a POST only with the person's yes and with
  *      the body it first carried, and neither once the tab has loaded
  *      another page. With the debugger off a GET is made again the same
- *      way, and a POST is not: its row holds no body.
+ *      way, and a POST is not: its row never held a body.
  *  20. The line over a comparison made ahead of time offers "Send again"
  *      first, filled, with "Reload page" plain beside it. A press has the
  *      page make that one request again without loading: the rule answers
@@ -89,8 +89,13 @@
  *  21. A request that may change something asks first: "Send again" in a
  *      POST's row menu closes the menu and opens the panel's small question
  *      in its place. Cancel sends nothing; the yes has the page make it
- *      once. An upload's body is not kept, and its item is greyed; so is a
- *      POST's made with the debugger off.
+ *      once. An upload's body is not kept: its item is greyed and says so
+ *      in a card beside it. With the debugger off a row made under it says
+ *      it needs Debug mode back, and a POST's row, which never held a body,
+ *      says a body needs Debug mode — each with the switch, which turns
+ *      Debug mode on from the card after its own question; the card then
+ *      says the request was made too early, and the row made under the
+ *      debugger is offered again.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -997,7 +1002,7 @@ test('a listed request is made again by its page, on an ask that names the row a
   const plainPost = await rowsOf('post-plain').getAttribute('data-row-id');
   await expect
     .poll(() => workbench.rpc<Answer>('sendRequestAgain', { tabId, requestId: plainPost, confirmed: true }))
-    .toEqual({ ok: false, reason: 'body-not-kept' });
+    .toEqual({ ok: false, reason: 'body-never-held' });
   await windowPage.waitForTimeout(500);
   expect(carried.get('post-plain')).toEqual(['{"name":"John Doe"}']);
   await heldPage.reload();
@@ -1107,7 +1112,21 @@ test('"Send again" asks first for a request that may change something, where its
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
   await askedTwice('ask-post');
 
-  // An upload's body is not kept: nothing to ask about.
+  const greyItem = menu.getByTestId('send-again-why-item');
+  const why = menu.getByTestId('send-again-why');
+  // A greyed item stands first as the live one does, and says why once the pointer is on it.
+  const openGreyMenu = async (marker: string) => {
+    await rowsOf(marker).first().locator('.dt-col-name-text').click({ button: 'right' });
+    await expect(menu.locator('> *').first()).toHaveText('Send again ▸');
+    await expect(why).toHaveCount(0);
+    await greyItem.hover();
+  };
+  const closeMenu = async () => {
+    await windowPage.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  };
+
+  // An upload's body is not kept: nothing to ask about, and no switch would change it.
   await heldPage.evaluate(() => {
     const form = new FormData();
     form.append('file', new Blob(['hello'], { type: 'text/plain' }), 'note.txt');
@@ -1116,19 +1135,35 @@ test('"Send again" asks first for a request that may change something, where its
   await expect(rowsOf('ask-upload')).toHaveCount(1);
   // The row has ended by now: a request still in flight is greyed too.
   await windowPage.waitForTimeout(500);
-  await openMenu('ask-upload');
-  await expect(sendAgain).toBeDisabled();
-  await windowPage.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
+  await openGreyMenu('ask-upload');
+  await expect(why).toHaveText('The body of this request was not kept, so it cannot be sent again.');
+  await expect(why.getByRole('switch')).toHaveCount(0);
+  await closeMenu();
 
-  // With the debugger off a POST's row holds no body: nothing to ask about either.
+  // With the debugger off, a row made under it is tied to its page by nothing: Debug mode is its way back.
   await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
   await expect.poll(debuggedTabs).toEqual([]);
+  await openGreyMenu('ask-post');
+  await expect(why).toContainText('This request was made with Debug mode on: turn it on to send it again.');
+  await expect(why.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await closeMenu();
+
+  // A POST made now never held a body: a body needs Debug mode, and the card's switch turns it on.
   await post('ask-plain');
   await expect(rowsOf('ask-plain')).toHaveCount(1);
   await windowPage.waitForTimeout(500);
-  await openMenu('ask-plain');
-  await expect(sendAgain).toBeDisabled();
-  await windowPage.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
+  await openGreyMenu('ask-plain');
+  await expect(why).toContainText('Sending a request with a body again needs Debug mode.');
+  await why.getByRole('switch').click();
+  // The switch's own question opens inside the card: the menu stays through the press on its word.
+  await why.getByTestId('debug-mode-ask').getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await expect(why).toHaveText('This request was made before Debug mode was on, so its body was not kept.');
+  expect(carried.get('ask-plain')).toEqual(['{"name":"John Doe"}']);
+  await closeMenu();
+
+  // The debugger is back on the tab, which still shows the page: the row made under it is offered again.
+  await openMenu('ask-post');
+  await expect(sendAgain).toBeEnabled();
+  await closeMenu();
 });

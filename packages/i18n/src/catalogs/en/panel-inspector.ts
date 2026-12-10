@@ -171,6 +171,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',
   'panel.inspector.sendAgain.notSent': 'This request could not be sent again.',
   'panel.inspector.sendAgain.bodyNotKept': 'The body of this request was not kept, so it cannot be sent again.',
+  'panel.inspector.sendAgain.needsDebugMode': 'Sending a request with a body again needs Debug mode.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'This request was made before Debug mode was on, so its body was not kept.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'This request was made before DevTools was open, so its body was not kept.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'This request was made with Debug mode on: turn it on to send it again.',
+  'panel.inspector.sendAgain.inFlight': 'This request has not ended yet.',
+  'panel.inspector.sendAgain.notPageCode': 'Only a fetch or an XHR made by the code of the page is sent again.',
+  'panel.inspector.sendAgain.notThePage':
+    'This request was made by a frame inside the page or by a worker, not by the page itself.',
   'panel.inspector.sendAgain.ask.title': 'Send this request again?',
   'panel.inspector.sendAgain.ask.body':
     'The page makes this {method} request again. What it did the first time happens a second time.',

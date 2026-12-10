@@ -295,8 +295,8 @@ describe('judgeSendAgain', () => {
         return makeLifecycle({ method, har: [entry] });
       };
 
-      it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s is refused: it may have had a body', (method) => {
-        expect(judgeSendAgain(withNoFeed(method), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+      it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('a %s is refused: its capture kept no body', (method) => {
+        expect(judgeSendAgain(withNoFeed(method), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-never-held' });
       });
 
       it.each(['GET', 'HEAD'])('a %s is sent: it has none', (method) => {

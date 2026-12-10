@@ -1,7 +1,7 @@
 /**
  * "Send again" for one listed request, as the panel reads it from its own
  * record with no round trip: whether the request can be made again by its
- * page, and the host's act that makes it.
+ * page, the host's act that makes it, and — where it cannot — why.
  *
  * The request is judged as the host judges it. Who made it is read from the
  * panel's own pages where they can place it: a request of the page shown
@@ -9,13 +9,18 @@
  * list every navigation — none is listed while neither the browser's
  * developer tools nor the debugger is on the tab — so a request they cannot
  * place is still offered where it names its document, and the host, which
- * reads the tab live, settles whose it is at the press. One that names no
- * document — a worker's — is not offered.
+ * reads the tab live, settles whose it is at the press. One that names its
+ * document by the debugger's loader is tied to the page only while the
+ * debugger is on the tab. One that names no document was not made by the
+ * page itself.
  *
  * A request that may change something — anything but a GET or a HEAD — is
  * offered with a question: it is sent only with the person's yes, asked for
- * that one request. Where the record does not hold its body whole, it says
- * so and is not offered.
+ * that one request.
+ *
+ * Why a request cannot be sent is one sentence, read from the reason and
+ * from how Debug mode stands on the tab now — never kept on the row — and
+ * where Debug mode is the way, it comes with the control that brings it.
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
@@ -28,9 +33,10 @@ import {
 } from '@openheaders/core/request-lifecycle';
 import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
-import { useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import type { InspectorRowWithFires } from './inspector-row-projection';
 import { latestPageBinding, type SupersessionAnchor, supersessionAnchorFromPages } from './request-state';
+import { type TabDebugStanding, type TabKeeping, useTabDebugStanding } from './tab-debug-standing';
 
 export type SendAgainRefusalReason = Extract<SendAgainAnswer, { ok: false }>['reason'];
 
@@ -47,33 +53,35 @@ export interface SendAgainOffer {
   readonly ask?: SendAgainQuestion;
 }
 
-/** The request names the document that made it: the host can hold it against the one the tab shows. */
-function namesItsDocument(lifecycle: RequestLifecycle): boolean {
-  return lifecycle.loaderId !== undefined || lifecycle.documentId !== undefined;
+/** The request names its document by the debugger's loader alone, as the host reads it. */
+function namedByLoader(lifecycle: RequestLifecycle): boolean {
+  return lifecycle.documentId === undefined && lifecycle.loaderId !== undefined;
 }
 
 /** A refusal no later press can change: whose request it is does not change. */
 const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-the-page', 'unknown-request']);
 
-/** The offer for a row; `null` where "Send again" is not this row's way. */
-export function readSendAgain(row: InspectorRowWithFires, anchor: SupersessionAnchor): SendAgainOffer | null {
+/**
+ * The offer for a row. `keeping` is what keeps the tab's requests now;
+ * `null` on a surface that cannot say, where the host settles it at the press.
+ */
+export function readSendAgain(
+  row: InspectorRowWithFires,
+  anchor: SupersessionAnchor,
+  keeping: TabKeeping | null,
+): SendAgainOffer {
   const lifecycle = row.lifecycle;
   const requestId = lifecycle.requestId;
   const verdict = judgeSendAgain(lifecycle, requestHeadersWrittenBy(row.fires.map((fire) => fire.ruleSnapshot)));
-  if (verdict.kind === 'refuse') {
-    return verdict.reason === 'body-not-kept' ? { requestId, cannot: 'body-not-kept' } : null;
+  if (verdict.kind === 'refuse') return { requestId, cannot: verdict.reason };
+  const binding = latestPageBinding(lifecycle, anchor);
+  if (binding === 'superseded') return { requestId, cannot: 'page-gone' };
+  if (namedByLoader(lifecycle)) {
+    if (keeping !== null && keeping !== 'debug-mode') return { requestId, cannot: 'debugger-off' };
+  } else if (binding === 'unbound' && lifecycle.documentId === undefined) {
+    return { requestId, cannot: 'not-the-page' };
   }
-  const offer: SendAgainOffer = verdict.safeMethod
-    ? { requestId }
-    : { requestId, ask: { method: verdict.request.method } };
-  switch (latestPageBinding(lifecycle, anchor)) {
-    case 'current':
-      return offer;
-    case 'superseded':
-      return { requestId, cannot: 'page-gone' };
-    case 'unbound':
-      return namesItsDocument(lifecycle) ? offer : null;
-  }
+  return verdict.safeMethod ? { requestId } : { requestId, ask: { method: verdict.request.method } };
 }
 
 /** Whether this host can have a request made again at all. */
@@ -83,10 +91,22 @@ export function hostSendsAgain(): boolean {
 
 /** The offer for a row on this host; `null` on a host that sends nothing again. */
 export function useSendAgainOffer(row: InspectorRowWithFires, pages: readonly Page[]): SendAgainOffer | null {
+  const keeping = useTabDebugStanding()?.keeping ?? null;
   return useMemo(
-    () => (hostSendsAgain() ? readSendAgain(row, supersessionAnchorFromPages(pages)) : null),
-    [row, pages],
+    () => (hostSendsAgain() ? readSendAgain(row, supersessionAnchorFromPages(pages), keeping) : null),
+    [row, pages, keeping],
   );
+}
+
+/**
+ * A request "Send again" was never the way for — not the page's own code, or
+ * one whose record holds no request: a line about it leads on without it.
+ */
+const NEVER_ITS_WAY: ReadonlySet<SendAgainRefusalReason> = new Set(['not-page-code', 'not-kept']);
+
+/** Whether a line about the request speaks of "Send again" at all: its button, or why there is none. */
+export function saidInLine(offer: SendAgainOffer): boolean {
+  return offer.cannot === undefined || !NEVER_ITS_WAY.has(offer.cannot);
 }
 
 /** `confirmed` is the person's yes to the request's own question; a request that asks none is sent without it. */
@@ -96,14 +116,45 @@ export function sendRequestAgain(requestId: string, confirmed: boolean): Promise
   return send(requestId, confirmed).catch((): SendAgainAnswer => ({ ok: false, reason: 'unavailable' }));
 }
 
-const CANNOT_MESSAGE: Partial<Record<SendAgainRefusalReason, MessageKey>> = {
+/** Why a request cannot be sent again: one sentence and, where there is one, the way to change that. */
+export interface SendAgainWhy {
+  readonly sentence: string;
+  readonly control?: ReactNode;
+}
+
+const SENTENCE: Partial<Record<SendAgainRefusalReason, MessageKey>> = {
   'page-gone': 'panel.inspector.sendAgain.pageGone',
   'body-not-kept': 'panel.inspector.sendAgain.bodyNotKept',
   'page-refused': 'panel.inspector.sendAgain.pageRefused',
+  'in-flight': 'panel.inspector.sendAgain.inFlight',
+  'not-page-code': 'panel.inspector.sendAgain.notPageCode',
+  'not-the-page': 'panel.inspector.sendAgain.notThePage',
 };
 
-export function cannotSendAgainMessage(t: Translate, reason: SendAgainRefusalReason): string {
-  return t(CANNOT_MESSAGE[reason] ?? 'panel.inspector.sendAgain.notSent');
+/** A body the capture never held, by what keeps bodies on the tab now. */
+const NEVER_HELD: Record<TabKeeping, MessageKey> = {
+  nothing: 'panel.inspector.sendAgain.needsDebugMode',
+  paused: 'shared.chrome.debug.pausedOnTab',
+  'debug-mode': 'panel.inspector.sendAgain.madeBeforeDebugMode',
+  devtools: 'panel.inspector.sendAgain.madeBeforeDevtools',
+};
+
+export function sendAgainWhy(
+  t: Translate,
+  reason: SendAgainRefusalReason,
+  standing: TabDebugStanding | null,
+): SendAgainWhy {
+  if (reason === 'body-never-held') {
+    if (!standing) return { sentence: t('panel.inspector.sendAgain.bodyNotKept') };
+    const bringsItBack = standing.keeping === 'nothing' || standing.keeping === 'paused';
+    return { sentence: t(NEVER_HELD[standing.keeping]), control: bringsItBack ? standing.control : undefined };
+  }
+  if (reason === 'debugger-off') {
+    if (standing?.keeping === 'paused')
+      return { sentence: t('shared.chrome.debug.pausedOnTab'), control: standing.control };
+    return { sentence: t('panel.inspector.sendAgain.madeUnderDebugMode'), control: standing?.control };
+  }
+  return { sentence: t(SENTENCE[reason] ?? 'panel.inspector.sendAgain.notSent') };
 }
 
 export interface SendAgainPress {

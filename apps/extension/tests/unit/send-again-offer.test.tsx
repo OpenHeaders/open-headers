@@ -3,13 +3,13 @@
  * "Send again" as the panel offers it for one listed request.
  *
  * Pins what the panel reads from its own record — a GET or a HEAD of the
- * page shown is offered, any other method with its question, one of a page
- * the tab has left or whose body was not kept says so, anything else is not
- * offered, and nothing is on a host that cannot send — then the button
- * itself (it leads the reload, waits while its request is in flight, comes
- * back with the reason after a refusal, asks first where the request may
- * change something), the row menu's item, and the question the menu leaves
- * in its place.
+ * page shown is offered, any other method with its question, every other
+ * request says why it cannot be sent, and nothing is on a host that cannot
+ * send — then the sentence for each reason by how Debug mode stands on the
+ * tab, the button itself (it leads the reload, waits while its request is
+ * in flight, comes back with the reason after a refusal, asks first where
+ * the request may change something), the row menu's item with the card
+ * that says why it is grey, and the question the menu leaves in its place.
  */
 
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
@@ -17,12 +17,22 @@ import type { Page } from '@openheaders/core/page-stream';
 import type { SendAgainAnswer } from '@openheaders/core/request-lifecycle';
 import { RequestAgainActions } from '@openheaders/ui/panel/components/detail/RequestAgainActions';
 import { RequestContextMenu } from '@openheaders/ui/panel/components/traffic/RequestContextMenu';
-import { RowSendAgainAsk, type RowSendAgainAskState } from '@openheaders/ui/panel/components/traffic/row-send-again';
+import {
+  RowSendAgainAsk,
+  type RowSendAgainAskState,
+  RowSendAgainWhy,
+} from '@openheaders/ui/panel/components/traffic/row-send-again';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
 import { supersessionAnchorFromPages } from '@openheaders/ui/panel/data/request-state';
-import { readSendAgain, useSendAgainOffer } from '@openheaders/ui/panel/data/send-again';
+import { readSendAgain, sendAgainWhy, useSendAgainOffer } from '@openheaders/ui/panel/data/send-again';
+import {
+  type TabDebugStanding,
+  TabDebugStandingContext,
+  type TabKeeping,
+} from '@openheaders/ui/panel/data/tab-debug-standing';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePage, makeRow, type RowOverrides } from '../__factories__/lifecycle';
 
@@ -30,6 +40,15 @@ const ADDRESS = 'https://api.openheaders.io/v2/user';
 const PAGE_GONE = 'The page that made this request is gone, so it cannot be sent again.';
 const PAGE_REFUSED = 'The page could not send this request.';
 const BODY_NOT_KEPT = 'The body of this request was not kept, so it cannot be sent again.';
+const NEEDS_DEBUG_MODE = 'Sending a request with a body again needs Debug mode.';
+const BEFORE_DEBUG_MODE = 'This request was made before Debug mode was on, so its body was not kept.';
+const BEFORE_DEVTOOLS = 'This request was made before DevTools was open, so its body was not kept.';
+const UNDER_DEBUG_MODE = 'This request was made with Debug mode on: turn it on to send it again.';
+const PAUSED = 'Debug mode is paused on this tab.';
+const IN_FLIGHT = 'This request has not ended yet.';
+const NOT_PAGE_CODE = 'Only a fetch or an XHR made by the code of the page is sent again.';
+const NOT_THE_PAGE = 'This request was made by a frame inside the page or by a worker, not by the page itself.';
+const NOT_SENT = 'This request could not be sent again.';
 const QUESTION = 'Send this request again?';
 const WHAT_A_POST_DOES = 'The page makes this POST request again. What it did the first time happens a second time.';
 const BODY = '{"name":"John Doe"}';
@@ -60,8 +79,29 @@ function finished(over: RowOverrides & { documentId?: string } = {}): InspectorR
 }
 
 const shown = (page: Partial<Page>): Page[] => [{ ...makePage({ startedAtMs: 900 }), ...page }];
-const read = (row: InspectorRowWithFires, pages: readonly Page[]) =>
-  readSendAgain(row, supersessionAnchorFromPages(pages));
+const read = (row: InspectorRowWithFires, pages: readonly Page[], keeping: TabKeeping | null = null) =>
+  readSendAgain(row, supersessionAnchorFromPages(pages), keeping);
+
+/** The row's first entry as the capture with no feed builds it: no request body, ever. */
+function withNoFeed(row: InspectorRowWithFires): InspectorRowWithFires {
+  const [first, ...rest] = row.lifecycle.har;
+  if (!first) throw new Error('the row holds no entry');
+  return {
+    ...row,
+    lifecycle: { ...row.lifecycle, har: [{ ...first, _ohEntrySource: 'webrequest-partial' }, ...rest] },
+  };
+}
+
+const translate = (key: string): string => key;
+
+/** How Debug mode stands on the tab, with a control a case can find. */
+function standing(keeping: TabKeeping): TabDebugStanding {
+  return keeping === 'debug-mode' ? { keeping } : { keeping, control: <button type="button">way: {keeping}</button> };
+}
+
+const under = (keeping: TabKeeping, children: ReactNode) => (
+  <TabDebugStandingContext.Provider value={standing(keeping)}>{children}</TabDebugStandingContext.Provider>
+);
 
 function hostAnswers(answer: SendAgainAnswer | Promise<SendAgainAnswer>) {
   const send = vi.fn(async (_requestId: string, _confirmed: boolean) => answer);
@@ -118,23 +158,62 @@ describe('what the panel reads for a row', () => {
     expect(read(row, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
   });
 
+  it('says the body was never held for a request the capture with no feed listed', () => {
+    const row = withNoFeed(finished({ method: 'POST', documentId: 'D1' }));
+    expect(read(row, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', cannot: 'body-never-held' });
+    expect(read(withNoFeed(finished({ documentId: 'D1' })), shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1' });
+  });
+
+  describe('a request that names its document by the debugger’s loader', () => {
+    const pages = shown({ loaderId: 'L1' });
+
+    it.each<TabKeeping>(['nothing', 'paused', 'devtools'])(
+      'says the debugger is off while %s keeps the tab',
+      (keeping) => {
+        expect(read(finished({ loaderId: 'L1' }), pages, keeping)).toEqual({ requestId: 'r1', cannot: 'debugger-off' });
+        // The pages cannot place it: the debugger is still what would tie it to the page.
+        expect(read(finished({ loaderId: 'L2' }), pages, keeping)).toEqual({ requestId: 'r1', cannot: 'debugger-off' });
+      },
+    );
+
+    it('is offered with the debugger on the tab, and on a surface that cannot say', () => {
+      expect(read(finished({ loaderId: 'L1' }), pages, 'debug-mode')).toEqual({ requestId: 'r1' });
+      expect(read(finished({ loaderId: 'L1' }), pages, null)).toEqual({ requestId: 'r1' });
+    });
+
+    it('says the page is gone first: Debug mode would not bring it back', () => {
+      const left = [...shown({ loaderId: 'L1' }), ...shown({ loaderId: 'L2' })];
+      expect(read(finished({ loaderId: 'L1' }), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
+    });
+  });
+
+  it.each<TabKeeping>(['nothing', 'paused', 'devtools', 'debug-mode'])(
+    'offers a request that names its own document whatever keeps the tab (%s)',
+    (keeping) => {
+      expect(read(finished({ documentId: 'D1' }), shown({ documentId: 'D1' }), keeping)).toEqual({ requestId: 'r1' });
+    },
+  );
+
   it('says the page is gone, not the question, for a request of a page the tab has left', () => {
     const pages = [...shown({ documentId: 'D1' }), ...shown({ documentId: 'D2' })];
     const row = finished({ method: 'POST', documentId: 'D1', harOverrides: { postDataText: BODY } });
     expect(read(row, pages)).toEqual({ requestId: 'r1', cannot: 'page-gone' });
   });
 
-  it('offers nothing for a request that names no document', () => {
-    expect(read(finished(), shown({ documentId: 'D1' }))).toBeNull();
-    expect(read(finished(), [])).toBeNull();
+  it('says the page itself did not make a request that names no document', () => {
+    expect(read(finished(), shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', cannot: 'not-the-page' });
+    expect(read(finished(), [])).toEqual({ requestId: 'r1', cannot: 'not-the-page' });
   });
 
-  it.each<[string, RowOverrides]>([
-    ['a request still in flight', { completedAtMs: undefined, phase: 'pending' }],
-    ['an image', { resourceType: 'image' }],
-    ['a worker’s request', { issuedByWorker: 'service-worker' }],
-  ])('offers nothing for %s', (_what, over) => {
-    expect(read(finished({ documentId: 'D1', ...over }), shown({ documentId: 'D1' }))).toBeNull();
+  it.each<[string, RowOverrides, string]>([
+    ['a request still in flight', { completedAtMs: undefined, phase: 'pending' }, 'in-flight'],
+    ['an image', { resourceType: 'image' }, 'not-page-code'],
+    ['a worker’s request', { issuedByWorker: 'service-worker' }, 'not-page-code'],
+  ])('says why for %s', (_what, over, cannot) => {
+    expect(read(finished({ documentId: 'D1', ...over }), shown({ documentId: 'D1' }))).toEqual({
+      requestId: 'r1',
+      cannot,
+    });
   });
 
   it('offers nothing on a host that cannot have a request made again', () => {
@@ -144,6 +223,66 @@ describe('what the panel reads for a row', () => {
 
     hostAnswers({ ok: true, status: 200 });
     expect(renderHook(() => useSendAgainOffer(row, pages)).result.current).toEqual({ requestId: 'r1' });
+  });
+});
+
+describe('the sentence that says why', () => {
+  const said = (...args: Parameters<typeof sendAgainWhy>) => sendAgainWhy(...args);
+  const key = (reason: Parameters<typeof sendAgainWhy>[1], keeping: TabKeeping | null) =>
+    said(translate as Parameters<typeof sendAgainWhy>[0], reason, keeping ? standing(keeping) : null);
+
+  it('a body never held: by what keeps bodies now, with the way to Debug mode only where it is not on', () => {
+    expect(key('body-never-held', 'nothing')).toMatchObject({
+      sentence: 'panel.inspector.sendAgain.needsDebugMode',
+      control: expect.anything(),
+    });
+    expect(key('body-never-held', 'paused')).toMatchObject({
+      sentence: 'shared.chrome.debug.pausedOnTab',
+      control: expect.anything(),
+    });
+    expect(key('body-never-held', 'debug-mode')).toEqual({
+      sentence: 'panel.inspector.sendAgain.madeBeforeDebugMode',
+      control: undefined,
+    });
+    // DevTools keeps bodies already: its switch would change nothing for the next request.
+    expect(key('body-never-held', 'devtools')).toEqual({
+      sentence: 'panel.inspector.sendAgain.madeBeforeDevtools',
+      control: undefined,
+    });
+    expect(key('body-never-held', null)).toEqual({ sentence: 'panel.inspector.sendAgain.bodyNotKept' });
+  });
+
+  it('a row made under a debugger that is gone: Debug mode is the way, or the pause’s Resume', () => {
+    for (const keeping of ['nothing', 'devtools'] as const) {
+      expect(key('debugger-off', keeping)).toMatchObject({
+        sentence: 'panel.inspector.sendAgain.madeUnderDebugMode',
+        control: expect.anything(),
+      });
+    }
+    expect(key('debugger-off', 'paused')).toMatchObject({
+      sentence: 'shared.chrome.debug.pausedOnTab',
+      control: expect.anything(),
+    });
+    expect(key('debugger-off', null)).toEqual({
+      sentence: 'panel.inspector.sendAgain.madeUnderDebugMode',
+      control: undefined,
+    });
+  });
+
+  it.each([
+    ['in-flight', 'panel.inspector.sendAgain.inFlight'],
+    ['not-page-code', 'panel.inspector.sendAgain.notPageCode'],
+    ['not-the-page', 'panel.inspector.sendAgain.notThePage'],
+    ['page-gone', 'panel.inspector.sendAgain.pageGone'],
+    ['page-refused', 'panel.inspector.sendAgain.pageRefused'],
+    ['body-not-kept', 'panel.inspector.sendAgain.bodyNotKept'],
+    ['not-kept', 'panel.inspector.sendAgain.notSent'],
+    ['unknown-request', 'panel.inspector.sendAgain.notSent'],
+    ['unavailable', 'panel.inspector.sendAgain.notSent'],
+  ] as const)('%s says its own sentence whatever keeps the tab, and carries no control', (reason, sentence) => {
+    for (const keeping of ['nothing', 'paused', 'debug-mode', 'devtools', null] as const) {
+      expect(key(reason, keeping)).toEqual({ sentence });
+    }
   });
 });
 
@@ -203,8 +342,55 @@ describe('the ways to have a request made again', () => {
     render(<RequestAgainActions sendAgain={{ requestId: 'r1', cannot: 'body-not-kept' }} reload={reload} />);
 
     expect(screen.getByTestId('send-again-cannot').textContent).toBe(BODY_NOT_KEPT);
+    expect(screen.queryByTestId('send-again-way')).toBeNull();
     expect(names()).toEqual(['Reload page']);
   });
+
+  it.each<[TabKeeping, string, string[]]>([
+    ['nothing', NEEDS_DEBUG_MODE, ['way: nothing', 'Reload page']],
+    ['paused', PAUSED, ['way: paused', 'Reload page']],
+    ['debug-mode', BEFORE_DEBUG_MODE, ['Reload page']],
+    ['devtools', BEFORE_DEVTOOLS, ['Reload page']],
+  ])(
+    'a body never held, while %s keeps the tab: its sentence, and the way to Debug mode before the reload',
+    (keeping, sentence, buttons) => {
+      const offer = { requestId: 'r1', cannot: 'body-never-held' } as const;
+      render(under(keeping, <RequestAgainActions sendAgain={offer} reload={reload} />));
+
+      expect(screen.getByTestId('send-again-cannot').textContent).toBe(sentence);
+      expect(names()).toEqual(buttons);
+    },
+  );
+
+  it('a row made under a debugger that is gone carries the way to Debug mode', () => {
+    const offer = { requestId: 'r1', cannot: 'debugger-off' } as const;
+    render(under('nothing', <RequestAgainActions sendAgain={offer} reload={reload} />));
+
+    expect(screen.getByTestId('send-again-cannot').textContent).toBe(UNDER_DEBUG_MODE);
+    expect(screen.getByTestId('send-again-way').textContent).toBe('way: nothing');
+  });
+
+  it.each([
+    ['in-flight', IN_FLIGHT],
+    ['not-the-page', NOT_THE_PAGE],
+  ] as const)('says a request’s own reason in the button’s place: %s', (cannot, sentence) => {
+    render(under('nothing', <RequestAgainActions sendAgain={{ requestId: 'r1', cannot }} reload={reload} />));
+
+    expect(screen.getByTestId('send-again-cannot').textContent).toBe(sentence);
+    expect(screen.queryByTestId('send-again-way')).toBeNull();
+    expect(names()).toEqual(['Reload page']);
+  });
+
+  it.each(['not-page-code', 'not-kept'] as const)(
+    'says nothing of "Send again" where it was never the request’s way: %s',
+    (cannot) => {
+      render(under('nothing', <RequestAgainActions sendAgain={{ requestId: 'r1', cannot }} reload={reload} />));
+
+      expect(screen.queryByTestId('send-again-cannot')).toBeNull();
+      expect(names()).toEqual(['Reload page']);
+      expect(screen.getByTestId('reload-page-offer').className).toContain('dt-btn-primary');
+    },
+  );
 
   describe('for a request that may change something', () => {
     const asked = { requestId: 'r1', ask: { method: 'POST' } };
@@ -257,8 +443,8 @@ describe('the row menu’s "Send again"', () => {
     onAskSendAgain.mockClear();
   });
 
-  function openMenu(row: InspectorRowWithFires, pages: readonly Page[]): void {
-    render(
+  function openMenu(row: InspectorRowWithFires, pages: readonly Page[], keeping?: TabKeeping): void {
+    const menu = (
       <App>
         <RequestContextMenu
           state={{ x: 10, y: 10, requestId: row.lifecycle.requestId }}
@@ -272,8 +458,9 @@ describe('the row menu’s "Send again"', () => {
           onSaveAllAsHar={() => {}}
           onCopyAllAsHar={() => {}}
         />
-      </App>,
+      </App>
     );
+    render(keeping ? under(keeping, menu) : menu);
   }
   const first = (): HTMLButtonElement => document.querySelector('.dt-ctx-menu > button') as HTMLButtonElement;
 
@@ -302,14 +489,73 @@ describe('the row menu’s "Send again"', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('is greyed for a request that cannot be sent again', () => {
+  const greyItem = (): HTMLElement => screen.getByTestId('send-again-why-item');
+
+  it('is greyed for a request that cannot be sent again, first in the menu, and a press sends nothing', () => {
     const send = hostAnswers({ ok: true, status: 200 });
     openMenu(finished({ documentId: 'D1', method: 'POST' }), shown({ documentId: 'D1' }));
 
-    expect(first().textContent).toBe('Send again');
-    expect(first().disabled).toBe(true);
-    fireEvent.click(first());
+    expect(document.querySelector('.dt-ctx-menu')?.firstElementChild).toBe(greyItem());
+    expect(greyItem().textContent).toBe('Send again ▸');
+    expect(greyItem().className).toContain('disabled');
+    // The label alone is disabled, so a control in the card beside it is not.
+    expect(greyItem().getAttribute('aria-disabled')).toBeNull();
+    expect(greyItem().firstElementChild?.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.queryByTestId('send-again-why')).toBeNull();
+    fireEvent.click(greyItem());
     expect(send).not.toHaveBeenCalled();
+    expect(first().textContent).toBe('Open in new tab');
+  });
+
+  it('says why in a card beside the grey item while the pointer is on it', () => {
+    hostAnswers({ ok: true, status: 200 });
+    openMenu(finished({ documentId: 'D1', resourceType: 'image' }), shown({ documentId: 'D1' }), 'nothing');
+
+    fireEvent.mouseEnter(greyItem());
+    expect(screen.getByTestId('send-again-why').textContent).toBe(NOT_PAGE_CODE);
+    expect(screen.getByTestId('send-again-why').querySelector('button')).toBeNull();
+
+    fireEvent.mouseLeave(greyItem());
+    expect(screen.queryByTestId('send-again-why')).toBeNull();
+  });
+
+  it('carries the way to Debug mode in that card where Debug mode is the way', () => {
+    hostAnswers({ ok: true, status: 200 });
+    const row = withNoFeed(finished({ documentId: 'D1', method: 'POST' }));
+    openMenu(row, shown({ documentId: 'D1' }), 'nothing');
+
+    fireEvent.mouseEnter(greyItem());
+    const card = screen.getByTestId('send-again-why');
+    expect(card.textContent).toBe(`${NEEDS_DEBUG_MODE}way: nothing`);
+    expect(card.querySelector('.dt-ctx-why-way button')?.textContent).toBe('way: nothing');
+  });
+
+  it('greys a row made under a debugger that is gone, and offers it again once the debugger is back', () => {
+    hostAnswers({ ok: true, status: 200 });
+    const row = finished({ loaderId: 'L1' });
+    openMenu(row, shown({ loaderId: 'L1' }), 'nothing');
+    fireEvent.mouseEnter(greyItem());
+    expect(screen.getByTestId('send-again-why').textContent).toBe(`${UNDER_DEBUG_MODE}way: nothing`);
+    cleanup();
+
+    openMenu(row, shown({ loaderId: 'L1' }), 'debug-mode');
+    expect(screen.queryByTestId('send-again-why-item')).toBeNull();
+    expect(first().textContent).toBe('Send again');
+    expect(first().disabled).toBe(false);
+  });
+
+  it('says a refusal the host answers after a press in the same words', async () => {
+    hostAnswers({ ok: false, reason: 'not-the-page' });
+    openMenu(finished({ documentId: 'D1' }), shown({ documentId: 'D1' }));
+
+    fireEvent.click(first());
+    expect(await screen.findByText(NOT_THE_PAGE)).toBeTruthy();
+  });
+
+  it('the card alone says the general sentence for a reason with none of its own', () => {
+    render(<RowSendAgainWhy reason="unknown-request" />);
+    fireEvent.mouseEnter(greyItem());
+    expect(screen.getByTestId('send-again-why').textContent).toBe(NOT_SENT);
   });
 
   it('is not listed on a host that cannot have a request made again', () => {

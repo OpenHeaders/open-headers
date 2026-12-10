@@ -564,6 +564,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   const sendRequestAgain = createSendAgain({
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
     firesOf: (tabId) => ruleFireHub.snapshotTab(tabId),
+    debugged: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
     isMainFrame,
     documentShown,
     loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),

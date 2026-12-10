@@ -4,8 +4,9 @@
  * Mirrors the native network row menu pattern:
  *
  *   - Send again — on a host that can have the page make the request
- *     again; greyed for a request that cannot be sent again. One that may
- *     change something asks first, in the menu's place
+ *     again; greyed for a request that cannot be sent again, with a card
+ *     beside it that says why. One that may change something asks first,
+ *     in the menu's place
  *   - Open in new tab
  *   - Copy > ... (per-row and bulk variants)
  *   - Block request URL (creates a block-rule draft) — a road to a new
@@ -25,9 +26,9 @@ import { handOffApiRequestSeed } from '../../data/api-request-handoff';
 import { currentResponseBody, type InspectorRowWithFires } from '../../data/inspector-row-projection';
 import { formatCurl, formatFetch, formatRequestHeaders, formatResponseHeaders } from '../../data/request-formatters';
 import { handOffRuleDraft } from '../../data/rule-create/rule-draft-bridge';
-import { hostSendsAgain, useSendAgainOffer } from '../../data/send-again';
+import { useSendAgainOffer } from '../../data/send-again';
 import { usePanelOffers } from '../../offers/PanelOffersContext';
-import { type RowSendAgainAskState, useRowSendAgain } from './row-send-again';
+import { type RowSendAgainAskState, RowSendAgainWhy, useRowSendAgain } from './row-send-again';
 
 export interface RequestContextMenuState {
   x: number;
@@ -194,8 +195,12 @@ export function RequestContextMenu({
 
   return (
     <div ref={menuRef} className="dt-ctx-menu" style={{ left: state.x, top: state.y }}>
-      {hostSendsAgain() &&
-        item(t('panel.inspector.sendAgain.action'), sendAgainFromMenu, !sendAgain || sendAgain.cannot !== undefined)}
+      {sendAgain &&
+        (sendAgain.cannot !== undefined ? (
+          <RowSendAgainWhy reason={sendAgain.cannot} />
+        ) : (
+          item(t('panel.inspector.sendAgain.action'), sendAgainFromMenu)
+        ))}
       {item(t('panel.requestMenu.openInNewTab'), openInNewTab)}
       {item(t('panel.requestMenu.createApiRequest'), () => handOffApiRequestSeed(lc))}
       <div className="dt-ctx-sep" />

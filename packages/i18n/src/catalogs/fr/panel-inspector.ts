@@ -165,6 +165,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notSent': "Cette requête n'a pas pu être renvoyée.",
   'panel.inspector.sendAgain.bodyNotKept':
     "Le corps de cette requête n'a pas été conservé, elle ne peut donc pas être renvoyée.",
+  'panel.inspector.sendAgain.needsDebugMode': 'Renvoyer une requête avec un corps nécessite le mode débogage.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    "Cette requête a été faite avant l'activation du mode débogage ; son corps n'a donc pas été conservé.",
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    "Cette requête a été faite avant l'ouverture des DevTools ; son corps n'a donc pas été conservé.",
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'Cette requête a été faite avec le mode débogage activé ; il doit être activé pour la renvoyer.',
+  'panel.inspector.sendAgain.inFlight': "Cette requête n'est pas encore terminée.",
+  'panel.inspector.sendAgain.notPageCode': 'Seul un fetch ou un XHR fait par le code de la page est renvoyé.',
+  'panel.inspector.sendAgain.notThePage':
+    'Cette requête a été faite par un cadre dans la page ou par un worker, pas par la page elle-même.',
   'panel.inspector.sendAgain.ask.title': 'Renvoyer cette requête ?',
   'panel.inspector.sendAgain.ask.body':
     "La page refait cette requête {method}. Ce qu'elle a fait la première fois se produit une seconde fois.",

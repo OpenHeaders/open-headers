@@ -8,14 +8,16 @@
  *     asks first, from the button. A press that sent nothing puts the
  *     button back with the reason beside it.
  *   - One that cannot — as the panel reads it, or as the host answered a
- *     press: a sentence says why in the button's place, and the reload is
- *     the way.
- *   - One "Send again" is not offered for: the reload alone, as before.
+ *     press: a sentence says why in the button's place, with the Debug mode
+ *     control beside it where Debug mode is the way, and the reload after.
+ *   - One "Send again" was never the way for — an image, a document: the
+ *     reload alone.
  */
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { PageReloadOffer } from '../../data/page-reload-offer';
-import { cannotSendAgainMessage, type SendAgainOffer, useSendAgainPress } from '../../data/send-again';
+import { type SendAgainOffer, saidInLine, sendAgainWhy, useSendAgainPress } from '../../data/send-again';
+import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import { ReloadPageOffer } from '../ReloadPageOffer';
 import { SendAgainAsk } from '../SendAgainAsk';
 
@@ -26,14 +28,18 @@ interface RequestAgainActionsProps {
 }
 
 export function RequestAgainActions({ sendAgain, reload }: RequestAgainActionsProps) {
-  if (sendAgain) return <SendAgainFirst key={sendAgain.requestId} offer={sendAgain} reload={reload} />;
+  if (sendAgain && saidInLine(sendAgain)) {
+    return <SendAgainFirst key={sendAgain.requestId} offer={sendAgain} reload={reload} />;
+  }
   return reload ? <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} /> : null;
 }
 
 function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: PageReloadOffer | null }) {
   const t = useT();
+  const standing = useTabDebugStanding();
   const { sending, refusal, settled, send } = useSendAgainPress(offer.requestId);
   const reason = offer.cannot ?? refusal;
+  const why = reason != null ? sendAgainWhy(t, reason, standing) : null;
   const canSend = offer.cannot === undefined && !settled;
   const button = (
     <button
@@ -56,9 +62,14 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
         ) : (
           button
         ))}
-      {reason != null && (
+      {why && (
         <span className="dt-again-cannot dt-col-muted" data-testid="send-again-cannot">
-          {cannotSendAgainMessage(t, reason)}
+          {why.sentence}
+        </span>
+      )}
+      {why?.control != null && (
+        <span className="dt-again-way" data-testid="send-again-way">
+          {why.control}
         </span>
       )}
       {reload && <ReloadPageOffer onReload={reload.onReload} shortcut={reload.shortcut} plain={canSend} />}

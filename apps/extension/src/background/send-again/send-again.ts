@@ -10,8 +10,8 @@
  * A row names its document in one of two ways. A request captured without
  * the debugger carries its document's own id, and only where the tab's own
  * page made it. One captured by the debugger carries its frame and its
- * loader: the frame has to be the tab's main one, and the loader the one the
- * tab shows now.
+ * loader: the debugger has to be on the tab still, the frame its main one,
+ * and the loader the one the tab shows now.
  */
 
 import {
@@ -27,6 +27,8 @@ import { buildSendAgainInjection, type FuncInjection } from '@openheaders/rule-e
 export interface SendAgainDeps {
   lifecycleOf(tabId: number, requestId: string): RequestLifecycle | undefined;
   firesOf(tabId: number): readonly MergedFire[];
+  /** A debugger is on the tab now. */
+  debugged(tabId: number): boolean;
   isMainFrame(tabId: number, frameId: string | undefined): boolean;
   /** The id of the document the tab shows now. */
   documentShown(tabId: number): Promise<string | undefined>;
@@ -37,7 +39,9 @@ export interface SendAgainDeps {
 
 export type SendAgain = (tabId: number, requestId: string, confirmed: boolean) => Promise<SendAgainAnswer>;
 
-type MakingDocument = { documentId: string } | { refusal: Extract<SendAgainHostRefusal, 'not-the-page' | 'page-gone'> };
+type MakingDocument =
+  | { documentId: string }
+  | { refusal: Extract<SendAgainHostRefusal, 'not-the-page' | 'page-gone' | 'debugger-off'> };
 
 const refused = (reason: Extract<SendAgainAnswer, { ok: false }>['reason']): SendAgainAnswer => ({ ok: false, reason });
 
@@ -61,9 +65,9 @@ function readOutcome(outcome: unknown): SendAgainAnswer {
 export function createSendAgain(deps: SendAgainDeps): SendAgain {
   async function documentThatMade(lifecycle: RequestLifecycle): Promise<MakingDocument> {
     if (lifecycle.documentId !== undefined) return { documentId: lifecycle.documentId };
-    if (lifecycle.loaderId === undefined || !deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) {
-      return { refusal: 'not-the-page' };
-    }
+    if (lifecycle.loaderId === undefined) return { refusal: 'not-the-page' };
+    if (!deps.debugged(lifecycle.tabId)) return { refusal: 'debugger-off' };
+    if (!deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) return { refusal: 'not-the-page' };
     // The document is read before the loader: a page that arrives between the two fails one of them.
     const shown = await deps.documentShown(lifecycle.tabId);
     if (shown === undefined || (await deps.loaderShown(lifecycle.tabId)) !== lifecycle.loaderId) {

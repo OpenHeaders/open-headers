@@ -177,6 +177,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',
   'panel.inspector.sendAgain.notSent': 'Не удалось отправить этот запрос снова.',
   'panel.inspector.sendAgain.bodyNotKept': 'Тело этого запроса не сохранено, поэтому его нельзя отправить снова.',
+  'panel.inspector.sendAgain.needsDebugMode': 'Чтобы отправить снова запрос с телом, нужен режим отладки.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'Этот запрос был сделан до включения режима отладки, поэтому его тело не сохранено.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'Этот запрос был сделан до открытия DevTools, поэтому его тело не сохранено.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'Этот запрос был сделан при включённом режиме отладки: включите его, чтобы отправить запрос снова.',
+  'panel.inspector.sendAgain.inFlight': 'Этот запрос ещё не завершён.',
+  'panel.inspector.sendAgain.notPageCode': 'Снова отправляется только fetch или XHR, сделанный кодом страницы.',
+  'panel.inspector.sendAgain.notThePage':
+    'Этот запрос сделан фреймом внутри страницы или воркером, а не самой страницей.',
   'panel.inspector.sendAgain.ask.title': 'Отправить этот запрос снова?',
   'panel.inspector.sendAgain.ask.body':
     'Страница снова выполнит этот запрос {method}. То, что он сделал в первый раз, произойдёт ещё раз.',

@@ -3,7 +3,9 @@
  * of a request whose content nothing kept: a reload where content is being
  * kept for the tab now (DevTools open behind the panel, or the debugger on
  * the tab of a window of its own), its own Debug mode switch where nothing
- * keeps it, and on a tab the user paused the pause with Resume.
+ * keeps it, and on a tab the user paused the pause with Resume. It says
+ * the same reading as the tab's standing, for the other sentences that turn
+ * on what keeps a request now.
  */
 
 import '@openheaders/ui/workbench/settings/schema/inspection';
@@ -14,6 +16,7 @@ import type { CdpRosterTab } from '@openheaders/core/types';
 import BodyStateView from '@openheaders/ui/panel/components/detail/BodyStateView';
 import { OwnBodyCaptureProvider } from '@openheaders/ui/panel/components/OwnBodyCaptureProvider';
 import type { BodyState } from '@openheaders/ui/panel/data/response-body-state';
+import { useTabDebugStanding } from '@openheaders/ui/panel/data/tab-debug-standing';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
 import {
   __resetStoreForTests,
@@ -246,6 +249,71 @@ describe('OwnBodyCaptureProvider — in a window of its own', () => {
     expect(reloadButton()).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
   });
+});
+
+describe('OwnBodyCaptureProvider — the tab’s standing', () => {
+  function Standing() {
+    const standing = useTabDebugStanding();
+    return (
+      <div>
+        <span data-testid="keeping">{standing?.keeping ?? 'none'}</span>
+        <span data-testid="way">{standing?.control}</span>
+      </div>
+    );
+  }
+
+  async function renderStanding(ownWindow: boolean) {
+    render(
+      <OwnBodyCaptureProvider ownWindow={ownWindow} onReloadPage={() => {}} reloadPageShortcut="⇧R">
+        <Standing />
+      </OwnBodyCaptureProvider>,
+    );
+    await waitFor(() => expect(mockCall).toHaveBeenCalledWith('getStatusSnapshot'));
+  }
+  const keeping = () => screen.getByTestId('keeping').textContent;
+  const way = () => screen.getByTestId('way');
+
+  it('in a window of its own with Debug mode off nothing keeps the tab, and the switch is the way', async () => {
+    installStatus();
+    set('inspection.cdpEnabled', false);
+    await renderStanding(true);
+
+    expect(keeping()).toBe('nothing');
+    expect(way().querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('inside DevTools with no debugger on the tab DevTools keeps it, and the switch is still the way to Debug mode', async () => {
+    installStatus();
+    set('inspection.cdpEnabled', false);
+    await renderStanding(false);
+
+    expect(keeping()).toBe('devtools');
+    expect(way().querySelector('[role="switch"]')).not.toBeNull();
+  });
+
+  it.each<[string, { debugged?: number[]; attaching?: number[] }, boolean]>([
+    ['on its tab', { debugged: [7] }, true],
+    ['on its way onto its tab', { attaching: [7] }, true],
+    ['on its tab, inside DevTools', { debugged: [7] }, false],
+  ])('with the debugger %s Debug mode keeps it, and no way is offered', async (_where, status, ownWindow) => {
+    installStatus(status);
+    await renderStanding(ownWindow);
+
+    await waitFor(() => expect(keeping()).toBe('debug-mode'));
+    expect(way().childElementCount).toBe(0);
+  });
+
+  it.each([true, false])(
+    'on a paused tab the pause stands, and Resume is the way (own window: %s)',
+    async (ownWindow) => {
+      installStatus({ paused: [7] });
+      await renderStanding(ownWindow);
+
+      await waitFor(() => expect(keeping()).toBe('paused'));
+      fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+      expect(mockCall).toHaveBeenCalledWith('resumeCdpTab', { tabId: 7 });
+    },
+  );
 });
 
 describe('OwnBodyCaptureProvider — a request no debugger holds', () => {

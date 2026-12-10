@@ -184,6 +184,17 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notSent': 'Această cerere nu a putut fi trimisă din nou.',
   'panel.inspector.sendAgain.bodyNotKept':
     'Corpul acestei cereri nu a fost păstrat, așa că nu poate fi trimisă din nou.',
+  'panel.inspector.sendAgain.needsDebugMode': 'Trimiterea din nou a unei cereri cu corp necesită modul Depanare.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    'Această cerere a fost făcută înainte ca modul Depanare să fie activat, așa că nu i s-a păstrat corpul.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    'Această cerere a fost făcută înainte ca DevTools să fie deschis, așa că nu i s-a păstrat corpul.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    'Această cerere a fost făcută cu modul Depanare activat: activați-l pentru a o trimite din nou.',
+  'panel.inspector.sendAgain.inFlight': 'Această cerere nu s-a încheiat încă.',
+  'panel.inspector.sendAgain.notPageCode': 'Se trimite din nou doar un fetch sau un XHR făcut de codul paginii.',
+  'panel.inspector.sendAgain.notThePage':
+    'Această cerere a fost făcută de un cadru din pagină sau de un worker, nu de pagina însăși.',
   'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',
   'panel.inspector.sendAgain.ask.body':
     'Pagina face din nou această cerere {method}. Ce a făcut prima dată se întâmplă a doua oară.',

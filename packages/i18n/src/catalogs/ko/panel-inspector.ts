@@ -177,6 +177,16 @@ export const panelInspector = {
   'panel.inspector.sendAgain.pageRefused': '페이지가 이 요청을 보내지 못했습니다.',
   'panel.inspector.sendAgain.notSent': '이 요청을 다시 보내지 못했습니다.',
   'panel.inspector.sendAgain.bodyNotKept': '이 요청의 본문이 보관되지 않아 다시 보낼 수 없습니다.',
+  'panel.inspector.sendAgain.needsDebugMode': '본문이 있는 요청을 다시 보내려면 디버그 모드가 필요합니다.',
+  'panel.inspector.sendAgain.madeBeforeDebugMode':
+    '이 요청은 디버그 모드를 켜기 전에 보낸 것이어서 본문이 보관되지 않았습니다.',
+  'panel.inspector.sendAgain.madeBeforeDevtools':
+    '이 요청은 DevTools 창이 열리기 전에 보낸 것이어서 본문이 보관되지 않았습니다.',
+  'panel.inspector.sendAgain.madeUnderDebugMode':
+    '이 요청은 디버그 모드가 켜져 있을 때 보낸 것입니다. 다시 보내려면 디버그 모드를 켜세요.',
+  'panel.inspector.sendAgain.inFlight': '이 요청은 아직 끝나지 않았습니다.',
+  'panel.inspector.sendAgain.notPageCode': '페이지의 코드가 보낸 fetch 또는 XHR만 다시 보낼 수 있습니다.',
+  'panel.inspector.sendAgain.notThePage': '이 요청은 페이지 자체가 아니라 페이지 안의 프레임이나 워커가 보낸 것입니다.',
   'panel.inspector.sendAgain.ask.title': '이 요청을 다시 보내시겠습니까?',
   'panel.inspector.sendAgain.ask.body':
     '페이지가 이 {method} 요청을 다시 보냅니다. 처음에 일어난 일이 한 번 더 일어납니다.',

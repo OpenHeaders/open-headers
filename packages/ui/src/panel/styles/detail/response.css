@@ -102,6 +102,14 @@
 .dt-again-cannot {
   line-height: 20px;
 }
+/* The Debug mode control beside that sentence keeps its label on one line. */
+.dt-again-way {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 20px;
+  white-space: nowrap;
+}
 /* On the line the buttons keep one row beside its sentence, which wraps. */
 .dt-pending-override .dt-again-actions {
   flex-wrap: nowrap;

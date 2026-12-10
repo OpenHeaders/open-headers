@@ -74,6 +74,7 @@ function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): 
       rows.find((row) => row.tabId === tabId && row.requestId === requestId),
     ),
     firesOf: vi.fn<SendAgainDeps['firesOf']>(() => []),
+    debugged: vi.fn<SendAgainDeps['debugged']>(() => true),
     isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => true),
     documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => 'DOC-SHOWN'),
     loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
@@ -221,6 +222,15 @@ describe('createSendAgain', () => {
     ])('is not sent where %s: the page is gone', async (_why, overrides) => {
       const deps = makeDeps([debugged()], overrides);
       await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('is not sent where no debugger is on the tab: nothing ties the row to the page shown', async () => {
+      const deps = makeDeps([debugged()], { debugged: vi.fn<SendAgainDeps['debugged']>(() => false) });
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'debugger-off' });
+      expect(deps.debugged).toHaveBeenCalledWith(7);
+      expect(deps.isMainFrame).not.toHaveBeenCalled();
+      expect(deps.documentShown).not.toHaveBeenCalled();
       expect(deps.runInDocument).not.toHaveBeenCalled();
     });
 

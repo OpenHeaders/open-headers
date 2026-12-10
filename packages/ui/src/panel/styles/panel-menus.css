@@ -91,6 +91,21 @@
   top: -4px;
 }
 
+/* Why a greyed item cannot be pressed: a card beside it, opened as a submenu
+ * is, with one sentence and — where there is one — the control that changes it. */
+.dt-ctx-why {
+  width: 236px;
+  padding: 8px 12px;
+  white-space: normal;
+  line-height: 16px;
+  color: var(--dt-text);
+  cursor: default;
+}
+
+.dt-ctx-why-way {
+  margin-top: 8px;
+}
+
 /* Context menu checkable rows — used by column header "show/hide" toggles. */
 .dt-ctx-check {
   display: flex;
