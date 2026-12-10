@@ -348,6 +348,12 @@ export interface RawGetResponseBody {
   readonly base64Encoded: boolean;
 }
 
+/** `Network.getRequestPostData` result — the sent body + whether it is base64. */
+export interface RawGetRequestPostData {
+  readonly postData: string;
+  readonly base64Encoded: boolean;
+}
+
 /** `Network.streamResourceContent` result — bytes received so far, base64. */
 export interface RawStreamResourceContent {
   readonly bufferedData: string;

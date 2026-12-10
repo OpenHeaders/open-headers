@@ -85,6 +85,7 @@ export type {
   CdpEventSource,
   CdpEventSourceMessageReceived,
   CdpFetchEvent,
+  CdpHeldRequestBody,
   CdpInitiator,
   CdpLoadingFailed,
   CdpLoadingFinished,

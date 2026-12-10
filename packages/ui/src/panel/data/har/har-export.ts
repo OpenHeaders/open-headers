@@ -71,7 +71,8 @@ function withPageref(har: InspectorHarEntry, pageref: string | undefined): Inspe
  * unfolded raw instants the timing ladder reads; `_ohHeaderCapture`, the
  * header capture-point stamp fire corroboration reads; `_ohEntrySource`,
  * the producer provenance stamp; `_ohRequestBodyBase64`, the request body's
- * bytes where its text is not them; `_ohBodyUnavailable` and `_ohFeedClosed`,
+ * bytes where its text is not them; `_ohRequestHasBody`, the mark of a body
+ * the request event announced; `_ohBodyUnavailable` and `_ohFeedClosed`,
  * the no-body-feed marks) — a saved HAR stays byte-shaped like the host's
  * own export.
  * Host-adopted entries never carry `_rawTiming`; every correlator-built
@@ -83,6 +84,7 @@ export function stripInternalEntryFields(entry: InspectorHarEntry): InspectorHar
     entry._ohHeaderCapture === undefined &&
     entry._ohEntrySource === undefined &&
     entry._ohRequestBodyBase64 === undefined &&
+    entry._ohRequestHasBody === undefined &&
     entry._ohBodyUnavailable === undefined &&
     entry._ohFeedClosed === undefined
   ) {
@@ -93,6 +95,7 @@ export function stripInternalEntryFields(entry: InspectorHarEntry): InspectorHar
     _ohHeaderCapture,
     _ohEntrySource,
     _ohRequestBodyBase64,
+    _ohRequestHasBody,
     _ohBodyUnavailable,
     _ohFeedClosed,
     ...rest

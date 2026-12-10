@@ -77,6 +77,7 @@ function makeCdpObservable(initialFault: CdpAttachFault | null = null) {
         return () => listeners.delete(listener);
       },
       isPinned: () => false,
+      attachedAt: () => undefined,
     },
     emit(next: Partial<CdpAttachState>): void {
       state = { ...state, ...next };

@@ -8,6 +8,7 @@ import type {
   CdpBufferedResponseBody,
   CdpEventSource,
   CdpFetchEvent,
+  CdpHeldRequestBody,
   CdpNetworkEvent,
 } from '../../src/correlator-cdp/events';
 import type { CdpPageEvent } from '../../src/correlator-cdp/page-events';
@@ -36,6 +37,12 @@ export class InMemoryCdpSource implements CdpEventSource {
   bodyResponder: (call: BodyFetchCall) => Promise<CdpResponseBody | null> = () => Promise.reject(new Error('no body'));
   /** As {@link bodyResponder}, for the in-flight streamed-body seam. */
   streamResponder: (call: BodyFetchCall) => Promise<CdpBufferedResponseBody | null> = () =>
+    Promise.reject(new Error('no body'));
+
+  /** Every `fetchRequestBody` call, in order. */
+  readonly sentBodyCalls: BodyFetchCall[] = [];
+  /** As {@link bodyResponder}, for the body a request was sent with. */
+  sentBodyResponder: (call: BodyFetchCall) => Promise<CdpHeldRequestBody | null> = () =>
     Promise.reject(new Error('no body'));
 
   subscribe(listener: (event: CdpNetworkEvent) => void): () => void {
@@ -69,6 +76,12 @@ export class InMemoryCdpSource implements CdpEventSource {
     const call: BodyFetchCall = { tabId, sessionId, rawRequestId };
     this.streamCalls.push(call);
     return this.streamResponder(call);
+  }
+
+  fetchRequestBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpHeldRequestBody | null> {
+    const call: BodyFetchCall = { tabId, sessionId, rawRequestId };
+    this.sentBodyCalls.push(call);
+    return this.sentBodyResponder(call);
   }
 
   emit(event: CdpNetworkEvent): void {

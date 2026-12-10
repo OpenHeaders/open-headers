@@ -47,7 +47,11 @@ function resolveTabFake(): (tabId: number) => Promise<CdpTabInfo | null> {
 }
 
 /** A fake of the controller's observable surface with a manual trigger. */
-function fakeObservable(initial: CdpAttachState, pinned: ReadonlySet<number> = new Set()) {
+function fakeObservable(
+  initial: CdpAttachState,
+  pinned: ReadonlySet<number> = new Set(),
+  attachedAt: ReadonlyMap<number, number> = new Map(),
+) {
   let current = initial;
   const listeners = new Set<(s: CdpAttachState) => void>();
   return {
@@ -59,6 +63,7 @@ function fakeObservable(initial: CdpAttachState, pinned: ReadonlySet<number> = n
       };
     },
     isPinned: (tabId: number) => pinned.has(tabId),
+    attachedAt: (tabId: number) => attachedAt.get(tabId),
     push: (next: CdpAttachState) => {
       current = next;
       for (const l of [...listeners]) l(next);
@@ -185,7 +190,7 @@ describe('describeCdpStatus', () => {
 });
 
 describe('installCdpStatusReporter', () => {
-  const baseDeps = () => ({ resolveTab: resolveTabFake(), isPinned: () => false });
+  const baseDeps = () => ({ resolveTab: resolveTabFake(), isPinned: () => false, attachedAt: () => undefined });
 
   it('emits a baseline immediately at install (sync, empty roster)', () => {
     const report = vi.fn();
@@ -210,6 +215,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: resolveTabFake(),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, attachedTabs: [] }));
@@ -228,6 +234,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: resolveTabFake(),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, attachedTabs: [1, 2], pinnedTabs: [2] }));
@@ -250,6 +257,30 @@ describe('installCdpStatusReporter', () => {
     });
   });
 
+  it('stamps an attached tab with when the debugger was asked onto it, and a paused tab with nothing', async () => {
+    const report = vi.fn();
+    const obs = fakeObservable(state({ enabled: false }), new Set(), new Map([[1, 1_796_890_227_537]]));
+    installCdpStatusReporter({
+      report,
+      getState: obs.getState,
+      onChange: obs.onChange,
+      resolveTab: resolveTabFake(),
+      isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
+    });
+
+    obs.push(state({ enabled: true, attachedTabs: [1], pausedTabs: [4] }));
+    await flush();
+
+    expect(report.mock.lastCall?.[0].context).toMatchObject({
+      tabs: [{ tabId: 1, attachedAtMs: 1_796_890_227_537 }],
+      pausedTabs: [
+        { tabId: 4, windowId: 104, index: 4, title: 'Tab 4', url: 'https://openheaders.io/4', pinned: false },
+      ],
+    });
+    expect(report.mock.lastCall?.[0].context.pausedTabs[0]).not.toHaveProperty('attachedAtMs');
+  });
+
   it('drops a tab that fails to resolve (closed mid-flight) from the roster', async () => {
     const report = vi.fn();
     const obs = fakeObservable(state({ enabled: false }));
@@ -262,6 +293,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab,
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, attachedTabs: [1, 2] }));
@@ -280,6 +312,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: resolveTabFake(),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, attachedTabs: [1] }));
@@ -304,6 +337,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: resolveTabFake(),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, attachedTabs: [], pausedTabs: [4] }));
@@ -334,6 +368,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: vi.fn(async () => null),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     obs.push(state({ enabled: true, pausedTabs: [4] }));
@@ -356,6 +391,7 @@ describe('installCdpStatusReporter', () => {
       onChange: obs.onChange,
       resolveTab: resolveTabFake(),
       isPinned: obs.isPinned,
+      attachedAt: obs.attachedAt,
     });
 
     handle.dispose();
@@ -376,7 +412,7 @@ describe('installLifecycleStatusReporters host gate', () => {
     const obs = fakeObservable(state({ enabled: false }));
 
     installLifecycleStatusReporters({
-      cdpAttach: { getState: obs.getState, onChange: obs.onChange, isPinned: obs.isPinned },
+      cdpAttach: obs,
     });
 
     const cdp = getStatusSnapshot().cdp;
@@ -392,7 +428,7 @@ describe('installLifecycleStatusReporters host gate', () => {
     try {
       const obs = fakeObservable(state({ enabled: false }));
       installLifecycleStatusReporters({
-        cdpAttach: { getState: obs.getState, onChange: obs.onChange, isPinned: obs.isPinned },
+        cdpAttach: obs,
       });
       expect(getStatusSnapshot().cdp).toBeUndefined();
     } finally {

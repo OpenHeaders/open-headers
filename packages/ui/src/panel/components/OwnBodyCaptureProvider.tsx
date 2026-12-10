@@ -45,7 +45,7 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
   children,
 }) => {
   const t = useT();
-  const { paused, resume, cdpOwned, attaching } = useInspectedTabCdp();
+  const { paused, resume, cdpOwned, attachedAtMs, attaching } = useInspectedTabCdp();
   const debugged = cdpOwned || attaching;
   const standing = useMemo<TabDebugStanding>(() => {
     if (paused) {
@@ -58,9 +58,11 @@ export const OwnBodyCaptureProvider: React.FC<OwnBodyCaptureProviderProps> = ({
         ),
       };
     }
-    if (debugged) return { keeping: 'debug-mode' };
+    if (debugged) {
+      return { keeping: 'debug-mode', ...(attachedAtMs !== undefined ? { debuggerSinceMs: attachedAtMs } : {}) };
+    }
     return { keeping: ownWindow ? 'nothing' : 'devtools', control: <OwnDebugModeSwitch /> };
-  }, [paused, resume, debugged, ownWindow, t]);
+  }, [paused, resume, debugged, attachedAtMs, ownWindow, t]);
   const keptNow = ownWindow ? debugged : true;
   const offer = useMemo<BodyCaptureOffer>(() => {
     if (paused) return { detail: t('shared.chrome.debug.pausedOnTab'), control: standing.control };

@@ -33,7 +33,7 @@ import { CdpFrameLoadTracker } from './cdp-frame-load-tracker';
 import { type CdpBodyFetchContext, CdpHarBuilder } from './cdp-har-builder';
 import { cdpEventToUpdates } from './cdp-to-update';
 import { CdpWallClock } from './cdp-wall-clock';
-import { type CdpEventSource, type CdpNetworkEvent, cdpStoreRequestId } from './events';
+import { type CdpEventSource, type CdpHeldRequestBody, type CdpNetworkEvent, cdpStoreRequestId } from './events';
 import type { CdpPageEvent } from './page-events';
 
 /** Placeholder descriptor for a body whose request ref is no longer known. */
@@ -130,6 +130,25 @@ export class CdpCorrelator implements RequestCorrelator {
       return raw === null ? unwatchedCdpHarBody(context) : cdpBodyToHarBody(context, raw);
     } catch {
       return emptyCdpHarBody(context);
+    }
+  }
+
+  /**
+   * The body a request was sent with, asked of the browser on demand: the
+   * record keeps a body only where its request event carried it. `null`
+   * where there is none to hand over — the tab is not attached here, this
+   * attachment did not watch the request (it was made under an earlier one,
+   * whose bodies the browser let go of with it), the browser refuses, or the
+   * ask itself failed.
+   */
+  async requestSentBody(tabId: number, requestId: string): Promise<CdpHeldRequestBody | null> {
+    if (!this.attached.has(tabId)) return null;
+    const context = this.harBuilder.bodyContext(tabId, requestId);
+    if (context === undefined) return null;
+    try {
+      return await this.source.fetchRequestBody(tabId, context.sessionId, context.rawRequestId);
+    } catch {
+      return null;
     }
   }
 

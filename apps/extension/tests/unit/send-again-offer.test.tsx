@@ -79,8 +79,12 @@ function finished(over: RowOverrides & { documentId?: string } = {}): InspectorR
 }
 
 const shown = (page: Partial<Page>): Page[] => [{ ...makePage({ startedAtMs: 900 }), ...page }];
-const read = (row: InspectorRowWithFires, pages: readonly Page[], keeping: TabKeeping | null = null) =>
-  readSendAgain(row, supersessionAnchorFromPages(pages), keeping);
+const read = (
+  row: InspectorRowWithFires,
+  pages: readonly Page[],
+  keeping: TabKeeping | null = null,
+  debuggerSinceMs?: number,
+) => readSendAgain(row, supersessionAnchorFromPages(pages), keeping, debuggerSinceMs);
 
 /** The row's first entry as the capture with no feed builds it: no request body, ever. */
 function withNoFeed(row: InspectorRowWithFires): InspectorRowWithFires {
@@ -224,6 +228,62 @@ describe('what the panel reads for a row', () => {
     it('keeps the offer for a request no page lists while no page is listed at all', () => {
       const row = finished({ loaderId: 'L0', issuedByFrame: 'main', startedAtMs: 800, completedAtMs: 805 });
       expect(read(row, [], 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
+  });
+
+  describe('a request whose body the record left with the debugger', () => {
+    const pages = shown({ loaderId: 'L1' });
+    const SINCE = 900;
+    /** A POST the debugger captured, its body announced and left out of its event. */
+    function upload(over: RowOverrides = {}): InspectorRowWithFires {
+      const row = finished({ method: 'POST', loaderId: 'L1', issuedByFrame: 'main', ...over });
+      const [first, ...rest] = row.lifecycle.har;
+      if (!first?.request) throw new Error('the row holds no request');
+      const headers = [...first.request.headers, { name: 'Content-Length', value: '304' }];
+      const entry = { ...first, request: { ...first.request, headers }, _ohRequestHasBody: true as const };
+      return { ...row, lifecycle: { ...row.lifecycle, har: [entry, ...rest] } };
+    }
+    const asked = { requestId: 'r1', ask: { method: 'POST' } };
+    const notKept = { requestId: 'r1', cannot: 'body-not-kept' };
+
+    it('is offered, with its question, while the debugger that watched it is on the tab', () => {
+      expect(read(upload(), pages, 'debug-mode', SINCE)).toEqual(asked);
+      // Started in the very millisecond the debugger was asked for: watched by it all the same.
+      expect(read(upload({ startedAtMs: SINCE, completedAtMs: SINCE + 5 }), pages, 'debug-mode', SINCE)).toEqual(asked);
+    });
+
+    it('says the body was not kept once a later debugger is on the tab: it holds nothing of the request', () => {
+      expect(read(upload(), pages, 'debug-mode', 1_001)).toEqual(notKept);
+    });
+
+    it('says so while the debugger is on its way, and since when is not known yet', () => {
+      expect(read(upload(), pages, 'debug-mode')).toEqual(notKept);
+    });
+
+    it.each<TabKeeping>(['nothing', 'paused', 'devtools'])(
+      'says so with no debugger on the tab (%s), not that Debug mode is the way: it would not bring the body back',
+      (keeping) => {
+        expect(read(upload(), pages, keeping)).toEqual(notKept);
+      },
+    );
+
+    it('is offered on a surface that cannot say what keeps the tab, for the host to settle', () => {
+      expect(read(upload(), pages, null)).toEqual(asked);
+    });
+
+    it('says its page is gone, or that a frame made it, before anything of its body', () => {
+      const left = [...shown({ loaderId: 'L1' }), ...shown({ loaderId: 'L2' })];
+      expect(read(upload(), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
+      expect(read(upload({ issuedByFrame: 'inner' }), pages, 'nothing')).toEqual({
+        requestId: 'r1',
+        cannot: 'not-the-page',
+      });
+    });
+
+    it('leaves a row whose body the record holds as it was: sent under any later debugger', () => {
+      const kept = finished({ method: 'POST', loaderId: 'L1', harOverrides: { postDataText: BODY } });
+      expect(read(kept, pages, 'debug-mode', 1_001)).toEqual(asked);
+      expect(read(kept, pages, 'nothing')).toEqual({ requestId: 'r1', cannot: 'debugger-off' });
     });
   });
 

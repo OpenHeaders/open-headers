@@ -121,6 +121,8 @@ export interface InstallCdpStatusReporterDeps {
   readonly resolveTab: (tabId: number) => Promise<CdpTabInfo | null>;
   /** Whether a tab is explicitly pinned — the roster's per-tab pin flag. */
   readonly isPinned: (tabId: number) => boolean;
+  /** When the debugger was asked onto a tab it is on now; none for a paused tab. */
+  readonly attachedAt: (tabId: number) => number | undefined;
 }
 
 export interface CdpStatusReporterHandle {
@@ -145,6 +147,7 @@ export function installCdpStatusReporter(deps: InstallCdpStatusReporterDeps): Cd
       tabIds.map(async (tabId) => {
         const info = await deps.resolveTab(tabId);
         if (!info) return null;
+        const attachedAtMs = deps.attachedAt(tabId);
         return {
           tabId,
           windowId: info.windowId,
@@ -152,6 +155,7 @@ export function installCdpStatusReporter(deps: InstallCdpStatusReporterDeps): Cd
           title: info.title,
           url: info.url,
           pinned: deps.isPinned(tabId),
+          ...(attachedAtMs !== undefined ? { attachedAtMs } : {}),
         };
       }),
     );

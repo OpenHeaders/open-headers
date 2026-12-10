@@ -570,6 +570,17 @@ export interface CdpBufferedResponseBody {
 }
 
 /**
+ * Result of `Network.getRequestPostData` — the whole body a request was sent
+ * with, the parts its `requestWillBeSent` left out among them (a large body,
+ * a Blob, a form's files): a text verbatim, or base64 of the bytes where the
+ * body is not text.
+ */
+export interface CdpHeldRequestBody {
+  readonly postData: string;
+  readonly base64Encoded: boolean;
+}
+
+/**
  * The seam between the host-neutral correlator and the chrome bindings.
  * Tests inject an in-memory source; the extension SW injects a source
  * backed by `chrome.debugger` (Slice 2). No `chrome.*` reference crosses
@@ -596,6 +607,11 @@ export interface CdpBufferedResponseBody {
  *     finished has no stream to read. Nothing failed;
  *   - a rejection — the ask itself failed: the host has no CDP transport
  *     (Firefox / Safari), or the answer was not the shape asked for.
+ *
+ * {@link fetchRequestBody} is the same ask for the body a request was sent
+ * with, and has the same three outcomes. The browser holds it for the
+ * attachment that watched the request, until the tab loads another page, and
+ * refuses a body of some twenty megabytes or more.
  */
 export interface CdpEventSource {
   subscribe(listener: (event: CdpNetworkEvent) => void): () => void;
@@ -610,4 +626,5 @@ export interface CdpEventSource {
   subscribeFetch(listener: (event: CdpFetchEvent) => void): () => void;
   fetchResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpResponseBody | null>;
   streamResponseBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpBufferedResponseBody | null>;
+  fetchRequestBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpHeldRequestBody | null>;
 }

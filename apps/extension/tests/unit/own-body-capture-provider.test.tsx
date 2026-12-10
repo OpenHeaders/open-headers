@@ -58,6 +58,9 @@ function rosterTab(tabId: number): CdpRosterTab {
   return { tabId, windowId: 1, index: 0, title: '', url: 'https://app.openheaders.io', pinned: false };
 }
 
+/** When the debugger was asked onto each debugged tab, as the background reports it. */
+const ASKED_AT = 1_796_890_227_537;
+
 /** The status the background answers with: the tabs the debugger is on, and the paused ones. */
 function installStatus({
   debugged = [],
@@ -71,7 +74,11 @@ function installStatus({
   mockCall.mockResolvedValue({
     snapshot: {
       cdp: {
-        context: { tabs: debugged.map(rosterTab), attachingTabs: attaching, pausedTabs: paused.map(rosterTab) },
+        context: {
+          tabs: debugged.map((tabId) => ({ ...rosterTab(tabId), attachedAtMs: ASKED_AT })),
+          attachingTabs: attaching,
+          pausedTabs: paused.map(rosterTab),
+        },
       },
     },
   });
@@ -257,6 +264,7 @@ describe('OwnBodyCaptureProvider — the tab’s standing', () => {
     return (
       <div>
         <span data-testid="keeping">{standing?.keeping ?? 'none'}</span>
+        <span data-testid="since">{standing?.debuggerSinceMs ?? 'none'}</span>
         <span data-testid="way">{standing?.control}</span>
       </div>
     );
@@ -272,6 +280,7 @@ describe('OwnBodyCaptureProvider — the tab’s standing', () => {
   }
   const keeping = () => screen.getByTestId('keeping').textContent;
   const way = () => screen.getByTestId('way');
+  const since = () => screen.getByTestId('since').textContent;
 
   it('in a window of its own with Debug mode off nothing keeps the tab, and the switch is the way', async () => {
     installStatus();
@@ -301,6 +310,21 @@ describe('OwnBodyCaptureProvider — the tab’s standing', () => {
 
     await waitFor(() => expect(keeping()).toBe('debug-mode'));
     expect(way().childElementCount).toBe(0);
+    // Since when is known only once the debugger is on the tab.
+    expect(since()).toBe(status.debugged ? String(ASKED_AT) : 'none');
+  });
+
+  it('says since when for no tab but its own, and for none the debugger is not on', async () => {
+    installStatus({ debugged: [9] });
+    await renderStanding(true);
+    expect(keeping()).toBe('nothing');
+    expect(since()).toBe('none');
+    cleanup();
+
+    installStatus({ paused: [7] });
+    await renderStanding(true);
+    await waitFor(() => expect(keeping()).toBe('paused'));
+    expect(since()).toBe('none');
   });
 
   it.each([true, false])(

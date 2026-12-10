@@ -46,8 +46,21 @@ export type SendAgainVerdict =
       readonly request: SendAgainRequest;
       /** A GET or a HEAD. Any other method may change something, and is asked about first. */
       readonly safeMethod: boolean;
+      /**
+       * The record does not hold the body the page produced: the debugger that
+       * watched the request does, for as long as it stays on the tab and the tab
+       * keeps its page. `request.body` is `null` until the sender has asked for
+       * it ({@link withHeldBody}), and this is the length the wire declared.
+       */
+      readonly heldBodyBytes?: number;
     }
   | { readonly kind: 'refuse'; readonly reason: SendAgainRefusal };
+
+/**
+ * The largest body asked of a debugger. The browser hands back one of 18 MB
+ * and refuses one of 20 MB, whatever it is made of.
+ */
+export const MAX_HELD_BODY_BYTES = 16 * 1024 * 1024;
 
 /** Why the host that holds the page did not send a request the record allowed. */
 export type SendAgainHostRefusal =
@@ -173,6 +186,40 @@ function pageBody(
   return wireHeaders && declaresNone && headerValue(request, 'transfer-encoding') === undefined ? null : undefined;
 }
 
+/**
+ * The length of a body the record does not hold and the debugger that watched
+ * the request may: one its request event announced, of a length the wire
+ * declared, no larger than a debugger is asked for. Not where a rule rewrote
+ * the body on the way out — the wire's length is then the rewritten body's.
+ */
+function bytesHeldByDebugger(
+  lifecycle: RequestLifecycle,
+  entry: InspectorHarEntry,
+  request: HarRequest,
+): number | undefined {
+  if (entry._ohRequestHasBody !== true || lifecycle.requestOverride !== undefined) return undefined;
+  const declared = headerValue(request, 'content-length');
+  if (declared === undefined) return undefined;
+  const bytes = Number(declared);
+  return Number.isInteger(bytes) && bytes > 0 && bytes <= MAX_HELD_BODY_BYTES ? bytes : undefined;
+}
+
+function byteLength(body: InspectorOverrideBody): number {
+  return body.encoding === 'base64' ? base64ByteLength(body.content) : new TextEncoder().encode(body.content).length;
+}
+
+/**
+ * The request with the body its debugger handed back, or `undefined` where
+ * that body is not the length the wire declared: a body is sent only whole.
+ */
+export function withHeldBody(
+  request: SendAgainRequest,
+  body: InspectorOverrideBody,
+  heldBodyBytes: number,
+): SendAgainRequest | undefined {
+  return byteLength(body) === heldBodyBytes ? { ...request, body } : undefined;
+}
+
 /** The request headers the rules that fired on one request wrote, in lower case — each rule as it stood when it fired. */
 export function requestHeadersWrittenBy(firedRules: Iterable<RuleSnapshot | undefined>): ReadonlySet<string> {
   const names = new Set<string>();
@@ -205,7 +252,10 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
   const method = request.method.toUpperCase();
   const safeMethod = method === 'GET' || method === 'HEAD';
   const body = safeMethod ? null : pageBody(lifecycle, first, request);
-  if (body === undefined) return { kind: 'refuse', reason: keepsNoBody(first) ? 'body-never-held' : 'body-not-kept' };
+  const heldBodyBytes = body === undefined ? bytesHeldByDebugger(lifecycle, first, request) : undefined;
+  if (body === undefined && heldBodyBytes === undefined) {
+    return { kind: 'refuse', reason: keepsNoBody(first) ? 'body-never-held' : 'body-not-kept' };
+  }
 
   const headers: (readonly [string, string])[] = [];
   for (const header of request.headers) {
@@ -221,8 +271,9 @@ export function judgeSendAgain(lifecycle: RequestLifecycle, ruleWrittenHeaders: 
       url: lifecycle.redirectHops[0]?.sourceUrl ?? lifecycle.url,
       method,
       headers,
-      body,
+      body: body ?? null,
       credentials: headerValue(request, 'cookie') !== undefined ? 'include' : 'same-origin',
     },
+    ...(heldBodyBytes !== undefined ? { heldBodyBytes } : {}),
   };
 }

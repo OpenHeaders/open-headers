@@ -40,6 +40,7 @@ import type {
   CdpBufferedResponseBody,
   CdpEventSource,
   CdpFetchEvent,
+  CdpHeldRequestBody,
   CdpNetworkEvent,
   CdpPageEvent,
   CdpResponseBody,
@@ -73,6 +74,7 @@ import type {
   RawFrameStoppedLoading,
   RawFrameTreeNode,
   RawGetFrameTree,
+  RawGetRequestPostData,
   RawGetResponseBody,
   RawLogEntryAdded,
   RawPageLifecycleTimestamp,
@@ -339,6 +341,31 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
       throw new Error('Network.streamResourceContent returned an unexpected shape');
     }
     return { bufferedData: raw.bufferedData };
+  }
+
+  /**
+   * `CdpEventSource` pull seam — the whole body a request was sent with
+   * (`Network.getRequestPostData`), what its request event left out with it.
+   * Resolves `null` when the browser refuses the command: the attachment
+   * that watched the request has left the tab, the tab has loaded another
+   * page, or the body is larger than the browser hands back. Rejects on an
+   * absent transport or a malformed result.
+   */
+  async fetchRequestBody(tabId: number, sessionId: string, rawRequestId: string): Promise<CdpHeldRequestBody | null> {
+    const api = this.api();
+    if (!api) throw new Error('CDP transport unavailable');
+    const session = this.sessionFor(tabId, sessionId);
+    let result: unknown;
+    try {
+      result = await api.sendCommand(session, 'Network.getRequestPostData', { requestId: rawRequestId });
+    } catch {
+      return null;
+    }
+    const raw = result as RawGetRequestPostData | undefined;
+    if (typeof raw?.postData !== 'string' || typeof raw.base64Encoded !== 'boolean') {
+      throw new Error('Network.getRequestPostData returned an unexpected shape');
+    }
+    return { postData: raw.postData, base64Encoded: raw.base64Encoded };
   }
 
   /**

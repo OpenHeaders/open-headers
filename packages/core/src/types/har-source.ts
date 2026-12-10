@@ -268,6 +268,10 @@ export interface InspectorHarEntry {
    *  `request.postData.text` is not them: the debugger writes a body that is
    *  not UTF-8 as one character a byte. Internal: HAR exports strip it. */
   _ohRequestBodyBase64?: string;
+  /** The request event announced a body, whether or not it carried it: the
+   *  debugger leaves out a large one, a Blob and an upload, and hands each
+   *  back when asked. Internal: HAR exports strip it. */
+  _ohRequestHasBody?: true;
   /** No response body will ever attach to this entry — nothing was there
    *  to read one: its host has no finished-request feed, or the tab's was
    *  closed (see {@link InspectorHarEntry._ohFeedClosed}). Internal: HAR

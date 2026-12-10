@@ -746,6 +746,7 @@ describe('CdpHarBuilder — request payload', () => {
     url: string;
     method: string;
     headers?: Record<string, string>;
+    hasPostData?: boolean;
     postData?: string;
     postDataEntries?: readonly { bytes?: string }[];
   }) {
@@ -821,6 +822,20 @@ describe('CdpHarBuilder — request payload', () => {
       expect('_ohRequestBodyBase64' in withFile).toBe(false);
       expect('_ohRequestBodyBase64' in entryWith({ ...upload, postData: AS_TEXT })).toBe(false);
       expect('_ohRequestBodyBase64' in entryWith({ ...upload, postData: AS_TEXT, postDataEntries: [] })).toBe(false);
+    });
+  });
+
+  describe('a body the request event announced', () => {
+    const upload = { url: 'https://api.openheaders.io/files', method: 'POST' };
+
+    it('is marked whether the event carried it or left it out', () => {
+      expect(entryWith({ ...upload, hasPostData: true })._ohRequestHasBody).toBe(true);
+      expect(entryWith({ ...upload, hasPostData: true, postData: '{"name":"core"}' })._ohRequestHasBody).toBe(true);
+    });
+
+    it('is not marked where the event announced none', () => {
+      expect('_ohRequestHasBody' in entryWith(upload)).toBe(false);
+      expect('_ohRequestHasBody' in entryWith({ ...upload, hasPostData: false })).toBe(false);
     });
   });
 });

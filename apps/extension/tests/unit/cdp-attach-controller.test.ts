@@ -76,6 +76,43 @@ describe('CdpAttachController', () => {
     expect(h.route).toHaveBeenCalledWith(5, 'cdp');
   });
 
+  describe('when the debugger was asked onto a tab', () => {
+    it('is read before the ask, kept while the tab is attached, and gone with the attachment', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+      // The handshake takes a while: the answer is the moment of the ask, not of its end.
+      h.attach.mockImplementation(async () => {
+        clock.mockReturnValue(1_250);
+      });
+      h.controller.setEnabled(true);
+      expect(h.controller.attachedAt(5)).toBeUndefined();
+      h.open(5);
+      await flush();
+      expect(h.controller.attachedAt(5)).toBe(1_000);
+
+      h.controller.setEnabled(false);
+      await flush();
+      expect(h.controller.attachedAt(5)).toBeUndefined();
+
+      // Debug mode back on: a new attachment, asked for at its own moment.
+      clock.mockReturnValue(2_000);
+      h.controller.setEnabled(true);
+      await flush();
+      expect(h.controller.attachedAt(5)).toBe(2_000);
+
+      h.fireDetach(5, 'canceled_by_user');
+      expect(h.controller.attachedAt(5)).toBeUndefined();
+      clock.mockRestore();
+    });
+
+    it('is none for a tab whose handshake failed', async () => {
+      h.attach.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'));
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      expect(h.controller.attachedAt(5)).toBeUndefined();
+    });
+  });
+
   it('port-connect while the flag is OFF attaches nothing', async () => {
     h.open(5);
     await flush();

@@ -568,6 +568,10 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     isMainFrame,
     documentShown,
     loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),
+    heldBody: async (tabId, requestId) => {
+      const held = await lifecycleHost.cdpCorrelator.requestSentBody(tabId, requestId);
+      return held && { content: held.postData, encoding: held.base64Encoded ? 'base64' : '' };
+    },
     runInDocument,
   });
 

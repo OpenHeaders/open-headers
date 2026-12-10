@@ -22,6 +22,12 @@ describe('readCdpRoster', () => {
     expect(readCdpRoster({ tabs: [tab] })).toEqual([tab]);
   });
 
+  it('carries when the debugger was asked onto a tab, where the background says', () => {
+    const since = { ...tab, attachedAtMs: 1_796_890_227_537 };
+    expect(readCdpRoster({ tabs: [since, { ...tab, tabId: 9 }] })).toEqual([since, { ...tab, tabId: 9 }]);
+    expect(readCdpRoster({ tabs: [{ ...tab, attachedAtMs: 'now' }] })).toEqual([]);
+  });
+
   it('returns [] for an absent context', () => {
     expect(readCdpRoster(undefined)).toEqual([]);
   });

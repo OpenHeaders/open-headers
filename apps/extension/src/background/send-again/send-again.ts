@@ -12,14 +12,21 @@
  * page made it. One captured by the debugger carries its frame and its
  * loader: the debugger has to be on the tab still, the frame its main one,
  * and the loader the one the tab shows now.
+ *
+ * A body the record does not hold is asked of the debugger that watched the
+ * request, once the document is settled, and sent only where it comes back
+ * whole.
  */
 
 import {
+  type InspectorOverrideBody,
   judgeSendAgain,
   type RequestLifecycle,
   requestHeadersWrittenBy,
   type SendAgainAnswer,
   type SendAgainHostRefusal,
+  type SendAgainRequest,
+  withHeldBody,
 } from '@openheaders/core/request-lifecycle';
 import type { MergedFire } from '@openheaders/core/rule-fire-stream';
 import { buildSendAgainInjection, type FuncInjection } from '@openheaders/rule-engine/content-scripts';
@@ -34,6 +41,8 @@ export interface SendAgainDeps {
   documentShown(tabId: number): Promise<string | undefined>;
   /** The loader of the document a debugged tab shows now; none where no debugger is on the tab. */
   loaderShown(tabId: number): Promise<string | undefined>;
+  /** The body a request was sent with, from the debugger that watched it; none where it hands none back. */
+  heldBody(tabId: number, requestId: string): Promise<InspectorOverrideBody | null>;
   runInDocument(tabId: number, documentId: string, injection: FuncInjection): Promise<unknown>;
 }
 
@@ -83,10 +92,20 @@ export function createSendAgain(deps: SendAgainDeps): SendAgain {
     if (verdict.kind === 'refuse') return refused(verdict.reason);
     if (!verdict.safeMethod && !confirmed) return refused('needs-asking');
     const made = await documentThatMade(lifecycle);
-    if ('refusal' in made) return refused(made.refusal);
+    if ('refusal' in made) {
+      // A body its debugger held went with that debugger: Debug mode turned on again would not bring it back.
+      const bodyGone = made.refusal === 'debugger-off' && verdict.heldBodyBytes !== undefined;
+      return refused(bodyGone ? 'body-not-kept' : made.refusal);
+    }
+    let request: SendAgainRequest | undefined = verdict.request;
+    if (verdict.heldBodyBytes !== undefined) {
+      const held = await deps.heldBody(tabId, requestId);
+      request = held === null ? undefined : withHeldBody(verdict.request, held, verdict.heldBodyBytes);
+      if (request === undefined) return refused('body-not-kept');
+    }
     let outcome: unknown;
     try {
-      outcome = await deps.runInDocument(tabId, made.documentId, buildSendAgainInjection(verdict.request));
+      outcome = await deps.runInDocument(tabId, made.documentId, buildSendAgainInjection(request));
     } catch {
       // The browser found no such document in the tab: the page that made the request is gone.
       return refused('page-gone');

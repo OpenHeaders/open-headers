@@ -127,6 +127,7 @@ export function emitHop(
     ...(connectionId !== undefined ? { _connectionId: connectionId } : {}),
     ...(rawTiming !== undefined ? { _rawTiming: rawTiming } : {}),
     ...(requestBodyBase64 !== undefined ? { _ohRequestBodyBase64: requestBodyBase64 } : {}),
+    ...(hop.request.hasPostData === true ? { _ohRequestHasBody: true } : {}),
   };
   return { kind: 'har-attached', tabId, requestId, hopIndex, har };
 }

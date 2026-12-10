@@ -52,5 +52,6 @@ export function installLifecycleStatusReporters({ cdpAttach }: InstallLifecycleS
       }
     },
     isPinned: (tabId) => cdpAttach.isPinned(tabId),
+    attachedAt: (tabId) => cdpAttach.attachedAt(tabId),
   });
 }

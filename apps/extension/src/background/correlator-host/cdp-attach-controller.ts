@@ -180,6 +180,12 @@ export interface CdpAttachObservable {
   onChange(listener: (state: CdpAttachState) => void): () => void;
   /** Whether a tab is explicitly pinned — the roster's per-tab pin flag. */
   isPinned(tabId: number): boolean;
+  /**
+   * Wall-clock ms just before the debugger was asked onto a tab it is on now:
+   * every request this attachment watched started after it, and every request
+   * an earlier attachment watched started before. None for a tab it is not on.
+   */
+  attachedAt(tabId: number): number | undefined;
 }
 
 /** The part of the state no attach or detach announces, as one comparable key. */
@@ -208,8 +214,8 @@ export class CdpAttachController implements CdpAttachObservable {
   private enabled = false;
   /** Tabs the browser refused or let go of, for the page they hold. */
   private readonly settled = new Set<number>();
-  /** Tabs we hold a committed CDP attachment for (the derived desired set). */
-  private readonly attached = new Set<number>();
+  /** Tabs we hold a committed CDP attachment for (the derived desired set), each with when it was asked for. */
+  private readonly attached = new Map<number, number>();
   /** Per-tab op chain — serializes attach/detach so races can't interleave. */
   private readonly pending = new Map<number, Promise<void>>();
   /** Most-recent fault for the status pill; see {@link CdpAttachState}. */
@@ -317,6 +323,10 @@ export class CdpAttachController implements CdpAttachObservable {
     return this.pinned.has(tabId);
   }
 
+  attachedAt(tabId: number): number | undefined {
+    return this.attached.get(tabId);
+  }
+
   /**
    * The tab's main frame committed a page the debugger may enter. Whatever
    * the browser did with the page before says nothing of this one.
@@ -387,7 +397,7 @@ export class CdpAttachController implements CdpAttachObservable {
   /** Detach every CDP tab + drop chrome subscriptions. Tests / SW shutdown. */
   dispose(): void {
     this.unsubscribeDetach();
-    for (const tabId of [...this.attached]) {
+    for (const tabId of [...this.attached.keys()]) {
       this.attached.delete(tabId);
       void this.source.detach(tabId);
       this.replay?.release(tabId);
@@ -410,7 +420,7 @@ export class CdpAttachController implements CdpAttachObservable {
   getState(): CdpAttachState {
     return {
       enabled: this.enabled,
-      attachedTabs: [...this.attached],
+      attachedTabs: [...this.attached.keys()],
       attachingTabs: [...this.namedTabs()].filter((tabId) => !this.attached.has(tabId) && this.isDesired(tabId)),
       pausedTabs: this.enabled ? pausedTabs(this.askInputs(), this.answers) : [],
       pinnedTabs: [...this.pinned],
@@ -453,7 +463,7 @@ export class CdpAttachController implements CdpAttachObservable {
    * convergence step that detaches it.
    */
   private reconcile(): void {
-    for (const tabId of new Set<number>([...this.namedTabs(), ...this.attached])) {
+    for (const tabId of new Set<number>([...this.namedTabs(), ...this.attached.keys()])) {
       this.scheduleTab(tabId);
     }
   }
@@ -505,6 +515,8 @@ export class CdpAttachController implements CdpAttachObservable {
     const isAttached = this.attached.has(tabId);
 
     if (wantAttached && !isAttached) {
+      // Read before the ask: a request the attachment watches starts after it.
+      const askedAt = Date.now();
       try {
         await this.source.attach(tabId);
       } catch {
@@ -524,7 +536,7 @@ export class CdpAttachController implements CdpAttachObservable {
         await this.source.detach(tabId);
         return;
       }
-      this.attached.add(tabId);
+      this.attached.set(tabId, askedAt);
       this.router.route(tabId, 'cdp');
       // Replay the tab's derived standing CDP control state onto the fresh
       // attachment (§4.6) — recomputed from canonical rules + scope, never

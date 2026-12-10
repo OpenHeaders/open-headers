@@ -31,13 +31,14 @@ import {
   type CdpBufferedResponseBody,
   CdpCorrelator,
   type CdpEventSource,
+  type CdpHeldRequestBody,
   type CdpNetworkEvent,
   type CdpResponseBody,
 } from '@openheaders/oracle/correlator-cdp';
 import type { BrowserTargetOwnersListener } from './browser-target-attach-controller';
 import { browserTargetSessionKey } from './browser-target-source';
 import { normalizeNetworkEvent } from './cdp-normalizers';
-import type { RawGetResponseBody, RawStreamResourceContent } from './cdp-raw-payloads';
+import type { RawGetRequestPostData, RawGetResponseBody, RawStreamResourceContent } from './cdp-raw-payloads';
 
 /** The `browserTargetSessionKey` routing prefix, as it appears in store ids. */
 const BROWSER_TARGET_PREFIX = 'target:';
@@ -148,6 +149,21 @@ export function startBrowserTargetNetwork(options: BrowserTargetNetworkOptions):
         throw new Error('Network.streamResourceContent returned an unexpected shape');
       }
       return { bufferedData: raw.bufferedData };
+    },
+    async fetchRequestBody(_tabId, sessionId, rawRequestId): Promise<CdpHeldRequestBody | null> {
+      let result: unknown;
+      try {
+        result = await source.sendOnTarget(targetIdOfSessionKey(sessionId), 'Network.getRequestPostData', {
+          requestId: rawRequestId,
+        });
+      } catch {
+        return null;
+      }
+      const raw = result as RawGetRequestPostData | undefined;
+      if (typeof raw?.postData !== 'string' || typeof raw.base64Encoded !== 'boolean') {
+        throw new Error('Network.getRequestPostData returned an unexpected shape');
+      }
+      return { postData: raw.postData, base64Encoded: raw.base64Encoded };
     },
   };
 

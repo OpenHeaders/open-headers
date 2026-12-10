@@ -79,9 +79,11 @@
  *  19. A listed request is made again by its page on an ask that names the
  *      row alone: a GET at once, a POST only with the person's yes and with
  *      the body it first carried — a form of text fields with its parts,
- *      a body that is not text with its bytes — and neither once the tab
- *      has loaded another page. With the debugger off a GET is made again
- *      the same way, and a POST is not: its row never held a body.
+ *      a body that is not text with its bytes, and a body its request event
+ *      left out (an upload with a file, a text of 100 KB) with the bytes the
+ *      debugger hands back at the send — and none once the tab has loaded
+ *      another page. With the debugger off a GET is made again the same
+ *      way, and a POST is not: its row never held a body.
  *  20. The line over a comparison made ahead of time offers "Send again"
  *      first, filled, with "Reload page" plain beside it. A press has the
  *      page make that one request again without loading: the rule answers
@@ -90,13 +92,15 @@
  *  21. A request that may change something asks first: "Send again" in a
  *      POST's row menu closes the menu and opens the panel's small question
  *      in its place. Cancel sends nothing; the yes has the page make it
- *      once. An upload's body is not kept: its item is greyed and says so
- *      in a card beside it. With the debugger off a row made under it says
- *      it needs Debug mode back, and a POST's row, which never held a body,
- *      says a body needs Debug mode — each with the switch, which turns
- *      Debug mode on from the card after its own question; the card then
- *      says the request was made too early, and the row made under the
- *      debugger is offered again.
+ *      once. An upload's body is with the debugger that watched it: its
+ *      item asks too. With the debugger off the upload's item is greyed and
+ *      says its body was not kept, with no switch; a row made under the
+ *      debugger whose record holds its body says it needs Debug mode back,
+ *      and a POST's row, which never held a body, says a body needs Debug
+ *      mode — each with the switch, which turns Debug mode on from the card
+ *      after its own question; the card then says the request was made too
+ *      early, the row whose record holds its body is offered again, and the
+ *      upload stays greyed: the debugger now on the tab holds nothing of it.
  *  22. With the debugger on, under a page loaded before it came on, a
  *      request a frame inside the page made is greyed and says so; the
  *      page's own request is offered, and once the tab has loaded another
@@ -1009,6 +1013,39 @@ test('a listed request is made again by its page, on an ask that names the row a
   await expect(rowsOf('again-bytes')).toHaveCount(2);
   expect(carried.get('again-bytes')).toEqual(['\u0000\u00ff\u0010\u0080John', '\u0000\u00ff\u0010\u0080John']);
 
+  // A body its request event left out is asked of the debugger at the send. An upload with a file arrives
+  // again as the bytes it first was, cut by the same boundary — and only with the person's yes.
+  await heldPage.evaluate(() => {
+    const form = new FormData();
+    form.append('note', 'hello');
+    form.append('file', new Blob([new Uint8Array([0x00, 0xff, 0x10, 0x80, 0x4a, 0x6f, 0x68, 0x6e])]), 'note.bin');
+    return fetch('/api/user?oh-case=again-upload', { method: 'POST', body: form }).then((answer) => answer.text());
+  });
+  await expect(rowsOf('again-upload')).toHaveCount(1);
+  expect(await sendAgain('again-upload')).toEqual({ ok: false, reason: 'needs-asking' });
+  expect(await sendAgain('again-upload', true)).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-upload')).toHaveCount(2);
+  const uploads = carried.get('again-upload') ?? [];
+  expect(uploads).toHaveLength(2);
+  expect(uploads[0]).toContain('filename="note.bin"');
+  expect(uploads[0]).toContain('\u0000\u00ff\u0010\u0080John');
+  expect(uploads[1]).toBe(uploads[0]);
+
+  // So does a text too long for the event to carry.
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=again-large', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'John Doe', pad: 'x'.repeat(100_000) }),
+    }).then((answer) => answer.text()),
+  );
+  await expect(rowsOf('again-large')).toHaveCount(1);
+  expect(await sendAgain('again-large', true)).toEqual({ ok: true, status: 200 });
+  await expect(rowsOf('again-large')).toHaveCount(2);
+  const large = carried.get('again-large') ?? [];
+  expect(large).toHaveLength(2);
+  expect(large[0]).toHaveLength(100_028);
+  expect(large[1]).toBe(large[0]);
+
   // The tab loads again: the page that made the request is gone, and nothing is sent in the new one.
   await heldPage.reload();
   await heldPage.waitForLoadState('load');
@@ -1158,23 +1195,28 @@ test('"Send again" asks first for a request that may change something, where its
     await expect(menu).toHaveCount(0);
   };
 
-  // An upload's body is not kept: nothing to ask about, and no switch would change it.
+  // An upload's body is with the debugger that watched it: while that debugger is on the tab, its item asks too.
   await heldPage.evaluate(() => {
     const form = new FormData();
     form.append('file', new Blob(['hello'], { type: 'text/plain' }), 'note.txt');
     return fetch('/api/user?oh-case=ask-upload', { method: 'POST', body: form }).then((answer) => answer.text());
   });
   await expect(rowsOf('ask-upload')).toHaveCount(1);
-  // The row has ended by now: a request still in flight is greyed too.
+  // The row has ended by now: a request still in flight is greyed.
   await windowPage.waitForTimeout(500);
+  await ask('ask-upload');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+
+  // With the debugger off, the body it held went with it: the upload's was not kept, and no switch would bring it back.
+  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
+  await expect.poll(debuggedTabs).toEqual([]);
   await openGreyMenu('ask-upload');
   await expect(why).toHaveText('The body of this request was not kept, so it cannot be sent again.');
   await expect(why.getByRole('switch')).toHaveCount(0);
   await closeMenu();
 
-  // With the debugger off, a row made under it is tied to its page by nothing: Debug mode is its way back.
-  await windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch').click();
-  await expect.poll(debuggedTabs).toEqual([]);
+  // A row made under it whose record holds its body is tied to its page by nothing: Debug mode is its way back.
   await openGreyMenu('ask-post');
   await expect(why).toContainText('This request was made with Debug mode on: turn it on to send it again.');
   await expect(why.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
@@ -1194,10 +1236,17 @@ test('"Send again" asks first for a request that may change something, where its
   expect(carried.get('ask-plain')).toEqual(['{"name":"John Doe"}']);
   await closeMenu();
 
-  // The debugger is back on the tab, which still shows the page: the row made under it is offered again.
+  // The debugger is back on the tab, which still shows the page: the row whose record holds its body is offered again.
   await openMenu('ask-post');
   await expect(sendAgain).toBeEnabled();
   await closeMenu();
+
+  // The upload is not: the debugger now on the tab holds nothing of it.
+  await openGreyMenu('ask-upload');
+  await expect(why).toHaveText('The body of this request was not kept, so it cannot be sent again.');
+  await expect(why.getByRole('switch')).toHaveCount(0);
+  await closeMenu();
+  expect(carried.get('ask-upload')).toHaveLength(1);
 });
 
 test('"Send again" is greyed for a request a frame inside the page made, and for one of a page the tab has left', async () => {

@@ -303,3 +303,66 @@ describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
     correlator.dispose();
   });
 });
+
+describe('CdpCorrelator — requestSentBody (the body a request was sent with, on demand)', () => {
+  const STORE_ID = 'session-page::r-1';
+
+  const uploadEvent: CdpNetworkEvent = {
+    method: 'Network.requestWillBeSent',
+    tabId: TAB,
+    sessionId: 'session-page',
+    requestId: 'r-1',
+    loaderId: 'L1',
+    documentURL: 'https://app.openheaders.io/',
+    request: { url: 'https://api.openheaders.io/x', method: 'POST', hasPostData: true },
+    timestamp: 1,
+    wallTime: 1_700_000_000,
+    type: 'XHR',
+  };
+
+  function watching() {
+    const source = new InMemoryCdpSource();
+    const correlator = new CdpCorrelator(source);
+    correlator.attachTab(TAB);
+    source.emit(uploadEvent);
+    return { source, correlator };
+  }
+
+  it('asks on the request’s own session and hands the answer over as it came', async () => {
+    const { source, correlator } = watching();
+    source.sentBodyResponder = () => Promise.resolve({ postData: 'AP8QgEpvaG4gRG9l', base64Encoded: true });
+    await expect(correlator.requestSentBody(TAB, STORE_ID)).resolves.toEqual({
+      postData: 'AP8QgEpvaG4gRG9l',
+      base64Encoded: true,
+    });
+    expect(source.sentBodyCalls).toEqual([{ tabId: TAB, sessionId: 'session-page', rawRequestId: 'r-1' }]);
+    correlator.dispose();
+  });
+
+  it('hands over nothing where the browser refuses, or the ask itself fails', async () => {
+    const { source, correlator } = watching();
+    source.sentBodyResponder = () => Promise.resolve(null);
+    await expect(correlator.requestSentBody(TAB, STORE_ID)).resolves.toBeNull();
+    source.sentBodyResponder = () => Promise.reject(new Error('CDP transport unavailable'));
+    await expect(correlator.requestSentBody(TAB, STORE_ID)).resolves.toBeNull();
+    correlator.dispose();
+  });
+
+  it('never asks for a request it did not watch', async () => {
+    const { source, correlator } = watching();
+    await expect(correlator.requestSentBody(TAB, 'session-page::missing')).resolves.toBeNull();
+    expect(source.sentBodyCalls).toHaveLength(0);
+    correlator.dispose();
+  });
+
+  it('never asks for a request an earlier attachment watched: the browser let go of its body with it', async () => {
+    const { source, correlator } = watching();
+    source.sentBodyResponder = () => Promise.resolve({ postData: '{"name":"John Doe"}', base64Encoded: false });
+    correlator.detachTab(TAB);
+    await expect(correlator.requestSentBody(TAB, STORE_ID)).resolves.toBeNull();
+    correlator.attachTab(TAB);
+    await expect(correlator.requestSentBody(TAB, STORE_ID)).resolves.toBeNull();
+    expect(source.sentBodyCalls).toHaveLength(0);
+    correlator.dispose();
+  });
+});

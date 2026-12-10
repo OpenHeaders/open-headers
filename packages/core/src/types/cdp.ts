@@ -38,6 +38,12 @@ export const cdpRosterTabSchema = v.object({
   title: v.string(),
   url: v.string(),
   pinned: v.boolean(),
+  /**
+   * Wall-clock ms just before the debugger was asked onto the tab: every
+   * request this attachment watched started after it, and every request an
+   * earlier one watched started before. Absent on a paused tab.
+   */
+  attachedAtMs: v.optional(v.number()),
 });
 
 export type CdpRosterTab = v.InferOutput<typeof cdpRosterTabSchema>;

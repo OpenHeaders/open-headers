@@ -19,6 +19,12 @@ export type TabKeeping = 'nothing' | 'paused' | 'debug-mode' | 'devtools';
 
 export interface TabDebugStanding {
   readonly keeping: TabKeeping;
+  /**
+   * Since when the debugger on the tab now has been there, in wall-clock ms: a
+   * request that started earlier was watched by another attachment, or by
+   * none. Absent while no debugger is on the tab, and while one is on its way.
+   */
+  readonly debuggerSinceMs?: number;
   /** The way to bring Debug mode onto the tab: its switch, or the Resume of a pause. Absent where it is on. */
   readonly control?: ReactNode;
 }

@@ -867,6 +867,67 @@ describe('ChromeDebuggerEventSource — fetchResponseBody (on-demand pull seam)'
   });
 });
 
+describe('ChromeDebuggerEventSource — fetchRequestBody (the body a request was sent with)', () => {
+  function getSentBodyCall() {
+    return chromeMock.debugger.sendCommand.mock.calls.find((c) => c[1] === 'Network.getRequestPostData');
+  }
+
+  it('issues Network.getRequestPostData on the root page target and returns a text as it came', async () => {
+    source = new ChromeDebuggerEventSource();
+    await source.attach(TAB);
+    chromeMock.debugger.sendCommand.mockResolvedValueOnce({ postData: '{"name":"John Doe"}', base64Encoded: false });
+
+    await expect(source.fetchRequestBody(TAB, 'page', 'r-1')).resolves.toEqual({
+      postData: '{"name":"John Doe"}',
+      base64Encoded: false,
+    });
+    expect(getSentBodyCall()?.[0]).toEqual({ tabId: TAB });
+    expect(getSentBodyCall()?.[2]).toEqual({ requestId: 'r-1' });
+  });
+
+  it('routes on a flattened child session and passes bytes through as base64', async () => {
+    source = new ChromeDebuggerEventSource();
+    await source.attach(TAB);
+    chromeMock.debugger.sendCommand.mockResolvedValueOnce({ postData: 'AP8QgEpvaG4gRG9l', base64Encoded: true });
+
+    await expect(source.fetchRequestBody(TAB, CHILD_SESSION, 'r-7')).resolves.toEqual({
+      postData: 'AP8QgEpvaG4gRG9l',
+      base64Encoded: true,
+    });
+    expect(getSentBodyCall()?.[0]).toEqual({ tabId: TAB, sessionId: CHILD_SESSION });
+  });
+
+  it.each(['No resource with given id was found', 'No post data available for the request'])(
+    'resolves null when the browser refuses: %s',
+    async (refusal) => {
+      source = new ChromeDebuggerEventSource();
+      await source.attach(TAB);
+      chromeMock.debugger.sendCommand.mockRejectedValueOnce(new Error(refusal));
+
+      await expect(source.fetchRequestBody(TAB, 'page', 'r-gone')).resolves.toBeNull();
+    },
+  );
+
+  it('rejects on a malformed result', async () => {
+    source = new ChromeDebuggerEventSource();
+    await source.attach(TAB);
+    chromeMock.debugger.sendCommand.mockResolvedValueOnce({ postData: '{"name":"John Doe"}' });
+
+    await expect(source.fetchRequestBody(TAB, 'page', 'r-1')).rejects.toThrow();
+  });
+
+  it('rejects when chrome.debugger is absent (inert host)', async () => {
+    vi.stubGlobal('chrome', { ...chromeMock, debugger: undefined });
+    try {
+      const inert = new ChromeDebuggerEventSource();
+      await expect(inert.fetchRequestBody(TAB, 'page', 'r-1')).rejects.toThrow();
+      inert.dispose();
+    } finally {
+      vi.stubGlobal('chrome', chromeMock);
+    }
+  });
+});
+
 describe('ChromeDebuggerEventSource — streamResponseBody (in-flight pull seam)', () => {
   function getStreamCall() {
     return chromeMock.debugger.sendCommand.mock.calls.find((c) => c[1] === 'Network.streamResourceContent');

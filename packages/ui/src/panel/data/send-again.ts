@@ -15,6 +15,10 @@
  * page only while the debugger is on the tab. One that names no document
  * was not made by the page itself.
  *
+ * A body the record left with the debugger is there only while the debugger
+ * that watched the request stays on the tab: once it has gone, the body was
+ * not kept, and Debug mode turned on again does not bring it back.
+ *
  * A request that may change something — anything but a GET or a HEAD — is
  * offered with a question: it is sent only with the person's yes, asked for
  * that one request.
@@ -68,17 +72,32 @@ function startedBeforeLatestPage(lifecycle: RequestLifecycle, anchor: Supersessi
   return anchor.latestNavStartedAtMs > 0 && lifecycle.startedAtMs < anchor.latestNavStartedAtMs;
 }
 
+/**
+ * Whether the debugger on the tab now watched the request, and so still holds
+ * a body the record left with it: it was asked onto the tab before the request
+ * started. One that came on later holds nothing of it.
+ */
+function watchedByDebuggerNow(
+  lifecycle: RequestLifecycle,
+  keeping: TabKeeping,
+  debuggerSinceMs: number | undefined,
+): boolean {
+  return keeping === 'debug-mode' && debuggerSinceMs !== undefined && lifecycle.startedAtMs >= debuggerSinceMs;
+}
+
 /** A refusal no later press can change: whose request it is does not change. */
 const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-the-page', 'unknown-request']);
 
 /**
  * The offer for a row. `keeping` is what keeps the tab's requests now;
  * `null` on a surface that cannot say, where the host settles it at the press.
+ * `debuggerSinceMs` is since when the debugger on the tab now has been there.
  */
 export function readSendAgain(
   row: InspectorRowWithFires,
   anchor: SupersessionAnchor,
   keeping: TabKeeping | null,
+  debuggerSinceMs?: number,
 ): SendAgainOffer {
   const lifecycle = row.lifecycle;
   const requestId = lifecycle.requestId;
@@ -89,6 +108,11 @@ export function readSendAgain(
   if (namedByLoader(lifecycle)) {
     if (lifecycle.issuedByFrame === 'inner') return { requestId, cannot: 'not-the-page' };
     if (binding === 'unbound' && startedBeforeLatestPage(lifecycle, anchor)) return { requestId, cannot: 'page-gone' };
+    const bodyGone =
+      verdict.heldBodyBytes !== undefined &&
+      keeping !== null &&
+      !watchedByDebuggerNow(lifecycle, keeping, debuggerSinceMs);
+    if (bodyGone) return { requestId, cannot: 'body-not-kept' };
     if (keeping !== null && keeping !== 'debug-mode') return { requestId, cannot: 'debugger-off' };
   } else if (binding === 'unbound' && lifecycle.documentId === undefined) {
     return { requestId, cannot: 'not-the-page' };
@@ -103,10 +127,12 @@ export function hostSendsAgain(): boolean {
 
 /** The offer for a row on this host; `null` on a host that sends nothing again. */
 export function useSendAgainOffer(row: InspectorRowWithFires, pages: readonly Page[]): SendAgainOffer | null {
-  const keeping = useTabDebugStanding()?.keeping ?? null;
+  const standing = useTabDebugStanding();
+  const keeping = standing?.keeping ?? null;
+  const debuggerSinceMs = standing?.debuggerSinceMs;
   return useMemo(
-    () => (hostSendsAgain() ? readSendAgain(row, supersessionAnchorFromPages(pages), keeping) : null),
-    [row, pages, keeping],
+    () => (hostSendsAgain() ? readSendAgain(row, supersessionAnchorFromPages(pages), keeping, debuggerSinceMs) : null),
+    [row, pages, keeping, debuggerSinceMs],
   );
 }
 

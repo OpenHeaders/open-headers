@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { judgeSendAgain, type RequestLifecycle } from '../../src/request-lifecycle';
+import { judgeSendAgain, MAX_HELD_BODY_BYTES, type RequestLifecycle, withHeldBody } from '../../src/request-lifecycle';
 import type { InspectorHarEntry } from '../../src/types/har-source';
 
 type HarRequest = NonNullable<InspectorHarEntry['request']>;
@@ -362,6 +362,115 @@ describe('judgeSendAgain', () => {
         },
       };
       expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+  });
+
+  describe('a body the request event announced and left out', () => {
+    const TYPE = { name: 'Content-Type', value: 'multipart/form-data; boundary=----x' };
+    const announced = (request: Partial<HarRequest>, capture: 'effective' | 'raw' = 'effective'): RequestLifecycle => {
+      const entry = makeEntry({ method: 'POST', ...request }, capture);
+      return makeLifecycle({ method: 'POST', har: [{ ...entry, _ohRequestHasBody: true }] });
+    };
+
+    it('is sent with the body still to ask its debugger for, at the length the wire declared', () => {
+      const upload = announced({ headers: [TYPE, { name: 'Content-Length', value: '304' }] });
+      expect(judgeSendAgain(upload, NO_RULE)).toEqual({
+        kind: 'send',
+        safeMethod: false,
+        heldBodyBytes: 304,
+        request: {
+          url: 'https://api.openheaders.io/v2/orders?state=open',
+          method: 'POST',
+          headers: [['Content-Type', TYPE.value]],
+          body: null,
+          credentials: 'same-origin',
+        },
+      });
+    });
+
+    it('is asked for too where the record holds a text that is not the body whole', () => {
+      const garbled = announced({
+        headers: [{ name: 'Content-Length', value: '5' }],
+        postData: { mimeType: 'application/octet-stream', text: 'a�b' },
+      });
+      expect(judgeSendAgain(garbled, NO_RULE)).toMatchObject({ kind: 'send', heldBodyBytes: 5 });
+    });
+
+    it('gives way to a body the record holds whole', () => {
+      const kept = announced({
+        headers: [{ name: 'Content-Length', value: '5' }],
+        postData: { mimeType: 'text/plain', text: 'hello' },
+      });
+      const verdict = judgeSendAgain(kept, NO_RULE);
+      expect(verdict).toMatchObject({ kind: 'send', request: { body: { content: 'hello', encoding: '' } } });
+      expect(verdict).not.toHaveProperty('heldBodyBytes');
+    });
+
+    it('is refused where the wire declared no length to hold the answer against', () => {
+      expect(judgeSendAgain(announced({ headers: [TYPE] }, 'raw'), NO_RULE)).toEqual({
+        kind: 'refuse',
+        reason: 'body-not-kept',
+      });
+      const chunked = announced({ headers: [{ name: 'Transfer-Encoding', value: 'chunked' }] });
+      expect(judgeSendAgain(chunked, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is asked for up to the largest body a debugger is asked for, and refused over it', () => {
+      const of = (bytes: number) => announced({ headers: [{ name: 'Content-Length', value: String(bytes) }] });
+      expect(judgeSendAgain(of(MAX_HELD_BODY_BYTES), NO_RULE)).toMatchObject({
+        kind: 'send',
+        heldBodyBytes: MAX_HELD_BODY_BYTES,
+      });
+      expect(judgeSendAgain(of(MAX_HELD_BODY_BYTES + 1), NO_RULE)).toEqual({
+        kind: 'refuse',
+        reason: 'body-not-kept',
+      });
+    });
+
+    it('is refused where a rule rewrote the body on the way out: the wire’s length is not the page’s', () => {
+      const lifecycle: RequestLifecycle = {
+        ...announced({ headers: [TYPE, { name: 'Content-Length', value: '304' }] }),
+        requestOverride: {
+          ruleUid: 'rb000001',
+          sent: { body: { content: 'x', encoding: '' } },
+          original: { body: { content: 'AAEC', encoding: 'base64' } },
+        },
+      };
+      expect(judgeSendAgain(lifecycle, NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-not-kept' });
+    });
+
+    it('is never asked for on a GET', () => {
+      const entry = makeEntry({ headers: [{ name: 'Content-Length', value: '304' }] });
+      const verdict = judgeSendAgain(makeLifecycle({ har: [{ ...entry, _ohRequestHasBody: true }] }), NO_RULE);
+      expect(verdict).toMatchObject({ kind: 'send', safeMethod: true, request: { body: null } });
+      expect(verdict).not.toHaveProperty('heldBodyBytes');
+    });
+  });
+
+  describe('withHeldBody', () => {
+    const request = {
+      url: 'https://api.openheaders.io/v2/orders',
+      method: 'POST',
+      headers: [],
+      body: null,
+      credentials: 'same-origin',
+    } as const;
+
+    it('takes bytes of the length the wire declared', () => {
+      const body = { content: 'AP8QgEpvaG4gRG9l', encoding: 'base64' } as const;
+      expect(withHeldBody(request, body, 12)).toEqual({ ...request, body });
+    });
+
+    it('counts a text in bytes', () => {
+      const body = { content: 'Jöhn Dœ', encoding: '' } as const;
+      expect(withHeldBody(request, body, 9)).toEqual({ ...request, body });
+      expect(withHeldBody(request, body, 7)).toBeUndefined();
+    });
+
+    it('takes nothing that is shorter or longer than the wire declared', () => {
+      const body = { content: 'AP8QgEpvaG4gRG9l', encoding: 'base64' } as const;
+      expect(withHeldBody(request, body, 11)).toBeUndefined();
+      expect(withHeldBody(request, body, 4096)).toBeUndefined();
     });
   });
 

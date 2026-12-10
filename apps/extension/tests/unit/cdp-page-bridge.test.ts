@@ -8,6 +8,7 @@ import type {
   CdpBufferedResponseBody,
   CdpEventSource,
   CdpFetchEvent,
+  CdpHeldRequestBody,
   CdpNetworkEvent,
   CdpPageEvent,
   CdpResponseBody,
@@ -38,6 +39,9 @@ class FakeCdpSource implements CdpEventSource {
     return Promise.reject(new Error('no body'));
   }
   streamResponseBody(): Promise<CdpBufferedResponseBody> {
+    return Promise.reject(new Error('no body'));
+  }
+  fetchRequestBody(): Promise<CdpHeldRequestBody> {
     return Promise.reject(new Error('no body'));
   }
   emit(e: CdpNetworkEvent): void {

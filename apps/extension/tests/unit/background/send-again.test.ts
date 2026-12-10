@@ -78,6 +78,7 @@ function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): 
     isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => true),
     documentShown: vi.fn<SendAgainDeps['documentShown']>(async () => 'DOC-SHOWN'),
     loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
+    heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => null),
     runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 200 })),
     ...overrides,
   };
@@ -241,6 +242,89 @@ describe('createSendAgain', () => {
       await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'not-the-page' });
       expect(deps.documentShown).not.toHaveBeenCalled();
       expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    describe('with a body the record does not hold', () => {
+      const TYPE = 'multipart/form-data; boundary=----x';
+      // Twelve bytes, two of them no UTF-8.
+      const BYTES = { content: 'AP8QgEpvaG4gRG9l', encoding: 'base64' } as const;
+      const upload = (overrides: Partial<RequestLifecycle> = {}): RequestLifecycle => {
+        const row = debugged({ method: 'POST', ...overrides });
+        const request = {
+          method: 'POST',
+          url: 'https://api.openheaders.io/v2/orders',
+          queryString: [],
+          headers: [
+            { name: 'Content-Type', value: TYPE },
+            { name: 'Content-Length', value: '12' },
+          ],
+        };
+        return {
+          ...row,
+          har: [{ ...row.har[0], startedDateTime: '2026-12-10T10:00:00.000Z', request, _ohRequestHasBody: true }],
+        };
+      };
+      const holding = (held: Awaited<ReturnType<SendAgainDeps['heldBody']>>) =>
+        makeDeps([upload()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => held) });
+
+      it('asks the debugger that watched it and sends what it hands back, with the page’s own type', async () => {
+        const deps = holding(BYTES);
+        await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: true, status: 200 });
+        expect(deps.heldBody).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+        expect(handedOver(deps)).toEqual({
+          url: 'https://api.openheaders.io/v2/orders',
+          method: 'POST',
+          headers: [['Content-Type', TYPE]],
+          body: BYTES,
+          credentials: 'same-origin',
+        });
+      });
+
+      it('sends a text as the text it is', async () => {
+        const deps = holding({ content: 'Jöhn Dœ 12', encoding: '' });
+        await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: true, status: 200 });
+        expect(handedOver(deps).body).toEqual({ content: 'Jöhn Dœ 12', encoding: '' });
+      });
+
+      it('is not sent where the debugger hands nothing back', async () => {
+        const deps = holding(null);
+        await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+      });
+
+      it('is not sent where what comes back is not the length the wire declared', async () => {
+        const deps = holding({ content: 'AP8QgEpvaG4=', encoding: 'base64' });
+        await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+      });
+
+      it('asks for no body before the person’s yes, nor for a page that is gone', async () => {
+        const unasked = holding(BYTES);
+        await expect(createSendAgain(unasked)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'needs-asking' });
+        expect(unasked.heldBody).not.toHaveBeenCalled();
+        const gone = makeDeps([upload()], {
+          heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES),
+          loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-2'),
+        });
+        await expect(createSendAgain(gone)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+        expect(gone.heldBody).not.toHaveBeenCalled();
+      });
+
+      it('says the body was not kept where no debugger is on the tab: Debug mode would not bring it back', async () => {
+        const deps = makeDeps([upload()], {
+          heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES),
+          debugged: vi.fn<SendAgainDeps['debugged']>(() => false),
+        });
+        await expect(createSendAgain(deps)(7, 'r1', true)).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+        expect(deps.heldBody).not.toHaveBeenCalled();
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+      });
+
+      it('asks for none where the record holds the body', async () => {
+        const deps = makeDeps([debugged()]);
+        await createSendAgain(deps)(7, 'r1', false);
+        expect(deps.heldBody).not.toHaveBeenCalled();
+      });
     });
   });
 
