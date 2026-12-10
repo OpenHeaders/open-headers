@@ -11,14 +11,21 @@
  * another way, one to another file, and a pointer written anywhere but
  * under a `$ref` stay as they are. No plan where a reference through
  * the entry is written as a block, and for an entry no chain of names
- * leads to.
+ * leads to. An entry is found by the names that lead to it too, for one
+ * that has no row: the same plan, where mappings alone lead to it and
+ * its own is in block style; whether it can be named anew is said
+ * without a name.
  */
 
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
 import { pointerRenamed } from '@openheaders/ui/workbench/components/specs/spec-doc-values';
 import type { SpecReplacement } from '@openheaders/ui/workbench/components/specs/spec-insertion';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { planYamlRename } from '@openheaders/ui/workbench/components/specs/yaml-rename';
+import {
+  planYamlRename,
+  planYamlRenameAt,
+  yamlRenamesAt,
+} from '@openheaders/ui/workbench/components/specs/yaml-rename';
 import { describe, expect, it } from 'vitest';
 
 function rootOf(content: string) {
@@ -302,5 +309,96 @@ describe('a named entry of a YAML text given another name', () => {
     expect(planYamlRename(rootOf(TEXT), keyAt(TEXT, '  notes') + 1, 'topics')).toBeNull();
     // Another mapping's name is free.
     expect(planned(TEXT, '  notes', 'onCreated')).not.toBeNull();
+  });
+});
+
+describe('an entry of a YAML text found by the names that lead to it', () => {
+  const BODIES = [
+    'content:',
+    '  application/json:',
+    '    schema:',
+    '      type: object',
+    "  'text/plain; charset=utf-8':",
+    '    schema:',
+    '      type: string',
+    'codes:',
+    '  200:',
+    '    fine: true',
+    'uses:',
+    "  $ref: '#/content/application~1json/schema'",
+    'flow: { one: 1, two: 2 }',
+    '',
+  ].join('\n');
+  const block = (mark: string) =>
+    ['servers:', '  main:', '    host: a', 'uses:', `  $ref: ${mark}`, '    #/servers/main', ''].join('\n');
+
+  it('is given the plan of the entry whose key starts there', () => {
+    expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'notes'], 'topics')).toEqual(planned(TEXT, '  notes', 'topics'));
+    expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'notes', 'messages', 'created'], 'made')).toEqual(
+      planned(TEXT, '      created', 'made'),
+    );
+  });
+
+  it('is found under a name the text writes with a `/`, in quotes or as a number', () => {
+    const root = rootOf(BODIES);
+    const json = planYamlRenameAt(root, ['content', 'application/json'], 'application/xml');
+    expect(json?.key).toEqual({
+      offset: BODIES.indexOf('application/json'),
+      end: BODIES.indexOf('application/json') + 'application/json'.length,
+      text: 'application/xml',
+    });
+    expect(json?.references.map((reference) => reference.text)).toEqual(["'#/content/application~1xml/schema'"]);
+    const quoted = planYamlRenameAt(root, ['content', 'text/plain; charset=utf-8'], 'text/plain');
+    expect(quoted?.key).toEqual({
+      offset: BODIES.indexOf("'text/plain"),
+      end: BODIES.indexOf("'text/plain") + "'text/plain; charset=utf-8'".length,
+      text: 'text/plain',
+    });
+    expect(planYamlRenameAt(root, ['codes', '200'], 'ok')?.key.text).toBe('ok');
+  });
+
+  it('writes a name the text needs in quotes in them, and plain in the reference through it', () => {
+    const plan = planYamlRenameAt(rootOf(BODIES), ['content', 'application/json'], '*/*');
+    expect(plan?.key.text).toBe("'*/*'");
+    expect(plan?.references.map((reference) => reference.text)).toEqual(["'#/content/*~1*/schema'"]);
+  });
+
+  it('has no plan for names that lead to no entry, for none, through a sequence, and for an entry in flow style', () => {
+    expect(planYamlRenameAt(rootOf(TEXT), [], 'topics')).toBeNull();
+    expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'missing'], 'topics')).toBeNull();
+    expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'notes', 'address', 'deeper'], 'topics')).toBeNull();
+    expect(planYamlRenameAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '0', '$ref'], 'ref')).toBeNull();
+    expect(planYamlRenameAt(rootOf(BODIES), ['flow', 'one'], 'first')).toBeNull();
+    // The entry that holds a flow mapping is one of a mapping in block style.
+    expect(planYamlRenameAt(rootOf(BODIES), ['flow'], 'braces')).not.toBeNull();
+  });
+
+  it('has the plan’s own refusals: the name the entry has, one its mapping holds, no name', () => {
+    expect(planYamlRenameAt(rootOf(BODIES), ['content', 'application/json'], 'application/json')).toBeNull();
+    expect(planYamlRenameAt(rootOf(BODIES), ['content', 'application/json'], 'text/plain; charset=utf-8')).toBeNull();
+    expect(planYamlRenameAt(rootOf(BODIES), ['content', 'application/json'], '  ')).toBeNull();
+  });
+
+  it('can be named anew where mappings alone lead to it, whatever refers to it', () => {
+    expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'notes'])).toBe(true);
+    expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'notes', 'messages', 'created'])).toBe(true);
+    expect(yamlRenamesAt(rootOf(BODIES), ['content', 'application/json'])).toBe(true);
+    expect(yamlRenamesAt(rootOf(BODIES), ['content', 'text/plain; charset=utf-8'])).toBe(true);
+    expect(yamlRenamesAt(rootOf(BODIES), ['codes', '200'])).toBe(true);
+  });
+
+  it('cannot where the names lead to none, through a sequence, or into flow style', () => {
+    expect(yamlRenamesAt(rootOf(TEXT), [])).toBe(false);
+    expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'missing'])).toBe(false);
+    expect(yamlRenamesAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '0', '$ref'])).toBe(false);
+    expect(yamlRenamesAt(rootOf(BODIES), ['flow', 'one'])).toBe(false);
+  });
+
+  it('cannot where a reference through the entry is written as a block, and can where the block goes another way', () => {
+    expect(yamlRenamesAt(rootOf(block('|-')), ['servers', 'main'])).toBe(false);
+    expect(yamlRenamesAt(rootOf(block('>-')), ['servers', 'main'])).toBe(false);
+    expect(yamlRenamesAt(rootOf(block('|-').replace('#/servers/main', '#/servers/other')), ['servers', 'main'])).toBe(
+      true,
+    );
   });
 });

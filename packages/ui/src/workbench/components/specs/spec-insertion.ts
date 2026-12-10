@@ -103,6 +103,17 @@ export interface SpecPartScheme {
   held: boolean;
 }
 
+/**
+ * The name an entry of a spec's text goes by, written anew, for an
+ * entry that is no part with a row of its own — the content type a body
+ * is written under: the entry by the names from the text's root down to
+ * it, and the name it goes by next.
+ */
+export interface SpecPartName {
+  path: readonly string[];
+  name: string;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

@@ -931,6 +931,75 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     ]);
   });
 
+  it('says where a content type is written, for a body its part writes itself, and for no other heading', () => {
+    const responses = ['paths', '/notes', 'get', 'responses', '200', 'content'];
+    const list = httpCard('paths', 'path:/notes', 'operation:/notes:get');
+    const [ok, unauthorized] = partsOf(labelled(list, 'responses'));
+    expect(partsOf(ok).map((section) => section.headingAt)).toEqual([
+      undefined,
+      [...responses, 'application/json'],
+      undefined,
+      [...responses, 'text/csv'],
+      undefined,
+    ]);
+    // A response's status is no name a page writes here, nor is the heading the responses stand under.
+    expect(ok.headingAt).toBeUndefined();
+    expect(labelled(list, 'responses').headingAt).toBeUndefined();
+    // A webhook's operation writes its body itself.
+    const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+    expect(partsOf(labelled(changed, 'body')).map((section) => section.headingAt)).toEqual([
+      ['webhooks', 'noteChanged', 'post', 'requestBody', 'content', 'application/json'],
+    ]);
+    // A reusable part says the places of its own.
+    const input = ['components', 'requestBodies', 'NoteInput', 'content'];
+    expect(component('requestBodies', 'NoteInput').sections.map((section) => section.headingAt)).toEqual([
+      undefined,
+      [...input, 'application/json'],
+      undefined,
+      [...input, 'application/xml'],
+      undefined,
+    ]);
+    expect(component('responses', 'Unauthorized').sections.map((section) => section.headingAt)).toEqual([
+      undefined,
+      ['components', 'responses', 'Unauthorized', 'content', 'application/problem+json'],
+      undefined,
+    ]);
+    // What an operation reads through a reference is the reusable part's to name.
+    for (const section of partsOf(unauthorized)) expect(section.headingAt).toBeUndefined();
+    const create = httpCard('paths', 'path:/notes', 'operation:/notes:post');
+    for (const section of partsOf(labelled(create, 'body'))) expect(section.headingAt).toBeUndefined();
+  });
+
+  it('says no place for a content type the text takes no other name for: one written in flow style', () => {
+    const WEBHOOK = ['webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post'];
+    const inLines =
+      "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Note'\n";
+    const bodyOf = (text: string) => partsOf(labelled(cardAt(text, 'openapi-3.1', WEBHOOK), 'body'));
+    const written = (to: string): string => {
+      const text = NOTES_HTTP.replace(inLines, to);
+      if (text === NOTES_HTTP) throw new Error('the fixture’s webhook writes its body otherwise');
+      return text;
+    };
+    // A name that stands inside braces says none: the body reads as before.
+    const braces = bodyOf(
+      written("        content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }\n"),
+    );
+    expect(braces).toMatchObject([{ heading: { text: 'application/json' }, of: [{ text: 'Note' }] }]);
+    expect(braces[0].headingAt).toBeUndefined();
+    // A name on a line of its own keeps its place, whatever style its body is written in.
+    const under = bodyOf(
+      written("        content:\n          application/json: { schema: { $ref: '#/components/schemas/Note' } }\n"),
+    );
+    expect(under[0].headingAt).toEqual([
+      'webhooks',
+      'noteChanged',
+      'post',
+      'requestBody',
+      'content',
+      'application/json',
+    ]);
+  });
+
   it('gives a reusable example its value as the file writes it, and a link the operation it leads to', () => {
     const page = component('examples', 'notePage');
     expect(fieldsOf(page.sections[0])).toMatchObject([{ name: 'summary', type: [{ text: 'A first page' }] }]);

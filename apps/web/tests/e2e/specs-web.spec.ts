@@ -4347,6 +4347,31 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await page.keyboard.press(undo);
   await expect(id.getByTestId('spec-card-field-type')).toHaveText('NoteId');
 
+  // The content type a body is written under is its heading, and a press where the operation writes the
+  // body itself: its field stands over the content types known, and a text typed is written as the
+  // body's name, its lines as they were, the row open and the focus back on the press. The page's undo
+  // key takes the name back from it.
+  const create = visualRow('operation:/notes:post');
+  await create.getByTestId('spec-visual-row-press').click();
+  await expect(create).toHaveAttribute('data-open', 'true');
+  const contentType = create.getByTestId('spec-card-heading').getByTestId('spec-visual-value');
+  await expect(contentType).toHaveText(['application/json', 'application/json']);
+  await contentType.first().click();
+  await expect(visual.getByTestId('spec-visual-value-input')).toHaveValue('application/json');
+  await expect(
+    page
+      .locator('[data-testid="spec-visual-value-known-option"][data-value="multipart/form-data"]')
+      .filter({ visible: true }),
+  ).toHaveCount(1);
+  await page.keyboard.type('application/vnd.api+json');
+  await page.keyboard.press('Enter');
+  await expect(visual.getByTestId('spec-visual-value-known')).toHaveCount(0);
+  await expect(contentType).toHaveText(['application/vnd.api+json', 'application/json']);
+  await expect(create).toHaveAttribute('data-open', 'true');
+  await expect(contentType.first()).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(contentType).toHaveText(['application/json', 'application/json']);
+
   // Add path at the section's head: the new path's name is a field at its own head, and the name typed is
   // written. The caret stands on the path, so its head ends with what is done with it.
   await head('paths').getByTestId('spec-visual-add').click();

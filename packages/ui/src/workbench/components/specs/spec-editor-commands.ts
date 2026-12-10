@@ -6,7 +6,8 @@
  * say yet, a plain value saying another text, a part a list of names
  * names from now on or no longer, a value a list of plain values holds
  * from now on or no longer, whose a part's ways to sign in are, a scheme
- * a way to sign in needs from now on or no longer, and a step back or
+ * a way to sign in needs from now on or no longer, another name for an
+ * entry that is no part with a row of its own, and a step back or
  * forward through the text's own undo history.
  *
  * A command names an outline key or a part's own names, never an
@@ -22,6 +23,7 @@ import type {
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
+  SpecPartName,
   SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
@@ -49,6 +51,8 @@ export type SpecEditorCommand =
   | { kind: 'ways'; ways: SpecPartWays }
   /** Give a way to sign in a scheme, a list of ways one more, or take a scheme out; the tab finds the way in its own text. */
   | { kind: 'scheme'; scheme: SpecPartScheme }
+  /** Name anew an entry that has no row, with every reference through it; the tab finds it in its own text. */
+  | { kind: 'name'; named: SpecPartName }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

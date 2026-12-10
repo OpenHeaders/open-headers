@@ -152,6 +152,8 @@ describe('SpecPreviewPanel', () => {
       'application/jsonNote[]',
       'default→ ./errors.yaml#/Problem',
     ]);
+    // The window changes no text: a content type reads as its words, and is no press.
+    expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
       'limitintegerRequired',
       'itemsNote',

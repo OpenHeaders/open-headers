@@ -39,6 +39,7 @@ import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs
 import type {
   SpecPartListed,
   SpecPartMember,
+  SpecPartName,
   SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
@@ -100,6 +101,7 @@ interface Asks {
   onMember: (member: SpecPartMember) => void;
   onWays: (ways: SpecPartWays) => void;
   onScheme: (scheme: SpecPartScheme) => void;
+  onName: (named: SpecPartName) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -121,6 +123,7 @@ const Face: React.FC<
   onMember,
   onWays,
   onScheme,
+  onName,
   onShowCode,
   onHistory,
 }) => {
@@ -142,6 +145,7 @@ const Face: React.FC<
       onMember={onMember}
       onWays={onWays}
       onScheme={onScheme}
+      onName={onName}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -185,6 +189,7 @@ function asks() {
     onMember: vi.fn<Asks['onMember']>(),
     onWays: vi.fn<Asks['onWays']>(),
     onScheme: vi.fn<Asks['onScheme']>(),
+    onName: vi.fn<Asks['onName']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -5229,6 +5234,140 @@ describe('an OpenAPI text on the page', () => {
       act(() => sayOutline(open, false, 'json', 'openapi-3.1'));
       expect(openRows()).toEqual([LIST_NOTES]);
       expect(signInOf(LIST_NOTES)).toBeNull();
+    });
+  });
+
+  describe('the content type a body of an open row is written under', () => {
+    const CREATE_NOTE = 'operation:/notes:post';
+    const INPUT = 'component:requestBodies:NoteInput';
+    const NOTE_CHANGED = 'webhook:noteChanged:operation:post';
+    const LISTED = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    /** The headings an open row's card draws, each as the text it reads. */
+    const headings = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .getAllByTestId('spec-card-heading')
+        .map((heading) => heading.textContent);
+    /** Those of them that are a press. */
+    const named = (outlineKey: string): HTMLElement[] =>
+      within(rowOf(outlineKey))
+        .getAllByTestId('spec-card-heading')
+        .flatMap((heading) => within(heading).queryAllByTestId('spec-visual-value'));
+    const field = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+    const listed = () =>
+      screen.getAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'));
+
+    it('is a press as its heading where the part writes the body itself, and text where it reads one through a reference', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/json', 'text/csv']);
+      // The response it names is read through the reference: its content type is a heading as any other.
+      expect(headings(LIST_NOTES).some((heading) => heading?.startsWith('application/problem+json'))).toBe(true);
+      // An operation whose request body stands for a reusable one writes its own response alone.
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(named(CREATE_NOTE).map((press) => press.textContent)).toEqual(['application/json']);
+      expect(headings(CREATE_NOTE).filter((heading) => heading?.startsWith('application/'))).toHaveLength(3);
+      // The reusable body says its own.
+      sayCaret('components', 'components:requestBodies', INPUT);
+      expect(named(INPUT).map((press) => press.textContent)).toEqual(['application/json', 'application/xml']);
+    });
+
+    it('becomes a field over the content types known, less those the body is offered in already', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      fireEvent.click(named(LIST_NOTES)[0]);
+      expect(field().value).toBe('application/json');
+      expect(listed()).toEqual([
+        'application/json',
+        'application/octet-stream',
+        'application/problem+json',
+        'application/x-www-form-urlencoded',
+        'application/xml',
+        'multipart/form-data',
+        'text/plain',
+      ]);
+    });
+
+    it('asks the tab for the name typed, by where the content type is written, and for a known one at its press', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      fireEvent.click(named(LIST_NOTES)[0]);
+      // A content type the body is offered in already is marked and never given.
+      fireEvent.change(field(), { target: { value: 'text/csv' } });
+      expect(field().closest('.ant-input-status-error')).not.toBeNull();
+      // Any other text is one.
+      fireEvent.change(field(), { target: { value: ' application/vnd.api+json ' } });
+      expect(field().closest('.ant-input-status-error')).toBeNull();
+      fireEvent.keyDown(field(), ENTER);
+      expect(asked.onName.mock.calls).toEqual([[{ path: LISTED, name: 'application/vnd.api+json' }]]);
+      expect(screen.queryByTestId('spec-visual-value-input')).toBeNull();
+      fireEvent.click(named(LIST_NOTES)[0]);
+      const xml = screen
+        .getAllByTestId('spec-visual-value-known-option')
+        .find((option) => option.getAttribute('data-value') === 'application/xml');
+      if (xml === undefined) throw new Error('the field lists no application/xml');
+      fireEvent.click(xml);
+      expect(asked.onName.mock.calls[1]).toEqual([{ path: LISTED, name: 'application/xml' }]);
+      // A name is no value: nothing else is asked, and the row stays open.
+      expect(asked.onValue).not.toHaveBeenCalled();
+      expect(asked.onRename).not.toHaveBeenCalled();
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('gives none at Escape, for the name it has, and for a name the body is offered in already', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      fireEvent.click(named(LIST_NOTES)[0]);
+      fireEvent.change(field(), { target: { value: 'application/xml' } });
+      fireEvent.keyDown(field(), { key: 'Escape', code: 'Escape', keyCode: 27 });
+      expect(screen.queryByTestId('spec-visual-value-input')).toBeNull();
+      fireEvent.click(named(LIST_NOTES)[0]);
+      fireEvent.keyDown(field(), ENTER);
+      fireEvent.click(named(LIST_NOTES)[0]);
+      fireEvent.change(field(), { target: { value: 'text/csv' } });
+      fireEvent.keyDown(field(), ENTER);
+      expect(asked.onName).not.toHaveBeenCalled();
+      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/json', 'text/csv']);
+    });
+
+    it('reads the text the tab then says, in the same open row', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      const next = NOTES_HTTP.replace('            application/json:\n', '            application/vnd.api+json:\n');
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/vnd.api+json', 'text/csv']);
+    });
+
+    it('is text where the text takes no other name for it: a body written in braces', () => {
+      const braces = NOTES_HTTP.replace(
+        "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Note'\n",
+        "        content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }\n",
+      );
+      if (braces === NOTES_HTTP) throw new Error('the fixture’s webhook writes its body otherwise');
+      sayNotes();
+      renderFace();
+      sayCaret('webhooks', 'webhook:noteChanged', NOTE_CHANGED);
+      expect(named(NOTE_CHANGED).map((press) => press.textContent)).toEqual(['application/json']);
+      act(() => sayOutline(braces, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([NOTE_CHANGED]);
+      expect(named(NOTE_CHANGED)).toEqual([]);
+      expect(headings(NOTE_CHANGED).some((heading) => heading?.startsWith('application/json'))).toBe(true);
+    });
+
+    it('is text on a text that takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(named(LIST_NOTES)).toEqual([]);
+      expect(headings(LIST_NOTES).some((heading) => heading?.startsWith('application/json'))).toBe(true);
     });
   });
 

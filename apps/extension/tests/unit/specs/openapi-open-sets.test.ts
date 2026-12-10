@@ -12,22 +12,41 @@
  * in every version's text — with what the text's schemas say for the
  * same type, each once, in an order that puts a text before every
  * longer one that starts with it. What More fields writes is among them
- * whatever the text says.
+ * whatever the text says. A name is of a set too where it is the content
+ * type a body is written under — a response's, a request body's, a
+ * header's — and of none anywhere else: the members known are the ones
+ * a body is likeliest to come in and every content type the text writes
+ * a body under, each once, in the same order.
  */
 
-import { openApiKnownAt } from '@openheaders/ui/workbench/components/specs/openapi-open-sets';
+import { openApiKnownAt, openApiKnownNamesAt } from '@openheaders/ui/workbench/components/specs/openapi-open-sets';
 import { openApiSchemaKeywords } from '@openheaders/ui/workbench/components/specs/openapi-schemas';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
+import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
-function knownAt(text: string, ...at: string[]): readonly string[] | null {
+function readingOf(text: string) {
   const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
   if (groups === null) throw new Error('the text has no outline');
   const { document } = readSpecCardSource(text, 'openapi-3.1', groups);
   if (document?.format !== 'openapi') throw new Error('the text has no reader');
-  return openApiKnownAt(document.reading, at);
+  return document.reading;
 }
+
+const knownAt = (text: string, ...at: string[]): readonly string[] | null => openApiKnownAt(readingOf(text), at);
+
+const namesAt = (text: string, ...at: string[]): readonly string[] | null => openApiKnownNamesAt(readingOf(text), at);
+
+/** The content types a body is likeliest to come in, in the order the members stand in. */
+const CONTENT_TYPES = [
+  'application/json',
+  'application/octet-stream',
+  'application/x-www-form-urlencoded',
+  'application/xml',
+  'multipart/form-data',
+  'text/plain',
+];
 
 /** The formats named for a string, in the order the members stand in. */
 const STRING = [
@@ -252,5 +271,94 @@ describe('the formats that are known for a schema', () => {
       const known = knownAt(one([`type: ${type}`, 'format: x-house']), ...ONE, 'format');
       expect(known, type).toContain(written.snippet.token);
     }
+  });
+});
+
+describe('the known members of the open set a name is one of, by where the entry is written', () => {
+  const OK = [...GET, 'responses', '200'];
+  /** A text that writes a content type under a header and a body, and what looks like one where no body is. */
+  const CARRIED = [
+    'openapi: 3.1.0',
+    'info:',
+    '  title: Carried',
+    '  version: 1.0.0',
+    'paths:',
+    '  /notes:',
+    '    get:',
+    '      responses:',
+    "        '200':",
+    '          description: OK',
+    '          headers:',
+    '            X-Filter:',
+    '              content:',
+    '                application/vnd.filter+json:',
+    '                  schema:',
+    '                    type: object',
+    '          content:',
+    '            text/csv:',
+    '              schema:',
+    '                type: string',
+    '              example:',
+    '                content:',
+    '                  x/hidden: 1',
+    'x-content:',
+    '  content:',
+    '    x/outside: {}',
+    '',
+  ].join('\n');
+
+  it('are the content types for the name a body is written under, written yet or not', () => {
+    expect(namesAt(PLACES, ...OK, 'content', 'application/json')).toEqual(CONTENT_TYPES);
+    expect(namesAt(PLACES, ...OK, 'content', 'text/html')).toEqual(CONTENT_TYPES);
+    expect(namesAt(PLACES, ...GET, 'requestBody', 'content', 'application/json')).toEqual(CONTENT_TYPES);
+    expect(namesAt(PLACES, 'components', 'requestBodies', 'New', 'content', 'application/json')).toEqual(CONTENT_TYPES);
+    expect(namesAt(PLACES, ...OK, 'headers', 'X-Count', 'content', 'text/plain')).toEqual(CONTENT_TYPES);
+  });
+
+  it('are none for any other place', () => {
+    const none: string[][] = [
+      [],
+      ['info', 'title'],
+      [...GET],
+      [...OK],
+      // The map of content types is no name itself, nor is what a content type holds.
+      [...OK, 'content'],
+      [...BODY],
+      [...OK, 'content', 'application/json', 'example'],
+      [...OK, 'headers', 'X-Count'],
+      ['components', 'schemas', 'Note'],
+      // A `content` under what is no body.
+      ['content', 'application/json'],
+      ['info', 'content', 'application/json'],
+      [...GET, 'content', 'application/json'],
+    ];
+    for (const at of none) expect(namesAt(PLACES, ...at), at.join('/')).toBeNull();
+  });
+
+  it('hold every content type the text writes a body under, each once', () => {
+    expect(namesAt(NOTES_HTTP, 'paths', '/notes', 'get', 'responses', '200', 'content', 'application/json')).toEqual([
+      'application/json',
+      'application/octet-stream',
+      'application/problem+json',
+      'application/x-www-form-urlencoded',
+      'application/xml',
+      'multipart/form-data',
+      'text/csv',
+      'text/plain',
+    ]);
+  });
+
+  it('hold a header’s, and nothing written where no body is: in an example, under a part of another kind', () => {
+    const carried = namesAt(CARRIED, ...OK, 'content', 'text/csv') ?? [];
+    expect(carried).toEqual([...CONTENT_TYPES, 'application/vnd.filter+json', 'text/csv'].sort());
+    // The same members whichever place asks.
+    expect(namesAt(CARRIED, ...OK, 'headers', 'X-Filter', 'content', 'application/vnd.filter+json')).toEqual(carried);
+  });
+
+  it('stand a text before every longer one that starts with it', () => {
+    const known = namesAt(CARRIED.replace('text/csv', 'text/pl'), ...OK, 'content', 'text/pl');
+    if (known === null) throw new Error('the place is of no set');
+    for (const member of known) expect(known.find((other) => other.startsWith(member))).toBe(member);
+    expect(known.slice(known.indexOf('text/pl'))).toEqual(['text/pl', 'text/plain']);
   });
 });

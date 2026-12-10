@@ -234,5 +234,9 @@ describe('what an OpenAPI document’s parts name', () => {
     expect(held.plainItemsAt(['security', '1', 'oauth2'])).toBeNull();
     expect(held.plainItemsAt(['security', '1', 'oauth2'], true)).toEqual({ kind: 'string', said: ['notes:read'] });
     expect(held.takesItemsAt(['paths', '/notes', 'get', 'parameters'])).toBe(true);
+    // An entry mappings alone lead to takes another name; one the text does not write, and one under a list, takes none.
+    expect(held.takesNameAt(['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'])).toBe(true);
+    expect(held.takesNameAt(['paths', '/notes', 'get', 'responses', '200', 'content', 'text/html'])).toBe(false);
+    expect(held.takesNameAt(['paths', '/notes', 'get', 'parameters', '1', 'schema'])).toBe(false);
   });
 });

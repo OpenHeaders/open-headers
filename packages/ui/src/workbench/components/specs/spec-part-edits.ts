@@ -9,7 +9,11 @@
  * caret stands after. A part is named by where its outline row says it
  * starts, in the same text; how a name is written, what refers to an
  * entry and which lines are an entry's is the text's syntax's to say
- * (`yaml-rename`, `yaml-remove`). A part a list holds — a server of an
+ * (`yaml-rename`, `yaml-remove`). `planSpecName` answers the same of
+ * an entry that is no part with a row of its own, named by the names
+ * that lead to it: that its name is one a page writes anew is its
+ * format's to say — the content type a body of an OpenAPI text is
+ * written under (`openapi-places`). A part a list holds — a server of an
  * OpenAPI text — starts where its item does (`yaml-list`), and goes as
  * an item goes: its own lines, the list's key with its last. `planSpecField` answers what a part
  * that lacks a field is given to say it, and where: which fields a part
@@ -60,6 +64,7 @@ import type { Document } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
 import { openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
+import { openApiHeldAt } from './openapi-places';
 import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
@@ -69,6 +74,7 @@ import type {
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
+  SpecPartName,
   SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
@@ -81,7 +87,7 @@ import { findPair, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-ins
 import { yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
-import { planYamlRename } from './yaml-rename';
+import { planYamlRename, planYamlRenameAt, type YamlRename } from './yaml-rename';
 import { planYamlText } from './yaml-text';
 import { planYamlValue } from './yaml-value';
 
@@ -90,6 +96,7 @@ export type {
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
+  SpecPartName,
   SpecPartScheme,
   SpecPartValue,
   SpecPartWays,
@@ -153,14 +160,38 @@ export function planSpecRename(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   const plan = root === null ? null : planYamlRename(root, offset, name);
-  if (plan === null) return null;
-  const { key, references } = plan;
+  return plan === null ? null : renaming(plan);
+}
+
+/** A key and its references as the stretches a tab writes, in the text's order, with where the caret stands. */
+function renaming({ key, references }: YamlRename): SpecRenaming {
   const before = references.filter((reference) => reference.offset < key.offset);
   const grown = before.reduce((sum, { offset: start, end, text }) => sum + text.length - (end - start), 0);
   return {
     stretches: [...before, key, ...references.slice(before.length)],
     caret: { from: key.offset, to: key.offset + grown },
   };
+}
+
+/**
+ * Another name for an entry of `content` that is no part with a row of
+ * its own — the content type a body of an OpenAPI text is written
+ * under: its key, and every reference of the text that goes through
+ * the entry. The entry is named by where it is written, so the plan is
+ * of the text as it stands. No plan for a place whose name the format
+ * leaves no page to write, and where a rename has none (`yaml-rename`).
+ */
+export function planSpecName(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  named: SpecPartName,
+): SpecRenaming | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  if (openApiHeldAt(named.path) !== 'mediaType') return null;
+  const root = parseYamlRoot(content);
+  const plan = root === null ? null : planYamlRenameAt(root, named.path, named.name);
+  return plan === null ? null : renaming(plan);
 }
 
 /**

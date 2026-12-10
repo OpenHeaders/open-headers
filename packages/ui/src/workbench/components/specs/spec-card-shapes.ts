@@ -207,6 +207,13 @@ interface SpecCardSectionBase {
   heading: SpecCardHeading | null;
   /** The outline key of the part the heading names, when the text holds it. */
   headingKey?: string;
+  /**
+   * Where the text writes the entry the heading is the name of, when
+   * the part writes it itself and a page can name it anew: the names
+   * from the text's root down to it — the content type a body is
+   * written under.
+   */
+  headingAt?: readonly string[];
   /** Marks beside the heading: a media type. */
   chips: string[];
   /** The reusable part the section's own stands for, where the document wrote a reference. */

@@ -85,7 +85,9 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
 /**
  * A body under each content type its holder offers it in, each with its
  * examples and what else it says, as written. A schema written in place
- * says where, for a page that writes its values anew.
+ * says where, for a page that writes its values anew; so does the
+ * content type itself, the name of an entry its holder writes, where
+ * the text takes another name for it.
  */
 export function contentSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
   const { reading } = reader;
@@ -93,8 +95,18 @@ export function contentSections(reader: OpenApiCardReader, holder: OpenApiFollow
   if (!isRecord(content)) return [];
   return Object.keys(content).flatMap((mediaType) => {
     const media = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
+    const at = placeUnder(holder, 'content', mediaType);
+    const headingAt = at !== undefined && reading.takesNameAt(at) ? at : undefined;
     return [
-      schemaSection(reader, { kind: 'text', text: mediaType }, own(media.value, 'schema'), placeUnder(media, 'schema')),
+      {
+        ...schemaSection(
+          reader,
+          { kind: 'text', text: mediaType },
+          own(media.value, 'schema'),
+          placeUnder(media, 'schema'),
+        ),
+        ...(headingAt !== undefined ? { headingAt } : {}),
+      },
       ...exampleSections(reader, media),
       ...unread(reading, media, MEDIA_READ).lines,
     ];

@@ -38,7 +38,9 @@
  * its can say and does not yet, at the end of the field's line
  * (`drawMore`), and what its ways to sign in take anew (`drawWays`):
  * what says whose they are, beside their heading, a way's chips and
- * what gives a way a scheme more.
+ * what gives a way a scheme more; and so is a heading that is the name
+ * of an entry the text takes another name for (`drawName`): the content
+ * type a body is written under.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -51,6 +53,7 @@ import {
   type DrawList,
   type DrawMark,
   type DrawMore,
+  type DrawName,
   type DrawText,
   type DrawValue,
   type DrawWays,
@@ -140,6 +143,8 @@ interface SpecVisualRowProps {
   drawMore: DrawMore | undefined;
   /** What says anew whose the part's ways to sign in are; undefined where the text takes no edit from the page. */
   drawWays: DrawWays | undefined;
+  /** How a heading that is an entry's name is drawn; undefined where the text takes no edit from the page. */
+  drawName: DrawName | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -161,6 +166,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawMark,
   drawMore,
   drawWays,
+  drawName,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -314,6 +320,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawMark={drawMark}
             drawMore={drawMore}
             drawWays={drawWays}
+            drawName={drawName}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

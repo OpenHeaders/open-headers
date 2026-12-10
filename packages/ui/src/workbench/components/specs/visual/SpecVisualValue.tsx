@@ -21,6 +21,11 @@
  * picked is given as the text writes it, a pointer. Where the text
  * holds no other part to name, the name stands alone.
  *
+ * The name an entry goes by is drawn with it too, where the text takes
+ * another for it — the content type a body is written under, as its
+ * heading: a text of an open set, and one its owner refuses — a name an
+ * entry beside it goes by — is marked and never given.
+ *
  * Enter, or leaving the field, gives the text typed; Escape, the text
  * the value says and no text give none. The spec's tab writes it, and
  * the page then reads the value as it reads the rest: nothing typed is
@@ -68,11 +73,13 @@ interface SpecVisualValueProps {
   kind: SpecValueKind;
   /** The name as the link that leads to the part the value names, where the text holds that part. */
   lead?: React.ReactNode;
+  /** Whether a typed text is one the value never takes, beside what its kind refuses. */
+  refuses?: (typed: string) => boolean;
   /** Another text for the value. */
   onValue: (text: string) => void;
 }
 
-const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, onValue }) => {
+const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, refuses, onValue }) => {
   const [typing, setTyping] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const pressRef = useRef<HTMLButtonElement>(null);
@@ -120,6 +127,7 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, onV
         <SpecVisualKnown
           text={text}
           known={known}
+          refuses={refuses}
           onGive={give}
           style={FIELD_STYLE}
           testId="spec-visual-value-input"
@@ -127,7 +135,7 @@ const SpecVisualValue: React.FC<SpecVisualValueProps> = ({ text, kind, lead, onV
       ) : (
         <SpecVisualInput
           text={text}
-          refuses={(typed) => specValueRefuses(kind, typed)}
+          refuses={(typed) => specValueRefuses(kind, typed) || refuses?.(typed) === true}
           onGive={give}
           fit
           style={FIELD_STYLE}

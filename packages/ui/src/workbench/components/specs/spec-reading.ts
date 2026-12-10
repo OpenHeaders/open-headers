@@ -39,6 +39,7 @@ import { yamlEntryTakesAt } from './yaml-entry-lines';
 import { yamlListAt } from './yaml-list';
 import { yamlMappingAt } from './yaml-mapping';
 import { type YamlPlainItems, yamlPlainItemsAt, yamlPlainListAt } from './yaml-plain-list';
+import { yamlRenamesAt } from './yaml-rename';
 import { yamlTextAt } from './yaml-text';
 import { type YamlValueKind, yamlValueAt } from './yaml-value';
 
@@ -173,6 +174,13 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
    * in block style, its key at the start of its line.
    */
   takesEntryAt(path: readonly string[]): boolean;
+  /**
+   * Whether the text writes at a place an entry a page can name anew by
+   * itself, with every reference of the text that goes through it
+   * (`yaml-rename`): one written under mappings alone, its own in
+   * block style.
+   */
+  takesNameAt(path: readonly string[]): boolean;
 }
 
 /** The outline keys of the rows that stand somewhere in the text. */
@@ -325,5 +333,9 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
 
   takesEntryAt(path: readonly string[]): boolean {
     return yamlEntryTakesAt(this.doc.contents, this.content, path);
+  }
+
+  takesNameAt(path: readonly string[]): boolean {
+    return isMap(this.doc.contents) && yamlRenamesAt(this.doc.contents, path);
   }
 }

@@ -39,7 +39,12 @@
  * and the caret is left in the way while it stands. A scope a way asks
  * of a scheme joins the scheme's list as a word joins any, on the line
  * of the way's `- ` too; the last one taken out leaves the scheme
- * asking none, its name still there, and the caret on that name.
+ * asking none, its name still there, and the caret on that name. The
+ * content type a body of an OpenAPI text is written under is named anew
+ * as a part is — its key, quoted where the text needs it, with every
+ * reference through it — found by the names it is written under; no
+ * plan for a place that is no content type's, a name the body is
+ * offered in already, and where a page names no entry by itself.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -49,6 +54,7 @@ import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/sp
 import {
   planSpecListed,
   planSpecMember,
+  planSpecName,
   planSpecRemoval,
   planSpecRename,
   planSpecScheme,
@@ -1377,6 +1383,198 @@ describe('a scope a way to sign in of an OpenAPI text asks of a scheme from now 
     expect(planSpecMember(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
     expect(planSpecMember(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecMember(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
+describe('another content type for a body of an OpenAPI text', () => {
+  const LISTED = ['paths', '/notes', 'get', 'responses', '200', 'content'];
+  const JSON_LINE = '            application/json:\n';
+  /** A text whose first path refers into the body its second writes. */
+  const REFERRED = [
+    'openapi: 3.1.0',
+    'info:',
+    '  title: Referred',
+    '  version: 1.0.0',
+    'paths:',
+    '  /copies:',
+    '    get:',
+    '      responses:',
+    "        '200':",
+    '          description: OK',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    "                $ref: '#/paths/~1notes/get/responses/200/content/application~1json/schema'",
+    '  /notes:',
+    '    get:',
+    '      responses:',
+    "        '200':",
+    '          description: OK',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    '                type: object',
+    '            text/csv:',
+    '              schema:',
+    '                type: string',
+    '',
+  ].join('\n');
+
+  const plan = (content: string, path: string[], name: string) =>
+    planSpecName(content, 'openapi-3.1', 'yaml', { path, name });
+
+  /** The text once the plan is written, as the tab writes its stretches in one edit. */
+  function named(content: string, path: string[], name: string): string | null {
+    const asked = plan(content, path, name);
+    if (asked === null) return null;
+    return [...asked.stretches]
+      .reverse()
+      .reduce((text, { offset, end, text: next }) => text.slice(0, offset) + next + text.slice(end), content);
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes the key alone, found by the names it is written under: the body keeps its lines', () => {
+    // The first the text writes is the one the operation that lists the notes answers with.
+    expect(named(NOTES_HTTP, [...LISTED, 'application/json'], 'application/vnd.api+json')).toBe(
+      NOTES_HTTP.replace(JSON_LINE, '            application/vnd.api+json:\n'),
+    );
+    expect(named(NOTES_HTTP, [...LISTED, 'text/csv'], 'text/plain')).toBe(
+      NOTES_HTTP.replace('            text/csv:\n', '            text/plain:\n'),
+    );
+    expect(
+      named(NOTES_HTTP, ['components', 'requestBodies', 'NoteInput', 'content', 'application/xml'], 'text/xml'),
+    ).toBe(NOTES_HTTP.replace('        application/xml:\n', '        text/xml:\n'));
+  });
+
+  it('quotes a name only where the text needs it, and trims the spaces around one', () => {
+    expect(named(NOTES_HTTP, [...LISTED, 'application/json'], '*/*')).toBe(
+      NOTES_HTTP.replace(JSON_LINE, "            '*/*':\n"),
+    );
+    expect(named(NOTES_HTTP, [...LISTED, 'application/json'], ' text/plain; charset=utf-8 ')).toBe(
+      NOTES_HTTP.replace(JSON_LINE, '            text/plain; charset=utf-8:\n'),
+    );
+  });
+
+  it('writes with the key every reference that goes through it, as a pointer writes the name', () => {
+    const at = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+    const next = named(REFERRED, at, 'application/vnd.api+json') ?? '';
+    expect(next).toBe(
+      REFERRED.replace('content/application~1json/schema', 'content/application~1vnd.api+json/schema').replace(
+        '            application/json:\n              schema:\n                type: object',
+        '            application/vnd.api+json:\n              schema:\n                type: object',
+      ),
+    );
+    // The body that refers keeps its own content type.
+    expect(next).toContain(
+      "            application/json:\n              schema:\n                $ref: '#/paths/~1notes",
+    );
+  });
+
+  it('says its stretches in the text’s order, and where the name starts before the write and after', () => {
+    const at = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+    const asked = plan(REFERRED, at, 'application/vnd.api+json');
+    if (asked === null) throw new Error('no plan for the body’s content type');
+    expect(asked.stretches.map((stretch) => stretch.text)).toEqual([
+      "'#/paths/~1notes/get/responses/200/content/application~1vnd.api+json/schema'",
+      'application/vnd.api+json',
+    ]);
+    const key = REFERRED.lastIndexOf('application/json:');
+    expect(asked.caret).toEqual({ from: key, to: key + 'vnd.api+'.length });
+    const next = named(REFERRED, at, 'application/vnd.api+json') ?? '';
+    expect(next.slice(asked.caret.to, asked.caret.to + 'application/vnd.api+json'.length)).toBe(
+      'application/vnd.api+json',
+    );
+    // The caret stays in the operation that writes the body.
+    expect(chainIn(REFERRED, asked.caret.from).at(-1)).toBe('operation:/notes:get');
+    expect(chainIn(next, asked.caret.to).at(-1)).toBe('operation:/notes:get');
+  });
+
+  it('takes back what it wrote: the name given and the one before is the text before', () => {
+    const at = [...LISTED, 'application/json'];
+    const next = named(NOTES_HTTP, at, 'application/vnd.api+json') ?? '';
+    expect(named(next, [...LISTED, 'application/vnd.api+json'], 'application/json')).toBe(NOTES_HTTP);
+    const referred = ['paths', '/notes', 'get', 'responses', '200', 'content'];
+    const more = named(REFERRED, [...referred, 'application/json'], 'a/b~c') ?? '';
+    expect(more).toContain("content/a~1b~0c/schema'");
+    expect(named(more, [...referred, 'a/b~c'], 'application/json')).toBe(REFERRED);
+  });
+
+  it('names the content type a header is offered in', () => {
+    const carried = NOTES_HTTP.replace(
+      "              description: The next page's address\n              schema:\n                type: string\n",
+      "              description: The next page's address\n              content:\n                text/plain:\n                  schema:\n                    type: string\n",
+    );
+    if (carried === NOTES_HTTP) throw new Error('the fixture writes its header otherwise');
+    const link = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link', 'content', 'text/plain'];
+    expect(named(carried, link, 'application/json')).toBe(
+      carried.replace('                text/plain:\n', '                application/json:\n'),
+    );
+  });
+
+  it('has no plan for the name the body has, one it is offered in already, no name, or a name of two lines', () => {
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], 'application/json')).toBeNull();
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], ' application/json ')).toBeNull();
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], 'text/csv')).toBeNull();
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], '   ')).toBeNull();
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], 'text/\nplain')).toBeNull();
+    // What another body is offered in is free.
+    expect(plan(NOTES_HTTP, [...LISTED, 'application/json'], 'application/xml')).not.toBeNull();
+  });
+
+  it('has no plan for a place that is no content type, and for one the text does not write', () => {
+    const none: string[][] = [
+      [],
+      ['info', 'title'],
+      ['paths', '/notes'],
+      ['paths', '/notes', 'get'],
+      ['paths', '/notes', 'get', 'responses', '200'],
+      LISTED,
+      [...LISTED, 'application/json', 'schema'],
+      ['components', 'schemas', 'Note'],
+      ['components', 'requestBodies', 'NoteInput'],
+      [...LISTED, 'text/html'],
+    ];
+    for (const at of none) expect(plan(NOTES_HTTP, at, 'application/xml'), at.join('/')).toBeNull();
+  });
+
+  it('has no plan where a page names no entry by itself: in braces, under a list, a reference written as a block', () => {
+    const body =
+      "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Note'\n";
+    const braces = NOTES_HTTP.replace(
+      body,
+      "        content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture’s webhook writes its body otherwise');
+    const webhook = ['webhooks', 'noteChanged', 'post', 'requestBody', 'content', 'application/json'];
+    expect(plan(NOTES_HTTP, webhook, 'application/xml')).not.toBeNull();
+    expect(plan(braces, webhook, 'application/xml')).toBeNull();
+    const parameter = NOTES_HTTP.replace(
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n',
+      '          description: Only the notes carrying this tag\n          content:\n            application/json:\n              schema:\n                type: string\n',
+    );
+    if (parameter === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    expect(
+      plan(parameter, ['paths', '/notes', 'get', 'parameters', '1', 'content', 'application/json'], 'text/plain'),
+    ).toBeNull();
+    const block = REFERRED.replace(
+      "                $ref: '#/paths/~1notes/get/responses/200/content/application~1json/schema'",
+      '                $ref: >-\n                  #/paths/~1notes/get/responses/200/content/application~1json/schema',
+    );
+    expect(
+      plan(block, ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'], 'a/b'),
+    ).toBeNull();
+    expect(plan(block, ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'], 'a/b')).not.toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no such name', () => {
+    const ask = { path: [...LISTED, 'application/json'], name: 'application/xml' };
+    expect(planSpecName('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
   });
 });
 

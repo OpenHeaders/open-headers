@@ -103,6 +103,14 @@
  * last stands over the scopes the scheme declares, and the last scope
  * taken out leaves the scheme asking none.
  *
+ * The content type a body of an open row's part is written under is
+ * its heading, and a press as a plain value is where the card says the
+ * entry's place (`SpecVisualValue`): the page asks by that place which
+ * content types are known and which the entries beside it go by
+ * (`spec-value-names`), and the text typed is asked of the tab as
+ * another name for the entry, written with every reference through it.
+ * The caret goes to the name, in the part, so its row stays open.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * field of a schema the part writes itself, the document's own — reads
  * as the card draws it, with a press beside it that makes it a field of
@@ -133,6 +141,7 @@ import {
   type DrawList,
   type DrawMark,
   type DrawMore,
+  type DrawName,
   type DrawText,
   type DrawValue,
   type DrawWays,
@@ -141,13 +150,21 @@ import {
 } from '../../panels/spec-preview/SpecCardView';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
-import type { SpecPartListed, SpecPartMember, SpecPartScheme, SpecPartValue, SpecPartWays } from '../spec-insertion';
+import type {
+  SpecPartListed,
+  SpecPartMember,
+  SpecPartName,
+  SpecPartScheme,
+  SpecPartValue,
+  SpecPartWays,
+} from '../spec-insertion';
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
+import { specNameRefuses, specValueName } from '../spec-value-names';
 import { specValueSchemes } from '../spec-value-schemes';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualFields from './SpecVisualFields';
@@ -233,6 +250,8 @@ interface SpecVisualPageProps {
   onWays: (ways: SpecPartWays) => void;
   /** Writes a scheme into a way to sign in, or as a way of its own, or takes it out of one. */
   onScheme: (scheme: SpecPartScheme) => void;
+  /** Writes another name for an entry a part holds that has no row of its own. */
+  onName: (named: SpecPartName) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -256,6 +275,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onMember,
   onWays,
   onScheme,
+  onName,
   onShowCode,
   onHistory,
 }) => {
@@ -279,6 +299,24 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, source, onValue],
+  );
+  const drawName = useMemo<DrawName | undefined>(
+    () =>
+      takesParts
+        ? (at, name) => {
+            const names = specValueName(source, at);
+            if (names === null) return null;
+            return (
+              <SpecVisualValue
+                text={name}
+                kind={{ kind: 'text', known: names.known }}
+                refuses={(typed) => specNameRefuses(names, typed)}
+                onValue={(typed) => onName({ path: at, name: typed })}
+              />
+            );
+          }
+        : undefined,
+    [takesParts, source, onName],
   );
   const drawText = useMemo<DrawText | undefined>(
     () =>
@@ -560,6 +598,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawMark={drawMark}
         drawMore={drawMore}
         drawWays={drawWays}
+        drawName={drawName}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

@@ -33,12 +33,14 @@
  * (`DrawWays`): what stands beside their heading to say whose they are,
  * a chip of a way a scheme is taken out of, what gives a way a scheme
  * more, or the part's own list a way more, and the scopes asked of a
- * scheme where the text takes one more and one out; the window says
- * none, and a value reads as text, a part's name as the link it is, a
- * list as its names or its values, a description as its markdown, a
- * mark as its word on the field that has it, a way's chips and its
- * scopes as they read, and nothing stands for what a field lacks,
- * beside a heading or after a way.
+ * scheme where the text takes one more and one out, and how a heading
+ * is that is the name of an entry the text takes another name for
+ * (`DrawName`) — the content type a body is written under; the window
+ * says none, and a value reads as text, a part's name as the link it
+ * is, a list as its names or its values, a description as its
+ * markdown, a mark as its word on the field that has it, a way's chips
+ * and its scopes as they read, a heading as its words, and nothing
+ * stands for what a field lacks, beside a heading or after a way.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it. So is a part's sign-in
@@ -240,6 +242,14 @@ export interface DrawWays {
    */
   scopes: (at: readonly string[]) => React.ReactNode;
 }
+
+/**
+ * How a host draws a heading that is the name of an entry the text
+ * takes another name for — the content type a body is written under:
+ * the entry by where it is written, and the name it goes by. Nothing
+ * where the host names none there, and the heading reads as its words.
+ */
+export type DrawName = (at: readonly string[], name: string) => React.ReactNode;
 
 /**
  * A name that leads to its part — the app's link, reached by the
@@ -754,10 +764,16 @@ const Section: React.FC<{
   drawMark?: DrawMark;
   drawMore?: DrawMore;
   drawWays?: DrawWays;
-}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore, drawWays }) => {
+  drawName?: DrawName;
+}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName }) => {
   const { token } = theme.useToken();
   const t = useT();
   const { heading } = section;
+  // A heading the document wrote as an entry's name is the host's to draw where the text takes another for it.
+  const named =
+    section.headingAt !== undefined && heading?.kind === 'text'
+      ? (drawName?.(section.headingAt, heading.text) ?? null)
+      : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -796,13 +812,14 @@ const Section: React.FC<{
           data-testid="spec-card-heading"
         >
           <span style={{ overflowWrap: 'anywhere' }}>
-            {section.headingKey !== undefined ? (
-              <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
-                {headingText(heading, t)}
-              </PartLink>
-            ) : (
-              headingText(heading, t)
-            )}
+            {named ??
+              (section.headingKey !== undefined ? (
+                <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
+                  {headingText(heading, t)}
+                </PartLink>
+              ) : (
+                headingText(heading, t)
+              ))}
           </span>
           {section.chips.map((chip) => (
             <Tag key={chip} style={MARK_STYLE}>
@@ -856,6 +873,7 @@ const Section: React.FC<{
               drawMark={drawMark}
               drawMore={drawMore}
               drawWays={drawWays}
+              drawName={drawName}
             />
           ))}
         </div>
@@ -927,6 +945,7 @@ interface SpecCardDraws {
   drawMark?: DrawMark;
   drawMore?: DrawMore;
   drawWays?: DrawWays;
+  drawName?: DrawName;
 }
 
 /** A card's description as markdown, as the host draws one the text takes anew. */
