@@ -45,7 +45,7 @@ import {
   ASYNCAPI_30_WEBSOCKET_SCAFFOLD,
 } from '@openheaders/ui/workbench/components/specs/spec-scaffold';
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
-import { planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
+import { planYamlEntryRemoval, planYamlRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
 import { describe, expect, it } from 'vitest';
 import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
@@ -910,5 +910,18 @@ describe('an entry taken out of a YAML text', () => {
 
   it('takes an entry of a mapping a sequence lists once its key starts a line', () => {
     expect(taken('a:\n  - b: 1\n    c: 2\n', 'c')).toBe('a:\n  - b: 1\n');
+  });
+
+  it('takes an entry and no entry above it where it is asked so: a mapping’s only entry leaves it written as an empty one', () => {
+    const alone = (content: string, key: string): string | null => {
+      const root = parseYamlRoot(content);
+      if (root === null) throw new Error('the text does not parse');
+      const plan = planYamlEntryRemoval(content, root, content.indexOf(`${key}:`));
+      return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+    };
+    expect(alone('a: 1\nb:\n  c: 1\n  d: 2\n', 'c')).toBe('a: 1\nb:\n  d: 2\n');
+    expect(alone('a: 1\nb:\n  c:\n    d: 1\n  e: 2\n', 'd')).toBe('a: 1\nb:\n  c: {}\n  e: 2\n');
+    expect(alone('a: 1\n', 'a')).toBeNull();
+    expect(alone('a: 1\nb: 2\n', 'z')).toBeNull();
   });
 });

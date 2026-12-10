@@ -3,13 +3,13 @@
  * an outline row has for its part. What is done with the entry is its
  * caller's: its key written anew (`yaml-rename`), its lines taken out
  * (`yaml-remove`). An entry also says the names that lead to it, which
- * is how a reference to it names it. This module knows nothing of any
- * format.
+ * is how a reference to it names it, and where its lines end. This
+ * module knows nothing of any format.
  */
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
-import { keyString } from './yaml-insert';
+import { keyString, lineStart, nodeRange } from './yaml-insert';
 
 export interface YamlEntry {
   map: YAMLMap;
@@ -36,6 +36,25 @@ export function yamlEntryPath(root: YAMLMap, entry: YamlEntry): string[] | null 
     top = at;
   }
   return top.map === root ? names : null;
+}
+
+/**
+ * Where the lines that end at a place end. The place itself where it
+ * starts a line, and that line's start where nothing but its
+ * indentation stands before the place: the parser ends a node a
+ * comment follows where the next thing starts, on a line that is not
+ * the node's. Anywhere else, where the next line starts.
+ */
+export function yamlLinesEnd(content: string, offset: number): number {
+  const start = lineStart(content, offset);
+  if (content.slice(start, offset).trim() === '') return start;
+  const newline = content.indexOf('\n', offset);
+  return newline === -1 ? content.length : newline + 1;
+}
+
+/** Where the lines of an entry end: the start of the line after its value's last. */
+export function yamlEntryEnd(content: string, entry: YamlEntry): number {
+  return yamlLinesEnd(content, Math.max(entry.end, nodeRange(entry.pair.value)?.[2] ?? 0));
 }
 
 /** The entry whose key starts at `offset`, looked for under `node`. */
