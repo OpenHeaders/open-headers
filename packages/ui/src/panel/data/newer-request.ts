@@ -7,6 +7,8 @@
  *     request — on a reload, or on its own — lists it again.
  *   - A rule's effect: a request a response rule would meet next time is
  *     read in the later copy the rule did fire on.
+ *   - A sent body: a request whose body nothing kept is read in a later
+ *     copy to the same address whose body is shown.
  *
  * One with the same method and address is the same request made again.
  * Where there is none, one to the same path is offered as such: its query
@@ -14,9 +16,11 @@
  * of what was asked.
  */
 
-import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
-import type { InspectorRowWithFires } from './inspector-row-projection';
+import { type RequestLifecycle, sentBodyStanding } from '@openheaders/core/request-lifecycle';
+import { currentHarEntry, type InspectorRowWithFires } from './inspector-row-projection';
 import { classifyBodyState, isUnkeptBody } from './response-body-state';
+import { readSentBodyWay } from './sent-body';
+import type { TabDebugStanding } from './tab-debug-standing';
 
 export interface NewerRequest {
   row: InspectorRowWithFires;
@@ -67,6 +71,23 @@ export function newerRequestWithContent(
     const state = classifyBodyState(row.lifecycle, bodyOnDemand);
     return !(state.kind === 'no-response' || (state.kind === 'unavailable' && isUnkeptBody(state.reason)));
   });
+}
+
+/**
+ * The later copy whose sent body is shown: its record holds it, or the
+ * debugger on the tab now does. Only one to the same address: with another
+ * query it is another request's body.
+ */
+export function newerRequestWithSentBody(
+  rows: readonly InspectorRowWithFires[],
+  lifecycle: RequestLifecycle,
+  standing: TabDebugStanding,
+): NewerRequest | null {
+  const newer = latestNewer(rows, lifecycle, (row) => {
+    const entry = currentHarEntry(row.lifecycle);
+    return sentBodyStanding(entry) === 'recorded' || readSentBodyWay(row.lifecycle, entry, standing) === 'ask';
+  });
+  return newer?.sameAddress ? newer : null;
 }
 
 export function newerRequestFiredBy(

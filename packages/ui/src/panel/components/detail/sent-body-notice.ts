@@ -7,6 +7,9 @@
  *   - It is larger than a body is shown at: its size.
  *   - The capture that built the row keeps no body: read from how Debug mode
  *     stands on the tab now, with the control that brings it where it is off.
+ *
+ * A body nothing kept, where no control here would bring it, leads on: the
+ * request made again is the way.
  */
 
 import type { SentBodyAnswer, SentBodyRefusal } from '@openheaders/core/request-lifecycle';
@@ -21,6 +24,8 @@ export interface SentBodyNotice {
   readonly title: string;
   readonly detail: string;
   readonly control?: ReactNode;
+  /** Nothing kept the body and no control here brings it: the request made again is the way. */
+  readonly leadsOn?: boolean;
 }
 
 /** A body the capture never held, by what keeps bodies on the tab now. */
@@ -33,7 +38,11 @@ const NEVER_KEPT: Record<TabKeeping, MessageKey> = {
 
 function refusalNotice(t: Translate, reason: SentBodyRefusal, bytes: number | undefined): SentBodyNotice {
   if (reason === 'not-kept') {
-    return { title: t('panel.inspector.payload.notKeptTitle'), detail: t('panel.inspector.payload.noLongerKept') };
+    return {
+      title: t('panel.inspector.payload.notKeptTitle'),
+      detail: t('panel.inspector.payload.noLongerKept'),
+      leadsOn: true,
+    };
   }
   if (reason === 'too-large') {
     return {
@@ -61,6 +70,7 @@ export function sentBodyNotice(
       title: t('panel.inspector.payload.notKeptTitle'),
       detail: t(NEVER_KEPT[keeping]),
       control: bringsItBack ? standing?.control : undefined,
+      leadsOn: !bringsItBack,
     };
   }
   if (way === 'gone') return refusalNotice(t, 'not-kept', undefined);

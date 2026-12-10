@@ -6,12 +6,22 @@
  *
  * newerRequestFiredBy — the same search for the later request a rule fired
  * on, where a comparison made ahead of time is the real one.
+ *
+ * newerRequestWithSentBody — the same search for the later copy whose sent
+ * body is shown: one to the same address alone, its body in its record or
+ * with the debugger on the tab now.
  */
 
+import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { InspectorHarBody, InspectorHarEntry } from '@openheaders/core/types';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
-import { newerRequestFiredBy, newerRequestWithContent } from '@openheaders/ui/panel/data/newer-request';
-import { describe, expect, it } from 'vitest';
+import {
+  newerRequestFiredBy,
+  newerRequestWithContent,
+  newerRequestWithSentBody,
+} from '@openheaders/ui/panel/data/newer-request';
+import type { TabDebugStanding } from '@openheaders/ui/panel/data/tab-debug-standing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { makeFire, makeHar, makeRow, type RowOverrides } from '../__factories__/lifecycle';
 
 const ADDRESS = 'https://api.openheaders.io/v2/user';
@@ -131,5 +141,63 @@ describe('newerRequestFiredBy', () => {
   it('takes a request the rule fired on whatever became of its content', () => {
     const lost = rowAt(2_000, { har: [notKept()], fires: [makeFire('R1')] });
     expect(firedBy(lost)?.row).toBe(lost);
+  });
+});
+
+describe('newerRequestWithSentBody', () => {
+  /** The debugger has been on the tab since 1,500 ms. */
+  const debugged: TabDebugStanding = { keeping: 'debug-mode', debuggerSinceMs: 1_500 };
+  const postedAt = (startedAtMs: number, entry: Partial<InspectorHarEntry>, over: RowOverrides = {}) => {
+    const base = makeHar(ADDRESS, { method: 'POST' });
+    return rowAt(startedAtMs, { method: 'POST', har: [{ ...base, _ohEntrySource: 'cdp', ...entry }], ...over });
+  };
+  const recorded = (text: string): Partial<InspectorHarEntry> => ({
+    request: makeHar(ADDRESS, { method: 'POST', postDataText: text }).request,
+  });
+  const leftOut: Partial<InspectorHarEntry> = { _ohRequestHasBody: true };
+  const neverKept: Partial<InspectorHarEntry> = { _ohEntrySource: 'webrequest-partial' };
+  const first = postedAt(1_000, neverKept);
+  const newerSent = (standing: TabDebugStanding, ...later: InspectorRowWithFires[]) =>
+    newerRequestWithSentBody([first, ...later], first.lifecycle, standing);
+
+  beforeEach(() => {
+    registerCapability('readSentBody', async () => ({ ok: false, reason: 'not-kept' }));
+  });
+  afterEach(() => {
+    unregisterCapability('readSentBody');
+  });
+
+  it('finds none where the request stands alone', () => {
+    expect(newerSent(debugged)).toBeNull();
+  });
+
+  it('finds a later copy whose record holds its body', () => {
+    const later = postedAt(2_000, recorded('{"buyer":"John Doe"}'));
+    expect(newerSent(debugged, later)).toEqual({ row: later, sameAddress: true });
+    expect(newerSent({ keeping: 'nothing' }, later)).toEqual({ row: later, sameAddress: true });
+  });
+
+  it('finds a later copy whose body is with the debugger on the tab now', () => {
+    const later = postedAt(2_000, leftOut);
+    expect(newerSent(debugged, later)).toEqual({ row: later, sameAddress: true });
+  });
+
+  it('passes over a copy whose body stayed with a debugger that has left, and one that never kept it', () => {
+    const before = postedAt(1_200, leftOut);
+    const unkept = postedAt(2_000, neverKept);
+    expect(newerSent(debugged, before, unkept)).toBeNull();
+    expect(newerSent({ keeping: 'nothing' }, postedAt(2_000, leftOut))).toBeNull();
+  });
+
+  it('takes the latest copy that has its body, and passes over another method', () => {
+    const second = postedAt(2_000, recorded('{"page":2}'));
+    const third = postedAt(3_000, recorded('{"page":3}'));
+    const fetched = rowAt(4_000);
+    expect(newerSent(debugged, third, second, fetched)?.row).toBe(third);
+  });
+
+  it('offers no copy whose query differs: its body is another request’s', () => {
+    const otherQuery = postedAt(2_000, recorded('{"buyer":"John Doe"}'), { url: `${ADDRESS}?page=2` });
+    expect(newerSent(debugged, otherQuery)).toBeNull();
   });
 });

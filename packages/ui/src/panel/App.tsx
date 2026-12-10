@@ -108,7 +108,13 @@ import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
 import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focus-store';
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
-import { type NewerRequest, newerRequestFiredBy, newerRequestWithContent } from './data/newer-request';
+import {
+  type NewerRequest,
+  newerRequestFiredBy,
+  newerRequestWithContent,
+  newerRequestWithSentBody,
+} from './data/newer-request';
+import type { TabDebugStanding } from './data/tab-debug-standing';
 import { type PageReloadOffer, PageReloadOfferContext } from './data/page-reload-offer';
 import {
   buildCacheEntryTab,
@@ -469,6 +475,11 @@ function PanelContentReady({
   const getNewerRequest = useCallback(
     (lifecycle: RequestLifecycle, bodyOnDemand: boolean): NewerRequest | null =>
       newerRequestWithContent(data.rows, lifecycle, bodyOnDemand),
+    [data.rows],
+  );
+  const getNewerSentBodyRequest = useCallback(
+    (lifecycle: RequestLifecycle, standing: TabDebugStanding): NewerRequest | null =>
+      newerRequestWithSentBody(data.rows, lifecycle, standing),
     [data.rows],
   );
   const getNewerFiredRequest = useCallback(
@@ -1056,6 +1067,7 @@ function PanelContentReady({
           onOpenRequest={handleCrossNav}
           getRowByUrl={getRowByUrl}
           getNewerRequest={getNewerRequest}
+          getNewerSentBodyRequest={getNewerSentBodyRequest}
           getNewerFiredRequest={getNewerFiredRequest}
           cacheBypassEnabled={cacheBypass.enabled}
           liveRulesMode={liveRulesMode}
@@ -1089,6 +1101,7 @@ function PanelContentReady({
       handleCrossNav,
       getRowByUrl,
       getNewerRequest,
+      getNewerSentBodyRequest,
       getNewerFiredRequest,
       cacheBypass.enabled,
       liveRulesMode,

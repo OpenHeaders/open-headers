@@ -38,7 +38,7 @@ import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
 import { useSendAgainOffer } from '../data/send-again';
 import { readSentBodyWay } from '../data/sent-body';
-import { useTabDebugStanding } from '../data/tab-debug-standing';
+import { type TabDebugStanding, useTabDebugStanding } from '../data/tab-debug-standing';
 import { findRuleCollectionId } from '../data/rule-create/rule-collection';
 import {
   buildBlockDraftFromRequest,
@@ -60,6 +60,7 @@ import InitiatorView from './detail/InitiatorView';
 import type { PendingOverrideLinks } from './detail/pending-override';
 import MessagesView, { hasWebSocketMessages } from './detail/MessagesView';
 import PayloadView from './detail/PayloadView';
+import type { SentBodyLinks } from './detail/SentBodyView';
 import PreviewView from './detail/PreviewView';
 import RawDataView from './detail/RawDataView';
 import TimingView from './detail/TimingView';
@@ -81,6 +82,9 @@ interface InspectorDetailContentProps {
    *  whose content is not lost — the one to read in place of a request whose
    *  content nothing kept. */
   getNewerRequest?: (lifecycle: RequestLifecycle, bodyOnDemand: boolean) => NewerRequest | null;
+  /** A later request to the same address whose sent body is shown — the one
+   *  to read in place of a request whose body nothing kept. */
+  getNewerSentBodyRequest?: (lifecycle: RequestLifecycle, standing: TabDebugStanding) => NewerRequest | null;
   /** A later request to the same address, or failing that the same path,
    *  that the given rule fired on — where a comparison made ahead of time
    *  is the real one. */
@@ -226,6 +230,7 @@ export function InspectorDetailContent({
   onOpenRequest,
   getRowByUrl,
   getNewerRequest,
+  getNewerSentBodyRequest,
   getNewerFiredRequest,
   cacheBypassEnabled,
   liveRulesMode,
@@ -520,6 +525,17 @@ export function InspectorDetailContent({
     sendAgain,
   };
 
+  // A sent body nothing kept leads on the same way, from the Payload section.
+  const newerSent =
+    section === 'payload' && sentBodyWay !== null && sentBodyWay !== 'ask' && debugStanding && onOpenRequest
+      ? (getNewerSentBodyRequest?.(lc, debugStanding) ?? null)
+      : null;
+  const sentBodyLinks: SentBodyLinks = {
+    onOpenNewerRequest:
+      newerSent && onOpenRequest ? () => onOpenRequest(newerSent.row.lifecycle.requestId) : undefined,
+    loadedAgain: pages.some((page) => page.startedAtMs > lc.startedAtMs),
+  };
+
   // A live response rule the request would meet if it were made again, none
   // having fired on it: Response and Preview set that rule's body beside the
   // request's own, and lead to a later request the rule did fire on.
@@ -606,7 +622,12 @@ export function InspectorDetailContent({
             firedQueryParamRule={firedQueryParamRule}
             requestOverride={lc.requestOverride}
             sentBody={
-              sentBodyWay && { requestId: lc.requestId, way: sentBodyWay, mime: requestContentType(har) }
+              sentBodyWay && {
+                requestId: lc.requestId,
+                way: sentBodyWay,
+                mime: requestContentType(har),
+                links: sentBodyLinks,
+              }
             }
           />
         )}

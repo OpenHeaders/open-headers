@@ -14,7 +14,7 @@ import { type DualMode, DualModeButtons, SwapSidesButton } from './DualViewContr
 import { HighlightedText } from './HighlightedText';
 import { overrideLabels } from './override-labels';
 import OverrideBodyButton from './OverrideBodyButton';
-import SentBodyView from './SentBodyView';
+import SentBodyView, { type SentBodyLinks } from './SentBodyView';
 import Skeleton from './Skeleton';
 import SplitBodyView from './SplitBodyView';
 import TextBodyViewer from './TextBodyViewer';
@@ -240,8 +240,9 @@ interface PayloadViewProps {
   requestOverride?: RequestOverride;
   /** The way to a body the record does not hold, with the Content-Type the
    *  request declared: the Request Body section draws that body, or why it is
-   *  not there. Absent where the record holds the body or knows of none. */
-  sentBody?: { requestId: string; way: SentBodyWay; mime: string } | null;
+   *  not there, and where that notice can lead. Absent where the record
+   *  holds the body or knows of none. */
+  sentBody?: { requestId: string; way: SentBodyWay; mime: string; links?: SentBodyLinks } | null;
 }
 
 export default function PayloadView({
@@ -411,6 +412,7 @@ export default function PayloadView({
               <SentBodyView
                 requestId={sentBody.requestId}
                 way={sentBody.way}
+                links={sentBody.links}
                 declaredMime={sentBody.mime}
                 toolbarAction={toolbarCtas}
               />

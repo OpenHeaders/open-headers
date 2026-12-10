@@ -7,13 +7,16 @@
  * kept where the capture keeps none, and nothing on a host that reads no
  * such body or a surface that knows no standing — then what is drawn: the
  * body as the host hands it back, and one notice for each reason it is not
- * there, with the control that brings Debug mode where that is the way.
+ * there, with the control that brings Debug mode where that is the way —
+ * and, for a body nothing kept that no control here brings, the way on: a
+ * later copy of the request whose body is shown, else the host's reload.
  */
 
 import '../helpers/resize-observer';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { SentBodyAnswer } from '@openheaders/core/request-lifecycle';
-import SentBodyView from '@openheaders/ui/panel/components/detail/SentBodyView';
+import SentBodyView, { type SentBodyLinks } from '@openheaders/ui/panel/components/detail/SentBodyView';
+import { BodyCaptureControlContext } from '@openheaders/ui/panel/data/body-capture-control';
 import type { InspectorRowWithFires } from '@openheaders/ui/panel/data/inspector-row-projection';
 import { readSentBodyWay, type SentBodyWay } from '@openheaders/ui/panel/data/sent-body';
 import {
@@ -21,7 +24,7 @@ import {
   TabDebugStandingContext,
   type TabKeeping,
 } from '@openheaders/ui/panel/data/tab-debug-standing';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeRow, type RowOverrides } from '../__factories__/lifecycle';
 
@@ -86,6 +89,21 @@ function draw(sentWay: SentBodyWay, keeping: TabKeeping, action?: React.ReactNod
     </TabDebugStandingContext.Provider>,
   );
 }
+
+/** The same, on a host that offers a reload of the page, with where the notice can lead. */
+function drawLed(sentWay: SentBodyWay, keeping: TabKeeping, links: SentBodyLinks = {}) {
+  const onReload = vi.fn();
+  render(
+    <TabDebugStandingContext.Provider value={standing(keeping)}>
+      <BodyCaptureControlContext.Provider value={{ control: null, reload: { onReload, shortcut: '' } }}>
+        <SentBodyView requestId="r1" way={sentWay} links={links} declaredMime="application/json" />
+      </BodyCaptureControlContext.Provider>
+    </TabDebugStandingContext.Provider>,
+  );
+  return onReload;
+}
+
+const buttons = () => screen.queryAllByRole('button').map((button) => button.textContent);
 
 afterEach(() => {
   cleanup();
@@ -232,6 +250,59 @@ describe('what the section draws', () => {
     expect(screen.getByText(sentence)).toBeTruthy();
     expect(screen.queryByText(`way: ${keeping}`) !== null).toBe(withControl);
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['never-kept', 'debug-mode'],
+    ['never-kept', 'devtools'],
+    ['gone', 'debug-mode'],
+    ['gone', 'devtools'],
+  ] as const)('leads a body %s on to the host’s reload, under %s', (sentWay, keeping) => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    const onReload = drawLed(sentWay, keeping);
+    expect(buttons()).toEqual(['Reload page']);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload page' }));
+    expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads on to the reload where the host’s answer says nothing holds the body', async () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    drawLed('ask', 'debug-mode');
+    expect(await screen.findByText(NO_LONGER_KEPT)).toBeTruthy();
+    expect(buttons()).toEqual(['Reload page']);
+  });
+
+  it('leads on to a later copy of the request before the reload, where one is listed', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    const onOpenNewerRequest = vi.fn();
+    const onReload = drawLed('gone', 'debug-mode', { onOpenNewerRequest });
+    expect(buttons()).toEqual(['Open the newer request']);
+    fireEvent.click(screen.getByTestId('open-newer-request'));
+    expect(onOpenNewerRequest).toHaveBeenCalledTimes(1);
+    expect(onReload).not.toHaveBeenCalled();
+  });
+
+  it('offers no reload once the page has loaded again without making the request', () => {
+    hostAnswers({ ok: false, reason: 'not-kept' });
+    drawLed('never-kept', 'debug-mode', { loadedAgain: true });
+    expect(screen.getByText(BEFORE_DEBUG_MODE)).toBeTruthy();
+    expect(buttons()).toEqual([]);
+  });
+
+  it.each(['nothing', 'paused'] as const)(
+    'keeps the control that brings Debug mode in the way’s place, under %s',
+    (keeping) => {
+      hostAnswers({ ok: false, reason: 'not-kept' });
+      drawLed('never-kept', keeping, { onOpenNewerRequest: () => undefined });
+      expect(buttons()).toEqual([`way: ${keeping}`]);
+    },
+  );
+
+  it('leads a body too large to show nowhere', async () => {
+    hostAnswers({ ok: false, reason: 'too-large' });
+    drawLed('ask', 'debug-mode', { onOpenNewerRequest: () => undefined });
+    expect(await screen.findByText(TOO_LARGE)).toBeTruthy();
+    expect(buttons()).toEqual([]);
   });
 
   it('keeps the section’s action under a notice', () => {

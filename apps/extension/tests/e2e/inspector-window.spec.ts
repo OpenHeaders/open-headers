@@ -119,6 +119,10 @@
  *      as its bytes too.
  *      The Response of the POST made too early says so once, and leads on
  *      with the reload alone.
+ *      A Payload notice of a body nothing kept leads on too: with Debug mode
+ *      on, to "Reload page", its chord on hover, and once the page has made
+ *      the request again to "Open the newer request", which shows that
+ *      one's body; with Debug mode off it offers nothing.
  *  24. A socket message that is not text, 200 KB of it, is drawn as a
  *      window of its rows in each way its toolbar reads it: its hex rows,
  *      its Base64 cut to the pane's columns — the last of it there once the
@@ -1430,6 +1434,9 @@ test('the Payload section shows a body its request event left out, and says why 
   await expect.poll(debuggedTabs).toEqual([]);
   await expect(notice).toContainText('Debug mode no longer keeps this body.');
   await expect(notice.getByRole('switch')).toHaveCount(0);
+  // Nothing keeps a body now: a reload would bring none, and none is offered.
+  await expect(notice.getByTestId('reload-page-offer')).toHaveCount(0);
+  await expect(notice.getByTestId('open-newer-request')).toHaveCount(0);
 
   // A POST made now never held a body: the section says what keeps one, and its switch turns Debug mode on.
   await heldPage.evaluate(() =>
@@ -1446,6 +1453,8 @@ test('the Payload section shows a body its request event left out, and says why 
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
   await expect(notice).toContainText('This request was made before Debug mode was on, so its body was not kept.');
   await expect(notice.getByRole('switch')).toHaveCount(0);
+  // The request made again is the way now: the notice leads on with the reload, its chord on hover.
+  await expectChordOnHover(notice.getByTestId('reload-page-offer'));
 
   // Its Response says once that it was made too early, and leads on with the reload alone.
   await openSection('Response');
@@ -1456,9 +1465,25 @@ test('the Payload section shows a body its request event left out, and says why 
   await expect(responseNotice.getByTestId('send-again-cannot')).toHaveCount(0);
   await expect(responseNotice.getByRole('button', { name: 'Reload page' })).toBeVisible();
 
-  // The debugger now on the tab holds nothing of the first text.
+  // The debugger now on the tab holds nothing of the first text, and its notice leads on the same way.
   await openPayload('payload-large');
   await expect(notice).toContainText('Debug mode no longer keeps this body.');
+  await expect(notice.getByTestId('reload-page-offer')).toBeVisible();
+
+  // Once the page has made the POST again, the first one's notice opens that newer request, with its body.
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=payload-plain', { method: 'POST', body: '{"name":"John Doe"}' }).then((answer) =>
+      answer.text(),
+    ),
+  );
+  await expect(rowsOf('payload-plain')).toHaveCount(2);
+  await rowsOf('payload-plain').first().locator('.dt-col-name-text').click();
+  await openSection('Payload');
+  await expect(notice).toContainText('This request was made before Debug mode was on, so its body was not kept.');
+  await expect(notice.getByTestId('reload-page-offer')).toHaveCount(0);
+  await notice.getByRole('button', { name: 'Open the newer request' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(payload).toContainText('John Doe');
 });
 
 test('a socket message that is not text is drawn as a window of its rows, each way its toolbar reads it', async () => {
