@@ -5,7 +5,9 @@ import type { InspectorHarEntry, Rule } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { detectValueType } from '@openheaders/ui/shared/value-detection';
 import { useValueViewAction } from '@openheaders/ui/workbench/components/value-editors/useValueViewAction';
+import type { PendingRequestBodyOverride } from '../../data/pending-request-body-override';
 import type { BodyState } from '../../data/response-body-state';
+import { addsToUnkeptNotice } from '../../data/send-again';
 import type { SentBodyWay } from '../../data/sent-body';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
 import { useRulePopover } from '../RulePopoverHost';
@@ -14,6 +16,7 @@ import { type DualMode, DualModeButtons, SwapSidesButton } from './DualViewContr
 import { HighlightedText } from './HighlightedText';
 import { overrideLabels } from './override-labels';
 import OverrideBodyButton from './OverrideBodyButton';
+import { PendingOverrideLine, type PendingOverrideLinks, PendingScriptBody } from './pending-override';
 import SentBodyView, { type SentBodyLinks } from './SentBodyView';
 import Skeleton from './Skeleton';
 import SplitBodyView from './SplitBodyView';
@@ -210,6 +213,101 @@ function RequestBodyDualView({
   );
 }
 
+interface PendingRequestBodyViewProps {
+  pending: PendingRequestBodyOverride;
+  links?: PendingOverrideLinks;
+  /** The request's own body as the section draws it; `trailing` rides its
+   *  toolbar where the pane stands rightmost. */
+  ownPane: (trailing?: React.ReactNode) => React.ReactNode;
+  /** The request's own body where the record holds it as a text: the diff is offered. */
+  ownText?: string;
+  declaredMime: string;
+}
+
+/**
+ * The comparison made ahead of time — a live request-body rule would meet
+ * the request next time, none having fired on it — with the Response tab's
+ * anatomy: the line that says how to see the rule applied, over the
+ * request's own body beside the body the rule would send. It opens on the
+ * two whole bodies; the diff is one press away where both are text. The
+ * override CTAs stand under it, in the section's own bar: two of them do
+ * not fit a pane's toolbar.
+ */
+function PendingRequestBodyView({ pending, links, ownPane, ownText, declaredMime }: PendingRequestBodyViewProps) {
+  const t = useT();
+  const labels = useMemo(() => overrideLabels(t), [t]);
+  const [mode, setMode] = useState<DualMode>('split');
+  const [swapped, setSwapped] = useState(false);
+  const onSwapSides = () => setSwapped((s) => !s);
+  const line = <PendingOverrideLine ruleName={pending.rule.name} links={links} />;
+  const ruleText = pending.body.kind === 'fixed' ? pending.body.content : undefined;
+  const modeButtons =
+    ownText !== undefined && ruleText !== undefined ? (
+      <DualModeButtons mode={mode} onModeChange={setMode} splitModeLabel={t('panel.inspector.dualView.fullRequest')} />
+    ) : undefined;
+
+  if (mode === 'diff' && ownText !== undefined && ruleText !== undefined) {
+    const own = { content: ownText, label: labels.responseThisRequest };
+    const next = { content: ruleText, label: labels.responseNextRequest };
+    const [before, after] = swapped ? [next, own] : [own, next];
+    return (
+      <div className="dt-payload-body-wrap">
+        <div className="dt-body-dual">
+          {line}
+          <Suspense fallback={<Skeleton />}>
+            <DiffBodyView
+              original={before.content}
+              modified={after.content}
+              originalLabel={before.label}
+              modifiedLabel={after.label}
+              declaredMime={declaredMime}
+              controls={modeButtons}
+              onSwapSides={onSwapSides}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  const rulePane = (rightmost: boolean) =>
+    ruleText === undefined ? (
+      <PendingScriptBody of="request-body" />
+    ) : (
+      <TextBodyViewer
+        text={ruleText}
+        declaredMime={declaredMime}
+        toolbarTrailing={rightmost ? modeButtons : undefined}
+      />
+    );
+  const headerAction = <SwapSidesButton onSwap={onSwapSides} />;
+
+  return (
+    <div className="dt-payload-body-wrap">
+      <div className="dt-body-dual">
+        {line}
+        {swapped ? (
+          <SplitBodyView
+            startLabel={labels.responseNextRequest}
+            start={rulePane(false)}
+            endLabel={labels.responseThisRequest}
+            end={ownPane(modeButtons)}
+            headerAction={headerAction}
+          />
+        ) : (
+          <SplitBodyView
+            startLabel={labels.responseThisRequest}
+            start={ownPane()}
+            endLabel={labels.responseNextRequest}
+            end={rulePane(true)}
+            headerAction={headerAction}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface PayloadViewProps {
   har: InspectorHarEntry;
   /** Query string the user just searched for. Highlighted in the
@@ -243,6 +341,12 @@ interface PayloadViewProps {
    *  not there, and where that notice can lead. Absent where the record
    *  holds the body or knows of none. */
   sentBody?: { requestId: string; way: SentBodyWay; mime: string; links?: SentBodyLinks } | null;
+  /** A live request-body rule the request would meet if made again, none
+   *  having fired on it: the body it would send stands beside the request's
+   *  own, and the CTA edits it instead of scaffolding a second rule. */
+  pendingOverride?: PendingRequestBodyOverride | null;
+  /** Where the line over that comparison can lead. */
+  pendingLinks?: PendingOverrideLinks;
 }
 
 export default function PayloadView({
@@ -255,6 +359,8 @@ export default function PayloadView({
   firedQueryParamRule,
   requestOverride,
   sentBody,
+  pendingOverride,
+  pendingLinks,
 }: PayloadViewProps) {
   const t = useT();
   const rulePopover = useRulePopover();
@@ -270,13 +376,16 @@ export default function PayloadView({
     () => (keptBytes === undefined ? null : { kind: 'binary', base64: keptBytes }),
     [keptBytes],
   );
+  // A rule that fired keeps its own comparison, whatever would meet the request next.
+  const pending = requestOverride?.original?.body ? null : (pendingOverride ?? null);
   // Both override CTAs are rule scaffolds, not mirrors of the captured
   // data (same as the Headers tab's always-present Redirect/Delay/Cancel):
   // a request can take a query string or body it doesn't currently carry,
   // so we offer both whenever the handlers are wired and let the editor
   // open empty when there's nothing to pre-fill. When a rule of that type
-  // already fired here, the CTA edits THAT rule in place instead of
-  // scaffolding a second one over it — same dispatch as the Response tab.
+  // already fired here, or one would on the next request, the CTA edits
+  // THAT rule in place instead of scaffolding a second one over it — same
+  // dispatch as the Response tab.
   const queryOverrideAction = firedQueryParamRule ? (
     <OverrideBodyButton
       label={t('panel.inspector.overrideCta.editQueryParams')}
@@ -290,11 +399,16 @@ export default function PayloadView({
       onClick={(e) => onOverrideQueryParams(e.currentTarget)}
     />
   ) : undefined;
-  const bodyOverrideAction = firedRequestBodyRule ? (
+  const bodyRuleToEdit = firedRequestBodyRule ?? pending?.rule ?? null;
+  const bodyOverrideAction = bodyRuleToEdit ? (
     <OverrideBodyButton
       label={t('panel.inspector.overrideCta.editRequestBody')}
-      title={t('panel.inspector.overrideCta.editRequestBodyTitle')}
-      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: firedRequestBodyRule }, { pinned: true })}
+      title={t(
+        firedRequestBodyRule
+          ? 'panel.inspector.overrideCta.editRequestBodyTitle'
+          : 'panel.inspector.overrideCta.editPendingOverrideTitle',
+      )}
+      onClick={(e) => rulePopover.open({ anchorEl: e.currentTarget, rule: bodyRuleToEdit }, { pinned: true })}
     />
   ) : onOverrideRequestBody ? (
     <OverrideBodyButton
@@ -325,7 +439,50 @@ export default function PayloadView({
         {bodyOverrideAction}
       </>
     ) : undefined;
-  const bodyHostsToolbarCtas = sentBody != null || (postData != null && !hasStructuredPostData);
+  const bodyHostsToolbarCtas = !pending && (sentBody != null || (postData != null && !hasStructuredPostData));
+  const bodyToolbarCtas = bodyHostsToolbarCtas ? toolbarCtas : undefined;
+
+  // The request's own body as the record holds it: form fields as a table,
+  // bytes as bytes, anything else as a text.
+  const formTable = (inPane: boolean) => (
+    <div className={inPane ? 'dt-payload-table dt-payload-table--pane' : 'dt-payload-table'}>
+      {postData?.params?.map((p, i) => (
+        <PayloadRow key={`p-${i}-${p.name}`} name={p.name} value={p.value ?? ''} highlight={bodyHighlight} />
+      ))}
+    </div>
+  );
+  const recordedBody = (trailing?: React.ReactNode) =>
+    bytesState ? (
+      <BodyStateView
+        state={bytesState}
+        declaredMime={postData?.mimeType ?? ''}
+        toolbarAction={bodyToolbarCtas}
+        toolbarTrailing={trailing}
+      />
+    ) : (
+      <TextBodyViewer
+        text={postData?.text ?? ''}
+        declaredMime={postData?.mimeType ?? ''}
+        searchQuery={bodyHighlight}
+        toolbarAction={bodyToolbarCtas}
+        toolbarTrailing={trailing}
+      />
+    );
+  const sentBodyView = sentBody && (
+    <SentBodyView
+      requestId={sentBody.requestId}
+      way={sentBody.way}
+      links={sentBody.links}
+      declaredMime={sentBody.mime}
+      toolbarAction={bodyToolbarCtas}
+    />
+  );
+  // Over a notice that the body was not kept, the line does not say the want of it again.
+  const sendAgain = pendingLinks?.sendAgain;
+  const linksOverSentBody: PendingOverrideLinks | undefined =
+    sentBody && sentBody.way !== 'ask' && sendAgain && !addsToUnkeptNotice(sendAgain)
+      ? { ...pendingLinks, sendAgain: null }
+      : pendingLinks;
 
   return (
     <div className="dt-payload-view">
@@ -359,15 +516,24 @@ export default function PayloadView({
 
         {postData && (
           // The raw-text body fills the remaining pane height so Monaco owns
-          // the scroll; the structured form-param table stays natural-flow.
-          <details className={hasStructuredPostData ? 'dt-section' : 'dt-section dt-payload-body-section'} open>
+          // the scroll; the structured form-param table stays natural-flow,
+          // but for the comparison made ahead of time, which fills it too.
+          <details
+            className={hasStructuredPostData && !pending ? 'dt-section' : 'dt-section dt-payload-body-section'}
+            open
+          >
             <summary>{t('panel.inspector.payload.requestBody', { mime: postData.mimeType ?? '' })}</summary>
             {hasStructuredPostData ? (
-              <div className="dt-payload-table">
-                {postData.params?.map((p, i) => (
-                  <PayloadRow key={`p-${i}-${p.name}`} name={p.name} value={p.value ?? ''} highlight={bodyHighlight} />
-                ))}
-              </div>
+              pending ? (
+                <PendingRequestBodyView
+                  pending={pending}
+                  links={pendingLinks}
+                  ownPane={() => formTable(true)}
+                  declaredMime={postData.mimeType ?? ''}
+                />
+              ) : (
+                formTable(false)
+              )
             ) : requestOverride?.original?.body ? (
               // A request-body rule fired: the page's original body against
               // what actually went to the server — same dual view as the
@@ -384,23 +550,16 @@ export default function PayloadView({
                 onSwapSides={() => setSwapped((s) => !s)}
                 overrideAction={toolbarCtas}
               />
-            ) : bytesState ? (
-              <div className="dt-payload-body-wrap">
-                <BodyStateView
-                  state={bytesState}
-                  declaredMime={postData.mimeType ?? ''}
-                  toolbarAction={toolbarCtas}
-                />
-              </div>
+            ) : pending ? (
+              <PendingRequestBodyView
+                pending={pending}
+                links={pendingLinks}
+                ownPane={recordedBody}
+                ownText={bytesState ? undefined : (postData.text ?? '')}
+                declaredMime={postData.mimeType ?? ''}
+              />
             ) : (
-              <div className="dt-payload-body-wrap">
-                <TextBodyViewer
-                  text={postData.text ?? ''}
-                  declaredMime={postData.mimeType ?? ''}
-                  searchQuery={bodyHighlight}
-                  toolbarAction={toolbarCtas}
-                />
-              </div>
+              <div className="dt-payload-body-wrap">{recordedBody()}</div>
             )}
           </details>
         )}
@@ -408,21 +567,23 @@ export default function PayloadView({
         {sentBody && (
           <details className="dt-section dt-payload-body-section" open>
             <summary>{t('panel.inspector.payload.requestBody', { mime: sentBody.mime })}</summary>
-            <div className="dt-payload-body-wrap">
-              <SentBodyView
-                requestId={sentBody.requestId}
-                way={sentBody.way}
-                links={sentBody.links}
+            {pending ? (
+              <PendingRequestBodyView
+                pending={pending}
+                links={linksOverSentBody}
+                ownPane={() => sentBodyView}
                 declaredMime={sentBody.mime}
-                toolbarAction={toolbarCtas}
               />
-            </div>
+            ) : (
+              <div className="dt-payload-body-wrap">{sentBodyView}</div>
+            )}
           </details>
         )}
       </div>
 
-      {/* Pinned bottom footer — fallback host for the CTAs when no body
-        * viewer toolbar is on screen to carry them. */}
+      {/* Pinned bottom footer — host for the CTAs when no body viewer
+        * toolbar is on screen to carry them, and under a comparison made
+        * ahead of time. */}
       {toolbarCtas && !bodyHostsToolbarCtas && (
         <div className="dt-response-toolbar dt-payload-footer">{toolbarCtas}</div>
       )}

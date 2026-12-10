@@ -166,6 +166,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Worked out when the request runs',
   'panel.inspector.pendingOverride.scriptDetail':
     'This rule builds its response with a script, so it cannot be shown ahead of time.',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    'This rule builds the request body with a script, so it cannot be shown ahead of time.',
   'panel.inspector.sendAgain.action': 'Send again',
   'panel.inspector.sendAgain.pageGone': 'The page that made this request is gone, so it cannot be sent again.',
   'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',

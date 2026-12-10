@@ -130,6 +130,14 @@
  *      its Base64 cut to the pane's columns — the last of it there once the
  *      view is scrolled to its end — and its bytes read as UTF-8; the view
  *      is as tall as its pane and scrolls itself.
+ *  25. A saved Override request body draws, on the Payload of a request it
+ *      has not fired on, what the Response draws for a response rule: the
+ *      line that the rule applies from the next request, with "Send again"
+ *      and "Reload page", over the request's own body beside the body the
+ *      rule would send, and the button edits that rule. "Send again" asks
+ *      first, then the page makes the request again and the server receives
+ *      the rule's body; the line then leads to that request, whose
+ *      comparison is the real one.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -1554,4 +1562,72 @@ test('a socket message that is not text is drawn as a window of its rows, each w
 
   await way('Hex Viewer');
   await expect(preview.locator('.dt-hex-row').first()).toContainText('00000000');
+});
+
+test('a saved Override request body shows what the next request sends, and "Send again" sends it', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const payload = windowPage.locator('.dt-payload-view:visible');
+  const line = windowPage.locator('[data-testid="pending-override-line"]:visible');
+  const panes = payload.locator('.dt-body-split-pane');
+  const captions = payload.locator('.dt-body-split-label');
+  const popover = windowPage.locator('[data-rule-popover-root]');
+  const cta = (label: string): Locator =>
+    windowPage.locator('.dt-body-override-cta:visible').filter({ hasText: label });
+  const post = (body: string) =>
+    heldPage.evaluate(
+      (text) =>
+        fetch('/api/user?oh-case=body-rule', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: text,
+        }).then((answer) => answer.text()),
+      body,
+    );
+
+  // The debugger is on the tab, as the leg before left it. Two POSTs to one address, each with a body of its own.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await post('{"buyer":"John Doe"}');
+  await post('{"buyer":"Jane Doe"}');
+  await expect(rowsOf('body-rule')).toHaveCount(2);
+
+  // No rule on either: one pane, and the create under it.
+  await rowsOf('body-rule').last().locator('.dt-col-name-text').click();
+  await openSection('Payload');
+  await expect(payload).toContainText('"buyer": "Jane Doe"', { timeout: 10_000 });
+  await expect(line).toHaveCount(0);
+  await expect(panes).toHaveCount(0);
+
+  // Saved as the second was captured: that request says the rule applies from the next one, and how to see it.
+  await cta('Override request body').click();
+  await popover.getByRole('button', { name: /Save$/ }).click();
+  await expect(popover).toHaveCount(0);
+  await expect(line).toContainText(/^The rule “.+” applies from the next request\./);
+  await expect(line.getByRole('button')).toHaveText(['Send again', 'Reload page']);
+  await expect(captions).toHaveText([/^This request$/, /^Next request · with the rule/]);
+  await expect(cta('Edit request body override')).toBeVisible();
+  await expect(cta('Override request body')).toHaveCount(0);
+
+  // The first POST sent another body: its own stands beside the one the rule would send.
+  await rowsOf('body-rule').first().locator('.dt-col-name-text').click();
+  await expect(panes.nth(0)).toContainText('"buyer": "John Doe"', { timeout: 10_000 });
+  await expect(panes.nth(1)).toContainText('"buyer": "Jane Doe"', { timeout: 10_000 });
+
+  // "Send again" asks first, a POST; then the page makes the request again, and the rule's body is what arrives.
+  await line.getByTestId('send-again').click();
+  await windowPage.locator('.dt-send-again-ask:visible').getByRole('button', { name: 'Send again' }).click();
+  await expect
+    .poll(() => carried.get('body-rule'), { timeout: 10_000 })
+    .toEqual(['{"buyer":"John Doe"}', '{"buyer":"Jane Doe"}', '{"buyer":"Jane Doe"}']);
+  await expect(rowsOf('body-rule')).toHaveCount(3);
+  await expect(line).toContainText('The page has made this request again, with the rule applied.');
+  await expect(line.getByTestId('send-again')).toHaveCount(0);
+
+  // The line leads to that request, where the comparison is the real one.
+  await line.getByRole('button', { name: 'Open the newer request' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(payload.locator('.dt-body-dual')).toBeVisible();
+  await expect(cta('Edit request body override')).toBeVisible();
 });

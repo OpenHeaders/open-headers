@@ -33,6 +33,7 @@ import { base64ToBytes } from '../data/base64';
 import { isTextMime } from '../data/mime';
 import { hasObservedResponseData, isPreservedUnknown, supersessionAnchorFromPages } from '../data/request-state';
 import type { NewerRequest } from '../data/newer-request';
+import { usePendingRequestBodyOverride } from '../data/pending-request-body-override';
 import { usePendingResponseOverride } from '../data/pending-response-override';
 import { classifyBodyState, isUnkeptBody } from '../data/response-body-state';
 import { classifyRowAnnotations, type RowAnnotation } from '../data/row-annotations';
@@ -536,21 +537,28 @@ export function InspectorDetailContent({
     loadedAgain: pages.some((page) => page.startedAtMs > lc.startedAtMs),
   };
 
-  // A live response rule the request would meet if it were made again, none
-  // having fired on it: Response and Preview set that rule's body beside the
-  // request's own, and lead to a later request the rule did fire on.
+  // A live rule the request would meet if it were made again, none of its
+  // kind having fired on it: Response and Preview set a response rule's body
+  // beside the request's own, Payload a request-body rule's, and each leads
+  // to a later request its rule did fire on.
   const pendingOverride = usePendingResponseOverride(
     bodyState !== null && firedResponseRule === null ? row : null,
     rulesByUid,
   );
-  const overridden =
-    pendingOverride && onOpenRequest ? (getNewerFiredRequest?.(lc, pendingOverride.rule.uid) ?? null) : null;
-  const pendingLinks: PendingOverrideLinks = {
-    onOpenNewerRequest:
-      overridden && onOpenRequest ? () => onOpenRequest(overridden.row.lifecycle.requestId) : undefined,
-    newerQueryDiffers: overridden !== null && !overridden.sameAddress,
-    sendAgain,
+  const pendingRequestBody = usePendingRequestBodyOverride(
+    section === 'payload' && firedRequestBodyRule === null ? row : null,
+    rulesByUid,
+  );
+  const linksToFired = (ruleUid: string | undefined): PendingOverrideLinks => {
+    const fired = ruleUid !== undefined && onOpenRequest ? (getNewerFiredRequest?.(lc, ruleUid) ?? null) : null;
+    return {
+      onOpenNewerRequest: fired && onOpenRequest ? () => onOpenRequest(fired.row.lifecycle.requestId) : undefined,
+      newerQueryDiffers: fired !== null && !fired.sameAddress,
+      sendAgain,
+    };
   };
+  const pendingLinks = linksToFired(pendingOverride?.rule.uid);
+  const pendingRequestBodyLinks = linksToFired(pendingRequestBody?.rule.uid);
 
   return (
     <div ref={rootRef} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -621,6 +629,8 @@ export function InspectorDetailContent({
             firedRequestBodyRule={firedRequestBodyRule}
             firedQueryParamRule={firedQueryParamRule}
             requestOverride={lc.requestOverride}
+            pendingOverride={pendingRequestBody}
+            pendingLinks={pendingRequestBodyLinks}
             sentBody={
               sentBodyWay && {
                 requestId: lc.requestId,

@@ -172,6 +172,8 @@ export const panelInspector = {
     '이 경로로 보낸 더 새로운 요청에 규칙이 적용되었습니다. 쿼리는 다릅니다.',
   'panel.inspector.pendingOverride.scriptTitle': '요청이 실행될 때 결정됩니다',
   'panel.inspector.pendingOverride.scriptDetail': '이 규칙은 스크립트로 응답을 만들기 때문에 미리 표시할 수 없습니다.',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    '이 규칙은 스크립트로 요청 본문을 만들기 때문에 미리 표시할 수 없습니다.',
   'panel.inspector.sendAgain.action': '다시 보내기',
   'panel.inspector.sendAgain.pageGone': '이 요청을 보낸 페이지가 더 이상 없어 다시 보낼 수 없습니다.',
   'panel.inspector.sendAgain.pageRefused': '페이지가 이 요청을 보내지 못했습니다.',

@@ -162,6 +162,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Se determina cuando se ejecuta la solicitud',
   'panel.inspector.pendingOverride.scriptDetail':
     'Esta regla construye su respuesta con un script, por lo que no se puede mostrar de antemano.',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    'Esta regla construye el cuerpo de solicitud con un script, por lo que no se puede mostrar de antemano.',
   'panel.inspector.sendAgain.action': 'Enviar de nuevo',
   'panel.inspector.sendAgain.pageGone':
     'La página que hizo esta solicitud ya no está, por lo que no se puede enviar de nuevo.',

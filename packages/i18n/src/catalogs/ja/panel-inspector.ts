@@ -179,6 +179,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'リクエストの実行時に決まります',
   'panel.inspector.pendingOverride.scriptDetail':
     'このルールはスクリプトでレスポンスを組み立てるため、事前には表示できません。',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    'このルールはスクリプトでリクエストボディを組み立てるため、事前には表示できません。',
   'panel.inspector.sendAgain.action': '再送信',
   'panel.inspector.sendAgain.pageGone': 'このリクエストを行ったページはもうないため、再送信できません。',
   'panel.inspector.sendAgain.pageRefused': 'ページはこのリクエストを送信できませんでした。',

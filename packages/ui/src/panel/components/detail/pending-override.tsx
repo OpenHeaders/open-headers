@@ -1,7 +1,7 @@
 /**
- * What the Response and Preview tabs draw around a comparison made ahead
- * of time — a request's own body beside the body a response rule would
- * hand the page on the next one — shared by both tabs.
+ * What the Response, Preview and Payload tabs draw around a comparison made
+ * ahead of time — a request's own body beside the body a rule would hand
+ * the page, or send in its place, on the next one — shared by the three.
  *
  *   - The line over the comparison says the rule applies from the next
  *     request and offers the ways to have it made again: the request's own
@@ -65,15 +65,21 @@ export function PendingOverrideLine({ ruleName, links }: PendingOverrideLineProp
   );
 }
 
-/** The rule's side of the comparison where its body is a script. */
-export function PendingScriptBody() {
+/** The rule's side of the comparison where its body is a script: a response's, or the body a request sends. */
+export function PendingScriptBody({ of = 'response' }: { of?: 'response' | 'request-body' }) {
   const t = useT();
   return (
     <div className="dt-response-view">
       <div className="dt-response-view-content">
         <div className="dt-response-notice">
           <strong>{t('panel.inspector.pendingOverride.scriptTitle')}</strong>
-          <span className="dt-col-muted">{t('panel.inspector.pendingOverride.scriptDetail')}</span>
+          <span className="dt-col-muted">
+            {t(
+              of === 'response'
+                ? 'panel.inspector.pendingOverride.scriptDetail'
+                : 'panel.inspector.pendingOverride.scriptRequestBodyDetail',
+            )}
+          </span>
         </div>
       </div>
     </div>

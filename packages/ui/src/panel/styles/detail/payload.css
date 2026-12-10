@@ -76,6 +76,13 @@
   font-family: monospace;
   font-size: 11px;
 }
+/* Beside the body a rule would send next time, the table is a pane of its
+ * own: it fills the pane and scrolls itself. */
+.dt-payload-table--pane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
 .dt-payload-row {
   display: grid;
   grid-template-columns: minmax(80px, auto) 1fr;

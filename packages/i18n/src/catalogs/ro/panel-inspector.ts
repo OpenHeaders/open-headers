@@ -177,6 +177,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Se stabilește la rularea cererii',
   'panel.inspector.pendingOverride.scriptDetail':
     'Această regulă își construiește răspunsul cu un script, așa că nu poate fi afișat dinainte.',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    'Această regulă construiește corpul cererii cu un script, așa că nu poate fi afișat dinainte.',
   'panel.inspector.sendAgain.action': 'Trimiteți din nou',
   'panel.inspector.sendAgain.pageGone':
     'Pagina care a făcut această cerere nu mai există, așa că nu poate fi trimisă din nou.',

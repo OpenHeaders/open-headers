@@ -158,6 +158,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': "Déterminée à l'exécution de la requête",
   'panel.inspector.pendingOverride.scriptDetail':
     "Cette règle construit sa réponse avec un script ; elle ne peut donc pas être affichée à l'avance.",
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    "Cette règle construit le corps de requête avec un script ; il ne peut donc pas être affiché à l'avance.",
   'panel.inspector.sendAgain.action': 'Renvoyer',
   'panel.inspector.sendAgain.pageGone':
     "La page qui a fait cette requête n'est plus là ; elle ne peut donc pas être renvoyée.",

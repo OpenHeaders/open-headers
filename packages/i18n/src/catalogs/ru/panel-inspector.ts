@@ -171,6 +171,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptTitle': 'Определяется при выполнении запроса',
   'panel.inspector.pendingOverride.scriptDetail':
     'Это правило строит ответ с помощью скрипта, поэтому его нельзя показать заранее.',
+  'panel.inspector.pendingOverride.scriptRequestBodyDetail':
+    'Это правило строит тело запроса с помощью скрипта, поэтому его нельзя показать заранее.',
   'panel.inspector.sendAgain.action': 'Отправить снова',
   'panel.inspector.sendAgain.pageGone':
     'Страницы, которая сделала этот запрос, больше нет, поэтому отправить его снова нельзя.',
