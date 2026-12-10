@@ -1760,7 +1760,11 @@ test('a request whose answer has begun and not ended is made again by its page, 
   await expect(rowsOf('begun-post')).toHaveCount(3);
   expect(carried.get('begun-post')).toEqual([BODY, BODY, BODY]);
   expect(begun.map((answer) => answer.writableEnded)).toEqual([false, false, false]);
+
+  // Ended by the server, each ends in the list as it ended: none is marked as interrupted.
   for (const answer of begun) answer.end('"}');
+  await windowPage.waitForTimeout(1_000);
+  await expect(rowsOf('begun-post').locator('.dt-annot-glyph--warn')).toHaveCount(0);
 });
 
 test('a request with no answer yet is made again by its page, with the body its debugger holds', async () => {

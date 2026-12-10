@@ -6,7 +6,9 @@
  * as it met the first, and the list shows it as a request of the page. It
  * hands back when the answer begins, with the status alone: an answer may
  * never end. The answer is then read to its end, which is what lets the
- * request finish for the capture, each part let go of as it comes.
+ * request finish for the capture — and read whole, as a page reads one: a
+ * request whose answer is read part by part, through a reader, ends for the
+ * browser as aborted.
  *
  * The request is data. The function is fixed, takes no code, and leaves
  * nothing behind in the page but that reading.
@@ -37,14 +39,6 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     credentials: cfg.credentials,
   };
   const notSent = (): SendAgainOutcome => ({ sent: false });
-  const readToItsEnd = (reader: ReadableStreamDefaultReader<Uint8Array>): void => {
-    reader.read().then(
-      (part) => {
-        if (!part.done) readToItsEnd(reader);
-      },
-      () => undefined,
-    );
-  };
   // The page may have put anything in place of `fetch` or `atob`: whatever they do, the answer is one of the two.
   try {
     // No body arrives as no `body` at all: the browser drops a `null` under a key of an argument.
@@ -59,8 +53,7 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     }
     return window.fetch(cfg.url, init).then((response): SendAgainOutcome => {
       try {
-        const reader = response.body?.getReader();
-        if (reader) readToItsEnd(reader);
+        void response.arrayBuffer().catch(() => undefined);
       } catch {
         // An answer the page's own `fetch` has taken already is the page's to end.
       }
