@@ -476,10 +476,30 @@
   white-space: nowrap;
 }
 
-/* Base64 pre. */
-.dt-body-pre--base64 {
-  word-break: break-all;
-  white-space: pre-wrap;
+/* A body that is not text, as its Base64 or read as UTF-8: rows of one
+ * height cut to the pane's columns, only those in view mounted. The view
+ * fills its pane and scrolls itself; its gutter is kept, so the columns do
+ * not change when its scrollbar comes. */
+.dt-body-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: none;
+  scrollbar-gutter: stable;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+}
+.dt-body-row {
+  height: 18px;
+  line-height: 18px;
+  white-space: pre;
+}
+/* The characters a column's width is read from: in the view's face, taking no room. */
+.dt-body-rows-probe {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
 }
 .dt-body-pre--virtual {
   overflow: auto;

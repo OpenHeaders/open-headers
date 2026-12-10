@@ -349,6 +349,13 @@
   padding: 4px 8px;
 }
 
+/* A message that is not text: a column, so its windowed view is as tall as
+   the pane and scrolls itself, as a response's does. */
+.dt-msg-preview-binary > .dt-msg-preview-content {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Monaco host variant — flex so the viewer's `height: 100%` fills the
    pane (the plain block container collapses it to a strip; same rule
    the Response view and storage documents carry), padding off so the

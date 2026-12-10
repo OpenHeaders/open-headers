@@ -113,17 +113,24 @@
  *      now says a body is kept only with Debug mode on, with the switch,
  *      which turns it on — the section then says the request was made too
  *      early, and the body the first debugger held stays gone.
- *      The upload read as a text fills its pane, and the pane scrolls.
+ *      The upload read as a text is drawn as rows that fill the pane, only
+ *      those in view mounted.
  *      A body that is not text, short enough for the row to keep, is drawn
  *      as its bytes too.
  *      The Response of the POST made too early says so once, and leads on
  *      with the reload alone.
+ *  24. A socket message that is not text, 200 KB of it, is drawn as a
+ *      window of its rows in each way its toolbar reads it: its hex rows,
+ *      its Base64 cut to the pane's columns — the last of it there once the
+ *      view is scrolled to its end — and its bytes read as UTF-8; the view
+ *      is as tall as its pane and scrolls itself.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
  * window it makes after the Inspect window, and legs 6 and 7 in that one.
  */
 
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -167,8 +174,13 @@ interface Hold {
   unsaved: boolean;
 }
 
+/** Leg 24: the one message the site's socket sends, no text. */
+const SOCKET_BYTES = Buffer.from(Array.from({ length: 200_000 }, (_, at) => (at * 31) % 251));
+
 let server: http.Server;
 let origin: string;
+/** The sockets the site's pages opened, left open until the end. */
+const sockets: Array<{ destroy(): void }> = [];
 /** What each request to the API carried, a byte a character, by its marker, in the order they arrived. */
 const carried = new Map<string, string[]>();
 let context: BrowserContext;
@@ -246,6 +258,22 @@ test.beforeAll(async () => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(SITE_PAGE);
   });
+  // A socket of the site's: it is answered, and sent one binary message.
+  server.on('upgrade', (req, socket) => {
+    const accept = createHash('sha1')
+      .update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
+    const head = Buffer.alloc(10);
+    head[0] = 0x82;
+    head[1] = 127;
+    head.writeBigUInt64BE(BigInt(SOCKET_BYTES.length), 2);
+    socket.write(Buffer.concat([head, SOCKET_BYTES]));
+    socket.on('error', () => undefined);
+    sockets.push(socket);
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -268,6 +296,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await context?.close();
+  for (const socket of sockets) socket.destroy();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -1359,18 +1388,18 @@ test('the Payload section shows a body its request event left out, and says why 
   await payload.getByRole('button', { name: 'UTF-8' }).click();
   await expect(payload).toContainText('filename="note.bin"', { timeout: 10_000 });
   await expect(notice).toHaveCount(0);
-  // The text is as tall as it is long: its pane scrolls, and the block inside is cut by no height of its own.
-  const block = payload.locator('pre.dt-body-pre');
-  await expect(block).toHaveCSS('max-height', 'none');
+  // The text is rows of one height, only those in view mounted: the view fills its pane and scrolls itself.
   expect(
-    await block.evaluate((pre) => {
-      const pane = pre.closest('.dt-response-view-content');
+    await payload.locator('.dt-body-rows').evaluate((view) => {
+      const pane = view.closest('.dt-response-view-content');
+      const rowPx = view.querySelector('.dt-body-row')?.getBoundingClientRect().height ?? 0;
       return {
-        blockScrolls: pre.scrollHeight > pre.clientHeight + 1,
+        viewScrolls: view.scrollHeight > view.clientHeight + 1,
         paneScrolls: pane !== null && pane.scrollHeight > pane.clientHeight + 1,
+        allMounted: view.querySelectorAll('.dt-body-row').length * rowPx >= view.scrollHeight,
       };
     }),
-  ).toEqual({ blockScrolls: false, paneScrolls: true });
+  ).toEqual({ viewScrolls: true, paneScrolls: false, allMounted: false });
 
   // A body that is not text, short enough for the row to keep, is drawn as its bytes too.
   await heldPage.evaluate(() =>
@@ -1419,4 +1448,65 @@ test('the Payload section shows a body its request event left out, and says why 
   // The debugger now on the tab holds nothing of the first text.
   await openPayload('payload-large');
   await expect(notice).toContainText('Debug mode no longer keeps this body.');
+});
+
+test('a socket message that is not text is drawn as a window of its rows, each way its toolbar reads it', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const preview = windowPage.locator('.dt-ws-preview:visible');
+  const way = (name: string) => preview.getByRole('button', { name, exact: true }).click();
+  const textRows = preview.locator('.dt-body-rows .dt-body-row');
+  /** The view is as tall as its pane and scrolls itself, with fewer rows mounted than it has. */
+  const windowed = (view: Locator, row: string) =>
+    view.evaluate((el, rowClass) => {
+      const pane = el.parentElement;
+      const rowPx = el.querySelector(rowClass)?.getBoundingClientRect().height ?? 0;
+      return {
+        viewScrolls: el.scrollHeight > el.clientHeight + 1,
+        paneScrolls: pane !== null && pane.scrollHeight > pane.clientHeight + 1,
+        allMounted: el.querySelectorAll(rowClass).length * rowPx >= el.scrollHeight,
+      };
+    }, row);
+  const asWindowed = { viewScrolls: true, paneScrolls: false, allMounted: false };
+
+  // The debugger is on the tab, as the leg before left it.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const socket = new WebSocket(`ws://${location.host}/socket?oh-case=socket-bytes`);
+        socket.onmessage = () => resolve();
+      }),
+  );
+  await expect(rowsOf('socket-bytes')).toHaveCount(1);
+  await openRow('socket-bytes');
+  await openSection('Messages');
+  await windowPage.locator('.dt-ws-row:not(.dt-ws-row-header):visible').first().click();
+
+  // Its bytes: 12,500 rows of hex, a window of them mounted.
+  await expect(preview.locator('.dt-hex-row').first()).toContainText('00000000');
+  expect(await windowed(preview.locator('.dt-hex-viewer'), '.dt-hex-row')).toEqual(asWindowed);
+
+  // Its Base64, cut to the pane's columns, and the last of it once the view is scrolled to its end.
+  const base64 = SOCKET_BYTES.toString('base64');
+  await way('Base64');
+  const columns = ((await textRows.first().textContent()) ?? '').length;
+  expect(columns).toBeGreaterThan(20);
+  await expect(textRows.first()).toHaveText(base64.slice(0, columns));
+  expect(await windowed(preview.locator('.dt-body-rows'), '.dt-body-row')).toEqual(asWindowed);
+  await preview.locator('.dt-body-rows').evaluate((view) => {
+    view.scrollTop = view.scrollHeight;
+  });
+  await expect(textRows.last()).toHaveText(base64.slice(-(base64.length % columns || columns)));
+
+  // Its bytes read as UTF-8, from the top again.
+  await way('UTF-8');
+  await expect(textRows.first()).toBeVisible();
+  expect(await preview.locator('.dt-body-rows').evaluate((view) => view.scrollTop)).toBe(0);
+  expect(await windowed(preview.locator('.dt-body-rows'), '.dt-body-row')).toEqual(asWindowed);
+
+  await way('Hex Viewer');
+  await expect(preview.locator('.dt-hex-row').first()).toContainText('00000000');
 });

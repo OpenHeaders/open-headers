@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import { base64ToBytes } from '../../data/base64';
 import { isTextMime } from '../../data/mime';
 import { type BodyState, unavailableTitle } from '../../data/response-body-state';
+import BinaryBodyContent from './BinaryBodyContent';
 import { type BodyNoticeLinks, useBodyNotice } from './body-notice';
-import HexViewer from './HexViewer';
 import ResponseViewerToolbar, { type ViewMode } from './ResponseViewerToolbar';
 import Skeleton from './Skeleton';
 import TextBodyViewer from './TextBodyViewer';
@@ -131,21 +131,6 @@ export default function BodyStateView({
 
   // ── Binary content ─────────────────────────────────────────
   if (state.kind === 'binary') {
-    let content: React.ReactNode;
-    if (viewMode === 'base64') {
-      content = <pre className="dt-body-pre dt-body-pre--base64">{state.base64}</pre>;
-    } else if (viewMode === 'utf8' && bytes) {
-      content = <pre className="dt-body-pre">{new TextDecoder('utf-8', { fatal: false }).decode(bytes)}</pre>;
-    } else if (bytes) {
-      content = <HexViewer data={bytes} />;
-    } else {
-      content = (
-        <span className="dt-col-muted">
-          {t('panel.inspector.bodyState.binaryPayloadBytes', { count: fallbackByteCount ?? 0 })}
-        </span>
-      );
-    }
-
     // A binary body under a text-ish mime (base64-encoded JSON) can still be
     // offered as text once it decodes cleanly.
     if (viewMode === 'utf8' && binaryAsText && isTextMime(declaredMime)) {
@@ -163,7 +148,18 @@ export default function BodyStateView({
 
     return (
       <div className="dt-response-view">
-        <div className="dt-response-view-content">{content}</div>
+        <div className="dt-response-view-content">
+          <BinaryBodyContent
+            mode={viewMode}
+            base64={state.base64}
+            bytes={bytes}
+            undecoded={
+              <span className="dt-col-muted">
+                {t('panel.inspector.bodyState.binaryPayloadBytes', { count: fallbackByteCount ?? 0 })}
+              </span>
+            }
+          />
+        </div>
         <ResponseViewerToolbar
           mode={viewMode}
           onModeChange={setViewMode}

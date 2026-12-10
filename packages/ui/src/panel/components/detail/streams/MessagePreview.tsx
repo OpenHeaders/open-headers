@@ -23,7 +23,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { base64ToBytes } from '../../../data/base64';
 import type { MessageFrameAttribution } from '../../../data/message-fire-rail';
 import { JsonTree } from '../../JsonTree';
-import HexViewer from '../HexViewer';
+import BinaryBodyContent from '../BinaryBodyContent';
 import { overrideLabels } from '../override-labels';
 import ResponseViewerToolbar, { type ViewMode } from '../ResponseViewerToolbar';
 import Skeleton from '../Skeleton';
@@ -105,20 +105,16 @@ function BinaryPreview({ frame }: { frame: WsDisplayFrame }) {
     }
   };
 
-  let content: React.ReactNode;
-  if (mode === 'base64') {
-    content = <pre className="dt-body-pre dt-body-pre--base64">{frame.data}</pre>;
-  } else if (mode === 'utf8' && bytes) {
-    content = <pre className="dt-body-pre">{new TextDecoder('utf-8', { fatal: false }).decode(bytes)}</pre>;
-  } else if (bytes) {
-    content = <HexViewer data={bytes} />;
-  } else {
-    content = <span className="dt-col-muted">{t('panel.inspector.streams.preview.decodeFailed')}</span>;
-  }
-
   return (
     <div className="dt-msg-preview-binary">
-      <div className="dt-msg-preview-content">{content}</div>
+      <div className="dt-msg-preview-content">
+        <BinaryBodyContent
+          mode={mode}
+          base64={frame.data}
+          bytes={bytes}
+          undecoded={<span className="dt-col-muted">{t('panel.inspector.streams.preview.decodeFailed')}</span>}
+        />
+      </div>
       <ResponseViewerToolbar
         mode={mode}
         onModeChange={setMode}
