@@ -142,6 +142,7 @@ export {
   SyncMutationReplySchema,
   SyncMutationStreamMessageSchema,
 } from './mutation-stream';
+export type { NotAcceptedVersion, NotAcceptedVersionKind, NotAcceptedVersionRead } from './not-accepted-version';
 export type {
   ProxyRoutingAckMessage,
   ProxyRoutingHelloMessage,

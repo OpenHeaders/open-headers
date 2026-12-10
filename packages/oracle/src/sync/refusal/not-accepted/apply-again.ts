@@ -14,20 +14,17 @@
 import {
   applyNotAcceptedAgain,
   compareHlc,
-  NOT_ACCEPTED_ENTITY_TYPE,
-  NOT_ACCEPTED_ENTRIES_PATH,
-  NOT_ACCEPTED_ID,
   type NotAcceptedApplyOutcome,
   type NotAcceptedEntry,
   type NotAcceptedItem,
   type NotAcceptedNotAppliedReason,
-  notAcceptedEntriesOf,
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
 import { acquireScopeEngine, type ScopeEngineHandle } from '../../scope-engine-accessor';
 import type { PersonWriteSource } from '../../write-source';
+import { notAcceptedEntriesHeld } from './held';
 
 const TAG = 'NotAcceptedApplyAgain';
 
@@ -44,7 +41,7 @@ export async function applyNotAcceptedEntriesAgain(
   const scope = acquireScopeEngine(workspaceId);
   try {
     await scope.hydrated;
-    const held = entriesHeld(scope);
+    const held = notAcceptedEntriesHeld(scope);
     const outcomes: NotAcceptedApplyOutcome[] = [];
     const listed: NotAcceptedEntry[] = [];
     for (const [key, item] of namedOnce(items)) {
@@ -80,11 +77,6 @@ async function applyAgain(
     `entry ${notAcceptedEntryKey(entry)} not applied again (ws=${workspaceId}): ${result.failure?.status} — ${result.failure?.detail ?? 'no detail'}`,
   );
   return result.failure?.status === 'permission-denied' ? 'permission-denied' : 'not-applied';
-}
-
-function entriesHeld(scope: ScopeEngineHandle): Map<string, NotAcceptedEntry> {
-  const live = scope.oracle.liveOrderedSetItems(NOT_ACCEPTED_ENTITY_TYPE, NOT_ACCEPTED_ID, NOT_ACCEPTED_ENTRIES_PATH);
-  return new Map(notAcceptedEntriesOf(live).map((entry) => [notAcceptedEntryKey(entry), entry]));
 }
 
 function namedOnce(items: readonly NotAcceptedItem[]): Map<string, NotAcceptedItem> {

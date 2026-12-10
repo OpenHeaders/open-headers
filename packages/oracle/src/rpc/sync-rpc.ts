@@ -117,6 +117,7 @@ import { getSyncPersistenceProvider } from '../sync/sync-persistence-provider';
 import { madeFor, type PersonWriteSource } from '../sync/write-source';
 import { mutationReplyOf } from './mutation-reply';
 import { dispatchApplyNotAcceptedAgain } from './not-accepted-apply-again';
+import { dispatchReadNotAcceptedVersion } from './not-accepted-version';
 import { applyPageWrite, withoutArrivalWord } from './page-write';
 import { gateSyncDispatch, type SyncGateSubject } from './sync-gate';
 import { SYNC_GATE_RULES, servesAPeer } from './sync-gate-rules';
@@ -558,6 +559,10 @@ function routeSyncRpc(message: Record<string, unknown>, by: PersonWriteSource): 
 
   if (type === 'oh.sync.applyNotAcceptedAgain') {
     return { kind: 'async', promise: dispatchApplyNotAcceptedAgain(message, by) };
+  }
+
+  if (type === 'oh.sync.readNotAcceptedVersion') {
+    return { kind: 'async', promise: dispatchReadNotAcceptedVersion(message) };
   }
 
   if (type === 'oh.sync.unmuteActivityEntity') {

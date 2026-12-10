@@ -5,6 +5,7 @@
  */
 export { keepAndUndoRefusedWrites, type RefusalReason, type RefusedWritesKept } from './keep-and-undo';
 export { applyNotAcceptedEntriesAgain } from './not-accepted/apply-again';
+export { readNotAcceptedVersion } from './not-accepted/version';
 export type { NotAcceptedKept } from './not-accepted/writer';
 export {
   type RefusedWritesTaking,

@@ -5,6 +5,7 @@
  */
 
 import type { NotAcceptedApplyOutcome, NotAcceptedItem } from '../../sync';
+import type { NotAcceptedVersionRead } from '../not-accepted-version';
 import type {
   SyncApplyRequest,
   SyncApplyResponse,
@@ -387,6 +388,17 @@ export interface SyncEngineRpc {
   'oh.sync.applyNotAcceptedAgain': {
     req: { workspaceId: string; items: NotAcceptedItem[] };
     res: { outcomes: NotAcceptedApplyOutcome[] };
+  };
+  /**
+   * Read the person's version of a "Not accepted" entry's item: the
+   * item as it would read with the entry's writes applied again. The
+   * host folds the writes it holds over the item as it is now and keeps
+   * nothing of the fold. The record is the host's own, so a peer a hub
+   * serves is not answered.
+   */
+  'oh.sync.readNotAcceptedVersion': {
+    req: { workspaceId: string } & NotAcceptedItem;
+    res: NotAcceptedVersionRead;
   };
   /**
    * Snapshot the active workspace's singleton layout-state oracle

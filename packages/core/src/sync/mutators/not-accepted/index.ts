@@ -1,6 +1,7 @@
 export {
   type ApplyNotAcceptedAgainArgs,
   applyNotAcceptedAgain,
+  freshNotAcceptedWrites,
   type NotAcceptedApplyOutcome,
   type NotAcceptedItem,
   type NotAcceptedNotAppliedReason,

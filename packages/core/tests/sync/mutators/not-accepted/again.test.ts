@@ -4,6 +4,7 @@ import {
   compareHlc,
   type EntitySchemaRegistry,
   EXTENSION_WORKSPACE_ENTITY_TYPE,
+  freshNotAcceptedWrites,
   InMemoryDocumentStore,
   keepNotAccepted,
   type MutationBody,
@@ -117,6 +118,18 @@ describe('applyNotAcceptedAgain', () => {
   it("keeps each write's own mutator version, and gives the discard the record's", () => {
     const { mutations } = applyNotAcceptedAgain(atThePress(), { entry: editedTwice() }).batch;
     expect(mutations.map((envelope) => envelope.mutatorVersion)).toEqual([7, 7, NOT_ACCEPTED_MUTATOR_VERSION]);
+  });
+
+  it("mints an entry's writes alone as it mints them in the batch, and none of the discard", () => {
+    const entry = editedTwice();
+    const alone = freshNotAcceptedWrites(atThePress(), entry);
+    const { mutations } = applyNotAcceptedAgain(atThePress(), { entry }).batch;
+
+    expect(alone).toHaveLength(2);
+    const withoutId = ({ mutationId: _minted, ...rest }: MutationEnvelope) => rest;
+    expect(alone.map(withoutId)).toEqual(mutations.slice(0, 2).map(withoutId));
+    const refusedIds = new Set(entry.writes.map((refused) => refused.mutationId));
+    for (const envelope of alone) expect(refusedIds.has(envelope.mutationId)).toBe(false);
   });
 
   it('takes the batch id it is handed, and makes one where it is handed none', () => {

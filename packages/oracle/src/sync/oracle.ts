@@ -129,6 +129,12 @@ export interface OracleConfig {
   onBatchApplied?: (maxHlc: HLC) => void;
 }
 
+/** The reads a projection of the engine's items asks. */
+export type EntityReads = Pick<
+  EntityOracle,
+  'materializeOne' | 'materializeAll' | 'liveSetItems' | 'liveOrderedSetItems' | 'revision'
+>;
+
 export class EntityOracle {
   private readonly store: InMemoryDocumentStore;
   private readonly gate = createScopeGate();
@@ -232,6 +238,21 @@ export class EntityOracle {
    */
   latestSetWriteHlc(type: string, id: string, setPath: string, itemId: string): HLC | null {
     return this.store.latestSetWriteHlc(type, id, setPath, itemId);
+  }
+
+  /**
+   * The engine's reads as they would answer with `envelopes` applied to
+   * `(type, id)`, nothing of it kept — see
+   * `InMemoryDocumentStore.readsWith`. A view of the engine as it stands
+   * at the call: read at once, never held across a commit.
+   */
+  readsWith(
+    type: string,
+    id: string,
+    envelopes: readonly MutationEnvelope[],
+    opts?: { pastDelete?: boolean },
+  ): EntityReads {
+    return { ...this.store.readsWith(type, id, envelopes, opts), revision: this.committed };
   }
 
   /**

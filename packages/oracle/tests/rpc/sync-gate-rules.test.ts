@@ -104,11 +104,15 @@ describe("the sync dispatcher's gate table", () => {
     for (const [channel, act] of named) expect(act, channel).toBe('workspace:read');
   });
 
-  it('serves a peer every channel but the two of the "Not accepted" record: its read and its apply again', () => {
+  it('serves a peer every channel but the three of the "Not accepted" record: its two reads and its apply again', () => {
     const keptFromAPeer = [...SYNC_GATE_RULES]
       .filter(([, rule]) => rule.peer !== undefined)
       .map(([channel]) => channel);
-    expect(keptFromAPeer.sort()).toEqual(['oh.sync.applyNotAcceptedAgain', 'oh.sync.snapshotNotAccepted']);
+    expect(keptFromAPeer.sort()).toEqual([
+      'oh.sync.applyNotAcceptedAgain',
+      'oh.sync.readNotAcceptedVersion',
+      'oh.sync.snapshotNotAccepted',
+    ]);
 
     for (const channel of SYNC_GATE_RULES.keys()) {
       expect(servesAPeer(channel), channel).toBe(!keptFromAPeer.includes(channel));
@@ -118,6 +122,10 @@ describe("the sync dispatcher's gate table", () => {
     const read = SYNC_GATE_RULES.get('oh.sync.snapshotNotAccepted');
     expect(read).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
     expect(read?.ownPerson).toBeUndefined();
+
+    const version = SYNC_GATE_RULES.get('oh.sync.readNotAcceptedVersion');
+    expect(version).toMatchObject({ capability: 'workspace.read', act: 'workspace:read', peer: 'not-served' });
+    expect(version?.ownPerson).toBeUndefined();
 
     const again = SYNC_GATE_RULES.get('oh.sync.applyNotAcceptedAgain');
     expect(again).toMatchObject({ capability: 'workspace.write', ownPerson: 'at-the-door', peer: 'not-served' });

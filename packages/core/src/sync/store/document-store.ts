@@ -41,6 +41,12 @@ export interface DocumentStoreSnapshot {
   readonly appliedMutationIds: Set<string>;
 }
 
+/** The reads a projection of the store's entities asks. */
+export type DocumentReads = Pick<
+  InMemoryDocumentStore,
+  'materializeOne' | 'materializeAll' | 'liveSetItems' | 'liveOrderedSetItems'
+>;
+
 export class InMemoryDocumentStore {
   private readonly entities = new Map<string, EntityState>();
   private readonly appliedMutationIds = new Set<string>();
@@ -172,16 +178,50 @@ export class InMemoryDocumentStore {
 
   /** Materialized, deletion-filtered snapshot list, sorted by (type, id). */
   materializeAll(): MaterializedEntity[] {
-    const out: MaterializedEntity[] = [];
-    for (const state of this.entities.values()) {
-      const m = materializeEntity(state, this.schemas.get(state.type));
-      if (m) out.push(m);
+    return materializeSorted(this.entities.values(), this.schemas);
+  }
+
+  /**
+   * The store's reads as they would answer with `envelopes` applied to
+   * `(type, id)`. The fold runs over a copy of that entity's state, so
+   * the store keeps nothing of it — no state, no mutation id — and
+   * every other entity reads as the store holds it when asked. An
+   * envelope of another entity is not read. `pastDelete` reads a deleted
+   * entity as it last showed: the copy alone forgets the delete before
+   * the fold.
+   */
+  readsWith(
+    type: EntityType,
+    id: string,
+    envelopes: readonly MutationEnvelope[],
+    { pastDelete = false }: { pastDelete?: boolean } = {},
+  ): DocumentReads {
+    const key = entityKey(type, id);
+    const held = this.entities.get(key);
+    const folded = held ? cloneEntityState(held) : newEntityState(type, id);
+    if (pastDelete && isEntityDeleted(folded)) folded.tombstone = null;
+    for (const envelope of envelopes) {
+      if (envelope.body.type === type && envelope.body.id === id) applyMutation(folded, envelope);
     }
-    out.sort((a, b) => {
-      if (a.type !== b.type) return a.type < b.type ? -1 : 1;
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
-    return out;
+
+    const stateOf = (ofType: EntityType, ofId: string): EntityState | undefined => {
+      const ofKey = entityKey(ofType, ofId);
+      return ofKey === key ? folded : this.entities.get(ofKey);
+    };
+    const orderedAt = (ofType: EntityType, ofId: string, setPath: string): LiveOrderedItem[] => {
+      const state = stateOf(ofType, ofId);
+      return state ? liveOrderedItemsAt(state, setPath) : [];
+    };
+    return {
+      materializeOne: (ofType, ofId) => {
+        const state = stateOf(ofType, ofId);
+        return state ? materializeEntity(state, this.schemas.get(ofType)) : null;
+      },
+      materializeAll: () => materializeSorted(withOneState(this.entities, key, folded), this.schemas),
+      liveSetItems: (ofType, ofId, setPath) =>
+        orderedAt(ofType, ofId, setPath).map(({ itemId, item }) => ({ itemId, item })),
+      liveOrderedSetItems: orderedAt,
+    };
   }
 
   /**
@@ -238,6 +278,25 @@ export class InMemoryDocumentStore {
     this.appliedMutationIds.clear();
     for (const id of snap.appliedMutationIds) this.appliedMutationIds.add(id);
   }
+}
+
+function materializeSorted(states: Iterable<EntityState>, schemas: EntitySchemaRegistry): MaterializedEntity[] {
+  const out: MaterializedEntity[] = [];
+  for (const state of states) {
+    const m = materializeEntity(state, schemas.get(state.type));
+    if (m) out.push(m);
+  }
+  out.sort((a, b) => {
+    if (a.type !== b.type) return a.type < b.type ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+  return out;
+}
+
+/** Every state of `entities`, with `state` in the place of the one at `key` — or beside them where none is held. */
+function* withOneState(entities: ReadonlyMap<string, EntityState>, key: string, state: EntityState) {
+  for (const [heldKey, held] of entities) yield heldKey === key ? state : held;
+  if (!entities.has(key)) yield state;
 }
 
 function cloneEntityState(state: EntityState): EntityState {

@@ -12,9 +12,9 @@
  * entry applied again.
  *
  * A rule is asked of a peer a hub serves and of the host's own person
- * alike, unless it says why its own person is not asked. Two rules say
- * a peer is not served their channel at all: what it reads or applies
- * again is the host's own.
+ * alike, unless it says why its own person is not asked. Three rules
+ * say a peer is not served their channel at all: what it reads or
+ * applies again is the host's own.
  */
 
 import {
@@ -146,6 +146,10 @@ export const SYNC_GATE_RULES: ReadonlyMap<string, SyncGateRule> = new Map<string
       resolveWorkspaceId: WORKSPACE_ID_FROM_MESSAGE,
     },
   ],
+
+  // The person's version of an entry's item, made by this host from the
+  // writes the record holds: a read of the record, so as the record is.
+  ['oh.sync.readNotAcceptedVersion', { ...aRead('workspace:read'), peer: 'not-served' }],
 
   // Workspace metadata list — "which workspaces exist on this host".
   // Allow for any installed snapshot; per-workspace visibility enforced

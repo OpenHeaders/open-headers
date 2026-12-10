@@ -57,9 +57,15 @@ export interface ApplyNotAcceptedAgainArgs {
   entry: NotAcceptedEntry;
 }
 
-export function applyNotAcceptedAgain(ctx: MutatorContext, { entry }: ApplyNotAcceptedAgainArgs): MutatorIntent {
-  const batchId = ctx.batchId ?? newBatchId();
-  const fresh = entry.writes.map(
+/**
+ * An entry's writes minted fresh, in their order: each a step later
+ * than the one before, from the context's time.
+ */
+export function freshNotAcceptedWrites(
+  ctx: MutatorContext,
+  entry: Pick<NotAcceptedEntry, 'writes'>,
+): MutationEnvelope[] {
+  return entry.writes.map(
     (write, step): MutationEnvelope => ({
       mutationId: newMutationId(),
       hlc: tickHlc(ctx.hlc, step),
@@ -70,6 +76,11 @@ export function applyNotAcceptedAgain(ctx: MutatorContext, { entry }: ApplyNotAc
       body: write.body,
     }),
   );
+}
+
+export function applyNotAcceptedAgain(ctx: MutatorContext, { entry }: ApplyNotAcceptedAgainArgs): MutatorIntent {
+  const batchId = ctx.batchId ?? newBatchId();
+  const fresh = freshNotAcceptedWrites(ctx, entry);
   const discard = discardNotAccepted({ ...ctx, batchId, hlc: tickHlc(ctx.hlc, fresh.length) }, entry);
   const batch: MutationBatch = { batchId, mutations: [...fresh, ...discard.batch.mutations] };
   return { batch, sideEffects: [] };
