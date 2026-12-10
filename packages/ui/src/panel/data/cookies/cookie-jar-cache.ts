@@ -121,7 +121,14 @@ export interface CookieWriteResult {
  * cookie on failure, with the browser's reason when available);
  * `remove` resolves whether a cookie was deleted.
  */
+/** The engine behind a jar, where a host knows it — the rules only that
+ *  engine applies to a write are checked against it alone. */
+export type CookieJarEngine = 'chromium';
+
 export interface CookieJarWriter {
+  /** The engine of the jar this writer writes to. A host that cannot
+   *  say (a jar reached through a relay) leaves it out. */
+  engine?: CookieJarEngine;
   set(edit: JarCookieEdit): Promise<CookieWriteResult>;
   remove(key: JarCookieKey): Promise<boolean>;
   /** Delete every cookie of the URL's site-wide jar — the Cookies
@@ -186,6 +193,12 @@ export function setCookieJarWriter(fn: CookieJarWriter | null): void {
  *  when it hasn't (e.g. a host with read-only jar access). */
 export function isCookieJarWritable(): boolean {
   return installedWriter !== null;
+}
+
+/** The engine of the jar writes go to — `undefined` where the host did
+ *  not say. */
+export function cookieJarEngine(): CookieJarEngine | undefined {
+  return installedWriter?.engine;
 }
 
 /** Whether a host has wired a fetch path at all — jar-backed views render

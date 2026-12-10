@@ -262,6 +262,24 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.hostPath': '__Host- 접두사 쿠키는 경로 “/”를 사용해야 합니다.',
   'panel.inspector.cookies.edit.constraint.securePrefix': '__Secure- 접두사 쿠키는 Secure 플래그가 켜져 있어야 합니다.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite “{label}” 값에는 Secure 플래그가 필요합니다.',
+  'panel.inspector.cookies.edit.constraint.nameChars': '쿠키 이름에는 “=”, “;” 또는 줄바꿈을 넣을 수 없습니다.',
+  'panel.inspector.cookies.edit.constraint.valueChars': '쿠키 값에는 “;” 또는 줄바꿈을 넣을 수 없습니다.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces': '쿠키 값은 공백으로 시작하거나 끝날 수 없습니다.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name과 Value를 합쳐 {limit}바이트를 넘을 수 없습니다.',
+  'panel.inspector.cookies.edit.constraint.domain':
+    'Domain은 호스트 이름만 적습니다. 스킴, 포트, 경로는 넣지 않습니다.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path는 “/”로 시작해야 하며 “;”를 넣을 수 없습니다.',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    '{prefix} 접두사 쿠키는 Secure와 HttpOnly 플래그가 켜져 있어야 합니다.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure': '파티션된 쿠키는 Secure 플래그가 켜져 있어야 합니다.',
+  'panel.inspector.cookies.edit.constraint.expired':
+    '이 만료 시각은 이미 지났습니다. 브라우저가 아무것도 저장하지 않습니다.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    '“{name}” 이름의 Secure 쿠키가 이미 이 호스트를 덮고 있습니다. 함께 쓰려면 Secure를 켜세요.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    '브라우저는 “{host}”의 쿠키를 그 호스트 전용으로 보관합니다. 하위 도메인이 없기 때문입니다.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    '브라우저는 쿠키를 최대 400일까지 보관하므로 이 만료 시각을 줄입니다.',
   // Merge parse-back errors — rendered inline in the merge modal. The
   // quoted field names are the JSON projection's raw keys; the quoted
   // vocabulary words feed through holes from the keys above.

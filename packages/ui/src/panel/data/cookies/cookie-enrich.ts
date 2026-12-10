@@ -13,6 +13,9 @@
  *     *wasn't* in the HAR appears as a `filtered-out` row with a short
  *     `filteredReason` string ("path mismatch", "session cookie expired",
  *     "Secure-only on http", "domain mismatch", "third-party blocked").
+ *     One added or edited from the panel this session appears that way
+ *     whatever the setting: a cookie the person just saved is never out
+ *     of sight because the request it sits beside was made before it.
  *
  * Response side:
  *   - Parse each `Set-Cookie` header value. Multiple Set-Cookie headers
@@ -20,6 +23,7 @@
  */
 
 import type { InspectorHarEntry } from '@openheaders/core/types';
+import { parseCookieExpires } from './cookie-expires';
 import { cookieEditKey, type JarCookie } from './cookie-jar-cache';
 import type { CookieRow, CookieSameSite } from './cookie-model';
 import { jarToRow } from './cookie-model';
@@ -31,16 +35,10 @@ function normaliseSameSiteAttr(raw: string): CookieSameSite | string {
   return raw;
 }
 
+/** A `Max-Age` as a browser takes it: a whole number of seconds, signed
+ *  or not, and nothing else — any other text is no `Max-Age` at all. */
 function parseMaxAge(raw: string): number | undefined {
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
-}
-
-function parseExpiresDate(raw: string): number | undefined {
-  // Spec uses IMF-fixdate; browsers accept many variants. Date.parse is
-  // best-effort; null on failure.
-  const t = Date.parse(raw);
-  return Number.isFinite(t) ? Math.floor(t / 1000) : undefined;
+  return /^[+-]?\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
 /**
@@ -69,7 +67,9 @@ export function parseSetCookieLine(line: string, now: number = Date.now()): Cook
     size: name.length + 1 + value.length,
   };
 
-  let sawMaxAge = false;
+  // Each attribute is the LAST one the line gives of it, readable or not.
+  let expires: number | undefined;
+  let maxAge: number | undefined;
 
   for (let i = 1; i < parts.length; i++) {
     const part = parts[i];
@@ -78,16 +78,9 @@ export function parseSetCookieLine(line: string, now: number = Date.now()): Cook
     else if (lower.startsWith('path=')) row.path = part.slice(5);
     else if (lower.startsWith('expires=')) {
       row.expiresRaw = part.slice(8);
-      const t = parseExpiresDate(row.expiresRaw);
-      if (t != null) row.expirationDate = t;
+      expires = parseCookieExpires(row.expiresRaw);
     } else if (lower.startsWith('max-age=')) {
-      sawMaxAge = true;
-      const ma = parseMaxAge(part.slice(8));
-      if (ma != null) {
-        row.maxAge = ma;
-        // Max-Age beats Expires when both present (RFC 6265 §5.3).
-        row.expirationDate = Math.floor(now / 1000) + ma;
-      }
+      maxAge = parseMaxAge(part.slice(8).trim());
     } else if (lower === 'httponly') row.httpOnly = true;
     else if (lower === 'secure') row.secure = true;
     else if (lower === 'partitioned') row.partitionKey = '(set: Partitioned)';
@@ -95,8 +88,14 @@ export function parseSetCookieLine(line: string, now: number = Date.now()): Cook
     else if (lower.startsWith('priority=')) row.priority = part.slice(9);
   }
 
-  // No Expires and no Max-Age ⇒ session cookie (browser deletes on close).
-  if (!sawMaxAge && row.expirationDate == null) {
+  // Max-Age beats Expires wherever each stands in the line (RFC 6265
+  // §5.3); with neither readable the cookie is a session cookie.
+  if (maxAge !== undefined) {
+    row.maxAge = maxAge;
+    row.expirationDate = Math.floor(now / 1000) + maxAge;
+  } else if (expires !== undefined) {
+    row.expirationDate = expires;
+  } else {
     row.session = true;
   }
 
@@ -254,7 +253,7 @@ export function enrichCookies(input: EnrichmentInputs): EnrichmentResult {
     }
   });
 
-  if (input.showFilteredOut && jar) {
+  if (jar && (input.showFilteredOut || (input.editedKeys?.size ?? 0) > 0)) {
     let parsedUrl: URL | null = null;
     try {
       parsedUrl = new URL(input.url);
@@ -264,11 +263,13 @@ export function enrichCookies(input: EnrichmentInputs): EnrichmentResult {
     for (let i = 0; i < jar.length; i++) {
       if (matchedJarIdx.has(i)) continue;
       const j = jar[i];
+      const edited = input.editedKeys?.has(cookieEditKey(j.name, j.domain, j.path)) ?? false;
+      if (!input.showFilteredOut && !edited) continue;
       const reason = parsedUrl ? explainFilteredOut(j, parsedUrl, now) : 'not sent';
       const row = jarToRow(j, 'request', 'filtered-out');
       row.id = `request:filtered-out:${i}:${j.domain}${j.path}:${j.name}`;
       row.filteredReason = reason;
-      if (input.editedKeys?.has(cookieEditKey(j.name, j.domain, j.path))) row.edited = true;
+      if (edited) row.edited = true;
       requestRows.push(row);
     }
   }

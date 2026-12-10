@@ -256,6 +256,19 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.hostPath': '带 __Host- 前缀的 Cookie 必须使用路径 “/”。',
   'panel.inspector.cookies.edit.constraint.securePrefix': '带 __Secure- 前缀的 Cookie 必须开启 Secure 标志。',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite 为 “{label}” 时要求开启 Secure 标志。',
+  'panel.inspector.cookies.edit.constraint.nameChars': 'Cookie 名称不能包含 “=”、“;” 或换行。',
+  'panel.inspector.cookies.edit.constraint.valueChars': 'Cookie 值不能包含 “;” 或换行。',
+  'panel.inspector.cookies.edit.constraint.valueSpaces': 'Cookie 值不能以空格开头或结尾。',
+  'panel.inspector.cookies.edit.constraint.size': 'Name 与 Value 合计不能超过 {limit} 字节。',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain 只填主机名，不带协议、端口或路径。',
+  'panel.inspector.cookies.edit.constraint.path': 'Path 必须以 “/” 开头，且不能包含 “;”。',
+  'panel.inspector.cookies.edit.constraint.httpPrefix': '带 {prefix} 前缀的 Cookie 必须开启 Secure 和 HttpOnly 标志。',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure': '分区 Cookie 必须开启 Secure 标志。',
+  'panel.inspector.cookies.edit.constraint.expired': '该到期时间已过，浏览器不会保存任何内容。',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    '名为 “{name}” 的 Secure Cookie 已覆盖此主机，开启 Secure 才能与它并存。',
+  'panel.inspector.cookies.edit.storedNote.hostOnly': '浏览器只为 “{host}” 这一主机保存 Cookie，它没有子域名。',
+  'panel.inspector.cookies.edit.storedNote.expiryCap': '浏览器最多保存 Cookie 400 天，会缩短这个到期时间。',
   // Merge parse-back errors — rendered inline in the merge modal. The
   // quoted field names are the JSON projection's raw keys; the quoted
   // vocabulary words feed through holes from the keys above.

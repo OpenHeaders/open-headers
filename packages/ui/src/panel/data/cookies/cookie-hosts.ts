@@ -15,6 +15,7 @@ import type { RequestLifecycle } from '@openheaders/core/request-lifecycle';
 import type { StorageScope } from '../../host-storage-inspector';
 import { isSiblingHost, readPageSite } from '../page-site';
 import type { ScopeEntry } from '../scope-selection';
+import type { JarCookie } from './cookie-jar-cache';
 
 /** One host of the roster — its `key` and its `label` are both the host
  *  name. */
@@ -76,6 +77,46 @@ function httpUrl(url: string): URL | null {
  *  into the Cookies section names that host. */
 export function jarUrlOrigin(url: string): string | null {
   return httpUrl(url)?.origin ?? null;
+}
+
+type PlacedCookie = Pick<JarCookie, 'domain' | 'secure'> & { hostOnly?: boolean };
+
+/**
+ * Whether a host's jar holds a cookie: the cookie is the host's own or
+ * a subdomain's, or a domain cookie of one of its parents. A host-only
+ * cookie of a parent is in no jar but its own — and where a cookie does
+ * not say, the jar's own mark does: a domain cookie is stored dotted.
+ */
+function hostHoldsCookie(host: string, cookie: PlacedCookie): boolean {
+  const cookieHost = cookie.domain.replace(/^\./, '');
+  if (cookieHost === host || cookieHost.endsWith(`.${host}`)) return true;
+  const hostOnly = cookie.hostOnly ?? !cookie.domain.startsWith('.');
+  return !hostOnly && host.endsWith(`.${cookieHost}`);
+}
+
+function cookieOwnOrigin(cookie: PlacedCookie): string {
+  return `${cookie.secure ? 'https' : 'http'}://${cookie.domain.replace(/^\./, '')}`;
+}
+
+/**
+ * The origin that lists a cookie in the Cookies section: the first host
+ * of the roster whose jar holds it, else the cookie's own host — a
+ * cookie written to a host the page never reached is listed through
+ * that host.
+ */
+export function cookieListingOrigin(cookie: PlacedCookie, roster: readonly CookieHost[]): string {
+  const holder = roster.find((entry) => hostHoldsCookie(entry.key, cookie));
+  return (holder === undefined ? null : jarUrlOrigin(holder.url)) ?? cookieOwnOrigin(cookie);
+}
+
+/**
+ * The URL a cookie's document reads the jar through: the scope it was
+ * opened from while that host's jar holds the cookie, else the cookie's
+ * own host.
+ */
+export function cookieReadUrl(cookie: PlacedCookie, scopeUrl: string): string {
+  const scopeHost = httpUrl(scopeUrl)?.hostname;
+  return scopeHost !== undefined && hostHoldsCookie(scopeHost, cookie) ? scopeUrl : `${cookieOwnOrigin(cookie)}/`;
 }
 
 const byHost = (a: CookieHost, b: CookieHost): number => a.key.localeCompare(b.key);

@@ -28,6 +28,7 @@ import { lifelineTransport } from '@openheaders/core/awareness';
 import { hostBridge } from '@openheaders/core/bridge';
 import { qualifiedStoragePortName, type TelemetryStorageMethod } from '@openheaders/core/protocol';
 import type {
+  CookieJarEngine,
   CookieWriteResult,
   JarCookie,
   JarCookieEdit,
@@ -106,11 +107,20 @@ async function relayCall<T>(nodeId: string, method: TelemetryStorageMethod, para
 // ── Cookie target (URL-keyed seams have no tab identity) ─────────────
 
 let cookieTarget: string | null = null;
+let cookieEngine: CookieJarEngine | undefined;
+
+/** The engine behind a peer's jar, by the browser the peer says it is. */
+function engineOfBrowser(browser: string | null): CookieJarEngine | undefined {
+  return browser === 'Chrome' || browser === 'Edge' ? 'chromium' : undefined;
+}
 
 /** Bind the cookie-jar seams to one peer (the rail selection); `null`
  *  unbinds. A change drops the URL-keyed jar cache — one browser's jar
- *  must never render under another's scope. */
-export function setTrafficStorageCookieTarget(nodeId: string | null): void {
+ *  must never render under another's scope. `browser` is the peer's own
+ *  name for itself: a write is held to the rules of that browser's
+ *  engine, and to no engine's where the peer does not say. */
+export function setTrafficStorageCookieTarget(nodeId: string | null, browser: string | null = null): void {
+  cookieEngine = engineOfBrowser(browser);
   if (cookieTarget === nodeId) return;
   cookieTarget = nodeId;
   invalidateJarCache();
@@ -514,6 +524,9 @@ export function installTrafficStorageHost(): void {
   });
 
   setCookieJarWriter({
+    get engine() {
+      return cookieEngine;
+    },
     async set(edit: JarCookieEdit): Promise<CookieWriteResult> {
       if (cookieTarget === null) return { cookie: null };
       const res = await relayCall<{ cookie: JarCookie | null; error?: string }>(cookieTarget, 'setCookieForUrl', {

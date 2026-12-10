@@ -16,7 +16,7 @@ import { useMemo } from 'react';
 import { introspectWithAuthScheme } from '../../data/auth-scheme';
 import { type CookieEditFormValues, jarCookieToEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry } from '../../data/cookies/cookie-format';
-import type { JarCookie, JarCookieEdit } from '../../data/cookies/cookie-jar-cache';
+import type { CookieWriteResult, JarCookie, JarCookieEdit } from '../../data/cookies/cookie-jar-cache';
 import { introspectionDetected, introspectionHint } from '../../data/value-introspect';
 import { useOpenValueViewDocument } from '../../data/value-view-intent';
 import { CookieDeleteConfirm } from '../detail/cookies/CookieDeleteConfirm';
@@ -65,7 +65,7 @@ interface CookieJarRowProps {
   /** The same from the edit popover's link, carrying its unsaved fields
    *  — a host whose tabs take a hand-off. */
   onOpenWithEdits?: (cookie: JarCookie, form: CookieEditFormValues) => void;
-  onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  onApplyEdit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   /** Runs once the bin's own question is answered. */
   onDelete: (cookie: JarCookie) => void;
   labels: CookieRowLabels;

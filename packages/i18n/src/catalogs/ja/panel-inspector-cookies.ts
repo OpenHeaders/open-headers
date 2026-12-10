@@ -269,6 +269,23 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     '__Secure- プレフィックス付きの Cookie は Secure フラグをオンにする必要があります。',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite「{label}」には Secure フラグが必要です。',
+  'panel.inspector.cookies.edit.constraint.nameChars': 'Cookie の名前には「=」「;」や改行を含められません。',
+  'panel.inspector.cookies.edit.constraint.valueChars': 'Cookie の値には「;」や改行を含められません。',
+  'panel.inspector.cookies.edit.constraint.valueSpaces': 'Cookie の値は空白で始めたり終えたりできません。',
+  'panel.inspector.cookies.edit.constraint.size': 'Name と Value は合わせて {limit} バイトを超えられません。',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain はホスト名だけです。スキーム、ポート、パスは含めません。',
+  'panel.inspector.cookies.edit.constraint.path': 'Path は「/」で始め、「;」は含められません。',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    '{prefix} の Cookie は Secure フラグと HttpOnly フラグをオンにする必要があります。',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'パーティション化された Cookie は Secure フラグをオンにする必要があります。',
+  'panel.inspector.cookies.edit.constraint.expired': 'この有効期限はすでに過ぎています。ブラウザは何も保存しません。',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    '「{name}」という Secure な Cookie がすでにこのホストを覆っています。並べて書くには Secure をオンにしてください。',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'ブラウザは「{host}」の Cookie をそのホスト専用として保持します。サブドメインがないためです。',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'ブラウザが Cookie を保持するのは最長 400 日です。この有効期限は短縮されます。',
   // Merge parse-back errors — rendered inline in the merge modal. The
   // quoted field names are the JSON projection's raw keys; the quoted
   // vocabulary words feed through holes from the keys above.

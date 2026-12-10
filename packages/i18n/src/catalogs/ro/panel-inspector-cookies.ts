@@ -261,6 +261,26 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     'Cookie-urile cu prefixul __Secure- trebuie să aibă indicatorul Secure activat.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite „{label}” necesită indicatorul Secure.',
+  'panel.inspector.cookies.edit.constraint.nameChars':
+    'Numele unui cookie nu poate conține „=”, „;” sau un sfârșit de linie.',
+  'panel.inspector.cookies.edit.constraint.valueChars':
+    'Valoarea unui cookie nu poate conține „;” sau un sfârșit de linie.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces':
+    'Valoarea unui cookie nu poate începe sau se termina cu un spațiu.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name și Value împreună nu pot depăși {limit} octeți.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain este doar un nume de gazdă — fără schemă, port sau cale.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path trebuie să înceapă cu „/” și nu poate conține „;”.',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    'Cookie-urile {prefix} trebuie să aibă indicatoarele Secure și HttpOnly activate.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'Un cookie partiționat trebuie să aibă indicatorul Secure activat.',
+  'panel.inspector.cookies.edit.constraint.expired': 'Această expirare a trecut deja — browserul nu ar păstra nimic.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'Un cookie Secure numit „{name}” acoperă deja această gazdă — activează Secure pentru a scrie lângă el.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'Browserul păstrează un cookie de pe „{host}” doar pentru această gazdă — nu are subdomenii.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'Browserul păstrează un cookie cel mult 400 de zile și va scurta această expirare.',
   // Merge parse-back errors — rendered inline in the merge modal.
   'panel.inspector.cookies.edit.merge.invalidJson':
     'Rezultatul îmbinării nu este JSON valid — corectați sintaxa și finalizați îmbinarea din nou.',

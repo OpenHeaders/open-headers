@@ -61,7 +61,6 @@ import {
   type CookieConflictField,
   type CookieEditFormValues,
   editFormConflictProjection,
-  editFormConstraintError,
   editFormsEqual,
   formToEdit,
   isEditFormValid,
@@ -71,6 +70,8 @@ import {
   mergeEditFormWithCanonical,
 } from '../../../data/cookies/cookie-edit';
 import {
+  type CookieWriteResult,
+  cookieJarEngine,
   fetchSiteJarCookiesOnce,
   type JarCookieEdit,
   type JarCookieKey,
@@ -84,6 +85,8 @@ import {
   undoFill,
   undoFillField,
 } from '../../../data/cookies/cookie-paste';
+import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
+import { useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
 import { useDocumentSync } from '../../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from './CookieEditFields';
 import { CookiePasteField } from './CookiePasteField';
@@ -125,7 +128,9 @@ interface FormBodyProps {
   onOpenDraft?: (form: CookieEditFormValues) => void;
   batch?: CookiePasteBatchHost;
   onCancel: () => void;
-  onSave: (edit: JarCookieEdit) => void;
+  /** Write the form's cookie under the popover's busy / close-on-success;
+   *  resolves how the write went. */
+  onSave: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   /** Run a pasted batch's write under the popover's busy / close-on-success. */
   onSaveBatch: (write: () => Promise<boolean>) => void;
   /** Mirrors up whether the form holds changes — the popover keeps such
@@ -230,11 +235,16 @@ function CookieEditFormBody({
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
 
   const dirty = !editFormsEqual(values, canonical);
+  // The jar around the write, read once as the form opens: a Secure
+  // cookie a plain one may not shadow is found in it.
+  const jar = useSiteJarOnce(binding?.scopeUrl ?? batch?.scopeUrl);
+
   // Validity runs on the RESOLVED form — a `{{var}}` resolving to '' in
-  // Name / Domain must block like a literal empty would. Same for the
-  // prefix/Secure constraints: the jar would reject the write, so the
-  // form blocks with the reason inline instead.
-  const constraintError = editFormConstraintError(t, resolvedForm);
+  // Name / Domain must block like a literal empty would. Same for what
+  // the browser would refuse: the form blocks with the reason inline
+  // instead of relaying a refusal that names none.
+  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar });
+  const constraintError = writeCheck.blocks[0] ?? null;
   const valid = isEditFormValid(resolvedForm) && constraintError === null;
   // A gone cookie is savable even when clean — Save re-creates it.
   const canSaveOne = valid && !anyUnresolved && (mode === 'add' || dirty || gone);
@@ -308,10 +318,22 @@ function CookieEditFormBody({
   const canSave = listing
     ? pasteBatch.savable > 0 && !fields.domain.unresolved && !fields.path.unresolved
     : canSaveOne;
+  // A write the browser refused after all, held with the form it was
+  // refused for: the note stands until the form changes.
+  const [refusal, setRefusal] = useState<{ form: CookieEditFormValues; reason: string } | null>(null);
   const runSave = (): void => {
-    if (listing) onSaveBatch(pasteBatch.save);
-    else onSave(formToEdit(resolvedForm));
+    if (listing) {
+      onSaveBatch(pasteBatch.save);
+      return;
+    }
+    const written = values;
+    void onSave(formToEdit(resolvedForm)).then((result) => {
+      if (result.cookie !== null) return;
+      const reason = [t('panel.inspector.cookies.edit.paste.list.failed'), result.error].filter(Boolean).join(' — ');
+      setRefusal({ form: written, reason });
+    });
   };
+  const refusalNote = refusal !== null && refusal.form === values && !listing ? refusal.reason : null;
   const saveText = listing
     ? `${t('panel.inspector.cookies.edit.save')} (${pasteBatch.savable})`
     : t('panel.inspector.cookies.edit.save');
@@ -393,6 +415,18 @@ function CookieEditFormBody({
         omitIdentity={listing}
       />
       {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
+      {!listing &&
+        constraintError === null &&
+        writeCheck.notes.map((note) => (
+          <div key={note} className="dt-cookie-edit-note">
+            {note}
+          </div>
+        ))}
+      {refusalNote !== null && (
+        <div className="dt-cookie-edit-note" role="alert">
+          {refusalNote}
+        </div>
+      )}
 
       <div className="dt-cookie-edit-actions">
         {hasOpenLink && (
@@ -450,8 +484,9 @@ interface Props {
   /** Add-mode hand-off — the footer's "Open in new tab" moves the form
    *  into a draft document tab. Without it Add draws no link. */
   onOpenDraft?: (form: CookieEditFormValues) => void;
-  /** Persists the edit; resolves `true` on success so the popover closes. */
-  onSubmit: (edit: JarCookieEdit) => Promise<boolean>;
+  /** Persists the edit; resolves how the write went — the popover closes
+   *  on a cookie written, and says why on one refused. */
+  onSubmit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   placement?: 'bottomRight' | 'bottomLeft' | 'leftTop';
   children: ReactNode;
 }
@@ -518,7 +553,17 @@ export function CookieEditPopover({
       startFreshForm();
     });
   };
-  const handleSave = (edit: JarCookieEdit): void => runSave(() => onSubmit(edit));
+  const handleSave = (edit: JarCookieEdit): Promise<CookieWriteResult> => {
+    setBusy(true);
+    return onSubmit(edit).then((result) => {
+      setBusy(false);
+      if (result.cookie !== null) {
+        setOpen(false);
+        startFreshForm();
+      }
+      return result;
+    });
+  };
 
   return (
     <span ref={triggerRef} className="dt-cookie-edit-trigger">

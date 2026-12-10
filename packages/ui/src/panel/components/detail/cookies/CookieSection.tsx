@@ -15,7 +15,7 @@ import { useMemo, useRef, type CSSProperties, type RefObject } from 'react';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
 import { InfoPopover, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { type CookieEditFormValues, isJarEditableRow } from '../../../data/cookies/cookie-edit';
-import type { JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
+import type { CookieWriteResult, JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
 import type { CookieRow as CookieRowModel } from '../../../data/cookies/cookie-model';
 import type { CookieFilterToken, CookieRowMeta } from '../../../data/cookies/cookie-filter';
 import { matchesCookieQuery } from '../../../data/cookies/cookie-filter';
@@ -89,7 +89,7 @@ interface Props {
    *  tabs take the hand-off. */
   onOpenDocument?: (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => void;
   /** Persists an add/edit; resolves `true` on success. */
-  onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  onApplyEdit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   onDelete: (row: CookieRowModel) => void;
 }
 

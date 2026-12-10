@@ -93,7 +93,10 @@ function makeJarCookie(over: Partial<SiteJarCookie> = {}): SiteJarCookie {
 
 const COOKIE = makeJarCookie();
 
-function renderEditPopover(document?: CookieEditPopoverDocument, onSubmit = vi.fn().mockResolvedValue(true)) {
+function renderEditPopover(
+  document?: CookieEditPopoverDocument,
+  onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE }),
+) {
   render(
     <AntApp>
       <CookieEditPopover mode="edit" canonical={jarCookieToEditForm(COOKIE)} document={document} onSubmit={onSubmit}>
@@ -189,7 +192,7 @@ describe('Open in new tab link', () => {
           mode="add"
           canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
           onOpenDraft={onOpenDraft}
-          onSubmit={vi.fn().mockResolvedValue(true)}
+          onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
         >
           <button type="button">Add</button>
         </CookieEditPopover>
@@ -217,7 +220,11 @@ describe('Open in new tab link', () => {
 
     render(
       <AntApp>
-        <CookieEditPopover mode="add" canonical={emptyEditForm()} onSubmit={vi.fn().mockResolvedValue(true)}>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm()}
+          onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
+        >
           <button type="button">Add</button>
         </CookieEditPopover>
       </AntApp>,
@@ -231,7 +238,7 @@ describe('Open in new tab link', () => {
 describe('paste row (add mode)', () => {
   const PASTE_LABEL = 'Paste a cookie header or code';
 
-  function renderAddPopover(onSubmit = vi.fn().mockResolvedValue(true)) {
+  function renderAddPopover(onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE })) {
     render(
       <AntApp>
         <CookieEditPopover
@@ -271,6 +278,34 @@ describe('paste row (add mode)', () => {
   function chipIn(scope: HTMLElement): HTMLElement {
     return within(scope).getByTitle(CHIP_TITLE);
   }
+
+  it('holds Save and says why when the pasted cookie has already expired', async () => {
+    const onSubmit = renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('document.cookie = "username=John Doe; expires=Thu, 18 Dec 2013 12:00:00 UTC; path=/"');
+
+    expect(nameInput().value).toBe('username');
+    expect(screen.getByText('This expiry is already past — the browser would store nothing.')).toBeTruthy();
+    const save = screen.getByRole('button', { name: /Save$/ }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the form open and says why when the browser refuses the write', async () => {
+    const onSubmit = renderAddPopover(
+      vi.fn().mockResolvedValue({ cookie: null, error: 'Failed to parse or set cookie named "session".' }),
+    );
+    await screen.findByText('Add cookie');
+
+    paste('session=abc123');
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Not saved — Failed to parse or set cookie named "session".')).toBeTruthy();
+    expect(nameInput().value).toBe('session');
+  });
 
   it('fills every field from a pasted Set-Cookie line and saves what it stated', async () => {
     const onSubmit = renderAddPopover();
@@ -692,7 +727,7 @@ describe('paste checklist (add mode, several cookies)', () => {
           mode="add"
           canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
           batch={{ scopeUrl: SCOPE_URL, onSubmit: submit }}
-          onSubmit={vi.fn().mockResolvedValue(true)}
+          onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
         >
           <button type="button">Add</button>
         </CookieEditPopover>
@@ -729,7 +764,7 @@ describe('paste checklist (add mode, several cookies)', () => {
           canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
           batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn(saveAll) }}
           onOpenDraft={vi.fn()}
-          onSubmit={vi.fn().mockResolvedValue(true)}
+          onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
         >
           <button type="button">Add</button>
         </CookieEditPopover>
@@ -941,7 +976,7 @@ describe('paste checklist (add mode, several cookies)', () => {
 
 describe('save chord', () => {
   it('saves via Cmd/Ctrl+S while savable — and the chord is inert while clean', async () => {
-    const onSubmit = vi.fn().mockResolvedValue(true);
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE });
     renderEditPopover(bindingFor(), onSubmit);
 
     await waitFor(() => expect(valueInput().value).toBe('abc'));
@@ -1030,7 +1065,7 @@ describe('live jar sync', () => {
 });
 
 describe('a form that holds changes', () => {
-  function renderAdd(onSubmit = vi.fn().mockResolvedValue(true)) {
+  function renderAdd(onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE })) {
     render(
       <AntApp>
         <CookieEditPopover
@@ -1097,7 +1132,7 @@ describe('a form that holds changes', () => {
   });
 
   it('claims the save chord only while it is shown', async () => {
-    const onSubmit = vi.fn().mockResolvedValue(true);
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE });
     renderEditPopover(bindingFor(), onSubmit);
     await waitFor(() => expect(valueInput().value).toBe('abc'));
     fireEvent.change(valueInput(), { target: { value: 'rotated' } });

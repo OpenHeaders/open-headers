@@ -252,6 +252,23 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     'У cookie с префиксом __Secure- флаг Secure должен быть включён.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite «{label}» требует флага Secure.',
+  'panel.inspector.cookies.edit.constraint.nameChars': 'Имя cookie не может содержать «=», «;» или перевод строки.',
+  'panel.inspector.cookies.edit.constraint.valueChars': 'Значение cookie не может содержать «;» или перевод строки.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces':
+    'Значение cookie не может начинаться или заканчиваться пробелом.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name и Value вместе не могут превышать {limit} байт.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain — только имя хоста: без схемы, порта и пути.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path должен начинаться с «/» и не может содержать «;».',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    'У cookie с префиксом {prefix} флаги Secure и HttpOnly должны быть включены.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'У партиционированной cookie флаг Secure должен быть включён.',
+  'panel.inspector.cookies.edit.constraint.expired': 'Этот срок уже истёк — браузер ничего не сохранит.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'Cookie Secure с именем «{name}» уже покрывает этот хост — включите Secure, чтобы записать рядом с ней.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'Браузер хранит cookie для «{host}» только для этого хоста — у него нет поддоменов.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap': 'Браузер хранит cookie не дольше 400 дней и сократит этот срок.',
   // Merge parse-back errors — rendered inline in the merge modal.
   'panel.inspector.cookies.edit.merge.invalidJson':
     'Результат объединения — недопустимый JSON; исправьте синтаксис и завершите объединение снова.',

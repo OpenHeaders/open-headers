@@ -168,15 +168,24 @@ export function formToEdit(v: CookieEditFormValues): JarCookieEdit {
   };
 }
 
+/** Whether a host is an IP address as a URL writes one — four dotted
+ *  numbers, or a bracketed IPv6 literal — and not a name. */
+export function isIpHost(host: string): boolean {
+  return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || (host.startsWith('[') && host.endsWith(']'));
+}
+
 /**
  * The jar identity a Save of this form will land on. Mirrors the
  * writer's rules: a host-only cookie is pinned to the bare host (any
  * leading dot dropped), a domain cookie is stored with a leading dot
- * (the browser prepends one when the attribute lacks it).
+ * (the browser prepends one when the attribute lacks it). An IP address
+ * has no subdomains: a browser keeps its cookie host-only whatever the
+ * form says.
  */
 export function predictedJarKey(v: CookieEditFormValues): JarCookieKey {
   const domain = v.domain.trim();
-  const stored = v.hostOnly ? domain.replace(/^\./, '') : domain.startsWith('.') ? domain : `.${domain}`;
+  const bare = domain.replace(/^\./, '');
+  const stored = v.hostOnly || isIpHost(bare) ? bare : `.${bare}`;
   return {
     name: v.name.trim(),
     domain: stored,
@@ -441,29 +450,4 @@ export function isEditFormValid(v: CookieEditFormValues): boolean {
   if (v.name.trim() === '' || v.domain.trim() === '') return false;
   if (!v.session && v.expirationDate == null) return false;
   return true;
-}
-
-/**
- * Spec-mandated attribute constraints the browser jar rejects a write
- * over — checked up front so the edit surfaces can say WHY before the
- * write instead of relaying the browser's generic failure. Returns a
- * human message for the first violated constraint, `null` when the
- * combination is writable: `__Host-` needs Secure + no Domain attribute
- * + path `/`; `__Secure-` needs Secure; `SameSite=None` needs Secure.
- */
-export function editFormConstraintError(t: Translate, v: CookieEditFormValues): string | null {
-  const name = v.name.trim();
-  if (name.startsWith('__Host-')) {
-    if (!v.secure) return t('panel.inspector.cookies.edit.constraint.hostSecure');
-    if (!v.hostOnly) return t('panel.inspector.cookies.edit.constraint.hostDomain');
-    if ((v.path.trim() || '/') !== '/') return t('panel.inspector.cookies.edit.constraint.hostPath');
-  } else if (name.startsWith('__Secure-') && !v.secure) {
-    return t('panel.inspector.cookies.edit.constraint.securePrefix');
-  }
-  if (v.sameSite === 'no_restriction' && !v.secure) {
-    return t('panel.inspector.cookies.edit.constraint.sameSiteNone', {
-      label: t('panel.inspector.cookies.edit.sameSite.noRestriction'),
-    });
-  }
-  return null;
 }

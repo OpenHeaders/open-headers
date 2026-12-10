@@ -7,8 +7,9 @@
  * pattern for "renderer asks for platform-specific data".
  */
 
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import {
+  fetchSiteJarCookiesOnce,
   getJarCookiesForUrl,
   hasSiteJarLookup,
   type JarCookie,
@@ -22,6 +23,27 @@ export function useCookieJar(url: string): readonly JarCookie[] | null {
   const [, force] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeCookieJar(force), [force]);
   return getJarCookiesForUrl(url);
+}
+
+/**
+ * A URL's site jar, read once as the consumer opens — what an edit form
+ * holds its cookie against (a Secure cookie a plain one may not shadow
+ * is found in it). `null` until the read is in, and where no URL is
+ * given.
+ */
+export function useSiteJarOnce(url: string | undefined): readonly SiteJarCookie[] | null {
+  const [jar, setJar] = useState<readonly SiteJarCookie[] | null>(null);
+  useEffect(() => {
+    if (url === undefined) return;
+    let live = true;
+    void fetchSiteJarCookiesOnce(url).then((site) => {
+      if (live) setJar(site);
+    });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return jar;
 }
 
 function jarCookiesEqual(a: readonly JarCookie[], b: readonly JarCookie[]): boolean {

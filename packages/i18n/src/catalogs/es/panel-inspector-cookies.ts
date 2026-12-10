@@ -257,6 +257,26 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     'Las cookies __Secure- deben tener el indicador Secure activado.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite «{label}» requiere el indicador Secure.',
+  'panel.inspector.cookies.edit.constraint.nameChars':
+    'El nombre de una cookie no puede contener «=», «;» ni un salto de línea.',
+  'panel.inspector.cookies.edit.constraint.valueChars':
+    'El valor de una cookie no puede contener «;» ni un salto de línea.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces':
+    'El valor de una cookie no puede empezar ni terminar con un espacio.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name y Value juntos no pueden superar los {limit} bytes.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain es solo un nombre de host: sin esquema, puerto ni ruta.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path debe empezar por «/» y no puede contener «;».',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    'Las cookies {prefix} deben tener los indicadores Secure y HttpOnly activados.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'Una cookie particionada debe tener el indicador Secure activado.',
+  'panel.inspector.cookies.edit.constraint.expired': 'Esta caducidad ya ha pasado: el navegador no guardaría nada.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'Una cookie Secure llamada «{name}» ya cubre este host: activa Secure para escribir junto a ella.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'El navegador guarda una cookie de «{host}» solo para ese host: no tiene subdominios.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'El navegador guarda una cookie 400 días como máximo y acortará esta caducidad.',
   // Merge parse-back errors.
   'panel.inspector.cookies.edit.merge.invalidJson':
     'El resultado fusionado no es JSON válido — corrige la sintaxis y completa la fusión de nuevo.',

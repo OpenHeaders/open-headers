@@ -23,7 +23,7 @@ import { useState } from 'react';
 import { type CookieEditFormValues, deleteKeyForRow, editCanonicalForRow } from '../../../data/cookies/cookie-edit';
 import { formatAbsoluteExpiry, formatRelativeExpiry, urlDecodeSafe } from '../../../data/cookies/cookie-format';
 import { cookieRowIndicator } from '../../../data/cookies/cookie-indicators';
-import type { JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
+import type { CookieWriteResult, JarCookieEdit, JarCookieKey } from '../../../data/cookies/cookie-jar-cache';
 import type { CookieRow as CookieRowModel } from '../../../data/cookies/cookie-model';
 import type { CookieRole } from '../../../data/cookies/cookie-role';
 import { introspectionDetected, introspectionHint, type ValueIntrospection } from '../../../data/value-introspect';
@@ -73,7 +73,7 @@ interface Props {
    *  holds any: the host's tabs take the hand-off. */
   onOpenDocument?: (cookieKey: JarCookieKey, handOff?: CookieEditFormValues) => void;
   /** Persists an edit from the row's popover; resolves `true` on success. */
-  onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  onApplyEdit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   /** Runs once the bin's own question is answered. */
   onDelete: () => void;
 }

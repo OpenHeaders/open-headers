@@ -267,6 +267,27 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     'Cookies mit dem Präfix __Secure- müssen das Secure-Flag gesetzt haben.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite „{label}“ erfordert das Secure-Flag.',
+  'panel.inspector.cookies.edit.constraint.nameChars':
+    'Ein Cookie-Name darf weder „=“ noch „;“ noch einen Zeilenumbruch enthalten.',
+  'panel.inspector.cookies.edit.constraint.valueChars':
+    'Ein Cookie-Wert darf weder „;“ noch einen Zeilenumbruch enthalten.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces':
+    'Ein Cookie-Wert darf nicht mit einem Leerzeichen beginnen oder enden.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name und Value dürfen zusammen nicht größer als {limit} Bytes sein.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain ist nur ein Hostname – ohne Schema, Port oder Pfad.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path muss mit „/“ beginnen und darf kein „;“ enthalten.',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    'Bei {prefix}-Cookies müssen die Flags Secure und HttpOnly aktiviert sein.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'Bei einem partitionierten Cookie muss das Secure-Flag aktiviert sein.',
+  'panel.inspector.cookies.edit.constraint.expired':
+    'Dieses Ablaufdatum liegt schon in der Vergangenheit – der Browser würde nichts speichern.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'Ein Secure-Cookie namens „{name}“ deckt diesen Host bereits ab – aktiviere Secure, um daneben zu schreiben.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'Der Browser behält ein Cookie für „{host}“ nur für diesen Host – er hat keine Subdomains.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'Der Browser behält ein Cookie höchstens 400 Tage und wird dieses Ablaufdatum kürzen.',
   // Merge parse-back errors.
   'panel.inspector.cookies.edit.merge.invalidJson':
     'Das zusammengeführte Ergebnis ist kein gültiges JSON — korrigiere die Syntax und schließe die ' +

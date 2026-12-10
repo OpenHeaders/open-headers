@@ -254,6 +254,27 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.securePrefix':
     'Les cookies __Secure- doivent avoir le drapeau Secure activé.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite « {label} » exige le drapeau Secure.',
+  'panel.inspector.cookies.edit.constraint.nameChars':
+    'Le nom d’un cookie ne peut contenir ni « = », ni « ; », ni saut de ligne.',
+  'panel.inspector.cookies.edit.constraint.valueChars':
+    'La valeur d’un cookie ne peut contenir ni « ; » ni saut de ligne.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces':
+    'La valeur d’un cookie ne peut ni commencer ni finir par une espace.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name et Value ne peuvent dépasser ensemble {limit} octets.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain est un nom d’hôte seul : ni schéma, ni port, ni chemin.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path doit commencer par « / » et ne peut contenir « ; ».',
+  'panel.inspector.cookies.edit.constraint.httpPrefix':
+    'Les cookies {prefix} doivent avoir les drapeaux Secure et HttpOnly activés.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure':
+    'Un cookie partitionné doit avoir le drapeau Secure activé.',
+  'panel.inspector.cookies.edit.constraint.expired':
+    'Cette expiration est déjà passée : le navigateur n’enregistrerait rien.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'Un cookie Secure nommé « {name} » couvre déjà cet hôte : activez Secure pour écrire à côté.',
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'Le navigateur garde un cookie de « {host} » pour cet hôte seul : il n’a pas de sous-domaines.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'Le navigateur garde un cookie 400 jours au plus et raccourcira cette expiration.',
   // Merge parse-back errors.
   'panel.inspector.cookies.edit.merge.invalidJson':
     "Le résultat fusionné n'est pas du JSON valide — corrigez la syntaxe et refaites la fusion.",

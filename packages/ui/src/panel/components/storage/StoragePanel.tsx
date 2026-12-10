@@ -25,8 +25,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmPopover } from '../ConfirmPopover';
 import { PlaneCollapseCaret } from '../PlaneCollapseCaret';
 import { type CookieEditFormValues, emptyEditForm, jarCookieToKey } from '../../data/cookies/cookie-edit';
+import { cookieListingOrigin } from '../../data/cookies/cookie-hosts';
 import {
   clearSiteJarCookies,
+  type CookieWriteResult,
   isCookieJarReadable,
   isCookieJarSiteClearable,
   isCookieJarWritable,
@@ -821,14 +823,19 @@ function StoragePanelWindow({
   }, [footerStatus]);
   useEffect(() => () => setStorageFooterStatus(null), []);
 
+  // A cookie written to a host the section does not list joins the
+  // listed ones: a save never lands out of sight.
+  const cookieRoster = cookieScope.roster;
   const applyCookieEdit = useCallback(
-    (edit: JarCookieEdit): Promise<boolean> =>
-      askWrite(async () => {
-        const { cookie } = await writeJarCookie(edit);
-        setCookieWriteFailed(cookie === null);
-        return cookie !== null;
-      }),
-    [askWrite],
+    async (edit: JarCookieEdit): Promise<CookieWriteResult> => {
+      const writing = writeJarCookie(edit);
+      void askWrite(async () => (await writing).cookie !== null);
+      const result = await writing;
+      setCookieWriteFailed(result.cookie === null);
+      if (result.cookie !== null) includeCookieOrigin(cookieListingOrigin(result.cookie, cookieRoster));
+      return result;
+    },
+    [askWrite, includeCookieOrigin, cookieRoster],
   );
 
   // A pasted batch from the Add popover — the scope bar's "write failed"
@@ -1357,7 +1364,7 @@ interface CookiesBodyProps {
   /** The one listed host, `null` when several (or none) are. */
   soleHost: string | null;
   writable: boolean;
-  onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  onApplyEdit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   onDelete: (cookie: JarCookie) => void;
   onOpen: (cookie: ScopedJarCookie) => void;
   onOpenWithEdits?: (cookie: ScopedJarCookie, form: CookieEditFormValues) => void;

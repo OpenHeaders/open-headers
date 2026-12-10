@@ -24,6 +24,7 @@ import {
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/host-cookie-jar';
 import { call } from '@utils/bridge';
+import { isChrome, isEdge } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { inspectedTabId, observeInspectedTabId } from './inspected-tab-id';
 
@@ -61,6 +62,8 @@ setSiteCookieJarFetcher(async (url: string): Promise<readonly SiteJarCookie[] | 
 });
 
 setCookieJarWriter({
+  // The jar's engine is the browser's own: its rules are known here.
+  ...(isChrome || isEdge ? { engine: 'chromium' as const } : {}),
   async set(edit: JarCookieEdit): Promise<CookieWriteResult> {
     try {
       const res = await call('setCookieForUrl', { cookie: edit });

@@ -930,9 +930,13 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
   const cookieNodeId = tabSelection?.nodeId ?? null;
   // Cookie-jar seams are URL-keyed (no tab identity) — bind them to the
   // selected peer; the setter drops the jar cache on a change.
+  const cookieBrowser = useMemo(
+    () => (cookieNodeId === null ? null : (peers.find((p) => p.nodeId === cookieNodeId)?.browser.name ?? null)),
+    [peers, cookieNodeId],
+  );
   useEffect(() => {
-    setTrafficStorageCookieTarget(cookieNodeId);
-  }, [cookieNodeId]);
+    setTrafficStorageCookieTarget(cookieNodeId, cookieBrowser);
+  }, [cookieNodeId, cookieBrowser]);
   const [networkCollapsed, setNetworkCollapsed] = useState(() => lastPanelState.networkCollapsed);
   const [storageHeight, setStorageHeight] = useState(() => lastPanelState.storageHeight);
   const [storageCollapsed, setStorageCollapsed] = useState(() => lastPanelState.storageCollapsed);

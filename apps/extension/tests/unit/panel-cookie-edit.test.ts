@@ -5,7 +5,6 @@ import {
   deleteKeyForRow,
   editCanonicalForRow,
   editFormConflictProjection,
-  editFormConstraintError,
   editFormFromConflictText,
   editFormsEqual,
   emptyEditForm,
@@ -314,33 +313,6 @@ describe('isEditFormValid', () => {
   });
 });
 
-describe('editFormConstraintError (PB2 pre-validation)', () => {
-  const base = { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: 'sid' };
-
-  it('passes an unconstrained cookie', () => {
-    expect(editFormConstraintError(t, base)).toBeNull();
-  });
-
-  it('__Host- requires Secure, no Domain attribute and path /', () => {
-    const host = { ...base, name: '__Host-sid', hostOnly: true, path: '/', secure: true };
-    expect(editFormConstraintError(t, host)).toBeNull();
-    expect(editFormConstraintError(t, { ...host, secure: false })).toMatch(/Secure/);
-    expect(editFormConstraintError(t, { ...host, hostOnly: false })).toMatch(/Domain/);
-    expect(editFormConstraintError(t, { ...host, path: '/api' })).toMatch(/path/);
-  });
-
-  it('__Secure- requires Secure', () => {
-    expect(editFormConstraintError(t, { ...base, name: '__Secure-sid', secure: true })).toBeNull();
-    expect(editFormConstraintError(t, { ...base, name: '__Secure-sid', secure: false })).toMatch(/Secure/);
-  });
-
-  it('SameSite=None requires Secure', () => {
-    const none = { ...base, sameSite: 'no_restriction' as const };
-    expect(editFormConstraintError(t, { ...none, secure: true })).toBeNull();
-    expect(editFormConstraintError(t, { ...none, secure: false })).toMatch(/Secure/);
-  });
-});
-
 describe('mergeEditFormWithCanonical', () => {
   const baseline: CookieEditFormValues = {
     ...emptyEditForm({ domain: 'openheaders.io' }),
@@ -487,8 +459,12 @@ describe('editFormFromConflictText (merge-dialog parse-back)', () => {
     const proj = editFormConflictProjection(t, form) as Record<string, string>;
     const { name: _dropped, ...missing } = proj;
     expect(() => editFormFromConflictText(t, form, JSON.stringify(missing))).toThrow(/"name"/);
-    expect(() => editFormFromConflictText(t, form, JSON.stringify({ ...proj, httpOnly: 'yes' }))).toThrow(/"On" or "Off"/);
-    expect(() => editFormFromConflictText(t, form, JSON.stringify({ ...proj, sameSite: 'Laxish' }))).toThrow(/sameSite/);
+    expect(() => editFormFromConflictText(t, form, JSON.stringify({ ...proj, httpOnly: 'yes' }))).toThrow(
+      /"On" or "Off"/,
+    );
+    expect(() => editFormFromConflictText(t, form, JSON.stringify({ ...proj, sameSite: 'Laxish' }))).toThrow(
+      /sameSite/,
+    );
     expect(() => editFormFromConflictText(t, form, JSON.stringify({ ...proj, expires: 'someday' }))).toThrow(/expires/);
   });
 });

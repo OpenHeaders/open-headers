@@ -15,20 +15,17 @@
 
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import {
-  type CookieEditFormValues,
-  editFormConstraintError,
-  formToEdit,
-  isEditFormValid,
-} from '../../../data/cookies/cookie-edit';
+import { type CookieEditFormValues, formToEdit, isEditFormValid } from '../../../data/cookies/cookie-edit';
 import {
   type CookieWriteResult,
+  cookieJarEngine,
   fetchSiteJarCookiesOnce,
   type JarCookieEdit,
   type SiteJarCookie,
 } from '../../../data/cookies/cookie-jar-cache';
 import { planPastedCookies } from '../../../data/cookies/cookie-paste';
 import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
+import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
 
 /** What a host gives the Add popover to take a batch: the scope whose
  *  jar the rows are planned against, and the write for the checked ones
@@ -89,7 +86,7 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
   const rows = plan.map((row, index) => {
     const outcome = outcomes.get(index);
     const saved = outcome !== undefined && outcome.cookie !== null;
-    const constraint = editFormConstraintError(t, row.form);
+    const constraint = checkCookieWrite(t, row.form, { engine: cookieJarEngine(), jar }).blocks[0] ?? null;
     const blocked = !isEditFormValid(row.form) || constraint !== null;
     return {
       ...row,

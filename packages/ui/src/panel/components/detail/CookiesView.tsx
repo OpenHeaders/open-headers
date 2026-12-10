@@ -44,6 +44,7 @@ import { FilterInput } from '../FilterInput';
 import { useColumnWidthsFor } from '../held-column-widths';
 import { cookieHeaderRuleTouched } from '../../data/cookies/cookie-indicators';
 import {
+  type CookieWriteResult,
   getEditedCookieKeys,
   isCookieJarWritable,
   type JarCookieEdit,
@@ -203,8 +204,9 @@ export default function CookiesView({
   );
 
   const onApplyEdit = useCallback(
-    async (edit: JarCookieEdit): Promise<boolean> => {
-      const { cookie, error } = await writeJarCookie(edit);
+    async (edit: JarCookieEdit): Promise<CookieWriteResult> => {
+      const result = await writeJarCookie(edit);
+      const { cookie, error } = result;
       if (cookie) message.success(t('panel.inspector.cookies.toast.saved', { name: edit.name }));
       else
         message.error(
@@ -212,7 +214,7 @@ export default function CookiesView({
             ? t('panel.inspector.cookies.toast.saveFailedWithError', { name: edit.name, error })
             : t('panel.inspector.cookies.toast.saveFailed', { name: edit.name }),
         );
-      return cookie != null;
+      return result;
     },
     [message, t],
   );

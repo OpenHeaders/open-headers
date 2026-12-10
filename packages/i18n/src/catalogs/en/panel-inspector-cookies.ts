@@ -260,6 +260,22 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.constraint.hostPath': '__Host- cookies must use path “/”.',
   'panel.inspector.cookies.edit.constraint.securePrefix': '__Secure- cookies must have the Secure flag on.',
   'panel.inspector.cookies.edit.constraint.sameSiteNone': 'SameSite “{label}” requires the Secure flag.',
+  'panel.inspector.cookies.edit.constraint.nameChars': 'A cookie name can’t hold “=”, “;” or a line break.',
+  'panel.inspector.cookies.edit.constraint.valueChars': 'A cookie value can’t hold “;” or a line break.',
+  'panel.inspector.cookies.edit.constraint.valueSpaces': 'A cookie value can’t start or end with a space.',
+  'panel.inspector.cookies.edit.constraint.size': 'Name and Value together can’t be over {limit} bytes.',
+  'panel.inspector.cookies.edit.constraint.domain': 'Domain is a host name alone — no scheme, port or path.',
+  'panel.inspector.cookies.edit.constraint.path': 'Path must start with “/” and can’t hold “;”.',
+  'panel.inspector.cookies.edit.constraint.httpPrefix': '{prefix} cookies must have the Secure and HttpOnly flags on.',
+  'panel.inspector.cookies.edit.constraint.partitionedSecure': 'A partitioned cookie must have the Secure flag on.',
+  'panel.inspector.cookies.edit.constraint.expired': 'This expiry is already past — the browser would store nothing.',
+  'panel.inspector.cookies.edit.constraint.secureShadow':
+    'A Secure cookie named “{name}” already covers this host — turn Secure on to write beside it.',
+  // What the browser stores differently from what the form shows.
+  'panel.inspector.cookies.edit.storedNote.hostOnly':
+    'The browser keeps a cookie on “{host}” host-only — it has no subdomains.',
+  'panel.inspector.cookies.edit.storedNote.expiryCap':
+    'The browser keeps a cookie 400 days at most and will shorten this expiry.',
   // Merge parse-back errors — rendered inline in the merge modal. The
   // quoted field names are the JSON projection's raw keys; the quoted
   // vocabulary words feed through holes from the keys above.

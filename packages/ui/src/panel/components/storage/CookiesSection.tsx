@@ -11,7 +11,13 @@ import type React from 'react';
 import { useMemo } from 'react';
 import type { CookieEditFormValues } from '../../data/cookies/cookie-edit';
 import { explainFilteredOut } from '../../data/cookies/cookie-enrich';
-import { type JarCookie, type JarCookieEdit, jarCookieRowKey, type SiteJarCookie } from '../../data/cookies/cookie-jar-cache';
+import {
+  type CookieWriteResult,
+  type JarCookie,
+  type JarCookieEdit,
+  jarCookieRowKey,
+  type SiteJarCookie,
+} from '../../data/cookies/cookie-jar-cache';
 import type { ScopedJarCookie } from '../../data/cookies/site-jar-union';
 import { walkListSelection } from '../walk-list-selection';
 import { buildCookieRowLabels, CookieJarRow } from './CookieJarRow';
@@ -25,7 +31,7 @@ interface CookiesSectionProps {
    *  against ("why doesn't this host receive this cookie?"). */
   cookies: ReadonlyArray<ScopedJarCookie>;
   writable: boolean;
-  onApplyEdit: (edit: JarCookieEdit) => Promise<boolean>;
+  onApplyEdit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   onDelete: (cookie: JarCookie) => void;
   /** Open one cookie as an editor-tab document (single-click gesture). */
   onOpen?: (cookie: ScopedJarCookie) => void;
