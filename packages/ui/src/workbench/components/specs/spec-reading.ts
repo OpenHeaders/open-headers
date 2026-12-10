@@ -150,15 +150,16 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
    * Whether the text writes at a place a list of plain values a page
    * can add a word to and take one from by itself, as lines or in flow
    * style on one line (`yaml-plain-list`), or none yet under a mapping
-   * written in block style.
+   * written in block style. `stays` for a list its key has to say, with
+   * an item or with none: its key is never taken out with its last.
    */
-  takesWordsAt(path: readonly string[]): boolean;
+  takesWordsAt(path: readonly string[], stays?: boolean): boolean;
   /**
    * What the items of such a list say, where the text writes one at a
    * place that holds an item at least, all of one kind — words,
    * numbers, or true and false; null where it writes none such.
    */
-  plainItemsAt(path: readonly string[]): YamlPlainItems | null;
+  plainItemsAt(path: readonly string[], stays?: boolean): YamlPlainItems | null;
   /**
    * Whether the text writes at a place a mapping a page can write a
    * field under by itself, as its last lines (`yaml-mapping`): one in
@@ -310,12 +311,12 @@ export abstract class SpecDocumentReading<Part extends SpecPart> implements Spec
     return yamlListAt(this.doc.contents, this.content, path) !== null;
   }
 
-  takesWordsAt(path: readonly string[]): boolean {
-    return yamlPlainListAt(this.doc.contents, this.content, path) !== null;
+  takesWordsAt(path: readonly string[], stays = false): boolean {
+    return yamlPlainListAt(this.doc.contents, this.content, path, stays) !== null;
   }
 
-  plainItemsAt(path: readonly string[]): YamlPlainItems | null {
-    return yamlPlainItemsAt(this.doc.contents, this.content, path);
+  plainItemsAt(path: readonly string[], stays = false): YamlPlainItems | null {
+    return yamlPlainItemsAt(this.doc.contents, this.content, path, stays);
   }
 
   takesFieldsAt(path: readonly string[]): boolean {

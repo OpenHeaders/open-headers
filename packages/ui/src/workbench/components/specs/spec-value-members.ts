@@ -18,12 +18,20 @@
  * part, so a page leads there from it. Any word is a tag, and the tags
  * the text says elsewhere are the ones known for a new word.
  *
+ * So are the scopes a way to sign in of an OpenAPI text asks of a
+ * scheme (`openapi-security`): a list its key has to say, so it stays
+ * with its last word gone, and is one on a sequence's `- ` too. Any
+ * word is a scope, and the ones known are those the scheme declares. A
+ * scheme that takes no scope and is asked none has no list here: the
+ * first is the text's to write.
+ *
  * A card says where a list is written, and no more: a view that changes
  * no text asks nothing here.
  */
 
 import { asyncApiSchemaAllowsAt } from './asyncapi-schemas';
 import { openApiSchemaAllowsAt } from './openapi-schemas';
+import { openApiScopesAt, openApiScopesDeclared } from './openapi-security';
 import { openApiTagParts, openApiTagsAt, openApiTagsKnown } from './openapi-tags';
 import type { SpecCardSource } from './spec-card';
 import { valueAt } from './spec-doc-values';
@@ -37,11 +45,12 @@ export type { SpecMemberPart, SpecValueMembers } from './spec-value-shapes';
  * The words the list written at a place holds, where a page can change
  * the list by itself and every item is a word; none for a list that
  * holds no item and for one the text writes none of yet. Null where the
- * text takes no word there, and where an item is no word.
+ * text takes no word there, and where an item is no word. `stays` for a
+ * list its key has to say.
  */
-function wordsAt(reading: SpecReading, at: readonly string[]): readonly string[] | null {
-  if (!reading.takesWordsAt(at)) return null;
-  const items = reading.plainItemsAt(at);
+function wordsAt(reading: SpecReading, at: readonly string[], stays = false): readonly string[] | null {
+  if (!reading.takesWordsAt(at, stays)) return null;
+  const items = reading.plainItemsAt(at, stays);
   if (items !== null) return items.kind === 'string' ? items.said : null;
   // No item of one kind: a list of none, or of items that are no words together.
   const written = valueAt(reading.root, at);
@@ -63,6 +72,13 @@ export function specValueMembers(source: SpecCardSource, at: readonly string[]):
       ...(parts.size > 0 ? { parts } : {}),
       ...(known.length > 0 ? { known } : {}),
     };
+  }
+  if (document.format === 'openapi' && openApiScopesAt(at)) {
+    const words = wordsAt(document.reading, at, true);
+    const declared = openApiScopesDeclared(document.reading, at);
+    if (words === null || (declared === null && words.length === 0)) return null;
+    const known = declared?.filter((scope) => !words.includes(scope)) ?? [];
+    return { kind: 'string', members: words, ...(known.length > 0 ? { known } : {}) };
   }
   const allows =
     document.format === 'asyncapi' ? asyncApiSchemaAllowsAt(document.reading, at) : openApiSchemaAllowsAt(at);

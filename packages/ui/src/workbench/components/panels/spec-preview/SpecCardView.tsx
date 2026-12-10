@@ -31,13 +31,14 @@
  * end of a field's line for what the field does not say yet
  * (`DrawMore`), and what a part's ways to sign in take anew
  * (`DrawWays`): what stands beside their heading to say whose they are,
- * a chip of a way a scheme is taken out of, and what gives a way a
- * scheme more, or the part's own list a way more; the window says none,
- * and a value reads as text, a part's name as the link it is, a list as
- * its names or its values, a description as its markdown, a mark as its
- * word on the field that has it, a way's chips as they read, and
- * nothing stands for what a field lacks, beside a heading or after a
- * way.
+ * a chip of a way a scheme is taken out of, what gives a way a scheme
+ * more, or the part's own list a way more, and the scopes asked of a
+ * scheme where the text takes one more and one out; the window says
+ * none, and a value reads as text, a part's name as the link it is, a
+ * list as its names or its values, a description as its markdown, a
+ * mark as its word on the field that has it, a way's chips and its
+ * scopes as they read, and nothing stands for what a field lacks,
+ * beside a heading or after a way.
  * A section or a field that is a list's place alone is a host's to
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it. So is a part's sign-in
@@ -52,7 +53,9 @@
  *
  * How a call may sign in reads as rows of chips, a row an accepted way:
  * "or" before every row but the first, the schemes a way needs together
- * with "and" between them, then the scopes asked of a scheme. A scheme
+ * with "and" between them, then the scopes asked of a scheme — led by
+ * their word where the scheme asks one, and where a host draws them for
+ * a first to be given. A scheme
  * is the link to its own part; a name the document defines no scheme by
  * reads as written, in the warning's colour. A way that needs no scheme
  * says so in a chip of its own. Under the ways an operation takes from
@@ -161,6 +164,8 @@ const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 /** The chip a member of a list stands as: a scheme and a scope here, a value and a tag on a spec's page. */
 export const CHIP_STYLE: React.CSSProperties = { fontSize: 11, lineHeight: '16px', marginInlineEnd: 4 };
+/** The letters of code a member is written in inside its chip, which sets its own: a scope here and on a spec's page. */
+export const CODE_STYLE: React.CSSProperties = { fontFamily: MONO };
 export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
 
 function headingText(heading: SpecCardHeading, t: Translate): string {
@@ -228,6 +233,12 @@ export interface DrawWays {
    * Nothing where the host gives none there.
    */
   more: (at: readonly string[]) => React.ReactNode;
+  /**
+   * The scopes asked of a scheme, where the text takes one more and one
+   * out: the scheme's list by where it is written. Nothing where the
+   * host draws none there, and the scopes read as the card reads them.
+   */
+  scopes: (at: readonly string[]) => React.ReactNode;
 }
 
 /**
@@ -613,7 +624,9 @@ const SchemeChip: React.FC<{
  * the way before, the schemes it needs, the scopes asked of them. Where
  * a way needs two schemes, the scopes of each are led by its name.
  * `listAt` is where the part's own list is written: under its own ways
- * a host gives it a way more.
+ * a host gives it a way more. A way that says its place has the scopes
+ * of each scheme at the scheme's name under it: a host draws them
+ * there, also where the scheme asks none yet.
  */
 const WayRows: React.FC<{
   ways: readonly SpecCardWay[];
@@ -677,25 +690,31 @@ const WayRows: React.FC<{
               {way.at !== undefined && drawWays?.more(way.at)}
             </span>
             <span className="oh-spec-card-way-cell" data-testid="spec-card-way-scopes">
-              {way.schemes.map(
-                (scheme) =>
-                  scheme.scopes.length > 0 && (
-                    <Fragment key={scheme.name}>
-                      <span style={{ color: quiet, marginInlineEnd: 8 }} data-testid="spec-card-scopes-of">
-                        {way.schemes.length > 1 && (
-                          <span style={{ fontFamily: MONO, fontSize: 11, marginInlineEnd: 4 }}>{scheme.name}</span>
-                        )}
-                        {t('workbench.editors.spec.preview.fact.scopes')}
-                      </span>
-                      {scheme.scopes.map((scope, place) => (
+              {way.schemes.map((scheme) => {
+                const drawn = way.at !== undefined ? (drawWays?.scopes([...way.at, scheme.name]) ?? null) : null;
+                if (drawn === null && scheme.scopes.length === 0) return null;
+                return (
+                  <Fragment key={scheme.name}>
+                    <span style={{ color: quiet, marginInlineEnd: 8 }} data-testid="spec-card-scopes-of">
+                      {way.schemes.length > 1 && (
+                        <span style={{ fontFamily: MONO, fontSize: 11, marginInlineEnd: 4 }}>{scheme.name}</span>
+                      )}
+                      {t('workbench.editors.spec.preview.fact.scopes')}
+                    </span>
+                    {drawn !== null ? (
+                      // The host's last press has no room of its own after it: the next scheme's scopes keep theirs.
+                      <span style={{ marginInlineEnd: 8 }}>{drawn}</span>
+                    ) : (
+                      scheme.scopes.map((scope, place) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: one scope may stand twice, in the text's order
                         <Tag key={place} style={CHIP_STYLE} data-testid="spec-card-scope">
-                          <span style={{ fontFamily: MONO }}>{scope}</span>
+                          <span style={CODE_STYLE}>{scope}</span>
                         </Tag>
-                      ))}
-                    </Fragment>
-                  ),
-              )}
+                      ))
+                    )}
+                  </Fragment>
+                );
+              })}
             </span>
           </div>
         ))}

@@ -228,6 +228,11 @@ describe('what an OpenAPI document’s parts name', () => {
     expect(held.takesTextAt(['info', 'description'])).toBe(true);
     expect(held.takesFieldsAt(['paths', '/notes', 'get'])).toBe(true);
     expect(held.takesWordsAt(['paths', '/notes', 'get', 'tags'])).toBe(true);
+    // A list whose key shares the line of a sequence's `- ` takes words only where it is said to stay.
+    expect(held.takesWordsAt(['security', '1', 'oauth2'])).toBe(false);
+    expect(held.takesWordsAt(['security', '1', 'oauth2'], true)).toBe(true);
+    expect(held.plainItemsAt(['security', '1', 'oauth2'])).toBeNull();
+    expect(held.plainItemsAt(['security', '1', 'oauth2'], true)).toEqual({ kind: 'string', said: ['notes:read'] });
     expect(held.takesItemsAt(['paths', '/notes', 'get', 'parameters'])).toBe(true);
   });
 });

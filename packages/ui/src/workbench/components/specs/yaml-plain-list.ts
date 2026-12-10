@@ -26,12 +26,19 @@
  * (`yaml-remove`). A word is quoted only where the text needs it, so a
  * name the syntax would read as a number stays a name; a number and
  * true or false are written plain.
+ *
+ * A list its caller says stays is one its key has to say, with an item
+ * or with none: its last item goes by itself, and the key is left
+ * saying an empty list on its own line. No line of the key ever goes,
+ * so such a list is one on a sequence's `- ` too; and it is one only
+ * where the text writes its key, which no item brings with it.
  */
 
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
 import type { SpecInsertion, SpecReplacement } from './spec-insertion';
 import {
+  planYamlFlowEmptied,
   planYamlFlowItem,
   planYamlFlowItemRemoval,
   type YamlFlowList,
@@ -40,7 +47,7 @@ import {
 } from './yaml-flow-list';
 import { lineStart, nodeRange, placeYamlSnippet, yamlScalar } from './yaml-insert';
 import { type YamlList, yamlListAt } from './yaml-list';
-import { planYamlItemRemoval } from './yaml-remove';
+import { planYamlItemRemoval, planYamlListEmptied } from './yaml-remove';
 import { type YamlValueKind, yamlSaid, yamlValueKind } from './yaml-value';
 
 export type YamlPlainList = { style: 'lines'; list: YamlList } | { style: 'flow'; list: YamlFlowList };
@@ -61,12 +68,22 @@ export type YamlPlainItemPlan =
   /**
    * `caret`: a place of the text as it was and of the text left, in the
    * entry the list is written under — the stretch's own start where it
-   * stays on the list's line, else the key of the nearest entry above.
+   * stays on the list's line, else the key of the nearest entry above:
+   * the list's own, for a list that stays.
    */
   | { kind: 'take'; plan: SpecReplacement; caret: number };
 
-/** The list of plain values written at `path` under `root`, in the text `content`; null where a page can change none there. */
-export function yamlPlainListAt(root: unknown, content: string, path: readonly string[]): YamlPlainList | null {
+/**
+ * The list of plain values written at `path` under `root`, in the text
+ * `content`; null where a page can change none there. `stays` for a
+ * list whose key is never taken out with its last item.
+ */
+export function yamlPlainListAt(
+  root: unknown,
+  content: string,
+  path: readonly string[],
+  stays = false,
+): YamlPlainList | null {
   const flow = yamlFlowListAt(root, content, path);
   const lines = flow === null ? yamlListAt(root, content, path) : null;
   const found: YamlPlainList | null =
@@ -75,6 +92,7 @@ export function yamlPlainListAt(root: unknown, content: string, path: readonly s
   const { key } = found.list;
   const items: readonly unknown[] = found.list.items;
   if (!items.every((item) => isScalar(item))) return null;
+  if (stays) return key === null ? null : found;
   return key === null || content.slice(lineStart(content, key), key).trim() === '' ? found : null;
 }
 
@@ -82,10 +100,16 @@ export function yamlPlainListAt(root: unknown, content: string, path: readonly s
  * What the items of the list written at `path` say, where the list
  * holds one at least and every item is of one kind; null for a list of
  * no item, for items of more than one kind, for one that is nothing,
- * and where a page can change no list there.
+ * and where a page can change no list there. `stays` as
+ * `yamlPlainListAt` takes it.
  */
-export function yamlPlainItemsAt(root: unknown, content: string, path: readonly string[]): YamlPlainItems | null {
-  const items: readonly unknown[] = yamlPlainListAt(root, content, path)?.list.items ?? [];
+export function yamlPlainItemsAt(
+  root: unknown,
+  content: string,
+  path: readonly string[],
+  stays = false,
+): YamlPlainItems | null {
+  const items: readonly unknown[] = yamlPlainListAt(root, content, path, stays)?.list.items ?? [];
   const said: string[] = [];
   let kind: YamlValueKind | null = null;
   for (const item of items) {
@@ -103,7 +127,8 @@ export function yamlPlainItemsAt(root: unknown, content: string, path: readonly 
  * The list at `path` holding the value `text` says from now on, or no
  * longer: a word, or a value of the `kind` said. No plan for a place
  * that holds no such list, a text that is no value of that kind, a
- * value the list holds already, and one it does not hold.
+ * value the list holds already, and one it does not hold. `stays` for
+ * a list whose key is left saying an empty one when its last item goes.
  */
 export function planYamlPlainItem(
   root: YAMLMap,
@@ -112,8 +137,9 @@ export function planYamlPlainItem(
   text: string,
   held: boolean,
   kind: YamlValueKind = 'string',
+  stays = false,
 ): YamlPlainItemPlan | null {
-  const found = yamlPlainListAt(root, content, path);
+  const found = yamlPlainListAt(root, content, path, stays);
   const value = yamlSaid(text, kind);
   if (found === null || value === undefined) return null;
   const items: readonly unknown[] = found.list.items;
@@ -130,11 +156,17 @@ export function planYamlPlainItem(
     });
     return plan === null ? null : { kind: 'add', plan };
   }
-  // A value the list does not hold is an item neither planner finds.
+  // A value the list does not hold is an item no planner finds.
   if (found.style === 'flow' && items.length > 1) {
     const plan = planYamlFlowItemRemoval(found.list, index);
     return plan === null ? null : { kind: 'take', plan, caret: plan.offset };
   }
+  const { key, holder } = found.list;
+  if (stays && index === 0 && items.length === 1) {
+    const plan =
+      found.style === 'flow' ? planYamlFlowEmptied(found.list) : planYamlListEmptied(content, root, found.list);
+    return plan === null ? null : { kind: 'take', plan, caret: key ?? 0 };
+  }
   const plan = planYamlItemRemoval(content, root, found.list, index);
-  return plan === null ? null : { kind: 'take', plan, caret: found.list.holder ?? 0 };
+  return plan === null ? null : { kind: 'take', plan, caret: (stays ? key : holder) ?? 0 };
 }

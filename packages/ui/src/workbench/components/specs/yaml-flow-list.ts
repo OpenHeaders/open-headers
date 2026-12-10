@@ -18,8 +18,10 @@
  * where the text needs it — where a comma or a bracket would end it,
  * too. An item taken out goes with the comma that parted it from the
  * next; the last one with the comma before it. The only item is not
- * taken here: a list left with none says another thing than a key that
- * is not there, and the key's own lines are `yaml-remove`'s to take.
+ * taken that way: a list left with none says another thing than a key
+ * that is not there, and the key's own lines are `yaml-remove`'s to
+ * take. Where its caller says the list stays, the only item goes by
+ * itself and the brackets are left with none (`planYamlFlowEmptied`).
  */
 
 import type { Scalar } from 'yaml';
@@ -113,4 +115,10 @@ export function planYamlFlowItemRemoval(list: YamlFlowList, index: number): Spec
   return next !== undefined
     ? { offset: item[0], end: next[0], text: '' }
     : { offset: stretches[index - 1][1], end: item[1], text: '' };
+}
+
+/** The only item of a list taken out, the list left one of no item; null for a list that holds another, or none. */
+export function planYamlFlowEmptied(list: YamlFlowList): SpecReplacement | null {
+  const [only, ...others] = list.stretches;
+  return only === undefined || others.length > 0 ? null : { offset: list.inside, end: only[1], text: '' };
 }

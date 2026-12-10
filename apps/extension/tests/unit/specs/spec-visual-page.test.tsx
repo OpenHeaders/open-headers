@@ -4771,15 +4771,18 @@ describe('an OpenAPI text on the page', () => {
   describe('how a call of an open operation signs in', () => {
     const CREATE_NOTE = 'operation:/notes:post';
     const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
-    /** The rows an open row draws, a row a way: what sets it apart, its schemes, the scopes asked. */
+    /**
+     * The rows an open row draws, a row a way: what sets it apart, its schemes, the scopes asked — each
+     * the card's own chip, or the page's where the text takes a scope anew.
+     */
     const waysOf = (outlineKey: string) =>
       within(rowOf(outlineKey))
         .queryAllByTestId('spec-card-way')
         .map((way) => ({
           or: within(way).queryByTestId('spec-card-way-or')?.textContent ?? null,
           schemes: within(way).getByTestId('spec-card-way-schemes').textContent,
-          scopes: within(way)
-            .queryAllByTestId('spec-card-scope')
+          scopes: within(within(way).getByTestId('spec-card-way-scopes'))
+            .queryAllByTestId(/^spec-(card-scope|visual-member)$/)
             .map((scope) => scope.textContent),
         }));
     /** The section of an open row under the heading a call's sign-in has; the heading's own words lead its line. */
@@ -5043,6 +5046,139 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual(['security:1']);
     });
 
+    /** The cell of a way of an open row that holds the scopes asked of its schemes, by which of the row's ways it is. */
+    const scopesCell = (outlineKey: string, way = 0) =>
+      within(within(rowOf(outlineKey)).getAllByTestId('spec-card-way')[way]).getByTestId('spec-card-way-scopes');
+    /** The scopes of a way that have a press of their own, each as the text says it. */
+    const scopeChips = (outlineKey: string, way = 0) =>
+      within(scopesCell(outlineKey, way))
+        .queryAllByTestId('spec-visual-member')
+        .map((chip) => chip.getAttribute('data-value'));
+    /** The presses of a way that give a scheme a scope more, in the order the way names its schemes. */
+    const scopeAdds = (outlineKey: string, way = 0) =>
+      within(scopesCell(outlineKey, way)).queryAllByTestId('spec-visual-member-add');
+    const scopeField = () => screen.getByTestId('spec-visual-member-input') as HTMLInputElement;
+    /** The scopes listed under the field while its list is open. */
+    const declared = () =>
+      scopeField().getAttribute('aria-expanded') === 'true'
+        ? screen.queryAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'))
+        : [];
+    const enterScope = () => fireEvent.keyDown(scopeField(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+    const CREATE_SCOPES = [...CREATE_LIST, '0', 'oauth2'];
+
+    it('draws the scopes asked of a scheme of its own ways as chips, each with a press that takes it out, asked of the tab by where the scheme’s list is written', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(scopeChips(CREATE_NOTE)).toEqual(['notes:write']);
+      expect(within(scopesCell(CREATE_NOTE)).queryByTestId('spec-card-scope')).toBeNull();
+      expect(within(scopesCell(CREATE_NOTE)).getByTestId('spec-card-scopes-of').textContent).toBe('Scopes');
+      takeOut(CREATE_NOTE, 'notes:write');
+      expect(asked.onMember.mock.calls).toEqual([[{ path: CREATE_SCOPES, text: 'notes:write', held: false }]]);
+      // Nothing taken is kept on the page: the chip stands until the text says it is gone, and the page has the focus.
+      expect(scopeChips(CREATE_NOTE)).toEqual(['notes:write']);
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+      expect(openRows()).toEqual([CREATE_NOTE]);
+      expect(asked.onScheme).not.toHaveBeenCalled();
+    });
+
+    it('gives a scheme a scope more from the field after its last, over the scopes the scheme declares that it is asked none of', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(scopeAdds(CREATE_NOTE)).toHaveLength(1);
+      fireEvent.click(scopeAdds(CREATE_NOTE)[0]);
+      expect(scopeField().value).toBe('');
+      expect(document.activeElement).toBe(scopeField());
+      expect(declared()).toEqual(['notes:read']);
+      fireEvent.click(screen.getAllByTestId('spec-visual-value-known-option')[0]);
+      expect(asked.onMember.mock.calls).toEqual([[{ path: CREATE_SCOPES, text: 'notes:read', held: true }]]);
+      // The press has the focus again, one press from the next.
+      expect(document.activeElement).toBe(scopeAdds(CREATE_NOTE)[0]);
+      // Any other word is written as typed.
+      fireEvent.click(scopeAdds(CREATE_NOTE)[0]);
+      fireEvent.change(scopeField(), { target: { value: 'notes:purge' } });
+      enterScope();
+      expect(asked.onMember.mock.calls[1]).toEqual([{ path: CREATE_SCOPES, text: 'notes:purge', held: true }]);
+      // A scope the scheme is asked already is never given.
+      fireEvent.click(scopeAdds(CREATE_NOTE)[0]);
+      fireEvent.change(scopeField(), { target: { value: 'notes:write' } });
+      enterScope();
+      expect(asked.onMember).toHaveBeenCalledTimes(2);
+      expect(openRows()).toEqual([CREATE_NOTE]);
+      expect(asked.onScheme).not.toHaveBeenCalled();
+    });
+
+    it('has the press alone under a scheme that takes scopes and is asked none, and nothing under one that takes none', () => {
+      const own = NOTES_HTTP.replace(
+        "        - oauth2: ['notes:write']\n",
+        '        - oauth2: []\n        - bearerAuth: []\n',
+      );
+      expect(own).not.toBe(NOTES_HTTP);
+      sayOutline(own, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(waysOf(CREATE_NOTE)).toEqual([
+        { or: '', schemes: 'oauth2', scopes: [] },
+        { or: 'or', schemes: 'bearerAuth', scopes: [] },
+      ]);
+      expect(scopesCell(CREATE_NOTE, 0).textContent).toBe('Scopes');
+      expect(scopeAdds(CREATE_NOTE, 0)).toHaveLength(1);
+      expect(scopesCell(CREATE_NOTE, 1).textContent).toBe('');
+      expect(scopeAdds(CREATE_NOTE, 1)).toEqual([]);
+      fireEvent.click(scopeAdds(CREATE_NOTE, 0)[0]);
+      expect(declared()).toEqual(['notes:read', 'notes:write']);
+    });
+
+    it('leads the scopes of each scheme by its name where a way needs two, and has the plain field under a scheme that declares none', () => {
+      const own = NOTES_HTTP.replace(
+        "        - oauth2: ['notes:write']\n",
+        "        - oauth2: ['notes:write']\n          bearerAuth: [admin]\n",
+      );
+      expect(own).not.toBe(NOTES_HTTP);
+      sayOutline(own, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      const led = within(scopesCell(CREATE_NOTE)).getAllByTestId('spec-card-scopes-of');
+      expect(led.map((word) => word.textContent)).toEqual(['oauth2Scopes', 'bearerAuthScopes']);
+      expect(scopeChips(CREATE_NOTE)).toEqual(['notes:write', 'admin']);
+      expect(scopeAdds(CREATE_NOTE)).toHaveLength(2);
+      fireEvent.click(scopeAdds(CREATE_NOTE)[1]);
+      expect(screen.queryByTestId('spec-visual-value-known')).toBeNull();
+      fireEvent.change(scopeField(), { target: { value: 'audit' } });
+      enterScope();
+      expect(asked.onMember.mock.calls).toEqual([
+        [{ path: [...CREATE_LIST, '0', 'bearerAuth'], text: 'audit', held: true }],
+      ]);
+      takeOut(CREATE_NOTE, 'admin');
+      expect(asked.onMember.mock.calls[1]).toEqual([
+        { path: [...CREATE_LIST, '0', 'bearerAuth'], text: 'admin', held: false },
+      ]);
+    });
+
+    it('gives the scopes of a requirement of the document’s own the same presses in its row', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('security', 'security:1');
+      expect(scopeChips('security:1')).toEqual(['notes:read']);
+      takeOut('security:1', 'notes:read');
+      fireEvent.click(scopeAdds('security:1')[0]);
+      expect(declared()).toEqual(['notes:write']);
+      fireEvent.click(screen.getAllByTestId('spec-visual-value-known-option')[0]);
+      expect(asked.onMember.mock.calls).toEqual([
+        [{ path: ['security', '1', 'oauth2'], text: 'notes:read', held: false }],
+        [{ path: ['security', '1', 'oauth2'], text: 'notes:write', held: true }],
+      ]);
+      expect(openRows()).toEqual(['security:1']);
+      // The token's row asks no scope and its scheme takes none: its cell stands empty.
+      sayCaret('security', 'security:0');
+      expect(scopesCell('security:0').textContent).toBe('');
+    });
+
     it('draws no press on a way where the text takes no edit from the page: one written in JSON', () => {
       sayNotes('json');
       renderFace();
@@ -5051,6 +5187,10 @@ describe('an OpenAPI text on the page', () => {
       expect(chips(CREATE_NOTE)).toEqual([]);
       expect(adds(CREATE_NOTE)).toEqual([]);
       expect(within(rowOf(CREATE_NOTE)).getAllByTestId('spec-card-scheme')).toHaveLength(1);
+      // The scope reads as the card's own chip, with no press and none after it.
+      expect(within(scopesCell(CREATE_NOTE)).getAllByTestId('spec-card-scope')).toHaveLength(1);
+      expect(scopeChips(CREATE_NOTE)).toEqual([]);
+      expect(scopeAdds(CREATE_NOTE)).toEqual([]);
     });
 
     it('is one line alone where the list it writes is empty', () => {

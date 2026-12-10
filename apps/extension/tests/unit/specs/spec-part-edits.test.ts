@@ -36,7 +36,10 @@
  * a way of its own as the list's last; one a way is to need no longer
  * loses its own lines — the first of a way's, up to the scheme after
  * it — the way with its last scheme, the list's key with its last way,
- * and the caret is left in the way while it stands.
+ * and the caret is left in the way while it stands. A scope a way asks
+ * of a scheme joins the scheme's list as a word joins any, on the line
+ * of the way's `- ` too; the last one taken out leaves the scheme
+ * asking none, its name still there, and the caret on that name.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -1217,6 +1220,163 @@ describe('a scheme a way to sign in of an OpenAPI text needs from now on, or no 
     expect(planSpecScheme(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecScheme(NOTES_HTTP, 'protobuf', 'yaml', ask)).toBeNull();
     expect(planSpecScheme(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
+describe('a scope a way to sign in of an OpenAPI text asks of a scheme from now on, or no longer', () => {
+  const CREATE_WAY = ['paths', '/notes', 'post', 'security', '0'];
+  const ASKED = [...CREATE_WAY, 'oauth2'];
+  const DOCUMENT_ASKED = ['security', '1', 'oauth2'];
+  const DOCUMENT_LIST = "security:\n  - bearerAuth: []\n  - oauth2: ['notes:read']\n";
+  const CREATE_OWN = "      security:\n        - oauth2: ['notes:write']\n";
+  const CREATE_NONE = '      security:\n        - oauth2: []\n';
+  const CREATE_LINES = '      security:\n        - oauth2:\n            - notes:write\n';
+
+  const plan = (content: string, path: string[], text: string, held: boolean) =>
+    planSpecMember(content, 'openapi-3.1', 'yaml', { path, text, held });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function said(content: string, path: string[], text: string, held: boolean): string | null {
+    const asked = plan(content, path, text, held);
+    if (asked === null) return null;
+    const end = asked.kind === 'add' ? asked.plan.offset : asked.plan.end;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(end);
+  }
+
+  /** The Notes text with another list written for the operation that creates a note. */
+  function creating(list: string): string {
+    const text = NOTES_HTTP.replace(CREATE_OWN, list);
+    if (text === NOTES_HTTP) throw new Error('the text has no such list');
+    return text;
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes a scope after the last on the scheme’s own line: the first scheme of a way, and the document’s', () => {
+    expect(said(NOTES_HTTP, ASKED, 'notes:read', true)).toBe(
+      creating("      security:\n        - oauth2: ['notes:write', notes:read]\n"),
+    );
+    expect(said(NOTES_HTTP, DOCUMENT_ASKED, 'notes:write', true)).toBe(
+      NOTES_HTTP.replace(DOCUMENT_LIST, "security:\n  - bearerAuth: []\n  - oauth2: ['notes:read', notes:write]\n"),
+    );
+    // Any word is a scope, one the scheme declares or not.
+    expect(said(NOTES_HTTP, ASKED, 'notes:purge', true)).toBe(
+      creating("      security:\n        - oauth2: ['notes:write', notes:purge]\n"),
+    );
+  });
+
+  it('writes the first scope into a list of none, and under a name with nothing after it', () => {
+    expect(said(creating(CREATE_NONE), ASKED, 'notes:read', true)).toBe(
+      creating('      security:\n        - oauth2: [notes:read]\n'),
+    );
+    expect(said(creating('      security:\n        - oauth2:\n'), ASKED, 'notes:read', true)).toBe(
+      creating('      security:\n        - oauth2:\n            - notes:read\n'),
+    );
+    // A scheme a way needs after another has a line of its own.
+    const later = '      security:\n        - bearerAuth: []\n          oauth2: []\n';
+    expect(said(creating(later), ASKED, 'notes:read', true)).toBe(
+      creating('      security:\n        - bearerAuth: []\n          oauth2: [notes:read]\n'),
+    );
+  });
+
+  it('writes a scope as the last line of a list in lines', () => {
+    expect(said(creating(CREATE_LINES), ASKED, 'notes:read', true)).toBe(
+      creating(`${CREATE_LINES}            - notes:read\n`),
+    );
+  });
+
+  it('takes a scope out and leaves the others: its stretch with its comma, or its own line', () => {
+    const two = "      security:\n        - oauth2: ['notes:write', 'notes:read']\n";
+    expect(said(creating(two), ASKED, 'notes:write', false)).toBe(
+      creating("      security:\n        - oauth2: ['notes:read']\n"),
+    );
+    expect(said(creating(two), ASKED, 'notes:read', false)).toBe(NOTES_HTTP);
+    expect(said(creating(`${CREATE_LINES}            - notes:read\n`), ASKED, 'notes:read', false)).toBe(
+      creating(CREATE_LINES),
+    );
+  });
+
+  it('leaves the scheme asking none when its last scope goes: its name stays, and its way with it', () => {
+    expect(said(NOTES_HTTP, ASKED, 'notes:write', false)).toBe(creating(CREATE_NONE));
+    expect(said(creating(CREATE_LINES), ASKED, 'notes:write', false)).toBe(creating(CREATE_NONE));
+    expect(said(NOTES_HTTP, DOCUMENT_ASKED, 'notes:read', false)).toBe(
+      NOTES_HTTP.replace(DOCUMENT_LIST, 'security:\n  - bearerAuth: []\n  - oauth2: []\n'),
+    );
+    // The scheme a way needs after it stays on its own line.
+    const first = '      security:\n        - oauth2:\n            - notes:write\n          bearerAuth: []\n';
+    expect(said(creating(first), ASKED, 'notes:write', false)).toBe(
+      creating('      security:\n        - oauth2: []\n          bearerAuth: []\n'),
+    );
+  });
+
+  it('takes back what it wrote: a scope given and taken out is the text before', () => {
+    for (const content of [NOTES_HTTP, creating(CREATE_NONE), creating(CREATE_LINES)]) {
+      const more = said(content, ASKED, 'notes:read', true) ?? '';
+      expect(more).not.toBe(content);
+      expect(said(more, ASKED, 'notes:read', false)).toBe(content);
+    }
+  });
+
+  it('selects the scope written, in the part that holds its way', () => {
+    const cases: Array<[path: string[], key: string]> = [
+      [ASKED, 'operation:/notes:post'],
+      [DOCUMENT_ASKED, 'security:1'],
+    ];
+    for (const [path, key] of cases) {
+      const added = plan(NOTES_HTTP, path, 'notes:admin', true);
+      if (added?.kind !== 'add') throw new Error('a scope given was planned as a stretch');
+      const next = said(NOTES_HTTP, path, 'notes:admin', true) ?? '';
+      expect(next.slice(added.plan.selectionStart, added.plan.selectionEnd)).toBe('notes:admin');
+      expect(chainIn(next, added.plan.selectionStart).at(-1)).toBe(key);
+    }
+  });
+
+  it('leaves the caret of a scope taken in its way: on the scheme’s name where lines went or the last scope did', () => {
+    const cases: Array<[content: string, path: string[], scope: string, key: string]> = [
+      [NOTES_HTTP, ASKED, 'notes:write', 'operation:/notes:post'],
+      [creating(CREATE_LINES), ASKED, 'notes:write', 'operation:/notes:post'],
+      [creating(`${CREATE_LINES}            - notes:read\n`), ASKED, 'notes:read', 'operation:/notes:post'],
+      [NOTES_HTTP, DOCUMENT_ASKED, 'notes:read', 'security:1'],
+    ];
+    for (const [content, path, scope, key] of cases) {
+      const taken = plan(content, path, scope, false);
+      if (taken?.kind !== 'take') throw new Error(`no stretch planned for ${scope} at ${path.join('/')}`);
+      const label = `${scope} at ${path.join('/')}`;
+      expect(content.slice(taken.plan.caret, taken.plan.caret + 'oauth2:'.length), label).toBe('oauth2:');
+      expect(taken.plan.caret, label).toBeLessThanOrEqual(taken.plan.offset);
+      expect(chainIn(content, taken.plan.caret).at(-1), label).toBe(key);
+      expect(chainIn(said(content, path, scope, false) ?? '', taken.plan.caret).at(-1), label).toBe(key);
+    }
+    // Where the list's line stays with a scope on it, the caret is where the scope stood.
+    const two = creating("      security:\n        - oauth2: ['notes:write', 'notes:read']\n");
+    const one = plan(two, ASKED, 'notes:read', false);
+    expect(one?.kind === 'take' ? two.slice(one.plan.caret, one.plan.caret + 2) : null).toBe(', ');
+  });
+
+  it('has no plan for a scope the scheme is asked already, one it is not asked, or a scheme the way does not name', () => {
+    expect(plan(NOTES_HTTP, ASKED, 'notes:write', true)).toBeNull();
+    expect(plan(NOTES_HTTP, ASKED, 'notes:read', false)).toBeNull();
+    expect(plan(creating(CREATE_NONE), ASKED, 'notes:write', false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...CREATE_WAY, 'bearerAuth'], 'admin', true)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'post', 'security', '1', 'oauth2'], 'notes:read', true)).toBeNull();
+  });
+
+  it('has no plan where a page changes no list there: a way in braces, a scope that is no word, a value that is no list', () => {
+    expect(
+      plan(creating("      security:\n        - {oauth2: ['notes:write']}\n"), ASKED, 'notes:read', true),
+    ).toBeNull();
+    expect(plan(creating('      security:\n        - oauth2: [{ x: 1 }]\n'), ASKED, 'notes:read', true)).toBeNull();
+    expect(plan(creating('      security:\n        - oauth2: notes\n'), ASKED, 'notes:read', true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that says no such list', () => {
+    const ask = { path: ASKED, text: 'notes:read', held: true };
+    expect(planSpecMember('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecMember(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecMember(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
   });
 });
 

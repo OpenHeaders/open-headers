@@ -31,6 +31,14 @@
  * document defines that it does not name, needed together with those it
  * names; a list that holds a way, each scheme that is not one of its
  * ways already by itself with no scope asked, as one more way.
+ *
+ * The scopes a way asks of a scheme are a list of words under the
+ * scheme's name, which the name has to say even where it holds none.
+ * Any word is a scope, so the scopes are an open set, and the ones
+ * known are those the scheme declares: the scopes of every flow of a
+ * scheme of the type `oauth2`. A scheme of the type `openIdConnect`
+ * takes scopes and declares none in the document; a scheme of any other
+ * type, and a name the document defines no scheme by, takes none.
  */
 
 import { openApiComponentKey } from './openapi-part-keys';
@@ -41,6 +49,8 @@ import { isRecord, type Json, list, own, text, valueAt } from './spec-doc-values
 
 const SECURITY = 'security';
 const SCHEMES = 'securitySchemes';
+/** The types of scheme a way asks scopes of. */
+const TAKES_SCOPES: ReadonlySet<string> = new Set(['oauth2', 'openIdConnect']);
 
 /** The requirements a list writes, in its order. */
 function requirements(security: unknown): Json[] {
@@ -153,6 +163,32 @@ export function openApiSecurityAt(at: readonly string[]): 'list' | 'way' | null 
   if (listsWays(at)) return 'list';
   const index = at[at.length - 1];
   return index !== undefined && /^\d+$/.test(index) && listsWays(at.slice(0, -1)) ? 'way' : null;
+}
+
+/** Whether a place is the scopes a way asks of a scheme: the scheme's name, under the way. */
+export function openApiScopesAt(at: readonly string[]): boolean {
+  return at.length > 0 && openApiSecurityAt(at.slice(0, -1)) === 'way';
+}
+
+/**
+ * The scopes declared by the scheme a place asks scopes of, a word
+ * before every longer one that starts with it: none for a scheme that
+ * takes scopes and declares none. Null for a place that is no scheme's
+ * scopes, and for a scheme that takes none.
+ */
+export function openApiScopesDeclared(reading: OpenApiReading, at: readonly string[]): string[] | null {
+  const name = at[at.length - 1];
+  if (name === undefined || !openApiScopesAt(at)) return null;
+  const scheme = own(own(reading.root.components, SCHEMES), name);
+  const type = text(own(scheme, 'type'));
+  if (type === undefined || !TAKES_SCOPES.has(type)) return null;
+  const declared = new Set<string>();
+  const flows = own(scheme, 'flows');
+  for (const flow of isRecord(flows) ? Object.values(flows) : []) {
+    const scopes = own(flow, 'scopes');
+    for (const scope of isRecord(scopes) ? Object.keys(scopes) : []) declared.add(scope);
+  }
+  return [...declared].sort();
 }
 
 /** A scheme the document defines, for a page that gives it to a way: its name, and its type as the document says it. */

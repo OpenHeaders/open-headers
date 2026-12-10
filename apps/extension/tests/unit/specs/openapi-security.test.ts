@@ -32,11 +32,19 @@
  * or neither. A way can be given the schemes the document defines that
  * it does not name; a list that holds a way, those that are no way of
  * it by themselves with no scope asked; each says its type.
+ *
+ * The scopes a way asks of a scheme are written at the scheme's name
+ * under the way, and nowhere else. The scheme declares the scopes of
+ * its flows, in one order; a scheme that takes scopes and declares none
+ * says none, and one that takes none — any other type, a name of no
+ * scheme — says nothing.
  */
 
 import type { OpenApiReading } from '@openheaders/ui/workbench/components/specs/openapi-reading';
 import {
   openApiSchemesFor,
+  openApiScopesAt,
+  openApiScopesDeclared,
   openApiSecurityAsksFor,
   openApiSecurityAt,
   openApiSecurityNamed,
@@ -426,5 +434,68 @@ describe('the schemes a place of an OpenAPI text can be given', () => {
       'openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\nsecurity:\n  - first: []\npaths: {}\ncomponents:\n  securitySchemes:\n    first:\n      type: http\n    second:\n      description: Not said yet\n',
     );
     expect(openApiSchemesFor(reading, ['security', '0'])).toEqual([{ name: 'second' }]);
+  });
+});
+
+describe('the place of the scopes a way of an OpenAPI text asks of a scheme', () => {
+  it('is the scheme’s name under a way, wherever the way’s list is written', () => {
+    expect(openApiScopesAt(['security', '0', 'oauth2'])).toBe(true);
+    expect(openApiScopesAt(['paths', '/notes', 'post', 'security', '3', 'oauth2'])).toBe(true);
+    // A scheme that goes by a number is one all the same.
+    expect(openApiScopesAt(['security', '0', '1'])).toBe(true);
+  });
+
+  it('is no other place: a way, a list of ways, a name under what is no way', () => {
+    expect(openApiScopesAt(['security', '0'])).toBe(false);
+    expect(openApiScopesAt(['security'])).toBe(false);
+    expect(openApiScopesAt(['security', 'first', 'oauth2'])).toBe(false);
+    expect(openApiScopesAt(['paths', '/notes', 'security', '0', 'oauth2'])).toBe(false);
+    expect(openApiScopesAt(['components', 'securitySchemes', 'oauth2'])).toBe(false);
+    expect(openApiScopesAt([])).toBe(false);
+  });
+});
+
+describe('the scopes a scheme of an OpenAPI text declares, for a way that asks scopes of it', () => {
+  const ASKED = ['security', '1', 'oauth2'];
+  const ONE_FLOW = '            notes:write: Create and change notes\n';
+
+  it('are those of its flows, a word before every longer one that starts with it', () => {
+    expect(openApiScopesDeclared(readingOf(NOTES_HTTP), ASKED)).toEqual(['notes:read', 'notes:write']);
+    expect(
+      openApiScopesDeclared(readingOf(NOTES_HTTP), ['paths', '/notes', 'post', 'security', '0', 'oauth2']),
+    ).toEqual(['notes:read', 'notes:write']);
+    // A scope two flows declare is said once.
+    const flows = NOTES_HTTP.replace(
+      ONE_FLOW,
+      `${ONE_FLOW}        clientCredentials:\n          tokenUrl: https://auth.openheaders.io/token\n          scopes:\n            notes:read: Read notes\n            admin: Everything\n`,
+    );
+    expect(flows).not.toBe(NOTES_HTTP);
+    expect(openApiScopesDeclared(readingOf(flows), ASKED)).toEqual(['admin', 'notes:read', 'notes:write']);
+  });
+
+  it('are none for a scheme that takes scopes and declares none', () => {
+    const bare = (scheme: string) =>
+      readingOf(
+        `openapi: 3.1.0\ninfo:\n  title: Bare\n  version: 1.0.0\nsecurity:\n  - first: []\npaths: {}\ncomponents:\n  securitySchemes:\n    first:\n${scheme}`,
+      );
+    const connect = '      type: openIdConnect\n      openIdConnectUrl: https://auth.openheaders.io/.well-known\n';
+    expect(openApiScopesDeclared(bare(connect), ['security', '0', 'first'])).toEqual([]);
+    expect(openApiScopesDeclared(bare('      type: oauth2\n'), ['security', '0', 'first'])).toEqual([]);
+    expect(
+      openApiScopesDeclared(bare('      type: oauth2\n      flows:\n        implicit: {}\n'), [
+        'security',
+        '0',
+        'first',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('are not said for a scheme that takes none, a name of no scheme, and a place that is no scheme’s scopes', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiScopesDeclared(reading, ['security', '0', 'bearerAuth'])).toBeNull();
+    expect(openApiScopesDeclared(reading, ['security', '0', 'legacy'])).toBeNull();
+    expect(openApiScopesDeclared(reading, ['security', '1'])).toBeNull();
+    expect(openApiScopesDeclared(reading, ['components', 'securitySchemes', 'oauth2'])).toBeNull();
+    expect(openApiScopesDeclared(reading, [])).toBeNull();
   });
 });

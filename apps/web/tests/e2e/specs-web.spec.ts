@@ -186,7 +186,9 @@
  *       operation, none an empty list, the document's takes the list
  *       out, the page's undo key a step back; under its own ways a
  *       scheme is picked into a way and as a way more, and taken out at
- *       its chip's press, the list going with its last way;
+ *       its chip's press, the list going with its last way; a scope is
+ *       typed after a scheme's last and taken out at its own press, the
+ *       last one leaving the scheme in its way, asking none;
  *       a row has Rename where its part goes by a name; a
  *       schema's property is ticked required from its row, and a
  *       format is written under it from the fold at its line's end,
@@ -4219,6 +4221,55 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(way.getByTestId('spec-card-way-or')).toHaveText(['', 'or']);
   await page.keyboard.press(undo);
   await expect(way.getByTestId('spec-card-way-schemes')).toHaveText(['ApiKeyAuth']);
+
+  // The scopes asked of a scheme are chips in its way's row, after the word that leads them. A scheme
+  // whose type takes none, asked none, has no press for a first: the key's type is said anew, from its
+  // own row, as one that takes scopes. It declares none, so the field after the last scope is the plain
+  // one and any word typed is written. The last scope taken out leaves the scheme in its way, asking
+  // none, and the page's undo key brings the scope back.
+  const KEY_SCHEME = 'securityScheme:ApiKeyAuth';
+  const keyType = visualRow(KEY_SCHEME)
+    .locator('[data-testid="spec-card-field"][data-field="type"]')
+    .getByTestId('spec-visual-value');
+  const typeMember = (member: string) =>
+    page.locator(`[data-testid="spec-visual-value-pick-option"][data-value="${member}"]`);
+  const scopes = way.getByTestId('spec-card-way-scopes');
+  const scope = scopes.getByTestId('spec-visual-member');
+  const scopeAdd = scopes.getByTestId('spec-visual-member-add');
+  const scopeField = scopes.getByTestId('spec-visual-member-input');
+  await expect(scopes).toHaveText('');
+  await expect(scopeAdd).toHaveCount(0);
+  await visualRow(KEY_SCHEME).getByTestId('spec-visual-row-press').click();
+  await expect(visualRow(KEY_SCHEME)).toHaveAttribute('data-open', 'true');
+  await keyType.click();
+  await typeMember('oauth2').click();
+  await expect(keyType).toHaveText('oauth2');
+  await row(LIST_NOTES).click();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(scopes).toHaveText('Scopes');
+  await expect(scope).toHaveCount(0);
+  await scopeAdd.click();
+  await expect(scopeField).toBeFocused();
+  await scopeField.fill('notes:read');
+  await scopeField.press('Enter');
+  await expect(scope).toHaveText(['notes:read']);
+  await expect(scopeAdd).toBeFocused();
+  await scopeAdd.click();
+  await scopeField.fill('notes:write');
+  await scopeField.press('Enter');
+  await expect(scope).toHaveText(['notes:read', 'notes:write']);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await operation.getByRole('button', { name: 'Remove notes:read' }).click();
+  await expect(scope).toHaveText(['notes:write']);
+  await operation.getByRole('button', { name: 'Remove notes:write' }).click();
+  await expect(scope).toHaveCount(0);
+  await expect(scopeAdd).toHaveCount(1);
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('ApiKeyAuth');
+  await expect(whose).toHaveAttribute('data-whose', 'own');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(scope).toHaveText(['notes:write']);
+
   // The way goes with its last scheme, and the operation's list with its last way: its ways are the
   // document's again, and the row stays open.
   await operation.getByRole('button', { name: 'Remove ApiKeyAuth' }).click();
@@ -4226,6 +4277,14 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('BearerAuth');
   await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the documentâ€™s Security');
   await expect(scheme).toHaveCount(0);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  // The key's type is said again as it was written.
+  await visualRow(KEY_SCHEME).getByTestId('spec-visual-row-press').click();
+  await expect(visualRow(KEY_SCHEME)).toHaveAttribute('data-open', 'true');
+  await keyType.click();
+  await typeMember('apiKey').click();
+  await expect(keyType).toHaveText('apiKey');
+  await row(LIST_NOTES).click();
   await expect(operation).toHaveAttribute('data-open', 'true');
 
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A

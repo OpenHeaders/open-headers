@@ -13,10 +13,12 @@
  * selected; a word is quoted only where the text needs it — a comma or
  * a bracket would end a plain one. An item taken out goes with the
  * comma that parted it from the next, the last one with the comma
- * before it; the only item is not taken here.
+ * before it; the only item is not taken that way. It goes by itself,
+ * the brackets left with none, for a list said to stay.
  */
 
 import {
+  planYamlFlowEmptied,
   planYamlFlowItem,
   planYamlFlowItemRemoval,
   yamlFlowListAt,
@@ -241,5 +243,18 @@ describe('an item taken out of a flow list', () => {
     expect(taken(valued('[]'), 0)).toBeNull();
     expect(taken(TEXT, 3)).toBeNull();
     expect(taken(TEXT, -1)).toBeNull();
+  });
+
+  it('leaves the brackets with none where the only item goes by itself, for a list said to stay', () => {
+    const emptied = (content: string) => {
+      const plan = planYamlFlowEmptied(held(content));
+      return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+    };
+    expect(emptied(valued('[one]'))).toBe(valued('[]'));
+    expect(emptied(valued("['t wo']"))).toBe(valued('[]'));
+    expect(emptied(valued('[ one ]'))).toBe(valued('[ ]'));
+    // A list that holds another item, or none, is not left so.
+    expect(emptied(TEXT)).toBeNull();
+    expect(emptied(valued('[]'))).toBeNull();
   });
 });

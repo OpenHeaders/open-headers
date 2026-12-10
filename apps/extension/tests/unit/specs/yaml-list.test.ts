@@ -9,7 +9,9 @@
  * as nothing in so many words and a mapping in flow style are none. An
  * item taken out is its own lines and nothing else; the last one takes
  * the list's key with it and no entry above, and where the key was all
- * its mapping said the mapping is written as an empty one. A list
+ * its mapping said the mapping is written as an empty one. The only
+ * item of a list said to stay goes by itself, and the key is left
+ * saying an empty list on its own line, on a sequence's `- ` too. A list
  * under a mapping with no entry takes no item, by the planner that
  * writes one. A list under an item of a sequence is found and written
  * by the item's index, a key it lacks written under the keys beside it,
@@ -26,7 +28,7 @@ import {
   type YamlInsertPlan,
 } from '@openheaders/ui/workbench/components/specs/yaml-insert';
 import { yamlItemAt, yamlListAt } from '@openheaders/ui/workbench/components/specs/yaml-list';
-import { planYamlItemRemoval } from '@openheaders/ui/workbench/components/specs/yaml-remove';
+import { planYamlItemRemoval, planYamlListEmptied } from '@openheaders/ui/workbench/components/specs/yaml-remove';
 import { describe, expect, it } from 'vitest';
 
 const TEXT = [
@@ -186,6 +188,28 @@ describe('an item taken out of a list', () => {
     const held = 'a:\n  b:\n    names:\n      - x: &one 1\n      - y: 2\n    again: *one\n';
     expect(taken(held, PATH, 0)).toBeNull();
     expect(taken(held, PATH, 1)).toBe('a:\n  b:\n    names:\n      - x: &one 1\n    again: *one\n');
+  });
+
+  it('leaves the key saying an empty list where the only item goes by itself, for a list said to stay', () => {
+    const emptied = (content: string, path = PATH) => {
+      const root = rootOf(content);
+      const list = yamlListAt(root, content, path);
+      if (list === null) throw new Error(`the text holds no list at ${path.join('/')}`);
+      const plan = planYamlListEmptied(content, root, list);
+      return plan === null ? null : content.slice(0, plan.offset) + plan.text + content.slice(plan.end);
+    };
+    const one = TEXT.replace("      - $ref: '#/two'\n      - $ref: '#/three'\n", '');
+    const left = one.replace("    names:\n      - $ref: '#/one'\n", '    names: []\n');
+    expect(left).not.toBe(one);
+    expect(emptied(one)).toBe(left);
+    expect(emptied(one.replace(/\n/g, '\r\n'))).toBe(left.replace(/\n/g, '\r\n'));
+    expect(emptied('a:\n  b:\n    names:\n      - x')).toBe('a:\n  b:\n    names: []');
+    // A key on a sequence's `- ` stays on it, and the key after it where it stood.
+    const marked = 'a:\n  all:\n    - names:\n        - x\n      kind: y\n';
+    expect(emptied(marked, ['a', 'all', '0', 'names'])).toBe('a:\n  all:\n    - names: []\n      kind: y\n');
+    // A list that holds another item, or none, is not left so.
+    expect(emptied(TEXT)).toBeNull();
+    expect(emptied('a:\n  b:\n    names:\n    kind: x\n')).toBeNull();
   });
 });
 

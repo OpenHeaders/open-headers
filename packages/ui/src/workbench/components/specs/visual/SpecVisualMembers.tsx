@@ -1,6 +1,7 @@
 /**
  * SpecVisualMembers — a list of plain values on a spec's page: the
- * values a schema allows, the tags an operation names. Every member the
+ * values a schema allows, the tags an operation names, the scopes a way
+ * to sign in asks of a scheme. Every member the
  * text lists stands as a chip, as the text says it, with a press of its
  * own that asks for the member to be held no longer (`SpecVisualChip`);
  * a press after the last makes a field a new member is typed in
@@ -16,9 +17,10 @@
  * that is none of that kind — no number in a list of numbers — is
  * marked and never given; nor is a value the list holds already
  * (`spec-value-members`). A member that says no text reads as the card
- * reads it, as two quotes.
+ * reads it, as two quotes. Members its host says are written in the
+ * letters of code — scopes — read so in their chips and in the field.
  *
- * Where a member is one of an open set — a tag — the field stands over
+ * Where a member is one of an open set — a tag, a scope — the field stands over
  * the set's known members the list holds none of (`SpecVisualKnown`):
  * one is given by a press on it, or typed as any other text is.
  *
@@ -30,7 +32,7 @@
  */
 
 import type React from 'react';
-import { PartLink } from '../../panels/spec-preview/SpecCardView';
+import { CODE_STYLE, PartLink } from '../../panels/spec-preview/SpecCardView';
 import { type SpecValueMembers, specMemberRefuses } from '../spec-value-members';
 import SpecVisualAdd from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
@@ -38,22 +40,27 @@ import SpecVisualInput from './SpecVisualInput';
 import SpecVisualKnown from './SpecVisualKnown';
 
 const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' };
+const CODE_FIELD_STYLE: React.CSSProperties = { ...FIELD_STYLE, ...CODE_STYLE };
 
 interface SpecVisualMembersProps {
   list: SpecValueMembers;
+  /** The members are written in the letters of code. */
+  code?: boolean;
   /** A member that is a part of the same text moves the focus there. */
   onReveal: (outlineKey: string) => void;
   /** A value for the list to hold from now on, or to hold no longer. */
   onMember: (text: string, held: boolean) => void;
 }
 
-const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, onMember }) => {
+const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, code = false, onReveal, onMember }) => {
   const { known } = list;
   const refuses = (typed: string) => specMemberRefuses(list, typed);
+  const fieldStyle = code ? CODE_FIELD_STYLE : FIELD_STYLE;
   return (
     <span data-testid="spec-visual-members">
       {list.members.map((member, index) => {
         const reads = member === '' ? '""' : member;
+        const said = code ? <span style={CODE_STYLE}>{reads}</span> : reads;
         const part = list.parts?.get(member);
         return (
           <SpecVisualChip
@@ -67,10 +74,10 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, o
           >
             {part !== undefined ? (
               <PartLink outlineKey={part.outlineKey} onReveal={onReveal}>
-                {reads}
+                {said}
               </PartLink>
             ) : (
-              reads
+              said
             )}
           </SpecVisualChip>
         );
@@ -85,7 +92,7 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, o
               known={known}
               refuses={refuses}
               onGive={give}
-              style={FIELD_STYLE}
+              style={fieldStyle}
               testId="spec-visual-member-input"
             />
           ) : (
@@ -94,7 +101,7 @@ const SpecVisualMembers: React.FC<SpecVisualMembersProps> = ({ list, onReveal, o
               refuses={refuses}
               onGive={give}
               fit
-              style={FIELD_STYLE}
+              style={fieldStyle}
               testId="spec-visual-member-input"
             />
           )

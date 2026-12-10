@@ -97,7 +97,11 @@
  * list with its last way. After a way's last scheme, and under an
  * operation's own last way, stands the press that gives one more
  * (`SpecVisualSchemeAdd`), where the page learns by the place that the
- * text defines a scheme to give (`spec-value-schemes`).
+ * text defines a scheme to give (`spec-value-schemes`). The scopes such
+ * a way asks of a scheme are chips as a schema's values are
+ * (`SpecVisualMembers`), in the letters of code: the field after the
+ * last stands over the scopes the scheme declares, and the last scope
+ * taken out leaves the scheme asking none.
  *
  * A description the text takes anew — an open row's part's, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -316,6 +320,27 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const addedKey = takesParts && added !== null && added !== named ? added.outlineKey : null;
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
+  /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
+  const drawMembers = useCallback(
+    (at: readonly string[], code: boolean) => {
+      const members = specValueMembers(source, at);
+      if (members === null) return null;
+      const { kind } = members;
+      return (
+        <SpecVisualMembers
+          list={members}
+          code={code}
+          onReveal={onReveal}
+          onMember={(text, held) => {
+            // A member taken out takes its press with it.
+            if (!held) keepFocus();
+            onMember({ path: at, text, held, ...(kind !== 'string' ? { kind } : {}) });
+          }}
+        />
+      );
+    },
+    [source, onReveal, onMember, keepFocus],
+  );
   const drawList = useMemo<DrawList | undefined>(
     () =>
       takesParts
@@ -333,23 +358,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 />
               );
             }
-            const members = specValueMembers(source, at);
-            if (members === null) return null;
-            const { kind } = members;
-            return (
-              <SpecVisualMembers
-                list={members}
-                onReveal={onReveal}
-                onMember={(text, held) => {
-                  // A member taken out takes its press with it.
-                  if (!held) keepFocus();
-                  onMember({ path: at, text, held, ...(kind !== 'string' ? { kind } : {}) });
-                }}
-              />
-            );
+            return drawMembers(at, false);
           }
         : undefined,
-    [takesParts, source, onReveal, onListed, onMember, keepFocus],
+    [takesParts, source, onReveal, onListed, keepFocus, drawMembers],
   );
   const drawWays = useMemo<DrawWays | undefined>(
     () =>
@@ -386,9 +398,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 />
               );
             },
+            scopes: (at) => drawMembers(at, true),
           }
         : undefined,
-    [takesParts, source, onWays, onScheme, keepFocus, t],
+    [takesParts, source, onWays, onScheme, keepFocus, drawMembers, t],
   );
   const handleName = useCallback(
     (outlineKey: string, name: string | null) => {

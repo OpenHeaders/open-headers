@@ -29,7 +29,9 @@
  *
  * An item of a list (`yaml-list`) is taken out the same way: its own
  * lines, from the line its `- ` is on. The list's last item takes the
- * list's key with it, and no entry above.
+ * list's key with it, and no entry above — or, where its caller says
+ * the list stays, leaves the key saying an empty list on its own line
+ * (`planYamlListEmptied`), so what the key named is still a list.
  */
 
 import type { YAMLMap } from 'yaml';
@@ -143,4 +145,18 @@ export function planYamlItemRemoval(
     });
   }
   return list.key === null ? null : planYamlEntryRemoval(content, root, list.key);
+}
+
+/**
+ * The only item of `list` taken out of `content`, whose root mapping is
+ * `root`, and the list's key left: the list written as an empty one on
+ * the line of its key. Null for a list that holds another item, or
+ * none.
+ */
+export function planYamlListEmptied(content: string, root: YAMLMap, list: YamlList): SpecReplacement | null {
+  const entry = list.key === null || list.items.length !== 1 ? null : yamlEntryAt(root, list.key);
+  if (entry === null) return null;
+  const end = yamlEntryEnd(content, entry);
+  const lineBreak = /\r?\n$/.exec(content.slice(entry.end, end))?.[0] ?? '';
+  return yamlWrittenWhole(content, { offset: entry.end, end, text: `: []${lineBreak}` });
 }

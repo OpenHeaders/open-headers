@@ -28,9 +28,11 @@
  * which lines are an item's the syntax's (`yaml-list`, `yaml-insert`,
  * `yaml-remove`). `planSpecMember` answers the same of a list of plain
  * values and one value — a property's name among those its schema
- * requires, a value among those it allows: how such a list is written,
- * in lines or in flow style, and how a value joins and leaves it is the
- * syntax's alone (`yaml-plain-list`). `planSpecWays` answers what an
+ * requires, a value among those it allows, a scope among those a way to
+ * sign in asks of a scheme: how such a list is written, in lines or in
+ * flow style, and how a value joins and leaves it is the syntax's
+ * (`yaml-plain-list`); that a list stays with its last value gone is
+ * its format's to say (`openapi-security`). `planSpecWays` answers what an
  * operation of an OpenAPI text writes to say whose its ways to sign in
  * are — the document's, its own, or none: what the entry then says is
  * its format's to say (`openapi-insert`), by what the document's own
@@ -58,7 +60,7 @@ import type { Document } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
 import { openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
-import { openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
+import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
 import { own } from './spec-doc-values';
@@ -238,6 +240,10 @@ export function planSpecListed(
  * as it stands. No plan for a list a page cannot change by itself, a
  * text that is no value of that kind, a value the list holds already,
  * and one it does not hold.
+ *
+ * The scopes a way to sign in of an OpenAPI text asks of a scheme are a
+ * list that stays (`openapi-security`): its last word goes by itself,
+ * and the scheme's name is left saying an empty list.
  */
 export function planSpecMember(
   content: string,
@@ -248,7 +254,8 @@ export function planSpecMember(
   if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   const { path, text, held, kind } = member;
-  const written = root === null ? null : planYamlPlainItem(root, content, path, text, held, kind);
+  const stays = format !== 'asyncapi' && openApiScopesAt(path);
+  const written = root === null ? null : planYamlPlainItem(root, content, path, text, held, kind, stays);
   if (written === null) return null;
   return written.kind === 'add' ? written : { kind: 'take', plan: { ...written.plan, caret: written.caret } };
 }

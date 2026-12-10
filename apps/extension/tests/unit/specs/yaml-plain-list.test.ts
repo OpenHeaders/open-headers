@@ -16,6 +16,11 @@
  * kind says what its items say, a word its own text and a number or a
  * true or false as the text writes it; a value given with such a kind
  * is found by what the syntax reads its text as, and written plain.
+ *
+ * A list its caller says stays is one on a sequence's `- ` too. It
+ * takes a word as any list does; its last word goes by itself and the
+ * key is left saying an empty list where it stood, in either style; the
+ * caret is left on the list's own key.
  */
 
 import { parseYamlRoot } from '@openheaders/ui/workbench/components/specs/yaml-insert';
@@ -362,5 +367,94 @@ describe('a value of a kind a list of plain values holds from now on, or no long
     const items = yamlPlainItemsAt(rootOf(content), content, PATH);
     expect(items?.said).toEqual(['-0', '.5', '1e3', '0x1F', '.inf', '.nan']);
     for (const said of items?.said ?? []) expect(of(content, said, false, 'number'), said).not.toBeNull();
+  });
+});
+
+describe('a list of plain values its caller says stays', () => {
+  const AT = ['a', 'all', '0', 'names'];
+  const MARKED_FLOW = 'a:\n  all:\n    - names: [one, two]\n      kind: x\n';
+  const MARKED_LINES = 'a:\n  all:\n    - names:\n        - one\n        - two\n      kind: x\n';
+  const staying = (content: string, word: string, held: boolean, path: string[]) =>
+    planYamlPlainItem(rootOf(content), content, path, word, held, 'string', true);
+
+  /** The text with the word written into the list, or taken out of it. */
+  function written(content: string, word: string, held: boolean, path = AT): string | null {
+    const asked = staying(content, word, held, path);
+    if (asked === null) return null;
+    const end = asked.kind === 'add' ? asked.plan.offset : asked.plan.end;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(end);
+  }
+
+  it('is one where its key shares the line of a sequence’s `- `, in either style and with no item', () => {
+    const styleOf = (content: string) => yamlPlainListAt(rootOf(content), content, AT, true)?.style ?? null;
+    expect(styleOf(MARKED_FLOW)).toBe('flow');
+    expect(styleOf(MARKED_LINES)).toBe('lines');
+    expect(styleOf('a:\n  all:\n    - names: []\n')).toBe('flow');
+    expect(styleOf('a:\n  all:\n    - names:\n      kind: x\n')).toBe('lines');
+    // What its items say is asked the same way, and is none for a list that does not stay.
+    expect(yamlPlainItemsAt(rootOf(MARKED_FLOW), MARKED_FLOW, AT, true)).toEqual({
+      kind: 'string',
+      said: ['one', 'two'],
+    });
+    expect(yamlPlainItemsAt(rootOf(MARKED_FLOW), MARKED_FLOW, AT)).toBeNull();
+    // An item that is no plain value makes it none all the same, and so does a mapping that holds no such key.
+    expect(styleOf('a:\n  all:\n    - names: [one, { x: 1 }]\n')).toBeNull();
+    expect(styleOf('a:\n  all:\n    - kind: x\n')).toBeNull();
+    expect(staying('a:\n  all:\n    - kind: x\n', 'one', true, AT)).toBeNull();
+  });
+
+  it('takes a word as any list does: into its brackets, as its last line, as its first under a key with nothing after it', () => {
+    expect(written('a:\n  all:\n    - names: []\n', 'one', true)).toBe('a:\n  all:\n    - names: [one]\n');
+    expect(written(MARKED_FLOW, 'three', true)).toBe(MARKED_FLOW.replace('[one, two]', '[one, two, three]'));
+    expect(written(MARKED_LINES, 'three', true)).toBe(
+      MARKED_LINES.replace('        - two\n', '        - two\n        - three\n'),
+    );
+    expect(written('a:\n  all:\n    - names:\n      kind: x\n', 'one', true)).toBe(
+      'a:\n  all:\n    - names:\n        - one\n      kind: x\n',
+    );
+    expect(staying(MARKED_FLOW, 'one', true, AT)).toBeNull();
+  });
+
+  it('gives up a word that is not its last as any list does', () => {
+    expect(written(MARKED_FLOW, 'one', false)).toBe(MARKED_FLOW.replace('[one, two]', '[two]'));
+    expect(written(MARKED_LINES, 'two', false)).toBe(MARKED_LINES.replace('        - two\n', ''));
+    expect(staying(MARKED_FLOW, 'three', false, AT)).toBeNull();
+  });
+
+  it('leaves its key saying an empty list when its last word goes, where the key stood', () => {
+    expect(written('a:\n  all:\n    - names: [one]\n      kind: x\n', 'one', false)).toBe(
+      'a:\n  all:\n    - names: []\n      kind: x\n',
+    );
+    expect(written('a:\n  all:\n    - names:\n        - one\n      kind: x\n', 'one', false)).toBe(
+      'a:\n  all:\n    - names: []\n      kind: x\n',
+    );
+    // A key with a line of its own stays the same way, and no entry above goes with it.
+    expect(written('a:\n  b:\n    names: [one]\n  c:\n    kind: z\n', 'one', false, PATH)).toBe(
+      'a:\n  b:\n    names: []\n  c:\n    kind: z\n',
+    );
+    expect(written('a:\n  b:\n    names:\n      - one\n  c:\n    kind: z\n', 'one', false, PATH)).toBe(
+      'a:\n  b:\n    names: []\n  c:\n    kind: z\n',
+    );
+    expect(staying('a:\n  all:\n    - names: []\n', 'one', false, AT)).toBeNull();
+  });
+
+  it('takes a word back out of a list of none as it was written in: the text is the one before', () => {
+    const none = 'a:\n  all:\n    - names: []\n      kind: x\n';
+    const next = written(none, 'new', true);
+    if (next === null) throw new Error('no plan to hold the word');
+    expect(written(next, 'new', false)).toBe(none);
+  });
+
+  it('says where the caret stands after: on its own key, which stays, or where the item stood on its line', () => {
+    const caretOf = (content: string, word: string) => {
+      const asked = staying(content, word, false, AT);
+      if (asked?.kind !== 'take') throw new Error(`no plan to take ${word} out`);
+      return asked.caret;
+    };
+    expect(caretOf(MARKED_FLOW, 'two')).toBe(MARKED_FLOW.indexOf(', two'));
+    expect(caretOf(MARKED_LINES, 'one')).toBe(MARKED_LINES.indexOf('names:'));
+    const last = 'a:\n  all:\n    - names: [one]\n';
+    expect(caretOf(last, 'one')).toBe(last.indexOf('names:'));
+    expect(caretOf('a:\n  all:\n    - names:\n        - one\n', 'one')).toBe(last.indexOf('names:'));
   });
 });

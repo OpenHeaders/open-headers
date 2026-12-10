@@ -20,6 +20,14 @@
  * a schema allows say none. No list where an item is no word, at the
  * document's own list of its tags, at the keyword under anything but an
  * operation, and in a text written in JSON.
+ *
+ * The scopes a way to sign in of an OpenAPI text asks of a scheme are
+ * such a list of words too, though its key shares the line of its way's
+ * `- `; it says the scopes the scheme declares that it asks none of. A
+ * scheme that takes scopes and is asked none is a list all the same; one
+ * that takes none is a list only where the text asks one of it. No list
+ * for a way in braces, a scope that is no word, a value that is no list,
+ * and in a text written in JSON.
  */
 
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
@@ -169,6 +177,86 @@ describe('what the list of the tags an operation of an OpenAPI text names holds'
     if (!json.ok) throw new Error('the fixture is not written as JSON');
     expect(json.text).toContain('"tags": [');
     expect(tagsAt(json.text, ...LIST_NOTES)).toBeNull();
+  });
+});
+
+describe('what the list of the scopes a way of an OpenAPI text asks of a scheme holds', () => {
+  const WAY = ['paths', '/notes', 'post', 'security', '0'];
+  const ASKED = [...WAY, 'oauth2'];
+  const WRITTEN = "        - oauth2: ['notes:write']\n";
+
+  function scopesAt(text: string, ...at: string[]) {
+    const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
+    if (groups === null) throw new Error('the text has no outline');
+    return specValueMembers(readSpecCardSource(text, 'openapi-3.1', groups), at);
+  }
+
+  /** The fixture with the way its create operation writes written another way. */
+  function asking(way: string): string {
+    const text = NOTES_HTTP.replace(WRITTEN, way);
+    if (text === NOTES_HTTP) throw new Error('the way is written no other way');
+    return text;
+  }
+
+  it('is its words, though its key shares the line of its way’s `- `, with the scopes the scheme declares that it asks none of', () => {
+    expect(scopesAt(NOTES_HTTP, ...ASKED)).toEqual({ kind: 'string', members: ['notes:write'], known: ['notes:read'] });
+    expect(scopesAt(NOTES_HTTP, 'security', '1', 'oauth2')).toEqual({
+      kind: 'string',
+      members: ['notes:read'],
+      known: ['notes:write'],
+    });
+    const lines = asking('        - oauth2:\n            - notes:write\n            - notes:purge\n');
+    expect(scopesAt(lines, ...ASKED)).toEqual({
+      kind: 'string',
+      members: ['notes:write', 'notes:purge'],
+      known: ['notes:read'],
+    });
+    // A scheme a way needs after another has a line of its own.
+    const second = asking("        - bearerAuth: []\n          oauth2: ['notes:write']\n");
+    expect(scopesAt(second, ...ASKED)?.members).toEqual(['notes:write']);
+  });
+
+  it('says none known where it asks every scope the scheme declares, and names no part', () => {
+    const every = scopesAt(asking("        - oauth2: ['notes:write', 'notes:read']\n"), ...ASKED);
+    expect(every).toEqual({ kind: 'string', members: ['notes:write', 'notes:read'] });
+  });
+
+  it('holds no word, and is a list all the same, under a scheme that takes scopes and is asked none', () => {
+    const none = { kind: 'string', members: [], known: ['notes:read', 'notes:write'] };
+    expect(scopesAt(asking('        - oauth2: []\n'), ...ASKED)).toEqual(none);
+    expect(scopesAt(asking('        - oauth2:\n'), ...ASKED)).toEqual(none);
+  });
+
+  it('is none under a scheme that takes no scope and is asked none, and its words where the text asks one of it', () => {
+    expect(scopesAt(NOTES_HTTP, 'security', '0', 'bearerAuth')).toBeNull();
+    expect(scopesAt(asking('        - bearerAuth: []\n'), ...WAY, 'bearerAuth')).toBeNull();
+    expect(scopesAt(asking('        - bearerAuth: [admin]\n'), ...WAY, 'bearerAuth')).toEqual({
+      kind: 'string',
+      members: ['admin'],
+    });
+    // A name the document defines no scheme by takes none either.
+    expect(scopesAt(asking('        - legacy: []\n'), ...WAY, 'legacy')).toBeNull();
+    expect(scopesAt(asking('        - legacy: [old]\n'), ...WAY, 'legacy')).toEqual({
+      kind: 'string',
+      members: ['old'],
+    });
+  });
+
+  it('is none where a page changes no list there: a way in braces, a scope that is no word, a value that is no list', () => {
+    expect(scopesAt(asking("        - {oauth2: ['notes:write']}\n"), ...ASKED)).toBeNull();
+    expect(scopesAt(asking('        - oauth2: [1]\n'), ...ASKED)).toBeNull();
+    expect(scopesAt(asking("        - oauth2: ['notes:write', null]\n"), ...ASKED)).toBeNull();
+    expect(scopesAt(asking('        - oauth2: notes\n'), ...ASKED)).toBeNull();
+    // A scheme the way does not name has no list there, and a way is none itself.
+    expect(scopesAt(NOTES_HTTP, 'security', '0', 'oauth2')).toBeNull();
+    expect(scopesAt(NOTES_HTTP, ...WAY)).toBeNull();
+  });
+
+  it('is none in a text written in JSON', () => {
+    const json = convertSpecText(NOTES_HTTP, 'json', { tabSize: 2, insertSpaces: true });
+    if (!json.ok) throw new Error('the fixture is not written as JSON');
+    expect(json.text).toContain('"oauth2": [');
+    expect(scopesAt(json.text, ...ASKED)).toBeNull();
   });
 });
 
