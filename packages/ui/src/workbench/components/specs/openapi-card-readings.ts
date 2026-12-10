@@ -1,15 +1,16 @@
 /**
  * What OpenAPI's cards say alike, whatever part a card is of: the
  * reader a card reads through, with the format's dialect of a schema;
- * a schema under a heading; the schemes a call must carry; the tags a
- * part names; what refers to a reusable part.
+ * a schema under a heading; how a call may sign in; the tags a part
+ * names; what refers to a reusable part.
  *
  * A scheme and a tag are named by their names, never by a reference: a
  * name leads to its part where the document lists one by that name.
- * What a list of requirements says of its schemes is
- * `openapi-security`'s. An operation's tags say where their list is
- * written (`openapi-tags`), and so does an operation that names none
- * yet.
+ * What a list of requirements says is `openapi-security`'s: its ways,
+ * each the schemes it needs together, and for an operation whose its
+ * ways are — the document's, its own, or none. An operation's tags say
+ * where their list is written (`openapi-tags`), and so does an
+ * operation that names none yet.
  *
  * A schema the card's part writes itself says where its plain values
  * are written (`schema-fields`): a field's type and what it says beside
@@ -36,7 +37,7 @@ import { openApiPartLink } from './openapi-links';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
-import { openApiSecurityWays } from './openapi-security';
+import { openApiSecurityWays, openApiSignIn } from './openapi-security';
 import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -51,10 +52,11 @@ import {
   type SpecCardLink,
   type SpecCardSection,
   type SpecCardTypePart,
+  waysSection,
 } from './spec-card-shapes';
 import { list, own, refOf, text } from './spec-doc-values';
 import { placeUnder } from './spec-reading';
-import { linksIfAny, namePart } from './spec-reading-card';
+import { namePart } from './spec-reading-card';
 
 export interface OpenApiCardReader {
   reading: OpenApiReading;
@@ -117,24 +119,28 @@ export function schemaSection(
   return factsSection(heading, said, { of: said.some((field) => field.name === 'type') ? [] : type });
 }
 
-/** The schemes a list of requirements names, each once, leading to its own part, with the scopes asked of it. */
-export function schemeLinks({ reading }: OpenApiCardReader, security: unknown): SpecCardLink[] {
-  const links = new Map<string, SpecCardLink>();
-  for (const { schemes } of openApiSecurityWays(reading, security)) {
-    for (const { name, scopes, outlineKey } of schemes) {
-      const detail = scopes.join(', ');
-      links.set(name, {
-        label: name,
-        ...(outlineKey !== undefined ? { outlineKey } : {}),
-        ...(detail !== '' ? { detail } : {}),
-      });
-    }
-  }
-  return [...links.values()];
+const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' };
+/** The outline key of the document's own list of requirements: its section's name (`openapi-part-keys`). */
+const DOCUMENT_SECURITY = 'security';
+
+/** The ways a list of requirements accepts, under the heading a call's sign-in has; none for a list that accepts no way. */
+export function authorizationSection({ reading }: OpenApiCardReader, security: unknown): SpecCardSection[] {
+  const ways = openApiSecurityWays(reading, security);
+  return ways.length > 0 ? [waysSection(AUTHORIZATION, ways)] : [];
 }
 
-export function authorizationSection(reader: OpenApiCardReader, security: unknown): SpecCardSection[] {
-  return linksIfAny({ kind: 'label', label: 'authorization' }, schemeLinks(reader, security));
+/**
+ * How a call of an operation may sign in, under the same heading: its
+ * ways, and whose they are. The document's lead to the document's own
+ * list, where the text holds it; an operation that asks for none says
+ * so with no way under it. No section stands where the document's ways
+ * are taken and the document accepts none.
+ */
+export function signInSection({ reading }: OpenApiCardReader, operation: OpenApiFollowed): SpecCardSection[] {
+  const { whose, ways } = openApiSignIn(reading, operation.value);
+  if (whose !== 'none' && ways.length === 0) return [];
+  const leads = whose === 'document' && reading.security.length > 0;
+  return [waysSection(AUTHORIZATION, ways, { whose, ...(leads ? { documentKey: DOCUMENT_SECURITY } : {}) })];
 }
 
 /** The tags a part names, each by its name: one the document lists leads to it and says its description. */

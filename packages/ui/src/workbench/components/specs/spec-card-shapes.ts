@@ -30,6 +30,11 @@
  * under a heading of its own, with sections of its own (`parts`). A
  * field written as a reference says the reusable part it stands for,
  * as a card and a section do (`ref`).
+ *
+ * How a call may sign in is a section of its own (`ways`): each way one
+ * that is accepted by itself, the schemes of a way needed together, a
+ * scheme with the scopes asked of it. A part that takes the document's
+ * ways unless it says its own says whose they are (`whose`).
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -137,6 +142,32 @@ export interface SpecCardLink {
   external?: boolean;
 }
 
+/** A scheme a way to sign in needs, by its name. */
+export interface SpecCardScheme {
+  name: string;
+  /** The outline key of the scheme's own part, when the text holds it. */
+  outlineKey?: string;
+  /** The document defines no scheme by the name: it reads as written. */
+  unknown?: true;
+  /** The scopes asked of it, as the document wrote them. */
+  scopes: string[];
+}
+
+/**
+ * One accepted way to sign in: the schemes it needs, all together. A
+ * way that needs none says a call with no sign-in is accepted too.
+ */
+export interface SpecCardWay {
+  schemes: SpecCardScheme[];
+}
+
+/**
+ * Whose the ways a part says are, where the part takes the document's
+ * unless it says its own: the document's, its own, or none — it says
+ * no sign-in is asked.
+ */
+export type SpecCardWaysOf = 'document' | 'own' | 'none';
+
 export type SpecCardHeadingLabel =
   | 'authorization'
   | 'pathParameters'
@@ -200,6 +231,18 @@ export type SpecCardSection =
        * place alone.
        */
       listAt?: readonly string[];
+    })
+  /**
+   * The accepted ways to sign in, any one of them enough, in the order
+   * the document wrote them.
+   */
+  | (SpecCardSectionBase & {
+      kind: 'ways';
+      ways: SpecCardWay[];
+      /** Whose the ways are, said by a part that takes the document's unless it says its own: an operation. */
+      whose?: SpecCardWaysOf;
+      /** The outline key of the document's own list, where the ways are the document's and the text holds it. */
+      documentKey?: string;
     })
   /** Lines of text kept as they are: the part's own lines of the file, or an example. */
   | (SpecCardSectionBase & { kind: 'lines'; text: string })
@@ -303,6 +346,22 @@ export function linksSection(
     links,
     ...(headingKey !== undefined ? { headingKey } : {}),
     ...(listAt !== undefined ? { listAt } : {}),
+  };
+}
+
+/** The accepted ways to sign in; `more` is what a part that takes the document's unless it says its own says of them. */
+export function waysSection(
+  heading: SpecCardHeading | null,
+  ways: SpecCardWay[],
+  more: { whose?: SpecCardWaysOf; documentKey?: string } = {},
+): SpecCardSection {
+  return {
+    kind: 'ways',
+    heading,
+    chips: [],
+    ways,
+    ...(more.whose !== undefined ? { whose: more.whose } : {}),
+    ...(more.documentKey !== undefined ? { documentKey: more.documentKey } : {}),
   };
 }
 

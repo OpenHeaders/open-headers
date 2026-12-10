@@ -3,11 +3,12 @@
  * OpenAPI's cards say them.
  *
  * An operation: the URL a call goes to — the first server that applies,
- * its own before its path item's before the document's — the schemes a
- * call must carry, its own where it writes any and the document's
- * otherwise, its parameters and those its path item shares, its request
- * body, its responses and its callbacks. A webhook's operation says no
- * URL: its receiver gives the address.
+ * its own before its path item's before the document's — how a call
+ * may sign in, and whose those ways are: the document's where it writes
+ * no list, its own where it writes one, none where the list it writes
+ * is empty (`openapi-security`); its parameters and those its path item
+ * shares, its request body, its responses and its callbacks. A
+ * webhook's operation says no URL: its receiver gives the address.
  *
  * A path item — a path, a webhook, a reusable one — says its own
  * parameters and its operations: a name that leads to each the outline
@@ -25,9 +26,9 @@
  */
 
 import {
-  authorizationSection,
   type OpenApiCardReader,
   type OpenApiPartCard,
+  signInSection,
   tagsField,
   usedBySection,
 } from './openapi-card-readings';
@@ -171,10 +172,9 @@ function operationSections(
 ): SpecCardSection[] {
   const { reading } = reader;
   const { fields, lines } = unread(reading, operation, read);
-  const security = own(operation.value, 'security');
   return [
     ...fieldsIfAny([...fields, ...tagsField(reader, operation)]),
-    ...authorizationSection(reader, Array.isArray(security) ? security : reading.root.security),
+    ...signInSection(reader, operation),
     ...ownServers(operation),
     ...operationParameterSections(reader, operation, pathItem),
     ...requestBodySection(reader, operation),

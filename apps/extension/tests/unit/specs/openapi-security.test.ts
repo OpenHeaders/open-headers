@@ -7,19 +7,25 @@
  * requirement names, in the order it names them, each with the scopes
  * asked of it there — so a scheme two ways name is said by both, each
  * with its own scopes. A name leads to its scheme where the document
- * lists one by it, and to nothing otherwise. A requirement that names
- * no scheme is a way with none. What is no requirement says nothing: a
- * list that is none, an entry that is no mapping, a scope that is no
- * text.
+ * lists one by it; a name the document defines no scheme by leads
+ * nowhere and is said to be one. A requirement that names no scheme is
+ * a way with none. What is no requirement says nothing: a list that is
+ * none, an entry that is no mapping, a scope that is no text.
  *
  * A list asks for a scheme where any of its ways names it, by a name of
  * the requirement's own.
+ *
+ * An operation's sign-in says whose its ways are: the document's where
+ * it writes no list, its own where the list it writes holds an entry,
+ * none where that list is empty — wherever the operation is written,
+ * and whatever the document itself asks.
  */
 
 import type { OpenApiReading } from '@openheaders/ui/workbench/components/specs/openapi-reading';
 import {
   openApiSecurityAsksFor,
   openApiSecurityWays,
+  openApiSignIn,
 } from '@openheaders/ui/workbench/components/specs/openapi-security';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
@@ -88,11 +94,33 @@ describe('the ways a list of security requirements of an OpenAPI text accepts', 
     ]);
   });
 
-  it('lead nowhere from a name the document lists no scheme by', () => {
+  it('lead nowhere from a name the document defines no scheme by, and say it is one', () => {
     const reading = notesAsking(`security:
   - legacyToken: []
+    bearerAuth: []
+  - constructor: ['notes:read']
 `);
-    expect(documentWays(reading)).toEqual([{ schemes: [{ name: 'legacyToken', scopes: [] }] }]);
+    expect(documentWays(reading)).toEqual([
+      {
+        schemes: [
+          { name: 'legacyToken', unknown: true, scopes: [] },
+          { name: 'bearerAuth', outlineKey: 'securityScheme:bearerAuth', scopes: [] },
+        ],
+      },
+      { schemes: [{ name: 'constructor', unknown: true, scopes: ['notes:read'] }] },
+    ]);
+  });
+
+  it('say every name is of no scheme in a document that defines none', () => {
+    const reading = readingOf(`openapi: 3.1.0
+info:
+  title: Bare
+  version: 1.0.0
+security:
+  - bearerAuth: []
+paths: {}
+`);
+    expect(documentWays(reading)).toEqual([{ schemes: [{ name: 'bearerAuth', unknown: true, scopes: [] }] }]);
   });
 
   it('hold a way with no scheme for a requirement that names none', () => {
@@ -146,5 +174,63 @@ describe('whether a list of security requirements of an OpenAPI text asks for a 
     expect(openApiSecurityAsksFor([], 'bearerAuth')).toBe(false);
     expect(openApiSecurityAsksFor({ bearerAuth: [] }, 'bearerAuth')).toBe(false);
     expect(openApiSecurityAsksFor(['bearerAuth'], 'bearerAuth')).toBe(false);
+  });
+});
+
+describe('the sign-in of an operation of an OpenAPI text', () => {
+  const DOCUMENT_WAYS = [
+    { schemes: [{ name: 'bearerAuth', outlineKey: 'securityScheme:bearerAuth', scopes: [] }] },
+    { schemes: [{ name: 'oauth2', outlineKey: 'securityScheme:oauth2', scopes: ['notes:read'] }] },
+  ];
+
+  /** The sign-in of the operation an outline key is the row of. */
+  function signInOf(reading: OpenApiReading, outlineKey: string) {
+    const operation = reading.partOf(outlineKey);
+    if (operation === undefined) throw new Error(`the text has no operation ${outlineKey}`);
+    return openApiSignIn(reading, reading.read(operation).value);
+  }
+
+  it('is the document’s where the operation writes no list', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(signInOf(reading, 'operation:/notes:get')).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+    // Wherever the operation is written: under a webhook, and under a reusable path item a path names.
+    expect(signInOf(reading, 'webhook:noteChanged:operation:post')).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+    expect(signInOf(reading, 'operation:/me:get')).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+  });
+
+  it('is its own where the list it writes holds an entry, whatever the document asks', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(signInOf(reading, 'operation:/notes:post')).toEqual({
+      whose: 'own',
+      ways: [{ schemes: [{ name: 'oauth2', outlineKey: 'securityScheme:oauth2', scopes: ['notes:write'] }] }],
+    });
+  });
+
+  it('is none where the list it writes is empty', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(signInOf(reading, 'operation:/notes/{noteId}:delete')).toEqual({ whose: 'none', ways: [] });
+  });
+
+  it('is the document’s with no way where neither writes a list, and none all the same where the operation’s is empty', () => {
+    const reading = notesAsking('');
+    expect(signInOf(reading, 'operation:/notes:get')).toEqual({ whose: 'document', ways: [] });
+    expect(signInOf(reading, 'operation:/notes/{noteId}:delete')).toEqual({ whose: 'none', ways: [] });
+    expect(signInOf(reading, 'operation:/notes:post').whose).toBe('own');
+  });
+
+  it('is the document’s where what the operation writes under the keyword is no list', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiSignIn(reading, { security: null })).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+    expect(openApiSignIn(reading, { security: { bearerAuth: [] } })).toEqual({
+      whose: 'document',
+      ways: DOCUMENT_WAYS,
+    });
+    expect(openApiSignIn(reading, {})).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+    expect(openApiSignIn(reading, undefined)).toEqual({ whose: 'document', ways: DOCUMENT_WAYS });
+  });
+
+  it('is its own with no way where its list holds nothing that is a requirement', () => {
+    const reading = readingOf(NOTES_HTTP);
+    expect(openApiSignIn(reading, { security: ['bearerAuth'] })).toEqual({ whose: 'own', ways: [] });
   });
 });

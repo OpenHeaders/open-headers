@@ -4133,6 +4133,22 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes']);
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // How a call signs in reads as rows of chips, a row an accepted way. The operation writes no list, so
+  // the one way is the document's: its scheme the link to its part, with nothing that sets it apart from
+  // another way, and one line under it that says whose it is. Nothing of the row is a press.
+  const way = operation.getByTestId('spec-card-way');
+  await expect(way).toHaveCount(1);
+  await expect(way.getByTestId('spec-card-way-schemes')).toHaveText('BearerAuth');
+  await expect(way.getByTestId('spec-card-way-or')).toHaveCount(0);
+  await expect(way.getByTestId('spec-card-scope')).toHaveCount(0);
+  await expect(way.locator('[data-testid="spec-card-scheme"][data-unknown="false"]')).toHaveCount(1);
+  await expect(way.locator('[data-testid="spec-card-go"][data-outline-key="securityScheme:BearerAuth"]')).toHaveCount(
+    1,
+  );
+  await expect(way.getByRole('button')).toHaveCount(0);
+  await expect(operation.getByTestId('spec-card-ways-from')).toHaveText('From the document’s Security');
+  await expect(operation.getByTestId('spec-card-ways-none')).toHaveCount(0);
+
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
   // reusable part goes by its key, so its row has Rename.
   await operation.locator('[data-testid="spec-card-go"][data-outline-key="schema:Note"]').first().click();

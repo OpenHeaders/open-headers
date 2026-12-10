@@ -30,8 +30,11 @@ export type {
   SpecCardHeadingLabel,
   SpecCardLink,
   SpecCardNote,
+  SpecCardScheme,
   SpecCardSection,
   SpecCardTypePart,
+  SpecCardWay,
+  SpecCardWaysOf,
 } from './spec-card-shapes';
 
 /** A text's document as its format's cards read it: through the format's reader. */
@@ -101,7 +104,8 @@ export function namesAnotherFile(body: SpecCardBody): boolean {
   const elsewhere = (section: SpecCardSection): boolean => {
     if (section.ref?.external === true) return true;
     if (section.kind === 'links') return section.links.some((link) => link.external === true);
-    if (section.kind === 'lines') return false;
+    // A scheme is named by its name, never by a reference.
+    if (section.kind === 'lines' || section.kind === 'ways') return false;
     if (section.kind === 'parts') return section.sections.some(elsewhere);
     return (
       section.of.some((part) => part.external === true) ||

@@ -34,13 +34,12 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tag } from 'antd';
 import type React from 'react';
 import { useRef, useState } from 'react';
-import { PartLink } from '../../panels/spec-preview/SpecCardView';
+import { CHIP_STYLE, PartLink } from '../../panels/spec-preview/SpecCardView';
 import { type SpecValueMembers, specMemberRefuses } from '../spec-value-members';
 import SpecVisualInput from './SpecVisualInput';
 import SpecVisualKnown from './SpecVisualKnown';
 import './spec-visual.css';
 
-const CHIP_STYLE: React.CSSProperties = { fontSize: 11, lineHeight: '16px', marginInlineEnd: 4 };
 const FIELD_STYLE: React.CSSProperties = { fontFamily: 'inherit', fontSize: 'inherit', fontWeight: 'inherit' };
 
 interface SpecVisualMembersProps {

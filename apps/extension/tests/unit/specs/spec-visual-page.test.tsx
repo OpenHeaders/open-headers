@@ -4758,6 +4758,92 @@ describe('an OpenAPI text on the page', () => {
     });
   });
 
+  describe('how a call of an open operation signs in', () => {
+    const CREATE_NOTE = 'operation:/notes:post';
+    const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
+    /** The rows an open row draws, a row a way: what sets it apart, its schemes, the scopes asked. */
+    const waysOf = (outlineKey: string) =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-way')
+        .map((way) => ({
+          or: within(way).queryByTestId('spec-card-way-or')?.textContent ?? null,
+          schemes: within(way).getByTestId('spec-card-way-schemes').textContent,
+          scopes: within(way)
+            .queryAllByTestId('spec-card-scope')
+            .map((scope) => scope.textContent),
+        }));
+    /** The section of an open row under the heading a call's sign-in has. */
+    function signIn(outlineKey: string): HTMLElement {
+      const heading = within(rowOf(outlineKey))
+        .getAllByTestId('spec-card-heading')
+        .find((drawn) => drawn.textContent === 'Authorization');
+      const section = heading?.closest('section');
+      if (section === null || section === undefined) throw new Error(`the row ${outlineKey} draws no sign-in`);
+      return section;
+    }
+
+    it('is the document’s ways where it writes no list: a row a way, and one line that leads to the document’s own', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(waysOf(LIST_NOTES)).toEqual([
+        { or: '', schemes: 'bearerAuth', scopes: [] },
+        { or: 'or', schemes: 'oauth2', scopes: ['notes:read'] },
+      ]);
+      const from = within(signIn(LIST_NOTES)).getByTestId('spec-card-ways-from');
+      expect(from.textContent).toBe('From the document’s Security');
+      fireEvent.click(within(from).getByTestId('spec-card-go'));
+      expect(asked.onReveal.mock.calls.at(-1)).toEqual(['security']);
+      // A scheme's chip is the link to its part.
+      const [bearer] = within(signIn(LIST_NOTES)).getAllByTestId('spec-card-scheme');
+      fireEvent.click(within(bearer).getByTestId('spec-card-go'));
+      expect(asked.onReveal.mock.calls.at(-1)).toEqual(['securityScheme:bearerAuth']);
+      // The rows are read: nothing of them is a press that writes.
+      expect(within(signIn(LIST_NOTES)).queryAllByRole('button')).toEqual([]);
+      expect(asked.onMember).not.toHaveBeenCalled();
+      expect(asked.onValue).not.toHaveBeenCalled();
+    });
+
+    it('is its own ways where it writes a list, with no line on whose they are', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes', CREATE_NOTE);
+      expect(waysOf(CREATE_NOTE)).toEqual([{ or: null, schemes: 'oauth2', scopes: ['notes:write'] }]);
+      expect(within(signIn(CREATE_NOTE)).queryByTestId('spec-card-ways-from')).toBeNull();
+      expect(within(signIn(CREATE_NOTE)).queryByTestId('spec-card-ways-none')).toBeNull();
+    });
+
+    it('is one line alone where the list it writes is empty', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(within(signIn(DELETE_NOTE)).getByTestId('spec-card-ways-none').textContent).toBe('No sign-in is asked.');
+      expect(waysOf(DELETE_NOTE)).toEqual([]);
+      expect(within(signIn(DELETE_NOTE)).queryByTestId('spec-card-ways-from')).toBeNull();
+    });
+
+    it('reads the same in the row of a requirement of the document’s own: one way, no word on whose', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('security', 'security:1');
+      expect(openRows()).toEqual(['security:1']);
+      expect(waysOf('security:1')).toEqual([{ or: null, schemes: 'oauth2', scopes: ['notes:read'] }]);
+      expect(within(rowOf('security:1')).queryByTestId('spec-card-ways-from')).toBeNull();
+      expect(within(rowOf('security:1')).queryByTestId('spec-card-link')).toBeNull();
+    });
+
+    it('reads the same on a text that takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      expect(waysOf(LIST_NOTES)).toEqual([
+        { or: '', schemes: 'bearerAuth', scopes: [] },
+        { or: 'or', schemes: 'oauth2', scopes: ['notes:read'] },
+      ]);
+    });
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

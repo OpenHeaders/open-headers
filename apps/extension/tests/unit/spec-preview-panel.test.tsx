@@ -6,8 +6,9 @@
  * one line over a text that no longer parses, a name in the card that
  * leads to its part, a plain value drawn as text, a description drawn
  * as markdown with a picture as a link — the part's, and a field's own
- * in its row's letters — and nothing derived while the window does not
- * show.
+ * in its row's letters — how a call signs in as rows of chips, with
+ * whose those ways are in one line, and nothing derived while the
+ * window does not show.
  */
 
 import SpecPreviewPanel from '@openheaders/ui/workbench/components/panels/spec-preview/SpecPreviewPanel';
@@ -30,6 +31,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
+import { NOTES_HTTP } from '../__fixtures__/openapi-notes';
 
 const NOTES_API = `openapi: 3.1.0
 info:
@@ -486,6 +488,107 @@ describe('SpecPreviewPanel', () => {
     expect(field?.querySelector('[data-testid="spec-card-field-type"]')?.textContent).toBe('integer');
     fireEvent.click(within(lead).getByTestId('spec-card-go'));
     expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'component:parameters:limit' });
+  });
+
+  describe('how a call signs in, in an OpenAPI text', () => {
+    /** The rows the card draws, a row a way: what sets it apart, its schemes, whose scopes and the scopes. */
+    const ways = () =>
+      screen.queryAllByTestId('spec-card-way').map((way) => ({
+        or: within(way).queryByTestId('spec-card-way-or')?.textContent ?? null,
+        schemes: within(way).getByTestId('spec-card-way-schemes').textContent,
+        scopesOf: within(way)
+          .queryAllByTestId('spec-card-scopes-of')
+          .map((label) => label.textContent),
+        scopes: within(way)
+          .queryAllByTestId('spec-card-scope')
+          .map((scope) => scope.textContent),
+      }));
+    const headings = () => screen.getAllByTestId('spec-card-heading').map((node) => node.textContent);
+
+    it('draws the document’s ways under an operation that writes no list: a row a way, and one line that leads to them', () => {
+      sayOutline(false, NOTES_HTTP);
+      publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+      renderPanel(SPEC_TAB);
+      expect(headings()).toContain('Authorization');
+      expect(ways()).toEqual([
+        { or: '', schemes: 'bearerAuth', scopesOf: [], scopes: [] },
+        { or: 'or', schemes: 'oauth2', scopesOf: ['Scopes'], scopes: ['notes:read'] },
+      ]);
+      expect(screen.queryByTestId('spec-card-ways-none')).toBeNull();
+      // A scheme is the link to its own part.
+      const [, oauth2] = screen.getAllByTestId('spec-card-scheme');
+      expect(oauth2.getAttribute('data-unknown')).toBe('false');
+      fireEvent.click(within(oauth2).getByTestId('spec-card-go'));
+      expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'securityScheme:oauth2' });
+      // The line under the rows says whose they are, and leads to the document's own list.
+      const from = screen.getByTestId('spec-card-ways-from');
+      expect(from.textContent).toBe('From the document’s Security');
+      fireEvent.click(within(from).getByTestId('spec-card-go'));
+      expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'security' });
+    });
+
+    it('draws an operation’s own ways with no such line, and one line alone where it asks for none', () => {
+      sayOutline(false, NOTES_HTTP);
+      publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:post']);
+      renderPanel(SPEC_TAB);
+      // One way alone has no column for what sets it apart.
+      expect(ways()).toEqual([{ or: null, schemes: 'oauth2', scopesOf: ['Scopes'], scopes: ['notes:write'] }]);
+      expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
+
+      act(() =>
+        publishSpecLiveCaret('spc00001', ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete']),
+      );
+      expect(headings()).toContain('Authorization');
+      expect(textOf('spec-card-ways-none')).toBe('No sign-in is asked.');
+      expect(ways()).toEqual([]);
+      expect(screen.queryByTestId('spec-card-ways')).toBeNull();
+      expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
+    });
+
+    it('says the schemes of one way together, whose scopes each run is, a name of no scheme, and a way with none', () => {
+      const own = NOTES_HTTP.replace(
+        "      security:\n        - oauth2: ['notes:write']\n",
+        "      security:\n        - oauth2: ['notes:write', 'notes:read']\n          bearerAuth: []\n        - legacyToken: []\n        - {}\n",
+      );
+      expect(own).not.toBe(NOTES_HTTP);
+      sayOutline(false, own);
+      publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:post']);
+      renderPanel(SPEC_TAB);
+      expect(ways()).toEqual([
+        { or: '', schemes: 'oauth2andbearerAuth', scopesOf: ['oauth2Scopes'], scopes: ['notes:write', 'notes:read'] },
+        { or: 'or', schemes: 'legacyToken', scopesOf: [], scopes: [] },
+        { or: 'or', schemes: 'No sign-in', scopesOf: [], scopes: [] },
+      ]);
+      const unknown = screen
+        .getAllByTestId('spec-card-scheme')
+        .map((chip) => [
+          chip.getAttribute('data-scheme'),
+          chip.getAttribute('data-unknown'),
+          within(chip).queryByTestId('spec-card-go') !== null,
+        ]);
+      expect(unknown).toEqual([
+        ['oauth2', 'false', true],
+        ['bearerAuth', 'false', true],
+        ['legacyToken', 'true', false],
+      ]);
+    });
+
+    it('draws the document’s own ways in its head and a requirement’s one way, with no word on whose they are', () => {
+      sayOutline(false, NOTES_HTTP);
+      publishSpecLiveCaret('spc00001', []);
+      renderPanel(SPEC_TAB);
+      expect(headings()).toEqual(['Servers', 'Authorization']);
+      expect(ways().map(({ or, schemes }) => [or, schemes])).toEqual([
+        ['', 'bearerAuth'],
+        ['or', 'oauth2'],
+      ]);
+      expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
+
+      act(() => publishSpecLiveCaret('spc00001', ['security', 'security:1']));
+      expect(ways()).toEqual([{ or: null, schemes: 'oauth2', scopesOf: ['Scopes'], scopes: ['notes:read'] }]);
+      expect(screen.queryByTestId('spec-card-ways-from')).toBeNull();
+      expect(screen.queryByTestId('spec-card-link')).toBeNull();
+    });
   });
 
   it('keeps a heading over a list’s place alone, and a section with no heading that names the part it is of', () => {

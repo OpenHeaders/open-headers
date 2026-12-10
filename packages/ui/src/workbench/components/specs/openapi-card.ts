@@ -9,7 +9,7 @@
  * parameter and a header `openapi-parameter-card`'s. The cards here are
  * the rest: a server its variables, a tag the operations that name it,
  * a schema its fields, a security scheme its flows, a security
- * requirement its schemes.
+ * requirement the one way to sign in it is (`openapi-security`).
  *
  * The readings every format shares are `spec-reading-card`'s and
  * `spec-schema-card`'s. What a card has no reading of it draws as the
@@ -20,18 +20,13 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
-import {
-  authorizationSection,
-  type OpenApiPartCard,
-  openApiCardReader,
-  schemeLinks,
-  usedBySection,
-} from './openapi-card-readings';
+import { authorizationSection, type OpenApiPartCard, openApiCardReader, usedBySection } from './openapi-card-readings';
 import { exampleCard, linkCard, requestBodyCard, responseCard } from './openapi-content-card';
 import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
 import { callbackCard, operationCard, pathItemCard } from './openapi-operation-card';
 import { parameterCard } from './openapi-parameter-card';
 import type { OpenApiFollowed, OpenApiPartKind, OpenApiReading } from './openapi-reading';
+import { openApiSecurityWays } from './openapi-security';
 import {
   fieldsSection,
   linksSection,
@@ -39,6 +34,7 @@ import {
   type SpecCardBody,
   type SpecCardLink,
   type SpecCardSection,
+  waysSection,
 } from './spec-card-shapes';
 import { isRecord, own, text } from './spec-doc-values';
 import { heldBy } from './spec-reading';
@@ -144,10 +140,11 @@ const securitySchemeCard: OpenApiPartCard = ({ reading }, base, _part, read) => 
   };
 };
 
-const requirementCard: OpenApiPartCard = (reader, base, _part, read) => {
-  const links = schemeLinks(reader, [read.value]);
-  return links.length > 0 ? { ...base, sections: [linksSection(null, links)] } : base;
-};
+/** A requirement is one way to sign in: the schemes it needs together, or none where it accepts a call with no sign-in. */
+const requirementCard: OpenApiPartCard = ({ reading }, base, _part, read) => ({
+  ...base,
+  sections: [waysSection(null, openApiSecurityWays(reading, [read.value]))],
+});
 
 const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {
   servers: serverCard,
@@ -175,7 +172,7 @@ export function openApiHeadFacts(reading: OpenApiReading, format: SpecFormat): S
 
 /**
  * The head's card: what the document says of itself, then its servers
- * as names that lead to them and the schemes every call must carry.
+ * as names that lead to them and the ways every call may sign in.
  */
 export function openApiHeadCard(reading: OpenApiReading, format: SpecFormat): SpecCardBody {
   const facts = openApiHeadFacts(reading, format);

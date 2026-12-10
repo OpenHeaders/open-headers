@@ -43,6 +43,16 @@
  * a section lists by its name says the reusable part it stands for on
  * a line of its own under its first; one that is a label and its value
  * says it after the value.
+ *
+ * How a call may sign in reads as rows of chips, a row an accepted way:
+ * "or" before every row but the first, the schemes a way needs together
+ * with "and" between them, then the scopes asked of a scheme. A scheme
+ * is the link to its own part; a name the document defines no scheme by
+ * reads as written, in the warning's colour. A way that needs no scheme
+ * says so in a chip of its own. Under the ways an operation takes from
+ * the document stands one quiet line that leads to the document's own;
+ * an operation that asks for no sign-in says so in one line and has no
+ * row.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -61,8 +71,11 @@ import type {
   SpecCardHeadingLabel,
   SpecCardLink,
   SpecCardNote,
+  SpecCardScheme,
   SpecCardSection,
   SpecCardTypePart,
+  SpecCardWay,
+  SpecCardWaysOf,
 } from '../../specs/spec-card';
 import './spec-card.css';
 
@@ -138,6 +151,8 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
+/** The chip a member of a list stands as: a scheme and a scope here, a value and a tag on a spec's page. */
+export const CHIP_STYLE: React.CSSProperties = { fontSize: 11, lineHeight: '16px', marginInlineEnd: 4 };
 export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
 
 function headingText(heading: SpecCardHeading, t: Translate): string {
@@ -534,6 +549,116 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
   );
 };
 
+/** A scheme a way needs, as a chip: the link to its own part, or its name as written where the document defines none by it. */
+const SchemeChip: React.FC<{ scheme: SpecCardScheme; onReveal: Reveal }> = ({ scheme, onReveal }) => {
+  const { token } = theme.useToken();
+  const unknown = scheme.unknown === true;
+  return (
+    <Tag style={CHIP_STYLE} data-testid="spec-card-scheme" data-scheme={scheme.name} data-unknown={unknown}>
+      {scheme.outlineKey !== undefined ? (
+        <PartLink outlineKey={scheme.outlineKey} onReveal={onReveal}>
+          {scheme.name}
+        </PartLink>
+      ) : (
+        <span style={unknown ? { fontFamily: MONO, color: token.colorWarningText } : undefined}>{scheme.name}</span>
+      )}
+    </Tag>
+  );
+};
+
+/**
+ * The accepted ways to sign in, a row a way: what sets it apart from
+ * the way before, the schemes it needs, the scopes asked of them. Where
+ * a way needs two schemes, the scopes of each are led by its name.
+ */
+const WayRows: React.FC<{
+  ways: readonly SpecCardWay[];
+  whose: SpecCardWaysOf | undefined;
+  documentKey: string | undefined;
+  onReveal: Reveal;
+}> = ({ ways, whose, documentKey, onReveal }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  if (whose === 'none') {
+    return (
+      <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-ways-none">
+        {t('workbench.editors.spec.preview.ways.none')}
+      </div>
+    );
+  }
+  const many = ways.length > 1;
+  const quiet = token.colorTextSecondary;
+  const fromDocument = t('workbench.editors.spec.preview.ways.fromDocument');
+  return (
+    <>
+      <div
+        className={many ? 'oh-spec-card-ways oh-spec-card-ways-many' : 'oh-spec-card-ways'}
+        data-testid="spec-card-ways"
+      >
+        {ways.map((way, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the ways of one list never reorder
+          <div key={index} className="oh-spec-card-way" data-testid="spec-card-way">
+            {many && (
+              <span className="oh-spec-card-way-cell" style={{ color: quiet }} data-testid="spec-card-way-or">
+                {index > 0 && t('workbench.editors.spec.preview.ways.or')}
+              </span>
+            )}
+            <span className="oh-spec-card-way-cell" data-testid="spec-card-way-schemes">
+              {way.schemes.length === 0 && (
+                <Tag style={CHIP_STYLE} data-testid="spec-card-way-open">
+                  {t('workbench.editors.spec.preview.ways.noSignIn')}
+                </Tag>
+              )}
+              {way.schemes.map((scheme, at) => (
+                <Fragment key={scheme.name}>
+                  {at > 0 && (
+                    <span style={{ color: quiet, marginInlineEnd: 6 }}>
+                      {t('workbench.editors.spec.preview.ways.and')}
+                    </span>
+                  )}
+                  <SchemeChip scheme={scheme} onReveal={onReveal} />
+                </Fragment>
+              ))}
+            </span>
+            <span className="oh-spec-card-way-cell" data-testid="spec-card-way-scopes">
+              {way.schemes.map(
+                (scheme) =>
+                  scheme.scopes.length > 0 && (
+                    <Fragment key={scheme.name}>
+                      <span style={{ color: quiet, marginInlineEnd: 8 }} data-testid="spec-card-scopes-of">
+                        {way.schemes.length > 1 && (
+                          <span style={{ fontFamily: MONO, fontSize: 11, marginInlineEnd: 4 }}>{scheme.name}</span>
+                        )}
+                        {t('workbench.editors.spec.preview.fact.scopes')}
+                      </span>
+                      {scheme.scopes.map((scope, place) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: one scope may stand twice, in the text's order
+                        <Tag key={place} style={CHIP_STYLE} data-testid="spec-card-scope">
+                          <span style={{ fontFamily: MONO }}>{scope}</span>
+                        </Tag>
+                      ))}
+                    </Fragment>
+                  ),
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      {whose === 'document' && (
+        <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-ways-from">
+          {documentKey !== undefined ? (
+            <PartLink outlineKey={documentKey} onReveal={onReveal} quiet>
+              {fromDocument}
+            </PartLink>
+          ) : (
+            fromDocument
+          )}
+        </div>
+      )}
+    </>
+  );
+};
+
 const Section: React.FC<{
   section: SpecCardSection;
   onReveal: Reveal;
@@ -663,6 +788,9 @@ const Section: React.FC<{
           section.links.map((link) => (
             <LinkRow key={`${link.outlineKey ?? ''}\n${link.label}`} link={link} onReveal={onReveal} />
           )))}
+      {section.kind === 'ways' && (
+        <WayRows ways={section.ways} whose={section.whose} documentKey={section.documentKey} onReveal={onReveal} />
+      )}
       {section.kind === 'lines' && (
         <pre
           style={{

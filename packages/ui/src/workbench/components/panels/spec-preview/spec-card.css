@@ -109,6 +109,35 @@
   overflow-wrap: anywhere;
 }
 
+/* The accepted ways to sign in: a way a row, one column a kind of thing
+ * it says — what sets it apart from the way before, the schemes it
+ * needs, the scopes asked of them — so each stands at one place down
+ * the rows. One way alone has no column for what sets it apart. */
+.oh-spec-card-ways {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+}
+
+.oh-spec-card-ways-many {
+  grid-template-columns: max-content fit-content(60%) minmax(0, 1fr);
+}
+
+/* A way's cells are the grid's own, so the columns hold down the rows. */
+.oh-spec-card-way {
+  display: contents;
+}
+
+.oh-spec-card-way-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 4px;
+  min-width: 0;
+  padding: 3px 0;
+}
+
 /* What an entry written in place says by sections of its own — a
  * response's headers, bodies and links: set in from its heading, each
  * a step under the one before. */

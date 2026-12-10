@@ -281,6 +281,12 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.heading.variables': 'Variables',
   'workbench.editors.spec.preview.heading.usedBy': 'Used by',
   'workbench.editors.spec.preview.usedByNone': 'Nothing refers to it.',
+  // The accepted ways to sign in: what stands between two ways, between two schemes of one way, and for none.
+  'workbench.editors.spec.preview.ways.or': 'or',
+  'workbench.editors.spec.preview.ways.and': 'and',
+  'workbench.editors.spec.preview.ways.noSignIn': 'No sign-in',
+  'workbench.editors.spec.preview.ways.none': 'No sign-in is asked.',
+  'workbench.editors.spec.preview.ways.fromDocument': 'From the document’s Security',
   'workbench.editors.spec.preview.heading.payload': 'Payload',
   'workbench.editors.spec.preview.heading.example': 'Example',
   'workbench.editors.spec.preview.heading.reply': 'Reply',

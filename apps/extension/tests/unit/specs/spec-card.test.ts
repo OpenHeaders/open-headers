@@ -253,6 +253,9 @@ function everyLead(text: string, groups: readonly SpecOutlineNode[]): string[] {
     if (section.ref?.outlineKey !== undefined) keys.push(section.ref.outlineKey);
     if (section.kind === 'links') {
       keys.push(...section.links.flatMap((link) => link.outlineKey ?? []));
+    } else if (section.kind === 'ways') {
+      if (section.documentKey !== undefined) keys.push(section.documentKey);
+      keys.push(...section.ways.flatMap((way) => way.schemes.flatMap((scheme) => scheme.outlineKey ?? [])));
     } else if (section.kind === 'parts') {
       section.sections.forEach(read);
     } else if (section.kind === 'fields') {
@@ -282,11 +285,18 @@ describe('an operation’s card', () => {
     });
   });
 
-  it('names the schemes a call must carry, each leading to its own part', () => {
-    expect(linksOf(labelled(card, 'authorization'))).toEqual([
-      { label: 'ApiKey', outlineKey: 'securityScheme:ApiKey' },
-      { label: 'Login', outlineKey: 'securityScheme:Login', detail: 'notes:read' },
-    ]);
+  it('says how a call signs in: the document’s ways, each a row of its schemes, and that they are the document’s', () => {
+    expect(labelled(card, 'authorization')).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      ways: [
+        { schemes: [{ name: 'ApiKey', outlineKey: 'securityScheme:ApiKey', scopes: [] }] },
+        { schemes: [{ name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] }] },
+      ],
+      whose: 'document',
+      documentKey: 'security',
+    });
   });
 
   it('names its tags as marks, one the document lists leading to it with its description, and says where their list is written', () => {
@@ -384,13 +394,54 @@ describe('an operation’s card', () => {
     expect(card.external).toBe(true);
   });
 
-  it('reads as its path where it has no summary, and carries no scheme where it asks for none', () => {
+  it('reads as its path where it has no summary, and says no sign-in is asked where it writes an empty list', () => {
     const post = notesCard('paths', 'path:/notes', 'operation:/notes:post');
     expect(post.title).toBe('/notes');
     expect(post.method).toBe('POST');
     expect(post.where[2]).toEqual({ text: 'POST' });
-    expect(post.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'authorization')).toBe(false);
+    expect(labelled(post, 'authorization')).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      ways: [],
+      whose: 'none',
+    });
     expect(post.external).toBe(false);
+  });
+
+  it('says its own ways where it writes a list: schemes of one way together, a name of no scheme marked, a way with none', () => {
+    const own = NOTES_API.replace(
+      '      security: []\n',
+      '      security:\n        - Login: [notes:read]\n          ApiKey: []\n        - Legacy: []\n        - {}\n',
+    );
+    expect(own).not.toBe(NOTES_API);
+    const post = cardAt(own, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:post']);
+    expect(labelled(post, 'authorization')).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      ways: [
+        {
+          schemes: [
+            { name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] },
+            { name: 'ApiKey', outlineKey: 'securityScheme:ApiKey', scopes: [] },
+          ],
+        },
+        { schemes: [{ name: 'Legacy', unknown: true, scopes: [] }] },
+        { schemes: [] },
+      ],
+      whose: 'own',
+    });
+  });
+
+  it('says nothing of a sign-in where it writes no list and the document asks for none', () => {
+    const open = NOTES_API.replace('security:\n  - ApiKey: []\n  - Login: [notes:read]\n', '');
+    expect(open).not.toBe(NOTES_API);
+    const get = cardAt(open, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:get']);
+    expect(get.sections.some((s) => s.heading?.kind === 'label' && s.heading.label === 'authorization')).toBe(false);
+    // An empty list of its own still says none is asked.
+    const post = cardAt(open, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:post']);
+    expect(labelled(post, 'authorization')).toMatchObject({ kind: 'ways', ways: [], whose: 'none' });
   });
 
   it('reads its body’s fields through the schema it names, every part of an allOf', () => {
@@ -481,7 +532,16 @@ describe('the other OpenAPI cards', () => {
       { label: 'https://api.openheaders.io/v1/', outlineKey: 'server:0', detail: 'Production' },
       { label: 'https://{region}.openheaders.io', outlineKey: 'server:1' },
     ]);
-    expect(linksOf(labelled(card, 'authorization')).map((link) => link.label)).toEqual(['ApiKey', 'Login']);
+    // The document's own ways are no one else's: the section says none of whose they are.
+    expect(labelled(card, 'authorization')).toEqual({
+      kind: 'ways',
+      heading: { kind: 'label', label: 'authorization' },
+      chips: [],
+      ways: [
+        { schemes: [{ name: 'ApiKey', outlineKey: 'securityScheme:ApiKey', scopes: [] }] },
+        { schemes: [{ name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] }] },
+      ],
+    });
   });
 
   it('gives a group its parts as links, each part that holds parts under its own heading', () => {
@@ -527,7 +587,7 @@ describe('the other OpenAPI cards', () => {
     ]);
   });
 
-  it('gives a server its variables, a tag its operations, a requirement its schemes', () => {
+  it('gives a server its variables, a tag its operations, a requirement the one way it is', () => {
     const server = notesCard('servers', 'server:1');
     expect(server.title).toBe('https://{region}.openheaders.io');
     expect(fieldsOf(labelled(server, 'variables'))).toMatchObject([
@@ -546,8 +606,13 @@ describe('the other OpenAPI cards', () => {
       { label: '/notes', outlineKey: 'operation:/notes:get', method: 'GET', detail: 'List notes' },
       { label: '/notes', outlineKey: 'operation:/notes:post', method: 'POST' },
     ]);
-    expect(linksOf(notesCard('security', 'security:1').sections[0])).toEqual([
-      { label: 'Login', outlineKey: 'securityScheme:Login', detail: 'notes:read' },
+    expect(notesCard('security', 'security:1').sections).toEqual([
+      {
+        kind: 'ways',
+        heading: null,
+        chips: [],
+        ways: [{ schemes: [{ name: 'Login', outlineKey: 'securityScheme:Login', scopes: ['notes:read'] }] }],
+      },
     ]);
   });
 
