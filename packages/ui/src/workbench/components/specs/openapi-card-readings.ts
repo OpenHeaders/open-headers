@@ -33,6 +33,7 @@ import { openApiComponentKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
+import { openApiTagListed } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
 import {
@@ -140,13 +141,12 @@ export function tagNames(reading: OpenApiReading, read: OpenApiFollowed): SpecCa
   return list(own(read.value, 'tags')).flatMap((entry): SpecCardTypePart[] => {
     const name = text(entry);
     if (name === undefined) return [];
-    const tag = reading.tags.find((held) => held.name === name);
-    const detail = tag !== undefined ? text(own(reading.read(tag).value, 'description')) : undefined;
+    const listed = openApiTagListed(reading, name);
     return [
       {
         text: name,
-        ...(tag !== undefined ? { outlineKey: tag.outlineKey } : {}),
-        ...(detail !== undefined ? { detail } : {}),
+        ...(listed !== undefined ? { outlineKey: listed.outlineKey } : {}),
+        ...(listed?.description !== undefined ? { detail: listed.description } : {}),
       },
     ];
   });
