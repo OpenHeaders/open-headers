@@ -4291,6 +4291,45 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(exampleBox.locator('.view-lines')).toContainText('"note_2"');
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // The shown example's name is a press among the names: a name the one beside it goes by is marked, and
+  // the name typed is written for it, the example still the one shown. Over its box stands the fold of what
+  // it does not say yet: its summary, written at a press and then typed where it reads. The page's undo key
+  // takes the three back, a step each.
+  const shownName = examples.locator('[data-testid="spec-card-turn"][data-on="true"]').getByTestId('spec-visual-value');
+  const exampleLine = examples.getByTestId('spec-card-summary');
+  const valueField = examples.getByTestId('spec-visual-value-input');
+  await shownName.click();
+  await valueField.fill('empty');
+  await expect(examples.locator('.ant-input-status-error')).toHaveCount(1);
+  await valueField.fill('one note');
+  await valueField.press('Enter');
+  await expect(exampleNames).toHaveText(['one note', 'empty']);
+  await expect(examples.locator('[data-testid="spec-card-turn"][data-name="one note"]')).toHaveAttribute(
+    'data-on',
+    'true',
+  );
+  await expect(exampleBox.locator('.view-lines')).toContainText('"note_2"');
+  await exampleLine.getByTestId('spec-visual-field-more-press').click();
+  await exampleLine.locator('[data-testid="spec-visual-field-add"][data-field="summary"]').click();
+  await expect(exampleLine.getByTestId('spec-visual-value')).toHaveText('Example summary');
+  await expect(exampleLine.getByTestId('spec-visual-field-more-press')).toHaveCount(0);
+  await exampleLine.getByTestId('spec-visual-value').click();
+  await valueField.fill('The one note');
+  await valueField.press('Enter');
+  await expect(exampleLine.getByTestId('spec-visual-value')).toHaveText('The one note');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(exampleLine.getByTestId('spec-visual-value')).toHaveText('Example summary');
+  await page.keyboard.press(undo);
+  await expect(exampleLine.getByTestId('spec-visual-value')).toHaveCount(0);
+  await page.keyboard.press(undo);
+  await expect(exampleNames).toHaveText(['example', 'empty']);
+  await expect(examples.locator('[data-testid="spec-card-turn"][data-name="example"]')).toHaveAttribute(
+    'data-on',
+    'true',
+  );
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
   // The mark in a box's corner takes its example out, and the last one takes the key of their map with it:
   // the content type then stands with the press alone. The page's undo key brings the two back, a step
   // each, then the one with no name as it was written, then what it said before it was typed over.

@@ -58,7 +58,10 @@
  * of a content type's examples what writes one more, and in the corner
  * of an example's box what takes it out; and how a value of data the
  * text takes anew whole is drawn (`DrawData`), an example's, in the
- * place of the box it is read in;
+ * place of the box it is read in; the shown example's name among the
+ * names is the host's as a heading is (`DrawName`), its summary as a
+ * plain value is (`DrawValue`), and at that line's end stands what the
+ * example does not say yet (`DrawMore`);
  * an entry's own description is the host's to draw as a part's is; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
@@ -949,24 +952,24 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   // The one shown stays until the text holds the name asked for, and is shown again once it holds it no longer.
   const show = (name: string) => setPicked({ name, was: shown.name, place });
   const more = section.at !== undefined ? (draws.drawEntries?.more(section.at, show) ?? null) : null;
-  if (section.aside === true) {
-    // Names their author chose stand down the side of the one shown, what a host writes one more by under them.
-    return (
-      <div className="oh-spec-card-aside" style={{ marginTop: flush ? 0 : 10 }} data-testid="spec-card-aside">
-        <SpecCardNames names={members.map(({ name }) => name)} shown={place} onPick={pick} foot={more} />
-        <div className="oh-spec-card-aside-shown">
-          <Section section={shown.member} onReveal={onReveal} flush listed {...draws} />
-        </div>
-      </div>
-    );
-  }
-  // A name the text takes another for is the host's to draw, where it is the one shown — in the strip, unless
+  // A name the text takes another for is the host's to draw, where it is the one shown — among the names, unless
   // the entry says its key again on a line of its own: the name is drawn there.
   const keyed = shown.member.kind === 'parts' && shown.member.keyed !== undefined;
   const named =
     !keyed && shown.member.headingAt !== undefined && shown.heading.kind === 'text'
       ? (draws.drawName?.(shown.member.headingAt, shown.heading.text, show) ?? null)
       : null;
+  if (section.aside === true) {
+    // Names their author chose stand down the side of the one shown, what a host writes one more by under them.
+    return (
+      <div className="oh-spec-card-aside" style={{ marginTop: flush ? 0 : 10 }} data-testid="spec-card-aside">
+        <SpecCardNames names={members.map(({ name }) => name)} shown={place} onPick={pick} named={named} foot={more} />
+        <div className="oh-spec-card-aside-shown">
+          <Section section={shown.member} onReveal={onReveal} flush listed {...draws} />
+        </div>
+      </div>
+    );
+  }
   return (
     <Section
       section={shown.member}
@@ -1048,6 +1051,8 @@ const Section: React.FC<SectionProps> = ({
   const code = section.kind === 'lines' && section.code !== undefined ? section : null;
   const corner = code?.writtenAt !== undefined ? (drawEntries?.out(code.writtenAt, 'corner') ?? null) : null;
   const data = code?.at !== undefined ? (drawData?.(code.at, code.text, corner) ?? null) : null;
+  // What an entry can say and does not yet is the host's to write, beside the entry's one line.
+  const lacked = section.moreAt !== undefined ? (drawMore?.(section.moreAt) ?? null) : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -1090,9 +1095,22 @@ const Section: React.FC<SectionProps> = ({
           <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
         </div>
       )}
-      {section.summary !== undefined && (
-        <div style={{ color: token.colorTextSecondary, padding: '3px 0', overflowWrap: 'anywhere' }}>
-          {section.summary}
+      {(section.summary !== undefined || lacked !== null) && (
+        // The entry's one line, the host's press where the text takes it anew; at its end what the host writes
+        // of what the entry does not say yet, which stands alone where it says no line.
+        <div
+          className="oh-spec-card-summary"
+          style={{ color: token.colorTextSecondary }}
+          data-testid="spec-card-summary"
+        >
+          {section.summary !== undefined && (
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              {section.summaryAt !== undefined && drawValue !== undefined
+                ? drawValue(section.summaryAt, section.summary)
+                : section.summary}
+            </span>
+          )}
+          {lacked}
         </div>
       )}
       {section.note !== undefined && !said && (

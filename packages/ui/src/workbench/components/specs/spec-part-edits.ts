@@ -14,7 +14,9 @@
  * that lead to it: that its name is one a page writes anew, and that a
  * text is a name it takes, is its format's to say — the content type a
  * body of an OpenAPI text is written under, the status a response of an
- * operation is, the name a header of a response is (`openapi-open-sets`).
+ * operation is, the name a header of a response is (`openapi-open-sets`),
+ * and the name an example of a content type goes by, which is any text
+ * (`openapi-examples`).
  * `planSpecEntry` answers what such an entry is first written with, as
  * the last of the map that holds it — with that map's key where the
  * text writes none yet — and which lines go for it to be gone: a
@@ -225,9 +227,22 @@ function renaming({ key, references }: YamlRename): SpecRenaming {
 }
 
 /**
+ * Whether a text is a name the entry written at a place of an OpenAPI
+ * text takes: a member of the open set its name is of
+ * (`openapi-open-sets`), or — for an example a content type gives by
+ * name — any name an example goes by (`openapi-examples`).
+ */
+function nameFitsAt(path: readonly string[], name: string): boolean {
+  if (openApiExampleAt(path) === 'named') return openApiExampleNameFits(name);
+  const set = openApiNameSetAt(path);
+  return set !== null && openApiNameFits(set, name);
+}
+
+/**
  * Another name for an entry of `content` that is no part with a row of
  * its own — the content type a body of an OpenAPI text is written
- * under, the status a response of an operation is: its key, and every
+ * under, the status a response of an operation is, the name an example
+ * of a content type goes by: its key, and every
  * reference of the text that goes through the entry. The entry is named
  * by where it is written, so the plan is of the text as it stands. No
  * plan for a place whose name the format leaves no page to write, a
@@ -241,8 +256,7 @@ export function planSpecName(
   named: SpecPartName,
 ): SpecRenaming | null {
   if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
-  const set = openApiNameSetAt(named.path);
-  if (set === null || !openApiNameFits(set, named.name.trim())) return null;
+  if (!nameFitsAt(named.path, named.name.trim())) return null;
   const root = parseYamlRoot(content);
   const plan = root === null ? null : planYamlRenameAt(root, named.path, named.name);
   return plan === null ? null : renaming(plan);

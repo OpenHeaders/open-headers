@@ -84,6 +84,35 @@ describe('what a part of an OpenAPI text can also say', () => {
     expect(lackedBy('operation:/gone:get')).toEqual([]);
   });
 
+  it('is its summary for an example a content type writes in place, and nothing for one it names by a reference', () => {
+    const text = ['components', 'requestBodies', 'NoteInput', 'content', 'application/json', 'examples', 'text'];
+    expect(lacked(...text)).toEqual([]);
+    const bare = NOTES_HTTP.replace('              summary: A text note\n', '');
+    if (bare === NOTES_HTTP) throw new Error('the fixture writes its example otherwise');
+    expect(openApiLackedFields(readingOf(bare), text).map((field) => field.keyword)).toEqual(['summary']);
+    // Written as the example's last line, its words selected.
+    expect(written(bare, text, 'summary')).toBe(
+      bare.replace(
+        '              value:\n                title: Release checklist\n',
+        '              value:\n                title: Release checklist\n              summary: Example summary\n',
+      ),
+    );
+    const named = [
+      'paths',
+      '/notes',
+      'get',
+      'responses',
+      '200',
+      'content',
+      'application/json',
+      'examples',
+      'firstPage',
+    ];
+    expect(lacked(...named)).toEqual([]);
+    // A reusable example is a part: it says what its kind does.
+    expect(lacked('components', 'examples', 'notePage')).toEqual(['description']);
+  });
+
   it('is nothing for a part written as a reference, a callback, a requirement, or a place that is no part', () => {
     const text = NOTES_HTTP.replace(
       '    Unused:\n      type: object\n',

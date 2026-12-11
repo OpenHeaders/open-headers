@@ -159,7 +159,11 @@
  * asked of the tab as its value written anew whole, once it reads as
  * one. In the box's corner stands the mark that asks for the example
  * taken out (`SpecVisualOut`), on one named by a reference too, which
- * is read only.
+ * is read only. The name of the example shown is a press among the
+ * names, as a content type's is: any name none beside it goes by, asked
+ * of the tab as another name for the entry. Its summary is a press over
+ * its box as a plain value is, and one written in place that says none
+ * has there the fold of what it can say and does not yet.
  *
  * A description the text takes anew — an open row's part's, that of a
  * response or a request body the part writes in place, that of a
@@ -179,7 +183,8 @@
  * a field now written, the tick of a name its list holds no longer and
  * cannot name, the press of a member or a scheme taken out, the press
  * of the last scheme there was to give, the word of a response taken
- * out. A value's field hands it back
+ * out — and whatever control a step of the history itself takes away:
+ * the press of a value the step unwrites. A value's field hands it back
  * to the value.
  */
 
@@ -666,6 +671,8 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         : undefined,
     [takesParts, source, handleField],
   );
+  // A step of the text's history was asked from the page, and the page has not been read anew since.
+  const steppedRef = useRef(false);
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       const key = event.key.toLowerCase();
@@ -675,11 +682,20 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       // An input no text is typed in: the step is asked with the focus on the page, then the input has it back.
       const member = event.target instanceof HTMLInputElement ? event.target : null;
       if (member !== null) keepFocus();
+      steppedRef.current = true;
       onHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo');
       if (member?.isConnected) member.focus({ preventScroll: true });
     },
     [onHistory, keepFocus],
   );
+  // A step may unwrite what the control that held the focus stood for — a value's press: the page read anew
+  // then holds no such control, and takes the focus, so the next key lands here too.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew is what a step leaves
+  useEffect(() => {
+    if (!steppedRef.current) return;
+    steppedRef.current = false;
+    if (document.activeElement === document.body) keepFocus();
+  }, [page, keepFocus]);
 
   const rowKeys = useMemo(() => new Set(pageRows(page).map((row) => row.outlineKey)), [page]);
   const focusKey = useMemo(

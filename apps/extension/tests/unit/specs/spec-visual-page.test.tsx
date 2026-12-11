@@ -4297,7 +4297,7 @@ describe('an OpenAPI text on the page', () => {
     const names = () =>
       within(back.getAllByTestId('spec-card-names')[0])
         .getAllByTestId('spec-card-turn')
-        .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+        .map((turn) => `${turn.textContent}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
     // The first content type's: the second gives none yet, and stands under it with its press alone.
     const first = () => back.getAllByTestId('spec-card-aside')[0];
     const shown = () => {
@@ -6175,7 +6175,18 @@ describe('an OpenAPI text on the page', () => {
     const namesIn = (aside: HTMLElement) =>
       within(aside)
         .queryAllByTestId('spec-card-turn')
-        .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+        .map((turn) => `${turn.textContent}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
+    /** The press the name of the example shown is, among the names down the side. */
+    const namePress = (aside: HTMLElement) => {
+      const shown = within(aside)
+        .getAllByTestId('spec-card-turn')
+        .find((turn) => turn.getAttribute('data-on') === 'true');
+      if (shown === undefined) throw new Error('no example is shown');
+      return within(shown).getByTestId('spec-visual-value');
+    };
+    const valueField = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+    /** The line an example says of itself over its box. */
+    const summaryIn = (aside: HTMLElement) => within(aside).getByTestId('spec-card-summary');
     /** The press under a list of names that writes one more. */
     const more = (aside: HTMLElement) =>
       within(within(aside).getByTestId('spec-card-names-more')).getByTestId('spec-visual-entry-add');
@@ -6262,6 +6273,123 @@ describe('an OpenAPI text on the page', () => {
         'Defined by a reference — edit it on the referenced component.→ notePage',
       );
       expect(within(ofJson).queryByTestId('spec-visual-data')).toBeNull();
+    });
+
+    it('makes the shown example’s name a press, and asks for the name typed: never one an example beside it goes by', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      // One named by a reference goes by a name the content type writes: it is a press too.
+      expect(namePress(asides(LIST_NOTES)[0]).textContent).toBe('firstPage');
+      show(LIST_NOTES, 'empty');
+      expect(namePress(asides(LIST_NOTES)[0]).textContent).toBe('empty');
+      fireEvent.click(namePress(asides(LIST_NOTES)[0]));
+      expect(valueField().value).toBe('empty');
+      fireEvent.change(valueField(), { target: { value: 'firstPage' } });
+      expect(marked(valueField())).toBe(true);
+      fireEvent.keyDown(valueField(), ENTER);
+      expect(asked.onName).not.toHaveBeenCalled();
+      fireEvent.click(namePress(asides(LIST_NOTES)[0]));
+      fireEvent.change(valueField(), { target: { value: ' no match ' } });
+      fireEvent.keyDown(valueField(), ENTER);
+      expect(asked.onName.mock.calls).toEqual([[{ path: [...JSON_OK, 'examples', 'empty'], name: 'no match' }]]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('shows the example under the name the tab then writes, and under the one before once a step of undo takes it back', () => {
+      sayTwo();
+      renderFace();
+      open();
+      show(LIST_NOTES, 'empty');
+      fireEvent.click(namePress(asides(LIST_NOTES)[0]));
+      fireEvent.change(valueField(), { target: { value: 'none' } });
+      fireEvent.keyDown(valueField(), ENTER);
+      const renamed = TWO.replace('                empty:\n', '                none:\n');
+      expect(renamed).not.toBe(TWO);
+      act(() => sayOutline(renamed, false, 'yaml', 'openapi-3.1'));
+      expect(namesIn(asides(LIST_NOTES)[0])).toEqual(['firstPage', 'none*']);
+      expect(boxIn(asides(LIST_NOTES)[0]).value).toBe('{\n  "items": []\n}');
+      act(() => sayTwo());
+      expect(namesIn(asides(LIST_NOTES)[0])).toEqual(['firstPage', 'empty*']);
+    });
+
+    it('gives the one a content type writes with no name no press for a name', () => {
+      const schema = '            text/csv:\n              schema:\n                type: string\n';
+      const single = NOTES_HTTP.replace(schema, `${schema}              example: ok\n`);
+      if (single === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
+      sayOutline(single, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      open();
+      const ofCsv = asides(LIST_NOTES)[1];
+      expect(namesIn(ofCsv)).toEqual(['Example*']);
+      expect(within(within(ofCsv).getByTestId('spec-card-names')).queryByTestId('spec-visual-value')).toBeNull();
+    });
+
+    it('makes the summary of an example written in place a press over its box, and only reads one named by a reference', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      // What a reference names says its own summary: read here, with nothing to press.
+      const read = summaryIn(asides(LIST_NOTES)[0]);
+      expect(read.textContent).toBe('A first page');
+      expect(within(read).queryByTestId('spec-visual-value')).toBeNull();
+      expect(within(read).queryByTestId('spec-visual-field-more-press')).toBeNull();
+      show(LIST_NOTES, 'empty');
+      const line = summaryIn(asides(LIST_NOTES)[0]);
+      expect(within(line).getByTestId('spec-visual-value').textContent).toBe('Nothing yet');
+      // It says its summary: there is nothing it does not say yet.
+      expect(within(line).queryByTestId('spec-visual-field-more-press')).toBeNull();
+      fireEvent.click(within(line).getByTestId('spec-visual-value'));
+      fireEvent.change(valueField(), { target: { value: 'No note matches' } });
+      fireEvent.keyDown(valueField(), ENTER);
+      expect(asked.onValue.mock.calls).toEqual([
+        [{ path: [...JSON_OK, 'examples', 'empty', 'summary'], text: 'No note matches' }],
+      ]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('gives an example written in place that says no summary the fold of what it does not say yet, over its box', () => {
+      const bare = TWO.replace('                  summary: Nothing yet\n', '');
+      expect(bare).not.toBe(TWO);
+      sayOutline(bare, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'empty');
+      const line = summaryIn(asides(LIST_NOTES)[0]);
+      expect(within(line).queryByTestId('spec-visual-value')).toBeNull();
+      fireEvent.click(within(line).getByTestId('spec-visual-field-more-press'));
+      const adds = within(line).getAllByTestId('spec-visual-field-add');
+      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['summary']);
+      fireEvent.click(adds[0]);
+      expect(asked.onField.mock.calls).toEqual([[{ path: [...JSON_OK, 'examples', 'empty'], keyword: 'summary' }]]);
+      // Once the tab writes it, the summary is the press and the fold is gone.
+      act(() => sayTwo());
+      const said = summaryIn(asides(LIST_NOTES)[0]);
+      expect(within(said).getByTestId('spec-visual-value').textContent).toBe('Nothing yet');
+      expect(within(said).queryByTestId('spec-visual-field-more-press')).toBeNull();
+    });
+
+    it('takes the focus when a step of undo unwrites the value whose press held it, and not when the text changes otherwise', () => {
+      const bare = TWO.replace('                  summary: Nothing yet\n', '');
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'empty');
+      const press = () => within(summaryIn(asides(LIST_NOTES)[0])).getByTestId('spec-visual-value');
+      // The text read anew with no step asked: the focus is left where the press's going put it.
+      press().focus();
+      act(() => sayOutline(bare, false, 'yaml', 'openapi-3.1'));
+      expect(document.activeElement).toBe(document.body);
+      act(() => sayTwo());
+      press().focus();
+      fireEvent.keyDown(press(), { key: 'z', ...COMMAND });
+      expect(asked.onHistory.mock.calls).toEqual([['undo']]);
+      act(() => sayOutline(bare, false, 'yaml', 'openapi-3.1'));
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
     });
 
     it('types an example the part writes in the box it is read in, and asks for its value once it reads as JSON', () => {

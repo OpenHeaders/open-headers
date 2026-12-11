@@ -78,7 +78,10 @@
  * is (`writtenAt`), for one that takes it out; the examples a content
  * type names say where their map is written (`at`), for a page that
  * writes one more under a name — a content type that names none yet is
- * then that place alone. One named by a reference is another part's to
+ * then that place alone. One a content type names says where its entry
+ * is written for a page that names it anew too (`headingAt`), where its
+ * summary is (`summaryAt`), and where it takes what it does not say yet
+ * (`moreAt`). One named by a reference is another part's to
  * change: it says that it is defined there, as a schema does.
  *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
@@ -301,6 +304,19 @@ interface SpecCardSectionBase {
   ref?: SpecCardTypePart;
   /** One line under the heading, as the document wrote it. */
   summary?: string;
+  /**
+   * Where the text writes that line, when the part writes the entry
+   * itself and a page can write it anew: the names from the text's root
+   * down to it — the summary of an example a content type names.
+   */
+  summaryAt?: readonly string[];
+  /**
+   * Where the text writes the entry the section says, when the part
+   * writes it itself and a page can write under it what the entry can
+   * say and does not yet: the names from the text's root down to it —
+   * an example a content type names, for its summary.
+   */
+  moreAt?: readonly string[];
   note?: SpecCardNote;
   /** How many of what its heading names the section holds, said beside the heading where the section is picked by it. */
   count?: number;

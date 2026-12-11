@@ -18,7 +18,7 @@
  *
  * An example a content type names goes by a name its author chose, of
  * no set (`openapi-examples`): one more takes any text none beside it
- * goes by, and none is known for it.
+ * goes by, so does one named anew, and none is known for it.
  *
  * A part's own name is its row's to write (`planSpecRename`), and is
  * none here. A card says where a name is written, and no more: a view
@@ -63,8 +63,11 @@ export function specValueName(source: SpecCardSource, at: readonly string[]): Sp
   const { document } = source;
   const own = at[at.length - 1];
   if (document === null || document.format !== 'openapi' || own === undefined) return null;
-  if (!document.reading.takesNameAt(at)) return null;
-  return nameUnder(document.reading, at.slice(0, -1), (name) => name !== own);
+  const { reading } = document;
+  if (!reading.takesNameAt(at)) return null;
+  const under = at.slice(0, -1);
+  const beside = (name: string) => name !== own;
+  return openApiExamplesAt(under) ? exampleName(reading, under, beside) : nameUnder(reading, under, beside);
 }
 
 /**
@@ -76,20 +79,21 @@ export function specValueName(source: SpecCardSource, at: readonly string[]): Sp
 export function specValueNewName(source: SpecCardSource, at: readonly string[]): SpecValueName | null {
   const { document } = source;
   if (document === null || document.format !== 'openapi' || !takesEntriesAt(document.reading, at)) return null;
-  return openApiExamplesAt(at) ? exampleName(document.reading, at) : nameUnder(document.reading, at, () => true);
+  const every = () => true;
+  return openApiExamplesAt(at) ? exampleName(document.reading, at, every) : nameUnder(document.reading, at, every);
 }
 
 /**
- * What the name of an example more can be, among those a content type
- * names at `at`: any text, as their author chose the others, less the
- * names they go by — and the name the one it gives with no name takes
- * once it has one, where it gives that one.
+ * What the name of an example can be, beside the names of `held` among
+ * those a content type names at `at`: any text, as their author chose
+ * the others, less the names those go by — and the name the one it
+ * gives with no name takes once it has one, where it gives that one.
  */
-function exampleName(reading: OpenApiReading, at: readonly string[]): SpecValueName {
+function exampleName(reading: OpenApiReading, at: readonly string[], held: (name: string) => boolean): SpecValueName {
   const entries = valueAt(reading.root, at);
   const single = own(valueAt(reading.root, at.slice(0, -1)), OPENAPI_EXAMPLE) !== undefined;
   return {
-    taken: [...(isRecord(entries) ? Object.keys(entries) : []), ...(single ? [OPENAPI_EXAMPLE] : [])],
+    taken: [...(isRecord(entries) ? Object.keys(entries).filter(held) : []), ...(single ? [OPENAPI_EXAMPLE] : [])],
     known: [],
     fits: openApiExampleNameFits,
   };

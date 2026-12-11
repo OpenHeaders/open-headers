@@ -1726,6 +1726,89 @@ describe('another status for a response of an operation of an OpenAPI text', () 
   });
 });
 
+describe('the name an example of a content type of an OpenAPI text goes by, written anew', () => {
+  const JSON_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+  const ONE = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
+  const TWO = NOTES_HTTP.replace(
+    ONE,
+    `${ONE}                empty:\n                  value:\n                    items: []\n`,
+  );
+  const POINTER = '#/paths/~1notes/get/responses/200/content/application~1json/examples';
+  const TEXT_NOTE = '            text:\n              summary: A text note\n';
+  /** The fixture with a reusable body's example that names the first content type's own. */
+  const REFERRED = NOTES_HTTP.replace(
+    TEXT_NOTE,
+    `            again:\n              $ref: '${POINTER}/firstPage'\n${TEXT_NOTE}`,
+  );
+
+  const plan = (content: string, path: string[], name: string) =>
+    planSpecName(content, 'openapi-3.1', 'yaml', { path, name });
+
+  function named(content: string, path: string[], name: string): string | null {
+    const asked = plan(content, path, name);
+    if (asked === null) return null;
+    return [...asked.stretches]
+      .reverse()
+      .reduce((text, { offset, end, text: next }) => text.slice(0, offset) + next + text.slice(end), content);
+  }
+
+  it('writes the key alone, the spaces around the name left out: the example keeps its lines', () => {
+    expect(TWO).not.toBe(NOTES_HTTP);
+    expect(named(NOTES_HTTP, [...JSON_OK, 'examples', 'firstPage'], ' onePage ')).toBe(
+      NOTES_HTTP.replace(ONE, ONE.replace('firstPage:', 'onePage:')),
+    );
+    // Any text is a name, as its author chose the others.
+    expect(named(TWO, [...JSON_OK, 'examples', 'empty'], 'no match')).toBe(
+      TWO.replace('                empty:\n', '                no match:\n'),
+    );
+  });
+
+  it('writes with the key every reference that goes through it', () => {
+    expect(REFERRED).not.toBe(NOTES_HTTP);
+    expect(named(REFERRED, [...JSON_OK, 'examples', 'firstPage'], 'onePage')).toBe(
+      REFERRED.replace(ONE, ONE.replace('firstPage:', 'onePage:')).replace(
+        `${POINTER}/firstPage`,
+        `${POINTER}/onePage`,
+      ),
+    );
+  });
+
+  it('has no plan for a text that is no name, the name it has, and one an example beside it goes by', () => {
+    for (const name of ['', '   ', 'two\nlines']) {
+      expect(plan(TWO, [...JSON_OK, 'examples', 'empty'], name), JSON.stringify(name)).toBeNull();
+    }
+    expect(plan(TWO, [...JSON_OK, 'examples', 'empty'], 'empty')).toBeNull();
+    expect(plan(TWO, [...JSON_OK, 'examples', 'empty'], 'firstPage')).toBeNull();
+    expect(plan(TWO, [...JSON_OK, 'examples', 'empty'], 'FirstPage')).not.toBeNull();
+  });
+
+  it('has no plan for the one with no name, a reusable example’s name, a parameter’s, and one the text does not write', () => {
+    const schema = '            text/csv:\n              schema:\n                type: string\n';
+    const single = NOTES_HTTP.replace(schema, `${schema}              example: ok\n`);
+    if (single === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
+    const csv = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
+    expect(plan(single, [...csv, 'example'], 'first')).toBeNull();
+    expect(plan(NOTES_HTTP, ['components', 'examples', 'notePage'], 'page')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '0', 'examples', 'one'], 'two')).toBeNull();
+    expect(plan(NOTES_HTTP, [...JSON_OK, 'examples', 'gone'], 'here')).toBeNull();
+    expect(plan(NOTES_HTTP, [...JSON_OK, 'examples'], 'samples')).toBeNull();
+  });
+
+  it('has no plan for one written inside braces, a text that does not parse, one in JSON, or another format', () => {
+    const braces = NOTES_HTTP.replace(
+      `              examples:\n${ONE}`,
+      "              examples: { firstPage: { $ref: '#/components/examples/notePage' } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its examples otherwise');
+    const ask = { path: [...JSON_OK, 'examples', 'firstPage'], name: 'onePage' };
+    expect(planSpecName(braces, 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecName('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
 describe('a response an operation of an OpenAPI text holds from now on, or no longer', () => {
   const RESPONSES = ['paths', '/notes', 'get', 'responses'];
   const DELETED = ['paths', '/notes/{noteId}', 'delete', 'responses'];

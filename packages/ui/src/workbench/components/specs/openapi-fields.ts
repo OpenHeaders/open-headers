@@ -24,6 +24,10 @@
  * reusable schema, and any schema written inside one or under a part —
  * a property, an array's items, a body's.
  *
+ * An example a content type gives by name is no part with a row of its
+ * own (`openapi-examples`): where it is written in place it takes its
+ * summary, the one line read over its value.
+ *
  * Any other part is known by where it is written: an item of `servers`
  * or of `tags`, an entry of a section of `components`, and an operation
  * under a path, a webhook or a reusable path item. A field is listed
@@ -33,6 +37,7 @@
 
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
+import { openApiExampleAt } from './openapi-examples';
 import { isOpenApiOperationVerb, OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
 import type { OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSchemaAt, openApiSchemaKeywords } from './openapi-schemas';
@@ -111,6 +116,9 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
   links: [plain('operationId', 'newOperation'), description('Link')],
 };
 
+/** What an example a content type gives by name says over its value, where it is read. */
+const NAMED_EXAMPLE: readonly Field[] = [summary('Example')];
+
 /** What a security scheme can say beside its type and description, by the type it says it is. */
 const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
   apiKey: [plain('name', 'X-API-Key'), plain('in', 'header', KEY_PLACES)],
@@ -160,6 +168,7 @@ interface Written extends SchemaSaid {
  */
 function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
   if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.version, said);
+  if (openApiExampleAt(path) === 'named') return NAMED_EXAMPLE;
   const kind = kindAt(path);
   return kind === null ? [] : fieldsOf(kind, said.type);
 }

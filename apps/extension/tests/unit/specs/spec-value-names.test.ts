@@ -113,7 +113,7 @@ describe('what the content type a body is written under can be written as', () =
       ['paths', '/notes', 'get', 'responses'],
       LISTED,
       [...LISTED, 'application/json', 'schema'],
-      [...LISTED, 'application/json', 'examples', 'firstPage'],
+      [...LISTED, 'application/json', 'examples'],
       ['components', 'schemas', 'Note'],
       ['components', 'requestBodies', 'NoteInput'],
     ];
@@ -224,6 +224,40 @@ describe('what the status a response of an operation is written under can be wri
       "      responses: { '204': { description: The note is deleted } }\n",
     );
     expect(nameAt(braces, ['paths', '/notes/{noteId}', 'delete', 'responses', '204'])).toBeNull();
+  });
+});
+
+describe('what the name an example of a content type goes by can be written as', () => {
+  const EXAMPLES = [...LISTED, 'application/json', 'examples'];
+  const ONE = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
+
+  it('is any name none beside it goes by, with none known: its author chose it', () => {
+    const alone = nameAt(NOTES_HTTP, [...EXAMPLES, 'firstPage']);
+    if (alone === null) throw new Error('the example takes no name');
+    expect(alone).toMatchObject({ taken: [], known: [] });
+    expect(specNameRefuses(alone, 'a first page')).toBe(false);
+    const two = written(ONE, `${ONE}                empty:\n                  value:\n                    items: []\n`);
+    const name = nameAt(two, [...EXAMPLES, 'empty']);
+    if (name === null) throw new Error('the example takes no name');
+    expect(name).toMatchObject({ taken: ['firstPage'], known: [] });
+    expect(specNameRefuses(name, 'firstPage')).toBe(true);
+    expect(specNameRefuses(name, 'FirstPage')).toBe(false);
+    expect(specNameRefuses(name, 'two\nlines')).toBe(true);
+    // One a reusable request body names is that body's own.
+    expect(nameAt(NOTES_HTTP, [...INPUT, 'application/json', 'examples', 'text'])).toMatchObject({ taken: [] });
+  });
+
+  it('is none for the one with no name, a reusable example, one the text does not write, and one inside braces', () => {
+    const schema = '            text/csv:\n              schema:\n                type: string\n';
+    const single = written(schema, `${schema}              example: ok\n`);
+    expect(nameAt(single, [...LISTED, 'text/csv', 'example'])).toBeNull();
+    expect(nameAt(NOTES_HTTP, ['components', 'examples', 'notePage'])).toBeNull();
+    expect(nameAt(NOTES_HTTP, [...EXAMPLES, 'gone'])).toBeNull();
+    const braces = written(
+      `              examples:\n${ONE}`,
+      "              examples: { firstPage: { $ref: '#/components/examples/notePage' } }\n",
+    );
+    expect(nameAt(braces, [...EXAMPLES, 'firstPage'])).toBeNull();
   });
 });
 

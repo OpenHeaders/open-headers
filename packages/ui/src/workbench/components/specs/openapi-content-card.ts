@@ -31,7 +31,10 @@
  * in. One a content type writes itself says where that value is
  * written, where the text takes it anew whole, and where its own entry
  * is, where the text takes it out; one named by a reference says that
- * it is defined there. The examples a content type names say where
+ * it is defined there. One a content type names says where the text
+ * takes another name for it too, and one it writes in place where its
+ * summary is written and where it takes what it does not say yet. The
+ * examples a content type names say where
  * their map is written, where the text takes one more under a name —
  * also for a content type that gives none yet, or its one with no name
  * (`openapi-examples`): the content type then stands among the
@@ -64,7 +67,7 @@ import {
 import { isLocalRef, isRecord, own, pointerSegments, resolved, text } from './spec-doc-values';
 import { schemaTypeWord, specJson } from './spec-json';
 import { heldBy, placeUnder, takesEntriesAt } from './spec-reading';
-import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
+import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread, writtenAt } from './spec-reading-card';
 
 const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
 const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
@@ -112,7 +115,8 @@ function exampleValue(heading: SpecCardHeading, json: string, at?: readonly stri
  * the content type writes itself says where its entry is written, and
  * where its value is where it says one in place; one it names by a
  * reference says that it is defined there, and its value is that
- * part's to change.
+ * part's to change. One it names says where its name is written, and
+ * one it writes in place its summary's place and its own.
  */
 function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): SpecCardSection[] {
   const { reading } = reader;
@@ -129,7 +133,10 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
     const json = saidJson(example, 'value');
     const summary = text(own(example.value, 'summary'));
     const heading: SpecCardHeading = { kind: 'text', text: name };
-    const writtenAt = entryAt(reader, media, OPENAPI_EXAMPLES, name);
+    const taken = entryAt(reader, media, OPENAPI_EXAMPLES, name);
+    const named = placeUnder(media, OPENAPI_EXAMPLES, name);
+    const summaryAt = summary !== undefined ? writtenAt(reading, example, 'summary') : undefined;
+    const moreAt = placeUnder(example);
     sections.push({
       // One that says no value — one kept at an address — says what it does write.
       ...(json !== undefined
@@ -138,7 +145,10 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
       ...standsFor(reading, example, reader.namesAt),
       ...(json !== undefined && example.ref !== undefined ? { note: 'definedByReference' as const } : {}),
       ...(summary !== undefined ? { summary } : {}),
-      ...(writtenAt !== undefined ? { writtenAt } : {}),
+      ...(summaryAt !== undefined ? { summaryAt } : {}),
+      ...(moreAt !== undefined ? { moreAt } : {}),
+      ...(named !== undefined && reading.takesNameAt(named) ? { headingAt: named } : {}),
+      ...(taken !== undefined ? { writtenAt: taken } : {}),
     });
   }
   return sections;

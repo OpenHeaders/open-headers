@@ -1225,6 +1225,33 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(through.kind === 'lines' ? through.at : null).toBeUndefined();
   });
 
+  it('says where an example’s name is written, where its summary is, and where it takes what it does not say yet', () => {
+    const ok = ['paths', '/notes', 'get', 'responses', '200', 'content'];
+    const [first] = statusesOf(httpCard('paths', 'path:/notes', 'operation:/notes:get'));
+    const [ofJson] = examplesIn(partsOf(first));
+    // One named by a reference goes by a name the content type writes; what it says is the reusable part's.
+    const [page] = turnsOf(ofJson);
+    expect(page).toMatchObject({
+      summary: 'A first page',
+      headingAt: [...ok, 'application/json', 'examples', 'firstPage'],
+    });
+    expect([page.summaryAt, page.moreAt]).toEqual([undefined, undefined]);
+    // One written in place says all three.
+    const input = ['components', 'requestBodies', 'NoteInput', 'content', 'application/json', 'examples', 'text'];
+    const [inputJson] = examplesIn(component('requestBodies', 'NoteInput').sections);
+    const [text] = turnsOf(inputJson);
+    expect(text).toMatchObject({
+      summary: 'A text note',
+      headingAt: input,
+      summaryAt: [...input, 'summary'],
+      moreAt: input,
+    });
+    // What an operation reads through a reference is the reusable part's: no place is said.
+    const body = partsOf(labelled(httpCard('paths', 'path:/notes', 'operation:/notes:post'), 'body'));
+    const [through] = turnsOf(examplesIn(body)[0]);
+    expect([through.headingAt, through.summaryAt, through.moreAt]).toEqual([undefined, undefined, undefined]);
+  });
+
   it('says the one example a content type gives with no name the same way, and that it takes a named one beside it', () => {
     const csv = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
     const schema = '            text/csv:\n              schema:\n                type: string\n';
