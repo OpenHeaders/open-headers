@@ -27,15 +27,20 @@
  * requirement an Add writes. Where the entry lands is the syntax's
  * (`yaml-entry-lines`).
  *
- * A response an operation is given under a status says the one thing
- * the format asks of every response, its description: what HTTP calls
- * the status where it has a name for it (`openapi-statuses`), and the
- * words a response's description is first written with otherwise.
+ * An entry that goes by a name of an open set (`openapi-open-sets`) is
+ * first written by its set. A response an operation is given under a
+ * status says the one thing the format asks of every response, its
+ * description: what HTTP calls the status where it has a name for it
+ * (`openapi-statuses`), and the words a response's description is first
+ * written with otherwise. A body under a content type and a header of a
+ * response say a schema of one type: an object for a body, a string for
+ * a header and for a body of a type that is text.
  */
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
+import type { OpenApiNameSet } from './openapi-open-sets';
 import type { OpenApiComponentKind } from './openapi-part-keys';
 import type { OpenApiSecurityNamed } from './openapi-security';
 import { openApiStatusPhrase } from './openapi-statuses';
@@ -188,9 +193,26 @@ export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInser
 }
 
 /** A response as an operation first writes one under a status, its description what ends up selected. */
-export function openApiResponseSnippet(status: string): SpecSnippet {
+function responseSnippet(status: string): SpecSnippet {
   const token = yamlScalar(openApiStatusPhrase(status) ?? 'Response description');
   return { lines: [`${yamlScalar(status)}:`, `  description: ${token}`], token };
+}
+
+/** An entry that says a schema of one type and no more, the type what ends up selected. */
+function typedSnippet(name: string, type: string): SpecSnippet {
+  return { lines: [`${yamlScalar(name)}:`, '  schema:', `    type: ${type}`], token: type };
+}
+
+const ENTRY_SNIPPETS: Readonly<Record<OpenApiNameSet, (name: string) => SpecSnippet>> = {
+  status: responseSnippet,
+  // A body of a type that is text is a string; of any other, an object until it says otherwise.
+  contentType: (name) => typedSnippet(name, name.startsWith('text/') ? 'string' : 'object'),
+  header: (name) => typedSnippet(name, 'string'),
+};
+
+/** An entry as its holder first writes one under a name of an open set: a response, a body, a header. */
+export function openApiEntrySnippet(set: OpenApiNameSet, name: string): SpecSnippet {
+  return ENTRY_SNIPPETS[set](name);
 }
 
 const SECURITY = 'security';

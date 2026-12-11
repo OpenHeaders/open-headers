@@ -55,6 +55,14 @@
   cursor: pointer;
 }
 
+/* The same press on a line of its own, at the foot of entries that
+ * stand one under another: its mark, then what it adds in words. */
+.oh-spec-visual-add-worded {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* The press beside a description: it makes the description a field. The
  * description holds links of its own, so it is no press itself. */
 .oh-spec-visual-edit {

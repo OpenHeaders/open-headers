@@ -1792,7 +1792,7 @@ describe('a response an operation of an OpenAPI text holds from now on, or no lo
     );
   });
 
-  it('has no plan for a place that is no response of an operation', () => {
+  it('has no plan for a place whose names are of no set', () => {
     const none: string[][] = [
       [],
       ['paths', '/notes'],
@@ -1800,8 +1800,8 @@ describe('a response an operation of an OpenAPI text holds from now on, or no lo
       RESPONSES,
       ['components', 'responses', '404'],
       ['components', 'responses', 'NotFound'],
-      [...RESPONSES, '200', 'content', 'text/csv'],
-      [...RESPONSES, '200', 'headers', '404'],
+      ['components', 'headers', 'ETag'],
+      [...RESPONSES, '200', 'links', 'next'],
     ];
     for (const at of none) {
       expect(plan(NOTES_HTTP, at, true), at.join('/')).toBeNull();
@@ -1827,6 +1827,138 @@ describe('a response an operation of an OpenAPI text holds from now on, or no lo
     expect(planSpecEntry(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
     expect(planSpecEntry(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecEntry(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
+describe('a content type and a header a body of an OpenAPI text holds from now on', () => {
+  const OK = ['paths', '/notes', 'get', 'responses', '200'];
+  const CREATED = ['paths', '/notes', 'post', 'responses', '201'];
+  const DELETED = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+  const GONE = "        '204':\n          description: The note is deleted\n";
+  const CSV = '            text/csv:\n              schema:\n                type: string\n';
+  const LINK =
+    "            Link:\n              description: The next page's address\n              schema:\n                type: string\n";
+
+  const plan = (content: string, path: string[], held = true) =>
+    planSpecEntry(content, 'openapi-3.1', 'yaml', { path, held });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function written(content: string, path: string[]): string | null {
+    const asked = plan(content, path);
+    if (asked === null) return null;
+    const { offset, text } = asked.plan;
+    const end = asked.kind === 'add' ? offset : asked.plan.end;
+    return content.slice(0, offset) + text + content.slice(end);
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes a content type as the last of the body’s, with a schema of one type: an object, a string for text', () => {
+    expect(written(NOTES_HTTP, [...OK, 'content', 'application/xml'])).toBe(
+      NOTES_HTTP.replace(
+        CSV,
+        `${CSV}            application/xml:\n              schema:\n                type: object\n`,
+      ),
+    );
+    expect(written(NOTES_HTTP, [...OK, 'content', 'text/plain'])).toBe(
+      NOTES_HTTP.replace(CSV, `${CSV}            text/plain:\n              schema:\n                type: string\n`),
+    );
+    // A name the text's syntax would read otherwise is written in quotes.
+    expect(written(NOTES_HTTP, [...OK, 'content', '*/*'])).toBe(
+      NOTES_HTTP.replace(CSV, `${CSV}            '*/*':\n              schema:\n                type: object\n`),
+    );
+  });
+
+  it('writes a header as the last of the response’s, with a schema that is a string', () => {
+    expect(written(NOTES_HTTP, [...OK, 'headers', 'ETag'])).toBe(
+      NOTES_HTTP.replace(LINK, `${LINK}            ETag:\n              schema:\n                type: string\n`),
+    );
+  });
+
+  it('writes the map’s key with its first entry, as the last of what holds it, where the text writes no such map', () => {
+    expect(written(NOTES_HTTP, [...DELETED, 'content', 'application/json'])).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}          content:\n            application/json:\n              schema:\n                type: object\n`,
+      ),
+    );
+    expect(written(NOTES_HTTP, [...DELETED, 'headers', 'Retry-After'])).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}          headers:\n            Retry-After:\n              schema:\n                type: string\n`,
+      ),
+    );
+    // A response that says a body and no header: the key lands after all the response says.
+    const links = "          links:\n            readCreatedNote:\n              $ref: '#/components/links/readNote'\n";
+    expect(written(NOTES_HTTP, [...CREATED, 'headers', 'Location'])).toBe(
+      NOTES_HTTP.replace(
+        links,
+        `${links}          headers:\n            Location:\n              schema:\n                type: string\n`,
+      ),
+    );
+  });
+
+  it('writes one more under the map it has just written', () => {
+    const first = written(NOTES_HTTP, [...DELETED, 'headers', 'Retry-After']) ?? '';
+    expect(written(first, [...DELETED, 'headers', 'ETag'])).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}          headers:\n            Retry-After:\n              schema:\n                type: string\n            ETag:\n              schema:\n                type: string\n`,
+      ),
+    );
+  });
+
+  it('writes them for a request body, a reusable response and a webhook’s response alike', () => {
+    expect(written(NOTES_HTTP, ['components', 'requestBodies', 'NoteInput', 'content', 'text/plain'])).toContain(
+      "            $ref: '#/components/schemas/NoteInput'\n        text/plain:\n          schema:\n            type: string\n",
+    );
+    expect(written(NOTES_HTTP, ['components', 'responses', 'NotFound', 'headers', 'ETag'])).toContain(
+      "            $ref: '#/components/schemas/Problem'\n      headers:\n        ETag:\n          schema:\n            type: string\n",
+    );
+    expect(
+      written(NOTES_HTTP, ['webhooks', 'noteChanged', 'post', 'responses', '204', 'content', 'text/plain']),
+    ).toContain(
+      '          description: The event was taken\n          content:\n            text/plain:\n              schema:\n                type: string\n',
+    );
+  });
+
+  it('selects the type, and leaves the caret in the operation', () => {
+    for (const path of [
+      [...OK, 'headers', 'ETag'],
+      [...DELETED, 'content', 'application/json'],
+    ]) {
+      const asked = plan(NOTES_HTTP, path);
+      if (asked?.kind !== 'add') throw new Error('no entry is written');
+      const next = written(NOTES_HTTP, path) ?? '';
+      expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toMatch(/^(string|object)$/);
+      expect(chainIn(next, asked.plan.selectionStart).at(-1)).toMatch(/^operation:/);
+    }
+  });
+
+  it('has no plan for a name an entry beside it goes by, and a text HTTP writes no header as', () => {
+    expect(plan(NOTES_HTTP, [...OK, 'content', 'text/csv'])).toBeNull();
+    expect(plan(NOTES_HTTP, [...OK, 'headers', 'Link'])).toBeNull();
+    for (const name of ['', 'Retry After', 'X-Count:', 'a/b']) {
+      expect(plan(NOTES_HTTP, [...OK, 'headers', name]), JSON.stringify(name)).toBeNull();
+    }
+  });
+
+  it('takes neither out: of these a page takes out a response alone', () => {
+    expect(plan(NOTES_HTTP, [...OK, 'content', 'text/csv'], false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...OK, 'headers', 'Link'], false)).toBeNull();
+  });
+
+  it('has no plan where nothing holds the map, what holds it is a reference, or its key says no map', () => {
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'responses', '404', 'headers', 'ETag'])).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'responses', '401', 'headers', 'ETag'])).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'responses', '401', 'content', 'text/plain'])).toBeNull();
+    const said = NOTES_HTTP.replace(GONE, `${GONE}          content: {}\n          headers:\n`);
+    if (said === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+    expect(plan(said, [...DELETED, 'content', 'text/plain'])).toBeNull();
+    expect(plan(said, [...DELETED, 'headers', 'ETag'])).toBeNull();
+    const braces = NOTES_HTTP.replace(GONE, "        '204': { description: The note is deleted }\n");
+    expect(plan(braces, [...DELETED, 'headers', 'ETag'])).toBeNull();
   });
 });
 

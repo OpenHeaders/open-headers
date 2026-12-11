@@ -198,6 +198,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': 'Delete {name}?',
   'workbench.editors.spec.visual.deleteUsedBy': 'The references to it in {names} stay as written.',
   'workbench.editors.spec.visual.removeMember': 'Remove {value}',
+  // What the press at the foot of a response's headers, and of a body's content types, writes another of.
+  'workbench.editors.spec.visual.another.header': 'Add header',
+  'workbench.editors.spec.visual.another.contentType': 'Add content type',
   // Whose an operation's ways to sign in are: the three members of the choice beside their heading.
   'workbench.editors.spec.visual.ways.document': 'The document’s',
   'workbench.editors.spec.visual.ways.own': 'Its own',

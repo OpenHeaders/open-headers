@@ -5935,6 +5935,196 @@ describe('an OpenAPI text on the page', () => {
     });
   });
 
+  describe('what a response of an open operation is given from the page', () => {
+    const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
+    const OK = ['paths', '/notes', 'get', 'responses', '200'];
+    const DELETED = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+    const GONE = "        '204':\n          description: The note is deleted\n";
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const openDeleted = () => sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+    /** The presses an open row draws at the foot of the entries it lists, each as the words it says. */
+    const anothers = (outlineKey: string) => within(rowOf(outlineKey)).queryAllByTestId('spec-visual-entry-another');
+    const another = (outlineKey: string, says: string): HTMLElement => {
+      const press = anothers(outlineKey).find((drawn) => drawn.textContent === says);
+      if (press === undefined) throw new Error(`the row ${outlineKey} draws no "${says}"`);
+      return press;
+    };
+    const entryField = () => screen.getByTestId('spec-visual-entry-input') as HTMLInputElement;
+    const listed = () =>
+      screen.getAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'));
+    const marked = (field: HTMLInputElement) => field.closest('.ant-input-status-error') !== null;
+    const describedIn = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-card-part-description');
+
+    it('ends a body’s content types with the press that writes another, in words, over the ones not yet used', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      // The kind shown is the schema: its foot holds the one press of the row.
+      expect(anothers(LIST_NOTES).map((press) => press.textContent)).toEqual(['Add content type']);
+      const press = another(LIST_NOTES, 'Add content type');
+      expect(press.closest('[data-testid="spec-card-another"]')).not.toBeNull();
+      fireEvent.click(press);
+      expect(entryField().value).toBe('');
+      expect(marked(entryField())).toBe(false);
+      expect(listed()).not.toContain('application/json');
+      expect(listed()).not.toContain('text/csv');
+      expect(listed()).toEqual(expect.arrayContaining(['application/xml', 'text/plain']));
+      // A content type the body is offered in already is marked and never given.
+      fireEvent.change(entryField(), { target: { value: 'text/csv' } });
+      expect(marked(entryField())).toBe(true);
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry).not.toHaveBeenCalled();
+      fireEvent.click(another(LIST_NOTES, 'Add content type'));
+      fireEvent.change(entryField(), { target: { value: ' application/vnd.api+json ' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([
+        [{ path: [...OK, 'content', 'application/vnd.api+json'], held: true }],
+      ]);
+      expect(asked.onName).not.toHaveBeenCalled();
+      expect(openRows()).toEqual([LIST_NOTES]);
+      // The press stands again, and has the focus back.
+      expect(document.activeElement).toBe(another(LIST_NOTES, 'Add content type'));
+    });
+
+    it('ends a response’s headers with the press that writes another, over the ones it does not carry', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'Headers');
+      expect(anothers(LIST_NOTES).map((press) => press.textContent)).toEqual(['Add header']);
+      fireEvent.click(another(LIST_NOTES, 'Add header'));
+      expect(listed()).toEqual(expect.arrayContaining(['ETag', 'Location', 'Retry-After']));
+      expect(listed()).not.toContain('Link');
+      expect(listed()).not.toContain('X-RateLimit-Remaining');
+      // A header the response carries already, and a text HTTP writes no header as, are marked and never given.
+      for (const refused of ['Link', 'Retry After', 'X-Count:']) {
+        fireEvent.change(entryField(), { target: { value: refused } });
+        expect(marked(entryField()), refused).toBe(true);
+      }
+      fireEvent.change(entryField(), { target: { value: 'ETag' } });
+      expect(marked(entryField())).toBe(false);
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...OK, 'headers', 'ETag'], held: true }]]);
+    });
+
+    it('shows a response that says no body and no header its schema and its headers, each empty but for its press', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      openDeleted();
+      expect(strips(DELETE_NOTE)).toEqual([['204*'], ['Schema*', 'Headers']]);
+      expect(anothers(DELETE_NOTE).map((press) => press.textContent)).toEqual(['Add content type']);
+      show(DELETE_NOTE, 'Headers');
+      expect(strips(DELETE_NOTE)[1]).toEqual(['Schema', 'Headers*']);
+      expect(anothers(DELETE_NOTE).map((press) => press.textContent)).toEqual(['Add header']);
+      fireEvent.click(another(DELETE_NOTE, 'Add header'));
+      fireEvent.change(entryField(), { target: { value: 'Retry-After' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      show(DELETE_NOTE, 'Schema');
+      fireEvent.click(another(DELETE_NOTE, 'Add content type'));
+      fireEvent.change(entryField(), { target: { value: 'application/json' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([
+        [{ path: [...DELETED, 'headers', 'Retry-After'], held: true }],
+        [{ path: [...DELETED, 'content', 'application/json'], held: true }],
+      ]);
+      expect(openRows()).toEqual([DELETE_NOTE]);
+    });
+
+    it('reads the header the tab then writes, under the kind that stays the one shown, with the press after it', () => {
+      sayNotes();
+      renderFace();
+      openDeleted();
+      show(DELETE_NOTE, 'Headers');
+      const next = NOTES_HTTP.replace(
+        GONE,
+        `${GONE}          headers:\n            Retry-After:\n              schema:\n                type: string\n`,
+      );
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([DELETE_NOTE]);
+      expect(strips(DELETE_NOTE)[1]).toEqual(['Schema', 'Headers*']);
+      const header = within(rowOf(DELETE_NOTE))
+        .getAllByTestId('spec-card-field')
+        .find((field) => field.getAttribute('data-field') === 'Retry-After');
+      expect(header?.textContent).toContain('string');
+      // Its type is the page's press, as any schema's the operation writes itself.
+      expect(header === undefined ? null : within(header).queryByTestId('spec-visual-value')).not.toBeNull();
+      const foot = another(DELETE_NOTE, 'Add header').closest('[data-testid="spec-card-another"]');
+      expect(header?.compareDocumentPosition(foot as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      // A step of undo: the kind stands empty again, and is still the one shown.
+      act(() => sayNotes());
+      expect(strips(DELETE_NOTE)[1]).toEqual(['Schema', 'Headers*']);
+      expect(anothers(DELETE_NOTE).map((press) => press.textContent)).toEqual(['Add header']);
+    });
+
+    it('makes a response’s description a field at the press beside it, and asks the tab for the text typed', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      expect(describedIn(LIST_NOTES).textContent).toBe('One page of notes');
+      fireEvent.click(within(describedIn(LIST_NOTES)).getByTestId('spec-visual-text-press'));
+      const field = within(describedIn(LIST_NOTES)).getByTestId('spec-visual-text-input') as HTMLTextAreaElement;
+      expect(field.value).toBe('One page of notes');
+      fireEvent.change(field, { target: { value: 'A page of notes,\nnewest first' } });
+      fireEvent.blur(field);
+      expect(asked.onValue.mock.calls).toEqual([
+        [{ path: [...OK, 'description'], text: 'A page of notes,\nnewest first', lines: true }],
+      ]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('draws no press for a response the operation reads through a reference: it is the reusable part’s to change', () => {
+      sayNotes();
+      renderFace();
+      open();
+      show(LIST_NOTES, '401');
+      expect(within(describedIn(LIST_NOTES)).queryByTestId('spec-visual-text-press')).toBeNull();
+      expect(anothers(LIST_NOTES)).toEqual([]);
+      show(LIST_NOTES, 'Headers');
+      expect(anothers(LIST_NOTES)).toEqual([]);
+    });
+
+    it('gives a reusable response and a request body the same presses in their own rows', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('components', 'components:responses', 'component:responses:NotFound');
+      expect(strips('component:responses:NotFound')).toEqual([['Schema*', 'Headers']]);
+      expect(anothers('component:responses:NotFound').map((press) => press.textContent)).toEqual(['Add content type']);
+      sayCaret('components', 'components:requestBodies', 'component:requestBodies:NoteInput');
+      expect(anothers('component:requestBodies:NoteInput').map((press) => press.textContent)).toEqual([
+        'Add content type',
+      ]);
+    });
+
+    it('draws none of it where the text takes no entry there: a response written in braces', () => {
+      const braces = NOTES_HTTP.replace(GONE, "        '204': { description: The note is deleted }\n");
+      if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+      sayOutline(braces, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      openDeleted();
+      expect(strips(DELETE_NOTE)).toEqual([['204*']]);
+      expect(anothers(DELETE_NOTE)).toEqual([]);
+      expect(within(describedIn(DELETE_NOTE)).queryByTestId('spec-visual-text-press')).toBeNull();
+    });
+
+    it('draws none of it on a text that takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      openDeleted();
+      expect(strips(DELETE_NOTE)).toEqual([['204*']]);
+      expect(anothers(DELETE_NOTE)).toEqual([]);
+      expect(within(describedIn(DELETE_NOTE)).queryByTestId('spec-visual-text-press')).toBeNull();
+      open();
+      expect(anothers(LIST_NOTES)).toEqual([]);
+      expect(within(describedIn(LIST_NOTES)).queryByTestId('spec-visual-text-press')).toBeNull();
+    });
+  });
+
   it('writes nothing on a text that takes no edit from the page: one written in JSON', () => {
     sayNotes('json');
     renderFace();

@@ -127,7 +127,17 @@
  * stands the word that asks for it taken out (`SpecVisualOut`). The
  * caret stays in the operation, so its row stays open.
  *
+ * A body's content types and a response's headers take another where
+ * the card says the place of their map: at the foot of the ones it
+ * lists stands that same press, on a line of its own and saying what
+ * it adds in words (`spec-entry-words`), whose field stands over the
+ * names known for the map and not taken in it; the name given is asked
+ * of the tab as an entry written under it. A response that says no
+ * body or no header yet shows the kind all the same, empty but for its
+ * press: the tab then writes the map's key with its first entry.
+ *
  * A description the text takes anew — an open row's part's, that of a
+ * response or a request body the part writes in place, that of a
  * field of a schema the part writes itself, the document's own — reads
  * as the card draws it, with a press beside it that makes it a field of
  * many lines (`SpecVisualText`). What is typed
@@ -184,9 +194,9 @@ import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
-import { specNameRefuses, specValueName, specValueNewName } from '../spec-value-names';
+import { type SpecValueName, specNameRefuses, specValueName, specValueNewName } from '../spec-value-names';
 import { specValueSchemes } from '../spec-value-schemes';
-import SpecVisualAdd from './SpecVisualAdd';
+import SpecVisualAdd, { type SpecVisualGive } from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
@@ -202,6 +212,7 @@ import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
 import SpecVisualWays from './SpecVisualWays';
+import { anotherEntryText } from './spec-entry-words';
 import { bringToTop, partsTop, shows } from './spec-page-view';
 import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
@@ -391,46 +402,58 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const addedKey = takesParts && added !== null && added !== named ? added.outlineKey : null;
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
-  const drawEntries = useMemo<DrawEntries | undefined>(
-    () =>
-      takesParts
-        ? {
-            more: (at, show) => {
-              const names = specValueNewName(source, at);
-              if (names === null) return null;
-              return (
-                <SpecVisualAdd
-                  testId="spec-visual-entry-add"
-                  onGive={(name) => {
-                    show(name);
-                    onEntry({ path: [...at, name], held: true });
-                  }}
-                  field={(give) => (
-                    <SpecVisualKnown
-                      text=""
-                      known={names.known}
-                      refuses={(typed) => specNameRefuses(names, typed)}
-                      onGive={give}
-                      style={ENTRY_FIELD_STYLE}
-                      testId="spec-visual-entry-input"
-                    />
-                  )}
-                />
-              );
-            },
-            out: (at) => (
-              <SpecVisualOut
-                onOut={() => {
-                  // An entry taken out takes its word with it.
-                  keepFocus();
-                  onEntry({ path: at, held: false });
-                }}
-              />
-            ),
-          }
-        : undefined,
-    [takesParts, source, onEntry, keepFocus],
-  );
+  const drawEntries = useMemo<DrawEntries | undefined>(() => {
+    if (!takesParts) return undefined;
+    /** The field a new entry's name is typed in, over the names known for it. */
+    const nameField = (names: SpecValueName) => (give: SpecVisualGive) => (
+      <SpecVisualKnown
+        text=""
+        known={names.known}
+        refuses={(typed) => specNameRefuses(names, typed)}
+        onGive={give}
+        style={ENTRY_FIELD_STYLE}
+        testId="spec-visual-entry-input"
+      />
+    );
+    return {
+      more: (at, show) => {
+        const names = specValueNewName(source, at);
+        if (names === null) return null;
+        return (
+          <SpecVisualAdd
+            testId="spec-visual-entry-add"
+            onGive={(name) => {
+              show(name);
+              onEntry({ path: [...at, name], held: true });
+            }}
+            field={nameField(names)}
+          />
+        );
+      },
+      out: (at) => (
+        <SpecVisualOut
+          onOut={() => {
+            // An entry taken out takes its word with it.
+            keepFocus();
+            onEntry({ path: at, held: false });
+          }}
+        />
+      ),
+      another: (at) => {
+        const label = anotherEntryText(at, t);
+        const names = label === null ? null : specValueNewName(source, at);
+        if (label === null || names === null) return null;
+        return (
+          <SpecVisualAdd
+            testId="spec-visual-entry-another"
+            label={label}
+            onGive={(name) => onEntry({ path: [...at, name], held: true })}
+            field={nameField(names)}
+          />
+        );
+      },
+    };
+  }, [takesParts, source, onEntry, keepFocus, t]);
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
     (at: readonly string[], code: boolean) => {

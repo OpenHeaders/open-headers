@@ -60,7 +60,12 @@
  * (`headingAt`), and for one that takes it out (`writtenAt`) — which an
  * operation's only response does not say, the format asking every
  * operation for one. The entries together say where their map is
- * written (`at`), for a page that writes one more under it.
+ * written (`at`), for a page that writes one more under it: an
+ * operation's responses, and — on the section that lists them one
+ * under another — a body's content types and a response's headers,
+ * whose map the text may not write yet. Such a section that lists none
+ * is its map's place alone. An entry written in place says where its
+ * own description is written, as a part does (`descriptionAt`).
  *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
  * the text is written in. One named by a reference is another part's:
@@ -312,6 +317,14 @@ export type SpecCardSection =
        * view draws them as a label and its value.
        */
       keywords?: true;
+      /**
+       * Where the text writes the map the fields are the entries of,
+       * when the part writes it itself and a page can write an entry
+       * more under it: the names from the text's root down to its key,
+       * which may not be written yet — a response's headers. A section
+       * with no field that says it is the map's place alone.
+       */
+      at?: readonly string[];
     })
   | (SpecCardSectionBase & {
       kind: 'links';
@@ -366,6 +379,20 @@ export type SpecCardSection =
       kind: 'parts';
       /** Markdown, as the document wrote it: the entry's own description. */
       description?: string;
+      /**
+       * Where the text writes the description, when the part writes
+       * the entry itself and a page can write it anew: the names from
+       * the text's root down to it.
+       */
+      descriptionAt?: readonly string[];
+      /**
+       * Where the text writes the map the sections are the entries of,
+       * when the part writes it itself and a page can write an entry
+       * more under it: the names from the text's root down to its key,
+       * which may not be written yet — a body's content types. A
+       * section with no entry that says it is the map's place alone.
+       */
+      at?: readonly string[];
       /**
        * The heading is the key the entry is written under, and the
        * entry says it again on a line of its own, under this label: a
@@ -476,9 +503,16 @@ export type SpecCardBody = Omit<SpecCard, 'where' | 'external'>;
 export function fieldsSection(
   heading: SpecCardHeading | null,
   fields: SpecCardField[],
-  more: { chips?: string[]; of?: SpecCardTypePart[] } = {},
+  more: { chips?: string[]; of?: SpecCardTypePart[]; at?: readonly string[] } = {},
 ): SpecCardSection {
-  return { kind: 'fields', heading, chips: more.chips ?? [], of: more.of ?? [], fields };
+  return {
+    kind: 'fields',
+    heading,
+    chips: more.chips ?? [],
+    of: more.of ?? [],
+    fields,
+    ...(more.at !== undefined ? { at: more.at } : {}),
+  };
 }
 
 /** What a part itself says, each value a field under the document's keyword for it. */
@@ -550,6 +584,8 @@ export function partsSection(
     ref?: SpecCardTypePart;
     summary?: string;
     description?: string;
+    descriptionAt?: readonly string[];
+    at?: readonly string[];
     keyed?: SpecCardKeyLabel;
   } = {},
 ): SpecCardSection {
@@ -561,6 +597,8 @@ export function partsSection(
     ...(more.ref !== undefined ? { ref: more.ref } : {}),
     ...(more.summary !== undefined ? { summary: more.summary } : {}),
     ...(more.description !== undefined ? { description: more.description } : {}),
+    ...(more.descriptionAt !== undefined ? { descriptionAt: more.descriptionAt } : {}),
+    ...(more.at !== undefined ? { at: more.at } : {}),
     ...(more.keyed !== undefined ? { keyed: more.keyed } : {}),
   };
 }

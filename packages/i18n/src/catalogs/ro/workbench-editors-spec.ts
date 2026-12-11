@@ -228,6 +228,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteUsedBy':
     'Referințele către această parte din {names} rămân așa cum sunt scrise.',
   'workbench.editors.spec.visual.removeMember': 'Eliminare {value}',
+  'workbench.editors.spec.visual.another.header': 'Adăugare antet',
+  'workbench.editors.spec.visual.another.contentType': 'Adăugare tip de conținut',
   'workbench.editors.spec.visual.ways.document': 'A documentului',
   'workbench.editors.spec.visual.ways.own': 'Proprie',
   'workbench.editors.spec.visual.ways.none': 'Niciuna',

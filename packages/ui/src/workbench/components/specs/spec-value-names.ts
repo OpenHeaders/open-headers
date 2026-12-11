@@ -8,22 +8,29 @@
  * The format says whether the name at a place is one of a set it leaves
  * open, which members are known, and whether a text is a member at all
  * (`openapi-open-sets`): the content type a body of an OpenAPI text is
- * written under, the status a response of an operation is. The text
- * says whether a page can name the entry anew by itself, with every
- * reference that goes through it (`yaml-rename`), whether it can write
- * an entry more under the map (`yaml-mapping`), and which names the
- * entries go by: an entry takes none of those, so none of them is among
- * the known ones.
+ * written under, the status a response of an operation is, the name a
+ * header of a response is. The text says whether a page can name the
+ * entry anew by itself, with every reference that goes through it
+ * (`yaml-rename`), whether it can write an entry more under the map, or
+ * the map with a first where it writes none yet (`spec-reading`), and
+ * which names the entries go by: an entry takes none of those, so none
+ * of them is among the known ones.
  *
  * A part's own name is its row's to write (`planSpecRename`), and is
  * none here. A card says where a name is written, and no more: a view
  * that changes no text asks nothing here.
  */
 
-import { openApiKnownNamesUnder, openApiNameFits, openApiNameSetUnder } from './openapi-open-sets';
+import {
+  openApiKnownNamesUnder,
+  openApiNameFits,
+  openApiNameSetTakesAny,
+  openApiNameSetUnder,
+} from './openapi-open-sets';
 import type { OpenApiReading } from './openapi-reading';
 import type { SpecCardSource } from './spec-card';
 import { isRecord, valueAt } from './spec-doc-values';
+import { takesEntriesAt } from './spec-reading';
 import type { SpecValueName } from './spec-value-shapes';
 
 export type { SpecValueName } from './spec-value-shapes';
@@ -42,7 +49,7 @@ function nameUnder(
   return {
     taken,
     known: known.filter((member) => !taken.includes(member)),
-    ...(set === 'status' ? { fits: (name: string) => openApiNameFits(set, name) } : {}),
+    ...(openApiNameSetTakesAny(set) ? {} : { fits: (name: string) => openApiNameFits(set, name) }),
   };
 }
 
@@ -56,13 +63,14 @@ export function specValueName(source: SpecCardSource, at: readonly string[]): Sp
 }
 
 /**
- * What the name of an entry more of the map written at `at` can be
- * written as; null for a map whose names are of no set, and for one a
- * page writes no entry under by itself.
+ * What the name of an entry more of the map `at` is the place of can be
+ * written as, whether the text writes that map yet or not; null for a
+ * map whose names are of no set, and for one a page writes no entry
+ * under by itself (`takesEntriesAt`).
  */
 export function specValueNewName(source: SpecCardSource, at: readonly string[]): SpecValueName | null {
   const { document } = source;
-  if (document === null || document.format !== 'openapi' || !document.reading.takesFieldsAt(at)) return null;
+  if (document === null || document.format !== 'openapi' || !takesEntriesAt(document.reading, at)) return null;
   return nameUnder(document.reading, at, () => true);
 }
 

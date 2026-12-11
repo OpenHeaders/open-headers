@@ -45,7 +45,8 @@
  * of an entry the text takes another name for (`drawName`): the content
  * type a body is written under, the status a response is; and what the
  * entries of a map the text takes one more under and one out of have
- * (`drawEntries`): an operation's responses.
+ * (`drawEntries`): an operation's responses, and at their foot a body's
+ * content types and a response's headers.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';

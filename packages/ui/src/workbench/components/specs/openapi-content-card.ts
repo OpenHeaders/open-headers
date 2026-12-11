@@ -12,7 +12,12 @@
  * written, where the text takes another status for it and where it
  * takes the response out — an operation's only response stays — and
  * the responses together say where their map is written, where the
- * text takes one more.
+ * text takes one more. So do a body's content types, on the section
+ * that lists their schemas, and a response's headers, each where what
+ * holds them writes itself: the map may not be written yet, and the
+ * section then stands as its place alone, for a page that writes a
+ * first. A body and a response an operation writes in place say where
+ * their description is written, as a part does.
  *
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
@@ -50,7 +55,7 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, own, pointerSegments, resolved, text } from './spec-doc-values';
 import { schemaTypeWord, specJson } from './spec-json';
-import { heldBy, placeUnder } from './spec-reading';
+import { heldBy, placeUnder, takesEntriesAt } from './spec-reading';
 import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
 
 const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
@@ -155,9 +160,24 @@ interface ContentAspects {
   examples: SpecCardSection[];
 }
 
+/**
+ * Where a holder writes the map of the entries it lists under a
+ * keyword — its content types, its headers — where it writes itself
+ * and the text takes an entry more there, the map written yet or not.
+ */
+function entriesAt(
+  { reading }: OpenApiCardReader,
+  holder: OpenApiFollowed,
+  keyword: string,
+): readonly string[] | undefined {
+  const at = placeUnder(holder, keyword);
+  return at !== undefined && takesEntriesAt(reading, at) ? at : undefined;
+}
+
 function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): ContentAspects {
   const offered = mediaOf(reader, holder);
-  if (offered.length === 0) return { schema: [], examples: [] };
+  const at = entriesAt(reader, holder, 'content');
+  if (offered.length === 0 && at === undefined) return { schema: [], examples: [] };
   const given = offered.flatMap((media) => {
     const examples = exampleSections(reader, media.entry);
     return examples.length > 0 ? [{ media, examples }] : [];
@@ -173,6 +193,7 @@ function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): Con
       partsSection(
         SCHEMA_HEADING,
         offered.map((media) => mediaSchema(reader, media)),
+        at !== undefined ? { at } : {},
       ),
     ],
     examples:
@@ -208,7 +229,7 @@ export function requestBodySection(reader: OpenApiCardReader, operation: OpenApi
   return [
     partsSection({ kind: 'label', label: 'body' }, bodySections(reader, body), {
       ...standsFor(reading, body, reader.namesAt),
-      ...described(body.value),
+      ...describedAt(reading, body),
     }),
   ];
 }
@@ -270,6 +291,7 @@ function linkSections(reader: OpenApiCardReader, response: OpenApiFollowed): Spe
 function responseSections(reader: OpenApiCardReader, response: OpenApiFollowed): SpecCardSection[] {
   const { fields, lines } = unread(reader.reading, response, RESPONSE_READ);
   const headers = headerFields(reader, response);
+  const headersAt = entriesAt(reader, response, 'headers');
   // A response of the 2.0 shape carries its schema itself.
   const own20 = own(response.value, 'schema');
   const { schema, examples } = contentAspects(reader, response);
@@ -278,7 +300,15 @@ function responseSections(reader: OpenApiCardReader, response: OpenApiFollowed):
     ...aspects([
       ...(own20 !== undefined ? [schemaSection(reader, SCHEMA_HEADING, own20)] : []),
       ...schema,
-      ...(headers.length > 0 ? [{ ...fieldsSection(HEADERS_HEADING, headers), count: headers.length }] : []),
+      // The headers it says, each counted; with none, the place of their map alone, where the text takes a first.
+      ...(headers.length > 0 || headersAt !== undefined
+        ? [
+            {
+              ...fieldsSection(HEADERS_HEADING, headers, headersAt !== undefined ? { at: headersAt } : {}),
+              ...(headers.length > 0 ? { count: headers.length } : {}),
+            },
+          ]
+        : []),
       ...examples,
       ...linkSections(reader, response),
     ]),
@@ -304,7 +334,7 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
     return {
       ...partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
         ...standsFor(reading, response, reader.namesAt),
-        ...described(response.value),
+        ...describedAt(reading, response),
         keyed: 'statusCode',
       }),
       ...(at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {}),

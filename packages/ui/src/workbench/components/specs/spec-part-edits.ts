@@ -14,12 +14,14 @@
  * that lead to it: that its name is one a page writes anew, and that a
  * text is a name it takes, is its format's to say — the content type a
  * body of an OpenAPI text is written under, the status a response of an
- * operation is (`openapi-open-sets`). `planSpecEntry` answers what such
- * an entry is first written with, as the last of the map that holds it,
- * and which lines go for it to be gone: a response under a status its
- * operation says none under yet. That an operation keeps its last
- * response is its format's to say, which asks every operation for one;
- * what a response first says is too (`openapi-insert`), and where its
+ * operation is, the name a header of a response is (`openapi-open-sets`).
+ * `planSpecEntry` answers what such an entry is first written with, as
+ * the last of the map that holds it — with that map's key where the
+ * text writes none yet — and which lines go for it to be gone: a
+ * response under a status its operation says none under yet, a body
+ * under a content type more, a header more. That an operation keeps its
+ * last response is its format's to say, which asks every operation for
+ * one; what an entry first says is too (`openapi-insert`), and where its
  * lines land and which are its own the syntax's (`yaml-entry-lines`).
  * A part a list holds — a server of an
  * OpenAPI text — starts where its item does (`yaml-list`), and goes as
@@ -71,23 +73,24 @@ import type { SpecFormat } from '@openheaders/core/types';
 import type { Document } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
-import { openApiFieldPlan, openApiResponseSnippet, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
+import { openApiEntrySnippet, openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
 import { openApiNameFits, openApiNameSetAt } from './openapi-open-sets';
 import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
 import { own } from './spec-doc-values';
-import type {
-  SpecInsertion,
-  SpecPartEntry,
-  SpecPartField,
-  SpecPartListed,
-  SpecPartMember,
-  SpecPartName,
-  SpecPartScheme,
-  SpecPartValue,
-  SpecPartWays,
-  SpecReplacement,
+import {
+  type SpecInsertion,
+  type SpecPartEntry,
+  type SpecPartField,
+  type SpecPartListed,
+  type SpecPartMember,
+  type SpecPartName,
+  type SpecPartScheme,
+  type SpecPartValue,
+  type SpecPartWays,
+  type SpecReplacement,
+  snippetUnder,
 } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
@@ -210,16 +213,20 @@ export function planSpecName(
 /**
  * An entry of `content` that is no part with a row of its own, held
  * from now on — a response under a status its operation says none under
- * yet, written as the last of the operation's responses with its
- * description selected — or held no longer: its own lines. The entry is
- * named by where it is written, so the plan is of the text as it
- * stands. The caret of lines taken is left on the key of the map that
- * held them, in the operation.
+ * yet, a body under a content type, a header of a response under its
+ * name: written as the last of the map of its kind, what it first says
+ * selected, and with that map's key, as the last of what holds it,
+ * where the text writes no such map yet — or held no longer: a
+ * response's own lines. The entry is named by where it is written, so
+ * the plan is of the text as it stands. The caret of lines taken is
+ * left on the key of the map that held them, in the operation.
  *
- * No plan for a place that is no response of an operation, a text that
- * is no status, a status the operation says a response under already,
- * a response it does not say, its last one, and a map a page cannot
- * change by itself (`yaml-entry-lines`).
+ * No plan for a place whose names are of no set, a text that is no
+ * name of the set there, a name an entry beside it goes by already, a
+ * map's key that says something else or would stand in a reference, an
+ * entry to take out that is no
+ * response, one the operation does not say, its last one, and a map a
+ * page cannot change by itself (`yaml-entry-lines`).
  */
 export function planSpecEntry(
   content: string,
@@ -230,14 +237,27 @@ export function planSpecEntry(
   if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
   const { path, held } = entry;
   const name = path[path.length - 1];
-  if (name === undefined || openApiNameSetAt(path) !== 'status' || !openApiNameFits('status', name)) return null;
+  const under = path.slice(0, -1);
+  const key = under[under.length - 1];
+  const set = openApiNameSetAt(path);
+  if (name === undefined || key === undefined || set === null || !openApiNameFits(set, name)) return null;
   const root = parseYamlRoot(content);
-  const beside = root === null ? null : mapAt(root, path.slice(0, -1));
-  if (root === null || beside === null) return null;
-  const said = findPair(beside, name) !== null;
-  // A response is written where the operation says none of its status, and taken out while another stands.
-  if (held ? said : !said || beside.items.length === 1) return null;
-  return planYamlEntryLines(root, content, path, held ? openApiResponseSnippet(name) : null);
+  if (root === null) return null;
+  const beside = mapAt(root, under);
+  const said = beside !== null && findPair(beside, name) !== null;
+  if (!held) {
+    // Of these a page takes out a response alone, while another stands: the format asks every operation for one.
+    if (set !== 'status' || beside === null || !said || beside.items.length === 1) return null;
+    return planYamlEntryLines(root, content, path, null);
+  }
+  if (said) return null;
+  const snippet = openApiEntrySnippet(set, name);
+  if (beside !== null) return planYamlEntryLines(root, content, path, snippet);
+  // No map of the kind yet: its key is written with its first entry, where what holds it says none under that key
+  // and is no reference, which says what another says.
+  const holder = mapAt(root, under.slice(0, -1));
+  if (holder === null || findPair(holder, key) !== null || findPair(holder, '$ref') !== null) return null;
+  return planYamlEntryLines(root, content, under, snippetUnder(key, snippet));
 }
 
 /**

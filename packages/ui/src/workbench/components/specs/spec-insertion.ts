@@ -117,12 +117,18 @@ export interface SpecPartName {
 /**
  * An entry a part of a spec's text holds from now on, or holds no
  * longer, for an entry that is no part with a row of its own — a
- * response an operation writes under its status: the entry by the names
- * from the text's root down to it, its own last.
+ * response an operation writes under its status, a body under its
+ * content type, a header of a response under its name: the entry by the
+ * names from the text's root down to it, its own last.
  */
 export interface SpecPartEntry {
   path: readonly string[];
   held: boolean;
+}
+
+/** A snippet written under a key of its own: the key's line, then the snippet's lines a step in. */
+export function snippetUnder(key: string, { lines, token }: SpecSnippet): SpecSnippet {
+  return { lines: [`${key}:`, ...lines.map((line) => `  ${line}`)], token };
 }
 
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */

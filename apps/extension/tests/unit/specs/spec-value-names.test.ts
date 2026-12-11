@@ -263,10 +263,66 @@ describe('what the name of an entry more of a map can be written as', () => {
     expect(newNameUnder(braces, ['paths', '/notes/{noteId}', 'delete', 'responses'])).toBeNull();
   });
 
+  it('is a content type the body is not offered in yet: any text is one', () => {
+    expect(newNameUnder(NOTES_HTTP, LISTED)).toEqual({
+      taken: ['application/json', 'text/csv'],
+      known: less('application/json', 'text/csv'),
+    });
+    expect(newNameUnder(NOTES_HTTP, INPUT)).toEqual({
+      taken: ['application/json', 'application/xml'],
+      known: less('application/json', 'application/xml'),
+    });
+  });
+
+  it('is a header the response does not carry yet, and refuses one it carries and a text HTTP writes no header as', () => {
+    const name = newNameUnder(NOTES_HTTP, [...RESPONSES, '200', 'headers']);
+    if (name === null) throw new Error('the map takes no entry');
+    expect(name.taken).toEqual(['X-RateLimit-Remaining', 'Link']);
+    expect(name.known).toEqual(expect.arrayContaining(['ETag', 'Location', 'Retry-After', 'WWW-Authenticate']));
+    expect(name.known).not.toContain('Link');
+    expect(name.known).not.toContain('X-RateLimit-Remaining');
+    expect(specNameRefuses(name, 'Link')).toBe(true);
+    expect(specNameRefuses(name, 'Retry After')).toBe(true);
+    expect(specNameRefuses(name, 'ETag')).toBe(false);
+    expect(specNameRefuses(name, 'X-Trace')).toBe(false);
+  });
+
+  it('is one where what holds the map writes none yet: the map’s key is then written with its first entry', () => {
+    const created = ['paths', '/notes', 'post', 'responses', '201'];
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+    expect(newNameUnder(NOTES_HTTP, [...created, 'headers'])).toMatchObject({ taken: [] });
+    expect(newNameUnder(NOTES_HTTP, [...deleted, 'headers'])).toMatchObject({ taken: [] });
+    expect(newNameUnder(NOTES_HTTP, [...deleted, 'content'])).toEqual({ taken: [], known: KNOWN });
+    expect(newNameUnder(NOTES_HTTP, ['components', 'responses', 'NotFound', 'headers'])).toMatchObject({ taken: [] });
+  });
+
+  it('is none where nothing holds the map, what holds it is a reference or stands in braces, and its key says no map', () => {
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+    // A response the operation does not write, and one it writes as a reference.
+    expect(newNameUnder(NOTES_HTTP, [...RESPONSES, '404', 'headers'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, [...RESPONSES, '401', 'headers'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, [...RESPONSES, '401', 'content'])).toBeNull();
+    const braces = written(
+      "      responses:\n        '204':\n          description: The note is deleted\n",
+      "      responses:\n        '204': { description: The note is deleted }\n",
+    );
+    expect(newNameUnder(braces, [...deleted, 'headers'])).toBeNull();
+    const empty = written(
+      "        '204':\n          description: The note is deleted\n",
+      "        '204':\n          description: The note is deleted\n          content: {}\n          headers:\n",
+    );
+    expect(newNameUnder(empty, [...deleted, 'content'])).toBeNull();
+    expect(newNameUnder(empty, [...deleted, 'headers'])).toBeNull();
+    // A reusable header goes by its author's name, of no set.
+    expect(newNameUnder(NOTES_HTTP, ['components', 'headers'])).toBeNull();
+  });
+
   it('is none in a text written in JSON, in a text of another format, and in a text no reader reads', () => {
     const json = convertSpecText(NOTES_HTTP, 'json', { tabSize: 2, insertSpaces: true });
     if (!json.ok) throw new Error('the fixture is not written as JSON');
     expect(newNameUnder(json.text, RESPONSES)).toBeNull();
+    expect(newNameUnder(json.text, [...RESPONSES, '200', 'headers'])).toBeNull();
+    expect(newNameUnder(json.text, ['paths', '/notes/{noteId}', 'delete', 'responses', '204', 'content'])).toBeNull();
     expect(newNameUnder(NOTE_TOPICS, ['channels'], 'asyncapi')).toBeNull();
     const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1') ?? [];
     expect(specValueNewName({ format: 'openapi-3.1', groups, document: null }, RESPONSES)).toBeNull();

@@ -178,6 +178,10 @@
  *       typed after the strip of its responses, its status typed anew on
  *       its own line and the response still the one shown, Delete at
  *       that line's end, and none for an operation's only response; a
+ *       header typed at the foot of its headers, shown though it carries
+ *       none yet, a content type typed at the foot of its schema, and
+ *       its description typed at the press beside it, a step of undo
+ *       each; a
  *       summary typed is the row's name; a
  *       field from the fold at its foot is written as its last line; the
  *       type of a parameter the operation writes itself is picked from
@@ -4145,6 +4149,70 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await page.keyboard.press(undo);
   await expect(statuses).toHaveText(['200']);
   await expect(statusLine).toHaveText('Status code200');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // What the response says by kind stands under its status. It carries no header yet: its headers are shown
+  // all the same, empty but for the press that writes a first, which says what it adds in words. A text HTTP
+  // writes no header as is marked; the header typed is written under the response, with the key of its
+  // headers, and listed with its type, the focus back on the press.
+  const kind = (name: string) => responses.locator(`[data-testid="spec-card-turn"][data-name="${name}"]`);
+  const another = responses.getByTestId('spec-visual-entry-another');
+  const entryField = responses.getByTestId('spec-visual-entry-input');
+  await expect(kind('Schema')).toHaveAttribute('data-on', 'true');
+  await expect(kind('Headers')).toHaveText('Headers');
+  await expect(another).toHaveText(['Add content type']);
+  await kind('Headers').click();
+  await expect(another).toHaveText(['Add header']);
+  await another.click();
+  await expect(entryField).toBeFocused();
+  await expect(
+    page.locator('[data-testid="spec-visual-value-known-option"][data-value="ETag"]').filter({ visible: true }),
+  ).toHaveCount(1);
+  await entryField.fill('Retry After');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(1);
+  await entryField.fill('ETag');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(0);
+  await entryField.press('Enter');
+  const etag = responses.locator('[data-testid="spec-card-field"][data-field="ETag"]');
+  await expect(etag.getByTestId('spec-card-field-type')).toHaveText('string');
+  await expect(kind('Headers')).toHaveText('Headers1');
+  await expect(kind('Headers')).toHaveAttribute('data-on', 'true');
+  await expect(another).toBeFocused();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The press at the foot of its schema writes a body under one content type more: one it is offered in
+  // already is marked, and the one typed stands under the first, a string for a type that is text.
+  const contentTypes = responses.locator('.oh-spec-card-head-entry');
+  await kind('Schema').click();
+  await expect(contentTypes).toHaveCount(1);
+  await another.click();
+  await entryField.fill('application/json');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(1);
+  await entryField.fill('text/csv');
+  await entryField.press('Enter');
+  await expect(contentTypes).toHaveCount(2);
+  await expect(contentTypes.nth(1)).toContainText('text/csv');
+  await expect(contentTypes.nth(1).getByTestId('spec-card-typed')).toHaveText('string');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The response's description is a field at the press beside it. The page's undo key takes the three back,
+  // a step each: the description, the content type, the header with the key of its map.
+  const described = responses.getByTestId('spec-card-part-description');
+  await expect(described).toHaveText('The notes, newest first');
+  await described.getByTestId('spec-visual-text-press').click();
+  await described.getByTestId('spec-visual-text-input').fill('Every note, newest first');
+  await described
+    .getByTestId('spec-visual-text-input')
+    .press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+  await expect(described).toHaveText('Every note, newest first');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(described).toHaveText('The notes, newest first');
+  await page.keyboard.press(undo);
+  await expect(contentTypes).toHaveCount(1);
+  await page.keyboard.press(undo);
+  await expect(kind('Headers')).toHaveText('Headers');
+  await expect(kind('Schema')).toHaveAttribute('data-on', 'true');
   await expect(operation).toHaveAttribute('data-open', 'true');
 
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed

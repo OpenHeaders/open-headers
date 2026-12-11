@@ -263,6 +263,17 @@
   border-bottom: 0;
 }
 
+/* What a host writes another entry by, at the foot of the entries a
+ * section lists: a line of its own under them, past a rule where they
+ * are a list of fields, whose last line a box leaves with none. */
+.oh-spec-card-foot {
+  padding-top: var(--oh-spec-row-pad);
+}
+
+.oh-spec-card-props + .oh-spec-card-foot {
+  border-top: 1px solid var(--ant-color-split);
+}
+
 /* The press that folds a box: all the room its head's words leave, its
  * caret at the head's end. */
 .oh-spec-card-fold {

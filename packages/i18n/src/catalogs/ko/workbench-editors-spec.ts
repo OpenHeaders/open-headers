@@ -209,6 +209,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': '{name} 항목을 삭제할까요?',
   'workbench.editors.spec.visual.deleteUsedBy': '{names}에 있는 이 부분에 대한 참조는 쓰인 그대로 남습니다.',
   'workbench.editors.spec.visual.removeMember': '{value} 제거',
+  'workbench.editors.spec.visual.another.header': '헤더 추가',
+  'workbench.editors.spec.visual.another.contentType': '콘텐츠 유형 추가',
   'workbench.editors.spec.visual.ways.document': '문서의 것',
   'workbench.editors.spec.visual.ways.own': '자체',
   'workbench.editors.spec.visual.ways.none': '없음',

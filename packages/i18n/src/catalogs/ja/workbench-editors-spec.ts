@@ -211,6 +211,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': '{name} を削除しますか？',
   'workbench.editors.spec.visual.deleteUsedBy': '{names} にあるこの部分への参照は、書かれたまま残ります。',
   'workbench.editors.spec.visual.removeMember': '{value} を削除',
+  'workbench.editors.spec.visual.another.header': 'ヘッダーを追加',
+  'workbench.editors.spec.visual.another.contentType': 'コンテンツタイプを追加',
   'workbench.editors.spec.visual.ways.document': 'ドキュメントのもの',
   'workbench.editors.spec.visual.ways.own': '独自',
   'workbench.editors.spec.visual.ways.none': 'なし',

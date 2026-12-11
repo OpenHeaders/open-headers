@@ -452,7 +452,8 @@ describe('an operation’s card', () => {
       description: 'The notes, newest first',
       keyed: 'statusCode',
     });
-    expect(aspectsIn(partsOf(ok)).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING]);
+    // Its schema, and — it says no header yet — the place a first is written at.
+    expect(aspectsIn(partsOf(ok)).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING, HEADERS_HEADING]);
     expect(schemasIn(partsOf(ok))).toMatchObject([
       {
         heading: { kind: 'text', text: 'application/json' },
@@ -1009,7 +1010,8 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       { name: 'created', ref: { text: 'noteCreated', outlineKey: 'component:callbacks:noteCreated' } },
     ]);
     const [created] = statusesOf(create);
-    expect(fieldsOf(aspectsIn(partsOf(created))[1])).toMatchObject([
+    const links = aspectIn(partsOf(created), (s) => s.heading?.kind === 'group' && s.heading.text === 'links');
+    expect(fieldsOf(links)).toMatchObject([
       {
         name: 'readCreatedNote',
         type: [{ text: 'readNote', outlineKey: 'operation:/notes/{noteId}:get' }],
@@ -1178,6 +1180,67 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     // A reusable response goes by a name its row writes: its card says no such place.
     const unauthorized = component('responses', 'Unauthorized');
     expect(unauthorized.sections.every((section) => section.writtenAt === undefined)).toBe(true);
+  });
+
+  it('says where a body’s content types and a response’s headers take another, and where an entry’s description is written', () => {
+    /** Where each kind of thing an entry says takes another entry, where it says so. */
+    const takes = (sections: readonly SpecCardSection[]) =>
+      aspectsIn(sections).map((aspect) =>
+        aspect.kind === 'parts' || aspect.kind === 'fields' ? aspect.at : undefined,
+      );
+    const ok = ['paths', '/notes', 'get', 'responses', '200'];
+    const [first, unauthorized] = statusesOf(httpCard('paths', 'path:/notes', 'operation:/notes:get'));
+    // Its schema and its headers; its examples and its links say none.
+    expect(takes(partsOf(first))).toEqual([[...ok, 'content'], [...ok, 'headers'], undefined, undefined]);
+    expect(first).toMatchObject({ description: 'One page of notes', descriptionAt: [...ok, 'description'] });
+    // What an operation reads through a reference is the reusable part's to change.
+    expect(takes(partsOf(unauthorized))).toEqual([undefined, undefined]);
+    expect(unauthorized).toMatchObject({ description: 'No sign-in, or one that has ended' });
+    expect(unauthorized.kind === 'parts' ? unauthorized.descriptionAt : null).toBeUndefined();
+    // A response that says no body and no header: each kind stands as the place of its map alone.
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+    const [only] = statusesOf(httpCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete'));
+    expect(aspectsIn(partsOf(only))).toEqual([
+      { kind: 'parts', heading: SCHEMA_HEADING, chips: [], sections: [], at: [...deleted, 'content'] },
+      { kind: 'fields', heading: HEADERS_HEADING, chips: [], of: [], fields: [], at: [...deleted, 'headers'] },
+    ]);
+    // A reusable response and a reusable request body say the places of their own.
+    const notFound = ['components', 'responses', 'NotFound'];
+    expect(takes(component('responses', 'NotFound').sections)).toEqual([
+      [...notFound, 'content'],
+      [...notFound, 'headers'],
+    ]);
+    expect(takes(component('requestBodies', 'NoteInput').sections)).toEqual([
+      ['components', 'requestBodies', 'NoteInput', 'content'],
+      undefined,
+    ]);
+    // A body an operation names by a reference says none; one a webhook's operation writes itself does.
+    const body = labelled(httpCard('paths', 'path:/notes', 'operation:/notes:post'), 'body');
+    expect(takes(partsOf(body))).toEqual([undefined, undefined]);
+    expect(body.kind === 'parts' ? body.descriptionAt : null).toBeUndefined();
+    const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+    expect(takes(partsOf(labelled(changed, 'body')))).toEqual([
+      ['webhooks', 'noteChanged', 'post', 'requestBody', 'content'],
+    ]);
+  });
+
+  it('says no such place where the text takes no entry there: a response in braces, a key that says no map', () => {
+    const inLines = "        '204':\n          description: The note is deleted\n";
+    const chain = ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete'];
+    const onlyOf = (to: string) => {
+      const text = NOTES_HTTP.replace(inLines, to);
+      if (text === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+      return statusesOf(cardAt(text, 'openapi-3.1', chain))[0];
+    };
+    const braces = onlyOf("        '204': { description: The note is deleted }\n");
+    expect(partsOf(braces)).toEqual([]);
+    expect(braces.kind === 'parts' ? braces.descriptionAt : null).toBeUndefined();
+    // A key that says nothing, and one that says an empty map in braces, are no map a page writes under.
+    const said = onlyOf(`${inLines}          content: {}\n          headers:\n`);
+    expect(partsOf(said)).toEqual([]);
+    expect(said).toMatchObject({
+      descriptionAt: ['paths', '/notes/{noteId}', 'delete', 'responses', '204', 'description'],
+    });
   });
 
   it('says no place for the responses the text takes no edit of: an operation’s written in flow style', () => {

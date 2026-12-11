@@ -50,7 +50,10 @@
  * name is drawn and not in the strip — and what the entries of a map
  * the text takes one more under and one out of have (`DrawEntries`): at
  * the end of the strip of an operation's responses what writes one
- * more, at the end of a response's status line what takes it out; the window
+ * more, at the end of a response's status line what takes it out, and
+ * at the foot of the entries a section lists one under another — a
+ * body's content types, a response's headers — what writes another;
+ * an entry's own description is the host's to draw as a part's is; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
  * markdown, a mark as its word on the field that has it, a way's chips
@@ -60,7 +63,10 @@
  * draw: the window draws none of it, nor a section that would then
  * stand with no heading and nothing under it. So is a part's sign-in
  * that reads no way and does not say none is asked: it stands only
- * where a host draws beside its heading.
+ * where a host draws beside its heading. And so is a section that is
+ * the place of a map of entries alone — a response that says no header
+ * yet: it stands, and is one of those picked by name, only where a host
+ * draws what writes a first.
  *
  * Under a card's name every section with a heading is a box of its
  * own, with a caret at its head's end that folds it. Sections that
@@ -230,6 +236,31 @@ export interface DrawEntries {
    * entry out: the entry by where it is written.
    */
   out: (at: readonly string[]) => React.ReactNode;
+  /**
+   * At the foot of the entries a section lists one under another — a
+   * body's content types, a response's headers — what writes another:
+   * the map by where it is written, which the text may not do yet.
+   * Nothing where the host writes none there.
+   */
+  another: (at: readonly string[]) => React.ReactNode;
+}
+
+/** Where a section says the map of the entries it lists is written, for a host that writes another at its foot. */
+function entriesAt(section: SpecCardSection): readonly string[] | undefined {
+  return section.kind === 'parts' || section.kind === 'fields' ? section.at : undefined;
+}
+
+/** Whether a section says the place of a map of entries and lists none of them: it is then that place alone. */
+function isPlaceAlone(section: SpecCardSection): boolean {
+  if (entriesAt(section) === undefined) return false;
+  if (section.kind === 'parts') return section.sections.length === 0;
+  return section.kind === 'fields' && section.fields.length === 0;
+}
+
+/** What a host draws at the foot of a section for another entry of the map it says the place of; null for none. */
+function anotherOf(section: SpecCardSection, drawEntries: DrawEntries | undefined): React.ReactNode {
+  const at = entriesAt(section);
+  return at !== undefined ? (drawEntries?.another(at) ?? null) : null;
 }
 
 /**
@@ -371,6 +402,20 @@ function markdownOf(description: string, ofField = false): React.ReactNode {
       {demoteImagesToLinks(description)}
     </MarkdownView>
   );
+}
+
+/**
+ * The description of an entry written in place, in the letters of what
+ * holds it: as the host draws one the text takes anew, its markdown
+ * otherwise.
+ */
+function partDescription(
+  description: string,
+  at: readonly string[] | undefined,
+  drawText: DrawText | undefined,
+): React.ReactNode {
+  const drawn = markdownOf(description, true);
+  return at !== undefined && drawText !== undefined ? drawText(at, description, drawn) : drawn;
 }
 
 /** A field as its section draws it: with the host's ticks, where it says a list's place and the host ticks it. */
@@ -806,8 +851,11 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
 }) => {
   const t = useT();
   const [picked, setPicked] = useState<{ name: string; was?: string; place: number } | null>(null);
+  // One that is the place of a map alone is a member only where a host writes a first there.
   const members = section.sections.flatMap((member) =>
-    member.heading === null ? [] : [{ member, heading: member.heading, name: headingText(member.heading, t) }],
+    member.heading === null || (isPlaceAlone(member) && anotherOf(member, draws.drawEntries) === null)
+      ? []
+      : [{ member, heading: member.heading, name: headingText(member.heading, t) }],
   );
   if (members.length === 0) return null;
   const placeOf = (name: string | undefined) => members.findIndex((member) => member.name === name);
@@ -919,6 +967,9 @@ const Section: React.FC<SectionProps> = ({
       : null;
   const named = keyed ? null : name;
   const out = keyed && section.writtenAt !== undefined ? (drawEntries?.out(section.writtenAt) ?? null) : null;
+  // A section that is the place of a map of entries alone is the host's to draw, by what writes a first there.
+  const another = anotherOf(section, drawEntries);
+  if (another === null && isPlaceAlone(section)) return null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -984,7 +1035,7 @@ const Section: React.FC<SectionProps> = ({
           style={{ color: token.colorTextSecondary, padding: '3px 0', overflowWrap: 'anywhere' }}
           data-testid="spec-card-part-description"
         >
-          {markdownOf(section.description, true)}
+          {partDescription(section.description, section.descriptionAt, drawText)}
         </div>
       )}
       {section.kind === 'parts' && section.keyed !== undefined && heading !== null && (
@@ -1030,6 +1081,11 @@ const Section: React.FC<SectionProps> = ({
               drawMore={drawMore}
             />
           ))}
+        </div>
+      )}
+      {another !== null && (
+        <div className="oh-spec-card-foot" data-testid="spec-card-another">
+          {another}
         </div>
       )}
       {section.kind === 'links' &&

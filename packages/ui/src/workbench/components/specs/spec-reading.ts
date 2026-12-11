@@ -183,6 +183,20 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
   takesNameAt(path: readonly string[]): boolean;
 }
 
+/**
+ * Whether a page can write by itself an entry more under the map a
+ * place is of: a map the text takes a field under, or — where the text
+ * writes nothing there yet — one under what holds it, which then takes
+ * the map's key with its first entry. What is written as a reference
+ * says what another says, and takes no key of its own.
+ */
+export function takesEntriesAt(reading: SpecReading, at: readonly string[]): boolean {
+  if (at.length === 0) return false;
+  if (valueAt(reading.root, at) !== undefined) return reading.takesFieldsAt(at);
+  const holder = at.slice(0, -1);
+  return refOf(valueAt(reading.root, holder)) === undefined && reading.takesFieldsAt(holder);
+}
+
 /** The outline keys of the rows that stand somewhere in the text. */
 export function heldOutlineKeys(groups: readonly SpecOutlineNode[]): Set<string> {
   const keys = new Set<string>();

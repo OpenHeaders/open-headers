@@ -622,12 +622,14 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeStretches],
   );
 
-  // The press after an operation's responses, and the word at the end
-  // of a response's status line → a response written under its status
-  // as the last of the operation's, an Add's own edit with its
-  // description selected, or the response's lines taken out. The place
-  // is found in the LIVE model text by the names it is written under;
-  // the caret is left inside the operation, which stays the open one.
+  // The press after an operation's responses, the one at the foot of a
+  // body's content types and of a response's headers, and the word at
+  // the end of a response's status line → an entry written under its
+  // name as the last of its map — with the map's key where the text
+  // writes none yet — an Add's own edit with what it first says
+  // selected, or a response's lines taken out. The place is found in
+  // the LIVE model text by the names it is written under; the caret is
+  // left inside the operation, which stays the open one.
   const handleEntry = useCallback(
     (entry: SpecPartEntry) => {
       const model = editorRef.current?.getModel();

@@ -123,7 +123,7 @@ function operationsOf(reader: OpenApiCardReader, item: OpenApiFollowed, address?
       partsSection(heading, operationSections(reader, operation, item, OPERATION_READ), {
         ...(address !== undefined ? { chips: [verb.toUpperCase()] } : {}),
         ...(summary !== undefined ? { summary } : {}),
-        ...described(operation.value),
+        ...describedAt(reading, operation),
       }),
     );
   }

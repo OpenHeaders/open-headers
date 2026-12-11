@@ -196,6 +196,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.deleteTitle': '删除 {name}？',
   'workbench.editors.spec.visual.deleteUsedBy': '{names} 中对此部分的引用保持原样。',
   'workbench.editors.spec.visual.removeMember': '移除 {value}',
+  'workbench.editors.spec.visual.another.header': '添加标头',
+  'workbench.editors.spec.visual.another.contentType': '添加内容类型',
   'workbench.editors.spec.visual.ways.document': '文档的',
   'workbench.editors.spec.visual.ways.own': '自己的',
   'workbench.editors.spec.visual.ways.none': '无',

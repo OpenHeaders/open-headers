@@ -4,6 +4,11 @@
  * it gives a member, or none, and says whether it was left for another
  * control. Nothing given is kept here: the list follows the text.
  *
+ * After the members of a list on their own line it is its mark alone.
+ * At the foot of entries that stand one under another — a response's
+ * headers — it is a line of its own and says what it adds in words
+ * (`label`), in the letters of the page's quiet words.
+ *
  * A member given by a key or a press of the field's own hands the focus
  * back to the press, so the next member is one press away and the
  * page's keys go on from it; a field that was left takes no focus back.
@@ -23,10 +28,12 @@ interface SpecVisualAddProps {
   field: (give: SpecVisualGive) => React.ReactNode;
   /** A member for the list to hold from now on. */
   onGive: (given: string) => void;
+  /** What the press adds, in words, where it stands on a line of its own; the mark alone without. */
+  label?: string;
   testId: string;
 }
 
-const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, testId }) => {
+const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, label, testId }) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const closedByKeyRef = useRef(false);
@@ -47,12 +54,17 @@ const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, testId }) 
     <button
       ref={holdFocus}
       type="button"
-      className="oh-spec-visual-value oh-spec-visual-add"
-      aria-label={t('workbench.editors.spec.visual.add')}
+      className={
+        label !== undefined
+          ? 'oh-spec-visual-tool oh-spec-visual-add-worded'
+          : 'oh-spec-visual-value oh-spec-visual-add'
+      }
+      aria-label={label === undefined ? t('workbench.editors.spec.visual.add') : undefined}
       onClick={() => setOpen(true)}
       data-testid={testId}
     >
       <PlusOutlined />
+      {label}
     </button>
   );
 };
