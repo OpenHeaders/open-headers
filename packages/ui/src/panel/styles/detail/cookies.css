@@ -562,13 +562,20 @@
 /* ── Add / edit popover — anchored to the row's pencil / the toolbar's
  *    Add button. Compact two-column grid sized for the short DevTools
  *    panel (low height, wide). ────────────────────────────────────── */
-/* Measuring wrapper around the edit popover's trigger — holds the ref the
- * viewport-fit hook reads to size the form to the room beneath it. Inline so
- * it doesn't disturb the pencil / Add button's own layout. While the form
- * is open it says so (`data-open`), and a row keeps the actions the pencil
- * sits in, as it does for the bin's question. */
+/* Wrapper around the edit popover's button — the box the form's place is
+ * read from as it opens. Inline so it doesn't disturb the pencil / Add
+ * button's own layout. While the form is open it says so (`data-open`),
+ * and a row keeps the actions the pencil sits in, as it does for the
+ * bin's question. */
 .dt-cookie-edit-trigger {
   display: inline-flex;
+}
+/* The place the form hangs from: the button's box as it opened, drawn in
+ * the form's container and outside the button's list, so the list
+ * scrolls under an open form. Nothing to see or press — the button under
+ * it takes every press. */
+.dt-cookie-edit-anchor {
+  pointer-events: none;
 }
 .dt-cookie-edit-popover {
   /* A column: the fields, which scroll, over the foot, which does not.

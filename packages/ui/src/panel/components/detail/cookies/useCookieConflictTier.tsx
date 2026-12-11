@@ -30,7 +30,9 @@ import {
   applyConflictFieldFromCanonical,
   type CookieConflictField,
   type CookieEditFormValues,
-  editFormConflictProjection,
+  conflictValueInWords,
+  conflictValuesInWords,
+  editFormConflictValues,
   editFormFromConflictText,
 } from '../../../data/cookies/cookie-edit';
 import { useT } from '@openheaders/ui/context/LocaleContext';
@@ -77,12 +79,10 @@ export function useCookieConflictTier({
 
   // Compares the form and the live canonical on their flat string
   // projections against a seed-time baseline the wholesale canonical
-  // advance never touches.
-  const conflictForm = useMemo(() => editFormConflictProjection(t, values), [t, values]);
-  const conflictCanonical = useMemo(
-    () => (canonical === null ? null : editFormConflictProjection(t, canonical)),
-    [t, canonical],
-  );
+  // advance never touches. The projections hold values, not words: a
+  // baseline seeded in one language is still the baseline in another.
+  const conflictForm = useMemo(() => editFormConflictValues(values), [values]);
+  const conflictCanonical = useMemo(() => (canonical === null ? null : editFormConflictValues(canonical)), [canonical]);
   const {
     conflicts,
     seed: seedConflicts,
@@ -96,9 +96,9 @@ export function useCookieConflictTier({
 
   const seed = useCallback(
     (next: CookieEditFormValues) => {
-      seedConflicts(editFormConflictProjection(t, next));
+      seedConflicts(editFormConflictValues(next));
     },
-    [t, seedConflicts],
+    [seedConflicts],
   );
 
   // Latest-canonical mirror — take-theirs fires from chips rendered a
@@ -137,9 +137,9 @@ export function useCookieConflictTier({
           }}
         >
           <ConflictDiffChip
-            theirs={conflict.theirs}
-            base={conflict.base}
-            local={conflictForm[field]}
+            theirs={conflictValueInWords(t, field, conflict.theirs)}
+            base={conflictValueInWords(t, field, conflict.base)}
+            local={conflictValueInWords(t, field, conflictForm[field])}
             onTakeTheirs={() => takeTheirs(field)}
             onKeepMine={() => dismissConflict(field)}
             style={{ marginLeft: 4 }}
@@ -148,26 +148,29 @@ export function useCookieConflictTier({
       );
     }
     return out;
-  }, [conflicts, conflictForm, takeTheirs, dismissConflict]);
+  }, [t, conflicts, conflictForm, takeTheirs, dismissConflict]);
 
   const [reviewOpen, setReviewOpen] = useState(false);
 
-  // Review panes, computed at open — all three are the same flat JSON
-  // projection the conflict comparison runs on, so the merge diff
+  // Review panes, computed at open — all three are the flat projection
+  // the conflict comparison runs on, in its words, so the merge diff
   // lights up exactly the conflicted lines.
   const reviewSavedText = useMemo(
-    () => (reviewOpen && conflictCanonical !== null ? JSON.stringify(conflictCanonical, null, 2) : ''),
-    [reviewOpen, conflictCanonical],
+    () =>
+      reviewOpen && conflictCanonical !== null
+        ? JSON.stringify(conflictValuesInWords(t, conflictCanonical), null, 2)
+        : '',
+    [t, reviewOpen, conflictCanonical],
   );
   const reviewMineText = useMemo(
-    () => (reviewOpen ? JSON.stringify(conflictForm, null, 2) : ''),
-    [reviewOpen, conflictForm],
+    () => (reviewOpen ? JSON.stringify(conflictValuesInWords(t, conflictForm), null, 2) : ''),
+    [t, reviewOpen, conflictForm],
   );
   const reviewBaseText = useMemo(() => {
     if (!reviewOpen) return undefined;
     const baseline = getConflictBaseline();
-    return baseline === null ? undefined : JSON.stringify(baseline, null, 2);
-  }, [reviewOpen, getConflictBaseline]);
+    return baseline === null ? undefined : JSON.stringify(conflictValuesInWords(t, baseline), null, 2);
+  }, [t, reviewOpen, getConflictBaseline]);
 
   // Merge commit: parse the merged projection back onto the form (a
   // throw renders inline in the modal) and dismiss the remaining

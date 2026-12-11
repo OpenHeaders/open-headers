@@ -343,31 +343,67 @@ export const COOKIE_CONFLICT_FIELDS = [
 
 export type CookieConflictField = (typeof COOKIE_CONFLICT_FIELDS)[number];
 
-function expiresDisplay(t: Translate, v: CookieEditFormValues): string {
-  return v.session ? t('panel.inspector.cookies.edit.session') : expirationToLocalInput(v.expirationDate);
-}
-
-function flagDisplay(t: Translate, on: boolean): string {
-  return on ? t('panel.inspector.cookies.edit.flagOn') : t('panel.inspector.cookies.edit.flagOff');
-}
+/** A session cookie's `expires` leaf — no datetime-local value reads so. */
+const SESSION_EXPIRES = 'session';
+const FLAG_ON = 'on';
+const FLAG_OFF = 'off';
 
 /**
- * Project the form onto the conflict vocabulary — display-comparable
- * strings, so the same projection drives both the three-way comparison
- * and the chip popover's base/theirs rendering.
+ * Project the form onto the conflict comparison — one string a field,
+ * the same in every language. The three-way comparison holds what was
+ * typed, what the browser holds and what was last seen in these, so a
+ * language change leaves all three as they were.
  */
-export function editFormConflictProjection(t: Translate, v: CookieEditFormValues): Record<CookieConflictField, string> {
+export function editFormConflictValues(v: CookieEditFormValues): Record<CookieConflictField, string> {
   return {
     name: v.name,
     value: v.value,
     domain: v.domain,
     path: v.path,
-    expires: expiresDisplay(t, v),
-    sameSite: cookieSameSiteLabels(t)[v.sameSite],
-    httpOnly: flagDisplay(t, v.httpOnly),
-    secure: flagDisplay(t, v.secure),
-    hostOnly: flagDisplay(t, v.hostOnly),
+    expires: v.session ? SESSION_EXPIRES : expirationToLocalInput(v.expirationDate),
+    sameSite: v.sameSite,
+    httpOnly: v.httpOnly ? FLAG_ON : FLAG_OFF,
+    secure: v.secure ? FLAG_ON : FLAG_OFF,
+    hostOnly: v.hostOnly ? FLAG_ON : FLAG_OFF,
   };
+}
+
+/** One compared value in the words the form draws it in — for a chip's
+ *  popover and the review panes, chosen where they are drawn. */
+export function conflictValueInWords(t: Translate, field: CookieConflictField, value: string): string {
+  switch (field) {
+    case 'expires':
+      return value === SESSION_EXPIRES ? t('panel.inspector.cookies.edit.session') : value;
+    case 'sameSite': {
+      const labels: Record<string, string> = cookieSameSiteLabels(t);
+      return labels[value] ?? value;
+    }
+    case 'httpOnly':
+    case 'secure':
+    case 'hostOnly':
+      return value === FLAG_ON ? t('panel.inspector.cookies.edit.flagOn') : t('panel.inspector.cookies.edit.flagOff');
+    default:
+      return value;
+  }
+}
+
+/** Every compared value in its words. */
+export function conflictValuesInWords(
+  t: Translate,
+  values: Readonly<Record<CookieConflictField, string>>,
+): Record<CookieConflictField, string> {
+  const words = { ...values };
+  for (const field of COOKIE_CONFLICT_FIELDS) words[field] = conflictValueInWords(t, field, values[field]);
+  return words;
+}
+
+/**
+ * The form in the conflict vocabulary's words — what a chip's popover
+ * and the review panes draw, and what the merge dialog's text is parsed
+ * back from. Never compared: see {@link editFormConflictValues}.
+ */
+export function editFormConflictProjection(t: Translate, v: CookieEditFormValues): Record<CookieConflictField, string> {
+  return conflictValuesInWords(t, editFormConflictValues(v));
 }
 
 /**

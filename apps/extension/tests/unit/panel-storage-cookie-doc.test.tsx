@@ -11,6 +11,8 @@
  * cookie's row in Storage, where the host can show one.
  */
 
+import { getTranslator, loadCatalog } from '@openheaders/i18n';
+import { LocaleContext } from '@openheaders/ui/context/LocaleContext';
 import { CookieEditorTab } from '@openheaders/ui/panel/components/storage/CookieEditorTab';
 import { emptyEditForm, jarCookieToEditForm, jarCookieToKey } from '@openheaders/ui/panel/data/cookies/cookie-edit';
 import {
@@ -30,7 +32,7 @@ import {
   useRegisterCookieRevealer,
 } from '@openheaders/ui/panel/data/storage-reveal-intent';
 import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1073,5 +1075,55 @@ describe('a sentence that names a cookie the jar holds ends in a link to it', ()
 
     await screen.findByText(/already exists/);
     expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
+  });
+});
+
+describe('a language change under the document', () => {
+  beforeAll(() => loadCatalog('de'));
+
+  const inLanguage = (locale: string, tab: CookieInspectorTab) => (
+    <LocaleContext.Provider value={{ locale, direction: 'ltr', t: getTranslator(locale) }}>
+      <CookieEditorTab tab={tab} onRevealInStorage={vi.fn()} />
+    </LocaleContext.Provider>
+  );
+
+  it('leaves a cookie’s tab what was typed and not saved, and reads the jar no second time', async () => {
+    const fetcher = vi.fn(() => Promise.resolve([COOKIE] as readonly SiteJarCookie[] | null));
+    setSiteCookieJarFetcher(fetcher);
+    setCookieJarWriter({
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const view = render(inLanguage('en', TAB));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'typed, not saved' } });
+    const reads = fetcher.mock.calls.length;
+
+    view.rerender(inLanguage('de', TAB));
+    await act(async () => {});
+
+    expect(screen.getByDisplayValue('typed, not saved')).toBeTruthy();
+    expect(screen.queryByDisplayValue('abc')).toBeNull();
+    expect(fetcher.mock.calls.length).toBe(reads);
+  });
+
+  it('leaves a draft what was typed after its form was handed over', async () => {
+    const draft = buildCookieDraftTab({
+      nonce: 'n-language',
+      form: { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: 'fresh', value: 'handed over' },
+      title: 'Add cookie',
+      scopeUrl: SCOPE_URL,
+      timestamp: 1_770_000_000_000,
+    });
+    installJar([COOKIE], {});
+    const view = render(inLanguage('en', draft));
+    await waitFor(() => expect(valueInput().value).toBe('handed over'));
+    fireEvent.change(valueInput(), { target: { value: 'typed in the draft' } });
+
+    view.rerender(inLanguage('de', draft));
+    await act(async () => {});
+
+    expect(screen.getByDisplayValue('typed in the draft')).toBeTruthy();
+    expect(screen.queryByDisplayValue('handed over')).toBeNull();
   });
 });

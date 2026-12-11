@@ -1,10 +1,12 @@
-import { DEFAULT_LOCALE, getTranslator } from '@openheaders/i18n';
+import { DEFAULT_LOCALE, getTranslator, loadCatalog } from '@openheaders/i18n';
 import {
   applyConflictFieldFromCanonical,
   type CookieEditFormValues,
+  conflictValueInWords,
   deleteKeyForRow,
   editCanonicalForRow,
   editFormConflictProjection,
+  editFormConflictValues,
   editFormFromConflictText,
   editFormsEqual,
   emptyEditForm,
@@ -384,6 +386,55 @@ describe('editFormConflictProjection', () => {
     const dated = editFormConflictProjection(t, { ...form, session: false, expirationDate: 4102444800 });
     expect(dated.expires).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(dated.expires).not.toBe(editFormConflictProjection(t, form).expires);
+  });
+});
+
+describe('editFormConflictValues', () => {
+  const form: CookieEditFormValues = {
+    ...emptyEditForm({ domain: 'openheaders.io' }),
+    name: 'sid',
+    value: 'abc',
+    httpOnly: true,
+    sameSite: 'no_restriction',
+  };
+
+  it('holds one value a field, with no word of any language in it', () => {
+    expect(editFormConflictValues(form)).toEqual({
+      name: 'sid',
+      value: 'abc',
+      domain: 'openheaders.io',
+      path: '/',
+      expires: 'session',
+      sameSite: 'no_restriction',
+      httpOnly: 'on',
+      secure: 'on',
+      hostOnly: 'on',
+    });
+  });
+
+  it('tells a session cookie from a dated one, and two dates apart', () => {
+    const dated = editFormConflictValues({ ...form, session: false, expirationDate: 4102444800 });
+    const later = editFormConflictValues({ ...form, session: false, expirationDate: 4102448400 });
+    expect(dated.expires).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(dated.expires).not.toBe(later.expires);
+  });
+
+  it('is drawn in the words of the language shown, chosen from the value', async () => {
+    await loadCatalog('de');
+    const german = getTranslator('de');
+    const values = editFormConflictValues({ ...form, secure: false });
+    expect(conflictValueInWords(t, 'httpOnly', values.httpOnly)).toBe('On');
+    expect(conflictValueInWords(t, 'secure', values.secure)).toBe('Off');
+    expect(conflictValueInWords(t, 'sameSite', values.sameSite)).toBe('None (cross-site)');
+    expect(conflictValueInWords(t, 'expires', values.expires)).toBe('Session');
+    expect(conflictValueInWords(t, 'name', values.name)).toBe('sid');
+    // Another language draws other words from the same values.
+    expect(german('panel.inspector.cookies.edit.flagOn')).not.toBe('On');
+    expect(conflictValueInWords(german, 'httpOnly', values.httpOnly)).toBe(
+      german('panel.inspector.cookies.edit.flagOn'),
+    );
+    expect(conflictValueInWords(german, 'secure', values.secure)).toBe(german('panel.inspector.cookies.edit.flagOff'));
+    expect(editFormConflictProjection(german, form).httpOnly).toBe(german('panel.inspector.cookies.edit.flagOn'));
   });
 });
 

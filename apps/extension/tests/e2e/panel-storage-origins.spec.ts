@@ -2127,6 +2127,33 @@ test('a cookie is moved and deleted alone — in its tab, by a row’s bin and b
     await expect(shownDocument()).not.toContainText('Cookie no longer in the jar');
   };
 
+  // A language change leaves the tab what was typed and not saved.
+  await seed([{ ...own, name: `${PREFIX}typed`, value: 'moved' }]);
+  const typedRow = await rowOf(`${PREFIX}typed`, 'moved', 1);
+  await typedRow.locator('.dt-storage-key').click();
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(`${PREFIX}typed`);
+  await retypeCookieField(shownDocument(), 'Value', 'typed, not saved');
+  const typedValue = shownDocument().locator('.dt-cookie-edit-field .oh-template-input-editable').nth(1);
+  /** The panel's language, written where the person's settings are kept. */
+  const setLanguage = (language: string): Promise<void> =>
+    panelPage.evaluate(
+      (next) =>
+        new Promise<void>((resolve) => {
+          chrome.storage.local.get('oh.settings.user', (slot) => {
+            const kept = (slot['oh.settings.user'] ?? {}) as Record<string, unknown>;
+            chrome.storage.local.set({ 'oh.settings.user': { ...kept, 'general.language': next } }, () => resolve());
+          });
+        }),
+      language,
+    );
+  await setLanguage('de');
+  await expect(panelPage.locator('button.dt-storage-add', { hasText: 'Cookie hinzufügen' })).toBeVisible();
+  await expect(typedValue).toHaveText('typed, not saved');
+  await setLanguage('en');
+  await expect(panelPage.locator('button.dt-storage-add', { hasText: 'Add cookie' })).toBeVisible();
+  await expect(typedValue).toHaveText('typed, not saved');
+  await retypeCookieField(shownDocument(), 'Value', 'moved');
+
   await seed([{ ...domain, name: `${PREFIX}wide`, value: 'moved' }]);
   await moveInTab(`${PREFIX}wide`, (doc) => retypeCookieField(doc, 'Domain', `.${SITE}`), [`.${SITE}/ = moved`]);
 
@@ -2219,12 +2246,22 @@ test('a cookie is moved and deleted alone — in its tab, by a row’s bin and b
   );
 });
 
-test('a row’s Edit form keeps its pencil drawn under it, and stays beside it when the page changes size', async () => {
+test('a row’s Edit form keeps its pencil drawn under it, stays beside it when the page changes size, and stays where it opened while its table scrolls', async () => {
   const NAME = 'oh_anchored';
+  const FILLER = 'oh_anchored_row_';
   await workbenchPage.evaluate(
-    ({ host, name }: { host: string; name: string }) =>
-      chrome.cookies.set({ url: `http://${host}/`, name, value: 'anchored' }),
-    { host: APP_HOST, name: NAME },
+    async ({ host, name, filler }: { host: string; name: string; filler: string }) => {
+      await chrome.cookies.set({ url: `http://${host}/`, name, value: 'anchored' });
+      // Rows enough under it for the table to scroll.
+      for (let i = 1; i <= 24; i += 1) {
+        await chrome.cookies.set({
+          url: `http://${host}/`,
+          name: `${filler}${String(i).padStart(2, '0')}`,
+          value: 'row',
+        });
+      }
+    },
+    { host: APP_HOST, name: NAME, filler: FILLER },
   );
   await showToolWindow('storage');
   await openSection('Cookies');
@@ -2279,6 +2316,25 @@ test('a row’s Edit form keeps its pencil drawn under it, and stays beside it w
   await expect(form).toBeInViewport();
   await expect.poll(drift).toBeLessThanOrEqual(2);
 
+  // The table scrolled under the open form: its row goes up, the form is where it opened.
+  const table = panelPage.locator('.dt-storage-body');
+  const place = async (): Promise<{ form: number; pencil: number }> => {
+    const formBox = await form.boundingBox();
+    const pencilBox = await pencil.boundingBox();
+    if (!formBox || !pencilBox) throw new Error('no form or no pencil');
+    return { form: Math.round(formBox.y), pencil: Math.round(pencilBox.y) };
+  };
+  const before = await place();
+  const tableBox = await table.boundingBox();
+  if (!tableBox) throw new Error('no table');
+  await panelPage.mouse.move(tableBox.x + 60, tableBox.y + tableBox.height - 12);
+  await panelPage.mouse.wheel(0, 120);
+  await expect.poll(async () => before.pencil - (await place()).pencil).toBeGreaterThanOrEqual(100);
+  expect((await place()).form).toBe(before.form);
+  await expect(form).toBeVisible();
+  await panelPage.mouse.wheel(0, -120);
+  await expect.poll(async () => (await place()).pencil).toBe(before.pencil);
+
   // Closed, the row's actions go as before.
   await panelPage.getByText(/^\d+ of \d+ cookies?$/).click();
   await expect(form).toHaveCount(0);
@@ -2297,8 +2353,13 @@ test('a row’s Edit form keeps its pencil drawn under it, and stays beside it w
   await expect(form).toHaveCount(0);
 
   await workbenchPage.evaluate(
-    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
-    { host: APP_HOST, name: NAME },
+    async ({ host, name, filler }: { host: string; name: string; filler: string }) => {
+      await chrome.cookies.remove({ url: `http://${host}/`, name });
+      for (let i = 1; i <= 24; i += 1) {
+        await chrome.cookies.remove({ url: `http://${host}/`, name: `${filler}${String(i).padStart(2, '0')}` });
+      }
+    },
+    { host: APP_HOST, name: NAME, filler: FILLER },
   );
 });
 

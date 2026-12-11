@@ -73,8 +73,14 @@
  *
  * A row's pencil lives in the row's hover actions: the wrapper says when
  * the form is open, so the row keeps those actions under it — a press
- * inside the form takes the hover and the focus off the row, and a form
- * whose pencil is no longer drawn has nothing to stay beside.
+ * inside the form takes the hover and the focus off the row.
+ *
+ * The form stays where it opened. It hangs from the PLACE its button had
+ * as it opened (`usePopoverHeldPlace`), not from the button: a list
+ * scrolled under an open form leaves the form, what was typed and Save
+ * where they were, as the rule quick editor stays over its list. A
+ * window resize moves the place with the button while the button is in
+ * sight.
  */
 
 import { SaveOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -86,8 +92,9 @@ import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcu
 import { useInfoPopoverContainer } from '@openheaders/ui/shared/info-popover';
 import { Button, Popover, Tooltip } from 'antd';
 import type { TooltipRef } from 'antd/es/tooltip';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { usePopoverViewportFit } from '@openheaders/ui/shared/popover';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePopoverHeldPlace, usePopoverViewportFit } from '@openheaders/ui/shared/popover';
 import {
   type CookieConflictField,
   type CookieEditFormValues,
@@ -657,16 +664,36 @@ export function CookieEditPopover({
   const [held, setHeld] = useState(false);
   const [formId, setFormId] = useState(0);
   const startFreshForm = useCallback(() => setFormId((id) => id + 1), []);
+  // Portal into the inspector pane root (like View) so the root's
+  // `overflow: hidden` clips the form and its footer covers any graze —
+  // instead of floating in `<body>` where nothing contains it.
+  const resolveContainer = useInfoPopoverContainer();
+  // The form hangs from the place its button had as it opened: an anchor
+  // drawn there, in the form's own container and outside the button's
+  // list, so the list scrolls under an open form.
+  const controlRef = useRef<HTMLSpanElement | null>(null);
+  const { place, take } = usePopoverHeldPlace({ controlRef, open, paneOf: resolveContainer });
   // Height-aware like the View / toolbar menus: measure the room around the
-  // trigger on open and cap the form to it, so the popover stays pinned to its
-  // button and shrinks + scrolls inside instead of overflowing.
+  // anchor on open and cap the form to it, so the popover stays pinned to
+  // where it opened and shrinks + scrolls inside instead of overflowing.
   // `autoAdjustOverflow={false}` keeps antd from sliding it off its anchor;
   // the hook's `flip` handles the one adjustment a form this tall needs — a
   // bottom-row trigger leaves no usable room below, so the popover opens
   // ABOVE the pencil (top* twin placement) capped to the room up there.
-  const { triggerRef, onOpenChange: onFitOpenChange, maxHeight, flipUp } = usePopoverViewportFit<HTMLSpanElement>({
+  const {
+    triggerRef: anchorRef,
+    onOpenChange: onFitOpenChange,
+    maxHeight,
+    flipUp,
+  } = usePopoverViewportFit<HTMLSpanElement>({
     flip: true,
   });
+  // The room is measured once the anchor stands at its place — as the
+  // form opens, and again when a resize moved the place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a moved place is measured again
+  useLayoutEffect(() => {
+    onFitOpenChange(open);
+  }, [open, place, onFitOpenChange]);
   const effectivePlacement = flipUp
     ? placement === 'bottomLeft'
       ? 'topLeft'
@@ -675,22 +702,31 @@ export function CookieEditPopover({
         : placement
     : placement;
   // A top-placed popup is aligned by gluing its BOTTOM edge to the
-  // trigger, using the popup's height at align time — but the library's
-  // own realign (window resize / pane scroll) runs before React commits
-  // the re-measured `maxHeight`, so a flipped popup would land one
-  // resize behind. Re-align explicitly AFTER the new cap is in the DOM.
+  // anchor, using the popup's height at align time — but the library's
+  // own realign (window resize) runs before React commits the
+  // re-measured `maxHeight` and the moved place, so a flipped popup
+  // would land one resize behind. Re-align explicitly AFTER both are in
+  // the DOM.
   const popoverRef = useRef<TooltipRef | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a moved place is aligned to again
   useEffect(() => {
     if (open) popoverRef.current?.forceAlign();
-  }, [open, maxHeight, effectivePlacement]);
-  // Portal into the inspector pane root (like View) so the root's
-  // `overflow: hidden` clips the form and its footer covers any graze —
-  // instead of floating in `<body>` where nothing contains it.
-  const resolveContainer = useInfoPopoverContainer();
-  const getPopupContainer = useCallback(
-    (node: HTMLElement) => resolveContainer?.(node) ?? window.document.body,
-    [resolveContainer],
-  );
+  }, [open, maxHeight, effectivePlacement, place]);
+
+  const changeOpen = (next: boolean): void => {
+    if (busy) return;
+    if (next) take();
+    setOpen(next);
+  };
+  // The popover hears a press on the button as a press outside the form
+  // and closes it before the click lands: the click answers the state
+  // the button was pressed in.
+  const openAtPress = useRef<boolean | null>(null);
+  const toggle = (): void => {
+    const was = openAtPress.current ?? open;
+    openAtPress.current = null;
+    changeOpen(!was);
+  };
 
   const runSave = (write: () => Promise<boolean>): void => {
     setBusy(true);
@@ -702,51 +738,80 @@ export function CookieEditPopover({
     });
   };
   return (
-    <span ref={triggerRef} className="dt-cookie-edit-trigger" data-open={open || undefined}>
-      <Popover
-        ref={popoverRef}
-        open={open}
-        onOpenChange={(next) => {
-          if (busy) return;
-          onFitOpenChange(next);
-          setOpen(next);
+    <>
+      {/* The button is the host's own: the wrapper hears its click, and Escape while it holds the focus. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hears the wrapped button's own events */}
+      <span
+        ref={controlRef}
+        className="dt-cookie-edit-trigger"
+        data-open={open || undefined}
+        onPointerDown={() => {
+          openAtPress.current = open;
         }}
-        trigger="click"
-        placement={effectivePlacement}
-        autoAdjustOverflow={false}
-        destroyOnHidden={!held}
-        // A kept form is still told what changes while it is closed — that
-        // it is no longer shown, and that its Save started the next form.
-        fresh
-        {...(resolveContainer ? { getPopupContainer } : {})}
-        // Content must be non-empty even while closed — antd refuses to open
-        // a popover whose content is falsy, so a `open ? … : null` here would
-        // never open on the first click. `destroyOnHidden` keeps it lazy:
-        // the body only mounts (and re-seeds from `canonical`) once shown,
-        // and a closed form is destroyed unless it holds changes.
-        content={
-          <CookieEditFormBody
-            key={formId}
-            mode={mode}
-            canonical={canonical}
-            open={open}
-            busy={busy}
-            maxHeight={maxHeight}
-            valueNote={valueNote}
-            document={document}
-            onOpenDraft={onOpenDraft}
-            batch={batch}
-            inRevealedList={inRevealedList}
-            onCancel={() => setOpen(false)}
-            submit={onSubmit}
-            onRunSave={runSave}
-            onHeldChange={setHeld}
-            onDiscard={startFreshForm}
-          />
-        }
+        onPointerLeave={() => {
+          openAtPress.current = null;
+        }}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && open) changeOpen(false);
+        }}
       >
         {children}
-      </Popover>
-    </span>
+      </span>
+      {place !== null &&
+        createPortal(
+          <Popover
+            ref={popoverRef}
+            open={open}
+            onOpenChange={changeOpen}
+            trigger="click"
+            placement={effectivePlacement}
+            autoAdjustOverflow={false}
+            destroyOnHidden={!held}
+            // A kept form is still told what changes while it is closed — that
+            // it is no longer shown, and that its Save started the next form.
+            fresh
+            getPopupContainer={() => place.container}
+            // Content must be non-empty even while closed — antd refuses to open
+            // a popover whose content is falsy, so a `open ? … : null` here would
+            // never open on the first click. `destroyOnHidden` keeps it lazy:
+            // the body only mounts (and re-seeds from `canonical`) once shown,
+            // and a closed form is destroyed unless it holds changes.
+            content={
+              <CookieEditFormBody
+                key={formId}
+                mode={mode}
+                canonical={canonical}
+                open={open}
+                busy={busy}
+                maxHeight={maxHeight}
+                valueNote={valueNote}
+                document={document}
+                onOpenDraft={onOpenDraft}
+                batch={batch}
+                inRevealedList={inRevealedList}
+                onCancel={() => setOpen(false)}
+                submit={onSubmit}
+                onRunSave={runSave}
+                onHeldChange={setHeld}
+                onDiscard={startFreshForm}
+              />
+            }
+          >
+            <span
+              ref={anchorRef}
+              className="dt-cookie-edit-anchor"
+              style={{
+                position: place.inPane ? 'absolute' : 'fixed',
+                left: place.left,
+                top: place.top,
+                width: place.width,
+                height: place.height,
+              }}
+            />
+          </Popover>,
+          place.container,
+        )}
+    </>
   );
 }

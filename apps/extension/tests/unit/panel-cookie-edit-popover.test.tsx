@@ -57,6 +57,8 @@ import {
 // The popover's save chord reads `keyboard.save` from the settings
 // registry — import the schema barrel for its side effects.
 import '@openheaders/ui/workbench/settings/schema';
+import { getTranslator, loadCatalog } from '@openheaders/i18n';
+import { LocaleContext } from '@openheaders/ui/context/LocaleContext';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import type { ReactNode } from 'react';
@@ -1815,5 +1817,127 @@ describe('the trigger’s holder', () => {
 
     fireEvent.click(pencil);
     await waitFor(() => expect(holder?.hasAttribute('data-open')).toBe(false));
+  });
+
+  it('closes the form at a press on its button, as the pointer makes one', async () => {
+    render(
+      <AntApp>
+        <CookieEditPopover mode="edit" canonical={jarCookieToEditForm(COOKIE)} onSubmit={vi.fn()}>
+          <button type="button">Edit</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    const pencil = screen.getByRole('button', { name: 'Edit' });
+    const holder = pencil.closest('.dt-cookie-edit-trigger');
+    fireEvent.click(pencil);
+    await screen.findByText('Edit cookie');
+
+    // The form hears the press as one outside it and closes; the click that follows does not open it again.
+    fireEvent.pointerDown(pencil);
+    fireEvent.mouseDown(pencil);
+    fireEvent.click(pencil);
+    await waitFor(() => expect(holder?.hasAttribute('data-open')).toBe(false));
+
+    fireEvent.pointerDown(pencil);
+    fireEvent.mouseDown(pencil);
+    fireEvent.click(pencil);
+    await waitFor(() => expect(holder?.hasAttribute('data-open')).toBe(true));
+  });
+});
+
+describe('the place the form hangs from', () => {
+  const box = (left: number, top: number, width: number, height: number): DOMRect =>
+    new DOMRect(left, top, width, height);
+
+  function renderInAList() {
+    render(
+      <AntApp>
+        <div data-testid="list" style={{ overflowY: 'auto' }}>
+          <CookieEditPopover mode="edit" canonical={jarCookieToEditForm(COOKIE)} onSubmit={vi.fn()}>
+            <button type="button">Edit</button>
+          </CookieEditPopover>
+        </div>
+      </AntApp>,
+    );
+    const pencil = screen.getByRole('button', { name: 'Edit' });
+    const holder = pencil.closest<HTMLElement>('.dt-cookie-edit-trigger');
+    if (holder === null) throw new Error('no holder');
+    const list = screen.getByTestId('list');
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(box(0, 100, 600, 300));
+    return { pencil, holder, list };
+  }
+  const anchor = (): HTMLElement => {
+    const found = document.querySelector<HTMLElement>('.dt-cookie-edit-anchor');
+    if (found === null) throw new Error('no anchor');
+    return found;
+  };
+
+  it('is the button’s box as the form opened, drawn outside the button’s list', async () => {
+    const { pencil, holder, list } = renderInAList();
+    vi.spyOn(holder, 'getBoundingClientRect').mockReturnValue(box(500, 240, 18, 18));
+    fireEvent.click(pencil);
+    await screen.findByText('Edit cookie');
+
+    expect(list.contains(anchor())).toBe(false);
+    expect(anchor().style.left).toBe('500px');
+    expect(anchor().style.top).toBe('240px');
+    expect(anchor().style.width).toBe('18px');
+  });
+
+  it('stays while the list scrolls the button away, and moves with the button at a resize only while it is in sight', async () => {
+    const { pencil, holder, list } = renderInAList();
+    const where = vi.spyOn(holder, 'getBoundingClientRect').mockReturnValue(box(500, 240, 18, 18));
+    fireEvent.click(pencil);
+    await screen.findByText('Edit cookie');
+
+    // The list scrolled: the button is 120 px higher, the form's place is not.
+    where.mockReturnValue(box(500, 120, 18, 18));
+    fireEvent.scroll(list);
+    await act(async () => {});
+    expect(anchor().style.top).toBe('240px');
+
+    // The window changed size with the button in sight: the place is the button's again.
+    where.mockReturnValue(box(460, 200, 18, 18));
+    fireEvent(window, new Event('resize'));
+    await waitFor(() => expect(anchor().style.top).toBe('200px'));
+    expect(anchor().style.left).toBe('460px');
+
+    // Scrolled out of its list, the button has no place to give at a resize: the held one stands.
+    where.mockReturnValue(box(460, 40, 18, 18));
+    fireEvent(window, new Event('resize'));
+    await act(async () => {});
+    expect(anchor().style.top).toBe('200px');
+  });
+});
+
+describe('a language change under an open form', () => {
+  beforeAll(() => loadCatalog('de'));
+
+  it('leaves what was typed, and marks no conflict on a switch flipped by hand', async () => {
+    const inLanguage = (locale: string) => (
+      <LocaleContext.Provider value={{ locale, direction: 'ltr', t: getTranslator(locale) }}>
+        <AntApp>
+          <CookieEditPopover
+            mode="edit"
+            canonical={jarCookieToEditForm(COOKIE)}
+            document={bindingFor()}
+            onSubmit={vi.fn()}
+          >
+            <button type="button">Edit</button>
+          </CookieEditPopover>
+        </AntApp>
+      </LocaleContext.Provider>
+    );
+    const view = render(inLanguage('en'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'typed, not saved' } });
+    fireEvent.click(screen.getByRole('switch', { name: /HttpOnly/ }));
+
+    view.rerender(inLanguage('de'));
+    await act(async () => {});
+
+    expect(screen.getByDisplayValue('typed, not saved')).toBeTruthy();
+    expect(screen.queryByTestId('conflict-diff-chip')).toBeNull();
   });
 });
