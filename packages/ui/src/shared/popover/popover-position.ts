@@ -37,7 +37,8 @@ export interface AnchorBounds {
 // triggers `mouseleave` on the anchor and starts the close-grace
 // timer — auto-closing the popover before the cursor reaches it.
 const EDGE_GAP = 2;
-const VIEWPORT_PAD = 8;
+/** How far inside its bounds a popover is kept. */
+export const VIEWPORT_PAD = 8;
 // Fallback footer reserve for the downward cap when no footer element is
 // supplied to measure against — clears a typical bottom status bar plus a
 // breathing gap (mirrors `usePopoverViewportFit`).

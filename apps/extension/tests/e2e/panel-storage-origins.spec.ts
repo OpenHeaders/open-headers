@@ -2384,6 +2384,84 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   );
 });
 
+test('at a narrow page a cookie form stands whole inside the page, moved sideways from its button with its arrow still on it — a row’s Edit and Storage’s Add', async () => {
+  const NAME = 'oh_narrow';
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) =>
+      chrome.cookies.set({ url: `http://${host}/`, name, value: 'narrow' }),
+    { host: APP_HOST, name: NAME },
+  );
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const stored = twinRows(APP_HOST, NAME);
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(stored).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const frame = panelPage.locator('.dt-cookie-edit-overlay:visible');
+  const pencil = stored.getByRole('button', { name: `Edit cookie ${NAME}` });
+  const add = panelPage.getByRole('button', { name: 'Add cookie' }).last();
+  /** Where the open form's frame starts, and how far its arrow's middle is from its button's right edge. */
+  const standing = async (button: Locator): Promise<{ left: number; arrow: number }> => {
+    const frameBox = await frame.boundingBox();
+    const arrowBox = await frame.locator('> .ant-popover-arrow').boundingBox();
+    const buttonBox = await button.boundingBox();
+    if (!frameBox || !arrowBox || !buttonBox) throw new Error('no form, no arrow or no button');
+    return {
+      left: Math.round(frameBox.x),
+      arrow: Math.round(arrowBox.x + arrowBox.width / 2 - (buttonBox.x + buttonBox.width)),
+    };
+  };
+  const openRowForm = (): Promise<void> => pressRowAction(stored, pencil);
+  const openAddForm = (): Promise<void> => add.click();
+
+  // At the page's own width each form hangs by its right corner from its button: where its arrow is from the button.
+  await openRowForm();
+  await expect(form).toBeInViewport({ ratio: 1 });
+  const rowArrow = (await standing(pencil)).arrow;
+  await pencil.press('Escape');
+  await expect(form).toHaveCount(0);
+  await openAddForm();
+  await expect(form).toBeInViewport({ ratio: 1 });
+  const addArrow = (await standing(add)).arrow;
+  await add.press('Escape');
+  await expect(form).toHaveCount(0);
+
+  // The page alone laid out 760 wide, as in the narrow-pane leg: each button is nearer the page's left edge
+  // than the form is wide.
+  const page = await panelPage.evaluate(() => ({ height: window.innerHeight }));
+  const cdp = await context.newCDPSession(panelPage);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 760,
+    height: page.height,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    for (const [open, button, arrow] of [
+      [openRowForm, pencil, rowArrow],
+      [openAddForm, add, addArrow],
+    ] as const) {
+      await open();
+      // Whole in the page, its frame at the margin the panel's other editors keep, its arrow where it was from its button.
+      await expect(form).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => Math.abs((await standing(button)).left - 8)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await standing(button)).arrow - arrow)).toBeLessThanOrEqual(1);
+      await button.press('Escape');
+      await expect(form).toHaveCount(0);
+    }
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.detach();
+  }
+
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
+    { host: APP_HOST, name: NAME },
+  );
+});
+
 test('a new cookie at a place a cookie already holds says before the Save that it replaces it — the Add form, one pasted line, a draft tab and a request’s Add', async () => {
   const NAME = 'oh_replaced';
   const NOTE = 'A cookie with this name, domain and path already exists — Save replaces it.';

@@ -81,6 +81,11 @@
  * where they were, as the rule quick editor stays over its list. A
  * window resize moves the place with the button while the button is in
  * sight.
+ *
+ * The form is never outside the page. Where its button is too near the
+ * page's edge for the form to hang whole from it, the form stands moved
+ * sideways just enough to be inside (`usePopoverInsideShift`), as the
+ * rule quick editor is kept, and its arrow stays on its button.
  */
 
 import { SaveOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -92,9 +97,18 @@ import { useSaveShortcut } from '@openheaders/ui/shared/hooks/dom/useSaveShortcu
 import { useInfoPopoverContainer } from '@openheaders/ui/shared/info-popover';
 import { Button, Popover, Tooltip } from 'antd';
 import type { TooltipRef } from 'antd/es/tooltip';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefCallback,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { usePopoverHeldPlace, usePopoverViewportFit } from '@openheaders/ui/shared/popover';
+import { usePopoverHeldPlace, usePopoverInsideShift, usePopoverViewportFit } from '@openheaders/ui/shared/popover';
 import {
   type CookieConflictField,
   type CookieEditFormValues,
@@ -162,6 +176,8 @@ interface FormBodyProps {
   busy: boolean;
   /** Viewport-fit cap (the room on the trigger's side); the fields scroll inside it, over the foot. */
   maxHeight?: number;
+  /** Told the form's own box as it is drawn and as it goes. */
+  rootRef: RefCallback<HTMLDivElement>;
   /** Set when the edit opens on the LIVE jar value and the clicked row
    *  captured a different one — renders the Request Rules-style "value
    *  changed" tag in the title row, with this text as its tooltip (e.g.
@@ -204,6 +220,7 @@ function CookieEditFormBody({
   open,
   busy,
   maxHeight,
+  rootRef,
   valueNote,
   document: binding,
   onOpenDraft,
@@ -513,7 +530,7 @@ function CookieEditFormBody({
   };
 
   return (
-    <div className="dt-cookie-edit-popover" style={maxHeight != null ? { maxHeight } : undefined}>
+    <div ref={rootRef} className="dt-cookie-edit-popover" style={maxHeight != null ? { maxHeight } : undefined}>
       <div className="dt-cookie-edit-scroll dt-scrollbar">
         <div className="dt-cookie-edit-popover-title">
           {mode === 'add' ? t('panel.inspector.cookies.cta.addCookie') : t('panel.inspector.cookies.edit.editTitle')}
@@ -709,10 +726,20 @@ export function CookieEditPopover({
   // would land one resize behind. Re-align explicitly AFTER both are in
   // the DOM.
   const popoverRef = useRef<TooltipRef | null>(null);
+  // The form inside the page: its anchor is drawn moved by the shift, and
+  // its arrow is moved back by as much (`--dt-cookie-edit-shift`).
+  const [formBox, setFormBox] = useState<HTMLDivElement | null>(null);
+  const shift = usePopoverInsideShift({
+    place,
+    open,
+    hungBy: effectivePlacement.endsWith('Right') ? 'right' : effectivePlacement.endsWith('Left') ? 'left' : null,
+    popoverRef,
+    content: formBox,
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a moved place is aligned to again
   useEffect(() => {
     if (open) popoverRef.current?.forceAlign();
-  }, [open, maxHeight, effectivePlacement, place]);
+  }, [open, maxHeight, effectivePlacement, place, shift]);
 
   const changeOpen = (next: boolean): void => {
     if (busy) return;
@@ -772,6 +799,8 @@ export function CookieEditPopover({
             // A kept form is still told what changes while it is closed — that
             // it is no longer shown, and that its Save started the next form.
             fresh
+            classNames={{ root: 'dt-cookie-edit-overlay' }}
+            styles={{ root: { '--dt-cookie-edit-shift': `${shift}px` } as CSSProperties }}
             getPopupContainer={() => place.container}
             // Content must be non-empty even while closed — antd refuses to open
             // a popover whose content is falsy, so a `open ? … : null` here would
@@ -786,6 +815,7 @@ export function CookieEditPopover({
                 open={open}
                 busy={busy}
                 maxHeight={maxHeight}
+                rootRef={setFormBox}
                 valueNote={valueNote}
                 document={document}
                 onOpenDraft={onOpenDraft}
@@ -804,7 +834,7 @@ export function CookieEditPopover({
               className="dt-cookie-edit-anchor"
               style={{
                 position: place.inPane ? 'absolute' : 'fixed',
-                left: place.left,
+                left: place.left + shift,
                 top: place.top,
                 width: place.width,
                 height: place.height,

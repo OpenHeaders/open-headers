@@ -577,6 +577,12 @@
 .dt-cookie-edit-anchor {
   pointer-events: none;
 }
+/* A form moved sideways to stand inside the page (the anchor is drawn
+ * moved by `--dt-cookie-edit-shift`) keeps its arrow on its button: the
+ * arrow goes back by as much. */
+.dt-cookie-edit-overlay > .ant-popover-arrow {
+  translate: calc(-1 * var(--dt-cookie-edit-shift, 0px)) 0;
+}
 .dt-cookie-edit-popover {
   /* A column: the fields, which scroll, over the foot, which does not.
    * maxHeight is applied inline from `usePopoverViewportFit`, so the form
