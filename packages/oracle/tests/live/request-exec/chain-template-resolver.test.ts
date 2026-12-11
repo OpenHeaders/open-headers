@@ -3,11 +3,22 @@
  * resolver with the entity stores mocked: the scopes a workflow has
  * answer, the run's captures are read by reference, a collection's
  * variable is out of reach, and a reference nothing answers throws with
- * its line.
+ * its line. On a workspace this device holds back (trust at arrival) the
+ * resolver reads nothing the device keeps secret, and a template that
+ * names it throws the hold's own error.
  */
 
-import type { Collection, Environment, WorkspaceVariables } from '@openheaders/core/types';
+import type { ArrivalTrustRecord } from '@openheaders/core/arrival-trust';
+import { HeldTemplateError } from '@openheaders/core/live';
+import type { Collection, Environment, Vault, WorkspaceVariables } from '@openheaders/core/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const NOTHING: ArrivalTrustRecord = { workspaceHeld: false, heldCollections: [] };
+const arrivalTrust = vi.fn<(workspaceId: string) => Promise<ArrivalTrustRecord>>(async () => NOTHING);
+vi.mock('../../../src/entity/arrival-trust-store', () => ({
+  readArrivalTrust: (workspaceId: string) => arrivalTrust(workspaceId),
+}));
+const vault = vi.fn<() => Vault>(() => ({ schemaVersion: 5, secrets: [] }));
 
 const wsVars = vi.fn<() => WorkspaceVariables>(() => ({ schemaVersion: 5, variables: [] }));
 const environments = vi.fn<() => Environment[]>(() => []);
@@ -20,8 +31,8 @@ vi.mock('../../../src/entity/environment-store', () => ({
   getDefaultEnvironmentIdForWorkspace: async () => null,
   getEnvironments: () => environments(),
   getEnvironmentsForWorkspace: () => environments(),
-  getVault: () => ({ schemaVersion: 5, secrets: [] }),
-  getVaultForWorkspace: () => ({ schemaVersion: 5, secrets: [] }),
+  getVault: () => vault(),
+  getVaultForWorkspace: () => vault(),
   getWorkspaceVariables: () => wsVars(),
   getWorkspaceVariablesForWorkspace: () => wsVars(),
 }));
@@ -51,6 +62,9 @@ import { createChainTemplateResolver } from '../../../src/live/request-exec/chai
 const CONTEXT = { workflowUid: 'wfdevice', workspaceId: 'ws-devices', environmentId: 'env00001' };
 
 beforeEach(() => {
+  arrivalTrust.mockClear();
+  arrivalTrust.mockImplementation(async () => NOTHING);
+  vault.mockReturnValue({ schemaVersion: 5, secrets: [] });
   wsVars.mockReturnValue({
     schemaVersion: 5,
     variables: [{ uid: 'var00001', name: 'DEVICE', value: 'dev-1', type: 'default' }],
@@ -111,5 +125,73 @@ describe('a run’s resolver for a template outside a request', () => {
       '{{step.reboot.id}}: Step id or capture name not found in this workflow run. Check the workflow step configuration. ' +
         '{{env.MISSING}}: Set this variable in Environments → active environment (or in the default environment as a fallback).',
     );
+  });
+});
+
+describe('the same resolver on a workspace this device holds back', () => {
+  const line = (secrets: number): string =>
+    `This device has not trusted this workspace yet: ${secrets} of this device's secrets not read. Trust it in the app, then run again.`;
+
+  beforeEach(() => {
+    vault.mockReturnValue({
+      schemaVersion: 5,
+      secrets: [{ uid: 'sec00001', kind: 'string', name: 'api_key', value: 'k-john-doe' }],
+    });
+    wsVars.mockReturnValue({
+      schemaVersion: 5,
+      variables: [
+        { uid: 'var00001', name: 'DEVICE', value: 'dev-1', type: 'default' },
+        { uid: 'var00004', name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' },
+      ],
+    });
+    arrivalTrust.mockImplementation(async () => ({ workspaceHeld: true, heldCollections: [] }));
+  });
+
+  it('throws the hold’s error for a vault entry and for a variable marked secret, their values unread', async () => {
+    const resolve = createChainTemplateResolver();
+
+    const entry = resolve('{{vault.api_key}}', new Map(), CONTEXT);
+    await expect(entry).rejects.toBeInstanceOf(HeldTemplateError);
+    await expect(entry).rejects.toThrow(line(1));
+    await expect(resolve('{{API_TOKEN}} and {{vault.api_key}}', new Map(), CONTEXT)).rejects.toThrow(line(2));
+  });
+
+  it('holds back a capture of the run as a held request does', async () => {
+    const captures = new Map([['reboot', new Map([['command', 'reboot']])]]);
+    await expect(createChainTemplateResolver()('{{step.reboot.command}}', captures, CONTEXT)).rejects.toBeInstanceOf(
+      HeldTemplateError,
+    );
+  });
+
+  it('still resolves what the device does not keep secret', async () => {
+    const resolve = createChainTemplateResolver();
+    expect(await resolve('devices/{{DEVICE}}/status for {{env.OWNER}}', new Map(), CONTEXT)).toBe(
+      'devices/dev-1/status for John Doe',
+    );
+  });
+
+  it('leaves a reference nothing answers a plain miss, by its own line', async () => {
+    const resolve = createChainTemplateResolver();
+    const missed = resolve('{{env.MISSING}}', new Map(), CONTEXT);
+    await expect(missed).rejects.not.toBeInstanceOf(HeldTemplateError);
+    await expect(missed).rejects.toThrow('{{env.MISSING}}: Set this variable in Environments');
+  });
+
+  it('reads the record of the run’s workspace once, with no collection to ask for', async () => {
+    const resolve = createChainTemplateResolver();
+    await resolve('{{DEVICE}}', new Map(), CONTEXT);
+    await resolve('{{DEVICE}}', new Map(), CONTEXT);
+
+    expect(arrivalTrust).toHaveBeenCalledTimes(1);
+    expect(arrivalTrust).toHaveBeenCalledWith('ws-devices');
+  });
+
+  it('reads the same secrets where the workspace is trusted', async () => {
+    arrivalTrust.mockImplementation(async () => NOTHING);
+    const captures = new Map([['reboot', new Map([['command', 'reboot']])]]);
+
+    expect(
+      await createChainTemplateResolver()('{{vault.api_key}} {{API_TOKEN}} {{step.reboot.command}}', captures, CONTEXT),
+    ).toBe('k-john-doe ws-john-doe reboot');
   });
 });

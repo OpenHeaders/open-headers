@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { heldSendLine } from '../../src/arrival-trust';
+import { heldSendLine, heldTemplateLine } from '../../src/arrival-trust';
 import type { ExecutedHeldBack, HeldBackScript, SentAsWrittenReference } from '../../src/types';
 
 const line = (went: string): string =>
@@ -77,5 +77,14 @@ describe('the line of a held send', () => {
         sentAsWritten: [held('vault.api_key')],
       }),
     ).toBe(line("2 scripts not run, 2 of this device's secrets not read"));
+  });
+});
+
+describe('the line of a held workflow’s template', () => {
+  it('names the workspace, the one thing a workflow is held with, and counts what was not read', () => {
+    expect(heldTemplateLine(1)).toBe(
+      "This device has not trusted this workspace yet: 1 of this device's secrets not read. Trust it in the app, then run again.",
+    );
+    expect(heldTemplateLine(3)).toContain("3 of this device's secrets not read");
   });
 });

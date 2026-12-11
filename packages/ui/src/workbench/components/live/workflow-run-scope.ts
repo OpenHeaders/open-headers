@@ -14,6 +14,7 @@
  * and keeps that snapshot to its end.
  */
 
+import { holdLookups } from '@openheaders/core/arrival-trust';
 import {
   type ExecutionPlaceFacts,
   type ExecutionPlacePreference,
@@ -24,7 +25,7 @@ import {
 } from '@openheaders/core/execution-place';
 import type { ScriptPackageModule } from '@openheaders/core/scripts';
 import type { ExecutionPlaceRole, LiveWorkflow, MqttRequest } from '@openheaders/core/types';
-import type { ResolutionError } from '@openheaders/core/variables';
+import { type ResolutionError, resolveTemplate } from '@openheaders/core/variables';
 import {
   buildRendererResolver,
   type RendererResolverInputs,
@@ -53,8 +54,19 @@ export interface WorkflowRunScope {
    * A run's resolver for a template outside a request — an `expect`'s
    * address, a criterion's value. A workflow lives in no collection, so
    * no collection scope answers; nothing is asked of a secret manager.
+   * `held` is the host's read of trust at arrival for the workspace, the
+   * one thing a workflow is held with: held, a template resolves through
+   * the held lookups, and `heldBack` counts the references they took.
    */
-  templates(run: PageSessionRun): (template: string) => { result: string; errors: ResolutionError[] };
+  templates(run: PageSessionRun, held: boolean): (template: string) => ResolvedRunTemplate;
+}
+
+/** One template outside a request as a run reads it. */
+export interface ResolvedRunTemplate {
+  result: string;
+  errors: ResolutionError[];
+  /** How many of its references this device held back; 0 where the workspace is not held. */
+  heldBack: number;
 }
 
 export interface WorkflowRunScopeInputs {
@@ -86,12 +98,30 @@ export function makeWorkflowRunScope(inputs: WorkflowRunScopeInputs): WorkflowRu
         needs: workflowStepNeeds(workflow, (uid) => mqttRequests.find((request) => request.uid === uid)?.url),
         preference: resolveExecutionPlacePreference(places.placeOf(workflow.uid), places.global),
       }),
-    templates: (run) => {
-      const resolver = buildRendererResolver({ ...inputs.resolver, activeEnvironmentId: run.environmentId });
+    templates: (run, held) => {
+      const resolver = buildRendererResolver(
+        { ...inputs.resolver, activeEnvironmentId: run.environmentId },
+        held ? { deferredVaultMode: 'defer' } : undefined,
+      );
       resolver.setStepCaptures(run.stepCaptures);
+      if (!held) {
+        return (template) => {
+          const { result, errors } = resolver.resolveTemplate(template);
+          return { result, errors, heldBack: 0 };
+        };
+      }
+      const hold = holdLookups({
+        flat: (name) => resolver.resolve(name),
+        scoped: (name, namespace) => resolver.resolveScopedWithDiagnostics(name, namespace),
+      });
+      const environments = {
+        activeEnvironmentId: run.environmentId,
+        defaultEnvironmentId: inputs.resolver.defaultEnvironmentId,
+      };
       return (template) => {
-        const { result, errors } = resolver.resolveTemplate(template);
-        return { result, errors };
+        const { result, errors } = resolveTemplate(template, hold.flat, hold.scoped, environments);
+        const heldBack = errors.filter((error) => hold.took(error.namespace, error.variableName)).length;
+        return { result, errors, heldBack };
       };
     },
   };

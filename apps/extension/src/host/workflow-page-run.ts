@@ -50,6 +50,7 @@ import {
   type ChainRunOutcome,
   type ChainRunStopped,
   type FetchAdapter,
+  HeldTemplateError,
   isListenStep,
   isSessionStep,
   type RunRefusal,
@@ -71,6 +72,7 @@ import {
 } from '@openheaders/oracle/live/workflow-run-feed';
 import { registerStoppableRun, stopWorkflowRun } from '@openheaders/oracle/live/workflow-run-stops';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
+import type { PageLeafHeld } from '@openheaders/ui/workbench/components/shared/page-session-hold';
 
 export interface WorkflowPageRunHost {
   /** The bridge beneath — the worker answers every channel this page does not. */
@@ -85,6 +87,8 @@ export interface WorkflowPageRunHost {
   sessionsFor(scope: WorkflowRunScope, environmentId: string | null, target: ExecutionPlaceTarget | null): SessionHost;
   /** This page has a script runtime for a run's session. */
   runsScripts: boolean;
+  /** The device's word on a leaf (trust at arrival): a workflow lives in no collection, so a run asks it of its workspace alone. */
+  leafHeld: PageLeafHeld;
 }
 
 interface PagePress {
@@ -269,10 +273,15 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
     const placeRefused = placeRefusal(checked.workflow, scope, place);
     if (placeRefused !== null) return refuse([placeRefused]);
 
-    let resolve: ReturnType<WorkflowRunScope['templates']> | null = null;
+    // Read once, at the run's first template outside a request: the run neither gains nor loses a trust while it goes.
+    let resolve: Promise<ReturnType<WorkflowRunScope['templates']>> | null = null;
     const resolveTemplate: TemplateResolver = async (template, stepCaptures) => {
-      resolve ??= scope.templates({ environmentId, stepCaptures });
-      const resolved = resolve(template);
+      resolve ??= host
+        .leafHeld(workspaceId, undefined)
+        .then((held) => scope.templates({ environmentId, stepCaptures }, held));
+      const resolved = (await resolve)(template);
+      // What this device holds back was not read: the step fails by the hold's own line.
+      if (resolved.heldBack > 0) throw new HeldTemplateError(resolved.heldBack);
       // A reference no scope answers fails the step: a value compared as written would be a verdict on the wrong thing.
       if (resolved.errors.length > 0) throw new Error(unresolvedReferenceLines(resolved.errors).join(' '));
       return resolved.result;

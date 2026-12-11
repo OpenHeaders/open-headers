@@ -2,7 +2,8 @@
  * The page's scopes for a workflow run that lives in the page (the
  * workflow runs plan, Laws — "The run lives with its session"): a run
  * resolves under ITS environment, not the page's active one, and reads
- * its captures by reference.
+ * its captures by reference. On a workspace the device holds back (trust
+ * at arrival) its templates read nothing the device keeps secret.
  */
 
 import type { ExecutionPlaceFacts } from '@openheaders/core/execution-place';
@@ -76,10 +77,10 @@ const withServer: ExecutionPlaceFacts = {
 
 const tcp: MqttRequest = { ...probe, uid: 'mqtttcp1', url: 'mqtt://broker.openheaders.io:1883' };
 
-function makeScope(places: Partial<WorkflowRunScopeInputs['places']> = {}) {
+function makeScope(places: Partial<WorkflowRunScopeInputs['places']> = {}, over: Partial<RendererResolverInputs> = {}) {
   return makeWorkflowRunScope({
     workspaceId: 'ws-devices',
-    resolver,
+    resolver: { ...resolver, ...over },
     ancestry: { collectionTrees: [], collections: [], folders: [] },
     workflows: [],
     mqttRequests: [probe, tcp],
@@ -111,21 +112,67 @@ function workflowOn(request: MqttRequest, uid = 'wfdevice'): Pick<LiveWorkflow, 
 describe('a run’s scopes in the page', () => {
   it('resolves a template outside a request under the run’s environment, with a capture made later', () => {
     const stepCaptures = new Map<string, Map<string, string>>();
-    const resolve = makeScope().templates({ environmentId: 'envstage', stepCaptures });
+    const resolve = makeScope().templates({ environmentId: 'envstage', stepCaptures }, false);
     stepCaptures.set('reboot', new Map([['commandId', 'cmd-7']]));
 
     expect(resolve('devices/{{env.DEVICE}}/status/{{step.reboot.commandId}}')).toEqual({
       result: 'devices/dev-1/status/cmd-7',
       errors: [],
+      heldBack: 0,
     });
   });
 
   it('names a reference nothing answers', () => {
-    const resolve = makeScope().templates({ environmentId: null, stepCaptures: new Map() });
+    const resolve = makeScope().templates({ environmentId: null, stepCaptures: new Map() }, false);
 
     const resolved = resolve('{{env.DEVICE}}');
 
     expect(resolved.errors.map((error) => error.reference)).toEqual(['env.DEVICE']);
+    expect(resolved.heldBack).toBe(0);
+  });
+
+  describe('on a workspace this device holds back', () => {
+    const secrets: Partial<RendererResolverInputs> = {
+      vault: { schemaVersion: 5, secrets: [{ uid: 'sec00001', kind: 'string', name: 'api_key', value: 'k-john-doe' }] },
+      workspaceVariables: {
+        schemaVersion: 5,
+        variables: [{ uid: 'var00009', name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' }],
+      },
+    };
+    const run = { environmentId: 'envstage', stepCaptures: new Map([['reboot', new Map([['commandId', 'cmd-7']])]]) };
+
+    it('reads nothing the device keeps secret, and counts each reference it held back', () => {
+      const resolve = makeScope({}, secrets).templates(run, true);
+
+      expect(resolve('{{vault.api_key}} {{API_TOKEN}}')).toMatchObject({
+        result: '{{vault.api_key}} {{API_TOKEN}}',
+        heldBack: 2,
+      });
+      expect(resolve('{{step.reboot.commandId}}').heldBack).toBe(1);
+    });
+
+    it('still resolves what is not secret, and a reference nothing answers is a plain miss', () => {
+      const resolve = makeScope({}, secrets).templates(run, true);
+
+      expect(resolve('devices/{{env.DEVICE}}/status')).toEqual({
+        result: 'devices/dev-1/status',
+        errors: [],
+        heldBack: 0,
+      });
+      const missed = resolve('{{env.MISSING}}');
+      expect(missed.errors.map((error) => error.reference)).toEqual(['env.MISSING']);
+      expect(missed.heldBack).toBe(0);
+    });
+
+    it('reads the same secrets where the workspace is trusted', () => {
+      const resolve = makeScope({}, secrets).templates(run, false);
+
+      expect(resolve('{{vault.api_key}} {{API_TOKEN}} {{step.reboot.commandId}}')).toEqual({
+        result: 'k-john-doe ws-john-doe cmd-7',
+        errors: [],
+        heldBack: 0,
+      });
+    });
   });
 
   it('gives a session the run opens the same environment and captures', async () => {

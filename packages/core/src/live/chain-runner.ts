@@ -27,7 +27,9 @@
  * a script or a secret has no verdict to take. The step fails by what it
  * went without, before its criteria and its captures are read, and is not
  * sent again by a retry or a poll; a held call that went without nothing
- * runs as any other.
+ * runs as any other. A criterion's value that names what the device holds
+ * back fails the step the same way before the call is sent
+ * (`held-template.ts`).
  *
  * Backwards compatibility with Phase A–H linear workflows:
  *   - A step with `dependsOn` undefined implicitly depends on the
@@ -66,6 +68,7 @@ import type {
 import { type CriteriaVerdict, judgeCriteria, resolveCriteria } from './criteria';
 import { applyExtractor, type StepResponse } from './extractor';
 import { matchStatus, unmetGateClauses } from './gate-evaluator';
+import { templateFailurePhase } from './held-template';
 import { comparePriority, priorityValue } from './priority-evaluator';
 import {
   type AttemptRetryCause,
@@ -614,15 +617,16 @@ async function walkChain(
       criteria = await resolveCriteria(step.successCriteria ?? [], resolveText);
     } catch (err) {
       const failedReason = err instanceof Error ? err.message : String(err);
+      const failedPhase = templateFailurePhase(err, 'criteria');
       state.set(stepId, 'failed');
       onEvent?.({
         type: 'step-settle',
         at: now(),
         stepId,
-        settlement: { state: 'failed', phase: 'criteria', reason: failedReason, attempts: 0, maxAttempts },
+        settlement: { state: 'failed', phase: failedPhase, reason: failedReason, attempts: 0, maxAttempts },
       });
       await finish(false);
-      return failure(stepId, 'criteria', failedReason);
+      return failure(stepId, failedPhase, failedReason);
     }
     const pollStartedAt = poll === undefined ? 0 : now();
     let sends = 0;

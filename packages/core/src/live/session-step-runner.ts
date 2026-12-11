@@ -21,7 +21,9 @@
  *     fails by what it went without, ready or not, and the session is
  *     ended; a `send` whose message went without a secret fails the same
  *     way, its captures unread. One that went without nothing runs as
- *     any other.
+ *     any other. An `expect` whose address or criterion names what the
+ *     device holds back fails by that, never by a wait for a message
+ *     (`held-template.ts`).
  */
 
 import { heldSendLine } from '../arrival-trust';
@@ -38,6 +40,7 @@ import type {
 import type { ChainExecutionContext } from './chain-runner';
 import { judgeCriteria, resolveCriteria } from './criteria';
 import { applyExtractor } from './extractor';
+import { templateFailurePhase } from './held-template';
 import {
   HELD_STEP_PHASE,
   type SessionClose,
@@ -127,7 +130,7 @@ export function createSessionStepRunner(deps: {
   const holds = new Map<string, SessionHold>();
   const open = new Map<string, OpenSession>();
   const armed = new Map<string, ArmedWindow>();
-  const unarmed = new Map<string, string>();
+  const unarmed = new Map<string, { reason: string; phase: StepFailurePhase }>();
 
   const holdOf = (listenId: string): SessionHold => {
     const existing = holds.get(listenId);
@@ -275,13 +278,18 @@ export function createSessionStepRunner(deps: {
       ...(window !== undefined ? { product: { kind: 'message', message: null, window } } : {}),
     });
     const window = armed.get(step.id);
-    if (window === undefined) return fail(unarmed.get(step.id) ?? `Its trigger "${step.after}" did not start.`);
+    if (window === undefined) {
+      const why = unarmed.get(step.id);
+      return why === undefined
+        ? fail(`Its trigger "${step.after}" did not start.`)
+        : { ...fail(why.reason), phase: why.phase };
+    }
     const hold = holdOf(step.on);
     let criteria: Criterion[];
     try {
       criteria = await resolveCriteria(step.match, resolveText);
     } catch (error) {
-      return fail(messageOf(error));
+      return { ...fail(messageOf(error)), phase: templateFailurePhase(error, 'expect') };
     }
 
     const where = window.address === null ? '' : ` on ${window.address}`;
@@ -353,7 +361,7 @@ export function createSessionStepRunner(deps: {
         try {
           if (step.address !== undefined) address = await resolveText(step.address);
         } catch (error) {
-          unarmed.set(step.id, messageOf(error));
+          unarmed.set(step.id, { reason: messageOf(error), phase: templateFailurePhase(error, 'expect') });
           continue;
         }
         holdOf(step.on).arm(step.id, { from: listening === undefined ? 0 : listening.session.position(), address });

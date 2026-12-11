@@ -86,6 +86,7 @@ export type { GraphqlTemplateGroups, GraphqlTemplateSource } from './graphql-req
 export { collectGraphqlRequestTemplateStrings, collectGraphqlTemplateGroups } from './graphql-request-scan';
 export type { GrpcTemplateGroups, GrpcTemplateSource } from './grpc-request-scan';
 export { collectGrpcRequestTemplateStrings, collectGrpcTemplateGroups } from './grpc-request-scan';
+export { HeldTemplateError } from './held-template';
 export type { MqttTemplateGroups, MqttTemplateSource } from './mqtt-request-scan';
 export { collectMqttRequestTemplateStrings, collectMqttTemplateGroups } from './mqtt-request-scan';
 export type {

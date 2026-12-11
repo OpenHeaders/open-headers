@@ -1,6 +1,6 @@
 export { requestCollectionsMade } from './collections-made';
 export { type HeldLookups, holdLookups, type TemplateLookups } from './held-lookups';
-export { heldSendLine } from './held-send-line';
+export { heldSendLine, heldTemplateLine } from './held-send-line';
 export type { ArrivalTrustRecord } from './record';
 export {
   NOTHING_HELD,

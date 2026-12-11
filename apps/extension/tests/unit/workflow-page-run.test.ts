@@ -37,7 +37,7 @@ import type {
 } from '@openheaders/core/types';
 import type { WorkflowRunScope } from '@openheaders/ui/workbench/components/live/workflow-run-scope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createWorkflowRunBridge } from '@/host/workflow-page-run';
+import { createWorkflowRunBridge, type WorkflowPageRunHost } from '@/host/workflow-page-run';
 
 const WS = 'ws-devices';
 const REFUSED = 'Connection refused by 127.0.0.1.';
@@ -321,15 +321,24 @@ function makeScope(over: Partial<WorkflowRunScope> = {}, device: DevicePlace = {
         needs: workflowStepNeeds(workflow, (uid) => mqttRequests.find((request) => request.uid === uid)?.url),
         preference: device.pick ?? 'auto',
       }),
-    templates: (run) => (template) => ({
-      result: template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
+    // Held, the scope reads no capture of the run, as it reads no secret of the device.
+    templates: (run, held) => (template) => ({
+      result: held
+        ? template
+        : template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
       errors: [],
+      heldBack: held && template.includes('{{step.reboot.commandId}}') ? 1 : 0,
     }),
     ...over,
   };
 }
 
-function pageOver(worker: ReturnType<typeof fakeWorker>, sessions: SessionHost, scope: WorkflowRunScope | null) {
+function pageOver(
+  worker: ReturnType<typeof fakeWorker>,
+  sessions: SessionHost,
+  scope: WorkflowRunScope | null,
+  leafHeld: WorkflowPageRunHost['leafHeld'] = async () => false,
+) {
   /** The target each run's sessions were asked for, in order. */
   const sessionTargets: Array<ExecutionPlaceTarget | null> = [];
   const { bridge, endOpenSessions } = createWorkflowRunBridge({
@@ -340,6 +349,7 @@ function pageOver(worker: ReturnType<typeof fakeWorker>, sessions: SessionHost, 
       return sessions;
     },
     runsScripts: false,
+    leafHeld,
   });
   const frames: LiveWorkflowRunEventWire[] = [];
   bridge.subscribe('liveWorkflowRunEvent', (frame) => frames.push(frame));
@@ -479,6 +489,29 @@ describe('a run that holds a session, in the page', () => {
     expect(await page.bridge.call('getLiveWorkflowRunProduct', { runId: 'run-1', stepId: 'reboot' })).toMatchObject({
       product: { kind: 'response', snapshot: { status: 0, error: REFUSED } },
     });
+  });
+
+  it('fails a step whose template names what this device holds back by the hold’s line, asked of the workspace once', async () => {
+    const sessions = fakeSessions();
+    const worker = fakeWorker({ onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY) });
+    const asked: Array<[string | null, string | undefined]> = [];
+    const page = pageOver(worker, sessions.host, makeScope(), async (workspaceId, collectionUid) => {
+      asked.push([workspaceId, collectionUid]);
+      return true;
+    });
+
+    await page.press('wfdevice');
+
+    expect(worker.commits[0].outcome).toEqual({
+      kind: 'failed',
+      failedStepId: 'status',
+      failedPhase: 'held',
+      failedReason:
+        "This device has not trusted this workspace yet: 1 of this device's secrets not read. Trust it in the app, then run again.",
+    });
+    // A workflow lives in no collection: the word is its workspace's.
+    expect(asked).toEqual([[WS, undefined]]);
+    expect(log.at(-2)).toBe('session ended');
   });
 
   it('ends the session it holds open when the page goes', async () => {

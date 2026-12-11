@@ -7,6 +7,8 @@
  * runs a workflow by: where the held send went without a script or a
  * secret the step fails by what it went without, is sent once, and no
  * capture is written; once the request is trusted the same run passes.
+ * A workflow of a held workspace whose own criterion names one of the
+ * device's secrets fails the same way before its call is sent.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -16,7 +18,12 @@ import { setHostStorage } from '@openheaders/core/storage';
 import { buildAddLiveWorkflowBatch } from '@openheaders/core/sync-builders/mutations/live-workflow-mutations';
 import type { CallWorkflowStep, LiveWorkflow } from '@openheaders/core/types';
 import { logger as consoleLogger } from '@openheaders/core/utils';
-import { holdCollections, trustCollection } from '@openheaders/oracle/entity/arrival-trust-store';
+import {
+  holdCollections,
+  holdWorkspace,
+  trustCollection,
+  trustWorkspace,
+} from '@openheaders/oracle/entity/arrival-trust-store';
 import { getWorkflowRunCache } from '@openheaders/oracle/live/live-cache-store';
 import {
   __configureRateLimiterForTests,
@@ -243,5 +250,68 @@ describe('a workflow’s call on a request this device holds back', () => {
     });
     const row = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
     expect(row?.stepCaptures).toEqual({ login: { token: 'tk-42' }, profile: {} });
+  });
+});
+
+describe('a workflow of a workspace this device holds back, whose criterion names one of the device’s secrets', () => {
+  const workspaceLine =
+    "This device has not trusted this workspace yet: 1 of this device's secrets not read. Trust it in the app, then run again.";
+  const TOKEN_IS_THE_SECRET: Partial<CallWorkflowStep> = {
+    successCriteria: [
+      { kind: 'equals', uid: 'crttoken', extractor: { kind: 'json-path', path: '$.token' }, value: '{{API_TOKEN}}' },
+    ],
+  };
+
+  it('fails the step by the hold’s line before it is sent, the secret in no report and no row', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'tk-42', type: 'secret' });
+    await seedWorkflow({}, TOKEN_IS_THE_SECRET);
+    await holdWorkspace(wsId);
+
+    const answer = await call('workflows_run', { uid: WORKFLOW_UID });
+
+    expect(answer).toEqual({
+      workspaceId: wsId,
+      workflowUid: WORKFLOW_UID,
+      environmentId: null,
+      ok: false,
+      failedStepId: 'login',
+      failedPhase: 'held',
+      message: workspaceLine,
+    });
+    expect(hits).toEqual([]);
+    const row = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(row?.lastErrorMessage).toBe(workspaceLine);
+    expect(row?.refreshHealth).toBeUndefined();
+    expect(JSON.stringify([answer, row])).not.toContain('tk-42');
+  });
+
+  it('reports the step as an error to the run tool, the rest skipped', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'tk-42', type: 'secret' });
+    await seedWorkflow({}, TOKEN_IS_THE_SECRET);
+    await holdWorkspace(wsId);
+
+    expect(await call('runs_execute', { kind: 'workflow', ref: WORKFLOW_UID })).toMatchObject({
+      ok: false,
+      items: [
+        { kind: 'step', name: 'login', status: 'error', error: workspaceLine },
+        { kind: 'step', name: 'profile', status: 'skipped' },
+      ],
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it('judges the same criterion by the secret once the workspace is trusted', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'tk-42', type: 'secret' });
+    await seedWorkflow({}, TOKEN_IS_THE_SECRET);
+    await holdWorkspace(wsId);
+    expect(await call('workflows_run', { uid: WORKFLOW_UID })).toMatchObject({ ok: false, failedPhase: 'held' });
+
+    await trustWorkspace(wsId);
+
+    expect(await call('workflows_run', { uid: WORKFLOW_UID })).toMatchObject({
+      ok: true,
+      stepCaptures: { login: { token: 'tk-42' }, profile: {} },
+    });
+    expect(hits).toEqual(['POST /login', 'GET /profile']);
   });
 });

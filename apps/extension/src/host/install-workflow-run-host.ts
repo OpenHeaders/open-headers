@@ -69,6 +69,7 @@ const { bridge, endOpenSessions } = createWorkflowRunBridge({
     });
   },
   runsScripts: runScriptHost !== null,
+  leafHeld: readLeafHeld,
 });
 
 setHostBridge(bridge);
