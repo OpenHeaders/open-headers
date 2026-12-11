@@ -200,6 +200,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.replacesNote':
     'Cookie с таким именем, доменом и путём уже существует — сохранение заменит его.',
   'panel.inspector.cookies.edit.goToCookie': 'Перейти к cookie',
+  'panel.inspector.cookies.edit.goToCookies': 'Перейти к cookie',
   'panel.inspector.cookies.edit.openInTab': 'Открыть в новой вкладке',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Сначала сохраните или отмените правки — документ открывается из хранилища браузера',

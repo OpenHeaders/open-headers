@@ -21,7 +21,10 @@
  *
  * A new cookie at a place a cookie already holds says before the Save
  * that it replaces that cookie, and the sentence ends in a link that
- * shows that cookie's row in Storage where the host can show one.
+ * shows that cookie's row in Storage where the host can show one. So
+ * does every other sentence that names a cookie the jar holds: the
+ * Secure one that holds a write back, the one at the place a move asks
+ * for, the two a move left, the ones a pasted list would write onto.
  *
  * Every sentence on what Save does is drawn in the form's foot, over
  * the buttons and outside what scrolls.
@@ -1253,6 +1256,178 @@ describe('a new cookie at a place a cookie already holds', () => {
 
     fireEvent.change(nameInput(), { target: { value: 'sid' } });
     await screen.findByText(NOTE);
+    expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
+  });
+});
+
+describe('a sentence that names a cookie the jar holds ends in a link to it', () => {
+  const ORIGIN = 'https://openheaders.io';
+
+  /** Render under a host that shows jar rows, press the trigger, and answer the host's revealer. */
+  function renderShown(popover: ReactNode, trigger: string) {
+    const reveal = vi.fn();
+    function Shell({ children }: { children: ReactNode }) {
+      useRegisterCookieRevealer(reveal);
+      return children;
+    }
+    render(
+      <AntApp>
+        <StorageRevealIntentProvider>
+          <Shell>{popover}</Shell>
+        </StorageRevealIntentProvider>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: trigger }));
+    return reveal;
+  }
+
+  function editOf(
+    binding: CookieEditPopoverDocument,
+    onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE }),
+    inRevealedList = false,
+  ) {
+    return (
+      <CookieEditPopover
+        mode="edit"
+        canonical={jarCookieToEditForm(COOKIE)}
+        document={binding}
+        onSubmit={onSubmit}
+        inRevealedList={inRevealedList}
+      >
+        <button type="button">Edit</button>
+      </CookieEditPopover>
+    );
+  }
+
+  function nameInput(): HTMLInputElement {
+    return screen.getByLabelText('cookie name') as HTMLInputElement;
+  }
+
+  function installWriter(removed: boolean) {
+    setCookieJarWriter({
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(removed)),
+    });
+  }
+
+  /** A row's Edit renamed onto the place of `taken`, Save pressed. */
+  async function moveOntoTaken(taken: SiteJarCookie, inRevealedList: boolean) {
+    installWriter(true);
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve<readonly SiteJarCookie[]>([COOKIE, taken])));
+    const reveal = renderShown(editOf(bindingFor(), undefined, inRevealedList), 'Edit');
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: taken.name } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await screen.findByText(/already exists/);
+    return reveal;
+  }
+
+  it('the Secure cookie that holds a write back', async () => {
+    setCookieJarWriter({
+      engine: 'chromium',
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const reveal = renderShown(editOf({ ...bindingFor(), scopeUrl: 'http://openheaders.io/' }), 'Edit');
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.click(screen.getByRole('switch', { name: /Secure/ }));
+    await screen.findByText(/A Secure cookie named “sid” already covers this host/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(COOKIE)], origin: 'http://openheaders.io' });
+  });
+
+  it('a rule of the form alone names no cookie, and has no link', async () => {
+    const reveal = renderShown(editOf(bindingFor()), 'Edit');
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: '__Secure-sid' } });
+    fireEvent.click(screen.getByRole('switch', { name: /Secure/ }));
+
+    await screen.findByText('__Secure- cookies must have the Secure flag on.');
+    expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it('the cookie at the place a move asks for — the form stays beside its button', async () => {
+    const taken = makeJarCookie({ name: 'taken' });
+    const reveal = await moveOntoTaken(taken, false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(taken)], origin: ORIGIN });
+    expect(document.querySelector('.ant-popover')?.className).not.toMatch(/-leave|-hidden/);
+    expect(nameInput().value).toBe('taken');
+  });
+
+  it('puts a form away whose button is a row of the list the link scrolls, and keeps it', async () => {
+    const taken = makeJarCookie({ name: 'taken' });
+    const reveal = await moveOntoTaken(taken, true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(taken)], origin: ORIGIN });
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    // As any close keeps a form that holds changes: the pencil shows it as it was left.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).not.toMatch(/-leave|-hidden/));
+    expect(nameInput().value).toBe('taken');
+    expect(screen.getByText(/already exists/)).toBeTruthy();
+  });
+
+  it('the two cookies a move left when the one it came from could not be deleted', async () => {
+    installWriter(false);
+    const written = makeJarCookie({ name: 'sid2' });
+    const reveal = renderShown(editOf(bindingFor(), vi.fn().mockResolvedValue({ cookie: written })), 'Edit');
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: 'sid2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await screen.findByText(/couldn’t be removed/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookies →' }));
+
+    expect(reveal).toHaveBeenCalledWith({
+      rows: [jarCookieRowKey(written), jarCookieRowKey(COOKIE)],
+      origin: ORIGIN,
+    });
+  });
+
+  it('a pasted list’s sentence shows every cookie its rows would write onto, and none where all are new', async () => {
+    const USER = makeJarCookie({ name: 'user' });
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve<readonly SiteJarCookie[]>([COOKIE, USER])));
+    const reveal = renderShown(
+      <CookieEditPopover
+        mode="add"
+        canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+        batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn().mockResolvedValue([]) }}
+        onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
+      >
+        <button type="button">Add</button>
+      </CookieEditPopover>,
+      'Add',
+    );
+    await screen.findByText('Add cookie');
+    const paste = (text: string): void => {
+      fireEvent.paste(screen.getByLabelText('Paste a cookie header or code'), {
+        clipboardData: { getData: () => text },
+      });
+    };
+
+    paste('sid=rotated; user=john.doe; tz=Europe%2FMadrid');
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to cookies →' }));
+    expect(reveal).toHaveBeenLastCalledWith({ rows: [jarCookieRowKey(COOKIE), jarCookieRowKey(USER)], origin: ORIGIN });
+
+    // One cookie written onto: the link says one. A whole cookie's sentence has its own.
+    paste('Cookie: user=john.doe; tz=Europe%2FMadrid\nSet-Cookie: sid=rotated; Path=/; Secure');
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Go to cookie →' })).toHaveLength(2));
+    const [pairs, whole] = screen.getAllByRole('button', { name: 'Go to cookie →' });
+    fireEvent.click(pairs);
+    expect(reveal).toHaveBeenLastCalledWith({ rows: [jarCookieRowKey(USER)], origin: ORIGIN });
+    fireEvent.click(whole);
+    expect(reveal).toHaveBeenLastCalledWith({ rows: [jarCookieRowKey(COOKIE)], origin: ORIGIN });
+
+    paste('tz=Europe%2FMadrid; lang=en');
+    await waitFor(() => expect(screen.getAllByText('New')).toHaveLength(2));
     expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
   });
 });

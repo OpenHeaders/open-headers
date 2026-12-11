@@ -203,6 +203,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.goneNote': '此 Cookie 在表单打开期间已在浏览器中被删除——保存会把它写回。',
   'panel.inspector.cookies.edit.replacesNote': '同名、同域且同路径的 Cookie 已存在——保存会替换它。',
   'panel.inspector.cookies.edit.goToCookie': '转到 Cookie',
+  'panel.inspector.cookies.edit.goToCookies': '转到 Cookie',
   'panel.inspector.cookies.edit.openInTab': '在新标签页中打开',
   'panel.inspector.cookies.edit.openDirtyTitle': '请先保存或取消你的编辑——文档将从浏览器 Cookie 罐打开',
   'panel.inspector.cookies.edit.openTitle': '把此 Cookie 作为文档标签页打开',

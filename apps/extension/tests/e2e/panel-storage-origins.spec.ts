@@ -163,7 +163,11 @@
  *      and what Save replaces are in sight with the button. The
  *      "replaces" sentence ends in "Go to cookie", which shows that
  *      cookie's row highlighted in Storage's Cookies — from Storage's
- *      Add and from a request's — and leaves the form as it is.
+ *      Add and from a request's — and leaves the form as it is. Every
+ *      other sentence that names a held cookie ends in it too (in legs
+ *      29, 31, 33 and 34): the Secure cookie that holds a write, the
+ *      cookie at the place a move asks for, a draft tab's, a pasted
+ *      list's. From a row's Edit the link puts the form away, kept.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -1934,6 +1938,14 @@ test('Secure turned off is saved on a host read through https; on a plain http h
   await expect(form.getByText(`A Secure cookie named “${NAME}” already covers this host`)).toBeVisible();
   await expect(save).toBeDisabled();
   expect(await secureFlags(APP_HOST)).toEqual([true]);
+  // The sentence ends in the link to the Secure cookie's row. A row's form is put away by it, and kept:
+  // the chip's press takes the highlight off, the pencil shows the form as it was left.
+  await form.getByRole('button', { name: 'Go to cookie →' }).click();
+  await expect(paged).toHaveClass(/dt-storage-row--highlighted/);
+  await expect(form).toHaveCount(0);
+  await panelPage.locator('.dt-storage-highlight-chip').click();
+  await pressRowAction(paged, paged.getByRole('button', { name: `Edit cookie ${NAME}` }));
+  await expect(form.getByText(`A Secure cookie named “${NAME}” already covers this host`)).toBeVisible();
   await form.getByRole('button', { name: 'Discard' }).click();
   await panelPage.getByText(/^\d+ of \d+ cookies$/).click();
   await expect(panelPage.locator('.dt-cookie-edit-popover')).toHaveCount(0);
@@ -2180,6 +2192,13 @@ test('a cookie is moved and deleted alone — in its tab, by a row’s bin and b
   await expect(form).toContainText('A cookie with that name, domain and path already exists');
   expect(await kept(`${PREFIX}taken`)).toEqual([`${APP_HOST}/ = taken`]);
   expect(await kept(EDITED)).toEqual([`${APP_HOST}/ = edited`]);
+  // The sentence ends in the link to the cookie at that place; the row's form is put away, kept as it was.
+  await form.getByRole('button', { name: 'Go to cookie →' }).click();
+  await expect(twinRows(APP_HOST, `${PREFIX}taken`)).toHaveClass(/dt-storage-row--highlighted/);
+  await expect(form).toHaveCount(0);
+  await panelPage.locator('.dt-storage-highlight-chip').click();
+  await pressRowAction(edited, edited.getByRole('button', { name: `Edit cookie ${EDITED}` }));
+  await expect(form).toContainText('A cookie with that name, domain and path already exists');
   // A free name with Host-only turned off: the cookie is moved, none is left where it was.
   await retypeCookieField(form, 'Name', RENAMED);
   await hostOnly(form).click();
@@ -2348,6 +2367,10 @@ test('a new cookie at a place a cookie already holds says before the Save that i
   await form.getByRole('button', { name: 'Open in new tab →' }).click();
   await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(NAME);
   await expect(shownDocument()).toContainText(NOTE);
+  // The draft's sentence ends in the link, as the Add form's does.
+  await shownDocument().getByRole('button', { name: 'Go to cookie →' }).click();
+  await expect(twinRows(APP_HOST, NAME)).toHaveClass(/dt-storage-row--highlighted/);
+  await panelPage.locator('.dt-storage-highlight-chip').click();
   await shownDocument().locator('.dt-storagedoc-save').click();
   await expect.poll(kept).toEqual([`${APP_HOST}/ = drafted`]);
   await expect(shownDocument().locator('.dt-storagedoc-save')).toBeDisabled();
@@ -2459,9 +2482,16 @@ test('one pasted name and value fills the form as the cookie the page is already
   await expect(form.locator('.dt-cookie-paste-row')).toHaveText([/Replaces$/, /New$/]);
   await expect(form).toContainText(PAIRS_NOTE);
   await expect(form).not.toContainText(WHOLE_NOTE);
+  // The list's sentence ends in the link: it shows the cookie its one "Replaces" row writes onto.
+  const chip = panelPage.locator('.dt-storage-highlight-chip');
+  const writtenOnto = storageRows().filter({ has: panelPage.locator(`.dt-storage-key[title="${NAME}"]`) });
+  await form.getByRole('button', { name: 'Go to cookie →' }).click();
+  await expect(writtenOnto).toHaveClass(/dt-storage-row--highlighted/);
+  await expect(chip).toContainText('Highlighted: 1');
   await form.getByRole('button', { name: 'Save (2)' }).click();
   await expect(form).toHaveCount(0);
   await expect.poll(kept).toEqual([`${NAME} at .${SITE}/ = listed HttpOnly`, `${NAME}_new at ${APP_HOST}/ = 1`]);
+  await chip.click();
 
   await workbenchPage.evaluate(
     async ({ site, host, name }: { site: string; host: string; name: string }) => {

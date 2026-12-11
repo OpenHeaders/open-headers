@@ -48,9 +48,15 @@
  *
  * A new cookie whose name, domain and path a cookie already holds
  * REPLACES that cookie, as a cookie a page sets does. The form says so
- * before the Save, held against the jar the cookie would join, and
- * where the host can show a jar row the sentence ends in a link to
- * that cookie's row in Storage.
+ * before the Save, held against the jar the cookie would join.
+ *
+ * A sentence that names a cookie the jar holds — the one a Save
+ * replaces, the Secure one that holds a write back, the one at the place
+ * a move asks for, the two a move left — ends in a link to that
+ * cookie's row in Storage ({@link CookieGoToLink}). The form stays as it
+ * is beside its button; one whose button is a row of the list the link
+ * scrolls (`inRevealedList`) is put away instead, kept as any close
+ * keeps it.
  *
  * Every sentence on what Save does — why it waits, what the browser
  * will change, what it replaces, why a write did not go through — is
@@ -94,14 +100,13 @@ import {
   jarKeysSameCookie,
   mergeEditFormWithCanonical,
 } from '../../../data/cookies/cookie-edit';
-import { jarUrlOrigin } from '../../../data/cookies/cookie-hosts';
 import {
   type CookieWriteResult,
   cookieJarEngine,
   fetchSiteJarCookiesOnce,
   type JarCookieEdit,
   type JarCookieKey,
-  jarCookieRowKey,
+  type JarCookiePlace,
   type SiteJarCookie,
   subscribeCookieJar,
 } from '../../../data/cookies/cookie-jar-cache';
@@ -118,9 +123,9 @@ import {
 import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
 import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
 import { useJoinedSiteJar, useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
-import { useRevealCookiesInStorage } from '../../../data/storage-reveal-intent';
 import { useDocumentSync } from '../../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from './CookieEditFields';
+import { CookieGoToLink } from './CookieGoToLink';
 import { CookiePasteField } from './CookiePasteField';
 import { type CookiePasteBatchHost, useCookiePasteBatch } from './useCookiePasteBatch';
 import { useCookieConflictTier } from './useCookieConflictTier';
@@ -159,6 +164,8 @@ interface FormBodyProps {
   /** Add mode: move the form into a draft document tab (footer link). */
   onOpenDraft?: (form: CookieEditFormValues) => void;
   batch?: CookiePasteBatchHost;
+  /** See {@link Props.inRevealedList}. */
+  inRevealedList: boolean;
   onCancel: () => void;
   /** The host's write of one cookie; resolves how the write went. */
   submit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
@@ -173,6 +180,13 @@ interface FormBodyProps {
 }
 
 const NO_FIELDS: ReadonlySet<CookieConflictField> = new Set();
+const NO_COOKIES: readonly JarCookiePlace[] = [];
+
+/** Why a Save did not go through, and the jar's cookies the reason names. */
+interface SaveRefusal {
+  reason: string;
+  cookies: readonly JarCookiePlace[];
+}
 
 // Mounted fresh for each form — on open, and again after a Save or a
 // Discard — so its local state seeds from the current canonical without
@@ -187,6 +201,7 @@ function CookieEditFormBody({
   document: binding,
   onOpenDraft,
   batch,
+  inRevealedList,
   onCancel,
   submit,
   onRunSave,
@@ -284,8 +299,8 @@ function CookieEditFormBody({
   // the browser would refuse: the form blocks with the reason inline
   // instead of relaying a refusal that names none.
   const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
-  const constraintError = writeCheck.blocks[0] ?? null;
-  const valid = isEditFormValid(resolvedForm) && constraintError === null;
+  const constraint = writeCheck.blocks[0] ?? null;
+  const valid = isEditFormValid(resolvedForm) && constraint === null;
   // A gone cookie is savable even when clean — Save re-creates it.
   const canSaveOne = valid && !anyUnresolved && (mode === 'add' || dirty || gone);
 
@@ -307,14 +322,9 @@ function CookieEditFormBody({
   const joinedUrl = joinsJar ? cookieSaveUrl(resolvedForm, null, scopeUrl, scopeUrl) : undefined;
   const joinedJar = useJoinedSiteJar(joinedUrl);
   const replaced = joinsJar ? heldCookieAtPlace(resolvedForm, joinedJar) : null;
-  // The sentence's link: Storage's Cookies with that cookie's row
-  // highlighted, its host among the listed ones. The form stays as it is.
-  const revealCookies = useRevealCookiesInStorage();
-  const replacedOrigin = joinedUrl === undefined ? null : jarUrlOrigin(joinedUrl);
-  const goToReplaced =
-    replaced === null || revealCookies === null || replacedOrigin === null
-      ? null
-      : (): void => revealCookies({ rows: [jarCookieRowKey(replaced)], origin: replacedOrigin });
+  // A link's jump scrolls the list this form's button is a row of: the
+  // form is put away, kept as any close keeps a form that holds changes.
+  const putAway = inRevealedList ? onCancel : undefined;
 
   // The last single-cookie paste, tracked FIELD BY FIELD against the
   // form as it is now: a paste replaces everything it states, but the
@@ -406,14 +416,21 @@ function CookieEditFormBody({
   const canSave = listing
     ? pasteBatch.savable > 0 && !fields.domain.unresolved && !fields.path.unresolved
     : canSaveOne;
-  // A write the browser refused after all, held with the form it was
-  // refused for: the note stands until the form changes.
-  const [refusal, setRefusal] = useState<{ form: CookieEditFormValues; reason: string } | null>(null);
+  // A write that did not go through, held with the form it was refused
+  // for and the address its jar was read through: the note stands until
+  // the form changes.
+  const [refusal, setRefusal] = useState<{
+    form: CookieEditFormValues;
+    said: SaveRefusal;
+    jarUrl: string | undefined;
+  } | null>(null);
   /** Write the form's cookie — in place, or moved — and answer why it
    *  did not go through, `null` when it did. */
-  const saveOne = async (): Promise<string | null> => {
-    const refused = (error: string | undefined): string =>
-      [t('panel.inspector.cookies.edit.paste.list.failed'), error].filter(Boolean).join(' — ');
+  const saveOne = async (): Promise<SaveRefusal | null> => {
+    const refused = (error: string | undefined): SaveRefusal => ({
+      reason: [t('panel.inspector.cookies.edit.paste.list.failed'), error].filter(Boolean).join(' — '),
+      cookies: NO_COOKIES,
+    });
     if (!moving || writeUrl === undefined) {
       const result = await submit(formToEdit(resolvedForm, writeUrl));
       return result.cookie !== null ? null : refused(result.error);
@@ -430,13 +447,16 @@ function CookieEditFormBody({
       case 'placed':
         return null;
       case 'collision':
-        return t('panel.storage.doc.cookie.saveFailed.collision');
+        return { reason: t('panel.storage.doc.cookie.saveFailed.collision'), cookies: [placing.cookie] };
       case 'held':
-        return placing.reason;
+        return placing.block;
       case 'refused':
         return refused(placing.error);
       case 'left-behind':
-        return t('panel.storage.doc.cookie.saveFailed.remove');
+        return {
+          reason: t('panel.storage.doc.cookie.saveFailed.remove'),
+          cookies: editedKey === null ? [placing.cookie] : [placing.cookie, editedKey],
+        };
     }
   };
   const runSave = (): void => {
@@ -446,12 +466,12 @@ function CookieEditFormBody({
     }
     const written = values;
     onRunSave(async () => {
-      const reason = await saveOne();
-      if (reason !== null) setRefusal({ form: written, reason });
-      return reason === null;
+      const said = await saveOne();
+      if (said !== null) setRefusal({ form: written, said, jarUrl: writeUrl });
+      return said === null;
     });
   };
-  const refusalNote = refusal !== null && refusal.form === values && !listing ? refusal.reason : null;
+  const refusalNote = refusal !== null && refusal.form === values && !listing ? refusal : null;
   const saveText = listing
     ? `${t('panel.inspector.cookies.edit.save')} (${pasteBatch.savable})`
     : t('panel.inspector.cookies.edit.save');
@@ -524,27 +544,29 @@ function CookieEditFormBody({
       <div className="dt-cookie-edit-foot">
         {gone && <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.goneNote')}</div>}
         {pasteBatch.notes}
-        {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
+        {!listing && constraint !== null && (
+          <div className="dt-cookie-edit-note">
+            {constraint.reason}
+            <CookieGoToLink cookies={constraint.cookies} jarUrl={scopeUrl} onShown={putAway} />
+          </div>
+        )}
         {!listing &&
-          constraintError === null &&
+          constraint === null &&
           writeCheck.notes.map((note) => (
             <div key={note} className="dt-cookie-edit-note">
               {note}
             </div>
           ))}
-        {replaced !== null && constraintError === null && (
+        {replaced !== null && constraint === null && (
           <div className="dt-cookie-edit-note">
             {t('panel.inspector.cookies.edit.replacesNote')}
-            {goToReplaced !== null && (
-              <button type="button" className="dt-cookie-edit-goto" onClick={goToReplaced}>
-                {t('panel.inspector.cookies.edit.goToCookie')} →
-              </button>
-            )}
+            <CookieGoToLink cookies={[replaced]} jarUrl={joinedUrl} />
           </div>
         )}
         {refusalNote !== null && (
           <div className="dt-cookie-edit-note" role="alert">
-            {refusalNote}
+            {refusalNote.said.reason}
+            <CookieGoToLink cookies={refusalNote.said.cookies} jarUrl={refusalNote.jarUrl} onShown={putAway} />
           </div>
         )}
 
@@ -608,6 +630,10 @@ interface Props {
   /** Persists the edit; resolves how the write went — the popover closes
    *  on a cookie written, and says why on one refused. */
   onSubmit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
+  /** The form's button is a row of the list a sentence's link scrolls
+   *  to its cookie: the link puts the form away, kept, where it would
+   *  ride off with its row. */
+  inRevealedList?: boolean;
   placement?: 'bottomRight' | 'bottomLeft' | 'leftTop';
   children: ReactNode;
 }
@@ -620,6 +646,7 @@ export function CookieEditPopover({
   batch,
   onOpenDraft,
   onSubmit,
+  inRevealedList = false,
   placement = 'bottomRight',
   children,
 }: Props) {
@@ -709,6 +736,7 @@ export function CookieEditPopover({
             document={document}
             onOpenDraft={onOpenDraft}
             batch={batch}
+            inRevealedList={inRevealedList}
             onCancel={() => setOpen(false)}
             submit={onSubmit}
             onRunSave={runSave}

@@ -8,8 +8,9 @@
  * the attribute pairs, and the Secure cookie a plain one may not shadow.
  *
  * Two kinds of finding. A BLOCK is a write the browser refuses — Save
- * waits and the form says why. A NOTE is a write the browser takes and
- * stores differently from what the form shows.
+ * waits and the form says why, and where the reason is a cookie the jar
+ * holds the block names it, for the form to point at. A NOTE is a write
+ * the browser takes and stores differently from what the form shows.
  *
  * The rules every engine applies are always checked. The ones only
  * Chromium applies are checked where the host says its jar is one
@@ -38,9 +39,17 @@ export interface CookieWriteContext {
   now?: number;
 }
 
+/** One reason the browser would refuse the write. */
+export interface CookieWriteBlock {
+  /** The sentence the form says. */
+  reason: string;
+  /** The jar's cookies the reason names — none for a rule of the form alone. */
+  cookies: readonly JarCookie[];
+}
+
 export interface CookieWriteCheck {
   /** Why the browser would refuse the write, the first reason first. */
-  blocks: readonly string[];
+  blocks: readonly CookieWriteBlock[];
   /** What the browser would store differently from what the form shows. */
   notes: readonly string[];
 }
@@ -57,6 +66,8 @@ const SECURE_PREFIX = '__secure-';
 const HOST_PREFIX = '__host-';
 const HTTP_PREFIX = '__http-';
 const HOST_HTTP_PREFIX = '__host-http-';
+
+const NO_COOKIES: readonly JarCookie[] = [];
 
 const encoder = new TextEncoder();
 
@@ -87,25 +98,25 @@ function pathCovers(cookiePath: string, path: string): boolean {
 }
 
 /**
- * The Secure cookie a plain write would shadow: same name and partition,
+ * The Secure cookies a plain write would shadow: same name and partition,
  * a domain on the same line of hosts, a path that covers the write's.
  * From a plain `http` address the browser leaves such a cookie alone and
  * refuses the write — unless the host is one it trusts with Secure
  * cookies over plain http. From `https` the write replaces the cookie,
  * so a form whose jar is read through `https` is never held by one.
  */
-function shadowedSecureCookie(
+function shadowedSecureCookies(
   form: CookieEditFormValues,
   jar: readonly JarCookie[],
   scopeUrl: string | undefined,
-): JarCookie | undefined {
-  if (form.secure || isHttpsJarUrl(scopeUrl)) return undefined;
+): readonly JarCookie[] {
+  if (form.secure || isHttpsJarUrl(scopeUrl)) return NO_COOKIES;
   const host = bareDomain(form.domain);
-  if (isLoopbackHost(host)) return undefined;
+  if (isLoopbackHost(host)) return NO_COOKIES;
   const name = form.name.trim();
   const path = form.path.trim() || '/';
   const partition = cookiePartitionIdentity(form);
-  return jar.find((held) => {
+  return jar.filter((held) => {
     if (!held.secure || held.name !== name || cookiePartitionIdentity(held) !== partition) return false;
     const heldHost = bareDomain(held.domain);
     return (isSubdomainOf(host, heldHost) || isSubdomainOf(heldHost, host)) && pathCovers(held.path || '/', path);
@@ -145,10 +156,10 @@ export function checkCookieWrite(
 ): CookieWriteCheck {
   const now = context.now ?? Date.now();
   const chromium = context.engine === 'chromium';
-  const blocks: string[] = [];
+  const blocks: CookieWriteBlock[] = [];
   const notes: string[] = [];
-  const block = (reason: string | null): void => {
-    if (reason !== null) blocks.push(reason);
+  const block = (reason: string | null, cookies: readonly JarCookie[] = NO_COOKIES): void => {
+    if (reason !== null) blocks.push({ reason, cookies });
   };
 
   const name = form.name.trim();
@@ -180,9 +191,9 @@ export function checkCookieWrite(
   }
   if (form.partitionKey && !form.secure) block(t('panel.inspector.cookies.edit.constraint.partitionedSecure'));
   if (isEditFormExpired(form, now)) block(t('panel.inspector.cookies.edit.constraint.expired'));
-  if (chromium && context.jar != null && shadowedSecureCookie(form, context.jar, context.scopeUrl) !== undefined) {
-    block(t('panel.inspector.cookies.edit.constraint.secureShadow', { name }));
-  }
+  const shadowed =
+    chromium && context.jar != null ? shadowedSecureCookies(form, context.jar, context.scopeUrl) : NO_COOKIES;
+  if (shadowed.length > 0) block(t('panel.inspector.cookies.edit.constraint.secureShadow', { name }), shadowed);
 
   if (chromium) {
     if (!form.hostOnly && (isIpHost(host) || isOneLabelHost(host))) {

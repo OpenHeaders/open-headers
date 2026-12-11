@@ -9,7 +9,8 @@
  * leave that cookie its identity and attributes, a cookie pasted whole
  * is written as it states. One sentence says each of the two where the
  * list holds a row of that kind (`notes`) — the form draws them beside
- * its Save, with its other sentences on what Save does. Still a
+ * its Save, with its other sentences on what Save does — and ends in a
+ * link to the cookies that kind's rows would write onto. Still a
  * transform until Save:
  * the rows are a plan over the live shared fields, so fixing a field a
  * row trips on (a `__Host-` name wanting Secure) frees that row. Save
@@ -29,7 +30,8 @@ import {
 } from '../../../data/cookies/cookie-jar-cache';
 import { planPastedCookies } from '../../../data/cookies/cookie-paste';
 import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
-import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
+import { type CookieWriteBlock, checkCookieWrite } from '../../../data/cookies/cookie-write-check';
+import { CookieGoToLink } from './CookieGoToLink';
 
 /** What a host gives the Add popover to take a batch: the scope whose
  *  jar the rows are planned against, and the write for the checked ones
@@ -95,6 +97,13 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
     const constraint =
       checkCookieWrite(t, row.form, { engine: cookieJarEngine(), jar, scopeUrl: host?.scopeUrl }).blocks[0] ?? null;
     const blocked = !isEditFormValid(row.form) || constraint !== null;
+    const failed: CookieWriteBlock | null =
+      outcome !== undefined && outcome.cookie === null
+        ? {
+            reason: [t('panel.inspector.cookies.edit.paste.list.failed'), outcome.error].filter(Boolean).join(' — '),
+            cookies: [],
+          }
+        : null;
     return {
       ...row,
       index,
@@ -103,14 +112,16 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
       checked: !saved && !blocked && !unchecked.has(index),
       // A row says ONE thing under itself: why the last write failed, or
       // why it can't be written as it stands.
-      reason:
-        outcome !== undefined && outcome.cookie === null
-          ? [t('panel.inspector.cookies.edit.paste.list.failed'), outcome.error].filter(Boolean).join(' — ')
-          : constraint,
+      said: failed ?? constraint,
     };
   });
   const selectable = rows.filter((row) => !row.saved && !row.blocked);
   const checked = rows.filter((row) => row.checked);
+  /** The cookies one kind's rows would write onto — what that kind's sentence points at. */
+  const replacedBy = (whole: boolean): SiteJarCookie[] =>
+    rows.flatMap((row) =>
+      row.replaced !== null && !row.saved && (row.pasted.stated !== undefined) === whole ? [row.replaced] : [],
+    );
 
   const save = async (): Promise<boolean> => {
     if (host === undefined || checked.length === 0) return false;
@@ -172,13 +183,22 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
                 </span>
                 <span
                   className={`dt-cookie-paste-tag${
-                    row.saved ? ' dt-cookie-paste-tag--saved' : row.replaces ? ' dt-cookie-paste-tag--replaces' : ''
+                    row.saved
+                      ? ' dt-cookie-paste-tag--saved'
+                      : row.replaced !== null
+                        ? ' dt-cookie-paste-tag--replaces'
+                        : ''
                   }`}
                 >
-                  {row.saved ? labels.saved : row.replaces ? labels.replaces : labels.new}
+                  {row.saved ? labels.saved : row.replaced !== null ? labels.replaces : labels.new}
                 </span>
               </label>
-              {row.reason !== null && <div className="dt-cookie-paste-row-reason">{row.reason}</div>}
+              {row.said !== null && (
+                <div className="dt-cookie-paste-row-reason">
+                  {row.said.reason}
+                  <CookieGoToLink cookies={row.said.cookies} jarUrl={host?.scopeUrl} />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -189,10 +209,16 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
     cookies === null ? null : (
       <>
         {cookies.some((cookie) => cookie.stated === undefined) && (
-          <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.sharedNote')}</div>
+          <div className="dt-cookie-edit-note">
+            {t('panel.inspector.cookies.edit.paste.list.sharedNote')}
+            <CookieGoToLink cookies={replacedBy(false)} jarUrl={host?.scopeUrl} />
+          </div>
         )}
         {cookies.some((cookie) => cookie.stated !== undefined) && (
-          <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.wholeNote')}</div>
+          <div className="dt-cookie-edit-note">
+            {t('panel.inspector.cookies.edit.paste.list.wholeNote')}
+            <CookieGoToLink cookies={replacedBy(true)} jarUrl={host?.scopeUrl} />
+          </div>
         )}
       </>
     );

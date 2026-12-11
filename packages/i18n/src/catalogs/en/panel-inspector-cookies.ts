@@ -207,6 +207,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.replacesNote':
     'A cookie with this name, domain and path already exists — Save replaces it.',
   'panel.inspector.cookies.edit.goToCookie': 'Go to cookie',
+  'panel.inspector.cookies.edit.goToCookies': 'Go to cookies',
   'panel.inspector.cookies.edit.openInTab': 'Open in new tab',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Save or cancel your edits first — the document opens from the browser jar',

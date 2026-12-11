@@ -7,6 +7,8 @@
  * identity change rides set-new-then-remove-old behind a collision
  * check (reasoned inline notes, never a silent overwrite) and re-keys
  * the tab via onRekeyed; hosts without a jar writer render read-only.
+ * A sentence that names a cookie the jar holds ends in a link to that
+ * cookie's row in Storage, where the host can show one.
  */
 
 import { CookieEditorTab } from '@openheaders/ui/panel/components/storage/CookieEditorTab';
@@ -17,14 +19,20 @@ import {
   invalidateJarCache,
   type JarCookieEdit,
   type JarCookieKey,
+  jarCookieRowKey,
   type SiteJarCookie,
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
-import { buildCookieDraftTab, buildCookieTab } from '@openheaders/ui/panel/data/inspector-tab';
+import { buildCookieDraftTab, buildCookieTab, type CookieInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
+import {
+  StorageRevealIntentProvider,
+  useRegisterCookieRevealer,
+} from '@openheaders/ui/panel/data/storage-reveal-intent';
 import { TabActiveProvider } from '@openheaders/ui/shared/awareness/TabActiveContext';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The conflict chip's resolve popover rides antd Popover →
@@ -969,5 +977,101 @@ describe('a new cookie’s draft, and a form handed over', () => {
 
     await waitFor(() => expect(nameInput().value).toBe('sid'));
     expect(screen.queryByText('Loading…')).toBeNull();
+  });
+});
+
+describe('a sentence that names a cookie the jar holds ends in a link to it', () => {
+  const FORM = { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: 'fresh', value: 'typed' };
+  const draft = (form: typeof FORM, scopeUrl: string): CookieInspectorTab =>
+    buildCookieDraftTab({ nonce: 'n9', form, title: 'Add cookie', scopeUrl, timestamp: 1_770_000_000_000 });
+
+  /** Render the document under a host that shows jar rows, and answer the host's revealer. */
+  function renderShown(tab: CookieInspectorTab) {
+    const reveal = vi.fn();
+    function Shell({ children }: { children: ReactNode }) {
+      useRegisterCookieRevealer(reveal);
+      return children;
+    }
+    render(
+      <StorageRevealIntentProvider>
+        <Shell>
+          <CookieEditorTab tab={tab} onRevealInStorage={vi.fn()} onRekeyed={vi.fn()} />
+        </Shell>
+      </StorageRevealIntentProvider>,
+    );
+    return reveal;
+  }
+
+  it('the cookie at the place a move asks for', async () => {
+    const taken = makeJarCookie({ name: 'taken' });
+    installJar([COOKIE, taken], {});
+    const reveal = renderShown(TAB);
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    fireEvent.change(nameInput(), { target: { value: 'taken' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/already exists/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(taken)], origin: 'https://openheaders.io' });
+    expect(nameInput().value).toBe('taken');
+  });
+
+  it('the two cookies a move left when the one it came from could not be deleted', async () => {
+    const renamed = makeJarCookie({ name: 'sid2' });
+    installJar([COOKIE], {
+      set: vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: renamed })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const reveal = renderShown(TAB);
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    fireEvent.change(nameInput(), { target: { value: 'sid2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to cookies →' }));
+
+    expect(reveal).toHaveBeenCalledWith({
+      rows: [jarCookieRowKey(renamed), jarCookieRowKey(COOKIE)],
+      origin: 'https://openheaders.io',
+    });
+  });
+
+  it('the cookie a draft’s Save would replace', async () => {
+    const held = makeJarCookie({ name: 'fresh', value: 'held', storeId: '0' });
+    installJar([COOKIE, held], {});
+    const reveal = renderShown(draft(FORM, SCOPE_URL));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(held)], origin: 'https://openheaders.io' });
+  });
+
+  it('the Secure cookie that holds a plain draft at its Save', async () => {
+    const above = makeJarCookie({ name: 'fresh', domain: '.openheaders.io', hostOnly: false });
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve([above])));
+    setCookieJarWriter({
+      engine: 'chromium',
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const reveal = renderShown(draft({ ...FORM, secure: false }, 'http://openheaders.io/'));
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/A Secure cookie named “fresh” already covers this host/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(above)], origin: 'http://openheaders.io' });
+  });
+
+  it('draws no link on a host that shows no jar rows', async () => {
+    installJar([COOKIE, makeJarCookie({ name: 'taken' })], {});
+    render(<CookieEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    fireEvent.change(nameInput(), { target: { value: 'taken' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByText(/already exists/);
+    expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
   });
 });

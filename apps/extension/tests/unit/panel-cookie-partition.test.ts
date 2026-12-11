@@ -131,13 +131,13 @@ describe('a pasted Cookie header over a name held under two keys', () => {
     const shared = jarCookieToEditForm(cookie({ name: 'other' }));
     const [row] = planPastedCookies(readCookieHeaders('sid=rotated; user=john.doe'), shared, [CROSS_SITE]);
     expect(row.form).toMatchObject({ partitionKey: SITE, partitionCrossSite: true, value: 'rotated' });
-    expect(row.replaces).toBe(true);
+    expect(row.replaced).toBe(CROSS_SITE);
   });
 
   it('a cookie written under one whole key replaces the one held under that key, never its twin', () => {
     const shared = jarCookieToEditForm({ ...CROSS_SITE, name: 'other' });
     const pasted = readCookieHeaders('Set-Cookie: sid=fresh; Secure; Path=/');
-    expect(planPastedCookies(pasted, shared, [PLAIN, SAME_SITE])[0].replaces).toBe(false);
-    expect(planPastedCookies(pasted, shared, [PLAIN, SAME_SITE, CROSS_SITE])[0].replaces).toBe(true);
+    expect(planPastedCookies(pasted, shared, [PLAIN, SAME_SITE])[0].replaced).toBeNull();
+    expect(planPastedCookies(pasted, shared, [PLAIN, SAME_SITE, CROSS_SITE])[0].replaced).toBe(CROSS_SITE);
   });
 });

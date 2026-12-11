@@ -12,7 +12,7 @@
  *
  * A cookie no jar holds yet REPLACES the one already at its place, as a
  * cookie a page sets does — and its form says so before the Save
- * ({@link replacesHeldCookie}).
+ * ({@link heldCookieAtPlace}).
  */
 
 import {
@@ -35,6 +35,7 @@ import {
   type SiteJarCookie,
   writeJarCookie,
 } from './cookie-jar-cache';
+import type { CookieWriteBlock } from './cookie-write-check';
 
 /** Whether a Save of the form lands on the cookie it edits. */
 export function keepsCookiePlace(form: CookieEditFormValues, held: JarCookieKey | null): boolean {
@@ -69,11 +70,6 @@ export function heldCookieAtPlace(
   return cookieAtPlace(jar, predictedJarKey(form, cookieJarEngine())) ?? null;
 }
 
-/** Whether a new cookie's Save would replace a cookie its jar already holds. */
-export function replacesHeldCookie(form: CookieEditFormValues, jar: readonly SiteJarCookie[] | null): boolean {
-  return heldCookieAtPlace(form, jar) !== null;
-}
-
 export interface CookiePlacement {
   /** The form, its `{{var}}` templates resolved. */
   form: CookieEditFormValues;
@@ -84,7 +80,7 @@ export interface CookiePlacement {
   writeUrl: string;
   /** Why the browser would refuse the cookie, held against the jar it is
    *  about to join — nothing when it would not. */
-  check: (jar: readonly SiteJarCookie[]) => string | undefined;
+  check: (jar: readonly SiteJarCookie[]) => CookieWriteBlock | undefined;
   /** The host's own write, where what follows a write rides on it. */
   write?: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
 }
@@ -92,10 +88,10 @@ export interface CookiePlacement {
 export type CookiePlacing =
   /** The cookie is at its place; `moved` says a cookie was left and deleted. */
   | { kind: 'placed'; cookie: JarCookie; moved: boolean }
-  /** A move onto a different cookie's place — nothing was written. */
-  | { kind: 'collision' }
+  /** A move onto a different cookie's place, that cookie — nothing was written. */
+  | { kind: 'collision'; cookie: SiteJarCookie }
   /** The browser would refuse the write — nothing was written. */
-  | { kind: 'held'; reason: string }
+  | { kind: 'held'; block: CookieWriteBlock }
   /** The jar could not be read, or the browser refused the write. */
   | { kind: 'refused'; error?: string }
   /** Written, but the cookie it left could not be deleted — both exist. */
@@ -111,9 +107,10 @@ export async function placeCookie({
   const predicted = predictedJarKey(form, cookieJarEngine());
   const jar = await fetchSiteJarCookiesOnce(writeUrl);
   if (jar === null) return { kind: 'refused' };
-  if (from !== null && cookieAtPlace(jar, predicted) !== undefined) return { kind: 'collision' };
-  const reason = check(jar);
-  if (reason !== undefined) return { kind: 'held', reason };
+  const taken = from === null ? undefined : cookieAtPlace(jar, predicted);
+  if (taken !== undefined) return { kind: 'collision', cookie: taken };
+  const block = check(jar);
+  if (block !== undefined) return { kind: 'held', block };
 
   const written = await write(formToEdit(form, writeUrl));
   if (written.cookie === null) return { kind: 'refused', ...(written.error ? { error: written.error } : {}) };

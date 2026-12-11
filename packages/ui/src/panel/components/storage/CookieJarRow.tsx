@@ -175,6 +175,7 @@ export function CookieJarRow({
                     ...(onOpenWithEdits ? { onOpenWithEdits: (form) => onOpenWithEdits(cookie, form) } : {}),
                   }}
                   onSubmit={onApplyEdit}
+                  inRevealedList
                 >
                   <button
                     type="button"

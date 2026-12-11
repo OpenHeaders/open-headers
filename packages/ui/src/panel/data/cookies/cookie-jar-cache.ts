@@ -157,10 +157,13 @@ export function cookieEditKey(name: string, domain: string, path: string): strin
   return `${name}\0${domain}\0${path}`;
 }
 
+/** What names a jar cookie's row — a cookie holds it, and so does its key. */
+export type JarCookiePlace = Pick<JarCookie, 'name' | 'domain' | 'path' | 'partitionKey' | 'partitionCrossSite'>;
+
 /** Full row identity of a jar cookie — the edit key plus the partition,
  *  since one name+domain+path can exist unpartitioned AND under each
  *  partition key. */
-export function jarCookieRowKey(c: JarCookie): string {
+export function jarCookieRowKey(c: JarCookiePlace): string {
   return `${cookieEditKey(c.name, c.domain, c.path)}|${cookiePartitionIdentity(c)}`;
 }
 

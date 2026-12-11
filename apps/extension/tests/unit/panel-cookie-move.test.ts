@@ -4,7 +4,8 @@
  * cookie at the new place, the cookie is held against the jar it joins,
  * the new one is written first, and the one it leaves is deleted after.
  * A cookie no jar holds yet replaces the one at its place, and its form
- * can ask whether there is one.
+ * can ask which one. A move that is held back names the cookie that
+ * holds it.
  */
 
 import {
@@ -25,9 +26,9 @@ import {
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import {
   cookieSaveUrl,
+  heldCookieAtPlace,
   keepsCookiePlace,
   placeCookie,
-  replacesHeldCookie,
 } from '@openheaders/ui/panel/data/cookies/cookie-move';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -126,23 +127,25 @@ describe('a move', () => {
     expect(jar.remove).toHaveBeenCalledWith(HELD_KEY);
   });
 
-  it('never writes over a different cookie already at the new place', async () => {
-    const jar = installJar([HELD, makeJarCookie({ name: 'taken' })]);
+  it('never writes over a different cookie already at the new place, and names that cookie', async () => {
+    const taken = makeJarCookie({ name: 'taken' });
+    const jar = installJar([HELD, taken]);
 
     expect(
       await placeCookie({ form: formOf({ name: 'taken' }), from: HELD_KEY, writeUrl: SCOPE_URL, check: NO_BLOCK }),
-    ).toEqual({ kind: 'collision' });
+    ).toEqual({ kind: 'collision', cookie: taken });
     expect(jar.calls).toEqual([]);
   });
 
   it('holds the cookie against the jar it is about to join, and writes nothing the browser would refuse', async () => {
     const above = makeJarCookie({ domain: '.openheaders.io', hostOnly: false });
     const jar = installJar([HELD, above]);
-    const check = vi.fn(() => 'A Secure cookie covers this host');
+    const block = { reason: 'A Secure cookie covers this host', cookies: [above] };
+    const check = vi.fn(() => block);
 
     expect(
       await placeCookie({ form: formOf({ path: '/account' }), from: HELD_KEY, writeUrl: SCOPE_URL, check }),
-    ).toEqual({ kind: 'held', reason: 'A Secure cookie covers this host' });
+    ).toEqual({ kind: 'held', block });
     expect(check).toHaveBeenCalledWith([HELD, above]);
     expect(jar.calls).toEqual([]);
   });
@@ -226,18 +229,18 @@ describe('the cookie already at a place', () => {
   const STORED = makeJarCookie({ storeId: '0' });
 
   it('is the one of the same name, domain, path and partition, whatever store it names', () => {
-    expect(replacesHeldCookie(NEW, [HELD])).toBe(true);
-    expect(replacesHeldCookie(NEW, [STORED])).toBe(true);
-    expect(replacesHeldCookie({ ...NEW, name: 'sid2' }, [STORED])).toBe(false);
-    expect(replacesHeldCookie({ ...NEW, path: '/account' }, [STORED])).toBe(false);
+    expect(heldCookieAtPlace(NEW, [HELD])).toBe(HELD);
+    expect(heldCookieAtPlace(NEW, [STORED])).toBe(STORED);
+    expect(heldCookieAtPlace({ ...NEW, name: 'sid2' }, [STORED])).toBeNull();
+    expect(heldCookieAtPlace({ ...NEW, path: '/account' }, [STORED])).toBeNull();
     // The whole domain's cookie is another one than the host's own.
-    expect(replacesHeldCookie({ ...NEW, hostOnly: false }, [STORED])).toBe(false);
+    expect(heldCookieAtPlace({ ...NEW, hostOnly: false }, [STORED])).toBeNull();
     const partitioned = makeJarCookie({ storeId: '0', partitionKey: 'https://openheaders.io' });
-    expect(replacesHeldCookie(NEW, [partitioned])).toBe(false);
+    expect(heldCookieAtPlace(NEW, [partitioned])).toBeNull();
   });
 
   it('is not known before the jar is read', () => {
-    expect(replacesHeldCookie(NEW, null)).toBe(false);
+    expect(heldCookieAtPlace(NEW, null)).toBeNull();
   });
 
   it('is met by a key that names a store in that store alone', () => {
@@ -257,7 +260,7 @@ describe('the cookie already at a place', () => {
         writeUrl: SCOPE_URL,
         check: NO_BLOCK,
       }),
-    ).toEqual({ kind: 'collision' });
+    ).toEqual({ kind: 'collision', cookie: taken });
     expect(jar.calls).toEqual([]);
   });
 });

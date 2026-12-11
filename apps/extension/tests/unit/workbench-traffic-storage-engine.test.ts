@@ -52,7 +52,7 @@ describe('the Workbench names the engine of the jar it writes to', () => {
     const form = { ...emptyEditForm({ domain: 'openheaders.io', secure: true }), name: '__Http-sid', value: 'abc' };
 
     setTrafficStorageCookieTarget('peer-1', 'Chrome');
-    expect(checkCookieWrite(t, form, { engine: cookieJarEngine() }).blocks).toEqual([
+    expect(checkCookieWrite(t, form, { engine: cookieJarEngine() }).blocks.map((block) => block.reason)).toEqual([
       'panel.inspector.cookies.edit.constraint.httpPrefix',
     ]);
     setTrafficStorageCookieTarget('peer-2', 'Firefox');

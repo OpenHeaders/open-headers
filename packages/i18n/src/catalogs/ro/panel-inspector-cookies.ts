@@ -207,6 +207,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.replacesNote':
     'Un cookie cu acest nume, domeniu și cale există deja — Salvarea îl înlocuiește.',
   'panel.inspector.cookies.edit.goToCookie': 'Mergi la cookie',
+  'panel.inspector.cookies.edit.goToCookies': 'Mergi la cookie-uri',
   'panel.inspector.cookies.edit.openInTab': 'Deschidere în filă nouă',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Salvați sau anulați mai întâi editările — documentul se deschide din depozitul browserului',

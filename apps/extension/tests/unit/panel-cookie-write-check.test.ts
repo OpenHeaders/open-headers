@@ -19,8 +19,9 @@ const base: CookieEditFormValues = {
   value: 'abc',
 };
 
+/** The sentences of the form's blocks, the first reason first. */
 function blocks(form: CookieEditFormValues, jar?: readonly JarCookie[]): readonly string[] {
-  return checkCookieWrite(t, form, { engine: 'chromium', now: NOW, jar }).blocks;
+  return checkCookieWrite(t, form, { engine: 'chromium', now: NOW, jar }).blocks.map((block) => block.reason);
 }
 
 function notes(form: CookieEditFormValues): readonly string[] {
@@ -132,11 +133,24 @@ describe('checkCookieWrite — what the browser refuses', () => {
     expect(blocks({ ...plain, path: '/admin/users' }, [makeJarCookie({ path: '/admin' })])[0]).toMatch(/Secure cookie/);
   });
 
+  it('names the Secure cookies that hold the write, every one of them, and none for a rule of the form alone', () => {
+    const plain = { ...base, secure: false, domain: 'app.openheaders.io' };
+    const site = makeJarCookie();
+    const host = makeJarCookie({ domain: 'app.openheaders.io', hostOnly: true });
+    const jar = [site, makeJarCookie({ name: 'other' }), host, makeJarCookie({ secure: false, path: '/api' })];
+    const [held] = checkCookieWrite(t, plain, { engine: 'chromium', now: NOW, jar }).blocks;
+    expect(held.reason).toMatch(/Secure cookie named “sid”/);
+    expect(held.cookies).toEqual([site, host]);
+
+    const [prefix] = checkCookieWrite(t, { ...base, name: '__Secure-sid', secure: false }, { now: NOW, jar }).blocks;
+    expect(prefix.cookies).toEqual([]);
+  });
+
   it('holds that plain cookie only where its jar is read through plain http', () => {
     const plain = { ...base, secure: false, domain: 'app.openheaders.io' };
     const jar = [makeJarCookie()];
     const through = (scopeUrl: string): readonly string[] =>
-      checkCookieWrite(t, plain, { engine: 'chromium', now: NOW, jar, scopeUrl }).blocks;
+      checkCookieWrite(t, plain, { engine: 'chromium', now: NOW, jar, scopeUrl }).blocks.map((block) => block.reason);
     // From an https page the write replaces the Secure cookie, as the page's own script would.
     expect(through('https://app.openheaders.io/home')).toEqual([]);
     expect(through('http://app.openheaders.io/home')[0]).toMatch(/Secure cookie named “sid”/);

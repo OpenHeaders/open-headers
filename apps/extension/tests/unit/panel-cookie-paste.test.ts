@@ -134,7 +134,7 @@ describe('planPastedCookies', () => {
     const shared = blankForm({ name: 'draft', value: 'ignored', path: '/account', sameSite: 'strict' });
     const [row] = planPastedCookies(readCookieHeaders('user=john.doe; tz=Europe%2FMadrid', NOW), shared, []);
     expect(row.form).toEqual({ ...shared, name: 'user', value: 'john.doe' });
-    expect(row.replaces).toBe(false);
+    expect(row.replaced).toBeNull();
   });
 
   it('keeps the identity and attributes of a cookie the jar already holds — only the value changes', () => {
@@ -151,7 +151,7 @@ describe('planPastedCookies', () => {
       sameSite: 'strict',
       storeId: '0',
     });
-    expect(row.replaces).toBe(true);
+    expect(row.replaced).toBe(held);
   });
 
   it('takes the most specific of several held cookies of one name — longest path, then host-only', () => {
@@ -168,7 +168,7 @@ describe('planPastedCookies', () => {
     const elsewhere = jarCookie({ domain: 'docs.openheaders.io', sendable: false });
     const [row] = planPastedCookies(readCookieHeaders('session=rotated; user=john.doe', NOW), blankForm(), [elsewhere]);
     expect(row.form).toMatchObject({ domain: 'app.openheaders.io', hostOnly: true, httpOnly: false });
-    expect(row.replaces).toBe(false);
+    expect(row.replaced).toBeNull();
   });
 
   it('writes a Set-Cookie line as stated, and says when that lands on a held cookie', () => {
@@ -179,17 +179,17 @@ describe('planPastedCookies', () => {
     );
     const [session, theme] = planPastedCookies(cookies, blankForm(), [held]);
     expect(session.form).toMatchObject({ domain: 'openheaders.io', hostOnly: false, httpOnly: false, secure: false });
-    expect(session.replaces).toBe(true);
+    expect(session.replaced).toBe(held);
     expect(theme.form).toMatchObject({ domain: 'app.openheaders.io', hostOnly: true, path: '/account' });
-    expect(theme.replaces).toBe(false);
+    expect(theme.replaced).toBeNull();
   });
 
   it('says a line naming a one-label host lands on that host’s own cookie where the jar is Chromium’s', () => {
     const held = jarCookie({ domain: 'localhost', secure: false });
     const cookies = readCookieHeaders('Set-Cookie: session=rotated; Domain=localhost; Path=/', NOW);
-    expect(planPastedCookies(cookies, blankForm(), [held], 'chromium')[0].replaces).toBe(true);
+    expect(planPastedCookies(cookies, blankForm(), [held], 'chromium')[0].replaced).toBe(held);
     // A jar whose engine the host does not say is held to no engine’s rule.
-    expect(planPastedCookies(cookies, blankForm(), [held])[0].replaces).toBe(false);
+    expect(planPastedCookies(cookies, blankForm(), [held])[0].replaced).toBeNull();
   });
 });
 

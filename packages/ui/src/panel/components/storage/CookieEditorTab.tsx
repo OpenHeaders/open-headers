@@ -27,6 +27,9 @@
  * cookie's document follows its cookie, for one thing: a cookie already
  * at its place is replaced by that Save, and the draft says so before
  * it, as the Add form does.
+ *
+ * A sentence that names a cookie the jar holds ends in a link to that
+ * cookie's row in Storage, as the form's does (`CookieGoToLink`).
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -51,17 +54,19 @@ import {
   fetchSiteJarCookiesOnce,
   isCookieJarWritable,
   type JarCookieKey,
+  type JarCookiePlace,
   type SiteJarCookie,
   subscribeCookieJar,
   writeJarCookie,
 } from '../../data/cookies/cookie-jar-cache';
-import { cookieSaveUrl, keepsCookiePlace, placeCookie, replacesHeldCookie } from '../../data/cookies/cookie-move';
-import { checkCookieWrite } from '../../data/cookies/cookie-write-check';
+import { cookieSaveUrl, heldCookieAtPlace, keepsCookiePlace, placeCookie } from '../../data/cookies/cookie-move';
+import { type CookieWriteBlock, checkCookieWrite } from '../../data/cookies/cookie-write-check';
 import { useJoinedSiteJar } from '../../data/cookies/use-cookie-jar';
 import { type CookieInspectorTab, cookieTabId } from '../../data/inspector-tab';
 import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from '../detail/cookies/CookieEditFields';
+import { CookieGoToLink } from '../detail/cookies/CookieGoToLink';
 import { useCookieConflictTier } from '../detail/cookies/useCookieConflictTier';
 import { ArmedIconButton } from './ArmedIconButton';
 import { StorageDocSaveButton } from './StorageDocSaveButton';
@@ -78,9 +83,17 @@ interface CookieDocument {
 
 type DocumentSlot = 'loading' | 'unavailable' | CookieDocument;
 
-type SaveFailure = 'collision' | 'write' | 'remove';
+type SaveFailureKind = 'collision' | 'write' | 'remove';
 
-const SAVE_FAILURE_NOTES: Record<SaveFailure, MessageKey> = {
+/** A Save that did not go through, and the jar's cookies its sentence names. */
+interface SaveFailure {
+  kind: SaveFailureKind;
+  cookies: readonly JarCookiePlace[];
+}
+
+const NO_COOKIES: readonly JarCookiePlace[] = [];
+
+const SAVE_FAILURE_NOTES: Record<SaveFailureKind, MessageKey> = {
   collision: 'panel.storage.doc.cookie.saveFailed.collision',
   write: 'panel.storage.doc.cookie.saveFailed.write',
   remove: 'panel.storage.doc.cookie.saveFailed.remove',
@@ -122,7 +135,7 @@ export function CookieEditorTab({
   // it. A draft reads none: its Save holds the cookie against the jar it
   // reads before it writes, and says here why it did not write.
   const [jar, setJar] = useState<readonly SiteJarCookie[] | null>(null);
-  const [saveBlock, setSaveBlock] = useState<string | null>(null);
+  const [saveBlock, setSaveBlock] = useState<CookieWriteBlock | null>(null);
   const reads = useDocumentReads();
 
   const { cookieKey, handOff } = tab;
@@ -245,13 +258,13 @@ export function CookieEditorTab({
   const heldKey = doc?.jar == null ? null : jarCookieToKey(doc.jar);
   const writeUrl = cookieSaveUrl(resolvedForm, heldKey, scopeUrl, tab.scopeUrl);
   const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
-  const constraintError = writeCheck.blocks[0] ?? null;
-  const savable = dirty && writable && !anyUnresolved && isEditFormValid(resolvedForm) && constraintError === null;
+  const constraint = writeCheck.blocks[0] ?? null;
+  const savable = dirty && writable && !anyUnresolved && isEditFormValid(resolvedForm) && constraint === null;
   // A draft at a place a cookie already holds replaces it — said before
   // the Save, held against the jar the draft would join.
   const joinsJar = isDraft && writable && resolvedForm.domain.trim() !== '';
   const joinedJar = useJoinedSiteJar(joinsJar ? writeUrl : undefined);
-  const replaces = joinsJar && replacesHeldCookie(resolvedForm, joinedJar);
+  const replaced = joinsJar ? heldCookieAtPlace(resolvedForm, joinedJar) : null;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -275,7 +288,7 @@ export function CookieEditorTab({
       setSaving(false);
       if (written.cookie === null) {
         setRefusal(written.error ?? null);
-        setSaveError('write');
+        setSaveError({ kind: 'write', cookies: NO_COOKIES });
         return false;
       }
       // Commit-then-refetch through the read path — the document becomes
@@ -296,17 +309,17 @@ export function CookieEditorTab({
     setSaving(false);
     switch (placing.kind) {
       case 'collision':
-        setSaveError('collision');
+        setSaveError({ kind: 'collision', cookies: [placing.cookie] });
         return false;
       case 'held':
-        setSaveBlock(placing.reason);
+        setSaveBlock(placing.block);
         return false;
       case 'refused':
         setRefusal(placing.error ?? null);
-        setSaveError('write');
+        setSaveError({ kind: 'write', cookies: NO_COOKIES });
         return false;
       case 'left-behind':
-        setSaveError('remove');
+        setSaveError({ kind: 'remove', cookies: oldKey === null ? [placing.cookie] : [placing.cookie, oldKey] });
         return false;
       case 'placed': {
         if (oldKey !== null && !placing.moved) {
@@ -334,7 +347,9 @@ export function CookieEditorTab({
   const errorNote =
     saveError === null
       ? null
-      : [t(SAVE_FAILURE_NOTES[saveError]), saveError === 'write' ? refusal : null].filter(Boolean).join(' — ');
+      : [t(SAVE_FAILURE_NOTES[saveError.kind]), saveError.kind === 'write' ? refusal : null]
+          .filter(Boolean)
+          .join(' — ');
   const crumbPlace = cookieKey === null ? '' : `${cookieKey.domain}${cookieKey.path} › `;
   const crumbName = cookieKey === null ? tab.label : cookieKey.name;
 
@@ -402,29 +417,37 @@ export function CookieEditorTab({
           </button>
         </div>
       )}
-      {errorNote !== null && (
+      {saveError !== null && (
         <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert">
           {errorNote}
+          <CookieGoToLink cookies={saveError.cookies} jarUrl={writeUrl} />
         </div>
       )}
       {saveBlock !== null && (
         <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert">
-          {saveBlock}
+          {saveBlock.reason}
+          <CookieGoToLink cookies={saveBlock.cookies} jarUrl={writeUrl} />
         </div>
       )}
-      {doc !== null && writable && constraintError !== null && (
-        <div className="dt-storagedoc-note dt-storagedoc-note--error">{constraintError}</div>
+      {doc !== null && writable && constraint !== null && (
+        <div className="dt-storagedoc-note dt-storagedoc-note--error">
+          {constraint.reason}
+          <CookieGoToLink cookies={constraint.cookies} jarUrl={scopeUrl} />
+        </div>
       )}
       {doc !== null &&
         writable &&
-        constraintError === null &&
+        constraint === null &&
         writeCheck.notes.map((note) => (
           <div key={note} className="dt-storagedoc-note">
             {note}
           </div>
         ))}
-      {replaces && constraintError === null && (
-        <div className="dt-storagedoc-note">{t('panel.inspector.cookies.edit.replacesNote')}</div>
+      {replaced !== null && constraint === null && (
+        <div className="dt-storagedoc-note">
+          {t('panel.inspector.cookies.edit.replacesNote')}
+          <CookieGoToLink cookies={[replaced]} jarUrl={writeUrl} />
+        </div>
       )}
       {slot === 'loading' ? (
         <div className="dt-empty">{t('panel.storage.empty.loading')}</div>

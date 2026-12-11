@@ -208,8 +208,8 @@ export interface PastePlanRow {
   pasted: PastedCookie;
   /** What Save writes for this cookie. */
   form: CookieEditFormValues;
-  /** The write lands on a cookie the jar already holds. */
-  replaces: boolean;
+  /** The cookie the write lands on, where the jar already holds one. */
+  replaced: SiteJarCookie | null;
 }
 
 /**
@@ -226,7 +226,7 @@ export function planPastedCookies(
 ): PastePlanRow[] {
   return cookies.map((pasted) => {
     const { form } = planPastedCookie(shared, pasted, jar);
-    return { pasted, form, replaces: cookieAtPlace(jar, predictedJarKey(form, engine)) !== undefined };
+    return { pasted, form, replaced: cookieAtPlace(jar, predictedJarKey(form, engine)) ?? null };
   });
 }
 

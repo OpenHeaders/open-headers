@@ -214,6 +214,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.replacesNote':
     'Ein Cookie mit diesem Namen, dieser Domain und diesem Pfad existiert bereits — Speichern ersetzt es.',
   'panel.inspector.cookies.edit.goToCookie': 'Zum Cookie',
+  'panel.inspector.cookies.edit.goToCookies': 'Zu den Cookies',
   'panel.inspector.cookies.edit.openInTab': 'In neuem Tab öffnen',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Speichere oder verwirf deine Änderungen zuerst — das Dokument öffnet sich aus dem Cookie-Glas des Browsers',
