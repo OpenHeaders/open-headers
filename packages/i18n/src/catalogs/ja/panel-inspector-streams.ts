@@ -39,6 +39,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': '上下に重ねる',
   'panel.inspector.streams.section.message': 'メッセージ',
   'panel.inspector.streams.section.event': 'イベント',
+  'panel.inspector.streams.section.sendMessage': 'メッセージを送信',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -83,6 +84,27 @@ export const panelInspectorStreams = {
     const dropped = plural(locale, Number(count), { other: '古いフレーム {count} 件を破棄しました。' });
     return `最新の ${String(shown)} フレームを表示中。${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'ここからページに渡したもので、ワイヤーを通っていません',
+  'panel.inspector.messages.preview.handedNote': 'ここからページに渡したもので、ワイヤーを通っていません。',
+  'panel.inspector.messages.send.openTitle': 'このソケットへのメッセージを書きます。サーバー宛て、またはページ宛て',
+  'panel.inspector.messages.send.placeholder': '送信するメッセージ',
+  'panel.inspector.messages.send.toTitle': 'メッセージの宛先',
+  'panel.inspector.messages.send.toServer': 'サーバーへ',
+  'panel.inspector.messages.send.toPage': 'ページへ',
+  'panel.inspector.messages.send.needsDebugMode': 'メッセージを送信するには、デバッグモードが必要です。',
+  'panel.inspector.messages.send.closed': 'このソケットは閉じられました。',
+  'panel.inspector.messages.send.connecting': 'このソケットはまだ開いていません。',
+  'panel.inspector.messages.send.notWatched':
+    'このソケットはデバッグモードをオンにする前に開かれました。送信するにはページを再読み込みしてください。',
+  'panel.inspector.messages.send.socketNotFound': 'ページには、このアドレスで開いているソケットがありません。',
+  'panel.inspector.messages.send.severalSockets': 'ページには、このアドレスで開いているソケットが複数あります。',
+  'panel.inspector.messages.send.pageRefused': 'ページはこのメッセージを受け付けませんでした。',
+  'panel.inspector.messages.send.notSent': 'このメッセージは送信されませんでした。',
+  'panel.inspector.messages.send.ask.title': 'このメッセージを送信しますか？',
+  'panel.inspector.messages.send.ask.body':
+    'ページがこのメッセージを自身のものとしてサーバーへ送信します。サーバーがそれで行うことは、ここからは元に戻せません。',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'イベントを絞り込む',

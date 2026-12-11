@@ -11,6 +11,7 @@ import { handleGeneralMessage } from '@/background/modules/message-handler';
 import { __resetEditAndSendForTests, registerEditAndSend } from '@/background/modules/net/edit-and-send';
 import { __resetSendAgainForTests, registerSendAgain } from '@/background/modules/net/send-again';
 import { __resetReadSentBodyForTests, registerReadSentBody } from '@/background/modules/net/sent-body';
+import { __resetStreamSendForTests, registerStreamSend } from '@/background/modules/net/stream-send';
 import { __resetCdpTabControlsForTests, registerCdpTabControls } from '@/background/modules/tabs/cdp-tab-controls';
 import {
   __resetInspectorWindowOpenForTests,
@@ -20,6 +21,7 @@ import {
 import type { EditAndSend } from '@/background/send-again/edit-and-send';
 import type { SendAgain } from '@/background/send-again/send-again';
 import type { ReadSentBody } from '@/background/sent-body/read-sent-body';
+import type { StreamSend } from '@/background/stream-send/stream-send';
 import type { MessageHandlerContext } from '@/types/browser';
 
 const ctx = {
@@ -45,6 +47,7 @@ describe('handleGeneralMessage sender gate', () => {
     __resetSendAgainForTests();
     __resetEditAndSendForTests();
     __resetReadSentBodyForTests();
+    __resetStreamSendForTests();
   });
 
   it('drops a non-allowlisted RPC from a tab realm without dispatching', () => {
@@ -237,6 +240,24 @@ describe('handleGeneralMessage sender gate', () => {
     await vi.waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
     expect(read).toHaveBeenCalledExactlyOnceWith(7, 'r1');
     expect(send).toHaveBeenCalledExactlyOnceWith(7, 'r1', first, true);
+  });
+
+  it('drops an ask to pass a message on a socket from a tab realm: only an extension page writes one', async () => {
+    const respond = vi.fn();
+    const sender = vi.fn<StreamSend>(async () => ({ ok: true }));
+    registerStreamSend(sender);
+    resolveBackgroundReady();
+
+    const message = { to: 'server', text: '{"type":"say","by":"John Doe"}' } as const;
+    const ask = { type: 'sendStreamMessage', tabId: 7, requestId: 'page::41.2', message, confirmed: true };
+    const result = handleGeneralMessage(ask, tabSender(), respond, ctx);
+    expect(result).toBe(false);
+    expect(respond).not.toHaveBeenCalled();
+    expect(sender).not.toHaveBeenCalled();
+
+    handleGeneralMessage(ask, extensionSender('panel.html'), respond, ctx);
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ok: true }));
+    expect(sender).toHaveBeenCalledExactlyOnceWith(7, 'page::41.2', message, true);
   });
 
   it('drops a non-allowlisted RPC when the sender has no url at all', () => {

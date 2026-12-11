@@ -84,6 +84,13 @@ if (getBrowserAPI().debugger !== undefined) {
     if (tabId === null) return { ok: false, reason: 'unavailable' };
     return hostBridge.call('sendEditedRequest', { tabId, requestId, request, confirmed });
   });
+  // A message written by hand for a listed socket of that tab: the background's debugger reaches the
+  // page's own socket, so only these browsers pass one on.
+  registerCapability('sendStreamMessage', async (requestId, message, confirmed) => {
+    const tabId = inspectedTabId();
+    if (tabId === null) return { ok: false, reason: 'unavailable' };
+    return hostBridge.call('sendStreamMessage', { tabId, requestId, message, confirmed });
+  });
 }
 
 // Kicks the SW into rebroadcasting current state to the just-mounted

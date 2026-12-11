@@ -41,5 +41,7 @@ export type { SendAgainConfig, SendAgainOutcome } from './send-again';
 export { buildSendAgainInjection } from './send-again';
 export { buildResetInjection, buildSetupInjection, OH_BINDING } from './setup';
 export { buildSseInjection } from './sse';
+export type { SocketActConfig, SocketActOutcome } from './stream-send';
+export { SOCKET_SEND_FUNCTIONS } from './stream-send';
 export { compileTerminalBlockSources } from './terminal-shadow';
 export { buildWsInjection } from './ws';

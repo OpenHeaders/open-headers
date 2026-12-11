@@ -104,9 +104,14 @@ export interface WsStreamMessage {
  * holds the original) and injected events never cross the wire — so an
  * SSE capture always carries `direction: 'receive'` plus `eventName`,
  * the event type the wrapper acted on (`message` for default events).
+ *
+ * A message a person handed the page from the panel is recorded the same
+ * way — `injected`, `receive`, never on the wire — by the host that handed
+ * it over, and names no rule.
  */
 export interface StreamMessageCapture {
-  readonly ruleUid: string;
+  /** The rule whose wrapper acted; absent on a message handed to the page by hand. */
+  readonly ruleUid?: string;
   readonly direction: 'send' | 'receive';
   readonly op: 'replaced' | 'dropped' | 'injected';
   /** SSE captures only — the event type the wrapper acted on. */

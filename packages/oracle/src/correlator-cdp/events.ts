@@ -558,6 +558,12 @@ export function cdpStoreRequestId(sessionId: string, requestId: string): string 
   return `${sessionId}::${requestId}`;
 }
 
+/** The session a {@link cdpStoreRequestId} was minted on; `undefined` for an id that is none. */
+export function cdpStoreSessionId(storeRequestId: string): string | undefined {
+  const split = storeRequestId.indexOf('::');
+  return split > 0 ? storeRequestId.slice(0, split) : undefined;
+}
+
 /**
  * Result of `Network.streamResourceContent` — every byte received so far
  * for an in-flight request, as base64 of the raw bytes. Unlike

@@ -1,6 +1,6 @@
 /** Tab / app-launcher + cross-surface navigation RPCs. */
 
-import { readEditedRequest } from '@openheaders/core/request-lifecycle';
+import { readEditedRequest, readStreamSendMessage } from '@openheaders/core/request-lifecycle';
 import type { ViewMode } from '@openheaders/core/types';
 import { runtime as browserRuntime, tabs } from '@utils/browser-api';
 import { logger } from '@utils/logger';
@@ -10,6 +10,7 @@ import { wsRequest } from '../../../ws-request';
 import { readRequestToEdit, sendEditedRequest } from '../../net/edit-and-send';
 import { sendRequestAgain } from '../../net/send-again';
 import { readSentBody } from '../../net/sent-body';
+import { sendStreamMessage } from '../../net/stream-send';
 import { openWorkspaceIntent } from '../../workspace/workspace-navigator';
 import type { HandlerMap } from '../types';
 
@@ -131,6 +132,24 @@ export const navigationHandlers: HandlerMap = {
       return true;
     }
     sendEditedRequest(tabId, requestId, edited, message.confirmed === true)
+      .then(respond)
+      .catch(() => respond({ ok: false, reason: 'unavailable' }));
+    return true;
+  },
+
+  sendStreamMessage: ({ message, respond }) => {
+    // The ask names a row and carries a message written by hand, read here as a stranger's word.
+    const { tabId, requestId } = message;
+    if (typeof tabId !== 'number' || tabId < 0 || typeof requestId !== 'string' || requestId === '') {
+      respond({ ok: false, reason: 'unknown-request' });
+      return true;
+    }
+    const written = readStreamSendMessage(message.message);
+    if (!written) {
+      respond({ ok: false, reason: 'unavailable' });
+      return true;
+    }
+    sendStreamMessage(tabId, requestId, written, message.confirmed === true)
       .then(respond)
       .catch(() => respond({ ok: false, reason: 'unavailable' }));
     return true;

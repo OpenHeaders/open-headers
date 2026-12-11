@@ -10,6 +10,8 @@ import type {
   SendAgainAnswer,
   SendEditedAnswer,
   SentBodyAnswer,
+  StreamSendAnswer,
+  StreamSendMessage,
 } from '../../request-lifecycle';
 import type { ViewMode } from '../../types/view-mode';
 import type { IntentCallerContext, WorkspaceIntent } from '../../workspace-intent';
@@ -137,5 +139,16 @@ export interface NavigationRpc {
   sendEditedRequest: {
     req: { tabId: number; requestId: string; request: EditedRequest; confirmed?: boolean };
     res: SendEditedAnswer;
+  };
+
+  // ── Send message ─────────────────────────────────────────────
+  // A message written by hand, passed on one listed socket: sent on it to
+  // its server, or handed to the page as if the server had sent it. The ask
+  // names the row and carries the message, read by the background as a
+  // stranger's word; `confirmed` is the person's yes, without which a
+  // message to the server is answered `needs-asking`.
+  sendStreamMessage: {
+    req: { tabId: number; requestId: string; message: StreamSendMessage; confirmed?: boolean };
+    res: StreamSendAnswer;
   };
 }

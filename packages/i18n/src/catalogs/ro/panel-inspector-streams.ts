@@ -43,6 +43,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': 'Suprapus',
   'panel.inspector.streams.section.message': 'Mesaj',
   'panel.inspector.streams.section.event': 'Eveniment',
+  'panel.inspector.streams.section.sendMessage': 'Trimitere mesaj',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':
@@ -94,6 +95,28 @@ export const panelInspectorStreams = {
     });
     return `Se afișează ultimele ${String(shown)} cadre — ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'Predat paginii de aici: nu a trecut niciodată prin rețea',
+  'panel.inspector.messages.preview.handedNote': 'Predat paginii de aici: nu a trecut niciodată prin rețea.',
+  'panel.inspector.messages.send.openTitle':
+    'Scrieți un mesaj pentru acest socket: către serverul său sau către pagină',
+  'panel.inspector.messages.send.placeholder': 'Mesajul de trimis',
+  'panel.inspector.messages.send.toTitle': 'Unde merge mesajul',
+  'panel.inspector.messages.send.toServer': 'Către server',
+  'panel.inspector.messages.send.toPage': 'Către pagină',
+  'panel.inspector.messages.send.needsDebugMode': 'Trimiterea unui mesaj necesită modul Depanare.',
+  'panel.inspector.messages.send.closed': 'Acest socket s-a închis.',
+  'panel.inspector.messages.send.connecting': 'Acest socket nu este încă deschis.',
+  'panel.inspector.messages.send.notWatched':
+    'Acest socket a fost deschis înainte de activarea modului Depanare. Reîncărcați pagina pentru a trimite pe el.',
+  'panel.inspector.messages.send.socketNotFound': 'Pagina nu are niciun socket deschis la această adresă.',
+  'panel.inspector.messages.send.severalSockets': 'Pagina are mai mult de un socket deschis la această adresă.',
+  'panel.inspector.messages.send.pageRefused': 'Pagina nu a primit acest mesaj.',
+  'panel.inspector.messages.send.notSent': 'Acest mesaj nu a fost trimis.',
+  'panel.inspector.messages.send.ask.title': 'Trimiteți acest mesaj?',
+  'panel.inspector.messages.send.ask.body':
+    'Pagina trimite acest mesaj serverului ca fiind al ei. Ce face serverul cu el nu poate fi anulat de aici.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filtrare evenimente',

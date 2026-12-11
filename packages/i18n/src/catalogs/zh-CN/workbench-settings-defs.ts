@@ -321,7 +321,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': '再次发送请求前先询问',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    '每次再次发送可能更改内容的请求（GET 和 HEAD 以外）时，先询问。',
+    '每次再次发送可能更改内容的请求（GET 和 HEAD 以外）时，以及每次通过套接字向其服务器发送消息时，先询问。',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '“再次发送”在 Chrome 和 Edge 中可用。',
   'workbench.settings.def.inspection.cdpEnabled.label': '调试模式',

@@ -367,7 +367,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Спрашивать перед повторной отправкой запроса',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    'Сначала спрашивает — каждый раз, когда снова отправляется запрос, который может что-то изменить (любой, кроме GET и HEAD).',
+    'Сначала спрашивает — каждый раз, когда снова отправляется запрос, который может что-то изменить (любой, кроме GET и HEAD), и каждый раз, когда сообщение отправляется по сокету его серверу.',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '«Отправить снова» доступно в браузерах Chrome и Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Режим отладки',

@@ -339,7 +339,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Ask before sending a request again',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    'Asks first, each time a request that may change something — any but a GET or a HEAD — is sent again.',
+    'Asks first, each time a request that may change something — any but a GET or a HEAD — is sent again, and each time a message is sent on a socket to its server.',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '“Send again” is available in Chrome and Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Debug mode',

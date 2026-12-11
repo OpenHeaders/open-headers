@@ -109,7 +109,7 @@ export type {
   CdpWebSocketHandshakeResponseReceived,
   CdpWebSocketWillSendHandshakeRequest,
 } from './events';
-export { cdpStoreRequestId } from './events';
+export { cdpStoreRequestId, cdpStoreSessionId } from './events';
 export type {
   InMemoryRequestControlPort,
   InMemoryTabControlPort,

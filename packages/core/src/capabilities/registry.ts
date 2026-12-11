@@ -58,6 +58,8 @@ import type {
   SendAgainAnswer,
   SendEditedAnswer,
   SentBodyAnswer,
+  StreamSendAnswer,
+  StreamSendMessage,
 } from '../request-lifecycle';
 import type { ScriptExecutionMode } from '../scripts';
 
@@ -838,6 +840,17 @@ export interface Capabilities {
    * listed; `ok: false` carries why nothing was sent.
    */
   sendEditedRequest?: (requestId: string, request: EditedRequest, confirmed: boolean) => Promise<SendEditedAnswer>;
+
+  /**
+   * Pass a message written by hand on one listed socket of the tab this page
+   * inspects, named by its row: sent on it to its server, or handed to the
+   * page as if the server had sent it. Present only on a page of a host whose
+   * debugger reaches the page's own socket (the Chromium-family extension
+   * surfaces); absent elsewhere, where shared UI offers no way to write one.
+   * `confirmed` is the person's yes: a message to the server goes only with
+   * it. `ok: false` carries why nothing was passed on.
+   */
+  sendStreamMessage?: (requestId: string, message: StreamSendMessage, confirmed: boolean) => Promise<StreamSendAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage

@@ -34,6 +34,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': 'Apilados',
   'panel.inspector.streams.section.message': 'Mensaje',
   'panel.inspector.streams.section.event': 'Evento',
+  'panel.inspector.streams.section.sendMessage': 'Enviar un mensaje',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -83,6 +84,27 @@ export const panelInspectorStreams = {
     });
     return `Mostrando los últimos ${String(shown)} frames — ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'Entregado a la página desde aquí: nunca cruzó la red',
+  'panel.inspector.messages.preview.handedNote': 'Entregado a la página desde aquí: nunca cruzó la red.',
+  'panel.inspector.messages.send.openTitle': 'Escribe un mensaje para este socket: a su servidor o a la página',
+  'panel.inspector.messages.send.placeholder': 'Mensaje que enviar',
+  'panel.inspector.messages.send.toTitle': 'Adónde va el mensaje',
+  'panel.inspector.messages.send.toServer': 'Al servidor',
+  'panel.inspector.messages.send.toPage': 'A la página',
+  'panel.inspector.messages.send.needsDebugMode': 'Enviar un mensaje requiere el modo de depuración.',
+  'panel.inspector.messages.send.closed': 'Este socket se ha cerrado.',
+  'panel.inspector.messages.send.connecting': 'Este socket aún no está abierto.',
+  'panel.inspector.messages.send.notWatched':
+    'Este socket se abrió antes de activar el modo de depuración. Recarga la página para enviar por él.',
+  'panel.inspector.messages.send.socketNotFound': 'La página no tiene ningún socket abierto en esta dirección.',
+  'panel.inspector.messages.send.severalSockets': 'La página tiene más de un socket abierto en esta dirección.',
+  'panel.inspector.messages.send.pageRefused': 'La página no aceptó este mensaje.',
+  'panel.inspector.messages.send.notSent': 'Este mensaje no se envió.',
+  'panel.inspector.messages.send.ask.title': '¿Enviar este mensaje?',
+  'panel.inspector.messages.send.ask.body':
+    'La página envía este mensaje al servidor como propio. Lo que el servidor haga con él no se puede deshacer desde aquí.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filtrar los eventos',

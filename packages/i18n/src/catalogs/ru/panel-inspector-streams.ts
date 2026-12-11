@@ -42,6 +42,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': 'Друг над другом',
   'panel.inspector.streams.section.message': 'Сообщение',
   'panel.inspector.streams.section.event': 'Событие',
+  'panel.inspector.streams.section.sendMessage': 'Отправить сообщение',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':
@@ -92,6 +93,27 @@ export const panelInspectorStreams = {
     });
     return `Показаны последние ${String(shown)} фреймов — ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'Передано странице отсюда: по сети не проходило',
+  'panel.inspector.messages.preview.handedNote': 'Передано странице отсюда: по сети оно не проходило.',
+  'panel.inspector.messages.send.openTitle': 'Написать сообщение для этого сокета: его серверу или странице',
+  'panel.inspector.messages.send.placeholder': 'Сообщение для отправки',
+  'panel.inspector.messages.send.toTitle': 'Куда уходит сообщение',
+  'panel.inspector.messages.send.toServer': 'Серверу',
+  'panel.inspector.messages.send.toPage': 'Странице',
+  'panel.inspector.messages.send.needsDebugMode': 'Чтобы отправить сообщение, нужен режим отладки.',
+  'panel.inspector.messages.send.closed': 'Этот сокет закрыт.',
+  'panel.inspector.messages.send.connecting': 'Этот сокет ещё не открыт.',
+  'panel.inspector.messages.send.notWatched':
+    'Этот сокет был открыт до включения режима отладки. Перезагрузите страницу, чтобы отправлять по нему.',
+  'panel.inspector.messages.send.socketNotFound': 'У страницы нет открытого сокета по этому адресу.',
+  'panel.inspector.messages.send.severalSockets': 'У страницы больше одного открытого сокета по этому адресу.',
+  'panel.inspector.messages.send.pageRefused': 'Страница не приняла это сообщение.',
+  'panel.inspector.messages.send.notSent': 'Это сообщение не отправлено.',
+  'panel.inspector.messages.send.ask.title': 'Отправить это сообщение?',
+  'panel.inspector.messages.send.ask.body':
+    'Страница отправит это сообщение серверу как своё. То, что сервер с ним сделает, отсюда отменить нельзя.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Фильтр событий',

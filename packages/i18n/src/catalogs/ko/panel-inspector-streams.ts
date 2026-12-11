@@ -39,6 +39,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': '상하 배치',
   'panel.inspector.streams.section.message': '메시지',
   'panel.inspector.streams.section.event': '이벤트',
+  'panel.inspector.streams.section.sendMessage': '메시지 보내기',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -82,6 +83,27 @@ export const panelInspectorStreams = {
     const dropped = plural(locale, Number(count), { other: '오래된 프레임 {count}개를 버렸습니다.' });
     return `최신 프레임 ${String(shown)}개 표시 중. ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': '여기에서 페이지에 전달했으며 전송선을 지나지 않았습니다',
+  'panel.inspector.messages.preview.handedNote': '여기에서 페이지에 전달했으며 전송선을 지나지 않았습니다.',
+  'panel.inspector.messages.send.openTitle': '이 소켓에 보낼 메시지를 작성합니다. 서버 또는 페이지로',
+  'panel.inspector.messages.send.placeholder': '보낼 메시지',
+  'panel.inspector.messages.send.toTitle': '메시지를 보낼 곳',
+  'panel.inspector.messages.send.toServer': '서버로',
+  'panel.inspector.messages.send.toPage': '페이지로',
+  'panel.inspector.messages.send.needsDebugMode': '메시지를 보내려면 디버그 모드가 필요합니다.',
+  'panel.inspector.messages.send.closed': '이 소켓은 닫혔습니다.',
+  'panel.inspector.messages.send.connecting': '이 소켓은 아직 열리지 않았습니다.',
+  'panel.inspector.messages.send.notWatched':
+    '이 소켓은 디버그 모드가 켜지기 전에 열렸습니다. 여기에 보내려면 페이지를 새로 고치세요.',
+  'panel.inspector.messages.send.socketNotFound': '페이지에 이 주소로 열린 소켓이 없습니다.',
+  'panel.inspector.messages.send.severalSockets': '페이지에 이 주소로 열린 소켓이 둘 이상 있습니다.',
+  'panel.inspector.messages.send.pageRefused': '페이지가 이 메시지를 받지 않았습니다.',
+  'panel.inspector.messages.send.notSent': '이 메시지는 보내지지 않았습니다.',
+  'panel.inspector.messages.send.ask.title': '이 메시지를 보내시겠습니까?',
+  'panel.inspector.messages.send.ask.body':
+    '페이지가 이 메시지를 자신의 것으로 서버에 보냅니다. 서버가 이 메시지로 하는 일은 여기에서 되돌릴 수 없습니다.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': '이벤트 필터',

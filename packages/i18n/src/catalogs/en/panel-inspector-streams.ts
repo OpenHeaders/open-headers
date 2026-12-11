@@ -39,6 +39,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': 'Stacked',
   'panel.inspector.streams.section.message': 'Message',
   'panel.inspector.streams.section.event': 'Event',
+  'panel.inspector.streams.section.sendMessage': 'Send message',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -85,6 +86,27 @@ export const panelInspectorStreams = {
     });
     return `Showing the latest ${String(shown)} frames — ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'Handed to the page from here: it never crossed the wire',
+  'panel.inspector.messages.preview.handedNote': 'Handed to the page from here: it never crossed the wire.',
+  'panel.inspector.messages.send.openTitle': 'Write a message for this socket: to its server, or to the page',
+  'panel.inspector.messages.send.placeholder': 'Message to send',
+  'panel.inspector.messages.send.toTitle': 'Where the message goes',
+  'panel.inspector.messages.send.toServer': 'To the server',
+  'panel.inspector.messages.send.toPage': 'To the page',
+  'panel.inspector.messages.send.needsDebugMode': 'Sending a message needs Debug mode.',
+  'panel.inspector.messages.send.closed': 'This socket has closed.',
+  'panel.inspector.messages.send.connecting': 'This socket is not open yet.',
+  'panel.inspector.messages.send.notWatched':
+    'This socket was opened before Debug mode was on. Reload the page to send on it.',
+  'panel.inspector.messages.send.socketNotFound': 'The page holds no open socket at this address.',
+  'panel.inspector.messages.send.severalSockets': 'The page holds more than one open socket at this address.',
+  'panel.inspector.messages.send.pageRefused': 'The page did not take this message.',
+  'panel.inspector.messages.send.notSent': 'This message was not sent.',
+  'panel.inspector.messages.send.ask.title': 'Send this message?',
+  'panel.inspector.messages.send.ask.body':
+    'The page sends this message to the server as its own. What the server does with it cannot be undone from here.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filter events',

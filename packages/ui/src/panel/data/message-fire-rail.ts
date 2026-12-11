@@ -183,9 +183,11 @@ function attributionFor(tier: MessageFireTier, rule: WsRule): MessageFrameAttrib
 
 /** Attribution from the frame's joined wrapper capture — recorded proof
  *  (`applied`, matching `isAppliedFire`'s in-page-reporter tier), so it
- *  needs no live rule and outranks every selector inference. */
-function captureAttribution(capture: StreamMessageCapture): MessageFrameAttribution {
+ *  needs no live rule and outranks every selector inference. `null` for
+ *  a message handed to the page by hand: no rule accounts for it. */
+function captureAttribution(capture: StreamMessageCapture): MessageFrameAttribution | null {
   const ruleUid = capture.ruleUid;
+  if (ruleUid === undefined) return null;
   if (capture.op === 'injected') {
     // The whole frame is rule-authored — there are no two sides to split.
     return { tier: 'applied', ruleUid, modification: null };

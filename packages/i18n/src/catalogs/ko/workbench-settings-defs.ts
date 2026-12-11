@@ -344,7 +344,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': '요청을 다시 보내기 전에 확인',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    '무언가를 변경할 수 있는 요청(GET과 HEAD 제외)을 다시 보낼 때마다 먼저 확인합니다.',
+    '무언가를 변경할 수 있는 요청(GET과 HEAD 제외)을 다시 보낼 때마다, 그리고 소켓의 서버로 메시지를 보낼 때마다 먼저 확인합니다.',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '“다시 보내기”는 Chrome 및 Edge 브라우저에서 사용할 수 있습니다.',
   'workbench.settings.def.inspection.cdpEnabled.label': '디버그 모드',

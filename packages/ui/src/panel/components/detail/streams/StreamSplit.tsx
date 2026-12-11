@@ -9,13 +9,17 @@
  * pane's. A folded section's row keeps its place in the order: atop the
  * next open section, or at the foot when none follows.
  *
+ * Stacked, the grid is the pane that gives and takes the room: a section
+ * that opens, folds or asks for a size of its own leaves the other
+ * sections as tall as they were.
+ *
  * Allotment captures its orientation at mount and ignores later
  * `vertical` prop changes, so the split remounts on `layout` change via
  * `key` — same discipline as the workbench request editor.
  */
 
 import type { SplitLayout } from '@openheaders/ui/shared/split-layout';
-import { Allotment } from 'allotment';
+import { Allotment, LayoutPriority } from 'allotment';
 import type { ReactNode } from 'react';
 
 export interface StreamSection {
@@ -23,6 +27,8 @@ export interface StreamSection {
   title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The room the section opens at, in px; the split shares it out where none is given. */
+  preferredSize?: number;
   body: ReactNode;
 }
 
@@ -75,7 +81,7 @@ export default function StreamSplit({ layout, sections, children }: StreamSplitP
     ) : null;
 
   const sectionPanes = sections.map((section) => (
-    <Allotment.Pane key={section.key} minSize={84} visible={section.open}>
+    <Allotment.Pane key={section.key} minSize={84} preferredSize={section.preferredSize} visible={section.open}>
       {/* A hidden pane keeps its DOM mounted at size 0 — gate the
         content too so a folded section fully unmounts. */}
       {section.open && (
@@ -95,7 +101,7 @@ export default function StreamSplit({ layout, sections, children }: StreamSplitP
       <div className="dt-ws-split">
         <div className="dt-stream-split-panes">
           <Allotment key={layout} vertical proportionalLayout separator>
-            <Allotment.Pane minSize={80} preferredSize="60%">
+            <Allotment.Pane minSize={80} preferredSize="60%" priority={LayoutPriority.High}>
               {children}
             </Allotment.Pane>
             {sectionPanes}

@@ -183,6 +183,16 @@
  *  36. Under a copy, the row of sections of the request its send made ends
  *      in "Jump to request", at its right: a press shows that request in
  *      its own tab, where the row of sections carries no such button.
+ *  37. A socket that stands open with nothing listed keeps its bar, and
+ *      "Send message" stands in it left of "Override message": a press
+ *      unfolds the section under "Message" with the cursor in its editor.
+ *      A message to the server asks first — Cancel sends nothing, the yes
+ *      has the page's own socket send it, the server reads it, and it is
+ *      listed as every message the page sends. One to the page asks
+ *      nothing: the page hears it on its socket, the server reads nothing,
+ *      and it is listed in italics as handed over from here. Once the
+ *      socket has closed Send is grey and says so, with what was typed
+ *      still there.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -224,6 +234,9 @@ declare global {
     ohWorker?: Worker;
     /** Leg 18: every text the footer's right side showed, by change. */
     ohFooterSeen?: string[];
+    /** Leg 37: the page's socket, and what it heard on it. */
+    ohSocket?: WebSocket;
+    ohHeard?: Array<{ data: string; trusted: boolean }>;
   }
 }
 
@@ -241,6 +254,39 @@ interface Hold {
 
 /** Leg 24: the one message the site's socket sends, no text. */
 const SOCKET_BYTES = Buffer.from(Array.from({ length: 200_000 }, (_, at) => (at * 31) % 251));
+
+/** Leg 37: the text messages the site's sockets were sent, in the order they arrived. */
+const saidToServer: string[] = [];
+
+/** The whole frames in what a socket has been sent so far, unmasked, and what is left over. */
+function clientFrames(buffer: Buffer): { frames: Array<{ opcode: number; payload: Buffer }>; rest: Buffer } {
+  const frames: Array<{ opcode: number; payload: Buffer }> = [];
+  let at = 0;
+  for (;;) {
+    if (buffer.length - at < 2) break;
+    const opcode = buffer[at]! & 0x0f;
+    const masked = (buffer[at + 1]! & 0x80) !== 0;
+    let length = buffer[at + 1]! & 0x7f;
+    let head = 2;
+    if (length === 126) {
+      if (buffer.length - at < 4) break;
+      length = buffer.readUInt16BE(at + 2);
+      head = 4;
+    } else if (length === 127) {
+      if (buffer.length - at < 10) break;
+      length = Number(buffer.readBigUInt64BE(at + 2));
+      head = 10;
+    }
+    const keyAt = at + head;
+    const dataAt = keyAt + (masked ? 4 : 0);
+    if (buffer.length < dataAt + length) break;
+    const payload = Buffer.from(buffer.subarray(dataAt, dataAt + length));
+    if (masked) for (let i = 0; i < payload.length; i++) payload[i] = payload[i]! ^ buffer[keyAt + (i % 4)]!;
+    frames.push({ opcode, payload });
+    at = dataAt + length;
+  }
+  return { frames, rest: buffer.subarray(at) };
+}
 
 let server: http.Server;
 let origin: string;
@@ -398,7 +444,8 @@ test.beforeAll(async () => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(SITE_PAGE);
   });
-  // A socket of the site's: it is answered, and sent one binary message.
+  // A socket of the site's: it is answered, and sent one binary message — but leg 37's, which is sent
+  // nothing. The text messages a socket is sent are written down, and a close is answered with one.
   server.on('upgrade', (req, socket) => {
     const accept = createHash('sha1')
       .update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
@@ -406,11 +453,22 @@ test.beforeAll(async () => {
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     );
-    const head = Buffer.alloc(10);
-    head[0] = 0x82;
-    head[1] = 127;
-    head.writeBigUInt64BE(BigInt(SOCKET_BYTES.length), 2);
-    socket.write(Buffer.concat([head, SOCKET_BYTES]));
+    if (!req.url?.includes('oh-case=socket-said')) {
+      const head = Buffer.alloc(10);
+      head[0] = 0x82;
+      head[1] = 127;
+      head.writeBigUInt64BE(BigInt(SOCKET_BYTES.length), 2);
+      socket.write(Buffer.concat([head, SOCKET_BYTES]));
+    }
+    let kept: Buffer = Buffer.alloc(0);
+    socket.on('data', (chunk: Buffer) => {
+      const read = clientFrames(Buffer.concat([kept, chunk]));
+      kept = read.rest;
+      for (const frame of read.frames) {
+        if (frame.opcode === 1) saidToServer.push(frame.payload.toString('utf8'));
+        if (frame.opcode === 8) socket.end(Buffer.from([0x88, 0]));
+      }
+    });
     socket.on('error', () => undefined);
     sockets.push(socket);
   });
@@ -2759,4 +2817,99 @@ test('under a copy, "Jump to request" stands at the right of the sections and sh
   await expect(jump).toHaveCount(0);
   await openSection('Headers');
   await expect(windowPage.locator('.dt-headers-pane:visible')).toContainText('oh-case=jump-get');
+});
+
+test('a message written by hand is sent on the page’s socket after its question, and one handed to the page is heard there and listed as handed over', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const view = windowPage.locator('.dt-ws-view:visible');
+  const section = windowPage.getByTestId('stream-section-send').filter({ visible: true });
+  const composer = windowPage.getByTestId('stream-send').filter({ visible: true });
+  const editor = composer.locator('.monaco-editor').first();
+  const send = composer.getByTestId('stream-send-button');
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const rows = view.locator('.dt-ws-row:not(.dt-ws-row-header)');
+  const SAID = '{"type":"say","by":"John Doe"}';
+  const TICK = '{"type":"tick","for":"John Doe"}';
+
+  // The page opens a socket its server says nothing on, and writes down what it hears on it.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.ohHeard = [];
+        const socket = new WebSocket(`ws://${location.host}/socket?oh-case=socket-said`);
+        socket.onmessage = (event) => window.ohHeard?.push({ data: String(event.data), trusted: event.isTrusted });
+        socket.onopen = () => resolve();
+        window.ohSocket = socket;
+      }),
+  );
+  await expect(rowsOf('socket-said')).toHaveCount(1);
+  await openRow('socket-said');
+  await openSection('Messages');
+
+  // Nothing is listed yet: the sentence stands under the bar, with the composer folded under "Message".
+  await expect(view.getByText('No WebSocket frames exchanged yet.')).toBeVisible();
+  await expect(view.locator('.dt-stream-toolbar .dt-btn')).toHaveText(['Send message', 'Override message']);
+  await expect(section).toHaveJSProperty('open', false);
+
+  // "Send message" unfolds it, with the cursor in its editor.
+  await view.getByTestId('stream-send-open').click();
+  await expect(section).toHaveJSProperty('open', true);
+  await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  await expect.poll(() => editor.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await windowPage.keyboard.insertText(SAID);
+
+  // To the server it asks first: Cancel sends nothing, the yes has the page's own socket send it.
+  await expect(composer.getByTestId('stream-send-to')).toHaveValue('server');
+  await send.click();
+  await expect(question).toContainText('Send this message?');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  expect(saidToServer).toEqual([]);
+  await send.click();
+  await question.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => saidToServer).toEqual([SAID]);
+  // It is listed as every message the page sends, by the debugger that watches the socket.
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveClass(/dt-ws-row--send/);
+  await expect(rows.first()).not.toHaveClass(/dt-ws-row--synthetic/);
+  await expect(rows.first().locator('.dt-ws-data')).toHaveText(SAID);
+  expect(await heldPage.evaluate(() => window.ohHeard)).toEqual([]);
+
+  // To the page it asks nothing: the page hears it on its socket, and the server reads nothing.
+  await editor.click();
+  await windowPage.keyboard.press('ControlOrMeta+A');
+  await windowPage.keyboard.press('Backspace');
+  await windowPage.keyboard.insertText(TICK);
+  await composer.getByTestId('stream-send-to').selectOption('page');
+  await send.click();
+  await expect.poll(() => heldPage.evaluate(() => window.ohHeard)).toEqual([{ data: TICK, trusted: false }]);
+  await expect(question).toHaveCount(0);
+  // It is listed here, in italics, as handed over from here, with no rule's dot.
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toHaveClass(/dt-ws-row--recv/);
+  await expect(rows.last()).toHaveClass(/dt-ws-row--synthetic/);
+  await expect(rows.last().locator('.dt-ws-data')).toHaveText(TICK);
+  await expect(rows.last()).toHaveAttribute('title', 'Handed to the page from here: it never crossed the wire');
+  await expect(rows.last().locator('.dt-fire-dot')).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  expect(saidToServer).toEqual([SAID]);
+
+  // A second message to the server goes on the socket found for the first.
+  await composer.getByTestId('stream-send-to').selectOption('server');
+  await send.click();
+  await question.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => saidToServer).toEqual([SAID, TICK]);
+  await expect(rows).toHaveCount(3);
+
+  // Once the socket has closed Send is grey and says so, with what was typed still there.
+  await heldPage.evaluate(() => window.ohSocket?.close());
+  await expect(composer.getByTestId('stream-send-why')).toHaveText('This socket has closed.');
+  await expect(send).toBeDisabled();
+  await expect(editor.locator('.view-line').first()).toHaveText(TICK);
 });

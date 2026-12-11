@@ -383,7 +383,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Întreabă înainte de a trimite din nou o cerere',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    'Întreabă mai întâi, de fiecare dată când o cerere care poate schimba ceva (oricare în afară de GET sau HEAD) este trimisă din nou.',
+    'Întreabă mai întâi, de fiecare dată când o cerere care poate schimba ceva (oricare în afară de GET sau HEAD) este trimisă din nou și de fiecare dată când un mesaj este trimis pe un socket către serverul său.',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '„Trimiteți din nou” este disponibil în browserele Chrome și Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Modul Depanare',

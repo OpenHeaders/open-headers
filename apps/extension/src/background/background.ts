@@ -104,6 +104,7 @@ import { registerEditAndSend } from './modules/net/edit-and-send';
 import { rehydrateNetworkConditionsFromSession } from './modules/net/network-conditions';
 import { registerSendAgain } from './modules/net/send-again';
 import { registerReadSentBody } from './modules/net/sent-body';
+import { registerStreamSend } from './modules/net/stream-send';
 import { runNmBootstrap } from './modules/nm-bootstrap';
 import { installNmWatchSentinel } from './modules/nm-watch-sentinel';
 import { reconcileOAuthSchedules, startOAuthScheduler } from './modules/oauth-refresh-scheduler';
@@ -264,6 +265,7 @@ async function initializeExtension(): Promise<void> {
     sendRequestAgain,
     editAndSend,
     readSentBody,
+    sendStreamMessage,
   } = startLifecyclePipeline();
   installCdpMasterSwitch(setCdpEnabled);
   installCdpScopeMode(setCdpScopeMode);
@@ -274,6 +276,7 @@ async function initializeExtension(): Promise<void> {
   registerSendAgain(sendRequestAgain);
   registerEditAndSend(editAndSend);
   registerReadSentBody(readSentBody);
+  registerStreamSend(sendStreamMessage);
   installLifecycleStatusReporters({ cdpAttach });
   installProductTelemetryCdpBeacon(cdpAttach);
 

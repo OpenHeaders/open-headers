@@ -350,7 +350,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'リクエストを再送信する前に確認する',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    '何かを変更する可能性のあるリクエスト（GET と HEAD 以外）を再送信するたびに、先に確認します。',
+    '何かを変更する可能性のあるリクエスト（GET と HEAD 以外）を再送信するたび、およびソケットのサーバーへメッセージを送信するたびに、先に確認します。',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '「再送信」は Chrome と Edge で利用できます。',
   'workbench.settings.def.inspection.cdpEnabled.label': 'デバッグモード',

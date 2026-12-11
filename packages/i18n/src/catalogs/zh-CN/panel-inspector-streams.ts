@@ -38,6 +38,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': '堆叠',
   'panel.inspector.streams.section.message': '消息',
   'panel.inspector.streams.section.event': '事件',
+  'panel.inspector.streams.section.sendMessage': '发送消息',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -78,6 +79,26 @@ export const panelInspectorStreams = {
     const dropped = plural(locale, Number(count), { other: '已丢弃 {count} 个较早的帧。' });
     return `正在显示最新的 ${String(shown)} 个帧——${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': '从此处交给页面——从未经过线路',
+  'panel.inspector.messages.preview.handedNote': '从此处交给页面——它从未经过线路。',
+  'panel.inspector.messages.send.openTitle': '为此套接字编写消息：发往其服务器，或交给页面',
+  'panel.inspector.messages.send.placeholder': '要发送的消息',
+  'panel.inspector.messages.send.toTitle': '消息的去向',
+  'panel.inspector.messages.send.toServer': '发往服务器',
+  'panel.inspector.messages.send.toPage': '交给页面',
+  'panel.inspector.messages.send.needsDebugMode': '发送消息需要调试模式。',
+  'panel.inspector.messages.send.closed': '此套接字已关闭。',
+  'panel.inspector.messages.send.connecting': '此套接字尚未打开。',
+  'panel.inspector.messages.send.notWatched': '此套接字是在调试模式开启之前打开的。重新加载页面即可在其上发送。',
+  'panel.inspector.messages.send.socketNotFound': '页面在此地址没有打开的套接字。',
+  'panel.inspector.messages.send.severalSockets': '页面在此地址有多个打开的套接字。',
+  'panel.inspector.messages.send.pageRefused': '页面未接受此消息。',
+  'panel.inspector.messages.send.notSent': '此消息未发送。',
+  'panel.inspector.messages.send.ask.title': '发送此消息？',
+  'panel.inspector.messages.send.ask.body':
+    '页面会将此消息作为自己的消息发送到服务器。服务器对它所做的事无法从这里撤销。',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': '筛选事件',

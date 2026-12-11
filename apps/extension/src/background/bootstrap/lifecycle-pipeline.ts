@@ -71,6 +71,8 @@ import { fillReferences } from '../send-again/edited-request-references';
 import { createSendAgain, type SendAgain, type SendAgainDeps } from '../send-again/send-again';
 import { documentShown, loaderShown } from '../send-again/shown-document';
 import { createReadSentBody, type ReadSentBody } from '../sent-body/read-sent-body';
+import { createPageSockets } from '../stream-send/page-socket';
+import { createStreamSend, type StreamSend } from '../stream-send/stream-send';
 import { startTabGroupReactor } from '../tab-group-reactor';
 import { startTabTelemetrySource } from '../tab-telemetry-source';
 import { startTelemetryStreamHost } from '../telemetry-stream-host';
@@ -143,6 +145,8 @@ interface LifecyclePipelineHandles {
   editAndSend: EditAndSend;
   /** Read the body a listed request was sent with, where its record left it with the debugger. */
   readSentBody: ReadSentBody;
+  /** Pass a message written by hand on a listed socket: to its server, or to the page. */
+  sendStreamMessage: StreamSend;
 }
 
 export function startLifecyclePipeline(): LifecyclePipelineHandles {
@@ -607,6 +611,26 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   // Edit and send: a request changed by hand goes out from the same record, under the same walls.
   const editAndSend = createEditAndSend(sendAgainDeps, fillReferences);
 
+  // Send message: a message written by hand goes on the page's own open socket, found through the
+  // debugger's worlds from this pipeline's record of its row. One handed to the page is listed here.
+  const pageSockets = createPageSockets({
+    contextsOf: (tabId) => jsContextHub.snapshotTab(tabId),
+    sender: lifecycleHost.debuggerSource,
+  });
+  lifecycleHost.debuggerSource.onDetach((tabId) => pageSockets.forgetTab(tabId));
+  const sendStreamMessage = createStreamSend({
+    lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
+    debugged: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
+    sockets: pageSockets,
+    listHanded: (tabId, requestId, text) =>
+      lifecycleHost.store.apply({
+        kind: 'message-capture-appended',
+        tabId,
+        requestId,
+        capture: { direction: 'receive', op: 'injected', delivered: text, atMs: Date.now() },
+      }),
+  });
+
   // The same body read for a page that shows it: named by its row, as the send is.
   const readSentBody = createReadSentBody({
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
@@ -687,5 +711,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     sendRequestAgain,
     editAndSend,
     readSentBody,
+    sendStreamMessage,
   };
 }

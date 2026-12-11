@@ -58,6 +58,13 @@ export {
 } from './sent-body';
 export { appendStreamMessage, appendStreamMessageCapture } from './stream-messages';
 export type {
+  StreamSendAnswer,
+  StreamSendHostRefusal,
+  StreamSendMessage,
+  StreamSendRefusal,
+} from './stream-send';
+export { judgeStreamSend, readStreamSendMessage } from './stream-send';
+export type {
   InspectorOverrideBody,
   InspectorRequestSnapshot,
   InspectorResponseSnapshot,

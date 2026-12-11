@@ -275,11 +275,16 @@ export default function MessagePreview({ frame, attribution = null }: MessagePre
   }
 
   // A synthetic injected frame has no two sides to split — the whole
-  // payload is rule-authored; the banner carries its provenance.
+  // payload is rule-authored, or was handed over by hand; the banner
+  // carries its provenance.
   if (frame.synthetic) {
     return (
       <>
-        <div className="dt-msg-preview-synthetic-note">{t('panel.inspector.messages.preview.syntheticNote')}</div>
+        <div className="dt-msg-preview-synthetic-note">
+          {frame.capture?.ruleUid === undefined
+            ? t('panel.inspector.messages.preview.handedNote')
+            : t('panel.inspector.messages.preview.syntheticNote')}
+        </div>
         <FramePayload frame={frame} />
       </>
     );

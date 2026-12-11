@@ -417,7 +417,7 @@ export const workbenchSettingsDefs = {
   // ── Debug mode (inspection) category defs ──────────────────────────
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.label': 'Demander avant de renvoyer une requête',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.description':
-    'Demande d’abord, chaque fois qu’une requête qui peut modifier quelque chose (toute requête autre que GET ou HEAD) est renvoyée.',
+    'Demande d’abord, chaque fois qu’une requête qui peut modifier quelque chose (toute requête autre que GET ou HEAD) est renvoyée, et chaque fois qu’un message est envoyé sur un socket vers son serveur.',
   'workbench.settings.def.devpanelNetwork.askBeforeSendAgain.capabilityUnavailableHint':
     '« Renvoyer » est disponible dans Chrome et Edge.',
   'workbench.settings.def.inspection.cdpEnabled.label': 'Mode débogage',

@@ -38,6 +38,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.splitStacked': 'Übereinander',
   'panel.inspector.streams.section.message': 'Nachricht',
   'panel.inspector.streams.section.event': 'Event',
+  'panel.inspector.streams.section.sendMessage': 'Nachricht senden',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -89,6 +90,28 @@ export const panelInspectorStreams = {
     });
     return `Die letzten ${String(shown)} Frames werden angezeigt — ${dropped}`;
   },
+
+  // "Send message": the composer of a socket, and the row of a message handed to the page.
+  'panel.inspector.messages.handedTitle': 'Von hier an die Seite übergeben: ging nie über die Leitung',
+  'panel.inspector.messages.preview.handedNote': 'Von hier an die Seite übergeben: sie ging nie über die Leitung.',
+  'panel.inspector.messages.send.openTitle':
+    'Eine Nachricht für diesen Socket schreiben: an seinen Server oder an die Seite',
+  'panel.inspector.messages.send.placeholder': 'Zu sendende Nachricht',
+  'panel.inspector.messages.send.toTitle': 'Wohin die Nachricht geht',
+  'panel.inspector.messages.send.toServer': 'An den Server',
+  'panel.inspector.messages.send.toPage': 'An die Seite',
+  'panel.inspector.messages.send.needsDebugMode': 'Eine Nachricht zu senden, erfordert den Debug-Modus.',
+  'panel.inspector.messages.send.closed': 'Dieser Socket wurde geschlossen.',
+  'panel.inspector.messages.send.connecting': 'Dieser Socket ist noch nicht geöffnet.',
+  'panel.inspector.messages.send.notWatched':
+    'Dieser Socket wurde geöffnet, bevor der Debug-Modus eingeschaltet war. Lade die Seite neu, um darauf zu senden.',
+  'panel.inspector.messages.send.socketNotFound': 'Die Seite hält an dieser Adresse keinen offenen Socket.',
+  'panel.inspector.messages.send.severalSockets': 'Die Seite hält an dieser Adresse mehr als einen offenen Socket.',
+  'panel.inspector.messages.send.pageRefused': 'Die Seite hat diese Nachricht nicht angenommen.',
+  'panel.inspector.messages.send.notSent': 'Diese Nachricht wurde nicht gesendet.',
+  'panel.inspector.messages.send.ask.title': 'Diese Nachricht senden?',
+  'panel.inspector.messages.send.ask.body':
+    'Die Seite sendet diese Nachricht als ihre eigene an den Server. Was der Server damit tut, lässt sich von hier aus nicht rückgängig machen.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Events filtern',
