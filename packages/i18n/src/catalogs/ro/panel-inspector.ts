@@ -182,6 +182,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'Această regulă construiește corpul cererii cu un script, așa că nu poate fi afișat dinainte.',
   'panel.inspector.sendAgain.action': 'Trimiteți din nou',
+  'panel.inspector.sendAgain.editAndSend': 'Editați și trimiteți din nou',
+  'panel.inspector.sendAgain.sendOnly': 'Doar trimiteți',
   'panel.inspector.sendAgain.pageGone':
     'Pagina care a făcut această cerere nu mai există, așa că nu poate fi trimisă din nou.',
   'panel.inspector.sendAgain.pageRefused': 'Pagina nu a putut trimite această cerere.',

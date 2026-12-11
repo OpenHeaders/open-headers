@@ -101,7 +101,7 @@ import type { ColumnKey } from './components/traffic/columns';
 import { DEFAULT_VISIBLE_COLUMNS } from './components/traffic/columns';
 import { matchesPanelFilters } from './components/traffic/row-filter';
 import { type ConsoleRequestJoin, consoleRequestJoin } from './data/console-request-join';
-import { requestSentSince, type SentRequest } from './data/edit-and-send';
+import { hostEditsAndSends, requestSentSince, type SentRequest } from './data/edit-and-send';
 import type { SearchFooterStatus } from './data/footer-status';
 import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
@@ -123,6 +123,7 @@ import {
   buildCookieTab,
   buildDomStorageEntryTab,
   buildIdbRecordTab,
+  buildRequestEditTab,
   buildRuleEditorDraftTab,
   buildRuleEditorTab,
   buildRuleValueTab,
@@ -973,6 +974,18 @@ function PanelContentReady({
     [handleSearchResult, showStorageWindow, tl, data.lookupByRequestId, filteredRows],
   );
 
+  // "Edit and Send again": a listed request's copy opens in a tab of its own,
+  // beside the request's tab. Handed to the list and to a request's details
+  // only on a host that hands a request over for an edit and sends it.
+  const openRequestEdit = useCallback(
+    (requestId: string) => {
+      const row = data.lookupByRequestId.get(requestId);
+      if (row) groups.addTab(buildRequestEditTab({ lifecycle: row.lifecycle, displayId: row.displayId }), requestId);
+    },
+    [data.lookupByRequestId, groups],
+  );
+  const onEditAndSend = hostEditsAndSends() ? openRequestEdit : undefined;
+
   // The row a request's copy made at its send — the copy draws its details below itself.
   const findSentRequest = useCallback((sent: SentRequest) => requestSentSince(data.rows, sent), [data.rows]);
 
@@ -1010,6 +1023,7 @@ function PanelContentReady({
           onSectionChange={onSectionChange}
           source={lifecycleClient.source}
           requestResponseBody={lifecycleClient.requestResponseBody}
+          onEditAndSend={onEditAndSend}
           onShowMatchedRules={showMatchedRules}
           onOpenCookieDocument={openCookieDocumentByKey}
           onOpenCookieDraft={openCookieDraft}
@@ -1038,6 +1052,7 @@ function PanelContentReady({
       liveRulesMode,
       lifecycleClient.source,
       lifecycleClient.requestResponseBody,
+      onEditAndSend,
       showMatchedRules,
       openCookieDocumentByKey,
       openCookieDraft,
@@ -1287,6 +1302,7 @@ function PanelContentReady({
               onSaveAsHar={handleSaveAsHar}
               onSaveAllAsHar={handleSaveAllAsHar}
               onCopyAllAsHar={handleCopyAllAsHar}
+              onEditAndSend={onEditAndSend}
               onHide={() => tl.toggleWindow('network')}
               onAnnotationJump={handleAnnotationJump}
               filterHiddenHint={networkFilterHint}

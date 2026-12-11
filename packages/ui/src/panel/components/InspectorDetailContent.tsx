@@ -104,6 +104,9 @@ interface InspectorDetailContentProps {
   wireJoinedIds?: ReadonlySet<string>;
   /** Wire-join, Wire source detail: wireRequestId → witnessing tab title. */
   wireSeenLabels?: ReadonlyMap<string, string | null>;
+  /** Open the request's copy to edit and send — the Headers section's
+   *  "Send again ▾"; absent on a host that hands no request over for an edit. */
+  onEditAndSend?: (requestId: string) => void;
   /** Open (or switch to) the Matched Rules tool window. */
   onShowMatchedRules: () => void;
   /** Open a jar cookie as an editor-tab document (the Cookies tab's
@@ -241,6 +244,7 @@ export function InspectorDetailContent({
   requestResponseBody,
   wireJoinedIds,
   wireSeenLabels,
+  onEditAndSend,
   onShowMatchedRules,
   onOpenCookieDocument,
   onOpenCookieDraft,
@@ -613,6 +617,8 @@ export function InspectorDetailContent({
             onCreateDelay={createDelay}
             onCreateCancel={createCancel}
             onCreateApiRequest={() => void handOffApiRequestSeed(lc)}
+            sendAgain={sendAgain}
+            onEditAndSend={onEditAndSend}
             onShowMatchedRules={onShowMatchedRules}
             searchHighlight={searchHighlight}
             searchSection={searchSection}

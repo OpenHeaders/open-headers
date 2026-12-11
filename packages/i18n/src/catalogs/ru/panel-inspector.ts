@@ -177,6 +177,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'Это правило строит тело запроса с помощью скрипта, поэтому его нельзя показать заранее.',
   'panel.inspector.sendAgain.action': 'Отправить снова',
+  'panel.inspector.sendAgain.editAndSend': 'Изменить и отправить снова',
+  'panel.inspector.sendAgain.sendOnly': 'Только отправить',
   'panel.inspector.sendAgain.pageGone':
     'Страницы, которая сделала этот запрос, больше нет, поэтому отправить его снова нельзя.',
   'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',

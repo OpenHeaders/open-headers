@@ -4,8 +4,8 @@
  *
  * The question carries a tick. It stops the question only together with
  * the yes; from then on a request that may change something is sent at the
- * press — from a line's button and from a row's menu alike — on the
- * person's standing yes, and a GET goes as it always did. Whether the
+ * press — from a line's button, from a row's menu and from the Headers
+ * section's "Send only" alike — on the person's standing yes, and a GET goes as it always did. Whether the
  * question is asked is a setting of the Network page, on by default, under
  * the host's "Send again"; turned on again, the question comes back.
  */
@@ -16,6 +16,7 @@ import '@openheaders/ui/workbench/settings/categories';
 import { registerCapability, unregisterCapability } from '@openheaders/core/capabilities';
 import type { Page } from '@openheaders/core/page-stream';
 import type { SendAgainAnswer } from '@openheaders/core/request-lifecycle';
+import { SendAgainMenu } from '@openheaders/ui/panel/components/detail/headers/SendAgainMenu';
 import { RequestAgainActions } from '@openheaders/ui/panel/components/detail/RequestAgainActions';
 import { RequestContextMenu } from '@openheaders/ui/panel/components/traffic/RequestContextMenu';
 import { RowSendAgainAsk, type RowSendAgainAskState } from '@openheaders/ui/panel/components/traffic/row-send-again';
@@ -231,6 +232,20 @@ describe('with the question stopped', () => {
     fireEvent.click(document.querySelector('.dt-ctx-menu > button') as HTMLButtonElement);
     expect(send.mock.calls).toEqual([['r1', true]]);
     expect(onAskSendAgain).not.toHaveBeenCalled();
+  });
+
+  it('the Headers section’s "Send only" sends it at the press too, with no question', () => {
+    const send = hostAnswers({ ok: true, status: 200 });
+    render(
+      <App>
+        <SendAgainMenu offer={ASKED} onEditAndSend={() => {}} />
+      </App>,
+    );
+
+    fireEvent.click(screen.getByTestId('send-again-menu'));
+    fireEvent.click(screen.getByTestId('send-again-menu-only'));
+    expect(send.mock.calls).toEqual([['r1', true]]);
+    expect(screen.queryByText(QUESTION)).toBeNull();
   });
 
   it('asks again once the setting is turned back on', async () => {

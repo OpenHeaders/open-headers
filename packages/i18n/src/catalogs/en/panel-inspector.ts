@@ -171,6 +171,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'This rule builds the request body with a script, so it cannot be shown ahead of time.',
   'panel.inspector.sendAgain.action': 'Send again',
+  'panel.inspector.sendAgain.editAndSend': 'Edit and Send again',
+  'panel.inspector.sendAgain.sendOnly': 'Send only',
   'panel.inspector.sendAgain.pageGone': 'The page that made this request is gone, so it cannot be sent again.',
   'panel.inspector.sendAgain.pageRefused': 'The page could not send this request.',
   'panel.inspector.sendAgain.notSent': 'This request could not be sent again.',

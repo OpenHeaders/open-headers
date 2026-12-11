@@ -86,6 +86,9 @@ interface TrafficListProps {
   onSaveAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAllAsHar: (sanitize?: boolean) => void;
   onCopyAllAsHar: (sanitize?: boolean) => void;
+  /** Open a listed request's copy to edit and send — a row's menu offers it
+   *  beside "Send only" where this is handed. */
+  onEditAndSend?: (requestId: string) => void;
   onHide: () => void;
   /** Stacked-plane posture — see NetworkPanelHeader's twin prop. */
   collapseToggle?: () => void;
@@ -136,6 +139,7 @@ export function TrafficList({
   onSaveAsHar,
   onSaveAllAsHar,
   onCopyAllAsHar,
+  onEditAndSend,
   onHide,
   collapseToggle,
   onAnnotationJump,
@@ -703,6 +707,7 @@ export function TrafficList({
           pages={pages}
           onClose={() => setRowMenu(null)}
           onAskSendAgain={setSendAgainAsk}
+          onEditAndSend={onEditAndSend}
           onCopyAsHar={onCopyAsHar}
           onSaveAsHar={onSaveAsHar}
           onSaveAllAsHar={onSaveAllAsHar}

@@ -177,6 +177,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     '이 규칙은 스크립트로 요청 본문을 만들기 때문에 미리 표시할 수 없습니다.',
   'panel.inspector.sendAgain.action': '다시 보내기',
+  'panel.inspector.sendAgain.editAndSend': '편집 후 다시 보내기',
+  'panel.inspector.sendAgain.sendOnly': '보내기만',
   'panel.inspector.sendAgain.pageGone': '이 요청을 보낸 페이지가 더 이상 없어 다시 보낼 수 없습니다.',
   'panel.inspector.sendAgain.pageRefused': '페이지가 이 요청을 보내지 못했습니다.',
   'panel.inspector.sendAgain.notSent': '이 요청을 다시 보내지 못했습니다.',

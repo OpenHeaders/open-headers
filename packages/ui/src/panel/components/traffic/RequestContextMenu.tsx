@@ -5,8 +5,10 @@
  *
  *   - Send again — on a host that can have the page make the request
  *     again; greyed for a request that cannot be sent again, with a card
- *     beside it that says why. One that may change something asks first,
- *     in the menu's place
+ *     beside it that says why. Where the host also hands a request over
+ *     for an edit it opens two options: "Edit and Send again", which opens
+ *     the request's copy, and "Send only". A request sent as it was that
+ *     may change something asks first, in the menu's place
  *   - Open in new tab
  *   - Copy > ... (per-row and bulk variants)
  *   - Block request URL (creates a block-rule draft) — a road to a new
@@ -46,6 +48,8 @@ interface RequestContextMenuProps {
   onClose: () => void;
   /** "Send again" was pressed for a request that asks first: the question opens where the menu stood. */
   onAskSendAgain: (ask: RowSendAgainAskState) => void;
+  /** Open the request's copy to edit and send; absent on a host that sends a request again only as it was. */
+  onEditAndSend?: (requestId: string) => void;
   onCopyAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAsHar: (row: InspectorRowWithFires, sanitize?: boolean) => void;
   onSaveAllAsHar: (sanitize?: boolean) => void;
@@ -81,13 +85,14 @@ async function copyText(text: string): Promise<void> {
  * of running off-screen. The submenu opens 4px above the row (see
  * `.dt-ctx-submenu`), hence the offset in the cap.
  */
-function SubmenuRow({ label, children }: { label: string; children: ReactNode }) {
+function SubmenuRow({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState(0);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover submenu
     <div
       className="dt-ctx-item dt-ctx-sub"
+      data-testid={testId}
       onMouseEnter={(e) => {
         setTop(e.currentTarget.getBoundingClientRect().top);
         setOpen(true);
@@ -132,6 +137,7 @@ export function RequestContextMenu({
   pages,
   onClose,
   onAskSendAgain,
+  onEditAndSend,
   onCopyAsHar,
   onSaveAsHar,
   onSaveAllAsHar,
@@ -202,6 +208,11 @@ export function RequestContextMenu({
       {sendAgain &&
         (sendAgain.cannot !== undefined ? (
           <RowSendAgainWhy reason={sendAgain.cannot} />
+        ) : onEditAndSend ? (
+          <SubmenuRow label={t('panel.inspector.sendAgain.action')} testId="send-again-ways">
+            {item(t('panel.inspector.sendAgain.editAndSend'), () => onEditAndSend(sendAgain.requestId))}
+            {item(t('panel.inspector.sendAgain.sendOnly'), sendAgainFromMenu)}
+          </SubmenuRow>
         ) : (
           item(t('panel.inspector.sendAgain.action'), sendAgainFromMenu)
         ))}

@@ -46,6 +46,7 @@ import {
 } from '../../data/inspector-row-projection';
 import { buildRowAnnotationMessages, type RowAnnotation } from '../../data/row-annotations';
 import type { RulesByUid } from '../../data/rule-create/use-rules-lookup';
+import type { SendAgainOffer } from '../../data/send-again';
 import { DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import { usePanelOffers } from '../../offers/PanelOffersContext';
 import { FilterInput } from '../FilterInput';
@@ -56,6 +57,7 @@ import { HEADER_VIEW_MENU_KEYS, HeaderMoreFiltersMenu, HeaderViewMenu } from './
 import { RedirectCtaMenu } from './headers/RedirectCtaMenu';
 import { InsightCard } from './headers/InsightCard';
 import { ProvisionalHeadersBanner } from './headers/ProvisionalHeadersBanner';
+import { SendAgainMenu } from './headers/SendAgainMenu';
 import { formatBytes } from './headers/utils';
 
 export type { HeaderLayoutMode, HeaderSortMode } from './headers/types';
@@ -106,6 +108,13 @@ export interface HeadersViewProps {
    *  pre-filled scratch request (nothing persists until saved). No
    *  anchor — the gesture navigates away instead of opening a popover. */
   onCreateApiRequest: () => void;
+  /** The request made again by its page; `null` or absent on a host that
+   *  sends nothing again. */
+  sendAgain?: SendAgainOffer | null;
+  /** Open the request's copy to edit and send. With the offer it draws
+   *  "Send again ▾" beside "Create API request"; absent on a host that
+   *  hands no request over for an edit. */
+  onEditAndSend?: (requestId: string) => void;
   /** Open (or switch to) the Matched Rules tool window — the footprint
    *  chip is its discoverable entry point from the request detail. */
   onShowMatchedRules: () => void;
@@ -130,6 +139,8 @@ export function HeadersView({
   onCreateDelay,
   onCreateCancel,
   onCreateApiRequest,
+  sendAgain,
+  onEditAndSend,
   onShowMatchedRules,
   searchHighlight,
   searchSection,
@@ -364,6 +375,8 @@ export function HeadersView({
             <ApiRequestsIcon style={{ fontSize: 10, marginRight: 4 }} />
             {t('panel.inspector.headers.createApiRequest')}
           </button>
+          {/* Floated after it, so it stands to its left. */}
+          {sendAgain && onEditAndSend && <SendAgainMenu offer={sendAgain} onEditAndSend={onEditAndSend} />}
           {t('panel.inspector.headers.generalSection')}
           {mayCreate && (
             <span className="dt-header-general-ctas">

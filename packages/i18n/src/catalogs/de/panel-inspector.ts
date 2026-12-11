@@ -178,6 +178,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'Diese Regel baut den Anfrage-Body mit einem Skript; er lässt sich daher nicht vorab anzeigen.',
   'panel.inspector.sendAgain.action': 'Erneut senden',
+  'panel.inspector.sendAgain.editAndSend': 'Bearbeiten und erneut senden',
+  'panel.inspector.sendAgain.sendOnly': 'Nur senden',
   'panel.inspector.sendAgain.pageGone':
     'Die Seite, die diese Anfrage gestellt hat, ist nicht mehr da; sie lässt sich daher nicht erneut senden.',
   'panel.inspector.sendAgain.pageRefused': 'Die Seite konnte diese Anfrage nicht senden.',

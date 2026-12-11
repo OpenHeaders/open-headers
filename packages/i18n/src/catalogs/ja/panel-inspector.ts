@@ -184,6 +184,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'このルールはスクリプトでリクエストボディを組み立てるため、事前には表示できません。',
   'panel.inspector.sendAgain.action': '再送信',
+  'panel.inspector.sendAgain.editAndSend': '編集して再送信',
+  'panel.inspector.sendAgain.sendOnly': '送信のみ',
   'panel.inspector.sendAgain.pageGone': 'このリクエストを行ったページはもうないため、再送信できません。',
   'panel.inspector.sendAgain.pageRefused': 'ページはこのリクエストを送信できませんでした。',
   'panel.inspector.sendAgain.notSent': 'このリクエストを再送信できませんでした。',

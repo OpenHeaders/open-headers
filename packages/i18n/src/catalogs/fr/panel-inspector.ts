@@ -164,6 +164,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     "Cette règle construit le corps de requête avec un script ; il ne peut donc pas être affiché à l'avance.",
   'panel.inspector.sendAgain.action': 'Renvoyer',
+  'panel.inspector.sendAgain.editAndSend': 'Modifier et renvoyer',
+  'panel.inspector.sendAgain.sendOnly': 'Envoyer seulement',
   'panel.inspector.sendAgain.pageGone':
     "La page qui a fait cette requête n'est plus là ; elle ne peut donc pas être renvoyée.",
   'panel.inspector.sendAgain.pageRefused': "La page n'a pas pu envoyer cette requête.",

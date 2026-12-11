@@ -161,6 +161,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptDetail': '此规则使用脚本构建其响应，因此无法提前显示。',
   'panel.inspector.pendingOverride.scriptRequestBodyDetail': '此规则使用脚本构建请求体，因此无法提前显示。',
   'panel.inspector.sendAgain.action': '再次发送',
+  'panel.inspector.sendAgain.editAndSend': '编辑后再次发送',
+  'panel.inspector.sendAgain.sendOnly': '仅发送',
   'panel.inspector.sendAgain.pageGone': '发出此请求的页面已不存在，因此无法再次发送。',
   'panel.inspector.sendAgain.pageRefused': '页面未能发送此请求。',
   'panel.inspector.sendAgain.notSent': '未能再次发送此请求。',

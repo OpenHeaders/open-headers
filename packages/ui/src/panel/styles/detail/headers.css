@@ -196,6 +196,38 @@
   height: 16px;
   padding: 0 6px;
 }
+/* "Send again ▾" — left of "Create API request" on the same right edge:
+   it has the page make the request again, and makes no rule either. */
+.dt-header-send-again {
+  float: right;
+  margin-left: 8px;
+}
+.dt-header-send-again .dt-btn {
+  font-size: 10px;
+  height: 16px;
+  padding: 0 6px;
+}
+.dt-header-send-again .dt-header-copy-menu button {
+  white-space: nowrap;
+}
+/* A request that cannot be sent again: the button stays, grey, and its
+   press opens the card that says why. */
+.dt-btn.dt-header-send-again-cannot {
+  color: var(--dt-text-muted);
+}
+.dt-ctx-why.dt-header-send-again-why {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 2px);
+  z-index: 4;
+  font-weight: normal;
+  user-select: text;
+}
+/* A summary is sticky at the level of the summaries after it: with the
+   card open it stands above them, so the card is not drawn under one. */
+.dt-section > summary:has(.dt-header-send-again-why) {
+  z-index: 3;
+}
 .dt-header-section-raw {
   margin-left: 6px;
   font-size: 10px;

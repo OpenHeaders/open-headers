@@ -88,8 +88,9 @@
  *      first, filled, with "Reload page" plain beside it. A press has the
  *      page make that one request again without loading: the rule answers
  *      it, and the line leads to the newer request. The row's menu sends it
- *      again too.
- *  21. A request that may change something asks first: "Send again" in a
+ *      again too: its "Send again" opens two options while the pointer is on
+ *      it, and "Send only" is the press.
+ *  21. A request that may change something asks first: "Send only" in a
  *      POST's row menu closes the menu and opens the panel's small question
  *      in its place. Cancel sends nothing; the yes has the page make it
  *      once. An upload's body is with the debugger that watched it: its
@@ -143,6 +144,24 @@
  *      the setting off, and the next press has the page make the request at
  *      once, with no question. The setting turned on again brings the
  *      question back.
+ *  31. "Edit and Send again", the other option of a row's "Send again",
+ *      opens the request's copy in a tab of its own, drawn at the size of
+ *      the request's tab, and sends nothing. Changed by hand and sent, after
+ *      the question a POST asks, it arrives as changed; the details of the
+ *      request the send made stand under the copy. A copy with changes not
+ *      sent asks before it closes.
+ *  32. The Headers section's General line carries "Send again ▾" left of
+ *      "Create API request": a press opens the same two options and does not
+ *      fold the section. "Send only" sends a GET at once and asks first for a
+ *      POST, from the button; "Edit and Send again" opens the copy. Once the
+ *      tab has loaded another page the button stays, grey, and its press
+ *      opens the card that says the page is gone; the page's own document,
+ *      never the page's code to send, is grey the same way.
+ *  33. A reference typed into a copy is filled in at the send as a Send
+ *      fills one — an environment's value in the address, a workspace
+ *      variable in a header, a vault entry in the body — and one nothing
+ *      answers goes out as written. A send that is refused makes no request,
+ *      and says why under the copy.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -204,6 +223,8 @@ const sockets: Array<{ destroy(): void }> = [];
 const carried = new Map<string, string[]>();
 /** How each request to the API arrived, by its marker: its method, its `x-edit` header, and its cookie. */
 const arrivedAs = new Map<string, Array<{ method: string; note: string; cookie: string | null }>>();
+/** The address each request to the API arrived at, by its marker, in the order they arrived. */
+const addressOf = new Map<string, string[]>();
 /** The answers begun and not ended: those to a marker that starts with "begun". Their leg ends them. */
 const begun: http.ServerResponse[] = [];
 /** The requests not answered at all: those whose marker starts with "unanswered". Their leg answers them. */
@@ -261,6 +282,24 @@ function openSection(name: string): Promise<void> {
     .click();
 }
 
+/** A row's menu, opened: "Send again ▸" stands first, and opens its two options while the pointer is on it. */
+async function sendAgainWays(marker: string): Promise<Locator> {
+  await rowsOf(marker).first().locator('.dt-col-name-text').click({ button: 'right' });
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  const ways = menu.getByTestId('send-again-ways');
+  await expect(menu.locator('> *').first()).toHaveText('Send again ▸');
+  await ways.hover();
+  await expect(ways.getByRole('button')).toHaveText(['Edit and Send again', 'Send only']);
+  return ways;
+}
+
+/** "Send only", pressed in a row's menu: the request sent again as it was. */
+async function sendOnlyFromMenu(marker: string): Promise<void> {
+  const ways = await sendAgainWays(marker);
+  await ways.getByRole('button', { name: 'Send only' }).click();
+  await expect(windowPage.locator('.dt-ctx-menu')).toHaveCount(0);
+}
+
 /** The window's page is the document it was, on the tab asked for. */
 async function expectMovedInPlace(tabId: number): Promise<void> {
   await expect.poll(() => windowPage.evaluate(() => window.location.search)).toBe(`?ohInspectTabId=${tabId}`);
@@ -286,6 +325,7 @@ test.beforeAll(async () => {
           cookie: req.headers.cookie ?? null,
         };
         arrivedAs.set(marker, [...(arrivedAs.get(marker) ?? []), how]);
+        addressOf.set(marker, [...(addressOf.get(marker) ?? []), req.url ?? '']);
         if (marker.startsWith('unanswered')) {
           unanswered.push(res);
           return;
@@ -1210,11 +1250,7 @@ test('"Send again" on the line over a comparison has the page make the request a
   await expect(line.getByTestId('send-again')).toHaveCount(0);
 
   // The row's menu sends it again too.
-  await rowsOf('send-again').first().locator('.dt-col-name-text').click({ button: 'right' });
-  const menu = windowPage.locator('.dt-ctx-menu').first();
-  await expect(menu.locator('> button').first()).toHaveText('Send again');
-  await menu.locator('> button').first().click();
-  await expect(menu).toHaveCount(0);
+  await sendOnlyFromMenu('send-again');
   await expect(rowsOf('send-again')).toHaveCount(3);
   expect(await heldPage.evaluate(() => performance.timeOrigin)).toBe(loaded);
 
@@ -1229,7 +1265,6 @@ test('"Send again" asks first for a request that may change something, where its
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
   if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
   const menu = windowPage.locator('.dt-ctx-menu').first();
-  const sendAgain = menu.locator('> button').first();
   const question = windowPage.locator('.dt-send-again-ask:visible');
   const post = (marker: string) =>
     heldPage.evaluate(
@@ -1240,15 +1275,8 @@ test('"Send again" asks first for a request that may change something, where its
         ),
       marker,
     );
-  const openMenu = async (marker: string) => {
-    await rowsOf(marker).first().locator('.dt-col-name-text').click({ button: 'right' });
-    await expect(sendAgain).toHaveText('Send again');
-  };
-
   const ask = async (marker: string) => {
-    await openMenu(marker);
-    await sendAgain.click();
-    await expect(menu).toHaveCount(0);
+    await sendOnlyFromMenu(marker);
     await expect(question).toContainText('Send this request again?');
     await expect(question).toContainText('The page makes this POST request again.');
   };
@@ -1330,8 +1358,7 @@ test('"Send again" asks first for a request that may change something, where its
   await closeMenu();
 
   // The debugger is back on the tab, which still shows the page: the row whose record holds its body is offered again.
-  await openMenu('ask-post');
-  await expect(sendAgain).toBeEnabled();
+  await sendAgainWays('ask-post');
   await closeMenu();
 
   // The upload is not: the debugger now on the tab holds nothing of it.
@@ -1387,9 +1414,7 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
   );
 
   // The page's own request is offered while the tab shows its page.
-  await openMenu('left-behind');
-  await expect(menu.locator('> button').first()).toHaveText('Send again');
-  await expect(menu.locator('> button').first()).toBeEnabled();
+  await sendAgainWays('left-behind');
   await closeMenu();
 
   // Once the tab has loaded another page, it says the page that made it is gone.
@@ -1664,7 +1689,6 @@ test('the question’s "Don’t show again", ticked with the yes, has the next p
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
   if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
   const SETTING = 'devpanelNetwork.askBeforeSendAgain';
-  const menu = windowPage.locator('.dt-ctx-menu').first();
   const question = windowPage.locator('.dt-send-again-ask:visible');
   const tick = question.getByRole('checkbox', { name: "Don't show again" });
   const stored = (): Promise<unknown> =>
@@ -1672,13 +1696,8 @@ test('the question’s "Don’t show again", ticked with the yes, has the next p
       async (key) => (await chrome.storage.local.get('oh.settings.user'))['oh.settings.user']?.[key],
       SETTING,
     );
-  // The row's menu, and its "Send again" pressed.
-  const sendAgainFromMenu = async () => {
-    await rowsOf('ask-tick').first().locator('.dt-col-name-text').click({ button: 'right' });
-    await expect(menu.locator('> button').first()).toHaveText('Send again');
-    await menu.locator('> button').first().click();
-    await expect(menu).toHaveCount(0);
-  };
+  // The row's menu, and its "Send only" pressed.
+  const sendAgainFromMenu = () => sendOnlyFromMenu('ask-tick');
 
   // The debugger is on the tab, as the leg before left it: a POST's body is kept, and its "Send again" asks.
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
@@ -1732,7 +1751,6 @@ test('a request whose answer has begun and not ended is made again by its page, 
   const held = await hold();
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
   if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
-  const menu = windowPage.locator('.dt-ctx-menu').first();
   const question = windowPage.locator('.dt-send-again-ask:visible');
   const BODY = '{"name":"John Doe"}';
 
@@ -1748,10 +1766,7 @@ test('a request whose answer has begun and not ended is made again by its page, 
   expect(begun).toHaveLength(1);
 
   // Its "Send again" is offered while the answer is still coming, and asks first, a POST.
-  await rowsOf('begun-post').first().locator('.dt-col-name-text').click({ button: 'right' });
-  await expect(menu.locator('> button').first()).toHaveText('Send again');
-  await menu.locator('> button').first().click();
-  await expect(menu).toHaveCount(0);
+  await sendOnlyFromMenu('begun-post');
   await question.getByRole('button', { name: 'Send again' }).click();
   await expect(question).toHaveCount(0);
 
@@ -1781,7 +1796,6 @@ test('a request with no answer yet is made again by its page, with the body its 
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
   if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
   const tabId = held.tabId;
-  const menu = windowPage.locator('.dt-ctx-menu').first();
   const question = windowPage.locator('.dt-send-again-ask:visible');
   const BODY = '{"name":"John Doe"}';
   const setDebugMode = (on: boolean): Promise<void> =>
@@ -1816,10 +1830,7 @@ test('a request with no answer yet is made again by its page, with the body its 
   await windowPage.waitForTimeout(300);
 
   // Its "Send again" is offered with no answer yet, and asks first, a POST.
-  await rowsOf('unanswered-post').first().locator('.dt-col-name-text').click({ button: 'right' });
-  await expect(menu.locator('> button').first()).toHaveText('Send again');
-  await menu.locator('> button').first().click();
-  await expect(menu).toHaveCount(0);
+  await sendOnlyFromMenu('unanswered-post');
   await question.getByRole('button', { name: 'Send again' }).click();
   await expect(question).toHaveCount(0);
 
@@ -2054,4 +2065,374 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
   await windowPage.waitForTimeout(500);
   expect(arrivedAs.get('edit-gone')).toBeUndefined();
   expect(arrivedAs.get('edit-refused')).toBeUndefined();
+});
+
+/** A request's copy, in the tab shown: its form above, the details of the request its send made below. */
+function copyShown() {
+  const copy = windowPage.locator('.dt-editor-tab-panel:visible [data-testid="oh-request-edit"]');
+  return {
+    copy,
+    send: copy.getByTestId('oh-request-edit-send'),
+    bar: copy.locator('.dt-storagedoc-toolbar .oh-template-input-editable').first(),
+    section: (name: RegExp) => copy.getByRole('tab', { name }),
+    hint: copy.getByTestId('oh-request-edit-answer-empty'),
+    answer: copy.getByTestId('oh-request-edit-answer'),
+    cannot: copy.getByTestId('oh-request-edit-cannot'),
+    /** The value of a header the copy lists. */
+    headerValue: (name: string) =>
+      copy.locator('.editable-grid-row').filter({ hasText: name }).locator('.oh-template-input-editable').nth(1),
+    /** The yes of the question a copy asks before it sends what may change something. */
+    yes: windowPage.locator('.dt-send-again-ask .ant-btn-primary').filter({ visible: true }),
+  };
+}
+
+/** Types over a field of the copy. */
+async function typeOver(field: Locator, text: string): Promise<void> {
+  await field.click();
+  await windowPage.keyboard.press('ControlOrMeta+A');
+  await windowPage.keyboard.insertText(text);
+}
+
+/** Types over the copy's body. */
+async function typeOverBody(copy: Locator, text: string): Promise<void> {
+  const editor = copy.locator('.monaco-editor').first();
+  await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  await editor.click();
+  await windowPage.keyboard.press('ControlOrMeta+A');
+  await windowPage.keyboard.press('Backspace');
+  await windowPage.keyboard.insertText(text);
+}
+
+test('"Edit and Send again" in a row’s menu opens the request’s copy, and the page sends it as changed', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const FIRST = '{"name":"John Doe","total":129.5}';
+  const CHANGED = '{"name":"John Doe","total":1}';
+  const ADDRESS = `${origin}/api/user?oh-case=copy-post`;
+  const { copy, send, bar, section, hint, answer, headerValue, yes } = copyShown();
+  const pill = windowPage.locator('.dt-editor-tab.active');
+  const fontOf = (shown: Locator): Promise<string> => shown.first().evaluate((node) => getComputedStyle(node).fontSize);
+
+  // The debugger is on the tab, as the leg before left it. A POST of the page's own, with a header it set.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(
+    (body) =>
+      fetch('/api/user?oh-case=copy-post', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-edit': 'first' },
+        body,
+      }).then((answered) => answered.text()),
+    FIRST,
+  );
+  await expect(rowsOf('copy-post')).toHaveCount(1);
+  // The row has ended by now: a request still in flight is greyed.
+  await windowPage.waitForTimeout(500);
+
+  // The first option opens the copy in a tab of its own, as the request stands, and sends nothing.
+  const ways = await sendAgainWays('copy-post');
+  await ways.getByRole('button', { name: 'Edit and Send again' }).click();
+  await expect(windowPage.locator('.dt-ctx-menu')).toHaveCount(0);
+  await expect(send).toBeVisible({ timeout: 15_000 });
+  await expect(pill).toContainText('EDIT');
+  await expect(bar).toHaveText(ADDRESS);
+  await expect(hint).toHaveText('The response shows here once the request is sent.');
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('copy-post')).toEqual([FIRST]);
+
+  // The copy is drawn at the size of the request's own tab.
+  await section(/Headers/).click();
+  await expect(headerValue('x-edit')).toHaveText('first');
+  expect(await fontOf(bar)).toBe('11px');
+  expect(await fontOf(send)).toBe('11px');
+  expect(await fontOf(copy.locator('.ant-tabs-tab'))).toBe('11px');
+  expect(await fontOf(headerValue('x-edit'))).toBe('11px');
+
+  // A header and the body changed by hand: the tab says it holds changes not sent.
+  await typeOver(headerValue('x-edit'), 'changed');
+  await section(/Body/).click();
+  await typeOverBody(copy, CHANGED);
+  await expect(pill.locator('.dt-editor-tab-dirty')).toHaveCount(1);
+
+  // Send asks first, a POST; with the yes the page makes the request once, as changed.
+  await send.click();
+  await expect(yes).toBeVisible();
+  expect(carried.get('copy-post')).toEqual([FIRST]);
+  await yes.click();
+  await expect.poll(() => carried.get('copy-post'), { timeout: 10_000 }).toEqual([FIRST, CHANGED]);
+  expect(arrivedAs.get('copy-post')?.map((each) => [each.method, each.note])).toEqual([
+    ['POST', 'first'],
+    ['POST', 'changed'],
+  ]);
+
+  // The request the send made is listed, and its details stand under the copy, with their own "Send again".
+  await expect(rowsOf('copy-post')).toHaveCount(2);
+  await expect(answer).toBeVisible({ timeout: 10_000 });
+  await expect(hint).toHaveCount(0);
+  await expect(answer).toContainText(ADDRESS);
+  await expect(answer).toContainText('200');
+  await expect(answer.getByTestId('send-again-menu')).toHaveText('Send again ▾');
+  await expect(pill.locator('.dt-editor-tab-dirty')).toHaveCount(0);
+
+  // Changed again and not sent, the copy asks before it closes; closed, its changes are dropped.
+  await typeOver(bar, `${ADDRESS}&gift=yes`);
+  await expect(pill.locator('.dt-editor-tab-dirty')).toHaveCount(1);
+  await pill.locator('.dt-editor-tab-close').click();
+  const guard = windowPage.locator('.ant-modal-confirm');
+  await expect(guard).toContainText('Close this copy?');
+  await expect(guard).toContainText('has changes that were not sent.');
+  await guard.getByRole('button', { name: 'Close tab' }).click();
+  await expect(guard).toHaveCount(0);
+  await expect(copy).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('copy-post')).toHaveLength(2);
+});
+
+test('the Headers section’s "Send again ▾" opens the same two options, and stays grey with the reason where a request cannot be sent', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const BODY = '{"name":"John Doe"}';
+  const general = windowPage.locator('.dt-headers-pane:visible details.dt-section').first();
+  const button = general.getByTestId('send-again-menu');
+  const options = general.getByRole('menuitem');
+  const why = general.getByTestId('send-again-menu-why');
+  const question = windowPage.locator('.dt-send-again-ask:visible');
+  const { send, bar } = copyShown();
+  const openHeadersOf = async (row: Locator) => {
+    await row.locator('.dt-col-name-text').click();
+    await openSection('Headers');
+    await expect(button).toHaveText('Send again ▾');
+  };
+
+  // The debugger is on the tab, as the leg before left it. A GET of the page's own, opened on its Headers.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() => window.ohRequest('bar-get'));
+  await expect(rowsOf('bar-get')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  await openHeadersOf(rowsOf('bar-get').first());
+
+  // The button stands left of "Create API request", on its line.
+  const place = await button.boundingBox();
+  const beside = await general.locator('.dt-header-create-api').boundingBox();
+  if (!place || !beside) throw new Error('a button of the General line is not drawn');
+  expect(place.x + place.width).toBeLessThanOrEqual(beside.x);
+  expect(Math.abs(place.y - beside.y)).toBeLessThan(2);
+
+  // A press opens the two options, and does not fold the section; "Send only" sends a GET at once.
+  await expect(options).toHaveCount(0);
+  await button.click();
+  await expect(options).toHaveText(['Edit and Send again', 'Send only']);
+  await expect(general).toHaveAttribute('open', '');
+  await general.getByTestId('send-again-menu-only').click();
+  await expect(options).toHaveCount(0);
+  await expect(rowsOf('bar-get')).toHaveCount(2);
+  await expect(question).toHaveCount(0);
+
+  // For a POST "Send only" asks first, from the button: Cancel sends nothing, the yes sends it once.
+  await heldPage.evaluate(
+    (body) => fetch('/api/user?oh-case=bar-post', { method: 'POST', body }).then((answered) => answered.text()),
+    BODY,
+  );
+  await expect(rowsOf('bar-post')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  await openHeadersOf(rowsOf('bar-post').first());
+  await button.click();
+  await general.getByTestId('send-again-menu-only').click();
+  await expect(question).toContainText('Send this request again?');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('bar-post')).toEqual([BODY]);
+  await button.click();
+  await general.getByTestId('send-again-menu-only').click();
+  await question.getByRole('button', { name: 'Send again' }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => carried.get('bar-post'), { timeout: 10_000 }).toEqual([BODY, BODY]);
+  await expect(rowsOf('bar-post')).toHaveCount(2);
+
+  // "Edit and Send again" opens the request's copy, and sends nothing.
+  await button.click();
+  await general.getByTestId('send-again-menu-edit').click();
+  await expect(send).toBeVisible({ timeout: 15_000 });
+  await expect(bar).toHaveText(`${origin}/api/user?oh-case=bar-post`);
+  await windowPage.waitForTimeout(500);
+  expect(carried.get('bar-post')).toHaveLength(2);
+
+  // Once the tab has loaded another page the button stays, grey: its press opens the card that says why.
+  await heldPage.reload();
+  await heldPage.waitForLoadState('load');
+  await openHeadersOf(rowsOf('bar-post').first());
+  await expect(button).toHaveClass(/dt-header-send-again-cannot/);
+  await expect(why).toHaveCount(0);
+  await button.click();
+  await expect(why).toHaveText('The page that made this request is gone, so it cannot be sent again.');
+  await expect(options).toHaveCount(0);
+  await expect(general).toHaveAttribute('open', '');
+  await button.click();
+  await expect(why).toHaveCount(0);
+
+  // The page's own document was never the page's code to send: grey the same way.
+  await openHeadersOf(
+    windowPage
+      .locator('.dt-row')
+      .filter({ has: windowPage.getByText('typed', { exact: true }) })
+      .last(),
+  );
+  await expect(button).toHaveClass(/dt-header-send-again-cannot/);
+  await button.click();
+  await expect(why).toHaveText('Only a fetch or an XHR made by the code of the page is sent again.');
+  await button.click();
+  await expect(why).toHaveCount(0);
+  expect(carried.get('bar-post')).toHaveLength(2);
+  expect(carried.get('bar-get')).toHaveLength(2);
+});
+
+test('a reference typed into a request’s copy is filled in at the send, and a send that is refused says why under the copy', async () => {
+  test.setTimeout(90_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const { copy, send, bar, section, answer, cannot, headerValue, yes } = copyShown();
+  const openCopyOf = async (marker: string) => {
+    const ways = await sendAgainWays(marker);
+    await ways.getByRole('button', { name: 'Edit and Send again' }).click();
+    await expect(send).toBeVisible({ timeout: 15_000 });
+    await expect(bar).toContainText(`oh-case=${marker}`);
+  };
+
+  // The person's values: an environment that is the active one, a workspace variable, a vault entry.
+  const variable = (uid: string, name: string, value: string) => ({ uid, name, value, type: 'default' as const });
+  const imported = await workbench.rpc<{ success: boolean; error?: string }>('importWorkspace', {
+    incoming: {
+      kind: 'workspace-export',
+      schemaVersion: 5,
+      exportFormatVersion: 1,
+      exportId: 'ohrefexp',
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      source: { app: 'extension', appVersion: '2026.1.0', platform: 'chrome' },
+      scope: 'workspace',
+      workspace: { uid: 'ohrefwsp', name: 'Copy references' },
+      entities: {
+        collections: [],
+        folders: [],
+        rules: [],
+        requests: [],
+        templates: [],
+        environments: [
+          {
+            schemaVersion: 5,
+            uid: 'ohrefenv',
+            name: 'Copy references',
+            variables: [variable('ohrefva1', 'orderState', 'closed'), variable('ohrefva2', 'customerName', 'John Doe')],
+          },
+        ],
+        workspaceVars: { schemaVersion: 5, variables: [variable('ohrefva3', 'clientName', 'web-2')] },
+        liveWorkflows: [],
+        liveVariables: [],
+        specs: [],
+        vault: {
+          schemaVersion: 5,
+          secrets: [{ uid: 'ohrefsec', kind: 'string', name: 'apiKey', value: 'k-john-doe' }],
+        },
+      },
+      meta: {
+        redactions: { vault: 'plaintext', liveCache: 'omitted', oauthTokens: 'omitted', totpCooldowns: 'omitted' },
+        counts: {
+          rules: 0,
+          requests: 0,
+          environments: 1,
+          liveWorkflows: 0,
+          liveVariables: 0,
+          templates: 0,
+          secrets: 1,
+          specs: 0,
+        },
+      },
+    },
+    strategies: {},
+    target: { mode: 'current' },
+    sourceHash: 'sha256:copy-references-seed',
+  });
+  expect(imported.success, imported.error).toBe(true);
+  const listed = await workbench.rpc<{ environments: Array<{ uid: string; name: string }> }>('listEnvironments');
+  const environment = listed.environments.find((each) => each.name === 'Copy references')?.uid;
+  if (!environment) throw new Error('the seeded environment did not land');
+  const { workspace } = await workbench.rpc<{ workspace: { id: string } }>('getActiveWorkspace');
+  await workbenchPage.evaluate(({ key, value }) => chrome.storage.local.set({ [key]: value }), {
+    key: `oh.ws.${workspace.id}.activeEnvironmentId`,
+    value: environment,
+  });
+  await expect
+    .poll(
+      async () => (await workbench.rpc<{ activeEnvironmentId: string | null }>('listEnvironments')).activeEnvironmentId,
+    )
+    .toBe(environment);
+
+  // The debugger is on the tab, as the leg before left it. A GET and a POST of the page's own.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=ref-get&state=open', { headers: { 'x-edit': 'first' } }).then((answered) =>
+      answered.text(),
+    ),
+  );
+  await heldPage.evaluate(() =>
+    fetch('/api/user?oh-case=ref-post', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"customer":"nobody yet"}',
+    }).then((answered) => answered.text()),
+  );
+  await expect(rowsOf('ref-get')).toHaveCount(1);
+  await expect(rowsOf('ref-post')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+
+  // A GET: an environment's value in the address and a workspace variable in a header arrive filled in, and a
+  // reference nothing answers goes out as written — the tab that holds it is marked.
+  await openCopyOf('ref-get');
+  await typeOver(bar, `${origin}/api/user?oh-case=ref-get&state={{orderState}}&q={{nope}}`);
+  await section(/Headers/).click();
+  await typeOver(headerValue('x-edit'), '{{clientName}}');
+  await expect(
+    copy.locator('.ant-tabs-tab').filter({ has: windowPage.getByTestId('oh-section-unresolved') }),
+  ).toHaveText([/^Params/]);
+  await send.click();
+  await expect
+    .poll(() => addressOf.get('ref-get'), { timeout: 10_000 })
+    .toEqual(['/api/user?oh-case=ref-get&state=open', '/api/user?oh-case=ref-get&state=closed&q={{nope}}']);
+  expect(arrivedAs.get('ref-get')?.map((each) => each.note)).toEqual(['first', 'web-2']);
+  // The request the send made is found under the address that went out: its details stand under the copy.
+  await expect(answer).toBeVisible({ timeout: 10_000 });
+  await expect(answer).toContainText('state=closed&q={{nope}}');
+  await expect(rowsOf('ref-get')).toHaveCount(2);
+
+  // A POST: the body typed with an environment's value and a vault entry's arrives with both.
+  await openCopyOf('ref-post');
+  await section(/Body/).click();
+  await typeOverBody(copy, '{"customer":"{{customerName}}","key":"{{vault.apiKey}}"}');
+  await send.click();
+  await yes.click();
+  await expect
+    .poll(() => carried.get('ref-post'), { timeout: 10_000 })
+    .toEqual(['{"customer":"nobody yet"}', '{"customer":"John Doe","key":"k-john-doe"}']);
+  await expect(answer).toBeVisible({ timeout: 10_000 });
+  await answer
+    .locator('.dt-detail-sections button')
+    .filter({ hasText: /^Payload$/ })
+    .click();
+  await expect(answer).toContainText('k-john-doe', { timeout: 10_000 });
+
+  // An address a page may not send to: no request is made, and the lower half says why.
+  await typeOver(bar, 'ftp://127.0.0.1/api/user?oh-case=ref-refused');
+  await send.click();
+  await yes.click();
+  await expect(cannot).toContainText(
+    'The page cannot send this request as it is written: its address, its method or a header is not one a page may send.',
+  );
+  await expect(answer).toHaveCount(0);
+  await windowPage.waitForTimeout(500);
+  expect(arrivedAs.get('ref-refused')).toBeUndefined();
+  expect(carried.get('ref-post')).toHaveLength(2);
 });

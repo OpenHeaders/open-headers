@@ -167,6 +167,8 @@ export const panelInspector = {
   'panel.inspector.pendingOverride.scriptRequestBodyDetail':
     'Esta regla construye el cuerpo de solicitud con un script, por lo que no se puede mostrar de antemano.',
   'panel.inspector.sendAgain.action': 'Enviar de nuevo',
+  'panel.inspector.sendAgain.editAndSend': 'Editar y enviar de nuevo',
+  'panel.inspector.sendAgain.sendOnly': 'Solo enviar',
   'panel.inspector.sendAgain.pageGone':
     'La página que hizo esta solicitud ya no está, por lo que no se puede enviar de nuevo.',
   'panel.inspector.sendAgain.pageRefused': 'La página no pudo enviar esta solicitud.',
