@@ -557,8 +557,15 @@ const ResponseBodyView: React.FC<{
             the Viewer menu (wrap, every editor's display knobs — live
             where a text view honors them: Pretty and the Raw grid; at
             rest under Preview, Hex and the fixed-row Base64), icon +
-            name by construction. */}
-        <CodeEditorActions target={actionsRef} language={language} readOnly disabled={mode !== 'pretty'} />
+            name by construction. The row's own Copy, at its end, copies
+            the body in every view, so the cluster brings none. */}
+        <CodeEditorActions
+          target={actionsRef}
+          language={language}
+          readOnly
+          copy={false}
+          disabled={mode !== 'pretty'}
+        />
         <EditorViewMenu
           host="viewer"
           wrap={wrapLines}

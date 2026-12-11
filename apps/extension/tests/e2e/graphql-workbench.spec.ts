@@ -1625,6 +1625,20 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   await expect(read).toBeVisible();
   await expect(read.locator('.view-lines')).toContainText('"array"');
   await expect(read.locator('.view-lines')).toContainText('"properties"');
+  // The box's Copy stands in its corner with no pointer over the box, alone there, and copies the whole JSON;
+  // Find comes beside it with the pointer.
+  await page.mouse.move(0, 0);
+  await expect(read.getByTestId('code-editor-corner')).toHaveCSS('opacity', '1');
+  await expect(read.getByTestId('code-editor-find')).toBeHidden();
+  await read.getByTestId('code-editor-copy').click();
+  await expect(read.getByTestId('code-editor-copy')).toHaveAttribute('data-copied', 'true');
+  const wholeJson = await page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
+  expect(wholeJson).toContain('"properties"');
+  expect(JSON.parse(wholeJson)).toMatchObject({ type: 'array' });
+  await expect(read.getByTestId('code-editor-find')).toBeVisible();
+  // The press leaves the focus on the mark: with the pointer gone the corner is Copy alone again.
+  await page.mouse.move(0, 0);
+  await expect(read.getByTestId('code-editor-find')).toBeHidden();
   // Its fields are the other reading: picked, they stand in the JSON's place.
   await panel.locator('[data-testid="spec-card-turn"][data-name="Fields"]').click();
   await expect(read).toBeHidden();

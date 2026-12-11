@@ -106,8 +106,9 @@ interface CodeEditorProps {
    *  the "Follow link (cmd/ctrl+click)" affordance. Off by default —
    *  "Follow link" on urls in a request body/script adds nothing. */
   linkDetection?: boolean;
-  /** Where the Find / Replace / Format cluster renders. `'corner'`
-   *  (default) keeps the hover overlay inside the editor; `'external'`
+  /** Where the Find / Replace / Format / Copy cluster renders. `'corner'`
+   *  (default) keeps the overlay inside the editor — there on hover, and
+   *  always there with Copy on a read-only buffer; `'external'`
    *  suppresses it — the host renders a `CodeEditorActions` in its own
    *  toolbar row, driven through `actionsRef`, so the buttons never
    *  cover the buffer's first lines. */
@@ -403,6 +404,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     find: () => runEditorAction('actions.find'),
     replace: () => runEditorAction('editor.action.startFindReplaceAction'),
     format: () => void runFormatRef.current(),
+    text: () => editorRef.current?.getValue() ?? valueRef.current,
   };
   actionsTargetRef.current = actionsTarget;
   if (actionsRef) actionsRef.current = actionsTarget;
@@ -567,6 +569,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       {actions === 'corner' && (
         <div
           className="rules-code-editor-actions"
+          data-testid="code-editor-corner"
           style={{
             position: 'absolute',
             top: 6,

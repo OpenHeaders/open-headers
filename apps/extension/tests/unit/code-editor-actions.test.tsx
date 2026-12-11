@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 /**
- * CodeEditorActions — the Find / Replace / Format cluster: names ride
- * every toolbar row by default and only the corner overlay drops them;
- * Format stays live for a language without a formatter (the editor
- * resolves the click), and the read-only cluster carries Find alone.
+ * CodeEditorActions — the Find / Replace / Format / Copy cluster: names
+ * ride every toolbar row by default and only the corner overlay drops
+ * them; Format stays live for a language without a formatter (the
+ * editor resolves the click); a buffer that can be typed in carries
+ * Find, Replace and Format, and one that is only read Find and Copy of
+ * its whole text — unless its host says its own row copies.
  */
 
 import CodeEditorActions, {
@@ -11,13 +13,26 @@ import CodeEditorActions, {
 } from '@openheaders/ui/workbench/components/shared/CodeEditorActions';
 // Registers the keyboard.* settings the cluster's shortcut hints read.
 import '@openheaders/ui/workbench/settings/schema/keyboard';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-afterEach(cleanup);
+const WHOLE_TEXT = '{\n  "type": "object"\n}';
+
+const writeText = vi.fn<(text: string) => Promise<void>>();
+
+beforeEach(() => {
+  writeText.mockReset();
+  writeText.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function target(): { ref: React.RefObject<CodeEditorActionsTarget>; actions: CodeEditorActionsTarget } {
-  const actions = { find: vi.fn(), replace: vi.fn(), format: vi.fn() };
+  const actions = { find: vi.fn(), replace: vi.fn(), format: vi.fn(), text: () => WHOLE_TEXT };
   return { ref: { current: actions }, actions };
 }
 
@@ -50,11 +65,61 @@ describe('CodeEditorActions', () => {
     expect(screen.getByTestId('code-editor-find').getAttribute('aria-label')).toBe('Find');
   });
 
-  it('carries Find alone on a read-only buffer', () => {
+  it('carries no Copy on a buffer that can be typed in', () => {
+    const { ref } = target();
+    render(<CodeEditorActions target={ref} language="json" />);
+    expect(screen.queryByTestId('code-editor-copy')).toBeNull();
+  });
+
+  it('carries Find and Copy on a read-only buffer, Copy last', () => {
     const { ref } = target();
     render(<CodeEditorActions target={ref} language="json" readOnly />);
-    expect(screen.getByTestId('code-editor-find')).toBeTruthy();
     expect(screen.queryByTestId('code-editor-replace')).toBeNull();
     expect(screen.queryByTestId('code-editor-format')).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([
+      'code-editor-find',
+      'code-editor-copy',
+    ]);
+    expect(screen.getByTestId('code-editor-copy').textContent).toBe('Copy');
+  });
+
+  it('copies the buffer’s whole text, and the mark is a tick for a moment after', async () => {
+    vi.useFakeTimers();
+    const { ref } = target();
+    render(<CodeEditorActions target={ref} language="json" readOnly iconsOnly />);
+    const copy = screen.getByTestId('code-editor-copy');
+    // The corner form: the mark alone, its name said to a reader.
+    expect(copy.textContent).toBe('');
+    expect(copy.getAttribute('aria-label')).toBe('Copy');
+    expect(copy.getAttribute('data-copied')).toBe('false');
+    await act(async () => {
+      fireEvent.click(copy);
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(WHOLE_TEXT);
+    expect(copy.getAttribute('data-copied')).toBe('true');
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(copy.getAttribute('data-copied')).toBe('false');
+  });
+
+  it('copies nothing while no buffer is mounted', () => {
+    render(<CodeEditorActions target={{ current: null }} language="json" readOnly />);
+    fireEvent.click(screen.getByTestId('code-editor-copy'));
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('brings no Copy to a read-only host whose own row copies', () => {
+    const { ref } = target();
+    render(<CodeEditorActions target={ref} language="json" readOnly copy={false} />);
+    expect(screen.getByTestId('code-editor-find')).toBeTruthy();
+    expect(screen.queryByTestId('code-editor-copy')).toBeNull();
+  });
+
+  it('rests with the cluster where the host shows no buffer', () => {
+    const { ref } = target();
+    render(<CodeEditorActions target={ref} language="json" readOnly disabled />);
+    expect((screen.getByTestId('code-editor-copy') as HTMLButtonElement).disabled).toBe(true);
   });
 });

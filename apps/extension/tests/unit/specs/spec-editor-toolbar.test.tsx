@@ -40,7 +40,7 @@ window.matchMedia = ((query: string) => ({
 afterEach(cleanup);
 
 function makeTarget(): CodeEditorActionsTarget {
-  return { find: vi.fn(), replace: vi.fn(), format: vi.fn() };
+  return { find: vi.fn(), replace: vi.fn(), format: vi.fn(), text: () => '' };
 }
 
 function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditorToolbar>> = {}) {

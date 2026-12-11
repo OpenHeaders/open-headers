@@ -3,7 +3,9 @@
 // Fades the Find / Replace / Format cluster in only when the editor
 // is hovered or focused so it stays out of the way during reading and
 // pops when the user is about to act. Focus-within covers keyboard
-// users.
+// users. A cluster that holds Copy — a buffer that is only read —
+// stays in sight with Copy alone, and its other actions come with the
+// pointer.
 
 .rules-code-editor {
   .rules-code-editor-actions {
@@ -13,9 +15,19 @@
   }
 
   &:hover .rules-code-editor-actions,
-  &:focus-within .rules-code-editor-actions {
+  &:focus-within .rules-code-editor-actions,
+  .rules-code-editor-actions:has(.oh-code-editor-copy) {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  // A press on Copy leaves the focus on its mark: that alone brings no
+  // other action, so the corner is Copy again once the pointer is gone.
+  &:not(:hover):not(:focus-within),
+  &:not(:hover):has(.oh-code-editor-copy:focus:not(:focus-visible)) {
+    .rules-code-editor-actions:has(.oh-code-editor-copy) button:not(.oh-code-editor-copy) {
+      display: none;
+    }
   }
 
   // While Monaco's find/replace widget is open it occupies the same

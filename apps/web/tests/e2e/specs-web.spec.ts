@@ -4305,6 +4305,20 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(read.locator('.view-lines')).toContainText('"array"');
   await expect(read.locator('.view-lines')).toContainText('"properties"');
   await expect(operation.getByTestId('spec-card-back').getByTestId('spec-card-typed')).toHaveText('array');
+  // The box's Copy stands in its corner with no pointer over the box, alone there, and copies the whole JSON;
+  // Find comes beside it with the pointer.
+  await page.mouse.move(0, 0);
+  await expect(read.getByTestId('code-editor-corner')).toHaveCSS('opacity', '1');
+  await expect(read.getByTestId('code-editor-find')).toBeHidden();
+  await read.getByTestId('code-editor-copy').click();
+  await expect(read.getByTestId('code-editor-copy')).toHaveAttribute('data-copied', 'true');
+  const wholeJson = await copiedText();
+  expect(wholeJson).toContain('"properties"');
+  expect(JSON.parse(wholeJson)).toMatchObject({ type: 'array' });
+  await expect(read.getByTestId('code-editor-find')).toBeVisible();
+  // The press leaves the focus on the mark: with the pointer gone the corner is Copy alone again.
+  await page.mouse.move(0, 0);
+  await expect(read.getByTestId('code-editor-find')).toBeHidden();
   await operation.locator('[data-testid="spec-card-turn"][data-name="Fields"]').first().click();
   await expect(read).toBeHidden();
 

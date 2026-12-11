@@ -18,7 +18,9 @@ import {
   type EditorKeybindingRule,
   ensureEditorKeybindingSync,
 } from '@openheaders/ui/workbench/components/monaco/editor-keybindings';
-import CodeEditorActions from '@openheaders/ui/workbench/components/shared/CodeEditorActions';
+import CodeEditorActions, {
+  type CodeEditorActionsTarget,
+} from '@openheaders/ui/workbench/components/shared/CodeEditorActions';
 import { SHORTCUTS, useShortcutLabel } from '@openheaders/ui/workbench/hooks/useWorkspaceShortcuts';
 import { buildKeymapConflicts } from '@openheaders/ui/workbench/settings/components/keymap/keymap-conflicts';
 import { allDefs } from '@openheaders/ui/workbench/settings/registry';
@@ -250,7 +252,7 @@ describe('action-button hints', () => {
 
   it('renders the find / replace / format cluster from the registry', async () => {
     await setupStore();
-    const target = createRef<{ find: () => void; replace: () => void; format: () => void }>();
+    const target = createRef<CodeEditorActionsTarget>();
     render(<CodeEditorActions target={target} language="json" />);
 
     expect(screen.getByRole('button', { name: 'Find' })).toBeDefined();

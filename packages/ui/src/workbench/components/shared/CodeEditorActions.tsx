@@ -1,10 +1,13 @@
 /**
- * CodeEditorActions — the Find / Replace / Format button cluster for a
- * mounted CodeEditor. CodeEditor renders it as its hover corner
+ * CodeEditorActions — the Find / Replace / Format / Copy button cluster
+ * for a mounted CodeEditor. CodeEditor renders it as its hover corner
  * overlay by default; hosts that own a toolbar row above the editor
  * (e.g. the Body tab's encoding picker) render it there instead via
  * `actions="external"` + `actionsRef`, which keeps the buttons out of
  * the buffer so they never cover long first lines.
+ *
+ * What a buffer offers follows whether it can be typed in: Replace and
+ * Format where it can, Copy of its whole text where it is only read.
  *
  * One look across the API client: every toolbar row shows icon + name
  * for each action, by construction — the compact icon-only form is the
@@ -19,6 +22,7 @@ import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useShortcutLabel } from '../../hooks/useWorkspaceShortcuts';
 import { type LanguageId, toMonacoLanguage } from '../../languages/registry';
+import CodeEditorCopyAction from './CodeEditorCopyAction';
 
 /** Monaco language ids that have a registered formatter — Monaco's
  *  built-in LSP (JSON / CSS / HTML), our Prettier provider (JS / XML /
@@ -37,6 +41,8 @@ export interface CodeEditorActionsTarget {
   find: () => void;
   replace: () => void;
   format: () => void;
+  /** The buffer's whole text as it stands. */
+  text: () => string;
 }
 
 interface CodeEditorActionsProps {
@@ -44,6 +50,10 @@ interface CodeEditorActionsProps {
   target: React.RefObject<CodeEditorActionsTarget | null>;
   language: LanguageId;
   readOnly?: boolean;
+  /** Copy of the buffer's whole text. A buffer that is only read offers
+   *  it; a host whose own row already copies what it shows passes
+   *  false. */
+  copy?: boolean;
   /** Drop the visible action names and keep the icons — the hover
    *  corner overlay inside the buffer; a toolbar row never sets it. */
   iconsOnly?: boolean;
@@ -57,12 +67,13 @@ const CodeEditorActions: React.FC<CodeEditorActionsProps> = ({
   target,
   language,
   readOnly = false,
+  copy = readOnly,
   iconsOnly = false,
   disabled = false,
   style,
 }) => {
-  // The cluster owns its three names — Find / Replace / Format on every
-  // host, the same verbs the keymap and the Settings page use.
+  // The cluster owns its names — Find / Replace / Format on every host,
+  // the same verbs the keymap and the Settings page use.
   const t = useT();
   const findText = t('shared.codeEditor.find');
   const replaceText = t('shared.codeEditor.replace');
@@ -128,6 +139,13 @@ const CodeEditorActions: React.FC<CodeEditorActionsProps> = ({
             {iconsOnly ? null : formatText}
           </Button>
         </Tooltip>
+      )}
+      {copy && (
+        <CodeEditorCopyAction
+          getText={() => target.current?.text() ?? null}
+          iconsOnly={iconsOnly}
+          disabled={disabled}
+        />
       )}
     </div>
   );

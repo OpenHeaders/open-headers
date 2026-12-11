@@ -159,8 +159,15 @@ const TimelineMessageViewer: React.FC<TimelineMessageViewerProps> = ({
           testId={`${testIdPrefix}-viewer-picker`}
         />
         <span style={{ flex: 1 }} />
-        {/* The dump has no buffer to search — Find rests there. */}
-        <CodeEditorActions target={actionsRef} language={pretty ? format : 'text'} readOnly disabled={hex} />
+        {/* The dump has no buffer to search — Find rests there. Copy is
+            the row's, so the cluster brings none. */}
+        <CodeEditorActions
+          target={actionsRef}
+          language={pretty ? format : 'text'}
+          readOnly
+          copy={false}
+          disabled={hex}
+        />
         <EditorViewMenu
           host="viewer"
           wrap={wrapLines}
