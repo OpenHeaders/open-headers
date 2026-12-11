@@ -156,7 +156,9 @@
  *      POST, from the button; "Edit and Send again" opens the copy. Once the
  *      tab has loaded another page the button stays, grey, and its press
  *      opens the card that says the page is gone; the page's own document,
- *      never the page's code to send, is grey the same way.
+ *      never the page's code to send, is grey the same way. With a section
+ *      folded, the menus opened from its line — "Send again ▾", "More ▾", a
+ *      header section's "Copy ▾" — are drawn on top of the next section's line.
  *  33. A reference typed into a copy is filled in at the send as a Send
  *      fills one — an environment's value in the address, a workspace
  *      variable in a header, a vault entry in the body — and one nothing
@@ -311,6 +313,21 @@ async function sendOnlyFromMenu(marker: string): Promise<void> {
   const ways = await sendAgainWays(marker);
   await ways.getByRole('button', { name: 'Send only' }).click();
   await expect(windowPage.locator('.dt-ctx-menu')).toHaveCount(0);
+}
+
+/** Every option of an open menu is drawn on top: none lies under the line of the section after it. */
+async function expectOptionsOnTop(menu: Locator): Promise<void> {
+  await expect(menu.getByRole('menuitem').first()).toBeVisible();
+  const covered = await menu.getByRole('menuitem').evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const box = item.getBoundingClientRect();
+        const onTop = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return onTop === null || !item.contains(onTop);
+      })
+      .map((item) => item.textContent ?? ''),
+  );
+  expect(covered).toEqual([]);
 }
 
 /** The window's page is the document it was, on the tab asked for. */
@@ -2237,6 +2254,34 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
   if (!place || !beside) throw new Error('a button of the General line is not drawn');
   expect(place.x + place.width).toBeLessThanOrEqual(beside.x);
   expect(Math.abs(place.y - beside.y)).toBeLessThan(2);
+
+  // Folded, a section is its line alone, and the line of the next section stands right under it: the options of
+  // "Send again ▾" and of "More ▾" open on top of that line, none under it.
+  const fold = (section: Locator) => section.locator('> summary').click({ position: { x: 5, y: 9 } });
+  await fold(general);
+  await expect(general).toHaveJSProperty('open', false);
+  await button.click();
+  await expectOptionsOnTop(general.locator('.dt-header-send-again').getByRole('menu'));
+  await button.click();
+  const more = general
+    .locator('.dt-header-cta-dropdown')
+    .filter({ has: windowPage.getByRole('button', { name: 'More ▾' }) });
+  await more.getByRole('button', { name: 'More ▾' }).click();
+  await expectOptionsOnTop(more.getByRole('menu'));
+  await more.getByRole('button', { name: 'More ▾' }).click();
+  await expect(options).toHaveCount(0);
+  await fold(general);
+  await expect(general).toHaveJSProperty('open', true);
+  // A folded header section's "Copy ▾" opens the same way over the section after it.
+  const responseHeaders = windowPage.locator('.dt-headers-pane:visible details.dt-section').nth(1);
+  const copyMenu = responseHeaders.locator('.dt-header-section-copy');
+  await fold(responseHeaders);
+  await expect(responseHeaders).toHaveJSProperty('open', false);
+  await copyMenu.getByRole('button').first().click();
+  await expectOptionsOnTop(copyMenu.getByRole('menu'));
+  await copyMenu.getByRole('button').first().click();
+  await fold(responseHeaders);
+  await expect(responseHeaders).toHaveJSProperty('open', true);
 
   // A press opens the two options, and does not fold the section; "Send only" sends a GET at once.
   await expect(options).toHaveCount(0);

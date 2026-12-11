@@ -223,9 +223,10 @@
   font-weight: normal;
   user-select: text;
 }
-/* A summary is sticky at the level of the summaries after it: with the
-   card open it stands above them, so the card is not drawn under one. */
-.dt-section > summary:has(.dt-header-send-again-why) {
+/* A summary is sticky at the level of the summaries after it: with a menu
+   or the card open under one of its buttons it stands above them, so
+   neither is drawn under the next section's line. */
+.dt-section > summary:has(.dt-header-copy-menu, .dt-header-send-again-why) {
   z-index: 3;
 }
 .dt-header-section-raw {
