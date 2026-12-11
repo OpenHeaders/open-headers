@@ -1,8 +1,9 @@
 /**
  * RequestEditForm — a listed request's copy in the request editor's own
  * request half: its URL bar, its Params, Headers and Body tabs, its Send.
- * No response half: the page sends the request, so its answer is read where
- * every request of the page is, in the new row of the list.
+ * Below it, in a half of its own, the details of the request its last send
+ * made (`RequestEditAnswer`): the page sends the request, so its answer is
+ * read as every request of the page is, from the list's own row.
  *
  * Narrowed to what a page's own code sends: no Authorization, Scripts or
  * Settings tab; no list of headers a sender adds by itself, since the
@@ -12,13 +13,14 @@
  * Send hands the copy to the page that made the request. One that may
  * change something — anything but a GET or a HEAD, read from the method as
  * it stands now — asks first, as "Send again" does. The copy stays as typed
- * after a send, with a line that says how it went and leads to the new row.
+ * after a send.
  *
  * A `{{reference}}` in the copy is filled in at the send, as a Send fills
  * one. Its fields and tabs read their references as the request editor's
- * do, and the line of a send names what went out as written.
+ * do: one nothing answers is marked before the send, and goes out as written.
  *
- * The copy is drawn at the size of the pane it stands in (`editor-sizes`).
+ * The copy is drawn at the size of the pane it stands in (`editor-sizes`);
+ * the details below it at their own, as in a request's own tab.
  *
  * Nothing of a copy is saved. Its mark says it holds changes that were not
  * sent: it differs from the request as read, or as last sent from here.
@@ -26,7 +28,6 @@
 
 import { CaretRightOutlined } from '@ant-design/icons';
 import type { EditedRequest, SendAgainRequest } from '@openheaders/core/request-lifecycle';
-import type { SentAsWrittenReference } from '@openheaders/core/types';
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { isMac } from '@openheaders/ui/shared/platform';
@@ -40,30 +41,21 @@ import {
   type TabKey,
 } from '@openheaders/ui/workbench/components/request-editor/request-tab-items';
 import RequestUrlBar from '@openheaders/ui/workbench/components/request-editor/RequestUrlBar';
-import SentAsWrittenTag from '@openheaders/ui/workbench/components/request-editor/response/SentAsWrittenTag';
 import { useSectionUnresolved } from '@openheaders/ui/workbench/components/request-editor/useSectionUnresolved';
 import { Button, Tabs, Tooltip } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type SendEditedRefusal, type SentRequest, sendEditedRequest, sendEditedWhy } from '../../data/edit-and-send';
+import { type SentRequest, sendEditedRequest } from '../../data/edit-and-send';
 import { useSendAgainAsking } from '../../data/send-again-asking';
-import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import { SendAgainAsk } from '../SendAgainAsk';
+import { StackedSplit } from '../StackedSplit';
+import { type DrawRequestDetails, RequestEditAnswer, type SendOutcome } from './RequestEditAnswer';
 import { copyToEdit, editedRequestOf, sameEditedRequest } from './request-copy';
 
 const SEND_SHORTCUT = isMac ? '⌘↵' : 'Ctrl+Enter';
 
 /** The request-editor tabs a copy carries content for. */
 const EDIT_TAB_KEYS: readonly TabKey[] = ['params', 'headers', 'body'];
-
-type Outcome =
-  | {
-      readonly ok: true;
-      readonly status: number;
-      readonly sent: SentRequest;
-      readonly sentAsWritten?: readonly SentAsWrittenReference[];
-    }
-  | { readonly ok: false; readonly refusal: SendEditedRefusal };
 
 export interface RequestEditFormProps {
   /** The row the copy was read from, and whose page sends it. */
@@ -74,8 +66,8 @@ export interface RequestEditFormProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** The listed request a send made; `null` while the list holds none. */
   findSentRequest: (sent: SentRequest) => string | null;
-  /** Opens a listed request's own tab. */
-  onOpenRequest: (requestId: string) => void;
+  /** Draws a listed request's details: those of the request a send made. */
+  drawRequestDetails: DrawRequestDetails;
 }
 
 const RequestEditForm: React.FC<RequestEditFormProps> = ({
@@ -83,17 +75,16 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
   request,
   onDirtyChange,
   findSentRequest,
-  onOpenRequest,
+  drawRequestDetails,
 }) => {
   const t = useT();
-  const standing = useTabDebugStanding();
   const { asks } = useSendAgainAsking();
   const copy = useMemo(() => copyToEdit(request), [request]);
   const [draft, setDraft] = useState<Draft>(copy.draft);
   const [activeTab, setActiveTab] = useState<TabKey>('params');
   const [sending, setSending] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcome] = useState<SendOutcome | null>(null);
   const [lastSent, setLastSent] = useState<EditedRequest | null>(null);
 
   const asRead = useMemo(() => editedRequestOf(copy.draft, copy), [copy]);
@@ -123,12 +114,7 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
         }
         setLastSent(edited);
         // The address is the one that went out, its references filled in: the list holds the row under it.
-        setOutcome({
-          ok: true,
-          status: answer.status,
-          sent: { method, url: answer.url, sinceMs },
-          sentAsWritten: answer.sentAsWritten,
-        });
+        setOutcome({ ok: true, sent: { method, url: answer.url, sinceMs } });
       });
     },
     [requestId, edited, method],
@@ -170,18 +156,69 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
   );
 
   const tabItems = buildRequestTabItems(draft, sectionUnresolved, t).filter((item) => EDIT_TAB_KEYS.includes(item.key));
-  const why = outcome !== null && !outcome.ok ? sendEditedWhy(t, outcome.refusal, standing) : null;
-  const sentRequestId = outcome?.ok ? findSentRequest(outcome.sent) : null;
+
+  const fields = (
+    <EditorSizesProvider step="dense">
+      <div style={{ flex: '0 0 auto', padding: '4px 12px 0' }}>
+        <Tabs
+          size="small"
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as TabKey)}
+          items={tabItems}
+          className="rules-request-tabs"
+          tabBarStyle={{ marginBottom: 0 }}
+        />
+      </div>
+      <div
+        className="dt-storagedoc-source dt-scrollbar"
+        style={{ overflow: 'auto', overscrollBehavior: 'none', padding: '0 12px' }}
+      >
+        <div style={{ padding: '10px 0', flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
+          {activeTab === 'params' && (
+            <ParamsTab
+              rows={draft.params}
+              onChange={(params) => setDraft((d) => ({ ...d, params }))}
+              pathRows={draft.pathParams}
+              onPathChange={(pathParams) => setDraft((d) => ({ ...d, pathParams }))}
+              url={draft.url}
+              auth={draft.auth}
+            />
+          )}
+          {activeTab === 'headers' && (
+            <HeadersTab
+              rows={draft.headers}
+              onChange={(headers) => setDraft((d) => ({ ...d, headers }))}
+              body={draft.body}
+              auth={draft.auth}
+              listsAutoHeaders={false}
+            />
+          )}
+          {activeTab === 'body' &&
+            (copy.bodyIsBytes ? (
+              <span className="dt-col-muted" data-testid="oh-request-edit-body-bytes">
+                {t('panel.inspector.requestEdit.bodyNotText')}
+              </span>
+            ) : (
+              <BodyTab
+                body={draft.body}
+                onChange={(body) => setDraft((d) => ({ ...d, body }))}
+                offersFormData={false}
+              />
+            ))}
+        </div>
+      </div>
+    </EditorSizesProvider>
+  );
 
   return (
-    <EditorSizesProvider step="dense">
-      <div
-        className="dt-storagedoc"
-        data-testid="oh-request-edit"
-        tabIndex={-1}
-        style={{ outline: 'none' }}
-        onKeyDownCapture={handleKeyDown}
-      >
+    <div
+      className="dt-storagedoc"
+      data-testid="oh-request-edit"
+      tabIndex={-1}
+      style={{ outline: 'none' }}
+      onKeyDownCapture={handleKeyDown}
+    >
+      <EditorSizesProvider step="dense">
         <div className="dt-storagedoc-toolbar">
           <RequestUrlBar draft={draft} setDraft={setDraft} onSend={press} />
           {question ? (
@@ -199,73 +236,19 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
             </Tooltip>
           )}
         </div>
-        {outcome?.ok && (
-          <div className="dt-storagedoc-note" data-testid="oh-request-edit-sent">
-            {t('panel.inspector.requestEdit.sent', { status: outcome.status })}
-            <SentAsWrittenTag references={outcome.sentAsWritten} />
-            {sentRequestId !== null && (
-              <button type="button" className="dt-storagedoc-note-action" onClick={() => onOpenRequest(sentRequestId)}>
-                {t('panel.inspector.requestEdit.showSent')}
-              </button>
-            )}
-          </div>
-        )}
-        {why && (
-          <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert" data-testid="oh-request-edit-cannot">
-            {why.sentence}
-            {why.control != null && <span className="dt-again-way">{why.control}</span>}
-          </div>
-        )}
-        <div style={{ flex: '0 0 auto', padding: '4px 12px 0' }}>
-          <Tabs
-            size="small"
-            activeKey={activeTab}
-            onChange={(key) => setActiveTab(key as TabKey)}
-            items={tabItems}
-            className="rules-request-tabs"
-            tabBarStyle={{ marginBottom: 0 }}
+      </EditorSizesProvider>
+      <StackedSplit
+        top={fields}
+        bottom={
+          <RequestEditAnswer
+            sending={sending}
+            outcome={outcome}
+            findSentRequest={findSentRequest}
+            drawRequestDetails={drawRequestDetails}
           />
-        </div>
-        <div
-          className="dt-storagedoc-source dt-scrollbar"
-          style={{ overflow: 'auto', overscrollBehavior: 'none', padding: '0 12px' }}
-        >
-          <div style={{ padding: '10px 0', flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
-            {activeTab === 'params' && (
-              <ParamsTab
-                rows={draft.params}
-                onChange={(params) => setDraft((d) => ({ ...d, params }))}
-                pathRows={draft.pathParams}
-                onPathChange={(pathParams) => setDraft((d) => ({ ...d, pathParams }))}
-                url={draft.url}
-                auth={draft.auth}
-              />
-            )}
-            {activeTab === 'headers' && (
-              <HeadersTab
-                rows={draft.headers}
-                onChange={(headers) => setDraft((d) => ({ ...d, headers }))}
-                body={draft.body}
-                auth={draft.auth}
-                listsAutoHeaders={false}
-              />
-            )}
-            {activeTab === 'body' &&
-              (copy.bodyIsBytes ? (
-                <span className="dt-col-muted" data-testid="oh-request-edit-body-bytes">
-                  {t('panel.inspector.requestEdit.bodyNotText')}
-                </span>
-              ) : (
-                <BodyTab
-                  body={draft.body}
-                  onChange={(body) => setDraft((d) => ({ ...d, body }))}
-                  offersFormData={false}
-                />
-              ))}
-          </div>
-        </div>
-      </div>
-    </EditorSizesProvider>
+        }
+      />
+    </div>
   );
 };
 

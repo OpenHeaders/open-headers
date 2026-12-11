@@ -1953,7 +1953,6 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
     status?: number;
     reason?: string;
     url?: string;
-    sentAsWritten?: Array<{ reference: string; hint: string }>;
     request?: { url: string; method: string; headers: [string, string][]; body: object | null };
   }
   const address = (marker: string): string => `${origin}/api/user?oh-case=${marker}`;
@@ -2026,13 +2025,12 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
   expect(arrivedAs.get('edit-get')).toEqual([{ method: 'GET', note: 'changed', cookie: null }]);
   await expect(rowsOf('edit-get')).toHaveCount(1);
 
-  // A reference nothing answers goes out as written, and the answer names it.
+  // A reference nothing answers goes out as written.
   const written = await send(
     { ...changed('edit-written', 'GET'), headers: [['x-edit', '{{ohNobodyDefinesThis}}']] },
     true,
   );
-  expect(written).toMatchObject({ ok: true, status: 200, url: address('edit-written') });
-  expect(written.sentAsWritten?.map((each) => each.reference)).toEqual(['ohNobodyDefinesThis']);
+  expect(written).toEqual({ ok: true, status: 200, url: address('edit-written') });
   expect(arrivedAs.get('edit-written')).toEqual([{ method: 'GET', note: '{{ohNobodyDefinesThis}}', cookie: null }]);
 
   // What a page's own code cannot send is refused before the page is asked.

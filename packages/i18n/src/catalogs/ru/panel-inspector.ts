@@ -195,8 +195,7 @@ export const panelInspector = {
     'Этот запрос сделан фреймом внутри страницы или воркером, а не самой страницей.',
   'panel.inspector.sendAgain.editNotSendable':
     'Страница не может отправить этот запрос в таком виде: его адрес, метод или заголовок не из тех, что может отправить страница.',
-  'panel.inspector.requestEdit.sent': 'Страница отправила этот запрос и получила {status}.',
-  'panel.inspector.requestEdit.showSent': 'Показать запрос',
+  'panel.inspector.requestEdit.responseHere': 'Ответ появится здесь после отправки запроса.',
   'panel.inspector.requestEdit.bodyNotText':
     'Тело этого запроса не является текстом, поэтому оно отправляется как было.',
   'panel.inspector.sendAgain.ask.dontShow': 'Больше не показывать',

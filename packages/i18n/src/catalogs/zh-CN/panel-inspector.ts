@@ -174,8 +174,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notThePage': '此请求由页面内的框架或 Worker 发出，而非页面本身。',
   'panel.inspector.sendAgain.editNotSendable':
     '页面无法按当前内容发送此请求：其地址、方法或某个标头不是页面可以发送的。',
-  'panel.inspector.requestEdit.sent': '页面已发送此请求，并收到 {status}。',
-  'panel.inspector.requestEdit.showSent': '显示请求',
+  'panel.inspector.requestEdit.responseHere': '发送请求后，响应会显示在这里。',
   'panel.inspector.requestEdit.bodyNotText': '此请求的请求体不是文本，因此按原样发送。',
   'panel.inspector.sendAgain.ask.dontShow': '不再显示',
   'panel.inspector.sendAgain.ask.title': '再次发送此请求？',

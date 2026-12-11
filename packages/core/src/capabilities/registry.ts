@@ -834,8 +834,8 @@ export interface Capabilities {
    * shared UI offers no edit. The host fills in the request's references as
    * a Send fills them, then judges it, before any page is asked. `confirmed`
    * is the person's yes, as for a request sent again unchanged. `ok: true`
-   * carries the address it went to and the references that went out as
-   * written; `ok: false` carries why nothing was sent.
+   * carries the address it went to, under which the request it made is
+   * listed; `ok: false` carries why nothing was sent.
    */
   sendEditedRequest?: (requestId: string, request: EditedRequest, confirmed: boolean) => Promise<SendEditedAnswer>;
 

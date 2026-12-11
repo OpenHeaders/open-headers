@@ -8,8 +8,9 @@
  * the Debug mode control where Debug mode is the way; it is read again when
  * what keeps the tab's requests changes.
  *
- * The form is the request editor's own request half, loaded when a copy
- * first opens so the panel's first paint carries none of it.
+ * The form is the request editor's own request half over the details of the
+ * request its send made, loaded when a copy first opens so the panel's first
+ * paint carries none of it.
  */
 
 import type { RequestToEditAnswer } from '@openheaders/core/request-lifecycle';
@@ -20,6 +21,7 @@ import type { RequestEditInspectorTab } from '../../data/inspector-tab';
 import { sendAgainWhy } from '../../data/send-again';
 import { useTabDebugStanding } from '../../data/tab-debug-standing';
 import Skeleton from '../detail/Skeleton';
+import type { DrawRequestDetails } from './RequestEditAnswer';
 
 const RequestEditForm = lazy(() => import('./RequestEditForm'));
 
@@ -29,11 +31,11 @@ interface RequestEditTabProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** The listed request a send made; `null` while the list holds none. */
   findSentRequest: (sent: SentRequest) => string | null;
-  /** Opens a listed request's own tab. */
-  onOpenRequest: (requestId: string) => void;
+  /** Draws a listed request's details: those of the request a send made. */
+  drawRequestDetails: DrawRequestDetails;
 }
 
-export function RequestEditTab({ tab, onDirtyChange, findSentRequest, onOpenRequest }: RequestEditTabProps) {
+export function RequestEditTab({ tab, onDirtyChange, findSentRequest, drawRequestDetails }: RequestEditTabProps) {
   const t = useT();
   const standing = useTabDebugStanding();
   const keeping = standing?.keeping ?? null;
@@ -72,7 +74,7 @@ export function RequestEditTab({ tab, onDirtyChange, findSentRequest, onOpenRequ
         request={read.request}
         onDirtyChange={onDirtyChange}
         findSentRequest={findSentRequest}
-        onOpenRequest={onOpenRequest}
+        drawRequestDetails={drawRequestDetails}
       />
     </Suspense>
   );

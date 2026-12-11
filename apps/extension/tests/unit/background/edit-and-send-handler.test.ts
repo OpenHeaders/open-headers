@@ -39,13 +39,8 @@ const CHANGED = {
   body: { content: '{"total":0}', encoding: '' },
 };
 
-/** How the sender says a send went: the address it went to, and what went out as written. */
-const SENT = {
-  ok: true,
-  status: 201,
-  url: CHANGED.url,
-  sentAsWritten: [{ reference: 'APP', hint: 'No scope defines it.' }],
-} as const;
+/** How the sender says a send went, with the address it went to. */
+const SENT = { ok: true, status: 201, url: CHANGED.url } as const;
 
 function register() {
   const acts = {

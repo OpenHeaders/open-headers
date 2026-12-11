@@ -752,6 +752,46 @@
   flex-direction: column;
 }
 
+/* Two panes one above the other with a draggable divider — see
+ * StackedSplit. The upper pane's flex-basis is set inline from the drag
+ * share; the divider is its own grabbable row. */
+.dt-stacked-split {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.dt-stacked-split-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.dt-stacked-split-divider {
+  flex: 0 0 5px;
+  cursor: row-resize;
+  background: var(--dt-border);
+  /* Widen the grab target without widening the visible line. */
+  background-clip: padding-box;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  box-sizing: border-box;
+  touch-action: none;
+}
+.dt-stacked-split-divider:hover,
+.dt-stacked-split-divider:active {
+  background-color: var(--dt-accent, var(--dt-text-muted));
+}
+
+/* The details of the request a copy's send made, under the copy. */
+.dt-request-edit-answer {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .dt-storagedoc-preview {
   flex: 1 1 auto;
   min-height: 0;

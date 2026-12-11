@@ -321,23 +321,20 @@ describe('the send', () => {
   describe('with references', () => {
     const typed = edited({ url: 'https://{{HOST}}/v2/orders', headers: [['X-App', '{{APP}}']] });
     const made = edited({ url: 'https://api.openheaders.io/v2/orders', headers: [['X-App', '{{APP}}']] });
-    const AS_WRITTEN = [{ reference: 'APP', hint: 'No scope defines it.' }];
 
     const filling = (over: { request?: EditedRequest; sent?: () => void } = {}) =>
       vi.fn<FillReferences>(async () => ({
         request: over.request ?? made,
-        sentAsWritten: AS_WRITTEN,
         sent: over.sent ?? (() => undefined),
       }));
 
-    it('hands the page what the values made of it, and answers the address it went to and what went as written', async () => {
+    it('hands the page what the values made of it, and answers the address it went to', async () => {
       const deps = makeDeps([makeLifecycle()]);
       const fill = filling();
       await expect(acts(deps, fill).send(7, 'r1', typed, false)).resolves.toEqual({
         ok: true,
         status: 200,
         url: 'https://api.openheaders.io/v2/orders',
-        sentAsWritten: AS_WRITTEN,
       });
       expect(fill).toHaveBeenCalledExactlyOnceWith(typed);
       expect(handedOver(deps)).toMatchObject({

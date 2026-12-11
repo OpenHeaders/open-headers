@@ -53,12 +53,7 @@ export function createEditAndSend(deps: SendAgainDeps, fillReferences: FillRefer
       const answer = await runInItsDocument(deps, tabId, made.documentId, verdict.request);
       if (!answer.ok) return answer;
       filled.sent();
-      return {
-        ok: true,
-        status: answer.status,
-        url: verdict.request.url,
-        ...(filled.sentAsWritten !== undefined ? { sentAsWritten: filled.sentAsWritten } : {}),
-      };
+      return { ok: true, status: answer.status, url: verdict.request.url };
     },
   };
 }

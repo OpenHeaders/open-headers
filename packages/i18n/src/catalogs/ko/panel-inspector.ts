@@ -193,8 +193,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.notThePage': '이 요청은 페이지 자체가 아니라 페이지 안의 프레임이나 워커가 보낸 것입니다.',
   'panel.inspector.sendAgain.editNotSendable':
     '페이지가 이 요청을 지금 적힌 그대로는 보낼 수 없습니다. 주소, 메서드 또는 헤더가 페이지에서 보낼 수 있는 것이 아닙니다.',
-  'panel.inspector.requestEdit.sent': '페이지가 이 요청을 보냈고 {status} 응답을 받았습니다.',
-  'panel.inspector.requestEdit.showSent': '요청 표시',
+  'panel.inspector.requestEdit.responseHere': '요청을 보내면 여기에 응답이 표시됩니다.',
   'panel.inspector.requestEdit.bodyNotText': '이 요청의 본문은 텍스트가 아니므로 그대로 보냅니다.',
   'panel.inspector.sendAgain.ask.dontShow': '다시 표시 안 함',
   'panel.inspector.sendAgain.ask.title': '이 요청을 다시 보내시겠습니까?',

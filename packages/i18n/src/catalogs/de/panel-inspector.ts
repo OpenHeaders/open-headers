@@ -197,8 +197,7 @@ export const panelInspector = {
     'Diese Anfrage wurde von einem Frame innerhalb der Seite oder von einem Worker gestellt, nicht von der Seite selbst.',
   'panel.inspector.sendAgain.editNotSendable':
     'Die Seite kann diese Anfrage so nicht senden: Ihre Adresse, ihre Methode oder ein Header ist keiner, den eine Seite senden darf.',
-  'panel.inspector.requestEdit.sent': 'Die Seite hat diese Anfrage gesendet und {status} erhalten.',
-  'panel.inspector.requestEdit.showSent': 'Anfrage anzeigen',
+  'panel.inspector.requestEdit.responseHere': 'Die Antwort erscheint hier, sobald die Anfrage gesendet wurde.',
   'panel.inspector.requestEdit.bodyNotText':
     'Der Body dieser Anfrage ist kein Text, daher wird er unverändert gesendet.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nicht mehr anzeigen',

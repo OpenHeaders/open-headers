@@ -187,8 +187,7 @@ export const panelInspector = {
     'Esta solicitud la hizo un marco dentro de la página o un worker, no la página misma.',
   'panel.inspector.sendAgain.editNotSendable':
     'La página no puede enviar esta solicitud tal como está escrita: su dirección, su método o un encabezado no es de los que una página puede enviar.',
-  'panel.inspector.requestEdit.sent': 'La página envió esta solicitud y recibió {status}.',
-  'panel.inspector.requestEdit.showSent': 'Mostrar solicitud',
+  'panel.inspector.requestEdit.responseHere': 'La respuesta aparece aquí una vez enviada la solicitud.',
   'panel.inspector.requestEdit.bodyNotText':
     'El cuerpo de esta solicitud no es texto, así que se envía tal como estaba.',
   'panel.inspector.sendAgain.ask.dontShow': 'No volver a mostrar',

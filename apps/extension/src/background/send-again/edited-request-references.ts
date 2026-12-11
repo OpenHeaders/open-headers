@@ -4,11 +4,11 @@
  * environment, the vault, live and dynamic values — and no collection's,
  * since a copy belongs to none.
  *
- * A reference no scope answers goes out as written and is named. A secret
- * manager that hands no value over refuses the send, and so does a one-time
- * code used already inside its window: each with the line a Send says it in.
- * In a workspace this device has not trusted yet nothing the device keeps
- * secret is read, as for a held send.
+ * A reference no scope answers goes out as written. A secret manager that
+ * hands no value over refuses the send, and so does a one-time code used
+ * already inside its window: each with the line a Send says it in. In a
+ * workspace this device has not trusted yet nothing the device keeps secret
+ * is read, as for a held send: no manager is asked there, so none refuses.
  *
  * Only the request's own texts are filled (`fillEditedRequestTexts`). Nothing
  * else of a Send comes with it: no auth, no added header, no address written
@@ -17,7 +17,6 @@
 
 import { holdLookups } from '@openheaders/core/arrival-trust';
 import { type EditedRequest, editedRequestTexts, fillEditedRequestTexts } from '@openheaders/core/request-lifecycle';
-import type { SentAsWrittenReference } from '@openheaders/core/types';
 import {
   collectTemplateVariableNames,
   collectUnresolvedReferences,
@@ -32,12 +31,7 @@ import {
   recordTotpUsages,
   totpCooldownRefusal,
 } from '@openheaders/oracle/live/request-exec/totp-usage';
-import {
-  batchRefusesSend,
-  sentAsWrittenOf,
-  type TookReference,
-  underHeldHint,
-} from '@openheaders/oracle/live/request-exec/unresolved-references';
+import { batchRefusesSend } from '@openheaders/oracle/live/request-exec/unresolved-references';
 import { buildResolver } from '../modules/request-executor/scope';
 import { getActiveWorkspaceId } from '../modules/workspace/workspace-store';
 
@@ -45,8 +39,6 @@ export type FilledReferences =
   | {
       /** The request with every reference a scope answers filled in. */
       readonly request: EditedRequest;
-      /** The references that went out as written; absent when every one was filled. */
-      readonly sentAsWritten?: SentAsWrittenReference[];
       /** The request went out: its one-time codes are used. */
       readonly sent: () => void;
     }
@@ -60,10 +52,7 @@ export const fillReferences: FillReferences = async (edited) => {
   const held = await readLeafHeld(null, undefined);
   const secretNames = collectTemplateVariableNames(editedRequestTexts(edited));
   const { resolver, context: scope } = await buildResolver(undefined, undefined, secretNames, undefined, held);
-  const hold = held ? holdLookups(lookupsOf(resolver, {})) : null;
-  const lookups = hold ?? lookupsOf(resolver, {});
-  const took: TookReference | undefined =
-    hold === null ? undefined : (error) => hold.took(error.namespace, error.variableName);
+  const lookups = held ? holdLookups(lookupsOf(resolver, {})) : lookupsOf(resolver, {});
 
   const totp = createTotpUsageTracker(scope.vault);
   const unresolved: UnresolvedReferences = new Map();
@@ -75,16 +64,13 @@ export const fillReferences: FillReferences = async (edited) => {
   });
 
   const errors = [...unresolved.values()];
-  if (batchRefusesSend(errors)) {
-    return { refusal: unresolvedRequestMessage(took === undefined ? errors : underHeldHint(errors, took)) };
-  }
+  if (batchRefusesSend(errors)) return { refusal: unresolvedRequestMessage(errors) };
   const codes = totp.used;
   const codeUsed = codes.length === 0 ? null : totpCooldownRefusal(getActiveWorkspaceId(), codes);
   if (codeUsed !== null) return { refusal: codeUsed };
 
   return {
     request,
-    ...(errors.length > 0 ? { sentAsWritten: sentAsWrittenOf(errors, took) } : {}),
     sent: () => {
       if (codes.length > 0) recordTotpUsages(getActiveWorkspaceId(), codes);
     },

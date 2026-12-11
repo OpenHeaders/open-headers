@@ -8,9 +8,9 @@
  * answers with the reason "Send again" gives.
  *
  * The host fills in the references of the changed request, as a Send fills
- * them. What it sent says the address it went to and names every reference
- * that went out as written; references that keep it from being sent answer
- * with the line a Send says it in.
+ * them. What it sent says the address it went to, under which the list holds
+ * the request it made; references that keep it from being sent answer with
+ * the line a Send says it in.
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';

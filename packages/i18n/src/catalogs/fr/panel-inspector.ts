@@ -183,8 +183,7 @@ export const panelInspector = {
     'Cette requête a été faite par un cadre dans la page ou par un worker, pas par la page elle-même.',
   'panel.inspector.sendAgain.editNotSendable':
     "La page ne peut pas envoyer cette requête telle qu'elle est écrite : son adresse, sa méthode ou un en-tête n'est pas de ceux qu'une page peut envoyer.",
-  'panel.inspector.requestEdit.sent': 'La page a envoyé cette requête et a reçu {status}.',
-  'panel.inspector.requestEdit.showSent': 'Afficher la requête',
+  'panel.inspector.requestEdit.responseHere': 'La réponse apparaît ici une fois la requête envoyée.',
   'panel.inspector.requestEdit.bodyNotText':
     "Le corps de cette requête n'est pas du texte, il est donc envoyé tel quel.",
   'panel.inspector.sendAgain.ask.dontShow': 'Ne plus afficher',

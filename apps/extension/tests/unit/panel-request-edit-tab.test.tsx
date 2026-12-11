@@ -5,8 +5,9 @@
  * The tab reads the request its row would be sent again as and opens it in
  * the request editor's own request half: the URL bar, Params, Headers and
  * Body, and Send. Send hands the copy to the host as it is written; one that
- * may change something asks first. A request that cannot be sent again is
- * not handed over, and the tab says why.
+ * may change something asks first. Under the copy stand the details of the
+ * request its last send made. A request that cannot be sent again is not
+ * handed over, and the tab says why.
  */
 
 import '../helpers/resize-observer';
@@ -18,6 +19,7 @@ import type {
   SendAgainRequest,
   SendEditedAnswer,
 } from '@openheaders/core/request-lifecycle';
+import type { DrawRequestDetails } from '@openheaders/ui/panel/components/request-edit/RequestEditAnswer';
 import { RequestEditTab } from '@openheaders/ui/panel/components/request-edit/RequestEditTab';
 import type { SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
 import type { RequestEditInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
@@ -95,9 +97,18 @@ function hostHands(answer: RequestToEditAnswer, sent: SendEditedAnswer = { ok: t
   return { read, send };
 }
 
+/** The panel's own view of a request, stood in for: it says whose details it draws and at which section. */
+const drawRequestDetails: DrawRequestDetails = (requestId, section, onSectionChange) => (
+  <div>
+    {`details of ${requestId} at ${section}`}
+    <button type="button" onClick={() => onSectionChange('response')}>
+      Response
+    </button>
+  </div>
+);
+
 function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | null } = {}) {
   const onDirtyChange = vi.fn();
-  const onOpenRequest = vi.fn();
   render(
     <App>
       <AwarenessIdentityProvider value={identity}>
@@ -105,12 +116,12 @@ function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | nul
           tab={TAB}
           onDirtyChange={onDirtyChange}
           findSentRequest={over.findSentRequest ?? (() => null)}
-          onOpenRequest={onOpenRequest}
+          drawRequestDetails={drawRequestDetails}
         />
       </AwarenessIdentityProvider>
     </App>,
   );
-  return { onDirtyChange, onOpenRequest };
+  return { onDirtyChange };
 }
 
 const sendButton = (): Promise<HTMLElement> => screen.findByTestId('oh-request-edit-send', {}, { timeout: 5000 });
@@ -154,22 +165,46 @@ describe('a request that can be sent again', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('says how the send went, and leads to the row it made once the list holds it', async () => {
-    hostHands({ ok: true, request: asRead() }, { ok: true, status: 204, url: ADDRESS });
-    const { onOpenRequest } = renderTab({ findSentRequest: () => 'r2' });
-    fireEvent.click(await sendButton());
-    const line = await screen.findByTestId('oh-request-edit-sent');
-    expect(line.textContent).toContain('The page sent this request and got 204.');
-    fireEvent.click(screen.getByRole('button', { name: 'Show request' }));
-    expect(onOpenRequest).toHaveBeenCalledWith('r2');
+  it('says under the copy, before a send, where the answer will show', async () => {
+    hostHands({ ok: true, request: asRead() });
+    renderTab({ findSentRequest: () => 'r2' });
+    await sendButton();
+    expect(screen.getByTestId('oh-request-edit-answer-empty').textContent).toBe(
+      'The response shows here once the request is sent.',
+    );
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
   });
 
-  it('says the send only, while the list holds no row for it', async () => {
-    hostHands({ ok: true, request: asRead() });
+  it('draws under the copy the details of the request its send made, once the list holds it', async () => {
+    hostHands({ ok: true, request: asRead() }, { ok: true, status: 204, url: ADDRESS });
+    renderTab({ findSentRequest: () => 'r2' });
+    fireEvent.click(await sendButton());
+    const answer = await screen.findByTestId('oh-request-edit-answer');
+    expect(answer.textContent).toContain('details of r2 at headers');
+    expect(screen.queryByTestId('oh-request-edit-answer-empty')).toBeNull();
+  });
+
+  it('draws no request’s details while the list holds none for the send, and says nothing in their place', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
     renderTab();
     fireEvent.click(await sendButton());
-    await screen.findByTestId('oh-request-edit-sent');
-    expect(screen.queryByRole('button', { name: 'Show request' })).toBeNull();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('oh-request-edit-answer-empty')).toBeNull());
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
+    expect(screen.queryByTestId('oh-request-edit-cannot')).toBeNull();
+  });
+
+  it('keeps the section the person chose from one send to the next', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    renderTab({ findSentRequest: () => 'r2' });
+    fireEvent.click(await sendButton());
+    const first = await screen.findByTestId('oh-request-edit-answer');
+    fireEvent.click(screen.getByRole('button', { name: 'Response' }));
+    expect(first.textContent).toContain('details of r2 at response');
+    fireEvent.click(screen.getByTestId('oh-request-edit-send'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    const second = await screen.findByTestId('oh-request-edit-answer');
+    expect(second.textContent).toContain('details of r2 at response');
   });
 
   it('asks before one that may change something, and sends it on the yes', async () => {
@@ -198,7 +233,7 @@ describe('a request that can be sent again', () => {
     fireEvent.click(await sendButton());
     const line = await screen.findByTestId('oh-request-edit-cannot');
     expect(line.textContent).toContain('The page cannot send this request as it is written');
-    expect(screen.queryByTestId('oh-request-edit-sent')).toBeNull();
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
   });
 
   it('looks for the row under the address the request went to, its references filled in', async () => {
@@ -207,36 +242,19 @@ describe('a request that can be sent again', () => {
     const findSentRequest = vi.fn((_sent: SentRequest): string | null => null);
     renderTab({ findSentRequest });
     fireEvent.click(await sendButton());
-    await screen.findByTestId('oh-request-edit-sent');
-    expect(findSentRequest).toHaveBeenLastCalledWith(expect.objectContaining({ method: 'GET', url: went }));
-  });
-
-  it('names on the line of a send what went out as written, and nothing where all was filled', async () => {
-    hostHands(
-      { ok: true, request: asRead() },
-      { ok: true, status: 200, url: ADDRESS, sentAsWritten: [{ reference: 'APP', hint: 'No scope defines it.' }] },
+    await waitFor(() =>
+      expect(findSentRequest).toHaveBeenLastCalledWith(expect.objectContaining({ method: 'GET', url: went })),
     );
-    renderTab();
-    fireEvent.click(await sendButton());
-    const line = await screen.findByTestId('oh-request-edit-sent');
-    expect(line.querySelector('[data-testid="oh-response-sent-as-written"]')).not.toBeNull();
-    cleanup();
-
-    hostHands({ ok: true, request: asRead() });
-    renderTab();
-    fireEvent.click(await sendButton());
-    await screen.findByTestId('oh-request-edit-sent');
-    expect(screen.queryByTestId('oh-response-sent-as-written')).toBeNull();
   });
 
-  it('says in the Send’s own line why its references kept it from being sent', async () => {
+  it('says in the Send’s own line, under the copy, why its references kept it from being sent', async () => {
     const message = 'Request has unresolved variables. {{vault.opToken}}: Authorize the secret manager.';
     hostHands({ ok: true, request: asRead() }, { ok: false, reason: 'references-refused', message });
     renderTab();
     fireEvent.click(await sendButton());
     const line = await screen.findByTestId('oh-request-edit-cannot');
     expect(line.textContent).toBe(message);
-    expect(screen.queryByTestId('oh-request-edit-sent')).toBeNull();
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
   });
 
   it('marks the tab that holds a reference nothing answers, and no tab of a copy that holds none', async () => {

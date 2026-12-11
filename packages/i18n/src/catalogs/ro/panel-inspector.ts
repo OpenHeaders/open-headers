@@ -201,8 +201,7 @@ export const panelInspector = {
     'Această cerere a fost făcută de un cadru din pagină sau de un worker, nu de pagina însăși.',
   'panel.inspector.sendAgain.editNotSendable':
     'Pagina nu poate trimite această cerere așa cum este scrisă: adresa, metoda sau un antet nu este dintre cele pe care o pagină le poate trimite.',
-  'panel.inspector.requestEdit.sent': 'Pagina a trimis această cerere și a primit {status}.',
-  'panel.inspector.requestEdit.showSent': 'Arată cererea',
+  'panel.inspector.requestEdit.responseHere': 'Răspunsul apare aici după ce cererea este trimisă.',
   'panel.inspector.requestEdit.bodyNotText': 'Corpul acestei cereri nu este text, așa că este trimis așa cum era.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nu se mai afișează',
   'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',

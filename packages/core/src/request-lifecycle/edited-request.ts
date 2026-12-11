@@ -18,7 +18,6 @@
  * texts), so the walls above hold for what the values made of it.
  */
 
-import type { SentAsWrittenReference } from '../types/request-execution';
 import {
   isLeftToTheBrowser,
   MAX_HELD_BODY_BYTES,
@@ -46,18 +45,13 @@ export type RequestToEditAnswer =
 
 /**
  * How the send of a changed request went. One that was sent says the address
- * it went to, its references filled in, and names every reference that went
- * out as written. One its references kept from being sent — a secret manager
+ * it went to, its references filled in: the request it made is listed under
+ * that address. One its references kept from being sent — a secret manager
  * handed no value over, a one-time code was used already — carries the line a
  * Send says it in.
  */
 export type SendEditedAnswer =
-  | {
-      readonly ok: true;
-      readonly status: number;
-      readonly url: string;
-      readonly sentAsWritten?: readonly SentAsWrittenReference[];
-    }
+  | { readonly ok: true; readonly status: number; readonly url: string }
   | Extract<SendAgainAnswer, { ok: false }>
   | { readonly ok: false; readonly reason: 'references-refused'; readonly message: string };
 

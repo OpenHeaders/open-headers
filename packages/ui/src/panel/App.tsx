@@ -127,6 +127,7 @@ import {
   buildRuleEditorTab,
   buildRuleValueTab,
   buildValueViewTab,
+  type DetailSection,
   type InspectorTab,
   tabIsDirty,
   tabPillLabel,
@@ -205,6 +206,14 @@ interface PanelPaneShares {
 }
 
 const NO_PANE_SHARES: PanelPaneShares = { sidebar: null, inspector: null, bottom: null };
+
+/** The search result a request's details mark, where a search led to them. */
+interface RequestDetailSearch {
+  highlight?: string;
+  section?: string;
+  lineNumber?: number;
+  matchIndex?: number;
+}
 
 const clampPx = (px: number, min: number, max: number) => Math.max(min, Math.min(max, px));
 
@@ -964,8 +973,77 @@ function PanelContentReady({
     [handleSearchResult, showStorageWindow, tl, data.lookupByRequestId, filteredRows],
   );
 
-  // The row a request's copy made at its send — its "sent" line leads there.
+  // The row a request's copy made at its send — the copy draws its details below itself.
   const findSentRequest = useCallback((sent: SentRequest) => requestSentSince(data.rows, sent), [data.rows]);
+
+  // A listed request's details, as its own tab draws them and as a request's
+  // copy draws those of the request its send made.
+  const renderRequestDetail = useCallback(
+    (
+      requestId: string,
+      activeSection: DetailSection,
+      onSectionChange: (section: DetailSection) => void,
+      search?: RequestDetailSearch,
+    ) => {
+      const row = data.lookupByRequestId.get(requestId);
+      if (!row) {
+        return <div className="dt-editor-empty">{t('panel.inspector.detailEmpty.requestGone')}</div>;
+      }
+      return (
+        <InspectorDetailContent
+          row={row}
+          rulesByUid={rulesByUid}
+          pages={data.pages}
+          getInitiatorChildren={data.getInitiatorChildren}
+          getConnectionReuse={data.getConnectionReuse}
+          getRepeatStats={data.getRepeatStats}
+          baselineMs={data.baselineMs}
+          pageOrigin={filterConfig.pageOrigin}
+          onOpenRequest={handleCrossNav}
+          getRowByUrl={getRowByUrl}
+          getNewerRequest={getNewerRequest}
+          getNewerSentBodyRequest={getNewerSentBodyRequest}
+          getNewerFiredRequest={getNewerFiredRequest}
+          cacheBypassEnabled={cacheBypass.enabled}
+          liveRulesMode={liveRulesMode}
+          activeSection={activeSection}
+          onSectionChange={onSectionChange}
+          source={lifecycleClient.source}
+          requestResponseBody={lifecycleClient.requestResponseBody}
+          onShowMatchedRules={showMatchedRules}
+          onOpenCookieDocument={openCookieDocumentByKey}
+          onOpenCookieDraft={openCookieDraft}
+          searchHighlight={search?.highlight}
+          searchSection={search?.section}
+          searchLineNumber={search?.lineNumber}
+          searchMatchIndex={search?.matchIndex}
+        />
+      );
+    },
+    [
+      data.lookupByRequestId,
+      data.pages,
+      data.getInitiatorChildren,
+      data.getConnectionReuse,
+      data.getRepeatStats,
+      data.baselineMs,
+      rulesByUid,
+      filterConfig.pageOrigin,
+      handleCrossNav,
+      getRowByUrl,
+      getNewerRequest,
+      getNewerSentBodyRequest,
+      getNewerFiredRequest,
+      cacheBypass.enabled,
+      liveRulesMode,
+      lifecycleClient.source,
+      lifecycleClient.requestResponseBody,
+      showMatchedRules,
+      openCookieDocumentByKey,
+      openCookieDraft,
+      t,
+    ],
+  );
 
   // ── Editor group tab body ──────────────────────────────────
   const renderTabBodyContent = useCallback(
@@ -1031,7 +1109,7 @@ function PanelContentReady({
             tab={tab}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             findSentRequest={findSentRequest}
-            onOpenRequest={handleCrossNav}
+            drawRequestDetails={renderRequestDetail}
           />
         );
       }
@@ -1065,68 +1143,30 @@ function PanelContentReady({
           />
         );
       }
-      const row = data.lookupByRequestId.get(tab.requestId);
-      if (!row) {
-        return <div className="dt-editor-empty">{t('panel.inspector.detailEmpty.requestGone')}</div>;
-      }
-      const isActiveTab = tab.id === groups.activeTabId;
-      return (
-        <InspectorDetailContent
-          row={row}
-          rulesByUid={rulesByUid}
-          pages={data.pages}
-          getInitiatorChildren={data.getInitiatorChildren}
-          getConnectionReuse={data.getConnectionReuse}
-          getRepeatStats={data.getRepeatStats}
-          baselineMs={data.baselineMs}
-          pageOrigin={filterConfig.pageOrigin}
-          onOpenRequest={handleCrossNav}
-          getRowByUrl={getRowByUrl}
-          getNewerRequest={getNewerRequest}
-          getNewerSentBodyRequest={getNewerSentBodyRequest}
-          getNewerFiredRequest={getNewerFiredRequest}
-          cacheBypassEnabled={cacheBypass.enabled}
-          liveRulesMode={liveRulesMode}
-          activeSection={tab.activeSection}
-          onSectionChange={(s) => {
-            lastSectionRef.current = s;
-            groups.updateTab(tab.id, { activeSection: s });
-          }}
-          source={lifecycleClient.source}
-          requestResponseBody={lifecycleClient.requestResponseBody}
-          onShowMatchedRules={showMatchedRules}
-          onOpenCookieDocument={openCookieDocumentByKey}
-          onOpenCookieDraft={openCookieDraft}
-          searchHighlight={isActiveTab ? searchHighlight : undefined}
-          searchSection={isActiveTab ? searchSection : undefined}
-          searchLineNumber={isActiveTab ? searchLineNumber : undefined}
-          searchMatchIndex={isActiveTab ? searchMatchIndex : undefined}
-        />
+      // A search result is marked in the tab that is shown, and in no other.
+      const search: RequestDetailSearch | undefined =
+        tab.id === groups.activeTabId
+          ? {
+              highlight: searchHighlight,
+              section: searchSection,
+              lineNumber: searchLineNumber,
+              matchIndex: searchMatchIndex,
+            }
+          : undefined;
+      return renderRequestDetail(
+        tab.requestId,
+        tab.activeSection,
+        (s) => {
+          lastSectionRef.current = s;
+          groups.updateTab(tab.id, { activeSection: s });
+        },
+        search,
       );
     },
     [
-      data.lookupByRequestId,
-      data.pages,
-      data.getInitiatorChildren,
-      data.getConnectionReuse,
-      data.getRepeatStats,
-      data.baselineMs,
       groups,
-      rulesByUid,
-      filterConfig.pageOrigin,
-      handleCrossNav,
       findSentRequest,
-      getRowByUrl,
-      getNewerRequest,
-      getNewerSentBodyRequest,
-      getNewerFiredRequest,
-      cacheBypass.enabled,
-      liveRulesMode,
-      lifecycleClient.source,
-      lifecycleClient.requestResponseBody,
-      showMatchedRules,
-      openCookieDocumentByKey,
-      openCookieDraft,
+      renderRequestDetail,
       revealInStorage,
       revealDomInStorage,
       revealCookiesInStorage,

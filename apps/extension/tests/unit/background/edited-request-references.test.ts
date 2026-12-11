@@ -1,7 +1,7 @@
 /**
  * The references of a request changed by hand, filled in as a Send fills
  * them: a value a scope holds goes in, the vault's among them; a reference
- * nothing answers goes out as written and is named; a secret manager that
+ * nothing answers goes out as written; a secret manager that
  * hands no value over and a one-time code used already refuse, in the Send's
  * own line; a workspace not trusted yet reads nothing the device keeps secret.
  */
@@ -45,10 +45,7 @@ vi.mock('@openheaders/oracle/entity/rule-store', () => ({
 import { getVault, getWorkspaceVariables } from '@openheaders/oracle/entity/environment-store';
 import { __resetForTests as resetCooldowns } from '@openheaders/oracle/entity/totp-cooldown-store';
 import { setSecretManagerBroker } from '@openheaders/oracle/live/request-exec/secret-manager-broker';
-import {
-  HELD_REFERENCE_HINT,
-  UNRESOLVED_REQUEST_LEAD,
-} from '@openheaders/oracle/live/request-exec/unresolved-references';
+import { UNRESOLVED_REQUEST_LEAD } from '@openheaders/oracle/live/request-exec/unresolved-references';
 import { type FilledReferences, fillReferences } from '@/background/send-again/edited-request-references';
 
 const mockWsVars = getWorkspaceVariables as ReturnType<typeof vi.fn>;
@@ -147,7 +144,6 @@ describe('a reference a scope answers', () => {
       headers: [['X-api.openheaders.io', 'for John Doe']],
       body: { content: '{"customer":"John Doe"}', encoding: '' },
     });
-    expect(answer.sentAsWritten).toBeUndefined();
   });
 
   it('is filled where the device keeps it secret too: a vault entry, a secret variable, a secret manager’s value', async () => {
@@ -165,7 +161,6 @@ describe('a reference a scope answers', () => {
       ['X-Token', 'ws-john-doe'],
       ['X-Managed', 'from-the-manager'],
     ]);
-    expect(answer.sentAsWritten).toBeUndefined();
   });
 
   it('asks a secret manager for the entries the request names, and for no other', async () => {
@@ -183,7 +178,7 @@ describe('a reference a scope answers', () => {
 });
 
 describe('a reference nothing answers', () => {
-  it('goes out as written, and is named once with what to do about it', async () => {
+  it('goes out as written, beside the ones that were filled', async () => {
     const answer = await filled(
       edited({
         url: 'https://{{HOST}}/v2/{{nope}}',
@@ -192,7 +187,6 @@ describe('a reference nothing answers', () => {
     );
     expect(answer.request.url).toBe('https://api.openheaders.io/v2/{{nope}}');
     expect(answer.request.headers).toEqual([['X-App', '{{nope}}']]);
-    expect(answer.sentAsWritten).toEqual([{ reference: 'nope', hint: expect.any(String) }]);
   });
 });
 
@@ -226,7 +220,7 @@ describe('a one-time code', () => {
 });
 
 describe('in a workspace this device has not trusted yet', () => {
-  it('reads nothing the device keeps secret, asks no manager, and names each reference as held', async () => {
+  it('reads nothing the device keeps secret and asks no manager: each such reference goes out as written', async () => {
     arrivalTrust.record = { workspaceHeld: true, heldCollections: [] };
     const answer = await filled(
       edited({
@@ -245,12 +239,6 @@ describe('in a workspace this device has not trusted yet', () => {
       ['X-Token', '{{API_TOKEN}}'],
       ['X-Otp', '{{vault.otp}}'],
       ['X-Managed', '{{vault.opToken}}'],
-    ]);
-    expect(answer.sentAsWritten).toEqual([
-      { reference: 'vault.api_key', hint: HELD_REFERENCE_HINT, kind: 'held' },
-      { reference: 'API_TOKEN', hint: HELD_REFERENCE_HINT, kind: 'held' },
-      { reference: 'vault.otp', hint: HELD_REFERENCE_HINT, kind: 'held' },
-      { reference: 'vault.opToken', hint: HELD_REFERENCE_HINT, kind: 'held' },
     ]);
     expect(brokerAsked).not.toHaveBeenCalled();
   });
