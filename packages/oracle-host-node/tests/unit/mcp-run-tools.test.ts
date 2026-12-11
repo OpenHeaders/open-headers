@@ -4,7 +4,8 @@
  * (daemon suite-runner over the real Node transport against a
  * loopback server), the pass/fail law (assertions outrank HTTP
  * status; bare >= 400 fails), bail semantics, script-capability
- * honesty, and the workflow-kind reshaping over an injected chain
+ * honesty, a held collection's rows (trust at arrival over the real
+ * record), and the workflow-kind reshaping over an injected chain
  * runner (the execute-tools idiom). Handlers are called directly —
  * the tier gate has its own suite in `mcp-registry-policy.test.ts`.
  */
@@ -26,6 +27,7 @@ import { buildAddBatch as buildAddRequestBatch } from '@openheaders/core/sync-bu
 import { seedRequestCollection } from '@openheaders/core/sync-builders/projections/request-collection-projection';
 import type { Folder, LiveWorkflow, Request } from '@openheaders/core/types';
 import { logger as consoleLogger, generateUid, toFolderName } from '@openheaders/core/utils';
+import { holdCollections, trustCollection } from '@openheaders/oracle/entity/arrival-trust-store';
 import { recordRefreshError } from '@openheaders/oracle/live/live-cache-store';
 import {
   __configureRateLimiterForTests,
@@ -115,7 +117,7 @@ interface ReportShape {
     error?: string;
     assertions?: Array<{ name: string; passed: boolean }>;
   }>;
-  totals: { items: number; passed: number; failed: number; skipped: number };
+  totals: { items: number; passed: number; failed: number; skipped: number; errors?: number };
 }
 
 async function runTarget(args: Record<string, unknown>): Promise<ReportShape> {
@@ -386,6 +388,163 @@ describe('runs_execute folder', () => {
     expect(byPath.items.map((item) => item.name)).toEqual(['Login']);
 
     await expect(runTarget({ kind: 'folder', ref: 'My Requests/Nope' })).rejects.toThrow(/folder under 'My Requests'/);
+  });
+});
+
+// ── A collection this device holds back (trust at arrival) ──────────
+
+/** The line a held row carries for what its send went without. */
+const heldLine = (went: string): string =>
+  `This device has not trusted this request yet: ${went}. Trust it in the app, then run again.`;
+
+/** Hold the collection the saves minted, as a door that made it would. */
+async function holdTheCollection(): Promise<string> {
+  const [seeded] = snapshotRequestCollectionPostStates(wsId);
+  if (!seeded) throw new Error('no request collection seeded yet');
+  await holdCollections(wsId, [seeded.collection.uid]);
+  return seeded.collection.uid;
+}
+
+describe('runs_execute on a collection this device holds back', () => {
+  it('reports a request that ran none of its scripts as an error, never a pass: the send went, no assertion was made', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({
+      name: 'Asserted',
+      url: `http://127.0.0.1:${port}/ok?asserted`,
+      postResponseScript: 'oh.test("body ok", () => false) // EXPECT-FAIL',
+    });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(hits).toEqual(['/ok?asserted']);
+    expect(report.ok).toBe(false);
+    expect(report.scripts).toEqual({ available: true, mode: 'safe' });
+    expect(report.items[0]).toMatchObject({
+      status: 'error',
+      httpStatus: 200,
+      error: heldLine('1 script not run'),
+      assertions: [],
+    });
+    expect(report.totals).toEqual({ items: 1, passed: 0, failed: 0, skipped: 0, errors: 1 });
+  });
+
+  it('reports a request whose secret was not read as an error, on a host with no script runtime too', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' });
+    await saveRequest({
+      name: 'Keyed',
+      url: `http://127.0.0.1:${port}/ok?keyed`,
+      headers: [{ key: 'X-Token', value: '{{API_TOKEN}}' }],
+    });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(hits).toEqual(['/ok?keyed']);
+    expect(report.ok).toBe(false);
+    expect(report.items[0]).toMatchObject({
+      status: 'error',
+      error: heldLine("1 of this device's secrets not read"),
+    });
+  });
+
+  it('says both where a request went without both, each counted', async () => {
+    installFakeScriptRuntime();
+    await call('variables_set', { name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' });
+    await saveRequest({
+      name: 'Both',
+      url: `http://127.0.0.1:${port}/ok?both`,
+      headers: [{ key: 'X-Token', value: '{{API_TOKEN}}' }],
+      preRequestScript: 'oh.request.headers.set("X-Seen", "1")',
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(report.items[0].error).toBe(heldLine("2 scripts not run, 1 of this device's secrets not read"));
+  });
+
+  it('passes a held request that has no script and names no secret, as it always did', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({ name: 'Plain', url: `http://127.0.0.1:${port}/ok?plain` });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(report.ok).toBe(true);
+    expect(report.totals).toEqual({ items: 1, passed: 1, failed: 0, skipped: 0 });
+  });
+
+  it('bail stops at a held row as at a failure', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({
+      name: 'First',
+      url: `http://127.0.0.1:${port}/ok?first`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await saveRequest({
+      name: 'Second',
+      url: `http://127.0.0.1:${port}/ok?second`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests', bail: true });
+
+    expect(report.items.map((item) => item.status)).toEqual(['error', 'skipped']);
+    expect(report.totals).toEqual({ items: 2, passed: 0, failed: 0, skipped: 1, errors: 1 });
+    expect(hits).toEqual(['/ok?first']);
+  });
+
+  it('runs the same collection’s scripts once it is trusted, and passes', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({
+      name: 'Asserted',
+      url: `http://127.0.0.1:${port}/ok?asserted`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    const collectionUid = await holdTheCollection();
+    await trustCollection(wsId, collectionUid);
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(report.ok).toBe(true);
+    expect(report.items[0].status).toBe('passed');
+    expect(report.items[0].assertions).toEqual([{ name: 'body ok', passed: true, message: 'expected ok body' }]);
+    expect(report.totals).toEqual({ items: 1, passed: 1, failed: 0, skipped: 0 });
+  });
+
+  it('tells a held row on the progress seat and at the loop’s end as an error', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({
+      name: 'Asserted',
+      url: `http://127.0.0.1:${port}/ok?asserted`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await holdTheCollection();
+    const frames: Array<{ progress: number; total?: number; message?: string }> = [];
+    const tool = tools.get('runs_execute');
+    if (!tool) throw new Error('missing tool runs_execute');
+
+    await tool.handler(
+      { workspaceId: wsId, kind: 'collection', ref: 'My Requests' },
+      { ...CTX, progress: (update) => frames.push(update) },
+    );
+
+    expect(frames[1].message).toMatch(
+      /^\[1\/1\] ERR GET http:\/\/127\.0\.0\.1:\d+\/ok\?asserted \(\d+ms\) — This device has not trusted this request yet: 1 script not run\./,
+    );
+
+    const events: SuiteRunEvent[] = [];
+    await runRequestSuite({
+      workspaceId: wsId,
+      environmentId: null,
+      requests: resolveSuitePlan(wsId, 'collection', 'My Requests').requests,
+      bail: false,
+      onEvent: (event) => events.push(event),
+    });
+    expect(events[events.length - 1]).toEqual({ type: 'end', passed: 0, failed: 0, skipped: 0, errors: 1 });
   });
 });
 

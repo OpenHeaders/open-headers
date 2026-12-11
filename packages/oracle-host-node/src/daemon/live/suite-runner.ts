@@ -32,11 +32,15 @@
  * a transport/script/assertion error; without any assertions an HTTP
  * status ≥ 400 fails it too (a bare smoke suite should fail on 500s),
  * while a request that asserts takes its assertions as the verdict —
- * explicit tests outrank the status code.
+ * explicit tests outrank the status code. A request this device holds
+ * back (trust at arrival) whose send went without a script or a secret
+ * has no verdict to take: its row is an `error` with what it went
+ * without, never a pass over tests that did not run.
  */
 
 import type { ScriptExecutionMode } from '@openheaders/core/scripts';
 import type { Request } from '@openheaders/core/types';
+import { heldSendLine } from '@openheaders/oracle/live/request-exec/held-send-line';
 import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oauth-refresh';
 import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-request';
 import { createNodeRequestTransport } from '../../live/node-request-transport';
@@ -53,7 +57,7 @@ export interface SuiteRunArgs {
   environmentId: string | null;
   /** The plan's requests, already in tree order. */
   requests: readonly Request[];
-  /** Stop at the first failure; remaining items report `skipped`. */
+  /** Stop at the first item that did not pass; remaining items report `skipped`. */
   bail: boolean;
   /** Optional progress listener, fired synchronously from the loop.
    *  Additive only — the buffered result stays the ratified contract
@@ -63,12 +67,13 @@ export interface SuiteRunArgs {
 
 /** Progress vocabulary: suite `begin`/`end` bracket the run; every item
  *  `settle`s exactly once (skipped items settle without starting), and
- *  `end` fires on every path, bail included. */
+ *  `end` fires on every path, bail included. `errors` rides only an
+ *  `end` that has one. */
 export type SuiteRunEvent =
   | { type: 'begin'; total: number }
   | { type: 'item-start'; index: number; uid: string; name: string; method: string; url: string }
   | { type: 'item-settle'; index: number; item: SuiteRunItem }
-  | { type: 'end'; passed: number; failed: number; skipped: number };
+  | { type: 'end'; passed: number; failed: number; skipped: number; errors?: number };
 
 export interface SuiteRunAssertion {
   name: string;
@@ -83,7 +88,8 @@ export interface SuiteRunItem {
   path: string;
   method: string;
   url: string;
-  status: 'passed' | 'failed' | 'skipped';
+  /** `error` — a held request whose send went without a script or a secret. */
+  status: 'passed' | 'failed' | 'skipped' | 'error';
   /** Present when the send produced a response head. */
   httpStatus?: number;
   /** Wire-truth negotiated protocol (the always-on report), when known. */
@@ -138,29 +144,35 @@ export async function runRequestSuite(args: SuiteRunArgs): Promise<SuiteRunResul
     const headReceived = snapshot.status > 0;
     const httpFailed = assertions.length === 0 && snapshot.status >= 400;
     const failed = snapshot.error != null || httpFailed;
+    const heldLine = heldSendLine(snapshot);
+    const status = heldLine !== null ? 'error' : failed ? 'failed' : 'passed';
     const error =
-      snapshot.error != null
-        ? snapshot.error
-        : httpFailed
-          ? `HTTP ${snapshot.status}${snapshot.statusText ? ` ${snapshot.statusText}` : ''}`
-          : undefined;
+      heldLine !== null
+        ? heldLine
+        : snapshot.error != null
+          ? snapshot.error
+          : httpFailed
+            ? `HTTP ${snapshot.status}${snapshot.statusText ? ` ${snapshot.statusText}` : ''}`
+            : undefined;
 
     const item: SuiteRunItem = {
-      ...itemBase(request, failed ? 'failed' : 'passed', assertions),
+      ...itemBase(request, status, assertions),
       ...(headReceived ? { httpStatus: snapshot.status, durationMs: snapshot.durationMs } : {}),
       ...(snapshot.httpVersion !== undefined ? { httpVersion: snapshot.httpVersion } : {}),
       ...(error !== undefined ? { error } : {}),
     };
     items.push(item);
     args.onEvent?.({ type: 'item-settle', index, item });
-    if (failed && args.bail) bailed = true;
+    if (status !== 'passed' && args.bail) bailed = true;
   }
 
+  const errors = items.filter((item) => item.status === 'error').length;
   args.onEvent?.({
     type: 'end',
     passed: items.filter((item) => item.status === 'passed').length,
     failed: items.filter((item) => item.status === 'failed').length,
     skipped: items.filter((item) => item.status === 'skipped').length,
+    ...(errors > 0 ? { errors } : {}),
   });
   return {
     scripts: { available: scripts !== null, ...(scripts ? { mode: scripts.mode } : {}) },

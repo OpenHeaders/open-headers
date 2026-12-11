@@ -83,7 +83,7 @@ export type McpSuiteRunEvent =
   | { type: 'begin'; total: number }
   | { type: 'item-start'; index: number; uid: string; name: string; method: string; url: string }
   | { type: 'item-settle'; index: number; item: McpRunItem }
-  | { type: 'end'; passed: number; failed: number; skipped: number };
+  | { type: 'end'; passed: number; failed: number; skipped: number; errors?: number };
 
 export interface McpSuiteRunResult {
   scripts: { available: boolean; mode?: string };
@@ -136,6 +136,14 @@ function totalsFor(items: readonly McpRunItem[]): {
   };
 }
 
+/** A settled row's word on the progress seat. */
+const PROGRESS_VERDICT: Record<McpRunItem['status'], string> = {
+  passed: 'PASS',
+  failed: 'FAIL',
+  skipped: 'SKIP',
+  error: 'ERR',
+};
+
 /** Map runner events onto the caller's `notifications/progress` seat —
  *  one compact human line for suite begin and for each settled item;
  *  the structured detail stays in the final buffered report (streaming
@@ -155,10 +163,10 @@ function progressBridge(
     if (event.type !== 'item-settle') return;
     settled += 1;
     const { item } = event;
-    const verdict = item.status === 'passed' ? 'PASS' : item.status === 'failed' ? 'FAIL' : 'SKIP';
+    const verdict = PROGRESS_VERDICT[item.status];
     const label = item.method !== undefined && item.url !== undefined ? `${item.method} ${item.url}` : item.name;
     const timing = item.durationMs !== undefined ? ` (${item.durationMs}ms)` : '';
-    const failure = item.status === 'failed' && item.error !== undefined ? ` — ${item.error}` : '';
+    const failure = item.status !== 'passed' && item.error !== undefined ? ` — ${item.error}` : '';
     progress({ progress: settled, total, message: `[${settled}/${total}] ${verdict} ${label}${timing}${failure}` });
   };
 }
@@ -224,8 +232,12 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'Collection/folder items run sequentially in sidebar tree order; scripts and their oh.test ' +
         'assertions execute when the host has a script runtime (scripts.available reports it). An item ' +
         'fails on a transport/script/assertion error, or on HTTP status >= 400 when it has no assertions; ' +
-        'explicit assertions outrank the status code. ref accepts a name or uid (folders also a ' +
-        "'Collection/Folder' path); bail stops at the first failure and reports the rest skipped. A " +
+        'explicit assertions outrank the status code. A request this device has not trusted yet (it arrived ' +
+        'by an import, a join or a tool, and nobody at the device trusted it) is sent without its scripts ' +
+        "and without the device's secrets; where it went without either, its item reports status error with " +
+        'what it went without, totals.errors counts it and ok is false — trust it in the app, then run ' +
+        "again. ref accepts a name or uid (folders also a 'Collection/Folder' path); bail stops at the first " +
+        'item that did not pass and reports the rest skipped. A ' +
         'workflow target runs exactly like workflows_run (atomic captures, publish-on-run), reported as ' +
         "per-step items. A workflow holding a step this host's version does not know runs nothing: each such " +
         'step reports status error with its reason, and totals.errors counts them; so does a step this host ' +
@@ -257,7 +269,7 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
           },
           bail: {
             type: 'boolean',
-            description: 'Stop at the first failed item; remaining items report skipped. Default false.',
+            description: 'Stop at the first item that did not pass; remaining items report skipped. Default false.',
           },
           ...ENVIRONMENT_ID_PROPERTY,
           ...WORKSPACE_ID_PROPERTY,
@@ -354,7 +366,7 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
           target: { kind, uid: plan.uid, name: plan.name, path: plan.path },
           environmentId,
           bail,
-          ok: totals.failed === 0,
+          ok: totals.failed === 0 && totals.errors === undefined,
           startedAt,
           durationMs: Date.now() - startedAt,
           scripts: result.scripts,

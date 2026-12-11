@@ -6,8 +6,10 @@
  * and every leg drives the built CLI bundle (`apps/cli/dist/cli.js`)
  * the way CI would — env-resolved connection, reporters, exit codes.
  *
- * Proven here: the pass/fail law (assertions outrank status; an
- * assertion-less 4xx fails; a failed run exits 1 AFTER the report),
+ * Proven here: a held collection's run (the scripted request an error
+ * row, exit 1, until the collection is trusted), the pass/fail law
+ * (assertions outrank status; an assertion-less 4xx fails; a failed
+ * run exits 1 AFTER the report),
  * `--bail` skip semantics, the junit `--output` + stderr-summary
  * contract, `scripts.available` honesty on a scripted host, and the
  * empty/unknown-target refusals.
@@ -135,13 +137,17 @@ interface RunReport {
   scripts?: { available: boolean; mode?: string };
   items: Array<{
     name: string;
-    status: 'passed' | 'failed' | 'skipped';
+    status: 'passed' | 'failed' | 'skipped' | 'error';
     httpStatus?: number;
     assertions?: Array<{ name: string; passed: boolean }>;
     error?: string;
   }>;
-  totals: { items: number; passed: number; failed: number; skipped: number };
+  totals: { items: number; passed: number; failed: number; skipped: number; errors?: number };
 }
+
+/** The line a held request's row carries when its one script did not run. */
+const HELD_ONE_SCRIPT =
+  'This device has not trusted this request yet: 1 script not run. Trust it in the app, then run again.';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -200,9 +206,9 @@ test.afterAll(async () => {
   await httpRig?.close();
 });
 
-// ── Green suite first: passing items, assertions on a real wire ─────
+// ── Held first: the collection the tools minted, before its trust ───
 
-test('seed two passing requests; the run passes and exits 0', async () => {
+test('seed two requests; held, the run reports the scripted one as an error and exits 1', async () => {
   await callTool('requests_save', {
     request: { name: 'Alpha', url: `http://127.0.0.1:${httpRig.port}/echo` },
   });
@@ -213,6 +219,34 @@ test('seed two passing requests; the run passes and exits 0', async () => {
       postResponseScript: "await oh.test('status is 200', () => { oh.expect(oh.response).toHaveStatus(200); });",
     },
   });
+
+  const json = await oh(['run', 'collection', 'My Requests', '--reporter', 'json']);
+  expect(json.code).toBe(1);
+  const report = JSON.parse(json.stdout) as RunReport;
+  expect(report.ok).toBe(false);
+  expect(report.totals).toMatchObject({ items: 2, passed: 1, failed: 0, skipped: 0, errors: 1 });
+  // A held request with no script and no secret passes as it always did.
+  expect(report.items.find((item) => item.name === 'Alpha')?.status).toBe('passed');
+  expect(report.items.find((item) => item.name === 'Asserted')).toMatchObject({
+    status: 'error',
+    httpStatus: 200,
+    error: HELD_ONE_SCRIPT,
+    assertions: [],
+  });
+  expect(json.stderr).toContain('1 of 2 item(s) could not run');
+
+  const human = await oh(['run', 'collection', 'My Requests']);
+  expect(human.code).toBe(1);
+  expect(human.stdout).toContain('pass  GET Alpha');
+  expect(human.stdout).toMatch(
+    /ERR {3}GET Asserted · 200 · \d+ ms\n {6}This device has not trusted this request yet: /,
+  );
+  expect(human.stdout).toMatch(/1 passed · 0 failed · 1 error ·/);
+});
+
+// ── Trusted: passing items, assertions on a real wire ───────────────
+
+test('once the collection is trusted, the run passes and exits 0', async () => {
   await trustTheCollectionTheToolsMinted();
 
   const run = await oh(['run', 'collection', 'My Requests', '--reporter', 'json']);
