@@ -2246,7 +2246,7 @@ test('a cookie is moved and deleted alone — in its tab, by a row’s bin and b
   );
 });
 
-test('a row’s Edit form keeps its pencil drawn under it, stays beside it when the page changes size, and stays where it opened while its table scrolls', async () => {
+test('a row’s Edit form keeps its pencil drawn under it, stays beside it when the page changes size, and stays where it opened while its table scrolls — its bin’s question closes at that scroll', async () => {
   const NAME = 'oh_anchored';
   const FILLER = 'oh_anchored_row_';
   await workbenchPage.evaluate(
@@ -2339,6 +2339,23 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   await panelPage.getByText(/^\d+ of \d+ cookies?$/).click();
   await expect(form).toHaveCount(0);
   await expect(pencil).toBeHidden();
+
+  // The row's bin: its question closes at the first scroll of the table, and nothing is deleted.
+  const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
+  await pressRowAction(stored, stored.getByRole('button', { name: `Delete cookie ${NAME}` }));
+  await expect(ask).toContainText(`Delete cookie “${NAME}”?`);
+  await panelPage.mouse.move(tableBox.x + 60, tableBox.y + tableBox.height - 12);
+  await panelPage.mouse.wheel(0, 120);
+  await expect(ask).toHaveCount(0);
+  await panelPage.mouse.wheel(0, -120);
+  await expect(stored).toHaveCount(1);
+  expect(
+    await workbenchPage.evaluate(
+      async ({ host, name }: { host: string; name: string }) =>
+        (await chrome.cookies.getAll({ url: `http://${host}/`, name })).length,
+      { host: APP_HOST, name: NAME },
+    ),
+  ).toBe(1);
 
   // A request's Cookies row keeps its actions under the open form the same way.
   await seedTwinCookies(LINE);

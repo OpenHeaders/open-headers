@@ -329,8 +329,9 @@ function CookieEditFormBody({
   const joinedUrl = joinsJar ? cookieSaveUrl(resolvedForm, null, scopeUrl, scopeUrl) : undefined;
   const joinedJar = useJoinedSiteJar(joinedUrl);
   const replaced = joinsJar ? heldCookieAtPlace(resolvedForm, joinedJar) : null;
-  // A link's jump scrolls the list this form's button is a row of: the
-  // form is put away, kept as any close keeps a form that holds changes.
+  // A link's jump lights a row of the list this form's button is a row
+  // of, under where the form stands: the form is put away, kept as any
+  // close keeps a form that holds changes.
   const putAway = inRevealedList ? onCancel : undefined;
 
   // The last single-cookie paste, tracked FIELD BY FIELD against the
@@ -639,7 +640,7 @@ interface Props {
   onSubmit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
   /** The form's button is a row of the list a sentence's link scrolls
    *  to its cookie: the link puts the form away, kept, where it would
-   *  ride off with its row. */
+   *  stand over the row it shows and the list's "Highlighted" chip. */
   inRevealedList?: boolean;
   placement?: 'bottomRight' | 'bottomLeft' | 'leftTop';
   children: ReactNode;
