@@ -14,6 +14,7 @@
  */
 
 import {
+  HELD_STEP_PHASE,
   isKnownStep,
   isSessionStep,
   type RunExecutedOn,
@@ -188,8 +189,10 @@ function stepRow(step: LiveWorkflow['steps'][number]): Pick<McpRunItem, 'kind' |
  *  first step ran nothing: a step of an action this build does not know
  *  is an `error` row with its reason, the step this host's own check
  *  refused is an `error` row with the check's sentence, every other step
- *  `skipped`. A row with a verdict says who answered its step, where
- *  another host did. */
+ *  `skipped`. A call this device held back whose send went without a
+ *  script or a secret is an `error` row with what it went without, as a
+ *  suite's held request is. A row with a verdict says who answered its
+ *  step, where another host did. */
 function workflowItems(
   workflow: LiveWorkflow,
   outcome: Exclude<McpWorkflowRunOutcome, { stopped: true }>,
@@ -210,6 +213,9 @@ function workflowItems(
       return { ...row, status: 'skipped' as const };
     }
     if (step.id === outcome.failedStepId) {
+      if (outcome.failedPhase === HELD_STEP_PHASE) {
+        return { ...row, status: 'error' as const, error: outcome.message, ...answeredBy(step.id) };
+      }
       return {
         ...row,
         status: 'failed' as const,
@@ -241,7 +247,10 @@ export function createRunToolDefinitions(deps: McpRunToolDeps): McpToolDefinitio
         'workflow target runs exactly like workflows_run (atomic captures, publish-on-run), reported as ' +
         "per-step items. A workflow holding a step this host's version does not know runs nothing: each such " +
         'step reports status error with its reason, and totals.errors counts them; so does a step this host ' +
-        'refuses for a reason of its own. A listen, send or expect step carries its action. A call or a ' +
+        'refuses for a reason of its own. A call whose request this device has not trusted yet is sent ' +
+        "without its scripts and without the device's secrets; where it went without either, the step " +
+        'reports status error with what it went without, it is not sent again, the steps after it report ' +
+        'skipped and no capture is written — trust the request in the app, then run again. A listen, send or expect step carries its action. A call or a ' +
         'listen another host answered in place of this one — the workflow is set to run on the desktop ' +
         'app or a server — carries executedOn, the name that host gave itself; a step this host sent ' +
         'carries none. A workflow a ' +

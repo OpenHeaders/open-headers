@@ -137,7 +137,7 @@ export type {
   WorkflowRunEvent,
   WorkflowRunFact,
 } from './run-events';
-export { refusedRunEvents, runFactOf, runRefusalEvents } from './run-events';
+export { HELD_STEP_PHASE, refusedRunEvents, runFactOf, runRefusalEvents } from './run-events';
 export type { RunProductHold } from './run-products';
 export { createRunProductHold } from './run-products';
 export type { WorkflowRunRecord, WorkflowRunStepRow, WorkflowRunTotals, WorkflowRunVerdict } from './run-record';

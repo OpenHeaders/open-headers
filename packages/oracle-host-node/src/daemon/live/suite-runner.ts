@@ -38,9 +38,9 @@
  * without, never a pass over tests that did not run.
  */
 
+import { heldSendLine } from '@openheaders/core/arrival-trust';
 import type { ScriptExecutionMode } from '@openheaders/core/scripts';
 import type { Request } from '@openheaders/core/types';
-import { heldSendLine } from '@openheaders/oracle/live/request-exec/held-send-line';
 import { buildRefreshOAuthHook } from '@openheaders/oracle/live/request-exec/oauth-refresh';
 import { runStepRequest } from '@openheaders/oracle/live/request-exec/run-step-request';
 import { createNodeRequestTransport } from '../../live/node-request-transport';

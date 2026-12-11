@@ -1,12 +1,12 @@
 /**
- * What a held send went without, as one line of the gates' English
- * (`unresolved-references.ts`) — for a report no person stands at. A
- * suite's row says it in place of a verdict: a send that ran none of
- * its scripts made none of its assertions, and one that read none of
- * the device's secrets was answered for a request nobody wrote.
+ * What a held send went without, as one line of the gates' English — for
+ * a report no person stands at. A suite's row and a workflow's step say
+ * it in place of a verdict: a send that ran none of its scripts made none
+ * of its assertions, and one that read none of the device's secrets was
+ * answered for a request nobody wrote.
  */
 
-import type { ExecutedRequestSnapshot } from '@openheaders/core/types';
+import type { ExecutedRequestSnapshot } from '../types';
 
 type WentWithout = Pick<ExecutedRequestSnapshot, 'heldBack' | 'sentAsWritten'>;
 

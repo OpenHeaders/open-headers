@@ -457,6 +457,24 @@ describe('the one commit of a run that lived in the page', () => {
     });
   });
 
+  it('records a step this device held back with no health, its 401 unread', async () => {
+    const failed: LiveWorkflowRunOutcomeWire = {
+      kind: 'failed',
+      failedStepId: 'reboot',
+      failedPhase: 'held',
+      failedReason:
+        "This device has not trusted this request yet: 1 of this device's secrets not read. Trust it in the app, then run again.",
+      failedStepStatus: 401,
+    };
+
+    await expect(pageRun.settlePageRun(commitOf(failed))).rejects.toMatchObject({ failedPhase: 'held' });
+
+    const [recorded] = recordRefreshErrorMock.mock.calls[0];
+    expect(recorded).toMatchObject({ failedStepId: 'reboot', message: failed.failedReason, extractorOk: true });
+    expect(recorded.refreshHealth).toBeUndefined();
+    expect(putWorkflowRunCacheMock).not.toHaveBeenCalled();
+  });
+
   it('leaves the circuit alone for a press that overrode it', async () => {
     const failed: LiveWorkflowRunOutcomeWire = {
       kind: 'failed',

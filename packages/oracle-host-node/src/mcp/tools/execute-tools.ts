@@ -385,6 +385,11 @@ export function createExecuteToolDefinitions(deps: McpExecuteToolDeps): McpToolD
         'atomically to the live cache, bringing exposed {{live.*}} variables live (publish-on-run). ' +
         'Returns per-step captures and the live variables they feed; on failure, the failing step and ' +
         'phase. Drafts can be run explicitly, but only published workflows resolve {{live.*}} references. ' +
+        'A step whose request this device has not trusted yet (it arrived by an import, a join or a tool, ' +
+        "and nobody at the device trusted it) is sent without its scripts and without the device's " +
+        'secrets; where it went without either, the run fails at that step with failedPhase held and what ' +
+        'it went without in message, the step is not sent again and no capture is written — trust the ' +
+        'request in the app, then run again. ' +
         'A failure on a 429 or 503 whose Retry-After asks for a wait is answered with serverWaitUntil; ' +
         'until that time (at most an hour) the workflow is not run again under that environment — the ' +
         'call answers ok: false, refused: true and the time left. Nothing lifts it: wait, then run again. ' +

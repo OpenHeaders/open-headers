@@ -23,6 +23,12 @@
  * can leave those entries untouched while committing the successful
  * ones atomically.
  *
+ * Trust at arrival: a call this device held back whose send went without
+ * a script or a secret has no verdict to take. The step fails by what it
+ * went without, before its criteria and its captures are read, and is not
+ * sent again by a retry or a poll; a held call that went without nothing
+ * runs as any other.
+ *
  * Backwards compatibility with Phase A–H linear workflows:
  *   - A step with `dependsOn` undefined implicitly depends on the
  *     PREVIOUS step in declared order (the first step is still a
@@ -45,6 +51,7 @@
  * fetch → apply extractors → advance.
  */
 
+import { heldSendLine } from '../arrival-trust';
 import { DEFAULT_RETRY_DELAY_MS, MAX_POLL_DELAY_MS, MAX_POLL_TOTAL_MS, MAX_RETRY_DELAY_MS } from '../schemas/live';
 import type { ExecutedRequestSnapshot } from '../types';
 import type {
@@ -60,7 +67,14 @@ import { type CriteriaVerdict, judgeCriteria, resolveCriteria } from './criteria
 import { applyExtractor, type StepResponse } from './extractor';
 import { matchStatus, unmetGateClauses } from './gate-evaluator';
 import { comparePriority, priorityValue } from './priority-evaluator';
-import type { AttemptRetryCause, SessionClose, StepFailurePhase, StepProduct, WorkflowRunEvent } from './run-events';
+import {
+  type AttemptRetryCause,
+  HELD_STEP_PHASE,
+  type SessionClose,
+  type StepFailurePhase,
+  type StepProduct,
+  type WorkflowRunEvent,
+} from './run-events';
 import { stepsThisRunCannotRun } from './run-requirements';
 import { untilStopped } from './run-stop';
 import { obeyedServerWait, type ServerAnswer, serverWaitRefusal, serverWaitUntil } from './server-wait';
@@ -672,6 +686,7 @@ async function walkChain(
         const answered = attempt.response.snapshot;
         attempt = {
           ok: false,
+          phase: 'fetch',
           reason: serverWaitRefusal(wait.ms),
           attempts: sends,
           ...(answered !== undefined ? { snapshot: answered } : {}),
@@ -704,7 +719,7 @@ async function walkChain(
         stepId,
         settlement: {
           state: 'failed',
-          phase: 'fetch',
+          phase: attempt.phase,
           reason: attempt.reason,
           attempts,
           maxAttempts,
@@ -716,7 +731,7 @@ async function walkChain(
         ...productOf(failed),
       });
       await finish(false);
-      return { ...failure(step.id, 'fetch', attempt.reason), attemptsMade: attempts };
+      return { ...failure(step.id, attempt.phase, attempt.reason), attemptsMade: attempts };
     }
     const response = attempt.response;
     noteAnswerer(stepId, response.snapshot?.executedOn);
@@ -822,9 +837,27 @@ async function walkChain(
 
 // ── Retry policy ──────────────────────────────────────────────────
 
-type StepAttemptOutcome =
-  | { ok: true; response: StepResponse; attempts: number }
-  | { ok: false; reason: string; attempts: number; snapshot?: ExecutedRequestSnapshot };
+type StepAttemptOutcome = { ok: true; response: StepResponse; attempts: number } | FailedStepAttempt;
+
+interface FailedStepAttempt {
+  ok: false;
+  /** `held`: the send went without a script or a secret; `fetch`: every other way a call fails before its answer is read. */
+  phase: 'fetch' | typeof HELD_STEP_PHASE;
+  reason: string;
+  attempts: number;
+  snapshot?: ExecutedRequestSnapshot;
+}
+
+/**
+ * The failure of a call this device held back, by the executor's record of
+ * the exchange — the answer that came, or the send that failed too. `null`
+ * for a send that is not held, and for a held one that went without nothing.
+ */
+function heldAttempt(snapshot: ExecutedRequestSnapshot | undefined, attempts: number): FailedStepAttempt | null {
+  if (snapshot === undefined) return null;
+  const reason = heldSendLine(snapshot);
+  return reason === null ? null : { ok: false, phase: HELD_STEP_PHASE, reason, attempts, snapshot };
+}
 
 function productOf(snapshot: ExecutedRequestSnapshot | undefined): { product?: StepProduct } {
   return snapshot === undefined ? {} : { product: { kind: 'response', snapshot } };
@@ -872,6 +905,9 @@ interface ServerWaitWatch {
  * A response that is retried and asks for a wait is obeyed: the next
  * attempt leaves no sooner than the server asked. An ask longer than a
  * retry may wait ends the retries, and the step fails by that ask.
+ *
+ * A held send that went without a script or a secret ends the attempts
+ * where it is met — answered or failed, it would go without the same again.
  */
 async function executeStepWithRetry(
   step: CallWorkflowStep,
@@ -913,18 +949,23 @@ async function executeStepWithRetry(
       if (stopCame()) return { stopped: true };
       lastError = err instanceof Error ? err.message : String(err);
       lastSnapshot = err instanceof StepExecutionError ? err.snapshot : undefined;
+      const held = heldAttempt(lastSnapshot, attempt);
+      if (held !== null) return held;
       if (policy && attempt < maxAttempts) {
         onRetry?.(attempt, { kind: 'error', message: lastError }, retryDelayMs(policy, attempt + 1));
       }
       continue;
     }
     serverWait.note(response);
+    const held = heldAttempt(response.snapshot, attempt);
+    if (held !== null) return held;
     if (policy?.retryOn && attempt < maxAttempts && matchStatus(response.status, policy.retryOn)) {
       const own = retryDelayMs(policy, attempt + 1);
       const wait = obeyedServerWait(response, own, MAX_RETRY_DELAY_MS, serverWait.now);
       if (wait.kind === 'too-long') {
         return {
           ok: false,
+          phase: 'fetch',
           reason: serverWaitRefusal(wait.ms),
           attempts: attempt,
           ...(response.snapshot !== undefined ? { snapshot: response.snapshot } : {}),
@@ -938,6 +979,7 @@ async function executeStepWithRetry(
   }
   return {
     ok: false,
+    phase: 'fetch',
     reason: maxAttempts > 1 ? `${lastError} (after ${maxAttempts} attempts)` : lastError,
     attempts: maxAttempts,
     ...(lastSnapshot !== undefined ? { snapshot: lastSnapshot } : {}),

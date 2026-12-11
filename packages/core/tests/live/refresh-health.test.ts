@@ -51,4 +51,13 @@ describe('classifyRefreshHealth (WS-C C7)', () => {
     const outcome = failure({ failedStepId: 'fetch-data', partialStepStatuses: new Map([['fetch-data', 401]]) });
     expect(classifyRefreshHealth(outcome, new Set(['mint-token']))).toBe('auth-failing');
   });
+
+  it('gives a step this device held back no health — neither its 401 nor its credential says one', () => {
+    const outcome = failure({
+      failedStepId: 'mint-token',
+      failedPhase: 'held',
+      partialStepStatuses: new Map([['mint-token', 401]]),
+    });
+    expect(classifyRefreshHealth(outcome, new Set(['mint-token']))).toBeUndefined();
+  });
 });

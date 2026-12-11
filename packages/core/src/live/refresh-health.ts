@@ -19,6 +19,10 @@
  *      unreachable) or at extraction.
  *   3. Else → `source-failing`.
  *
+ * A step this device held back (trust at arrival) is neither: the source
+ * and the credential were never asked as the request was written. It has
+ * no health, so the row keeps the one it had and nothing rides to a peer.
+ *
  * Pure — the host derives `credentialStepIds` from its stores and passes
  * the failure outcome in. Success is never classified here; the producer
  * stamps `'ok'` directly on a successful run.
@@ -26,15 +30,17 @@
 
 import type { RefreshHealth } from '../types/live-cache';
 import type { ChainRunFailure } from './chain-runner';
+import { HELD_STEP_PHASE } from './run-events';
 
 /** HTTP statuses that unambiguously signal an auth failure. */
 const AUTH_REJECTION_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 export function classifyRefreshHealth(
   // All the classifier reads of a failure — a run that failed in another realm hands back no more.
-  outcome: Pick<ChainRunFailure, 'failedStepId' | 'partialStepStatuses'>,
+  outcome: Pick<ChainRunFailure, 'failedStepId' | 'failedPhase' | 'partialStepStatuses'>,
   credentialStepIds: ReadonlySet<string>,
-): Exclude<RefreshHealth, 'ok'> {
+): Exclude<RefreshHealth, 'ok'> | undefined {
+  if (outcome.failedPhase === HELD_STEP_PHASE) return undefined;
   const status = outcome.partialStepStatuses.get(outcome.failedStepId);
   if (status !== undefined && AUTH_REJECTION_STATUSES.has(status)) return 'auth-failing';
   if (credentialStepIds.has(outcome.failedStepId)) return 'auth-failing';

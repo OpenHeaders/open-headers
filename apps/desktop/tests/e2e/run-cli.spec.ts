@@ -7,7 +7,9 @@
  * the way CI would — env-resolved connection, reporters, exit codes.
  *
  * Proven here: a held collection's run (the scripted request an error
- * row, exit 1, until the collection is trusted), the pass/fail law
+ * row, exit 1, until the collection is trusted), a workflow's step on
+ * that held request (an error row and the held phase, exit 1, until the
+ * same trust), the pass/fail law
  * (assertions outrank status; an assertion-less 4xx fails; a failed
  * run exits 1 AFTER the report),
  * `--bail` skip semantics, the junit `--output` + stderr-summary
@@ -244,6 +246,36 @@ test('seed two requests; held, the run reports the scripted one as an error and 
   expect(human.stdout).toMatch(/1 passed · 0 failed · 1 error ·/);
 });
 
+test('held, a workflow whose step runs the scripted request reports that step as an error and exits 1', async () => {
+  const { requests } = (await callTool('requests_list', {})) as { requests: Array<{ uid: string; name: string }> };
+  const asserted = requests.find((request) => request.name === 'Asserted');
+  await callTool('workflows_save', {
+    workflow: {
+      name: 'Checked echo',
+      published: true,
+      steps: [
+        {
+          id: 'check',
+          requestUid: asserted?.uid,
+          runScripts: true,
+          captures: [{ name: 'status', extractor: { kind: 'status-code' } }],
+        },
+      ],
+    },
+  });
+
+  const json = await oh(['run', 'workflow', 'Checked echo', '--reporter', 'json']);
+  expect(json.code).toBe(1);
+  const report = JSON.parse(json.stdout) as RunReport;
+  expect(report.ok).toBe(false);
+  expect(report.items).toEqual([expect.objectContaining({ name: 'check', status: 'error', error: HELD_ONE_SCRIPT })]);
+  expect(report.totals).toMatchObject({ items: 1, passed: 0, failed: 0, skipped: 0, errors: 1 });
+
+  const direct = await oh(['workflow', 'run', 'Checked echo']);
+  expect(direct.code).toBe(1);
+  expect(direct.stderr).toContain(`run failed at step check (held): ${HELD_ONE_SCRIPT}`);
+});
+
 // ── Trusted: passing items, assertions on a real wire ───────────────
 
 test('once the collection is trusted, the run passes and exits 0', async () => {
@@ -260,6 +292,13 @@ test('once the collection is trusted, the run passes and exits 0', async () => {
   expect(report.scripts?.available).toBe(true);
   const asserted = report.items.find((item) => item.name === 'Asserted');
   expect(asserted?.assertions).toEqual([expect.objectContaining({ name: 'status is 200', passed: true })]);
+
+  // The workflow that was refused its held step runs it now, script and all.
+  const workflowRun = await oh(['run', 'workflow', 'Checked echo', '--reporter', 'json']);
+  expect(workflowRun.code).toBe(0);
+  const workflowReport = JSON.parse(workflowRun.stdout) as RunReport;
+  expect(workflowReport.items).toEqual([expect.objectContaining({ name: 'check', status: 'passed' })]);
+  expect((await oh(['workflow', 'run', 'Checked echo'])).code).toBe(0);
 });
 
 // ── The pass/fail law on real sends ─────────────────────────────────

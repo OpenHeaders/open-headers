@@ -4,10 +4,9 @@
  * nothing.
  */
 
-import type { ExecutedHeldBack, HeldBackScript, SentAsWrittenReference } from '@openheaders/core/types';
 import { describe, expect, it } from 'vitest';
-import { heldSendLine } from '../../../src/live/request-exec/held-send-line';
-import { HELD_REFERENCE_HINT } from '../../../src/live/request-exec/unresolved-references';
+import { heldSendLine } from '../../src/arrival-trust';
+import type { ExecutedHeldBack, HeldBackScript, SentAsWrittenReference } from '../../src/types';
 
 const line = (went: string): string =>
   `This device has not trusted this request yet: ${went}. Trust it in the app, then run again.`;
@@ -19,7 +18,11 @@ const script = (kind: HeldBackScript['kind']): HeldBackScript => ({
   name: 'Ping',
 });
 
-const held = (reference: string): SentAsWrittenReference => ({ reference, hint: HELD_REFERENCE_HINT, kind: 'held' });
+const held = (reference: string): SentAsWrittenReference => ({
+  reference,
+  hint: 'Not read: this device has not trusted this request yet.',
+  kind: 'held',
+});
 
 describe('the line of a held send', () => {
   it('is none for a send that is not held, and for a held one that went without nothing', () => {

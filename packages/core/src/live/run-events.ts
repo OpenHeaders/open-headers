@@ -56,8 +56,22 @@ export type AttemptRetryCause =
  */
 export type StepHoldCause = { kind: 'server'; waitMs: number } | { kind: 'pace'; waitMs: number };
 
+/**
+ * The phase of a call this device held back (trust at arrival) whose send
+ * went without a script or a secret: the answer has no verdict to take.
+ */
+export const HELD_STEP_PHASE = 'held';
+
 /** Which part of a step broke: of a call, or the session action itself. */
-export type StepFailurePhase = 'fetch' | 'extract' | 'graph' | 'criteria' | 'listen' | 'send' | 'expect';
+export type StepFailurePhase =
+  | 'fetch'
+  | 'extract'
+  | 'graph'
+  | 'criteria'
+  | 'listen'
+  | 'send'
+  | 'expect'
+  | typeof HELD_STEP_PHASE;
 
 /** How a session closed when its run ended. */
 export interface SessionClose {

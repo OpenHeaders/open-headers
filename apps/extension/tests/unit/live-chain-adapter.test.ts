@@ -523,6 +523,54 @@ describe('extract-phase failures', () => {
   });
 });
 
+// ── A step this device holds back (trust at arrival) ─────────────
+
+describe('a step whose request this device holds back', () => {
+  const HELD_LINE =
+    'This device has not trusted this request yet: 1 script not run. Trust it in the app, then run again.';
+  const heldAnswer = () =>
+    makeSnapshot(JSON.stringify({ access_token: 'tok-abc' }), {
+      heldBack: { scripts: [{ kind: 'post-response', level: 'request', uid: 'reqlogin1', name: 'Login' }] },
+    });
+
+  it('fails the run by what the send went without: sent once, nothing committed or published', async () => {
+    getRequestMock.mockReturnValue(makeRequest());
+    executeForLiveChainMock.mockResolvedValue(heldAnswer());
+    const workflow = makeWorkflow({ steps: [makeStep({ runScripts: true, retry: { maxAttempts: 3, delayMs: 0 } })] });
+
+    await expect(
+      adapterModule.liveChainAdapter.refreshWorkflow({ workspaceId: 'ws-1', workflow, environmentId: null }),
+    ).rejects.toMatchObject({ name: 'ChainRefreshError', failedStepId: 'login', failedPhase: 'held' });
+
+    expect(executeForLiveChainMock).toHaveBeenCalledTimes(1);
+    expect(putWorkflowRunCacheMock).not.toHaveBeenCalled();
+    expect(publishLiveVariablesProducedByRunMock).not.toHaveBeenCalled();
+    expect(recordRefreshErrorMock).toHaveBeenCalledTimes(1);
+    const [errInput] = recordRefreshErrorMock.mock.calls[0];
+    expect(errInput).toMatchObject({ failedStepId: 'login', message: HELD_LINE, extractorOk: true });
+  });
+
+  it('records no health for it, on its credential step too — neither the source nor the credential failed', async () => {
+    getRequestMock.mockReturnValue(makeRequest());
+    executeForLiveChainMock.mockResolvedValue(heldAnswer());
+    deriveExecutionPolicyForWorkflowMock.mockReturnValueOnce({
+      policy: 'exclusive',
+      reasons: [{ kind: 'totp', vaultName: 'seed' }],
+      credentialStepIds: new Set(['login']),
+    });
+
+    await expect(
+      adapterModule.liveChainAdapter.refreshWorkflow({
+        workspaceId: 'ws-1',
+        workflow: makeWorkflow(),
+        environmentId: null,
+      }),
+    ).rejects.toBeInstanceOf(adapterModule.ChainRefreshError);
+
+    expect(recordRefreshErrorMock.mock.calls[0][0].refreshHealth).toBeUndefined();
+  });
+});
+
 // ── 7. Cross-workspace dispatch (MWPT-FULL session #19) ──────────
 //
 // The previous Active-workspace guard refused to run the chain when
