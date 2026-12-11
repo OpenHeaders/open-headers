@@ -108,15 +108,12 @@ export interface CookiePasteFill {
    *  cookie's. */
   adopted: boolean;
   ignored: readonly string[];
-  /** The filled expiry is already past — the browser drops it on arrival. */
-  expired: boolean;
 }
 
 export function fillFromPaste(
   form: CookieEditFormValues,
   pasted: PastedCookie,
   jar: readonly SiteJarCookie[],
-  now: number = Date.now(),
 ): CookiePasteFill {
   const { form: after, adopted } = planPastedCookie(form, pasted, jar);
   const { stated } = pasted;
@@ -132,7 +129,6 @@ export function fillFromPaste(
     whole: stated !== undefined,
     adopted,
     ignored: pasted.ignored,
-    expired: isEditFormExpired(after, now),
   };
 }
 

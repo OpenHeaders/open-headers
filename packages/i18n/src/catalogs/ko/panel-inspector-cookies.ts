@@ -230,7 +230,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': '나머지는 기존 쿠키에서 가져옴',
   'panel.inspector.cookies.edit.paste.ignored': '무시됨: {list}',
   'panel.inspector.cookies.edit.paste.unread': '읽지 못함: {count}',
-  'panel.inspector.cookies.edit.paste.expired': '이미 만료됨',
   'panel.inspector.cookies.edit.paste.undo': '실행 취소',
   'panel.inspector.cookies.edit.paste.undoAll': '모두 실행 취소',
   'panel.inspector.cookies.edit.paste.chip.trigger': '붙여넣기로 교체됨 — 클릭하여 비교',

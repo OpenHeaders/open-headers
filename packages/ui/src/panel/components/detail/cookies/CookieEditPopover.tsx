@@ -335,11 +335,11 @@ function CookieEditFormBody({
   const activeFillRef = useRef(activeFill);
   activeFillRef.current = activeFill;
   const pasteTokenRef = useRef(0);
-  const fillFromPasted = (pasted: PastedCookie, now: number): void => {
+  const fillFromPasted = (pasted: PastedCookie): void => {
     const token = ++pasteTokenRef.current;
     const land = (site: readonly SiteJarCookie[]): void => {
       const standing = activeFillRef.current;
-      const fill = fillFromPaste(valuesRef.current, pasted, site, now);
+      const fill = fillFromPaste(valuesRef.current, pasted, site);
       // The same text pasted again changes nothing — the standing
       // fill (and its way back) stays as it is.
       if (fillChangedNothing(fill) && standing !== null) return;

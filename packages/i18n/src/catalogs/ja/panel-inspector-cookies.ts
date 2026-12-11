@@ -233,7 +233,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': '残りは既存の Cookie から',
   'panel.inspector.cookies.edit.paste.ignored': '無視: {list}',
   'panel.inspector.cookies.edit.paste.unread': '読み取れず: {count}',
-  'panel.inspector.cookies.edit.paste.expired': '期限切れ',
   'panel.inspector.cookies.edit.paste.undo': '元に戻す',
   'panel.inspector.cookies.edit.paste.undoAll': 'すべて元に戻す',
   'panel.inspector.cookies.edit.paste.chip.trigger': '貼り付けで置き換え — クリックして比較',

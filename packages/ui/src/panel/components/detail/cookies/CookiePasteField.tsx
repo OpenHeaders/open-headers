@@ -7,9 +7,13 @@
  * apart by a dashed outline and the fill glyph, with a caption that is
  * ALWAYS there — idle it says the row is optional and what it does,
  * after a paste it says what was read and offers Undo, on text it
- * can't use it says why. One line that changes its words, so nothing
- * below it shifts. The same glyph then marks each field the paste
- * filled (the form mounts it on the labels).
+ * can't use it says why. One line that changes its words, Undo drawn
+ * as part of it, so a paste leaves the fields below where they were;
+ * only words too long for the line (a name that an existing cookie
+ * holds, attributes the form ignores) take a second one. What Save will
+ * do with the cookie — that its expiry is already past, say — is the
+ * form's to say, beside Save. The same glyph then marks each field the
+ * paste filled (the form mounts it on the labels).
  *
  * Reading is a transform, never a write: nothing reaches the jar until
  * Save, so the fill happens on the paste itself (or Enter on typed
@@ -51,8 +55,8 @@ interface CookiePasteFieldProps {
   /** The fill still standing in the form — `null` once nothing it
    *  changed is left. */
   fill: CookiePasteFill | null;
-  /** The one cookie a paste held, and when it was read. */
-  onPasted: (cookie: PastedCookie, now: number) => void;
+  /** The one cookie a paste held. */
+  onPasted: (cookie: PastedCookie) => void;
   onUndo: () => void;
   disabled: boolean;
   /** How many cookies the form's checklist currently holds, `null` when
@@ -72,8 +76,7 @@ export function CookiePasteField({ fill, onPasted, onUndo, disabled, listed, onL
 
   const read = (raw: string): void => {
     if (raw.trim() === '') return;
-    const now = Date.now();
-    const { cookies, unread: notRead } = readCookiePaste(raw, now);
+    const { cookies, unread: notRead } = readCookiePaste(raw, Date.now());
     if (cookies.length > 1 && onList !== undefined) {
       setText('');
       setFailure(null);
@@ -90,7 +93,7 @@ export function CookiePasteField({ fill, onPasted, onUndo, disabled, listed, onL
     setFailure(null);
     setUnread(notRead);
     onList?.(null);
-    onPasted(cookies[0], now);
+    onPasted(cookies[0]);
   };
 
   const placeholder = t('panel.inspector.cookies.edit.paste.placeholder');
@@ -154,7 +157,6 @@ export function CookiePasteField({ fill, onPasted, onUndo, disabled, listed, onL
               fill.ignored.length > 0
                 ? t('panel.inspector.cookies.edit.paste.ignored', { list: fill.ignored.join(', ') })
                 : '',
-              fill.expired ? t('panel.inspector.cookies.edit.paste.expired') : '',
               notReadNote,
             ]
               .filter(Boolean)

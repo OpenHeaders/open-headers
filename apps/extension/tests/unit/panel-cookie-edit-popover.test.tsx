@@ -494,13 +494,14 @@ describe('paste row (add mode)', () => {
     expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/');
   });
 
-  it('names what a Set-Cookie line carried that the form ignores, and an expiry already past', async () => {
+  it('names what a Set-Cookie line carried that the form ignores, and leaves an expiry already past to the sentence beside Save', async () => {
     renderAddPopover();
     await screen.findByText('Add cookie');
 
     paste('session=abc123; Max-Age=0; Priority=High');
 
-    expect(screen.getByText('Filled the whole cookie · ignored: Priority=High · already expired')).toBeTruthy();
+    expect(screen.getByText('Filled the whole cookie · ignored: Priority=High')).toBeTruthy();
+    expect(screen.getByText('This expiry is already past — the browser would store nothing.')).toBeTruthy();
   });
 
   it('fills every field from pasted console code, as the browser would take it', async () => {

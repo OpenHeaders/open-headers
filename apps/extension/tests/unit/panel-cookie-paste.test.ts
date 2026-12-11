@@ -196,7 +196,7 @@ describe('planPastedCookies', () => {
 describe('fillFromPaste', () => {
   it('keeps the form as it stood, and names Name and Value as what a pair decided', () => {
     const form = blankForm({ name: 'draft' });
-    const fill = fillFromPaste(form, readOne('session=abc123'), [], NOW);
+    const fill = fillFromPaste(form, readOne('session=abc123'), []);
     expect(fill.before).toBe(form);
     expect(fill.after).toEqual({ ...form, name: 'session', value: 'abc123' });
     expect(fill.fields).toEqual(['name', 'value']);
@@ -204,7 +204,7 @@ describe('fillFromPaste', () => {
   });
 
   it('names every field for a Set-Cookie line that states a Domain', () => {
-    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Domain=openheaders.io; Secure'), [], NOW);
+    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Domain=openheaders.io; Secure'), []);
     expect(fill.fields).toEqual([
       'name',
       'value',
@@ -220,7 +220,7 @@ describe('fillFromPaste', () => {
   });
 
   it('leaves Domain out when the line did — the host the form named still stands', () => {
-    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Path=/; Secure'), [], NOW);
+    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Path=/; Secure'), []);
     expect(fill.fields).not.toContain('domain');
     expect(fill.fields).toContain('hostOnly');
   });
@@ -232,22 +232,21 @@ describe('fillFromPaste', () => {
       stated: { domain: 'staging.openheaders.io', hostOnly: true },
       ignored: [],
     };
-    const fill = fillFromPaste(blankForm(), pasted, [], NOW);
+    const fill = fillFromPaste(blankForm(), pasted, []);
     expect(fill.after.hostOnly).toBe(true);
     expect(fill.fields).toContain('domain');
     expect(fill.whole).toBe(true);
   });
 
-  it('carries what the line left unapplied and whether its expiry is already past', () => {
-    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Max-Age=0; Priority=High'), [], NOW);
+  it('carries what the line left unapplied', () => {
+    const fill = fillFromPaste(blankForm(), readOne('session=abc123; Max-Age=0; Priority=High'), []);
     expect(fill.ignored).toEqual(['Priority=High']);
-    expect(fill.expired).toBe(true);
   });
 
   it('fills the form as the cookie the jar holds when a pair names it — every field decided, Undo the way back', () => {
     const held = jarCookie({ domain: '.openheaders.io', hostOnly: false, path: '/account' });
     const form = blankForm({ name: 'draft', path: '/api' });
-    const fill = fillFromPaste(form, readOne('session=rotated'), [held], NOW);
+    const fill = fillFromPaste(form, readOne('session=rotated'), [held]);
     expect(fill.after).toMatchObject({
       name: 'session',
       value: 'rotated',
@@ -286,13 +285,13 @@ describe('fillFromPaste', () => {
     const jar = [jarCookie({ domain: '.openheaders.io', hostOnly: false }), jarCookie({ path: '/account' })];
     const pasted = readOne('session=rotated');
     const [row] = planPastedCookies([pasted], blankForm(), jar);
-    expect(fillFromPaste(blankForm(), pasted, jar, NOW).after).toEqual(row.form);
+    expect(fillFromPaste(blankForm(), pasted, jar).after).toEqual(row.form);
   });
 
   it('leaves a pair whose name the page is not sent a new cookie under the form', () => {
     const elsewhere = jarCookie({ domain: 'docs.openheaders.io', sendable: false });
     const form = blankForm();
-    const fill = fillFromPaste(form, readOne('session=rotated'), [elsewhere], NOW);
+    const fill = fillFromPaste(form, readOne('session=rotated'), [elsewhere]);
     expect(fill.after).toEqual({ ...form, name: 'session', value: 'rotated' });
     expect(fill.fields).toEqual(['name', 'value']);
     expect(fill.adopted).toBe(false);
@@ -300,7 +299,7 @@ describe('fillFromPaste', () => {
 
   it('never lays a cookie pasted whole over the held one — it is filled as stated', () => {
     const held = jarCookie();
-    const fill = fillFromPaste(blankForm(), readOne('Set-Cookie: session=rotated; Path=/'), [held], NOW);
+    const fill = fillFromPaste(blankForm(), readOne('Set-Cookie: session=rotated; Path=/'), [held]);
     expect(fill.after).toMatchObject({ httpOnly: false, secure: false, sameSite: 'unspecified' });
     expect(fill.after.storeId).toBeUndefined();
     expect(fill.adopted).toBe(false);
@@ -310,7 +309,7 @@ describe('fillFromPaste', () => {
 
 describe('a fill, field by field', () => {
   const hand = () => blankForm({ name: 'draft', path: '/api', sameSite: 'strict' });
-  const pasted = () => fillFromPaste(hand(), readOne('session=abc123; Path=/account; Secure'), [], NOW);
+  const pasted = () => fillFromPaste(hand(), readOne('session=abc123; Path=/account; Secure'), []);
 
   it('holds every field it decided until that field is edited', () => {
     const fill = pasted();
@@ -339,7 +338,7 @@ describe('a fill, field by field', () => {
 
   it('takes an expiry back as one thing — the date and the session switch together', () => {
     const dated = blankForm({ session: false, expirationDate: NOW_SEC + 60 });
-    const fill = fillFromPaste(dated, readOne('session=abc123; Path=/'), [], NOW);
+    const fill = fillFromPaste(dated, readOne('session=abc123; Path=/'), []);
     expect(fill.after.session).toBe(true);
     const back = undoFillField(fill.after, fill, 'expires');
     expect(back.session).toBe(false);
@@ -355,14 +354,14 @@ describe('a fill, field by field', () => {
   it('knows a paste that changed nothing', () => {
     const fill = pasted();
     expect(fillChangedNothing(fill)).toBe(false);
-    expect(
-      fillChangedNothing(fillFromPaste(fill.after, readOne('session=abc123; Path=/account; Secure'), [], NOW)),
-    ).toBe(true);
+    expect(fillChangedNothing(fillFromPaste(fill.after, readOne('session=abc123; Path=/account; Secure'), []))).toBe(
+      true,
+    );
   });
 
   it('a paste on a standing fill keeps the hand-left form as the way back, and the earlier marks', () => {
     const first = pasted();
-    const second = stackPasteFill(fillFromPaste(first.after, readOne('token=def456'), [], NOW), first);
+    const second = stackPasteFill(fillFromPaste(first.after, readOne('token=def456'), []), first);
     expect(second.before).toEqual(hand());
     expect(second.after).toMatchObject({ name: 'token', value: 'def456', path: '/account' });
     expect(second.fields).toEqual(first.fields);

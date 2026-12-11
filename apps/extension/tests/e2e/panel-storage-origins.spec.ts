@@ -2425,9 +2425,16 @@ test('one pasted name and value fills the form as the cookie the page is already
   }).toPass({ timeout: 15_000 });
 
   // A name the page is not sent: Name and Value alone, the form's host stands.
+  // The caption keeps its one line, Undo in it: the paste leaves the fields where they were.
+  // Its laid-out height: the form's box is still growing in as it opens.
+  const captionHeight = (): Promise<number> =>
+    form.locator('.dt-cookie-paste-status').evaluate((caption: HTMLElement) => caption.offsetHeight);
   await add.click();
+  const idleCaption = await captionHeight();
   await paste(`${NAME}_free=1`);
   await expect(form).toContainText('Filled Name and Value');
+  await expect(form.getByRole('button', { name: 'Undo all' })).toBeVisible();
+  expect(await captionHeight()).toBe(idleCaption);
   await expect(form).not.toContainText('the rest from the existing cookie');
   await expect(domainField).toHaveText(APP_HOST);
 

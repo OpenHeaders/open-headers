@@ -223,7 +223,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': '其余来自已有的 Cookie',
   'panel.inspector.cookies.edit.paste.ignored': '已忽略：{list}',
   'panel.inspector.cookies.edit.paste.unread': '未读取：{count}',
-  'panel.inspector.cookies.edit.paste.expired': '已过期',
   'panel.inspector.cookies.edit.paste.undo': '撤销',
   'panel.inspector.cookies.edit.paste.undoAll': '全部撤销',
   'panel.inspector.cookies.edit.paste.chip.trigger': '已被粘贴内容替换 — 点击比较',

@@ -235,7 +235,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': 'der Rest vom vorhandenen Cookie',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoriert: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'nicht gelesen: {count}',
-  'panel.inspector.cookies.edit.paste.expired': 'bereits abgelaufen',
   'panel.inspector.cookies.edit.paste.undo': 'Rückgängig',
   'panel.inspector.cookies.edit.paste.undoAll': 'Alles rückgängig',
   'panel.inspector.cookies.edit.paste.chip.trigger': 'Durch das Eingefügte ersetzt — zum Vergleichen klicken',

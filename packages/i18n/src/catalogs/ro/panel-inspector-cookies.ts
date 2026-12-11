@@ -228,7 +228,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': 'restul, din cookie-ul existent',
   'panel.inspector.cookies.edit.paste.ignored': 'ignorat: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'necitit: {count}',
-  'panel.inspector.cookies.edit.paste.expired': 'deja expirat',
   'panel.inspector.cookies.edit.paste.undo': 'Anulare',
   'panel.inspector.cookies.edit.paste.undoAll': 'Anulare totală',
   'panel.inspector.cookies.edit.paste.chip.trigger': 'Înlocuit de textul lipit — clic pentru comparare',

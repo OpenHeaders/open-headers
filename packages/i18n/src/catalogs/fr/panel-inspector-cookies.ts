@@ -223,7 +223,6 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.restFromHeld': 'le reste vient du cookie existant',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoré : {list}',
   'panel.inspector.cookies.edit.paste.unread': 'non lu : {count}',
-  'panel.inspector.cookies.edit.paste.expired': 'déjà expiré',
   'panel.inspector.cookies.edit.paste.undo': 'Annuler',
   'panel.inspector.cookies.edit.paste.undoAll': 'Tout annuler',
   'panel.inspector.cookies.edit.paste.chip.trigger': 'Remplacé par le collage — cliquer pour comparer',

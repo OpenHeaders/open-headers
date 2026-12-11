@@ -662,7 +662,8 @@
  * dashed outline with the fill glyph, ruled off from the field grid.
  * The caption under it is always there (optional + what it does, then
  * what a paste filled with its Undo, or why it couldn't), so its line
- * is reserved and nothing below shifts. */
+ * is reserved: a paste leaves the fields where they were. Only words
+ * too long for the line take a second one. */
 .dt-cookie-paste {
   display: flex;
   flex-direction: column;
@@ -685,6 +686,15 @@
   min-height: 17px;
   font-size: 11px;
   color: var(--dt-text-muted);
+}
+/* Undo is part of the caption's line — its text size and its height. */
+.dt-cookie-paste-status .ant-btn {
+  flex: none;
+  height: auto;
+  padding: 0;
+  border: none;
+  font-size: inherit;
+  line-height: inherit;
 }
 .dt-cookie-paste-status--done .anticon-check {
   margin-right: 4px;
