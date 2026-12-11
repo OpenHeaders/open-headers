@@ -405,6 +405,15 @@ async function holdTheCollection(): Promise<string> {
   return seeded.collection.uid;
 }
 
+/** A loopback port nothing listens on. */
+async function aClosedPort(): Promise<number> {
+  const idle = createServer();
+  await new Promise<void>((resolve) => idle.listen(0, '127.0.0.1', resolve));
+  const closed = (idle.address() as AddressInfo).port;
+  await new Promise<void>((resolve) => idle.close(() => resolve()));
+  return closed;
+}
+
 describe('runs_execute on a collection this device holds back', () => {
   it('reports a request that ran none of its scripts as an error, never a pass: the send went, no assertion was made', async () => {
     installFakeScriptRuntime();
@@ -495,6 +504,29 @@ describe('runs_execute on a collection this device holds back', () => {
     expect(report.items.map((item) => item.status)).toEqual(['error', 'skipped']);
     expect(report.totals).toEqual({ items: 2, passed: 0, failed: 0, skipped: 1, errors: 1 });
     expect(hits).toEqual(['/ok?first']);
+  });
+
+  it('says the hold over a send that failed too: a status no assertion judged, and a send that was refused', async () => {
+    installFakeScriptRuntime();
+    await saveRequest({
+      name: 'Boom',
+      url: `http://127.0.0.1:${port}/boom`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await saveRequest({
+      name: 'Refused',
+      url: `http://127.0.0.1:${await aClosedPort()}/refused`,
+      postResponseScript: 'oh.test("body ok", () => true)',
+    });
+    await holdTheCollection();
+
+    const report = await runTarget({ kind: 'collection', ref: 'My Requests' });
+
+    expect(report.items.map((item) => item.name)).toEqual(['Boom', 'Refused']);
+    expect(report.items[0]).toMatchObject({ status: 'error', httpStatus: 500, error: heldLine('1 script not run') });
+    expect(report.items[1]).toMatchObject({ status: 'error', error: heldLine('1 script not run') });
+    expect(report.items[1].httpStatus).toBeUndefined();
+    expect(report.totals).toEqual({ items: 2, passed: 0, failed: 0, skipped: 0, errors: 2 });
   });
 
   it('runs the same collection’s scripts once it is trusted, and passes', async () => {
