@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Release-versioned link refresh for the docs pages that pin a tag:
- * download links (`updates.openheaders.com/dl/v<tag>/…`) and the
+ * download links (`updates.openheaders.com/dl/v<tag>/…`), a release
+ * file an install command names beside its link, and the
  * `ghcr.io/openheaders/ohd:<tag>` image references. Reads the stable
  * feed, rewrites every pin to the current release, and probes each
  * rewritten URL/tag before anything lands on disk — a link never ships
- * unverified. Part of the release ritual (run after a promotion), not
- * of CI: the drift gate stays network-free.
+ * unverified, and a command names only a file the pages link. Part of
+ * the release ritual (run after a promotion), not of CI: the drift
+ * gate stays network-free.
  *
  * Run: node docs-site/scripts/update-download-links.mjs [--check]
  * --check probes without writing (exit 1 when pages are stale).
@@ -48,17 +50,25 @@ function mdxPages(dir) {
 }
 
 const VERSION = /\d{4}\.\d+\.\d+/g;
+// A download link, or a release file named outside one (the argument of
+// an install command). The link is tried first, so a file name is only
+// ever matched bare.
+const PIN =
+  /https:\/\/updates\.openheaders\.com\/dl\/v[^)\s"]+|\b(?:open-headers[_-]|OpenHeaders-)\d{4}\.\d+\.\d+[\w.-]*\w/g;
 const probes = new Set();
+const namedFiles = new Map();
 let stale = 0;
 
 const rewrites = [];
 for (const file of mdxPages(DOCS_ROOT)) {
   const text = readFileSync(file, 'utf8');
   let next = text;
-  // Download links: the whole URL carries the tag twice (path + asset name).
-  next = next.replace(/https:\/\/updates\.openheaders\.com\/dl\/v[^)\s"]+/g, (url) => {
-    const fresh = url.replace(VERSION, desktopVersion);
-    probes.add(fresh);
+  // Download links carry the tag twice (path + asset name); a file named
+  // in a command carries it once.
+  next = next.replace(PIN, (pin) => {
+    const fresh = pin.replace(VERSION, desktopVersion);
+    if (pin.startsWith('https://')) probes.add(fresh);
+    else namedFiles.set(fresh, file);
     return fresh;
   });
   // Container image pins.
@@ -69,6 +79,13 @@ for (const file of mdxPages(DOCS_ROOT)) {
   if (next !== text) {
     stale++;
     rewrites.push({ file, next });
+  }
+}
+
+// A file a command names must be one a page links, so it is probed below.
+for (const [name, file] of namedFiles) {
+  if (![...probes].some((probe) => probe.endsWith(`/${name}`))) {
+    throw new Error(`${path.relative(DOCS_ROOT, file)} names ${name}, and no page links that file`);
   }
 }
 
