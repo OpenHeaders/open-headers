@@ -27,6 +27,7 @@ import {
   __resetCookieJarCacheForTests,
   invalidateJarCache,
   type SiteJarCookie,
+  setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import { jarToRow } from '@openheaders/ui/panel/data/cookies/cookie-model';
@@ -881,6 +882,8 @@ describe('paste checklist (add mode, several cookies)', () => {
       httpOnly: false,
       secure: true,
     });
+    // Every write of the batch names the page the checklist was opened on.
+    expect([held.pageOrigin, fresh.pageOrigin]).toEqual(['https://openheaders.io', 'https://openheaders.io']);
     await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
   });
 
@@ -987,6 +990,48 @@ describe('save chord', () => {
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'rotated' });
+  });
+});
+
+describe('the page a cookie is written for', () => {
+  function turnSecureOff(scopeUrl: string) {
+    // The jar is the browser's own: its rule on a plain cookie under a Secure one is known.
+    setCookieJarWriter({
+      engine: 'chromium',
+      set: vi.fn(() => Promise.resolve({ cookie: null })),
+      remove: vi.fn(() => Promise.resolve(false)),
+    });
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: makeJarCookie({ secure: false }) });
+    renderEditPopover({ ...bindingFor(), scopeUrl }, onSubmit);
+    return onSubmit;
+  }
+
+  it('saves Secure turned off on an https page’s cookie, the write naming the page', async () => {
+    const onSubmit = turnSecureOff(SCOPE_URL);
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.click(screen.getByRole('switch', { name: /Secure/ }));
+
+    const save = screen.getByRole('button', { name: /Save$/ });
+    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+    expect(screen.queryByText(/A Secure cookie named/)).toBeNull();
+    fireEvent.click(save);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'sid',
+      secure: false,
+      pageOrigin: 'https://openheaders.io',
+    });
+  });
+
+  it('holds the same edit on a plain http page and says why', async () => {
+    const onSubmit = turnSecureOff('http://openheaders.io/');
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.click(screen.getByRole('switch', { name: /Secure/ }));
+
+    expect(await screen.findByText(/A Secure cookie named “sid” already covers this host/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Save$/ }).hasAttribute('disabled')).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 

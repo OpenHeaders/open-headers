@@ -123,6 +123,15 @@ describe('formToEdit', () => {
     const edit = formToEdit({ ...emptyEditForm({ domain: 'openheaders.io' }), name: 'x', path: '' });
     expect(edit.path).toBe('/');
   });
+
+  it('names the page the cookie is written for by the origin of the address its jar is read through', () => {
+    const form = { ...emptyEditForm({ domain: 'app.openheaders.io' }), name: 'x' };
+    expect(formToEdit(form, 'https://app.openheaders.io/account?tab=2').pageOrigin).toBe('https://app.openheaders.io');
+    expect(formToEdit(form, 'http://app.openheaders.io:3000/').pageOrigin).toBe('http://app.openheaders.io:3000');
+    // No address, or one no jar is read through: the write names no page.
+    expect('pageOrigin' in formToEdit(form)).toBe(false);
+    expect('pageOrigin' in formToEdit(form, 'about:blank')).toBe(false);
+  });
 });
 
 describe('rowToKey', () => {

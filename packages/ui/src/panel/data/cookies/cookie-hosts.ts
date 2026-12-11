@@ -79,6 +79,12 @@ export function jarUrlOrigin(url: string): string | null {
   return httpUrl(url)?.origin ?? null;
 }
 
+/** Whether a jar is read through `https` — a cookie that is not Secure
+ *  is written through its jar's own scheme. */
+export function isHttpsJarUrl(url: string | undefined): boolean {
+  return url !== undefined && httpUrl(url)?.protocol === 'https:';
+}
+
 type PlacedCookie = Pick<JarCookie, 'domain' | 'secure'> & { hostOnly?: boolean };
 
 /**

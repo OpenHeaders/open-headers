@@ -132,6 +132,22 @@ describe('checkCookieWrite — what the browser refuses', () => {
     expect(blocks({ ...plain, path: '/admin/users' }, [makeJarCookie({ path: '/admin' })])[0]).toMatch(/Secure cookie/);
   });
 
+  it('holds that plain cookie only where its jar is read through plain http', () => {
+    const plain = { ...base, secure: false, domain: 'app.openheaders.io' };
+    const jar = [makeJarCookie()];
+    const through = (scopeUrl: string): readonly string[] =>
+      checkCookieWrite(t, plain, { engine: 'chromium', now: NOW, jar, scopeUrl }).blocks;
+    // From an https page the write replaces the Secure cookie, as the page's own script would.
+    expect(through('https://app.openheaders.io/home')).toEqual([]);
+    expect(through('http://app.openheaders.io/home')[0]).toMatch(/Secure cookie named “sid”/);
+    expect(through('not an address')[0]).toMatch(/Secure cookie named “sid”/);
+  });
+
+  it('holds no plain cookie under a Secure one where the jar is not known to be Chromium', () => {
+    const plain = { ...base, secure: false, domain: 'app.openheaders.io' };
+    expect(checkCookieWrite(t, plain, { now: NOW, jar: [makeJarCookie()] }).blocks).toEqual([]);
+  });
+
   it('lets a loopback host write a plain cookie beside a Secure one', () => {
     const plain = { ...base, secure: false, domain: '127.0.0.1' };
     expect(blocks(plain, [makeJarCookie({ domain: '127.0.0.1', hostOnly: true })])).toEqual([]);

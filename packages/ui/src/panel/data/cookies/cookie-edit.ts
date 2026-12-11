@@ -9,6 +9,7 @@
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
+import { jarUrlOrigin } from './cookie-hosts';
 import type { CookieJarEngine, JarCookie, JarCookieEdit, JarCookieKey } from './cookie-jar-cache';
 import { type CookieRow, jarToRow } from './cookie-model';
 import { cookiePartitionIdentity, cookiePartitionOf } from './cookie-partition';
@@ -150,9 +151,15 @@ export function emptyEditForm(seed: { domain?: string; secure?: boolean } = {}):
   };
 }
 
-/** The write payload — session drops `expirationDate`, unspecified drops
- *  `sameSite` so the browser sets the cookie without the attribute. */
-export function formToEdit(v: CookieEditFormValues): JarCookieEdit {
+/**
+ * The write payload — session drops `expirationDate`, unspecified drops
+ * `sameSite` so the browser sets the cookie without the attribute.
+ *
+ * @param scopeUrl the address the form's jar is read through; the write
+ *   names its origin as the page the cookie is written for
+ */
+export function formToEdit(v: CookieEditFormValues, scopeUrl?: string): JarCookieEdit {
+  const pageOrigin = scopeUrl === undefined ? null : jarUrlOrigin(scopeUrl);
   return {
     name: v.name.trim(),
     value: v.value,
@@ -165,6 +172,7 @@ export function formToEdit(v: CookieEditFormValues): JarCookieEdit {
     ...(!v.session && v.expirationDate != null ? { expirationDate: v.expirationDate } : {}),
     ...cookiePartitionOf(v),
     ...(v.storeId ? { storeId: v.storeId } : {}),
+    ...(pageOrigin !== null ? { pageOrigin } : {}),
   };
 }
 

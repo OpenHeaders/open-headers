@@ -117,7 +117,13 @@
  *      an added cookie and a row’s bin on the Storage window’s line, a
  *      document’s Save on its own, a section’s Clear on the window’s —
  *      and a draft tab’s first Save on the document the tab becomes.
- *  29. A filter box ends in the app’s (i): its card explains the three
+ *  29. A cookie is written as its page would write it. The browser
+ *      refuses a plain cookie beside a Secure one of its name from a
+ *      plain address and takes it from an `https` one; so Secure turned
+ *      off in a row’s edit is saved on a host read through `https`, and
+ *      on a host read through plain `http` the form holds Save and says
+ *      why.
+ *  30. A filter box ends in the app’s (i): its card explains the three
  *      match toggles, the Network filter’s adds its own line, and "More
  *      information" opens the Docs window on Filter Syntax's page of
  *      those toggles, one of four pages. No button
@@ -332,7 +338,7 @@ function partitionCell(rows: Locator): Locator {
 /** Retype one text field of a cookie's edit form — the row's popover and
  *  the editor tab draw the same grid. The field is a contenteditable:
  *  select all and type, a fill does not reach its caret handling. */
-async function retypeCookieField(form: Locator, label: 'Name' | 'Value', text: string): Promise<void> {
+async function retypeCookieField(form: Locator, label: 'Name' | 'Value' | 'Domain', text: string): Promise<void> {
   const field = form
     .locator('.dt-cookie-edit-field')
     .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: label }) })
@@ -1822,6 +1828,87 @@ test('a write the person pressed for plays the working line and lands on it — 
   await landsOn(shownDocument().getByTestId('oh-send-pulse'));
   await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(DRAFT);
   expect(await twinCookies(APP_HOST, DRAFT)).toHaveLength(1);
+});
+
+test('Secure turned off is saved on a host read through https; on a plain http host the form says why, as the browser refuses that write', async () => {
+  const NAME = 'oh_secure_off';
+  const HTTPS_HOST = `secure.${SITE}`;
+  const RULE_HOST = `rule.${SITE}`;
+  /** The jar's cookies of the name at `host` — each one's Secure, the browser's own answer. */
+  const secureFlags = (host: string): Promise<boolean[]> =>
+    workbenchPage.evaluate(
+      async ({ domain, name }: { domain: string; name: string }) =>
+        (await chrome.cookies.getAll({ domain, name })).map((c) => c.secure),
+      { domain: host, name: NAME },
+    );
+
+  // The browser's own word: beside a Secure cookie, a plain one of its name is refused from a plain
+  // address and taken from an https one, which leaves the one cookie, not Secure.
+  const rule = await workbenchPage.evaluate(
+    async ({ host, name }: { host: string; name: string }) => {
+      await chrome.cookies.set({ url: `https://${host}/`, name, value: 'held', secure: true });
+      const fromPlain = await chrome.cookies.set({ url: `http://${host}/`, name, value: 'plain' }).then(
+        (cookie) => cookie !== null,
+        () => false,
+      );
+      await chrome.cookies.set({ url: `https://${host}/`, name, value: 'plain' });
+      return { fromPlain };
+    },
+    { host: RULE_HOST, name: NAME },
+  );
+  expect(rule).toEqual({ fromPlain: false });
+  expect(await secureFlags(RULE_HOST)).toEqual([false]);
+
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const secure = form.locator('label.dt-cookie-edit-toggle', { hasText: 'Secure' }).getByRole('switch');
+  const save = form.getByRole('button', { name: 'Save' });
+
+  // A Secure cookie saved to a host the page never reached: the host joins the list, read through https.
+  await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+  await retypeCookieField(form, 'Name', NAME);
+  await retypeCookieField(form, 'Value', 'on');
+  await retypeCookieField(form, 'Domain', HTTPS_HOST);
+  await secure.click();
+  await expect(secure).toBeChecked();
+  await save.click();
+  await expect(form).toHaveCount(0);
+  expect(await secureFlags(HTTPS_HOST)).toEqual([true]);
+
+  // Its row's edit with Secure turned off is saved: the jar keeps the one cookie, not Secure.
+  const stored = twinRows(HTTPS_HOST, NAME);
+  await expect(stored).toHaveCount(1);
+  await pressRowAction(stored, stored.getByRole('button', { name: `Edit cookie ${NAME}` }));
+  await secure.click();
+  await expect(secure).not.toBeChecked();
+  await save.click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(() => secureFlags(HTTPS_HOST)).toEqual([false]);
+
+  // The page's own host is read through plain http: the same gesture is held, and the form says why.
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) =>
+      chrome.cookies.set({ url: `https://${host}/`, name, value: 'page', secure: true }),
+    { host: APP_HOST, name: NAME },
+  );
+  const paged = twinRows(APP_HOST, NAME);
+  await expect(paged).toHaveCount(1);
+  await pressRowAction(paged, paged.getByRole('button', { name: `Edit cookie ${NAME}` }));
+  await secure.click();
+  await expect(form.getByText(`A Secure cookie named “${NAME}” already covers this host`)).toBeVisible();
+  await expect(save).toBeDisabled();
+  expect(await secureFlags(APP_HOST)).toEqual([true]);
+  await form.getByRole('button', { name: 'Discard' }).click();
+  await panelPage.getByText(/^\d+ of \d+ cookies$/).click();
+  await expect(panelPage.locator('.dt-cookie-edit-popover')).toHaveCount(0);
+
+  // The three cookies of the leg go as they came.
+  await workbenchPage.evaluate(
+    ({ hosts, name }: { hosts: string[]; name: string }) =>
+      Promise.all(hosts.map((host) => chrome.cookies.remove({ url: `https://${host}/`, name }))),
+    { hosts: [RULE_HOST, HTTPS_HOST, APP_HOST], name: NAME },
+  );
 });
 
 test('a filter box’s (i) opens a card on its three toggles — Storage’s and the Network filter’s, whose "More information" opens the Match toggles page of Filter Syntax', async () => {

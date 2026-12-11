@@ -77,6 +77,10 @@ export type SiteCookieJarFetcher = (url: string) => Promise<readonly SiteJarCook
  * cookie. `session` is derived (no `expirationDate` ⇒ session) and the
  * writer honours `hostOnly` by dropping the Domain attribute, so neither
  * is a separate input.
+ *
+ * `pageOrigin` is the origin of the address the cookie's jar is read
+ * through — the page it is written for. The writer sends a cookie that
+ * is not Secure through that page's scheme.
  */
 export interface JarCookieEdit {
   name: string;
@@ -91,6 +95,7 @@ export interface JarCookieEdit {
   partitionKey?: string;
   partitionCrossSite?: boolean;
   storeId?: string;
+  pageOrigin?: string;
 }
 
 /** Identity fields the writer needs to delete a single jar cookie. */

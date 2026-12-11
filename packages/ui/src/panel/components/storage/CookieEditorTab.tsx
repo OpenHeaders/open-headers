@@ -76,6 +76,22 @@ type DocumentSlot = 'loading' | 'unavailable' | CookieDocument;
 
 type SaveFailure = 'collision' | 'write' | 'remove';
 
+/**
+ * The address a Save of the form writes through: the one the document is
+ * read through while the cookie keeps its place, else the one the jar it
+ * would join is read through.
+ */
+function saveUrl(
+  form: CookieEditFormValues,
+  held: SiteJarCookie | null,
+  documentUrl: string,
+  tabScopeUrl: string,
+): string {
+  const predicted = predictedJarKey(form, cookieJarEngine());
+  const inPlace = held !== null && jarKeysSameCookie(predicted, jarCookieToKey(held));
+  return inPlace ? documentUrl : cookieReadUrl(predicted, tabScopeUrl);
+}
+
 const SAVE_FAILURE_NOTES: Record<SaveFailure, MessageKey> = {
   collision: 'panel.storage.doc.cookie.saveFailed.collision',
   write: 'panel.storage.doc.cookie.saveFailed.write',
@@ -238,7 +254,8 @@ export function CookieEditorTab({
   // Validity runs on the RESOLVED form — a `{{var}}` resolving to '' in
   // Name / Domain must block like a literal empty would. The prefix/
   // Secure constraints block the same way, with the reason shown inline.
-  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar });
+  const writeUrl = saveUrl(resolvedForm, doc?.jar ?? null, scopeUrl, tab.scopeUrl);
+  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
   const constraintError = writeCheck.blocks[0] ?? null;
   const savable = dirty && writable && !anyUnresolved && isEditFormValid(resolvedForm) && constraintError === null;
 
@@ -254,7 +271,7 @@ export function CookieEditorTab({
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (doc === null || !savable) return false;
-    const edit = formToEdit(resolvedForm);
+    const edit = formToEdit(resolvedForm, writeUrl);
     const oldKey = doc.jar === null ? null : jarCookieToKey(doc.jar);
     const predicted = predictedJarKey(resolvedForm, cookieJarEngine());
     setSaving(true);
@@ -278,7 +295,7 @@ export function CookieEditorTab({
     }
     // A new identity — a draft's first, or a move: a DIFFERENT cookie
     // already there would be silently stomped by the set — reject instead.
-    const site = await fetchSiteJarCookiesOnce(cookieReadUrl(predicted, tab.scopeUrl));
+    const site = await fetchSiteJarCookiesOnce(writeUrl);
     if (site === null) {
       setSaving(false);
       setSaveError('write');
@@ -290,7 +307,11 @@ export function CookieEditorTab({
       return false;
     }
     // The cookie held against the jar it is about to join.
-    const refused = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar: site }).blocks[0];
+    const refused = checkCookieWrite(t, resolvedForm, {
+      engine: cookieJarEngine(),
+      jar: site,
+      scopeUrl: writeUrl,
+    }).blocks[0];
     if (refused !== undefined) {
       setSaving(false);
       setSaveBlock(refused);
@@ -331,7 +352,7 @@ export function CookieEditorTab({
     leaveWriteLanding(cookieTabId(newKey), 'success');
     onRekeyed?.(newKey);
     return true;
-  }, [doc, savable, resolvedForm, tab.scopeUrl, handOff, fetchDocument, onRekeyed, t]);
+  }, [doc, savable, resolvedForm, writeUrl, handOff, fetchDocument, onRekeyed, t]);
 
   useEffect(() => {
     registerSave?.(handleSave);

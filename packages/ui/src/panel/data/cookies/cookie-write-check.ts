@@ -13,11 +13,14 @@
  *
  * The rules every engine applies are always checked. The ones only
  * Chromium applies are checked where the host says its jar is one
- * (`engine`): another engine's jar is never held to them.
+ * (`engine`): another engine's jar is never held to them. The Secure
+ * cookie a plain one may not shadow is such a rule — Chromium judges an
+ * extension's write by the address it names, another engine by none.
  */
 
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { type CookieEditFormValues, isIpHost, isOneLabelHost } from './cookie-edit';
+import { isHttpsJarUrl } from './cookie-hosts';
 import type { CookieJarEngine, JarCookie } from './cookie-jar-cache';
 import { cookiePartitionIdentity } from './cookie-partition';
 import { isEditFormExpired } from './cookie-paste';
@@ -28,6 +31,9 @@ export interface CookieWriteContext {
   /** The cookies the jar holds around the write — the Secure ones a
    *  plain cookie may not shadow are found among them. */
   jar?: readonly JarCookie[] | null;
+  /** The address the form's jar is read through — a cookie that is not
+   *  Secure is written through its scheme. */
+  scopeUrl?: string;
   /** Unix ms — injected for deterministic tests. */
   now?: number;
 }
@@ -82,12 +88,18 @@ function pathCovers(cookiePath: string, path: string): boolean {
 
 /**
  * The Secure cookie a plain write would shadow: same name and partition,
- * a domain on the same line of hosts, a path that covers the write's. A
- * browser leaves such a cookie alone and refuses the write — unless the
- * host is one it trusts with Secure cookies over plain http.
+ * a domain on the same line of hosts, a path that covers the write's.
+ * From a plain `http` address the browser leaves such a cookie alone and
+ * refuses the write — unless the host is one it trusts with Secure
+ * cookies over plain http. From `https` the write replaces the cookie,
+ * so a form whose jar is read through `https` is never held by one.
  */
-function shadowedSecureCookie(form: CookieEditFormValues, jar: readonly JarCookie[]): JarCookie | undefined {
-  if (form.secure) return undefined;
+function shadowedSecureCookie(
+  form: CookieEditFormValues,
+  jar: readonly JarCookie[],
+  scopeUrl: string | undefined,
+): JarCookie | undefined {
+  if (form.secure || isHttpsJarUrl(scopeUrl)) return undefined;
   const host = bareDomain(form.domain);
   if (isLoopbackHost(host)) return undefined;
   const name = form.name.trim();
@@ -168,7 +180,7 @@ export function checkCookieWrite(
   }
   if (form.partitionKey && !form.secure) block(t('panel.inspector.cookies.edit.constraint.partitionedSecure'));
   if (isEditFormExpired(form, now)) block(t('panel.inspector.cookies.edit.constraint.expired'));
-  if (context.jar != null && shadowedSecureCookie(form, context.jar) !== undefined) {
+  if (chromium && context.jar != null && shadowedSecureCookie(form, context.jar, context.scopeUrl) !== undefined) {
     block(t('panel.inspector.cookies.edit.constraint.secureShadow', { name }));
   }
 

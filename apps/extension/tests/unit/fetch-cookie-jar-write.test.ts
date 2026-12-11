@@ -36,7 +36,7 @@ describe('setCookieForUrl', () => {
     expect(res.cookie?.httpOnly).toBe(true);
   });
 
-  it('omits Domain for a host-only cookie and uses http when not secure', async () => {
+  it('omits Domain for a host-only cookie and uses http when not secure and no page is named', async () => {
     await setCookieForUrl({
       name: 'pref',
       value: '1',
@@ -50,6 +50,49 @@ describe('setCookieForUrl', () => {
     const details = setSpy().mock.calls[0][0] as chrome.cookies.SetDetails;
     expect(details.url).toBe('http://app.openheaders.io/');
     expect(details.domain).toBeUndefined();
+  });
+
+  it('writes a cookie that is not Secure through the scheme of the page it is written for', async () => {
+    const plain = {
+      name: 'pref',
+      value: '1',
+      domain: 'app.openheaders.io',
+      path: '/account',
+      hostOnly: true,
+      httpOnly: false,
+      secure: false,
+    };
+    await setCookieForUrl({ ...plain, pageOrigin: 'https://app.openheaders.io' });
+    await setCookieForUrl({ ...plain, pageOrigin: 'http://app.openheaders.io' });
+    await setCookieForUrl({
+      ...plain,
+      domain: '.openheaders.io',
+      hostOnly: false,
+      pageOrigin: 'https://app.openheaders.io',
+    });
+
+    const [onHttps, onHttp, domainCookie] = setSpy().mock.calls.map((call) => call[0] as chrome.cookies.SetDetails);
+    // The cookie's own host and path, the page's scheme — and the cookie stays as the form states it.
+    expect(onHttps.url).toBe('https://app.openheaders.io/account');
+    expect(onHttps.secure).toBe(false);
+    expect(onHttp.url).toBe('http://app.openheaders.io/account');
+    expect(domainCookie.url).toBe('https://openheaders.io/account');
+    expect('pageOrigin' in onHttps).toBe(false);
+  });
+
+  it('writes a Secure cookie through https whatever its page', async () => {
+    await setCookieForUrl({
+      name: 'sid',
+      value: 'abc',
+      domain: 'app.openheaders.io',
+      path: '/',
+      hostOnly: true,
+      httpOnly: false,
+      secure: true,
+      pageOrigin: 'http://app.openheaders.io',
+    });
+
+    expect((setSpy().mock.calls[0][0] as chrome.cookies.SetDetails).url).toBe('https://app.openheaders.io/');
   });
 
   it('drops sameSite=unspecified and omits expirationDate for a session cookie', async () => {
@@ -164,6 +207,7 @@ describe('removeCookieForUrl', () => {
     });
 
     const details = removeSpy().mock.calls[0][0] as chrome.cookies.CookieDetails;
+    // A delete's address follows the cookie's own Secure: through https it would reach a Secure cookie of the name too.
     expect(details.url).toBe('http://openheaders.io/');
     expect(details.partitionKey).toEqual({ topLevelSite: 'https://embed.openheaders.io' });
     expect(details.storeId).toBe('1');

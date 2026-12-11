@@ -86,7 +86,8 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
   const rows = plan.map((row, index) => {
     const outcome = outcomes.get(index);
     const saved = outcome !== undefined && outcome.cookie !== null;
-    const constraint = checkCookieWrite(t, row.form, { engine: cookieJarEngine(), jar }).blocks[0] ?? null;
+    const constraint =
+      checkCookieWrite(t, row.form, { engine: cookieJarEngine(), jar, scopeUrl: host?.scopeUrl }).blocks[0] ?? null;
     const blocked = !isEditFormValid(row.form) || constraint !== null;
     return {
       ...row,
@@ -107,7 +108,7 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
 
   const save = async (): Promise<boolean> => {
     if (host === undefined || checked.length === 0) return false;
-    const results = await host.onSubmit(checked.map((row) => formToEdit(row.form)));
+    const results = await host.onSubmit(checked.map((row) => formToEdit(row.form, host.scopeUrl)));
     const next = new Map(outcomes);
     checked.forEach((row, i) => {
       const result = results[i];

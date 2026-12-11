@@ -15,8 +15,12 @@
  * own JS can't reach — HttpOnly is the point: `document.cookie` can't set
  * it, the extension's `cookies` permission can. `chrome.cookies.set`
  * needs a request URL it has host permission for, so we rebuild one from
- * the cookie's own domain / path / secure (a host-only domain drops its
- * leading dot).
+ * the cookie's own domain and path (a host-only domain drops its leading
+ * dot). That address is also what the browser judges a write by: one
+ * from plain `http` may not replace a Secure cookie of its name, one
+ * from `https` may. So a write goes through the scheme of the page it
+ * is made for; a delete is held to no such rule, and its address
+ * follows the cookie's own Secure.
  *
  * Every read failure returns `{ cookies: null }`; every write failure
  * returns a null cookie / `ok: false` — the renderer treats those as
@@ -105,14 +109,24 @@ function normalizeCookie(c: chrome.cookies.Cookie): JarCookieWire {
 
 /**
  * `chrome.cookies.set`/`remove` need a request URL they hold host
- * permission for. Rebuild one from the cookie's own attributes: scheme
- * follows `secure`, host is the domain with any leading dot stripped
- * (a domain cookie's `.example.com` isn't a valid URL host), path is the
- * cookie path.
+ * permission for. Rebuild one from the cookie's own attributes: host is
+ * the domain with any leading dot stripped (a domain cookie's
+ * `.example.com` isn't a valid URL host), path is the cookie path. The
+ * scheme is the caller's to say.
  */
-function reconstructCookieUrl(domain: string, path: string, secure: boolean): string {
+function reconstructCookieUrl(domain: string, path: string, https: boolean): string {
   const host = domain.replace(/^\./, '');
-  return `${secure ? 'https' : 'http'}://${host}${path || '/'}`;
+  return `${https ? 'https' : 'http'}://${host}${path || '/'}`;
+}
+
+/**
+ * Whether a cookie is written through `https`. A Secure cookie always
+ * is: no other address may set one. A cookie that is not goes through
+ * the scheme of the page it is written for — what that page's own
+ * script would be judged by.
+ */
+function writesThroughHttps(cookie: Pick<JarCookieEditWire, 'secure' | 'pageOrigin'>): boolean {
+  return cookie.secure || cookie.pageOrigin?.startsWith('https://') === true;
 }
 
 function getAllCookies(details: chrome.cookies.GetAllDetails): Promise<chrome.cookies.Cookie[] | null> {
@@ -247,7 +261,7 @@ export async function setCookieForUrl(cookie: JarCookieEditWire): Promise<SetCoo
 
   const partitionKey = toPartitionKey(cookie);
   const details: chrome.cookies.SetDetails = {
-    url: reconstructCookieUrl(cookie.domain, cookie.path, cookie.secure),
+    url: reconstructCookieUrl(cookie.domain, cookie.path, writesThroughHttps(cookie)),
     name: cookie.name,
     value: cookie.value,
     path: cookie.path,

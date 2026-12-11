@@ -36,6 +36,12 @@ export interface JarCookieWire {
  * cookie. `session` is derived (no `expirationDate` ⇒ session) and
  * `hostOnly` is honoured by the writer (omit the Domain attribute), so
  * neither is a separate input.
+ *
+ * `pageOrigin` names the page the cookie is written for — the origin of
+ * the address its jar is read through. A cookie that is not Secure is
+ * written as that page would write it: through `https` where the page
+ * is `https`. Absent — a peer of an earlier version, a form with no
+ * page — the write's address follows `secure` alone.
  */
 export interface JarCookieEditWire {
   name: string;
@@ -50,6 +56,7 @@ export interface JarCookieEditWire {
   partitionKey?: string;
   partitionCrossSite?: boolean;
   storeId?: string;
+  pageOrigin?: string;
 }
 
 /** Identity fields the writer needs to delete a single jar cookie. With
@@ -408,11 +415,13 @@ export interface DevToolsRpc {
    *
    * Routed through the SW for the same reason as the read path —
    * `chrome.cookies` is a background-only API. The SW reconstructs the
-   * request URL from the cookie's own domain/path/secure (a host-only
-   * domain drops the leading dot), calls `chrome.cookies.set`, and
-   * returns the resulting jar cookie (`null` on failure — bad domain,
-   * permission denied). A failed write carries the browser's rejection
-   * reason in `error` so the panel can surface an actionable message.
+   * request URL from the cookie's own domain and path (a host-only
+   * domain drops the leading dot) and the scheme of the page it is
+   * written for (`https` for a Secure cookie whatever the page), calls
+   * `chrome.cookies.set`, and returns the resulting jar cookie (`null`
+   * on failure — bad domain, permission denied). A failed write carries
+   * the browser's rejection reason in `error` so the panel can surface
+   * an actionable message.
    */
   setCookieForUrl: {
     req: { cookie: JarCookieEditWire };

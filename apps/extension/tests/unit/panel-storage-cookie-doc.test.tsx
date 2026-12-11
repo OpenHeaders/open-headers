@@ -780,19 +780,34 @@ describe('a new cookie’s draft, and a form handed over', () => {
     expect(valueInput().value).toBe('typed');
   });
 
-  it('a plain draft is held at Save by the Secure cookie of its name, and says why', async () => {
-    const plain = buildCookieDraftTab({
+  // The Secure one is the whole domain’s: another identity than a draft’s, so no collision.
+  const SECURE_ABOVE = makeJarCookie({ name: 'fresh', domain: '.openheaders.io', hostOnly: false });
+
+  function plainDraft(scopeUrl: string) {
+    return buildCookieDraftTab({
       nonce: 'n2',
       form: { ...FORM, secure: false },
       title: 'Add cookie',
-      scopeUrl: SCOPE_URL,
+      scopeUrl,
       timestamp: 1_770_000_000_000,
     });
+  }
+
+  function installChromiumJar(
+    cookies: readonly SiteJarCookie[],
+    set: (edit: JarCookieEdit) => Promise<CookieWriteResult>,
+  ) {
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve(cookies)));
+    setCookieJarWriter({ engine: 'chromium', set, remove: vi.fn(() => Promise.resolve(false)) });
+  }
+
+  it('a plain draft on a plain http page is held at Save by the Secure cookie of its name, and says why', async () => {
     const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: WRITTEN }));
     const onRekeyed = vi.fn();
-    // The Secure one is the whole domain’s: another identity, so no collision — the browser refuses the write.
-    installJar([makeJarCookie({ name: 'fresh', domain: '.openheaders.io', hostOnly: false })], { set });
-    render(<CookieEditorTab tab={plain} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+    installChromiumJar([SECURE_ABOVE], set);
+    render(
+      <CookieEditorTab tab={plainDraft('http://openheaders.io/')} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />,
+    );
 
     await waitFor(() => expect(nameInput().value).toBe('fresh'));
     // A draft reads no jar: nothing holds Save before the press.
@@ -803,6 +818,50 @@ describe('a new cookie’s draft, and a form handed over', () => {
     expect(set).not.toHaveBeenCalled();
     expect(onRekeyed).not.toHaveBeenCalled();
     expect(valueInput().value).toBe('typed');
+  });
+
+  it('a plain draft on an https page is written as that page would write it, a Secure cookie of its name or not', async () => {
+    const stored = makeJarCookie({ name: 'fresh', value: 'typed', secure: false });
+    const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: stored }));
+    const onRekeyed = vi.fn();
+    installChromiumJar([SECURE_ABOVE], set);
+    render(<CookieEditorTab tab={plainDraft(SCOPE_URL)} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onRekeyed).toHaveBeenCalledWith(jarCookieToKey(stored)));
+    expect(set.mock.calls[0]).toMatchObject([{ name: 'fresh', secure: false, pageOrigin: 'https://openheaders.io' }]);
+    expect(screen.queryByText(/A Secure cookie named/)).toBeNull();
+  });
+
+  it('Secure turned off on an https page’s cookie is saved in place; on a plain http page the form says why not', async () => {
+    const set = vi.fn((edit: JarCookieEdit) =>
+      Promise.resolve<CookieWriteResult>({ cookie: { ...COOKIE, secure: edit.secure } }),
+    );
+    installChromiumJar([COOKIE], set);
+    const turnedOff = (scopeUrl: string) =>
+      buildCookieTab({
+        cookieKey: jarCookieToKey(COOKIE),
+        scopeUrl,
+        handOff: { ...jarCookieToEditForm(COOKIE), secure: false },
+        timestamp: 1_770_000_000_000,
+      });
+    const onHttps = render(
+      <CookieEditorTab tab={turnedOff(SCOPE_URL)} onRevealInStorage={vi.fn()} onRekeyed={vi.fn()} />,
+    );
+
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    expect(screen.queryByText(/A Secure cookie named/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(set).toHaveBeenCalledTimes(1));
+    expect(set.mock.calls[0]).toMatchObject([{ name: 'sid', secure: false, pageOrigin: 'https://openheaders.io' }]);
+    onHttps.unmount();
+
+    render(<CookieEditorTab tab={turnedOff('http://openheaders.io/')} onRevealInStorage={vi.fn()} />);
+    expect(await screen.findByText(/A Secure cookie named “sid” already covers this host/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+    expect(set).toHaveBeenCalledTimes(1);
   });
 
   it('a draft for a one-label host is never written over that host’s own cookie where the jar is Chromium’s', async () => {

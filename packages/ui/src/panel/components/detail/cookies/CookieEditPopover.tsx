@@ -235,15 +235,17 @@ function CookieEditFormBody({
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
 
   const dirty = !editFormsEqual(values, canonical);
-  // The jar around the write, read once as the form opens: a Secure
-  // cookie a plain one may not shadow is found in it.
-  const jar = useSiteJarOnce(binding?.scopeUrl ?? batch?.scopeUrl);
+  // The address the form's jar is read through, and its cookie written
+  // through. The jar around the write is read once as the form opens: a
+  // Secure cookie a plain one may not shadow is found in it.
+  const scopeUrl = binding?.scopeUrl ?? batch?.scopeUrl;
+  const jar = useSiteJarOnce(scopeUrl);
 
   // Validity runs on the RESOLVED form — a `{{var}}` resolving to '' in
   // Name / Domain must block like a literal empty would. Same for what
   // the browser would refuse: the form blocks with the reason inline
   // instead of relaying a refusal that names none.
-  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar });
+  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl });
   const constraintError = writeCheck.blocks[0] ?? null;
   const valid = isEditFormValid(resolvedForm) && constraintError === null;
   // A gone cookie is savable even when clean — Save re-creates it.
@@ -327,7 +329,7 @@ function CookieEditFormBody({
       return;
     }
     const written = values;
-    void onSave(formToEdit(resolvedForm)).then((result) => {
+    void onSave(formToEdit(resolvedForm, scopeUrl)).then((result) => {
       if (result.cookie !== null) return;
       const reason = [t('panel.inspector.cookies.edit.paste.list.failed'), result.error].filter(Boolean).join(' — ');
       setRefusal({ form: written, reason });
