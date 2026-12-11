@@ -40,6 +40,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'メッセージ',
   'panel.inspector.streams.section.event': 'イベント',
   'panel.inspector.streams.section.sendMessage': 'メッセージを送信',
+  'panel.inspector.streams.section.sendEvent': 'イベントを送信',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -105,6 +106,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': 'このメッセージを送信しますか？',
   'panel.inspector.messages.send.ask.body':
     'ページがこのメッセージを自身のものとしてサーバーへ送信します。サーバーがそれで行うことは、ここからは元に戻せません。',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    'このストリームのイベントを書きます。ページには、サーバーが送信したかのように渡されます',
+  'panel.inspector.sse.send.placeholder': 'イベントのデータ',
+  'panel.inspector.sse.send.idNone': 'なし',
+  'panel.inspector.sse.send.needsDebugMode': 'イベントを送信するには、デバッグモードが必要です。',
+  'panel.inspector.sse.send.closed': 'このストリームは終了しました。',
+  'panel.inspector.sse.send.connecting': 'このストリームはまだ開いていません。',
+  'panel.inspector.sse.send.notWatched':
+    'このストリームはデバッグモードをオンにする前に開かれました。イベントを送信するにはページを再読み込みしてください。',
+  'panel.inspector.sse.send.streamNotFound': 'ページには、このアドレスで開いているイベントストリームがありません。',
+  'panel.inspector.sse.send.severalStreams': 'ページには、このアドレスで開いているイベントストリームが複数あります。',
+  'panel.inspector.sse.send.pageRefused': 'ページはこのイベントを受け付けませんでした。',
+  'panel.inspector.sse.send.notSent': 'このイベントは送信されませんでした。',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'イベントを絞り込む',

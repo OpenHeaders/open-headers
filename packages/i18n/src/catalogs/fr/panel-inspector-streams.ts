@@ -31,6 +31,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'Message',
   'panel.inspector.streams.section.event': 'Événement',
   'panel.inspector.streams.section.sendMessage': 'Envoyer un message',
+  'panel.inspector.streams.section.sendEvent': 'Envoyer un événement',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -103,6 +104,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': 'Envoyer ce message ?',
   'panel.inspector.messages.send.ask.body':
     'La page envoie ce message au serveur comme le sien. Ce que le serveur en fait ne peut pas être annulé depuis ici.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    "Écrire un événement pour ce flux : la page le reçoit comme si le serveur l'avait envoyé",
+  'panel.inspector.sse.send.placeholder': "Données de l'événement",
+  'panel.inspector.sse.send.idNone': 'aucun',
+  'panel.inspector.sse.send.needsDebugMode': "L'envoi d'un événement nécessite le mode débogage.",
+  'panel.inspector.sse.send.closed': 'Ce flux est terminé.',
+  'panel.inspector.sse.send.connecting': "Ce flux n'est pas encore ouvert.",
+  'panel.inspector.sse.send.notWatched':
+    "Ce flux a été ouvert avant l'activation du mode débogage. Rechargez la page pour y envoyer un événement.",
+  'panel.inspector.sse.send.streamNotFound': "La page n'a aucun flux d'événements ouvert à cette adresse.",
+  'panel.inspector.sse.send.severalStreams': "La page a plus d'un flux d'événements ouvert à cette adresse.",
+  'panel.inspector.sse.send.pageRefused': "La page n'a pas accepté cet événement.",
+  'panel.inspector.sse.send.notSent': "Cet événement n'a pas été envoyé.",
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filtrer les événements',

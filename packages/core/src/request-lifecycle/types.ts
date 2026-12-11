@@ -107,7 +107,8 @@ export interface WsStreamMessage {
  *
  * A message a person handed the page from the panel is recorded the same
  * way — `injected`, `receive`, never on the wire — by the host that handed
- * it over, and names no rule.
+ * it over, and names no rule. An event handed to a stream's page carries
+ * its `eventName` too, and the id it was given.
  */
 export interface StreamMessageCapture {
   /** The rule whose wrapper acted; absent on a message handed to the page by hand. */
@@ -116,6 +117,8 @@ export interface StreamMessageCapture {
   readonly op: 'replaced' | 'dropped' | 'injected';
   /** SSE captures only — the event type the wrapper acted on. */
   readonly eventName?: string;
+  /** The id an event handed to the page by hand was given; absent where it was given none. */
+  readonly eventId?: string;
   readonly original?: string;
   readonly delivered?: string;
   /** Wall-clock ms at the wrapper (page clock). */

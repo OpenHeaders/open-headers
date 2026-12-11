@@ -21,7 +21,7 @@ function fromText<Args extends unknown[], Result>(text: string): (on: unknown, .
   return (on, ...args) => made.apply(on, args);
 }
 
-const prototypeOf = fromText<[], unknown>(SOCKET_SEND_FUNCTIONS.prototype);
+const prototypeOf = fromText<[boolean], unknown>(SOCKET_SEND_FUNCTIONS.prototype);
 const openCount = fromText<[string], number>(SOCKET_SEND_FUNCTIONS.openCount);
 const openOne = fromText<[string], unknown>(SOCKET_SEND_FUNCTIONS.openOne);
 const act = fromText<[SocketActConfig], SocketActOutcome>(SOCKET_SEND_FUNCTIONS.act);
@@ -42,12 +42,26 @@ afterEach(() => {
 
 describe('the prototype a world’s sockets have', () => {
   it('is the one of the world’s own WebSocket', () => {
-    expect(prototypeOf(undefined)).toBe(WebSocket.prototype);
+    expect(prototypeOf(undefined, false)).toBe(WebSocket.prototype);
   });
 
   it('is nothing where the world has no WebSocket', () => {
     vi.stubGlobal('WebSocket', undefined);
-    expect(prototypeOf(undefined)).toBeUndefined();
+    expect(prototypeOf(undefined, false)).toBeUndefined();
+  });
+});
+
+describe('the prototype a world’s event streams have', () => {
+  it('is the one of the world’s own EventSource, where its event streams are meant', () => {
+    class Stream {}
+    vi.stubGlobal('EventSource', Stream);
+    expect(prototypeOf(undefined, true)).toBe(Stream.prototype);
+    expect(prototypeOf(undefined, false)).toBe(WebSocket.prototype);
+  });
+
+  it('is nothing where the world has no EventSource', () => {
+    vi.stubGlobal('EventSource', undefined);
+    expect(prototypeOf(undefined, true)).toBeUndefined();
   });
 });
 
@@ -104,6 +118,12 @@ describe('the act on one socket', () => {
     expect(heard[0]?.origin).toBe('wss://live.openheaders.io');
   });
 
+  it('hands the page a socket’s message with no id of an event', () => {
+    const { one, heard } = makeSocket();
+    act(one, { url: ADDRESS, to: 'page', text: 'tick' });
+    expect(heard[0]?.lastEventId).toBe('');
+  });
+
   it.each([
     ['a socket that has closed since it was found', { readyState: 3 }],
     ['a socket that is closing', { readyState: 2 }],
@@ -122,6 +142,45 @@ describe('the act on one socket', () => {
       throw new Error('the page says no');
     });
     expect(act(one, { url: ADDRESS, to: 'server', text: 'x' })).toEqual({ done: false });
+  });
+
+  describe('on an event stream', () => {
+    const STREAM = 'https://live.openheaders.io/events';
+
+    /** A stream as the page holds it: it hears events by their type, and has no way to send. */
+    function makeStream(types: string[], over: Partial<{ url: string; readyState: number }> = {}) {
+      const heard: MessageEvent[] = [];
+      const target = new EventTarget();
+      for (const type of types) target.addEventListener(type, (event) => heard.push(event as MessageEvent));
+      return { one: Object.assign(target, { url: STREAM, readyState: 1, ...over }), heard };
+    }
+
+    it('hands the page an event of the type and the id given, with the stream’s origin', () => {
+      const { one, heard } = makeStream(['message', 'order']);
+      const event = { type: 'order', id: '7' };
+      expect(act(one, { url: STREAM, to: 'page', text: '{"total":129.5}', event })).toEqual({ done: true });
+      expect(heard).toHaveLength(1);
+      expect(heard[0]?.type).toBe('order');
+      expect(heard[0]?.data).toBe('{"total":129.5}');
+      expect(heard[0]?.lastEventId).toBe('7');
+      expect(heard[0]?.origin).toBe('https://live.openheaders.io');
+    });
+
+    it('an event given no type is a message, and one given no id carries none', () => {
+      const { one, heard } = makeStream(['message', 'order']);
+      expect(act(one, { url: STREAM, to: 'page', text: 'tick', event: { type: '', id: '' } })).toEqual({ done: true });
+      expect(heard.map((event) => [event.type, event.lastEventId])).toEqual([['message', '']]);
+    });
+
+    it('does nothing on a stream that is not open, and has nothing to send to a server with', () => {
+      const event = { type: 'order', id: '' };
+      const reconnecting = makeStream(['order'], { readyState: 0 });
+      expect(act(reconnecting.one, { url: STREAM, to: 'page', text: 'x', event })).toEqual({ done: false });
+      expect(reconnecting.heard).toEqual([]);
+      const open = makeStream(['order']);
+      expect(act(open.one, { url: STREAM, to: 'server', text: 'x', event })).toEqual({ done: false });
+      expect(open.heard).toEqual([]);
+    });
   });
 
   it('answers not done for a stand-in that can be handed no message', () => {

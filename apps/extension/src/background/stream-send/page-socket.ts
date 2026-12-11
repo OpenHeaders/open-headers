@@ -1,12 +1,14 @@
 /**
- * The page's own open socket, reached by the debugger on its tab.
+ * The page's own open socket, reached by the debugger on its tab — or its own
+ * open event stream, found and held the same way.
  *
  * A socket's row names its address and the session it was made on, never the
  * object. The object is found among what the session's main worlds made: each
  * world names the prototype its sockets have, the debugger lists what has it,
  * and one fixed function counts those that stand open at the address. Exactly
  * one across the worlds is the row's; none, or more than one, and nothing
- * says which object the row is.
+ * says which object the row is. A message that carries an event is for an
+ * event stream: the worlds are asked for the prototype of those instead.
  *
  * A find walks the page's memory once a world, so the socket found is held
  * for its row and the next message goes straight to it. What is held is let
@@ -68,16 +70,18 @@ export function createPageSockets(deps: PageSocketDeps): PageSockets {
       .catch(() => undefined);
   };
 
-  /** The list of what a world's sockets are made of, and how many of them stand open at the address. */
+  /** The list of what a world's sockets, or its event streams, are made of, and how many of them stand open at the address. */
   const openIn = async (
     tabId: number,
     sessionKey: string,
     contextId: number,
+    eventStreams: boolean,
     url: string,
     group: string,
   ): Promise<{ listId: string; open: number } | undefined> => {
     const prototype = await call(tabId, sessionKey, {
       functionDeclaration: SOCKET_SEND_FUNCTIONS.prototype,
+      arguments: [{ value: eventStreams }],
       executionContextId: contextId,
       returnByValue: false,
       objectGroup: group,
@@ -104,6 +108,7 @@ export function createPageSockets(deps: PageSocketDeps): PageSockets {
   const find = async (
     tabId: number,
     sessionKey: string,
+    eventStreams: boolean,
     url: string,
   ): Promise<Held | 'socket-not-found' | 'several-sockets'> => {
     const looking = `oh-socket-find-${++groups}`;
@@ -112,7 +117,7 @@ export function createPageSockets(deps: PageSocketDeps): PageSockets {
       let listId: string | undefined;
       for (const contextId of mainWorldsOf(deps.contextsOf(tabId), sessionKey)) {
         // A world that goes away mid-look takes its sockets with it.
-        const world = await openIn(tabId, sessionKey, contextId, url, looking).catch(() => undefined);
+        const world = await openIn(tabId, sessionKey, contextId, eventStreams, url, looking).catch(() => undefined);
         if (world === undefined || world.open === 0) continue;
         open += world.open;
         listId = world.listId;
@@ -164,7 +169,7 @@ export function createPageSockets(deps: PageSocketDeps): PageSockets {
         ofTab.delete(rowId);
         release(tabId, kept.sessionKey, kept.group);
       }
-      const found = await find(tabId, sessionKey, config.url);
+      const found = await find(tabId, sessionKey, config.event !== undefined, config.url);
       if (typeof found === 'string') return found;
       if (await actOn(tabId, found, config)) {
         ofTab.set(rowId, found);

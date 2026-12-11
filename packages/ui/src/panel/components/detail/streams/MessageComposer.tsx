@@ -8,6 +8,11 @@
  * as "Send again" does and under the same tick; one handed to the page
  * changes nothing outside the page and asks nothing.
  *
+ * A draft that carries an event is an event stream's: a stream only hears
+ * its server, so the event goes to the page and the bar says so where the
+ * choice would stand. Its type and its id are two fields over its data,
+ * named as their columns of the list are.
+ *
  * Send is grey where nothing can be passed on now, and the sentence beside
  * it says why. After a press that passed nothing on, the sentence is the
  * host's answer and Send stays: the next press may pass. What was typed
@@ -32,6 +37,7 @@ import {
   streamSendSentence,
 } from '../../../data/stream-send';
 import { SendMessageAsk } from '../../SendAgainAsk';
+import { sseColumnLabel } from './sse-grid';
 
 const SEND_SHORTCUT = isMac ? '⌘↵' : 'Ctrl+Enter';
 
@@ -62,16 +68,18 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
   }, [focusAt]);
 
   const toServer = draft.to === 'server';
+  const event = draft.event;
   const send = useCallback(
     (confirmed: boolean) => {
       setSending(true);
       setRefusal(null);
-      void sendStreamMessage(requestId, { to: draft.to, text: draft.text }, confirmed).then((answer) => {
+      const message = { to: draft.to, text: draft.text, ...(event !== undefined ? { event } : {}) };
+      void sendStreamMessage(requestId, message, confirmed).then((answer) => {
         setSending(false);
         setRefusal(answer.ok ? null : answer.reason);
       });
     },
-    [requestId, draft.to, draft.text],
+    [requestId, draft.to, draft.text, event],
   );
 
   // A message to the server goes on the person's yes: given at the question, or once for all by its tick.
@@ -114,6 +122,32 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
 
   return (
     <div className="dt-stream-send" data-testid="stream-send" onKeyDownCapture={handleKeyDown}>
+      {event !== undefined && (
+        <div className="dt-stream-toolbar dt-stream-send-fields">
+          <label className="dt-stream-send-field">
+            <span className="dt-col-muted">{sseColumnLabel('type')}</span>
+            <input
+              className="dt-filter-input dt-stream-send-type"
+              data-testid="stream-send-event-type"
+              value={event.type}
+              placeholder="message"
+              spellCheck={false}
+              onChange={(e) => onDraftChange({ event: { ...event, type: e.target.value } })}
+            />
+          </label>
+          <label className="dt-stream-send-field">
+            <span className="dt-col-muted">{sseColumnLabel('id')}</span>
+            <input
+              className="dt-filter-input dt-stream-send-id"
+              data-testid="stream-send-event-id"
+              value={event.id}
+              placeholder={t('panel.inspector.sse.send.idNone')}
+              spellCheck={false}
+              onChange={(e) => onDraftChange({ event: { ...event, id: e.target.value } })}
+            />
+          </label>
+        </div>
+      )}
       <div className="dt-stream-send-editor">
         <div className="dt-stream-send-editor-fill">
           <EditorSizesProvider step="dense">
@@ -123,7 +157,11 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
               language={draft.format}
               fill
               variableAutoComplete={false}
-              placeholder={t('panel.inspector.messages.send.placeholder')}
+              placeholder={
+                event !== undefined
+                  ? t('panel.inspector.sse.send.placeholder')
+                  : t('panel.inspector.messages.send.placeholder')
+              }
               onEditorMount={(mounted) => {
                 editor.current = mounted;
                 if (focusAt > 0) mounted.focus();
@@ -137,16 +175,20 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
         </div>
       </div>
       <div className="dt-stream-toolbar dt-stream-send-bar">
-        <select
-          className="dt-stream-toolbar-select"
-          data-testid="stream-send-to"
-          value={draft.to}
-          title={t('panel.inspector.messages.send.toTitle')}
-          onChange={(event) => onDraftChange({ to: event.target.value === 'page' ? 'page' : 'server' })}
-        >
-          <option value="server">⬆ {t('panel.inspector.messages.send.toServer')}</option>
-          <option value="page">⬇ {t('panel.inspector.messages.send.toPage')}</option>
-        </select>
+        {event !== undefined ? (
+          <span className="dt-col-muted dt-stream-send-to">⬇ {t('panel.inspector.messages.send.toPage')}</span>
+        ) : (
+          <select
+            className="dt-stream-toolbar-select"
+            data-testid="stream-send-to"
+            value={draft.to}
+            title={t('panel.inspector.messages.send.toTitle')}
+            onChange={(e) => onDraftChange({ to: e.target.value === 'page' ? 'page' : 'server' })}
+          >
+            <option value="server">⬆ {t('panel.inspector.messages.send.toServer')}</option>
+            <option value="page">⬇ {t('panel.inspector.messages.send.toPage')}</option>
+          </select>
+        )}
         <EncodingPicker<ComposerFormat>
           value={draft.format}
           onChange={(format) => onDraftChange({ format })}
@@ -156,7 +198,7 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
         <span className="dt-stream-send-end">
           {why !== null && (
             <span className="dt-col-muted dt-stream-send-why" data-testid="stream-send-why">
-              {t(streamSendSentence(why))}
+              {t(streamSendSentence(why, event !== undefined ? 'event-stream' : 'socket'))}
             </span>
           )}
           {question ? (

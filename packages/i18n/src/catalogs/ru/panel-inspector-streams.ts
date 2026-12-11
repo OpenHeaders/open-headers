@@ -43,6 +43,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'Сообщение',
   'panel.inspector.streams.section.event': 'Событие',
   'panel.inspector.streams.section.sendMessage': 'Отправить сообщение',
+  'panel.inspector.streams.section.sendEvent': 'Отправить событие',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':
@@ -114,6 +115,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': 'Отправить это сообщение?',
   'panel.inspector.messages.send.ask.body':
     'Страница отправит это сообщение серверу как своё. То, что сервер с ним сделает, отсюда отменить нельзя.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    'Написать событие для этого потока: страница получит его так, как если бы его отправил сервер',
+  'panel.inspector.sse.send.placeholder': 'Данные события',
+  'panel.inspector.sse.send.idNone': 'нет',
+  'panel.inspector.sse.send.needsDebugMode': 'Чтобы отправить событие, нужен режим отладки.',
+  'panel.inspector.sse.send.closed': 'Этот поток завершён.',
+  'panel.inspector.sse.send.connecting': 'Этот поток ещё не открыт.',
+  'panel.inspector.sse.send.notWatched':
+    'Этот поток был открыт до включения режима отладки. Перезагрузите страницу, чтобы отправлять в него события.',
+  'panel.inspector.sse.send.streamNotFound': 'У страницы нет открытого потока событий по этому адресу.',
+  'panel.inspector.sse.send.severalStreams': 'У страницы больше одного открытого потока событий по этому адресу.',
+  'panel.inspector.sse.send.pageRefused': 'Страница не приняла это событие.',
+  'panel.inspector.sse.send.notSent': 'Это событие не отправлено.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Фильтр событий',

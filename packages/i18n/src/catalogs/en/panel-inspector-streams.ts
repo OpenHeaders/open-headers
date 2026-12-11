@@ -40,6 +40,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'Message',
   'panel.inspector.streams.section.event': 'Event',
   'panel.inspector.streams.section.sendMessage': 'Send message',
+  'panel.inspector.streams.section.sendEvent': 'Send event',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -107,6 +108,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': 'Send this message?',
   'panel.inspector.messages.send.ask.body':
     'The page sends this message to the server as its own. What the server does with it cannot be undone from here.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    'Write an event for this stream: the page is handed it as if the server had sent it',
+  'panel.inspector.sse.send.placeholder': 'Data of the event',
+  'panel.inspector.sse.send.idNone': 'none',
+  'panel.inspector.sse.send.needsDebugMode': 'Sending an event needs Debug mode.',
+  'panel.inspector.sse.send.closed': 'This stream has ended.',
+  'panel.inspector.sse.send.connecting': 'This stream is not open yet.',
+  'panel.inspector.sse.send.notWatched':
+    'This stream was opened before Debug mode was on. Reload the page to send an event on it.',
+  'panel.inspector.sse.send.streamNotFound': 'The page holds no open event stream at this address.',
+  'panel.inspector.sse.send.severalStreams': 'The page holds more than one open event stream at this address.',
+  'panel.inspector.sse.send.pageRefused': 'The page did not take this event.',
+  'panel.inspector.sse.send.notSent': 'This event was not sent.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filter events',

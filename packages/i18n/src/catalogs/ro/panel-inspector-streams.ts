@@ -44,6 +44,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'Mesaj',
   'panel.inspector.streams.section.event': 'Eveniment',
   'panel.inspector.streams.section.sendMessage': 'Trimitere mesaj',
+  'panel.inspector.streams.section.sendEvent': 'Trimitere eveniment',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':
@@ -117,6 +118,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': 'Trimiteți acest mesaj?',
   'panel.inspector.messages.send.ask.body':
     'Pagina trimite acest mesaj serverului ca fiind al ei. Ce face serverul cu el nu poate fi anulat de aici.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    'Scrieți un eveniment pentru acest flux: pagina îl primește ca și cum l-ar fi trimis serverul',
+  'panel.inspector.sse.send.placeholder': 'Datele evenimentului',
+  'panel.inspector.sse.send.idNone': 'niciunul',
+  'panel.inspector.sse.send.needsDebugMode': 'Trimiterea unui eveniment necesită modul Depanare.',
+  'panel.inspector.sse.send.closed': 'Acest flux s-a încheiat.',
+  'panel.inspector.sse.send.connecting': 'Acest flux nu este încă deschis.',
+  'panel.inspector.sse.send.notWatched':
+    'Acest flux a fost deschis înainte de activarea modului Depanare. Reîncărcați pagina pentru a trimite un eveniment pe el.',
+  'panel.inspector.sse.send.streamNotFound': 'Pagina nu are niciun flux de evenimente deschis la această adresă.',
+  'panel.inspector.sse.send.severalStreams': 'Pagina are mai mult de un flux de evenimente deschis la această adresă.',
+  'panel.inspector.sse.send.pageRefused': 'Pagina nu a primit acest eveniment.',
+  'panel.inspector.sse.send.notSent': 'Acest eveniment nu a fost trimis.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filtrare evenimente',

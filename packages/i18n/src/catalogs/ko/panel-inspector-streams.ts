@@ -40,6 +40,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': '메시지',
   'panel.inspector.streams.section.event': '이벤트',
   'panel.inspector.streams.section.sendMessage': '메시지 보내기',
+  'panel.inspector.streams.section.sendEvent': '이벤트 보내기',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -104,6 +105,20 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': '이 메시지를 보내시겠습니까?',
   'panel.inspector.messages.send.ask.body':
     '페이지가 이 메시지를 자신의 것으로 서버에 보냅니다. 서버가 이 메시지로 하는 일은 여기에서 되돌릴 수 없습니다.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle': '이 스트림에 보낼 이벤트를 작성합니다. 서버가 보낸 것처럼 페이지에 전달됩니다',
+  'panel.inspector.sse.send.placeholder': '이벤트 데이터',
+  'panel.inspector.sse.send.idNone': '없음',
+  'panel.inspector.sse.send.needsDebugMode': '이벤트를 보내려면 디버그 모드가 필요합니다.',
+  'panel.inspector.sse.send.closed': '이 스트림은 종료되었습니다.',
+  'panel.inspector.sse.send.connecting': '이 스트림은 아직 열리지 않았습니다.',
+  'panel.inspector.sse.send.notWatched':
+    '이 스트림은 디버그 모드가 켜지기 전에 열렸습니다. 이벤트를 보내려면 페이지를 새로 고치세요.',
+  'panel.inspector.sse.send.streamNotFound': '페이지에 이 주소로 열린 이벤트 스트림이 없습니다.',
+  'panel.inspector.sse.send.severalStreams': '페이지에 이 주소로 열린 이벤트 스트림이 둘 이상 있습니다.',
+  'panel.inspector.sse.send.pageRefused': '페이지가 이 이벤트를 받지 않았습니다.',
+  'panel.inspector.sse.send.notSent': '이 이벤트는 보내지지 않았습니다.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': '이벤트 필터',

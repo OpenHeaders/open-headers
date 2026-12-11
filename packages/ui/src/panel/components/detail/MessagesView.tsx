@@ -92,6 +92,7 @@ import MessagePreview from './streams/MessagePreview';
 import { MessagesColumnInfo, wsDirectionInfo, wsFireRailInfo } from './streams/MessagesColumnInfo';
 import { MESSAGES_VIEW_MENU_KEYS, MessagesViewMenu } from './streams/MessagesViewMenu';
 import SendMessageSection from './streams/SendMessageSection';
+import { COMPOSER_PX, MESSAGE_PX } from './streams/send-section-sizes';
 import StreamGridToolbar, { type WsDirectionFilter } from './streams/StreamGridToolbar';
 import StreamSplit, { type StreamSection } from './streams/StreamSplit';
 import { StreamRowViewAction } from './streams/StreamRowViewAction';
@@ -117,11 +118,6 @@ export function hasWebSocketMessages(har: InspectorHarEntry): boolean {
 }
 
 type SortDirection = 'asc' | 'desc';
-
-/** The room the composer opens at, its row with it: eight lines of text over its bar. */
-const COMPOSER_PX = 226;
-/** The room the Message section opens at over a composer, its row with it. */
-const MESSAGE_PX = 214;
 
 interface MessagesViewProps {
   lifecycle: RequestLifecycle;

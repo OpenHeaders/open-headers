@@ -622,12 +622,19 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
     debugged: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
     sockets: pageSockets,
-    listHanded: (tabId, requestId, text) =>
+    listHanded: (tabId, requestId, text, event) =>
       lifecycleHost.store.apply({
         kind: 'message-capture-appended',
         tabId,
         requestId,
-        capture: { direction: 'receive', op: 'injected', delivered: text, atMs: Date.now() },
+        capture: {
+          direction: 'receive',
+          op: 'injected',
+          delivered: text,
+          atMs: Date.now(),
+          ...(event !== undefined ? { eventName: event.type || 'message' } : {}),
+          ...(event?.id ? { eventId: event.id } : {}),
+        },
       }),
   });
 

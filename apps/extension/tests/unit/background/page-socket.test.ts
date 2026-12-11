@@ -78,6 +78,28 @@ describe('the page’s open socket', () => {
     });
   });
 
+  it('asks each world for the prototype of its sockets, or — for a message that carries an event — of its event streams', async () => {
+    const asked = (calls: Call[]) =>
+      calls
+        .filter((call) => call.params.functionDeclaration === SOCKET_SEND_FUNCTIONS.prototype)
+        .map((call) => call.params.arguments);
+    const forSocket = makeDebugger({ 3: 1 });
+    await createPageSockets({ contextsOf: () => [page], sender: forSocket.sender }).act(TAB, 'page', ROW, SAY);
+    expect(asked(forSocket.calls)).toEqual([[{ value: false }]]);
+
+    const forStream = makeDebugger({ 3: 1 });
+    const event: SocketActConfig = {
+      url: 'https://live.openheaders.io/events',
+      to: 'page',
+      text: '{"total":129.5}',
+      event: { type: 'order', id: '7' },
+    };
+    const streams = createPageSockets({ contextsOf: () => [page], sender: forStream.sender });
+    await expect(streams.act(TAB, 'page', ROW, event)).resolves.toBe('done');
+    expect(asked(forStream.calls)).toEqual([[{ value: true }]]);
+    expect(acts(forStream.calls)[0]?.params.arguments).toEqual([{ value: event }]);
+  });
+
   it('looks in no world of another session, and in none that is not a main world', async () => {
     const { calls, sender } = makeDebugger({ 3: 1, 5: 1, 9: 1 });
     const contexts = [

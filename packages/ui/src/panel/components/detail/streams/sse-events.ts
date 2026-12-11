@@ -15,7 +15,8 @@
  * here at consume time. SSE is receive-only: modify/drop act after wire
  * capture, so a `replaced`/`dropped` capture annotates its wire twin
  * (matched by event name + original payload + time window); `injected`
- * events never cross the wire at all and mint a `synthetic` row.
+ * events never cross the wire at all and mint a `synthetic` row — a rule's,
+ * or one a person handed the page from here, which carries the id it was given.
  */
 
 import type { RequestLifecycle, SseStreamMessage, StreamMessageCapture } from '@openheaders/core/request-lifecycle';
@@ -92,6 +93,7 @@ function joinCaptures(events: SseDisplayEvent[], captures: readonly StreamMessag
       if (c.delivered === undefined) return;
       synthetic.push({
         index: WS_SYNTHETIC_INDEX_BASE + ci,
+        id: c.eventId,
         eventName,
         data: c.delivered,
         atMs: c.atMs,

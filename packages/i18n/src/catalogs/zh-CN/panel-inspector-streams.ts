@@ -39,6 +39,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': '消息',
   'panel.inspector.streams.section.event': '事件',
   'panel.inspector.streams.section.sendMessage': '发送消息',
+  'panel.inspector.streams.section.sendEvent': '发送事件',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -99,6 +100,19 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': '发送此消息？',
   'panel.inspector.messages.send.ask.body':
     '页面会将此消息作为自己的消息发送到服务器。服务器对它所做的事无法从这里撤销。',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle': '为此流编写事件：页面收到它时，如同服务器发来的一样',
+  'panel.inspector.sse.send.placeholder': '事件的数据',
+  'panel.inspector.sse.send.idNone': '无',
+  'panel.inspector.sse.send.needsDebugMode': '发送事件需要调试模式。',
+  'panel.inspector.sse.send.closed': '此流已结束。',
+  'panel.inspector.sse.send.connecting': '此流尚未打开。',
+  'panel.inspector.sse.send.notWatched': '此流是在调试模式开启之前打开的。重新加载页面即可在其上发送事件。',
+  'panel.inspector.sse.send.streamNotFound': '页面在此地址没有打开的事件流。',
+  'panel.inspector.sse.send.severalStreams': '页面在此地址有多个打开的事件流。',
+  'panel.inspector.sse.send.pageRefused': '页面未接受此事件。',
+  'panel.inspector.sse.send.notSent': '此事件未发送。',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': '筛选事件',

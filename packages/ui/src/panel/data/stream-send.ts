@@ -2,6 +2,8 @@
  * "Send message" for one listed socket, as the panel reads it from its own
  * record with no round trip: whether a message written by hand can be passed
  * on it, the host's act that passes one on, and — where it cannot — why.
+ * "Send event" for one listed event stream is the same act, to the page
+ * only, with the stream's own sentences.
  *
  * The row is judged as the host judges it. A socket that is none of the
  * page's, or has closed, stays so whatever Debug mode does; for every other
@@ -18,6 +20,8 @@ import {
   judgeStreamSend,
   type RequestLifecycle,
   type StreamSendAnswer,
+  type StreamSendEvent,
+  type StreamSendKind,
   type StreamSendMessage,
 } from '@openheaders/core/request-lifecycle';
 import type { MessageKey } from '@openheaders/i18n';
@@ -57,31 +61,53 @@ export function sendStreamMessage(
   return send(requestId, message, confirmed).catch((): StreamSendAnswer => ({ ok: false, reason: 'unavailable' }));
 }
 
-const SENTENCE: Partial<Record<StreamSendRefusalReason, MessageKey>> = {
-  closed: 'panel.inspector.messages.send.closed',
-  connecting: 'panel.inspector.messages.send.connecting',
-  'not-watched': 'panel.inspector.messages.send.notWatched',
-  'socket-not-found': 'panel.inspector.messages.send.socketNotFound',
-  'several-sockets': 'panel.inspector.messages.send.severalSockets',
-  'page-refused': 'panel.inspector.messages.send.pageRefused',
+const SENTENCE: Record<StreamSendKind, Partial<Record<StreamSendRefusalReason, MessageKey>>> = {
+  socket: {
+    closed: 'panel.inspector.messages.send.closed',
+    connecting: 'panel.inspector.messages.send.connecting',
+    'not-watched': 'panel.inspector.messages.send.notWatched',
+    'socket-not-found': 'panel.inspector.messages.send.socketNotFound',
+    'several-sockets': 'panel.inspector.messages.send.severalSockets',
+    'page-refused': 'panel.inspector.messages.send.pageRefused',
+  },
+  'event-stream': {
+    closed: 'panel.inspector.sse.send.closed',
+    connecting: 'panel.inspector.sse.send.connecting',
+    'not-watched': 'panel.inspector.sse.send.notWatched',
+    'socket-not-found': 'panel.inspector.sse.send.streamNotFound',
+    'several-sockets': 'panel.inspector.sse.send.severalStreams',
+    'page-refused': 'panel.inspector.sse.send.pageRefused',
+  },
 };
 
-/** The sentence that says why a message was not, or cannot be, passed on. */
-export function streamSendSentence(reason: StreamSendRefusalReason): MessageKey {
-  return SENTENCE[reason] ?? 'panel.inspector.messages.send.notSent';
+const NOT_SENT: Record<StreamSendKind, MessageKey> = {
+  socket: 'panel.inspector.messages.send.notSent',
+  'event-stream': 'panel.inspector.sse.send.notSent',
+};
+
+/** The sentence that says why a socket's message, or a stream's event, was not or cannot be passed on. */
+export function streamSendSentence(reason: StreamSendRefusalReason, kind: StreamSendKind): MessageKey {
+  return SENTENCE[kind][reason] ?? NOT_SENT[kind];
 }
 
 /** How a message is read while it is written: a choice of the editor's, the text goes out as typed. */
 export type ComposerFormat = 'text' | 'json' | 'xml' | 'html';
 
-/** What is being written for a socket: kept by the view, so a fold of the section does not lose it. */
+/**
+ * What is being written for a socket: kept by the view, so a fold of the
+ * section does not lose it. An event stream's draft carries its event's type
+ * and id too, and goes to the page alone.
+ */
 export interface MessageDraft {
   readonly text: string;
   readonly to: StreamSendMessage['to'];
   readonly format: ComposerFormat;
+  readonly event?: StreamSendEvent;
 }
 
 export const EMPTY_MESSAGE_DRAFT: MessageDraft = { text: '', to: 'server', format: 'text' };
+
+export const EMPTY_EVENT_DRAFT: MessageDraft = { text: '', to: 'page', format: 'text', event: { type: '', id: '' } };
 
 export type ComposerFold = 'folded' | 'open';
 

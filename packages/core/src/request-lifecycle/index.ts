@@ -59,11 +59,13 @@ export {
 export { appendStreamMessage, appendStreamMessageCapture } from './stream-messages';
 export type {
   StreamSendAnswer,
+  StreamSendEvent,
   StreamSendHostRefusal,
+  StreamSendKind,
   StreamSendMessage,
   StreamSendRefusal,
 } from './stream-send';
-export { judgeStreamSend, readStreamSendMessage } from './stream-send';
+export { judgeStreamSend, readStreamSendMessage, streamSendAddress, streamSendKind } from './stream-send';
 export type {
   InspectorOverrideBody,
   InspectorRequestSnapshot,

@@ -35,6 +35,7 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.section.message': 'Mensaje',
   'panel.inspector.streams.section.event': 'Evento',
   'panel.inspector.streams.section.sendMessage': 'Enviar un mensaje',
+  'panel.inspector.streams.section.sendEvent': 'Enviar un evento',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
@@ -105,6 +106,21 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.ask.title': '¿Enviar este mensaje?',
   'panel.inspector.messages.send.ask.body':
     'La página envía este mensaje al servidor como propio. Lo que el servidor haga con él no se puede deshacer desde aquí.',
+
+  // "Send event": the composer of an event stream, which goes to the page alone.
+  'panel.inspector.sse.send.openTitle':
+    'Escribe un evento para este flujo: la página lo recibe como si lo hubiera enviado el servidor',
+  'panel.inspector.sse.send.placeholder': 'Datos del evento',
+  'panel.inspector.sse.send.idNone': 'ninguno',
+  'panel.inspector.sse.send.needsDebugMode': 'Enviar un evento requiere el modo de depuración.',
+  'panel.inspector.sse.send.closed': 'Este flujo ha terminado.',
+  'panel.inspector.sse.send.connecting': 'Este flujo aún no está abierto.',
+  'panel.inspector.sse.send.notWatched':
+    'Este flujo se abrió antes de activar el modo de depuración. Recarga la página para enviar un evento por él.',
+  'panel.inspector.sse.send.streamNotFound': 'La página no tiene ningún flujo de eventos abierto en esta dirección.',
+  'panel.inspector.sse.send.severalStreams': 'La página tiene más de un flujo de eventos abierto en esta dirección.',
+  'panel.inspector.sse.send.pageRefused': 'La página no aceptó este evento.',
+  'panel.inspector.sse.send.notSent': 'Este evento no se envió.',
 
   // EventStream (SSE) surface.
   'panel.inspector.sse.filterPlaceholder': 'Filtrar los eventos',

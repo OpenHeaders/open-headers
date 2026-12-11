@@ -410,6 +410,40 @@
   text-align: right;
 }
 
+/* An event's type and its id, in a row of their own over its data. */
+.dt-stream-send-fields {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.dt-stream-send-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dt-stream-send-field .dt-filter-input {
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.dt-stream-send-type {
+  width: 110px;
+}
+
+.dt-stream-send-id {
+  width: 64px;
+}
+
+/* Where an event goes, said in the place of a socket's choice. */
+.dt-stream-send-to {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 /* "Sending a message needs Debug mode.", in the composer's place. */
 .dt-stream-send-needs {
   padding: 16px 24px;

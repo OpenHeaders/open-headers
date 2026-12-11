@@ -26,6 +26,11 @@ export const SSE_COLUMNS: readonly SseColumnDef[] = [
   { key: 'time', label: 'Time', defaultWidth: 92, minWidth: 64 },
 ];
 
+/** A column's name: its head's, and the composer's field of the same thing. */
+export function sseColumnLabel(key: SseColumnKey): string {
+  return SSE_COLUMNS.find((c) => c.key === key)?.label ?? '';
+}
+
 export function sseColumnMinWidth(key: SseColumnKey): number {
   const def = SSE_COLUMNS.find((c) => c.key === key);
   return def ? def.minWidth : 40;

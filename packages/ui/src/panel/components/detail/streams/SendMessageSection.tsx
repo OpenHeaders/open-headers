@@ -1,5 +1,6 @@
 /**
- * SendMessageSection — the body of a socket's "Send message" section.
+ * SendMessageSection — the body of a socket's "Send message" section, and of
+ * an event stream's "Send event": which of the two, the draft says.
  *
  * A message is passed on by the debugger on the tab. Where none is on it the
  * section says so in the composer's place, with the control that brings
@@ -34,7 +35,11 @@ export default function SendMessageSection({ lifecycle, draft, onDraftChange, fo
     return (
       <div className="dt-empty-hero dt-stream-send-needs" data-testid="stream-send-needs-debug">
         <strong>
-          {paused ? t('shared.chrome.debug.pausedOnTab') : t('panel.inspector.messages.send.needsDebugMode')}
+          {paused
+            ? t('shared.chrome.debug.pausedOnTab')
+            : draft.event !== undefined
+              ? t('panel.inspector.sse.send.needsDebugMode')
+              : t('panel.inspector.messages.send.needsDebugMode')}
         </strong>
         {standing?.control != null && <span className="dt-again-way">{standing.control}</span>}
       </div>

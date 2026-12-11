@@ -1,14 +1,16 @@
 /**
  * Send message — the fixed functions that find the page's own open socket
- * and pass one message on it. They run where the socket was made: the page,
- * a frame inside it, or a dedicated worker of it. So they name their world
- * as `self`, which each of them has.
+ * and pass one message on it, or its own open event stream and hand the page
+ * one event of it. They run where the socket or the stream was made: the
+ * page, a frame inside it, or a dedicated worker of it. So they name their
+ * world as `self`, which each of them has.
  *
  * A debugger runs them in turn. The first names the prototype the world's
- * sockets have; the debugger lists what has it, and the next two are called
- * on that list — how many stand open at an address, then the one that does.
- * The last is called on that one socket, and checks its address and its
- * state again before it acts: a socket once found may have closed since.
+ * sockets have, or its event streams; the debugger lists what has it, and
+ * the next two are called on that list — how many stand open at an address,
+ * then the one that does. The last is called on that one object, and checks
+ * its address and its state again before it acts: one once found may have
+ * closed since.
  *
  * The address and the message are data. The functions are fixed, take no
  * code, and leave nothing behind in the page. Each is whole in itself: it is
@@ -17,9 +19,11 @@
 
 export interface SocketActConfig {
   url: string;
-  /** `server`: the socket sends the text. `page`: the page is handed it, as a message of the socket. */
+  /** `server`: the socket sends the text. `page`: the page is handed it, as a message of the socket or the stream. */
   to: 'server' | 'page';
   text: string;
+  /** Present where the object is an event stream: the event's type, `message` where empty, and its id. */
+  event?: { type: string; id: string };
 }
 
 /** What the acting function hands back. It ran in the page's world: read it as untrusted. */
@@ -27,8 +31,9 @@ export type SocketActOutcome = { done: boolean };
 
 type Listed = ArrayLike<{ url?: unknown; readyState?: unknown } | null | undefined>;
 
-function socketPrototypeFunc(): unknown {
-  const made = (self as { WebSocket?: { prototype?: unknown } }).WebSocket;
+function streamPrototypeFunc(eventStreams: boolean): unknown {
+  const world = self as { WebSocket?: { prototype?: unknown }; EventSource?: { prototype?: unknown } };
+  const made = eventStreams ? world.EventSource : world.WebSocket;
   return made ? made.prototype : undefined;
 }
 
@@ -62,7 +67,16 @@ function socketActFunc(this: WebSocket, cfg: SocketActConfig): SocketActOutcome 
   try {
     if (this.url !== cfg.url || this.readyState !== 1) return { done: false };
     if (cfg.to === 'server') this.send(cfg.text);
-    else this.dispatchEvent(new MessageEvent('message', { data: cfg.text, origin: new URL(this.url).origin }));
+    else {
+      const event = cfg.event;
+      this.dispatchEvent(
+        new MessageEvent(event === undefined || event.type === '' ? 'message' : event.type, {
+          data: cfg.text,
+          origin: new URL(this.url).origin,
+          lastEventId: event === undefined ? '' : event.id,
+        }),
+      );
+    }
     return { done: true };
   } catch {
     return { done: false };
@@ -71,12 +85,12 @@ function socketActFunc(this: WebSocket, cfg: SocketActConfig): SocketActOutcome 
 
 /** The four functions, each as the text a debugger is handed. */
 export const SOCKET_SEND_FUNCTIONS = {
-  /** Called on a world: the prototype its sockets have, or nothing. */
-  prototype: String(socketPrototypeFunc),
+  /** Called on a world, with whether its event streams are meant: the prototype its sockets have, or those, or nothing. */
+  prototype: String(streamPrototypeFunc),
   /** Called on the list of what has that prototype, with an address: how many stand open there. */
   openCount: String(openSocketCountFunc),
   /** Called on the same list, with the address: the first that stands open there. */
   openOne: String(openSocketFunc),
-  /** Called on one socket, with a {@link SocketActConfig}: hands back a {@link SocketActOutcome}. */
+  /** Called on one socket or stream, with a {@link SocketActConfig}: hands back a {@link SocketActOutcome}. */
   act: String(socketActFunc),
 } as const;

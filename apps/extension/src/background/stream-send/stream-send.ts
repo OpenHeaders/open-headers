@@ -13,13 +13,19 @@
  * A message the page sends is listed as every frame of the socket is, by the
  * debugger that watches it. One handed to the page never crosses the wire and
  * nothing reports it, so it is listed here, as handed over by hand.
+ *
+ * An event stream of the page is handed an event the same way, with a type
+ * and an id. Nothing goes to a stream's server: the page only hears it.
  */
 
 import {
   judgeStreamSend,
   type RequestLifecycle,
   type StreamSendAnswer,
+  type StreamSendEvent,
   type StreamSendMessage,
+  streamSendAddress,
+  streamSendKind,
 } from '@openheaders/core/request-lifecycle';
 import { cdpStoreSessionId } from '@openheaders/oracle/correlator-cdp';
 import type { PageSockets } from './page-socket';
@@ -29,8 +35,8 @@ export interface StreamSendDeps {
   /** A debugger is on the tab now. */
   debugged(tabId: number): boolean;
   sockets: Pick<PageSockets, 'act'>;
-  /** List a message the page was handed on a row's socket. */
-  listHanded(tabId: number, requestId: string, text: string): void;
+  /** List a message the page was handed on a row's socket, or — with `event` — an event of a row's stream. */
+  listHanded(tabId: number, requestId: string, text: string, event?: StreamSendEvent): void;
 }
 
 export type StreamSend = (
@@ -54,14 +60,18 @@ export function createStreamSend(deps: StreamSendDeps): StreamSend {
     if (!deps.debugged(tabId)) return refused('debugger-off');
     const sessionKey = cdpStoreSessionId(requestId);
     if (sessionKey === undefined) return refused('not-watched');
+    // What the row is decides what it is handed: a stream an event, a socket a message with none.
+    const event = streamSendKind(lifecycle) === 'event-stream' ? (message.event ?? { type: '', id: '' }) : undefined;
+    if (event !== undefined && message.to === 'server') return refused('unavailable');
     if (message.to === 'server' && !confirmed) return refused('needs-asking');
     const outcome = await deps.sockets.act(tabId, sessionKey, requestId, {
-      url: lifecycle.url,
+      url: streamSendAddress(lifecycle),
       to: message.to,
       text: message.text,
+      ...(event !== undefined ? { event } : {}),
     });
     if (outcome !== 'done') return refused(outcome);
-    if (message.to === 'page') deps.listHanded(tabId, requestId, message.text);
+    if (message.to === 'page') deps.listHanded(tabId, requestId, message.text, event);
     return { ok: true };
   };
 }

@@ -193,6 +193,16 @@
  *      and it is listed in italics as handed over from here. Once the
  *      socket has closed Send is grey and says so, with what was typed
  *      still there.
+ *  38. An event stream that stands open with nothing listed keeps its
+ *      bar, and "Send event" stands in it left of "Override event", over
+ *      a section whose fold is the socket composer's own. An event goes
+ *      to the page alone, with a type and an id over its data, and asks
+ *      nothing: the page hears it on its stream as an event of that type
+ *      and id, and it is listed with them in italics as handed over from
+ *      here. Given neither, it is a message with no id. A stream its
+ *      server sent on to another address is found at the one the page
+ *      opened it at. Once the page has closed its stream Send is grey and
+ *      says so, with what was written still there.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -237,6 +247,10 @@ declare global {
     /** Leg 37: the page's socket, and what it heard on it. */
     ohSocket?: WebSocket;
     ohHeard?: Array<{ data: string; trusted: boolean }>;
+    /** Leg 38: the page's event streams, and what it heard on them. */
+    ohStream?: EventSource;
+    ohMovedStream?: EventSource;
+    ohHeardEvents?: Array<{ type: string; id: string; data: string; trusted: boolean }>;
   }
 }
 
@@ -304,6 +318,8 @@ const cameFrom = new Map<string, string[]>();
 const begun: http.ServerResponse[] = [];
 /** The requests not answered at all: those whose marker starts with "unanswered". Their leg answers them. */
 const unanswered: http.ServerResponse[] = [];
+/** Leg 38: the event streams the site's server holds open, and says nothing on. */
+const streams: http.ServerResponse[] = [];
 let context: BrowserContext;
 let workbench: WorkbenchPage;
 let workbenchPage: Page;
@@ -441,6 +457,19 @@ test.beforeAll(async () => {
       res.end(SITE_WORKER);
       return;
     }
+    // An event stream of the site's: answered, and held open with nothing said on it. One asked for
+    // at "/events-moved" is sent on to "/events" first.
+    if (url.pathname === '/events-moved') {
+      res.writeHead(307, { location: '/events?oh-case=stream-landed' });
+      res.end();
+      return;
+    }
+    if (url.pathname === '/events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      res.flushHeaders();
+      streams.push(res);
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(SITE_PAGE);
   });
@@ -495,6 +524,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await context?.close();
   for (const socket of sockets) socket.destroy();
+  for (const stream of streams) stream.destroy();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -2912,4 +2942,133 @@ test('a message written by hand is sent on the page’s socket after its questio
   await expect(composer.getByTestId('stream-send-why')).toHaveText('This socket has closed.');
   await expect(send).toBeDisabled();
   await expect(editor.locator('.view-line').first()).toHaveText(TICK);
+});
+
+test('an event written by hand is handed to the page’s event stream with its type and its id, heard there and listed as handed over', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const view = windowPage.locator('.dt-sse-view:visible');
+  const section = windowPage.getByTestId('stream-section-send').filter({ visible: true });
+  const composer = windowPage.getByTestId('stream-send').filter({ visible: true });
+  const editor = composer.locator('.monaco-editor').first();
+  const type = composer.getByTestId('stream-send-event-type');
+  const id = composer.getByTestId('stream-send-event-id');
+  const send = composer.getByTestId('stream-send-button');
+  const rows = view.locator('.dt-sse-row:not(.dt-sse-row-header)');
+  const ORDER = '{"total":129.5,"by":"John Doe"}';
+  const typeOver = async (text: string) => {
+    await editor.click();
+    await windowPage.keyboard.press('ControlOrMeta+A');
+    await windowPage.keyboard.press('Backspace');
+    await windowPage.keyboard.insertText(text);
+  };
+
+  // The page opens an event stream its server says nothing on, and writes down what it hears on it.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.ohHeardEvents = [];
+        const stream = new EventSource('/events?oh-case=stream-quiet');
+        for (const heard of ['message', 'order']) {
+          stream.addEventListener(heard, (event) =>
+            window.ohHeardEvents?.push({
+              type: event.type,
+              id: event.lastEventId,
+              data: String(event.data),
+              trusted: event.isTrusted,
+            }),
+          );
+        }
+        stream.onopen = () => resolve();
+        window.ohStream = stream;
+      }),
+  );
+  await expect(rowsOf('stream-quiet')).toHaveCount(1);
+  await openRow('stream-quiet');
+  await openSection('EventStream');
+
+  // Nothing is listed yet: the sentence stands under the bar, and "Send event" left of "Override event".
+  await expect(view.getByText('No events received yet.')).toBeVisible();
+  const listBar = view.locator('.dt-stream-toolbar:not(.dt-stream-send-fields):not(.dt-stream-send-bar)');
+  await expect(listBar.locator('.dt-btn')).toHaveText(['Send event', 'Override event']);
+  // The fold is one for sockets and streams: the leg before left it open, and it is open here.
+  await expect(section).toHaveJSProperty('open', true);
+  await expect(section.locator('summary')).toHaveText('Send event');
+
+  // "Send event" puts the cursor in the editor. An event goes to the page alone: the bar has no choice.
+  await view.getByTestId('stream-send-open').click();
+  await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  await expect.poll(() => editor.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await expect(composer.getByTestId('stream-send-to')).toHaveCount(0);
+  await expect(composer).toContainText('To the page');
+  await windowPage.keyboard.insertText(ORDER);
+  await type.fill('order');
+  await id.fill('7');
+  await send.click();
+
+  // It asks nothing, and the page hears it on its stream as an event of that type and that id.
+  await expect
+    .poll(() => heldPage.evaluate(() => window.ohHeardEvents))
+    .toEqual([{ type: 'order', id: '7', data: ORDER, trusted: false }]);
+  await expect(windowPage.locator('.dt-send-again-ask:visible')).toHaveCount(0);
+  // It is listed here with its id and its type, in italics, as handed over from here, with no rule's dot.
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveClass(/dt-sse-row--synthetic/);
+  await expect(rows.first().locator('.dt-sse-id')).toHaveText('7');
+  await expect(rows.first().locator('.dt-sse-type')).toHaveText('order');
+  await expect(rows.first().locator('.dt-sse-data')).toHaveText(ORDER);
+  await expect(rows.first()).toHaveAttribute('title', 'Handed to the page from here: it never crossed the wire');
+  await expect(rows.first().locator('.dt-fire-dot')).toHaveCount(0);
+
+  // Given neither a type nor an id it is a message with none, handed to the stream found for the first.
+  await type.fill('');
+  await id.fill('');
+  await send.click();
+  await expect
+    .poll(() => heldPage.evaluate(() => window.ohHeardEvents?.slice(1)))
+    .toEqual([{ type: 'message', id: '', data: ORDER, trusted: false }]);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last().locator('.dt-sse-type')).toHaveText('message');
+  await expect(rows.last().locator('.dt-sse-id')).toHaveText('');
+
+  // A stream its server sent on to another address is found at the one the page opened it at.
+  await heldPage.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const moved = new EventSource('/events-moved?oh-case=stream-asked');
+        moved.addEventListener('message', (event) =>
+          window.ohHeardEvents?.push({
+            type: 'moved',
+            id: event.lastEventId,
+            data: String(event.data),
+            trusted: event.isTrusted,
+          }),
+        );
+        moved.onopen = () => resolve();
+        window.ohMovedStream = moved;
+      }),
+  );
+  await expect(rowsOf('stream-landed')).toHaveCount(1);
+  await openRow('stream-landed');
+  await openSection('EventStream');
+  await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  await typeOver('moved along');
+  await send.click();
+  await expect
+    .poll(() => heldPage.evaluate(() => window.ohHeardEvents?.slice(2)))
+    .toEqual([{ type: 'moved', id: '', data: 'moved along', trusted: false }]);
+  await expect(rows).toHaveCount(1);
+
+  // Once the page has closed its stream Send is grey and says so, with what was written still there.
+  await openRow('stream-quiet');
+  await openSection('EventStream');
+  await editor.waitFor({ state: 'visible', timeout: 15_000 });
+  await heldPage.evaluate(() => window.ohStream?.close());
+  await expect(composer.getByTestId('stream-send-why')).toHaveText('This stream has ended.');
+  await expect(send).toBeDisabled();
+  await expect(editor.locator('.view-line').first()).toHaveText(ORDER);
+  await heldPage.evaluate(() => window.ohMovedStream?.close());
 });

@@ -99,11 +99,16 @@ export default function SseEventPreview({ event, attribution = null }: SseEventP
   }
 
   // A synthetic injected event has no two sides to split — the whole
-  // payload is rule-authored; the banner carries its provenance.
+  // payload is rule-authored, or was handed over by hand; the banner
+  // carries its provenance.
   if (event.synthetic) {
     return (
       <>
-        <div className="dt-msg-preview-synthetic-note">{t('panel.inspector.sse.preview.syntheticNote')}</div>
+        <div className="dt-msg-preview-synthetic-note">
+          {event.capture?.ruleUid === undefined
+            ? t('panel.inspector.messages.preview.handedNote')
+            : t('panel.inspector.sse.preview.syntheticNote')}
+        </div>
         <TextPayload text={event.data} />
       </>
     );
