@@ -151,13 +151,13 @@ export function renderCell(col: ColumnDef, row: InspectorRowWithFires, sizeInfo:
     // confirmed, exactly as the host keeps a navigated-away download's status.
     const preserved = isPreservedUnknown(lc, ctx.superseded);
     const preservedUnknown = preserved && !hasObservedResponseData(lc);
-    // A row its correlator let go of in flight, with no answer seen: how it ended is not known either.
-    const unwatchedUnknown = isUnwatchedInFlight(lc) && classifyRequestState(lc).kind === 'pending';
     // The status shows the moment it is known — never held back by the Time
     // column. The browser's own cell decides purely from the response signals
     // (a held-open WebSocket reads 101 while its Time stays Pending);
     // "(pending)" is only the cascade's last resort when no status exists.
-    const label = preservedUnknown || unwatchedUnknown ? PRESERVED_UNKNOWN_LABEL : statusCellText(lc);
+    const label = preservedUnknown ? PRESERVED_UNKNOWN_LABEL : statusCellText(lc);
+    // A row its correlator let go of with no answer seen reads "(unknown)" by its own text; its title says why.
+    const unwatchedUnknown = !preservedUnknown && isUnwatchedInFlight(lc) && label === PRESERVED_UNKNOWN_LABEL;
     const title = preservedUnknown
       ? PRESERVED_UNKNOWN_TITLE
       : unwatchedUnknown

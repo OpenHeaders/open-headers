@@ -910,6 +910,17 @@ describe('isUnwatchedInFlight', () => {
     expect(isUnwatchedInFlight(makeLifecycle({ unwatchedAtMs: 500, completedAtMs: 900 }))).toBe(false);
   });
 
+  it('its status text reads "(unknown)" where nothing of an answer was seen, never "(pending)"', () => {
+    const noAnswer = { phase: 'pending', statusCode: undefined, statusText: undefined } as const;
+    const waiting: RequestLifecycle = { ...makeLifecycle(noAnswer), har: [null] };
+    expect(statusCellText(waiting)).toBe('(pending)');
+    expect(statusCellText({ ...waiting, unwatchedAtMs: 500 })).toBe('(unknown)');
+  });
+
+  it('its status text keeps the status of an answer that had begun', () => {
+    expect(statusCellText(makeLifecycle({ phase: 'headers-received', unwatchedAtMs: 500 }))).toBe('200');
+  });
+
   it('is false where the frame-stop already recorded the end', () => {
     expect(
       isUnwatchedInFlight(makeLifecycle({ phase: 'headers-received', loadingStoppedAtMs: 400, unwatchedAtMs: 500 })),

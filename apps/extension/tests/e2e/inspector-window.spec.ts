@@ -167,7 +167,8 @@
  *      mode is turned off does not stay pending: with no answer yet it reads
  *      "(unknown)" in Status and Time, with an answer begun it keeps its
  *      status, and both carry the mark that says Debug mode stopped
- *      watching the tab, with the sentence on the request's Headers.
+ *      watching the tab, with the sentence on the request's Headers, whose
+ *      Status Code line reads "(unknown)" as the list does.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -2517,7 +2518,7 @@ test('a request in flight when Debug mode is turned on ends with its status, and
   await expect(silent.getByTitle(letGo)).toHaveText(['(unknown)', '(unknown)']);
   await expect(mark('begun-out-of-debug')).toHaveCount(1);
 
-  // The request's Headers say why, in a sentence.
+  // The request's Headers say why, in a sentence, and their Status Code line reads as the list does.
   await openRow('unanswered-out-of-debug');
   await openSection('Headers');
   await expect(
@@ -2525,6 +2526,7 @@ test('a request in flight when Debug mode is turned on ends with its status, and
   ).toContainText(
     'Debug mode stopped watching this tab while this request was still in flight, so how it ended was never recorded.',
   );
+  await expect(windowPage.locator('.dt-kv:visible').filter({ hasText: 'Status Code' })).toContainText('(unknown)');
 
   // Debug mode back on, as the leg found it: a row let go of stays as it read.
   await setDebugMode(true);

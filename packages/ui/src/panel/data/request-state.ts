@@ -620,7 +620,8 @@ export function statusCellText(lifecycle: RequestLifecycle): string {
   if (s.code != null) return String(s.code);
   if (s.statusText) return s.statusText;
   if (s.finished) return 'Finished';
-  return '(pending)';
+  // Nothing of an answer was seen: still waited for, unless nothing hears its end any more.
+  return isUnwatchedInFlight(lifecycle) ? PRESERVED_UNKNOWN_LABEL : '(pending)';
 }
 
 /**
