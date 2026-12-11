@@ -13,6 +13,7 @@
  * says why and the Debug mode control where Debug mode is the way.
  */
 
+import { CaretRightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useState } from 'react';
 import { type SendAgainOffer, sendAgainWhy } from '../../../data/send-again';
@@ -51,6 +52,7 @@ export function SendAgainMenu({ offer, onEditAndSend }: SendAgainMenuProps) {
         setOpen((v) => !v);
       }}
     >
+      <CaretRightOutlined style={{ fontSize: 10, marginRight: 4 }} />
       {t('panel.inspector.sendAgain.action')} ▾
     </button>
   );

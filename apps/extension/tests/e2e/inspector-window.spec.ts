@@ -1251,6 +1251,8 @@ test('"Send again" on the line over a comparison has the page make the request a
   await expect(line).toContainText('applies from the next request.');
   await expect(line.getByRole('button')).toHaveText(['Send again', 'Reload page']);
   await expect(line.getByTestId('send-again')).toHaveClass(/dt-btn-primary/);
+  // It leads with the triangle the copy's Send carries.
+  await expect(line.getByTestId('send-again').locator('.anticon-caret-right')).toHaveCount(1);
   await expect(line.getByTestId('reload-page-offer')).not.toHaveClass(/dt-btn-primary/);
   await expectChordOnHover(line.getByTestId('reload-page-offer'));
 
@@ -2218,6 +2220,8 @@ test('the Headers section’s "Send again ▾" opens the same two options, and s
     await row.locator('.dt-col-name-text').click();
     await openSection('Headers');
     await expect(button).toHaveText('Send again ▾');
+    // It leads with the triangle the copy's Send carries.
+    await expect(button.locator('.anticon-caret-right')).toHaveCount(1);
   };
 
   // The debugger is on the tab, as the leg before left it. A GET of the page's own, opened on its Headers.

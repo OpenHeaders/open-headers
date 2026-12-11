@@ -15,6 +15,7 @@
  *     reload alone.
  */
 
+import { CaretRightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type { PageReloadOffer } from '../../data/page-reload-offer';
 import { type SendAgainOffer, saidInLine, sendAgainWhy, useSendAgainPress } from '../../data/send-again';
@@ -55,6 +56,7 @@ function SendAgainFirst({ offer, reload }: { offer: SendAgainOffer; reload: Page
       disabled={sending}
       onClick={question ? undefined : () => send(offer.ask !== undefined)}
     >
+      <CaretRightOutlined style={{ fontSize: 10, marginRight: 4 }} />
       {t('panel.inspector.sendAgain.action')}
     </button>
   );
