@@ -66,6 +66,7 @@ import { startRuleEngineDriver } from '../rule-engine-driver';
 import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
 import { createEditAndSend, type EditAndSend } from '../send-again/edit-and-send';
+import { fillReferences } from '../send-again/edited-request-references';
 import { createSendAgain, type SendAgain, type SendAgainDeps } from '../send-again/send-again';
 import { documentShown, loaderShown } from '../send-again/shown-document';
 import { createReadSentBody, type ReadSentBody } from '../sent-body/read-sent-body';
@@ -586,7 +587,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
   const sendRequestAgain = createSendAgain(sendAgainDeps);
 
   // Edit and send: a request changed by hand goes out from the same record, under the same walls.
-  const editAndSend = createEditAndSend(sendAgainDeps);
+  const editAndSend = createEditAndSend(sendAgainDeps, fillReferences);
 
   // The same body read for a page that shows it: named by its row, as the send is.
   const readSentBody = createReadSentBody({

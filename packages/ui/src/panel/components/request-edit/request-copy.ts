@@ -9,11 +9,14 @@
  * a form of parts as the text it went out as, since its parts are told apart
  * by a boundary only its header names.
  *
- * It goes out as written: the address the bar shows, with each `/:name`
+ * It is handed over as written: the address the bar shows, with each `/:name`
  * segment a Path Parameters row fills; the rows that are ticked; the body as
- * typed. A body left as it was read goes out as it was read, byte for byte,
- * so a copy nothing was changed in is the request sent again. A body that is
- * not text is not typed over: it goes out as it was read.
+ * typed. A body left as it was read is handed over as it was read, byte for
+ * byte. A body that is not text is not typed over: it goes out as it was read.
+ *
+ * The host that sends it fills in its `{{references}}`, as a Send fills them:
+ * a copy that holds none goes out as written, so one nothing was changed in
+ * is the request sent again.
  */
 
 import { convertHarRequest, createReport } from '@openheaders/core/import';

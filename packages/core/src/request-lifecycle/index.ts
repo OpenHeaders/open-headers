@@ -9,8 +9,9 @@
 
 export type { RequestCorrelator, RequestLifecycleListener, Unsubscribe } from './correlator';
 export { deriveHopNetworkStartMs } from './derived-timing';
-export type { EditedRequest, RequestToEditAnswer } from './edited-request';
+export type { EditedRequest, RequestToEditAnswer, SendEditedAnswer } from './edited-request';
 export { judgeEditedRequest, readEditedRequest } from './edited-request';
+export { editedRequestTexts, fillEditedRequestTexts } from './edited-request-texts';
 export type {
   InvariantAssertion,
   InvariantEntry,

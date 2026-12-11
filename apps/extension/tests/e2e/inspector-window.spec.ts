@@ -1952,8 +1952,11 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
     ok: boolean;
     status?: number;
     reason?: string;
+    url?: string;
+    sentAsWritten?: Array<{ reference: string; hint: string }>;
     request?: { url: string; method: string; headers: [string, string][]; body: object | null };
   }
+  const address = (marker: string): string => `${origin}/api/user?oh-case=${marker}`;
 
   // The debugger is on the tab, as the leg before left it. A POST of the page's own, with a header it set.
   await expect.poll(debuggedTabs).toEqual([tabId]);
@@ -1988,7 +1991,7 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
 
   // Changed by hand: another address, another header, another body, and a cookie typed in.
   const changed = (marker: string, method = 'POST') => ({
-    url: `${origin}/api/user?oh-case=${marker}`,
+    url: address(marker),
     method,
     headers: [
       ['content-type', 'application/json'],
@@ -2004,7 +2007,7 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
   expect(await send(changed('edit-changed'))).toEqual({ ok: false, reason: 'needs-asking' });
   await windowPage.waitForTimeout(500);
   expect(arrivedAs.get('edit-changed')).toBeUndefined();
-  expect(await send(changed('edit-changed'), true)).toEqual({ ok: true, status: 200 });
+  expect(await send(changed('edit-changed'), true)).toEqual({ ok: true, status: 200, url: address('edit-changed') });
 
   // What arrived is the request as changed, with no cookie typed by hand; the first one did not arrive again.
   expect(carried.get('edit-changed')).toEqual([CHANGED]);
@@ -2018,10 +2021,19 @@ test('a listed request changed by hand is sent once by its page, as the ask nami
   await expect(rowsOf('edit-changed').locator('.dt-annot-glyph--warn')).toHaveCount(0);
 
   // Changed into a GET it asks nothing, and carries no body.
-  expect(await send(changed('edit-get', 'GET'))).toEqual({ ok: true, status: 200 });
+  expect(await send(changed('edit-get', 'GET'))).toEqual({ ok: true, status: 200, url: address('edit-get') });
   expect(carried.get('edit-get')).toEqual(['']);
   expect(arrivedAs.get('edit-get')).toEqual([{ method: 'GET', note: 'changed', cookie: null }]);
   await expect(rowsOf('edit-get')).toHaveCount(1);
+
+  // A reference nothing answers goes out as written, and the answer names it.
+  const written = await send(
+    { ...changed('edit-written', 'GET'), headers: [['x-edit', '{{ohNobodyDefinesThis}}']] },
+    true,
+  );
+  expect(written).toMatchObject({ ok: true, status: 200, url: address('edit-written') });
+  expect(written.sentAsWritten?.map((each) => each.reference)).toEqual(['ohNobodyDefinesThis']);
+  expect(arrivedAs.get('edit-written')).toEqual([{ method: 'GET', note: '{{ohNobodyDefinesThis}}', cookie: null }]);
 
   // What a page's own code cannot send is refused before the page is asked.
   expect(await send({ ...changed('edit-refused'), url: 'javascript:alert(1)' }, true)).toEqual({

@@ -12,11 +12,17 @@
  *
  * Cookies go to another site only where the first request carried them, and
  * only to the site the first request went to.
+ *
+ * A `{{reference}}` typed into it is filled in by the host before it is
+ * judged, as a Send fills one (`edited-request-texts.ts` says in which
+ * texts), so the walls above hold for what the values made of it.
  */
 
+import type { SentAsWrittenReference } from '../types/request-execution';
 import {
   isLeftToTheBrowser,
   MAX_HELD_BODY_BYTES,
+  type SendAgainAnswer,
   type SendAgainHostRefusal,
   type SendAgainRefusal,
   type SendAgainRequest,
@@ -37,6 +43,23 @@ export interface EditedRequest {
 export type RequestToEditAnswer =
   | { readonly ok: true; readonly request: SendAgainRequest }
   | { readonly ok: false; readonly reason: SendAgainRefusal | SendAgainHostRefusal };
+
+/**
+ * How the send of a changed request went. One that was sent says the address
+ * it went to, its references filled in, and names every reference that went
+ * out as written. One its references kept from being sent — a secret manager
+ * handed no value over, a one-time code was used already — carries the line a
+ * Send says it in.
+ */
+export type SendEditedAnswer =
+  | {
+      readonly ok: true;
+      readonly status: number;
+      readonly url: string;
+      readonly sentAsWritten?: readonly SentAsWrittenReference[];
+    }
+  | Extract<SendAgainAnswer, { ok: false }>
+  | { readonly ok: false; readonly reason: 'references-refused'; readonly message: string };
 
 /** What a method and a header's name are made of. */
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;

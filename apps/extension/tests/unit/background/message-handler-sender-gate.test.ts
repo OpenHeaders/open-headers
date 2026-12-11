@@ -216,7 +216,7 @@ describe('handleGeneralMessage sender gate', () => {
       ok: true,
       request: { ...first, credentials: 'same-origin' },
     }));
-    const send = vi.fn<EditAndSend['send']>(async () => ({ ok: true, status: 200 }));
+    const send = vi.fn<EditAndSend['send']>(async () => ({ ok: true, status: 200, url: first.url }));
     registerEditAndSend({ read, send });
     resolveBackgroundReady();
 

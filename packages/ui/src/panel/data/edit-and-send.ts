@@ -6,6 +6,11 @@
  * The host judges both. A row that cannot be sent again is not read, and a
  * changed request the page's own code could not send is not sent: either
  * answers with the reason "Send again" gives.
+ *
+ * The host fills in the references of the changed request, as a Send fills
+ * them. What it sent says the address it went to and names every reference
+ * that went out as written; references that keep it from being sent answer
+ * with the line a Send says it in.
  */
 
 import { getCapability, hasCapability } from '@openheaders/core/capabilities';
@@ -13,9 +18,12 @@ import type {
   EditedRequest,
   RequestLifecycle,
   RequestToEditAnswer,
-  SendAgainAnswer,
+  SendEditedAnswer,
 } from '@openheaders/core/request-lifecycle';
+import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import type { InspectorRowWithFires } from './inspector-row-projection';
+import { type SendAgainWhy, sendAgainWhy } from './send-again';
+import type { TabDebugStanding } from './tab-debug-standing';
 
 /** Whether this host can hand a request over for an edit and have it sent. */
 export function hostEditsAndSends(): boolean {
@@ -36,10 +44,22 @@ export function sendEditedRequest(
   requestId: string,
   request: EditedRequest,
   confirmed: boolean,
-): Promise<SendAgainAnswer> {
+): Promise<SendEditedAnswer> {
   const send = getCapability('sendEditedRequest');
   if (!send) return Promise.resolve({ ok: false, reason: 'unavailable' });
-  return send(requestId, request, confirmed).catch((): SendAgainAnswer => ({ ok: false, reason: 'unavailable' }));
+  return send(requestId, request, confirmed).catch((): SendEditedAnswer => ({ ok: false, reason: 'unavailable' }));
+}
+
+export type SendEditedRefusal = Extract<SendEditedAnswer, { ok: false }>;
+
+/** Why a changed request was not sent: the Send's own line for its references, else as "Send again" says it. */
+export function sendEditedWhy(
+  t: Translate,
+  refusal: SendEditedRefusal,
+  standing: TabDebugStanding | null,
+): SendAgainWhy {
+  if (refusal.reason === 'references-refused') return { sentence: refusal.message };
+  return sendAgainWhy(t, refusal.reason, standing);
 }
 
 /** A send as the list can find it: what went out, and from when. */

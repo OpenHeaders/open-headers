@@ -39,10 +39,18 @@ const CHANGED = {
   body: { content: '{"total":0}', encoding: '' },
 };
 
+/** How the sender says a send went: the address it went to, and what went out as written. */
+const SENT = {
+  ok: true,
+  status: 201,
+  url: CHANGED.url,
+  sentAsWritten: [{ reference: 'APP', hint: 'No scope defines it.' }],
+} as const;
+
 function register() {
   const acts = {
     read: vi.fn<EditAndSend['read']>(async () => ({ ok: true, request: FIRST })),
-    send: vi.fn<EditAndSend['send']>(async () => ({ ok: true, status: 201 })),
+    send: vi.fn<EditAndSend['send']>(async () => SENT),
   };
   registerEditAndSend(acts);
   return acts;
@@ -107,7 +115,7 @@ describe('sendEditedRequest handler', () => {
     resolveBackgroundReady();
     await expect(
       dispatch('sendEditedRequest', { tabId: 7, requestId: 'r1', request: CHANGED, confirmed: true }),
-    ).resolves.toEqual({ ok: true, status: 201 });
+    ).resolves.toEqual(SENT);
     expect(acts.send).toHaveBeenCalledExactlyOnceWith(7, 'r1', CHANGED, true);
   });
 

@@ -8,7 +8,7 @@
  * registers the acts once the pipeline handles exist.
  */
 
-import type { EditedRequest, RequestToEditAnswer, SendAgainAnswer } from '@openheaders/core/request-lifecycle';
+import type { EditedRequest, RequestToEditAnswer, SendEditedAnswer } from '@openheaders/core/request-lifecycle';
 import { backgroundReady } from '../../bootstrap/background-ready';
 import type { EditAndSend } from '../../send-again/edit-and-send';
 
@@ -31,7 +31,7 @@ export async function sendEditedRequest(
   requestId: string,
   edited: EditedRequest,
   confirmed: boolean,
-): Promise<SendAgainAnswer> {
+): Promise<SendEditedAnswer> {
   await backgroundReady;
   return acts ? acts.send(tabId, requestId, edited, confirmed) : { ok: false, reason: 'unavailable' };
 }

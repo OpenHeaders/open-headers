@@ -15,10 +15,11 @@ import { registerCapability, unregisterCapability } from '@openheaders/core/capa
 import type {
   EditedRequest,
   RequestToEditAnswer,
-  SendAgainAnswer,
   SendAgainRequest,
+  SendEditedAnswer,
 } from '@openheaders/core/request-lifecycle';
 import { RequestEditTab } from '@openheaders/ui/panel/components/request-edit/RequestEditTab';
+import type { SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
 import type { RequestEditInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
 import type { UseInspectorEditorGroupsApi } from '@openheaders/ui/panel/data/use-inspector-editor-groups';
 import { type TabSaveRefMap, useTabCloseGuard } from '@openheaders/ui/panel/data/use-tab-close-guard';
@@ -86,7 +87,7 @@ function asRead(over: Partial<SendAgainRequest> = {}): SendAgainRequest {
   };
 }
 
-function hostHands(answer: RequestToEditAnswer, sent: SendAgainAnswer = { ok: true, status: 200 }) {
+function hostHands(answer: RequestToEditAnswer, sent: SendEditedAnswer = { ok: true, status: 200, url: ADDRESS }) {
   const read = vi.fn(async (_requestId: string) => answer);
   const send = vi.fn(async (_requestId: string, _request: EditedRequest, _confirmed: boolean) => sent);
   registerCapability('readRequestToEdit', read);
@@ -94,7 +95,7 @@ function hostHands(answer: RequestToEditAnswer, sent: SendAgainAnswer = { ok: tr
   return { read, send };
 }
 
-function renderTab(over: { findSentRequest?: () => string | null } = {}) {
+function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | null } = {}) {
   const onDirtyChange = vi.fn();
   const onOpenRequest = vi.fn();
   render(
@@ -154,7 +155,7 @@ describe('a request that can be sent again', () => {
   });
 
   it('says how the send went, and leads to the row it made once the list holds it', async () => {
-    hostHands({ ok: true, request: asRead() }, { ok: true, status: 204 });
+    hostHands({ ok: true, request: asRead() }, { ok: true, status: 204, url: ADDRESS });
     const { onOpenRequest } = renderTab({ findSentRequest: () => 'r2' });
     fireEvent.click(await sendButton());
     const line = await screen.findByTestId('oh-request-edit-sent');
@@ -198,6 +199,58 @@ describe('a request that can be sent again', () => {
     const line = await screen.findByTestId('oh-request-edit-cannot');
     expect(line.textContent).toContain('The page cannot send this request as it is written');
     expect(screen.queryByTestId('oh-request-edit-sent')).toBeNull();
+  });
+
+  it('looks for the row under the address the request went to, its references filled in', async () => {
+    const went = 'https://api.openheaders.io/v2/orders?state=closed';
+    hostHands({ ok: true, request: asRead() }, { ok: true, status: 200, url: went });
+    const findSentRequest = vi.fn((_sent: SentRequest): string | null => null);
+    renderTab({ findSentRequest });
+    fireEvent.click(await sendButton());
+    await screen.findByTestId('oh-request-edit-sent');
+    expect(findSentRequest).toHaveBeenLastCalledWith(expect.objectContaining({ method: 'GET', url: went }));
+  });
+
+  it('names on the line of a send what went out as written, and nothing where all was filled', async () => {
+    hostHands(
+      { ok: true, request: asRead() },
+      { ok: true, status: 200, url: ADDRESS, sentAsWritten: [{ reference: 'APP', hint: 'No scope defines it.' }] },
+    );
+    renderTab();
+    fireEvent.click(await sendButton());
+    const line = await screen.findByTestId('oh-request-edit-sent');
+    expect(line.querySelector('[data-testid="oh-response-sent-as-written"]')).not.toBeNull();
+    cleanup();
+
+    hostHands({ ok: true, request: asRead() });
+    renderTab();
+    fireEvent.click(await sendButton());
+    await screen.findByTestId('oh-request-edit-sent');
+    expect(screen.queryByTestId('oh-response-sent-as-written')).toBeNull();
+  });
+
+  it('says in the Send’s own line why its references kept it from being sent', async () => {
+    const message = 'Request has unresolved variables. {{vault.opToken}}: Authorize the secret manager.';
+    hostHands({ ok: true, request: asRead() }, { ok: false, reason: 'references-refused', message });
+    renderTab();
+    fireEvent.click(await sendButton());
+    const line = await screen.findByTestId('oh-request-edit-cannot');
+    expect(line.textContent).toBe(message);
+    expect(screen.queryByTestId('oh-request-edit-sent')).toBeNull();
+  });
+
+  it('marks the tab that holds a reference nothing answers, and no tab of a copy that holds none', async () => {
+    hostHands({ ok: true, request: asRead({ headers: [['x-client', '{{nope}}']] }) });
+    renderTab();
+    await sendButton();
+    const marked = screen.getByTestId('oh-section-unresolved').closest('.ant-tabs-tab');
+    expect(marked?.textContent).toContain('Headers');
+    cleanup();
+
+    hostHands({ ok: true, request: asRead() });
+    renderTab();
+    await sendButton();
+    expect(screen.queryByTestId('oh-section-unresolved')).toBeNull();
   });
 
   it('lists no header a sender adds by itself, and offers no form-data', async () => {

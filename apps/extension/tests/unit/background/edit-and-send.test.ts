@@ -1,7 +1,8 @@
 /**
  * Edit and send, the background's part: the read hands back what a row
- * would be sent again as, and a request changed by hand is judged, then sent
- * only in the document that made the row's own.
+ * would be sent again as, and a request changed by hand has its references
+ * filled in, is judged, then sent only in the document that made the row's
+ * own.
  */
 
 import type { EditedRequest, RequestLifecycle } from '@openheaders/core/request-lifecycle';
@@ -9,6 +10,7 @@ import type { InspectorHarEntry } from '@openheaders/core/types';
 import type { FuncInjection, SendAgainConfig } from '@openheaders/rule-engine/content-scripts';
 import { describe, expect, it, type Mock, vi } from 'vitest';
 import { createEditAndSend } from '@/background/send-again/edit-and-send';
+import type { FillReferences } from '@/background/send-again/edited-request-references';
 import type { SendAgainDeps } from '@/background/send-again/send-again';
 
 type HarRequest = NonNullable<InspectorHarEntry['request']>;
@@ -99,10 +101,18 @@ const edited = (overrides: Partial<EditedRequest> = {}): EditedRequest => ({
   ...overrides,
 });
 
+/** A request that holds no reference: nothing is filled in. */
+const asWritten: FillReferences = async (request) => ({ request, sent: () => undefined });
+
+const acts = (deps: SendAgainDeps, fill: FillReferences = asWritten) => createEditAndSend(deps, fill);
+
+/** How a send of `edited()` as it stands went. */
+const SENT = { ok: true, status: 200, url: 'https://api.openheaders.io/v2/orders?state=closed' };
+
 describe('the read', () => {
   it('answers a row it has no record of', async () => {
     const deps = makeDeps([]);
-    await expect(createEditAndSend(deps).read(7, 'nope')).resolves.toEqual({ ok: false, reason: 'unknown-request' });
+    await expect(acts(deps).read(7, 'nope')).resolves.toEqual({ ok: false, reason: 'unknown-request' });
   });
 
   it('hands back the request the row would be sent again as, and runs nothing in the page', async () => {
@@ -117,7 +127,7 @@ describe('the read', () => {
         },
       ),
     ]);
-    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({
+    await expect(acts(deps).read(7, 'r1')).resolves.toEqual({
       ok: true,
       request: {
         url: 'https://api.openheaders.io/v2/orders',
@@ -139,7 +149,7 @@ describe('the read', () => {
         postData: { mimeType: 'application/json', text: '{}' },
       },
     );
-    await expect(createEditAndSend(makeDeps([post])).read(7, 'r1')).resolves.toMatchObject({
+    await expect(acts(makeDeps([post])).read(7, 'r1')).resolves.toMatchObject({
       ok: true,
       request: { method: 'POST', body: { content: '{}', encoding: '' } },
     });
@@ -147,7 +157,7 @@ describe('the read', () => {
 
   it('asks the debugger for a body the record left with it, and hands it back whole', async () => {
     const deps = makeDeps([upload()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES) });
-    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toMatchObject({ ok: true, request: { body: BYTES } });
+    await expect(acts(deps).read(7, 'r1')).resolves.toMatchObject({ ok: true, request: { body: BYTES } });
     expect(deps.heldBody).toHaveBeenCalledExactlyOnceWith(7, 'r1');
   });
 
@@ -155,12 +165,12 @@ describe('the read', () => {
     const deps = makeDeps([upload()], {
       heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => ({ content: 'AP8QgEpvaG4=', encoding: 'base64' })),
     });
-    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
+    await expect(acts(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'body-not-kept' });
   });
 
   it('passes on what the record itself refuses', async () => {
     const deps = makeDeps([makeLifecycle({ resourceType: 'image' })]);
-    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'not-page-code' });
+    await expect(acts(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'not-page-code' });
   });
 
   it('reads nothing from a row of a page the tab has left', async () => {
@@ -168,7 +178,7 @@ describe('the read', () => {
       heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES),
       loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-2'),
     });
-    await expect(createEditAndSend(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'page-gone' });
+    await expect(acts(deps).read(7, 'r1')).resolves.toEqual({ ok: false, reason: 'page-gone' });
     expect(deps.heldBody).not.toHaveBeenCalled();
   });
 });
@@ -176,7 +186,7 @@ describe('the read', () => {
 describe('the send', () => {
   it('answers a row it has no record of, and runs nothing', async () => {
     const deps = makeDeps([]);
-    await expect(createEditAndSend(deps).send(7, 'nope', edited(), true)).resolves.toEqual({
+    await expect(acts(deps).send(7, 'nope', edited(), true)).resolves.toEqual({
       ok: false,
       reason: 'unknown-request',
     });
@@ -185,7 +195,7 @@ describe('the send', () => {
 
   it('runs the request as changed in the document the row names, and answers the status', async () => {
     const deps = makeDeps([makeLifecycle({}, { headers: [{ name: 'X-App', value: '1' }] })]);
-    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: true, status: 200 });
+    await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual(SENT);
     expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(
       7,
       'DOC-FIRST',
@@ -202,7 +212,7 @@ describe('the send', () => {
 
   it('hands the page no cookie typed by hand', async () => {
     const deps = makeDeps([makeLifecycle()]);
-    await createEditAndSend(deps).send(
+    await acts(deps).send(
       7,
       'r1',
       edited({
@@ -219,13 +229,13 @@ describe('the send', () => {
   it('sends a GET changed into a POST only with the person’s yes', async () => {
     const post = edited({ method: 'POST', body: { content: '{"total":0}', encoding: '' } });
     const unasked = makeDeps([makeLifecycle()]);
-    await expect(createEditAndSend(unasked).send(7, 'r1', post, false)).resolves.toEqual({
+    await expect(acts(unasked).send(7, 'r1', post, false)).resolves.toEqual({
       ok: false,
       reason: 'needs-asking',
     });
     expect(unasked.runInDocument).not.toHaveBeenCalled();
     const asked = makeDeps([makeLifecycle()]);
-    await expect(createEditAndSend(asked).send(7, 'r1', post, true)).resolves.toEqual({ ok: true, status: 200 });
+    await expect(acts(asked).send(7, 'r1', post, true)).resolves.toEqual(SENT);
     expect(handedOver(asked)).toMatchObject({ method: 'POST', body: { content: '{"total":0}', encoding: '' } });
   });
 
@@ -240,7 +250,7 @@ describe('the send', () => {
     );
     const deps = makeDeps([row]);
     const get = edited({ body: { content: '{}', encoding: '' } });
-    await expect(createEditAndSend(deps).send(7, 'r1', get, false)).resolves.toEqual({ ok: true, status: 200 });
+    await expect(acts(deps).send(7, 'r1', get, false)).resolves.toEqual(SENT);
     expect(handedOver(deps)).toMatchObject({ method: 'GET', body: null });
   });
 
@@ -250,7 +260,7 @@ describe('the send', () => {
     ['a header that breaks the line', { headers: [['X-App', '1\r\nCookie: sid=1']] as const }],
   ])('refuses %s before any page is asked', async (_what, overrides) => {
     const deps = makeDeps([makeLifecycle()]);
-    await expect(createEditAndSend(deps).send(7, 'r1', edited(overrides), true)).resolves.toEqual({
+    await expect(acts(deps).send(7, 'r1', edited(overrides), true)).resolves.toEqual({
       ok: false,
       reason: 'edit-not-sendable',
     });
@@ -260,7 +270,7 @@ describe('the send', () => {
 
   it('sends nothing from a row that cannot be sent again', async () => {
     const deps = makeDeps([makeLifecycle({ resourceType: 'image' })]);
-    await expect(createEditAndSend(deps).send(7, 'r1', edited(), true)).resolves.toEqual({
+    await expect(acts(deps).send(7, 'r1', edited(), true)).resolves.toEqual({
       ok: false,
       reason: 'not-page-code',
     });
@@ -270,22 +280,17 @@ describe('the send', () => {
   it('sends cookies to another site only where the first request carried them there', async () => {
     const carried = makeLifecycle({}, { headers: [{ name: 'Cookie', value: 'sid=1' }] });
     const same = makeDeps([carried]);
-    await createEditAndSend(same).send(7, 'r1', edited(), false);
+    await acts(same).send(7, 'r1', edited(), false);
     expect(handedOver(same).credentials).toBe('include');
     const elsewhere = makeDeps([carried]);
-    await createEditAndSend(elsewhere).send(
-      7,
-      'r1',
-      edited({ url: 'https://billing.openheaders.io/v2/orders' }),
-      false,
-    );
+    await acts(elsewhere).send(7, 'r1', edited({ url: 'https://billing.openheaders.io/v2/orders' }), false);
     expect(handedOver(elsewhere).credentials).toBe('same-origin');
   });
 
   describe('from a row the debugger captured', () => {
     it('runs in the document shown now where the tab still shows the row’s loader', async () => {
       const deps = makeDeps([debugged()]);
-      await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: true, status: 200 });
+      await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual(SENT);
       expect(deps.isMainFrame).toHaveBeenCalledWith(7, 'FRAME-MAIN');
       expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(7, 'DOC-SHOWN', expect.anything());
     });
@@ -300,16 +305,89 @@ describe('the send', () => {
       ['an inner frame made it', { isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false) }, 'not-the-page'],
     ] as const)('is not sent where %s', async (_where, overrides, reason) => {
       const deps = makeDeps([debugged()], overrides);
-      await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: false, reason });
+      await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: false, reason });
       expect(deps.runInDocument).not.toHaveBeenCalled();
     });
 
     it('asks the debugger for no body: the changed request carries its own', async () => {
       const deps = makeDeps([upload()], { heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => BYTES) });
       const own = edited({ method: 'POST', body: { content: 'typed', encoding: '' } });
-      await expect(createEditAndSend(deps).send(7, 'r1', own, true)).resolves.toEqual({ ok: true, status: 200 });
+      await expect(acts(deps).send(7, 'r1', own, true)).resolves.toEqual(SENT);
       expect(deps.heldBody).not.toHaveBeenCalled();
       expect(handedOver(deps).body).toEqual({ content: 'typed', encoding: '' });
+    });
+  });
+
+  describe('with references', () => {
+    const typed = edited({ url: 'https://{{HOST}}/v2/orders', headers: [['X-App', '{{APP}}']] });
+    const made = edited({ url: 'https://api.openheaders.io/v2/orders', headers: [['X-App', '{{APP}}']] });
+    const AS_WRITTEN = [{ reference: 'APP', hint: 'No scope defines it.' }];
+
+    const filling = (over: { request?: EditedRequest; sent?: () => void } = {}) =>
+      vi.fn<FillReferences>(async () => ({
+        request: over.request ?? made,
+        sentAsWritten: AS_WRITTEN,
+        sent: over.sent ?? (() => undefined),
+      }));
+
+    it('hands the page what the values made of it, and answers the address it went to and what went as written', async () => {
+      const deps = makeDeps([makeLifecycle()]);
+      const fill = filling();
+      await expect(acts(deps, fill).send(7, 'r1', typed, false)).resolves.toEqual({
+        ok: true,
+        status: 200,
+        url: 'https://api.openheaders.io/v2/orders',
+        sentAsWritten: AS_WRITTEN,
+      });
+      expect(fill).toHaveBeenCalledExactlyOnceWith(typed);
+      expect(handedOver(deps)).toMatchObject({
+        url: 'https://api.openheaders.io/v2/orders',
+        headers: [['X-App', '{{APP}}']],
+      });
+    });
+
+    it('judges what the values made of it: a value that breaks the line is not sent', async () => {
+      const deps = makeDeps([makeLifecycle()]);
+      const fill = filling({ request: edited({ headers: [['X-App', '1\r\nCookie: sid=1']] }) });
+      await expect(acts(deps, fill).send(7, 'r1', typed, false)).resolves.toEqual({
+        ok: false,
+        reason: 'edit-not-sendable',
+      });
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing where the references refuse, and answers the line they refuse in', async () => {
+      const deps = makeDeps([makeLifecycle()]);
+      const fill = vi.fn<FillReferences>(async () => ({ refusal: 'Request has unresolved variables.' }));
+      await expect(acts(deps, fill).send(7, 'r1', typed, true)).resolves.toEqual({
+        ok: false,
+        reason: 'references-refused',
+        message: 'Request has unresolved variables.',
+      });
+      expect(deps.documentShown).not.toHaveBeenCalled();
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('reads no reference for a row that cannot be sent again', async () => {
+      const fill = filling();
+      await acts(makeDeps([makeLifecycle({ resourceType: 'image' })]), fill).send(7, 'r1', typed, false);
+      expect(fill).not.toHaveBeenCalled();
+    });
+
+    it('says its codes are used once the page sent it, and not where the page did not', async () => {
+      const sent = vi.fn();
+      await acts(makeDeps([makeLifecycle()]), filling({ sent })).send(7, 'r1', typed, false);
+      expect(sent).toHaveBeenCalledTimes(1);
+
+      const notSent = vi.fn();
+      const refusing = makeDeps([makeLifecycle()], {
+        runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: false })),
+      });
+      await expect(acts(refusing, filling({ sent: notSent })).send(7, 'r1', typed, false)).resolves.toEqual({
+        ok: false,
+        reason: 'page-refused',
+      });
+      expect(notSent).not.toHaveBeenCalled();
     });
   });
 
@@ -319,7 +397,7 @@ describe('the send', () => {
         throw new Error('No document with id DOC-FIRST in tab with id 7');
       }),
     });
-    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
+    await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
       ok: false,
       reason: 'page-gone',
     });
@@ -336,7 +414,7 @@ describe('the send', () => {
     const deps = makeDeps([makeLifecycle()], {
       runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => outcome),
     });
-    await expect(createEditAndSend(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
+    await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({
       ok: false,
       reason: 'page-refused',
     });

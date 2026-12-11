@@ -52,7 +52,13 @@ import type { LocalDataRemovalResult } from '../protocol/channels/local-data';
 import type { PackageSwitchState } from '../protocol/channels/package-switch';
 import type { CompanionRevealTarget } from '../protocol/messages';
 import type { PublicWorkspaceSnapshotSummary } from '../protocol/public-workspace-snapshot';
-import type { EditedRequest, RequestToEditAnswer, SendAgainAnswer, SentBodyAnswer } from '../request-lifecycle';
+import type {
+  EditedRequest,
+  RequestToEditAnswer,
+  SendAgainAnswer,
+  SendEditedAnswer,
+  SentBodyAnswer,
+} from '../request-lifecycle';
 import type { ScriptExecutionMode } from '../scripts';
 
 /**
@@ -825,11 +831,13 @@ export interface Capabilities {
    * Have the page that made one listed request of the tab this page inspects
    * send it once more, changed by hand. Present only on a page of a host that
    * sends a request again (see `sendRequestAgain`); absent elsewhere, where
-   * shared UI offers no edit. The host judges the changed request before any
-   * page is asked. `confirmed` is the person's yes, as for a request sent
-   * again unchanged. `ok: false` carries why nothing was sent.
+   * shared UI offers no edit. The host fills in the request's references as
+   * a Send fills them, then judges it, before any page is asked. `confirmed`
+   * is the person's yes, as for a request sent again unchanged. `ok: true`
+   * carries the address it went to and the references that went out as
+   * written; `ok: false` carries why nothing was sent.
    */
-  sendEditedRequest?: (requestId: string, request: EditedRequest, confirmed: boolean) => Promise<SendAgainAnswer>;
+  sendEditedRequest?: (requestId: string, request: EditedRequest, confirmed: boolean) => Promise<SendEditedAnswer>;
 
   /**
    * Marker capability for origin-scoped site-data clearing (the Storage
