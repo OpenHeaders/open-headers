@@ -33,6 +33,19 @@ import { NOTE_SCHEMAS } from '../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../__fixtures__/openapi-notes';
 
+// The code view is the app's Monaco host: here a field that holds what it was given.
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
+  default: ({ value, readOnly, language }: { value?: string; readOnly?: boolean; language?: string }) => (
+    <textarea
+      data-testid="code-editor"
+      data-language={language}
+      value={value}
+      readOnly={readOnly}
+      onChange={() => {}}
+    />
+  ),
+}));
+
 const NOTES_API = `openapi: 3.1.0
 info:
   title: Notes API
@@ -110,7 +123,10 @@ const OWN_PRESSES = ['spec-card-fold', 'spec-card-turn'];
 function writers(): Element[] {
   const card = screen.getByTestId('spec-card');
   return Array.from(card.querySelectorAll('button, input, textarea, [role="button"]')).filter(
-    (node) => !OWN_PRESSES.includes(node.getAttribute('data-testid') ?? ''),
+    (node) =>
+      !OWN_PRESSES.includes(node.getAttribute('data-testid') ?? '') &&
+      // The code view is read only: it holds a part's lines and takes no text.
+      !(node instanceof HTMLTextAreaElement && node.readOnly),
   );
 }
 
@@ -215,6 +231,34 @@ describe('SpecPreviewPanel', () => {
       ['--oh-spec-text', '--oh-spec-small', '--oh-spec-control'].map((name) => root.style.getPropertyValue(name)),
     ).toEqual(['11px', '10px', '20px']);
     expect(root.style.fontSize).toBe('var(--oh-spec-text)');
+  });
+
+  it('draws a schema a body names as that schema’s own lines in the code view, read only, under the sentence that says where it is defined', () => {
+    const text = NOTES_API.replace(
+      "                type: array\n                items:\n                  $ref: '#/components/schemas/Note'\n",
+      "                $ref: '#/components/schemas/Note'\n",
+    );
+    expect(text).not.toBe(NOTES_API);
+    sayOutline(false, text);
+    publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
+    renderPanel(SPEC_TAB);
+    // The name stands beside the content type, as what the body stands for.
+    expect(headings().at(-1)).toBe('application/json→ Note');
+    expect(textOf('spec-card-note')).toBe('Defined by a reference — edit it on the referenced component.');
+    const code = screen.getByTestId('spec-card-code');
+    expect(code.getAttribute('data-syntax')).toBe('yaml');
+    const view = within(code).getByTestId('code-editor') as HTMLTextAreaElement;
+    expect([view.value, view.readOnly, view.getAttribute('data-language')]).toEqual([
+      'type: object\nproperties:\n  id:\n    type: string',
+      true,
+      'yaml',
+    ]);
+    // Its fields are its own card's: none is drawn here, and the window writes nothing.
+    expect(within(screen.getByTestId('spec-card-back')).queryAllByTestId('spec-card-field')).toEqual([]);
+    expect(writers()).toEqual([]);
+    // The name leads to the schema's own part.
+    fireEvent.click(within(screen.getByTestId('spec-card-back')).getByTestId('spec-card-go'));
+    expect(takeSpecEditorCommand('spc00001')).toEqual({ kind: 'reveal', outlineKey: 'schema:Note' });
   });
 
   it('words a group as the sidebar does, and says so when nothing refers to a schema', () => {

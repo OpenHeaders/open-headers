@@ -307,6 +307,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyMessage': '나열된 메시지가 없으므로 채널의 모든 메시지가 적용됩니다.',
   'workbench.editors.spec.preview.note.madeFromSchema': '스키마에서 생성되었습니다.',
   'workbench.editors.spec.preview.note.sharedParameters': '같은 경로 또는 웹훅의 모든 오퍼레이션이 공유합니다.',
+  'workbench.editors.spec.preview.note.definedByReference': '참조로 정의됩니다. 참조된 컴포넌트에서 편집하세요.',
   'workbench.editors.spec.generate.button': '컬렉션 생성',
   'workbench.editors.spec.generate.collectionsButton': '컬렉션',
   'workbench.editors.spec.generate.popoverTitle': '생성된 컬렉션',

@@ -336,6 +336,8 @@ export const workbenchEditorsSpec = {
     'Сообщения не перечислены, поэтому применяется каждое сообщение канала.',
   'workbench.editors.spec.preview.note.madeFromSchema': 'Составлен по схеме.',
   'workbench.editors.spec.preview.note.sharedParameters': 'Общие для всех операций того же пути или вебхука.',
+  'workbench.editors.spec.preview.note.definedByReference':
+    'Определено ссылкой — изменяется в компоненте, на который она указывает.',
   'workbench.editors.spec.generate.button': 'Сгенерировать коллекцию',
   'workbench.editors.spec.generate.collectionsButton': 'Коллекции',
   'workbench.editors.spec.generate.popoverTitle': 'Сгенерированные коллекции',

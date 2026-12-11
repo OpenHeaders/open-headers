@@ -14,7 +14,9 @@
  * request editor's own word for that part of a request, a group's name
  * and an operation's direction the sidebar's. A deprecated part reads
  * struck through, as its row does. Lines of the file, and an example,
- * are drawn as text and never as markup. A picture a description names
+ * are drawn as text and never as markup; the lines of another part read
+ * where that part is named — a schema a body is of — are drawn as code
+ * (`SpecCardCode`), under the sentence that says where they are defined. A picture a description names
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
@@ -100,6 +102,7 @@ import type {
   SpecCardWay,
   SpecCardWaysOf,
 } from '../../specs/spec-card';
+import SpecCardCode from './SpecCardCode';
 import SpecCardStrip from './SpecCardStrip';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
 import './spec-card.css';
@@ -126,6 +129,7 @@ const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
   everyMessage: 'workbench.editors.spec.preview.note.everyMessage',
   madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
   sharedParameters: 'workbench.editors.spec.preview.note.sharedParameters',
+  definedByReference: 'workbench.editors.spec.preview.note.definedByReference',
 };
 
 /**
@@ -951,7 +955,10 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
           drawWays={drawWays}
         />
       )}
-      {section.kind === 'lines' && (
+      {section.kind === 'lines' && section.code !== undefined && (
+        <SpecCardCode text={section.text} syntax={section.code} />
+      )}
+      {section.kind === 'lines' && section.code === undefined && (
         <pre
           style={{
             margin: '4px 0 0',

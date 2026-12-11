@@ -74,6 +74,19 @@ import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
+// The code view is the app's Monaco host: here a field that holds what it was given.
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
+  default: ({ value, readOnly, language }: { value?: string; readOnly?: boolean; language?: string }) => (
+    <textarea
+      data-testid="code-editor"
+      data-language={language}
+      value={value}
+      readOnly={readOnly}
+      onChange={() => {}}
+    />
+  ),
+}));
+
 const SPEC = 'spc00001';
 const OLD_TEXT = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
 
@@ -4581,8 +4594,17 @@ describe('an OpenAPI text on the page', () => {
     show(LIST_NOTES, '401');
     expect(named()).toEqual(['limit', 'Unauthorized']);
     show(LIST_NOTES, '200');
-    const body = within(rowOf(LIST_NOTES)).getAllByTestId('spec-card-of')[0];
+    const [body] = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back')).getAllByTestId('spec-card-ref');
     expect(within(body).getByTestId('spec-card-go').textContent).toBe('NotePage');
+    // The schema it names is read where it is named, as its own lines, and changed on its own row.
+    const code = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-code')).getByTestId('code-editor');
+    expect([(code as HTMLTextAreaElement).readOnly, (code as HTMLTextAreaElement).value.split('\n')[0]]).toEqual([
+      true,
+      'type: object',
+    ]);
+    expect(within(rowOf(LIST_NOTES)).getByTestId('spec-card-note').textContent).toBe(
+      'Defined by a reference — edit it on the referenced component.',
+    );
     fireEvent.click(within(body).getByTestId('spec-visual-value-names'));
     fireEvent.click(listed()[1]);
     const LIST = ['paths', '/notes', 'get'];

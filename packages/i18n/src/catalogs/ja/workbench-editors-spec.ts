@@ -311,6 +311,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.madeFromSchema': 'スキーマから生成されました。',
   'workbench.editors.spec.preview.note.sharedParameters':
     '同じパスまたは Webhook のすべてのオペレーションで共有されます。',
+  'workbench.editors.spec.preview.note.definedByReference':
+    '参照で定義されています。参照先のコンポーネントで編集してください。',
   'workbench.editors.spec.generate.button': 'コレクションを生成',
   'workbench.editors.spec.generate.collectionsButton': 'コレクション',
   'workbench.editors.spec.generate.popoverTitle': '生成されたコレクション',

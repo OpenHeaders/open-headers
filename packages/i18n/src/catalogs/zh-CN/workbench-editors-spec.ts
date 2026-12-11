@@ -291,6 +291,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.everyMessage': '未列出消息，因此该通道的所有消息均适用。',
   'workbench.editors.spec.preview.note.madeFromSchema': '根据模式生成。',
   'workbench.editors.spec.preview.note.sharedParameters': '由同一路径或 Webhook 的所有操作共享。',
+  'workbench.editors.spec.preview.note.definedByReference': '由引用定义，请在被引用的组件上编辑。',
   'workbench.editors.spec.generate.button': '生成集合',
   'workbench.editors.spec.generate.collectionsButton': '集合',
   'workbench.editors.spec.generate.popoverTitle': '已生成的集合',

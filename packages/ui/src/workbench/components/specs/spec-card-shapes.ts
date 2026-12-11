@@ -47,9 +47,14 @@
  * schema, its headers, its examples. A section that says what comes
  * back from a call, and not what the call sends, says that too
  * (`back`), for a view with the room to stand the two side by side.
+ *
+ * A schema named by a reference is another part's: where it is named
+ * the card says that part's own lines of the text (`code`), the name
+ * that leads to it, and that it is defined there.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
+import type { SpecTextSyntax } from './spec-text-syntax';
 
 /** A run of a declared type: plain text, or a part's name. */
 export interface SpecCardTypePart {
@@ -211,7 +216,12 @@ export type SpecCardHeading =
   | { kind: 'text'; text: string };
 
 /** A fixed sentence under a heading, worded by the view. */
-export type SpecCardNote = 'everyServer' | 'everyMessage' | 'madeFromSchema' | 'sharedParameters';
+export type SpecCardNote =
+  | 'everyServer'
+  | 'everyMessage'
+  | 'madeFromSchema'
+  | 'sharedParameters'
+  | 'definedByReference';
 
 interface SpecCardSectionBase {
   heading: SpecCardHeading | null;
@@ -287,7 +297,16 @@ export type SpecCardSection =
       at?: readonly string[];
     })
   /** Lines of text kept as they are: the part's own lines of the file, or an example. */
-  | (SpecCardSectionBase & { kind: 'lines'; text: string })
+  | (SpecCardSectionBase & {
+      kind: 'lines';
+      text: string;
+      /**
+       * The lines are those the text writes another part in, read where
+       * that part is named — the schema a body is of — and to be read
+       * as the code they are, in the syntax they are written in.
+       */
+      code?: SpecTextSyntax;
+    })
   /**
    * Sections under one heading: what an entry written in place says by
    * parts of its own — a response its headers, its bodies and its

@@ -540,16 +540,32 @@ describe('an operation’s card', () => {
     expect(authorization(open, 'get')).toEqual([]);
   });
 
-  it('reads its body’s fields through the schema it names, every part of an allOf', () => {
+  it('reads the body of a schema it names as that schema’s own lines, and the schema’s own card every part of an allOf', () => {
     const body = labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body');
     // A body is what a call sends.
     expect(body.back).toBeUndefined();
     const [json] = schemasIn(partsOf(body));
     expect(json).toMatchObject({
       heading: { kind: 'text', text: 'application/json' },
-      of: [{ text: 'NewNote', outlineKey: 'schema:NewNote' }],
+      // The schema is the named one's to say: its lines as the file writes them, and that it is defined there.
+      kind: 'lines',
+      code: 'yaml',
+      note: 'definedByReference',
+      ref: { text: 'NewNote', outlineKey: 'schema:NewNote' },
+      text: [
+        'allOf:',
+        "  - $ref: '#/components/schemas/Draft'",
+        '  - type: object',
+        '    required: [text]',
+        '    properties:',
+        '      text:',
+        '        type: string',
+      ].join('\n'),
     });
-    expect(fieldsOf(json)).toMatchObject([
+    // Its fields are its own card's: through every part of its allOf.
+    const own = notesCard('components', 'components:schemas', 'schema:NewNote');
+    const fields = own.sections.flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+    expect(fields.filter((field) => ['pinned', 'text'].includes(field.name))).toMatchObject([
       { name: 'pinned', type: [{ text: 'boolean' }], facts: [{ keyword: 'default', text: 'false' }], required: false },
       { name: 'text', type: [{ text: 'string' }], required: true },
     ]);
@@ -817,9 +833,17 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     ]);
     expect(json).toMatchObject({
       heading: { kind: 'text', text: 'application/json' },
-      of: [{ text: 'NotePage', outlineKey: 'schema:NotePage' }],
+      kind: 'lines',
+      code: 'yaml',
+      note: 'definedByReference',
+      ref: { text: 'NotePage', outlineKey: 'schema:NotePage' },
     });
-    expect(fieldsOf(json).map((field) => field.name)).toEqual(['items', 'nextCursor']);
+    // A schema it names reads as that schema's own lines, set against their own margin.
+    expect(json.kind === 'lines' ? json.text.split('\n').slice(0, 2) : null).toEqual([
+      'type: object',
+      'required: [items]',
+    ]);
+    expect(json.kind === 'lines' ? json.text : '').toContain('nextCursor:');
     // The examples stand under the content type that gives them, and say how many they are.
     expect(examples).toMatchObject({ heading: EXAMPLES_HEADING, count: 1 });
     const [ofJson] = turnsOf(examples);
@@ -860,6 +884,39 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(fallback).toMatchObject({ ref: { text: './errors.yaml#/Problem', external: true }, sections: [] });
   });
 
+  it('says the lines of a schema a JSON text names as JSON, and reads no lines through a reference that leads to none', () => {
+    const document = (schema: string) => ({
+      openapi: '3.1.0',
+      info: { title: 'One', version: '1' },
+      paths: {
+        '/one': {
+          get: {
+            responses: { '200': { description: 'One', content: { 'application/json': { schema: { $ref: schema } } } } },
+          },
+        },
+      },
+      components: { schemas: { One: { type: 'object' } } },
+    });
+    const schemaOf = (schema: string) => {
+      const card = cardAt(JSON.stringify(document(schema), null, 2), 'openapi-3.1', [
+        'paths',
+        'path:/one',
+        'operation:/one:get',
+      ]);
+      return schemasIn(partsOf(statusesOf(card)[0]))[0];
+    };
+    expect(schemaOf('#/components/schemas/One')).toMatchObject({
+      kind: 'lines',
+      code: 'json',
+      text: '{\n  "type": "object"\n}',
+      note: 'definedByReference',
+      ref: { text: 'One', outlineKey: 'schema:One' },
+    });
+    // A name the text holds no schema for, and one in another file, read as written: there are no lines to read.
+    expect(schemaOf('#/components/schemas/None')).toMatchObject({ kind: 'fields', of: [{ text: 'None' }], fields: [] });
+    expect(schemaOf('./other.json#/One')).toMatchObject({ kind: 'fields', of: [{ external: true }], fields: [] });
+  });
+
   it('says a request body under one heading, the reusable one it stands for and every content type', () => {
     const create = httpCard('paths', 'path:/notes', 'operation:/notes:post');
     const body = labelled(create, 'body');
@@ -873,10 +930,10 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const [json, xml] = turnsOf(schema);
     const [example] = partsOf(turnsOf(examples)[0]);
     expect(fieldsOf(facts)).toMatchObject([{ name: 'required', type: [{ text: 'true' }] }]);
-    expect(json).toMatchObject({ heading: { text: 'application/json' }, of: [{ text: 'NoteInput' }] });
+    expect(json).toMatchObject({ heading: { text: 'application/json' }, kind: 'lines', ref: { text: 'NoteInput' } });
     expect(example).toMatchObject({ kind: 'lines', chips: ['text'], summary: 'A text note' });
     expect(example.ref).toBeUndefined();
-    expect(xml).toMatchObject({ heading: { text: 'application/xml' }, of: [{ outlineKey: 'schema:NoteInput' }] });
+    expect(xml).toMatchObject({ heading: { text: 'application/xml' }, ref: { outlineKey: 'schema:NoteInput' } });
   });
 
   it('names a callback and a link written as references by the parts they stand for', () => {
@@ -1044,7 +1101,7 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const braces = bodyOf(
       written("        content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }\n"),
     );
-    expect(braces).toMatchObject([{ heading: { text: 'application/json' }, of: [{ text: 'Note' }] }]);
+    expect(braces).toMatchObject([{ heading: { text: 'application/json' }, ref: { text: 'Note' } }]);
     expect(braces[0].headingAt).toBeUndefined();
     // A name on a line of its own keeps its place, whatever style its body is written in.
     const under = bodyOf(

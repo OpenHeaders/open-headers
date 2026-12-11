@@ -331,6 +331,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.note.madeFromSchema': 'Généré à partir du schéma.',
   'workbench.editors.spec.preview.note.sharedParameters':
     'Partagés par toutes les opérations du même chemin ou webhook.',
+  'workbench.editors.spec.preview.note.definedByReference':
+    'Défini par une référence : modifiez-le sur le composant référencé.',
   'workbench.editors.spec.generate.button': 'Générer la collection',
   'workbench.editors.spec.generate.collectionsButton': 'Collections',
   'workbench.editors.spec.generate.popoverTitle': 'Collections générées',
