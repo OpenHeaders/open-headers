@@ -180,6 +180,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editAndSend': '편집 후 다시 보내기',
   'panel.inspector.sendAgain.sendOnly': '보내기만',
   'panel.inspector.sendAgain.pageGone': '이 요청을 보낸 페이지가 더 이상 없어 다시 보낼 수 없습니다.',
+  'panel.inspector.sendAgain.workerGone': '이 요청을 보낸 워커가 종료되어 다시 보낼 수 없습니다.',
   'panel.inspector.sendAgain.pageRefused': '페이지가 이 요청을 보내지 못했습니다.',
   'panel.inspector.sendAgain.notSent': '이 요청을 다시 보내지 못했습니다.',
   'panel.inspector.sendAgain.bodyNotKept': '이 요청의 본문이 보관되지 않아 다시 보낼 수 없습니다.',

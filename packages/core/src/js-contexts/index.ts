@@ -4,6 +4,7 @@ export {
   type JsContextUpdate,
   jsContextKey,
   jsContextSessionPrefix,
+  splitJsContextKey,
 } from './types';
 export {
   JS_CONTEXTS_PORT_PREFIX,

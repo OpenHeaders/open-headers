@@ -103,9 +103,12 @@
  *      early, the row whose record holds its body is offered again, and the
  *      upload stays greyed: the debugger now on the tab holds nothing of it.
  *  22. With the debugger on, under a page loaded before it came on, a
- *      request a frame inside the page made is greyed and says so; the
+ *      request a frame inside the page made is made again by that frame,
+ *      and one a dedicated worker made by that worker: each arrives as from
+ *      the frame's document or the worker's script. Neither is sent once
+ *      the frame has loaded another document or the worker has ended. The
  *      page's own request is offered, and once the tab has loaded another
- *      page it is greyed and says its page is gone. Neither is sent twice.
+ *      page it is greyed and says its page is gone, and is not sent twice.
  *      With the debugger off, a frame's request is made again by the frame
  *      itself — it arrives as from the frame's document — and not once the
  *      frame is gone.
@@ -210,9 +213,15 @@ const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title>
   window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
 </script></body></html>`;
 
+/** The site's worker: it makes the request it is told the marker of, and says when its answer has come. */
+const SITE_WORKER = `self.onmessage = (told) =>
+  fetch('/api/user?oh-case=' + told.data).then((r) => r.json()).then(() => self.postMessage(told.data));`;
+
 declare global {
   interface Window {
     ohRequest(marker: string): Promise<unknown>;
+    /** Leg 22: the page's dedicated worker. */
+    ohWorker?: Worker;
     /** Leg 18: every text the footer's right side showed, by change. */
     ohFooterSeen?: string[];
   }
@@ -379,6 +388,11 @@ test.beforeAll(async () => {
     if (url.pathname === '/favicon.png') {
       res.writeHead(200, { 'content-type': 'image/png' });
       res.end(SITE_ICON);
+      return;
+    }
+    if (url.pathname === '/worker.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript' });
+      res.end(SITE_WORKER);
       return;
     }
     res.writeHead(200, { 'content-type': 'text/html' });
@@ -1407,7 +1421,7 @@ test('"Send again" asks first for a request that may change something, where its
   expect(carried.get('ask-upload')).toHaveLength(1);
 });
 
-test('"Send again" is greyed for a request a frame inside the page made, and for one of a page the tab has left', async () => {
+test('a request a frame inside the page or a dedicated worker made is made again by that frame or worker, and one of a page the tab has left is greyed', async () => {
   test.setTimeout(60_000);
   const held = await hold();
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
@@ -1428,28 +1442,65 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
     await closeMenu();
   };
 
+  const sendAgain = async (marker: string) => {
+    const requestId = await rowsOf(marker).first().getAttribute('data-row-id');
+    return workbench.rpc('sendRequestAgain', { tabId: held.tabId, requestId });
+  };
+
   // The debugger is on the tab, as the leg before left it, under a page loaded before it came on.
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
   await heldPage.evaluate(async () => {
     const frame = document.createElement('iframe');
+    frame.id = 'debugged-frame';
     frame.src = '/framed';
     await new Promise((loaded) => {
-      frame.addEventListener('load', loaded);
+      frame.addEventListener('load', loaded, { once: true });
       document.body.append(frame);
     });
     await frame.contentWindow?.ohRequest('made-by-frame');
+    window.ohWorker = new Worker('/worker.js');
   });
   await expect(rowsOf('made-by-frame')).toHaveCount(1);
   await heldPage.evaluate(() => window.ohRequest('left-behind'));
   await expect(rowsOf('left-behind')).toHaveCount(1);
-  // Both have ended by now: a request still in flight is greyed too.
+  // Both have ended by now, and the debugger has the worker: a request still in flight is greyed too.
   await windowPage.waitForTimeout(500);
 
-  // A frame's request is not the page's own: no press could send it.
-  await greyedWith(
-    'made-by-frame',
-    'This request was made by a frame inside the page or by a worker, not by the page itself.',
+  // A frame's request is made again by the frame itself: it arrives as from the frame's document.
+  await sendOnlyFromMenu('made-by-frame');
+  await expect(rowsOf('made-by-frame')).toHaveCount(2);
+  expect(cameFrom.get('made-by-frame')).toEqual([`${origin}/framed`, `${origin}/framed`]);
+
+  // So is a dedicated worker's, by the worker: it arrives as from the worker's script.
+  await heldPage.evaluate(
+    () =>
+      new Promise((answered) => {
+        window.ohWorker?.addEventListener('message', answered, { once: true });
+        window.ohWorker?.postMessage('made-by-worker');
+      }),
   );
+  await expect(rowsOf('made-by-worker')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  await sendOnlyFromMenu('made-by-worker');
+  await expect(rowsOf('made-by-worker')).toHaveCount(2);
+  expect(cameFrom.get('made-by-worker')).toEqual([`${origin}/worker.js`, `${origin}/worker.js`]);
+
+  // A frame that has loaded another document made no such request: nothing is sent, there or anywhere else.
+  await heldPage.evaluate(
+    () =>
+      new Promise((loaded) => {
+        const frame = document.getElementById('debugged-frame') as HTMLIFrameElement;
+        frame.addEventListener('load', loaded, { once: true });
+        frame.src = '/framed?next';
+      }),
+  );
+  expect(await sendAgain('made-by-frame')).toEqual({ ok: false, reason: 'page-gone' });
+  // Nor once the worker has ended.
+  await heldPage.evaluate(() => window.ohWorker?.terminate());
+  await expect.poll(() => sendAgain('made-by-worker')).toEqual({ ok: false, reason: 'worker-gone' });
+  await windowPage.waitForTimeout(500);
+  expect(cameFrom.get('made-by-frame')).toHaveLength(2);
+  expect(cameFrom.get('made-by-worker')).toHaveLength(2);
 
   // The page's own request is offered while the tab shows its page.
   await sendAgainWays('left-behind');
@@ -1459,7 +1510,6 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
   await heldPage.reload();
   await heldPage.waitForLoadState('load');
   await greyedWith('left-behind', 'The page that made this request is gone, so it cannot be sent again.');
-  expect(carried.get('made-by-frame')).toHaveLength(1);
   expect(carried.get('left-behind')).toHaveLength(1);
 
   // With the debugger off, a frame's row names the frame's own document: the frame itself makes its request again.
@@ -1484,11 +1534,7 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
 
   // Once the frame is gone, so is the document that made the request: nothing is sent, by the page or by anything else.
   await heldPage.evaluate(() => document.getElementById('plain-frame')?.remove());
-  const framed = await rowsOf('frame-plain').first().getAttribute('data-row-id');
-  expect(await workbench.rpc('sendRequestAgain', { tabId: held.tabId, requestId: framed })).toEqual({
-    ok: false,
-    reason: 'page-gone',
-  });
+  expect(await sendAgain('frame-plain')).toEqual({ ok: false, reason: 'page-gone' });
   await windowPage.waitForTimeout(500);
   expect(cameFrom.get('frame-plain')).toHaveLength(2);
 

@@ -514,30 +514,42 @@ describe('ChromeDebuggerEventSource — Page-domain events (page timings)', () =
     expect(isMainFrame(TAB, 'F-main')).toBe(false);
   });
 
-  it('says which frame issued a request at its start, and nothing while the main frame is not known', async () => {
-    clearFrameRegistry(TAB);
+  it('names the dedicated worker that issued a request at its start, by the worker’s target, and no other request’s', async () => {
     source = new ChromeDebuggerEventSource();
     const out: CdpNetworkEvent[] = [];
     source.subscribe((e) => out.push(e));
     await source.attach(TAB);
-    const start = (requestId: string, overrides: Record<string, unknown> = {}): void =>
-      emitRoot('Network.requestWillBeSent', rawRequestWillBeSent(requestId, 'https://api.openheaders.io/a', overrides));
+    const WORKER_SESSION = 'child-worker-1';
+    emitRoot('Target.attachedToTarget', attachedToTarget(WORKER_SESSION, 'worker'));
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe'));
+    const start = (requestId: string): object => rawRequestWillBeSent(requestId, 'https://api.openheaders.io/a');
 
-    // The attach's frame tree named no main frame: a guess would be kept on the row.
-    start('r-early', { frameId: 'F-main' });
-    emitRoot('Page.frameNavigated', { frame: { id: 'F-main', loaderId: 'L3', url: 'https://app.openheaders.io/' } });
-    start('r-main', { frameId: 'F-main' });
-    start('r-inner', { frameId: 'F-sub' });
-    start('r-worker');
-    emitRoot('Network.loadingFinished', rawLoadingFinished('r-main'));
+    emitRoot('Network.requestWillBeSent', start('r-page'));
+    emitChild(CHILD_SESSION, 'Network.requestWillBeSent', start('r-frame'));
+    emitChild(WORKER_SESSION, 'Network.requestWillBeSent', start('r-worker'));
+    emitChild(WORKER_SESSION, 'Network.loadingFinished', rawLoadingFinished('r-worker'));
 
-    expect(out.map((event) => ('issuedByFrame' in event ? event.issuedByFrame : null))).toEqual([
+    expect(out.map((event) => ('workerTargetId' in event ? event.workerTargetId : null))).toEqual([
       null,
-      'main',
-      'inner',
       null,
+      'worker-target',
       null,
     ]);
+  });
+
+  it('finds a tab’s dedicated worker by its target for as long as the worker is watched', async () => {
+    source = new ChromeDebuggerEventSource();
+    await source.attach(TAB);
+    const WORKER_SESSION = 'child-worker-1';
+    emitRoot('Target.attachedToTarget', attachedToTarget(CHILD_SESSION, 'iframe'));
+    expect(source.workerSessionOf(TAB, 'worker-target')).toBeUndefined();
+    emitRoot('Target.attachedToTarget', attachedToTarget(WORKER_SESSION, 'worker'));
+    expect(source.workerSessionOf(TAB, 'worker-target')).toBe(WORKER_SESSION);
+    // A frame's target is no worker's, and another tab's worker is not this tab's.
+    expect(source.workerSessionOf(TAB, 'iframe-target')).toBeUndefined();
+    expect(source.workerSessionOf(TAB + 1, 'worker-target')).toBeUndefined();
+    emitRoot('Target.detachedFromTarget', { sessionId: WORKER_SESSION });
+    expect(source.workerSessionOf(TAB, 'worker-target')).toBeUndefined();
   });
 
   it('preserves a sub-frame parentId on frameNavigated', async () => {

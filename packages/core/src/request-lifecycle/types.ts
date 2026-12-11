@@ -294,16 +294,15 @@ export interface RequestLifecycle {
    */
   readonly frameId?: string;
   /**
-   * Which of the tab's frames {@link frameId} was when the request started:
-   * its main frame, or a frame inside the page. Stamped once at `started` and
-   * never patched — a request's frame does not change, while the tab's main
-   * frame is live state only its host holds, so a consumer with no host to
-   * ask reads it here. CDP-only, and absent where the tab's main frame was
-   * not known yet at the start (the first events of an attachment) and for a
-   * request no frame issued; the heuristic path says the same through
-   * {@link documentId}.
+   * The dedicated worker that issued the request, by the debugger's id of the
+   * worker's target — the same for as long as the worker lives, under any
+   * attachment. A worker's request names no loader and no frame: this is what
+   * ties its row to what made it. Stamped once at `started` by the debugger's
+   * capture, which is handed a worker's requests on the worker's own session;
+   * absent on every request a document issued. CDP-only — the heuristic path
+   * is told the worker's document instead ({@link documentId}).
    */
-  readonly issuedByFrame?: 'main' | 'inner';
+  readonly workerTargetId?: string;
   /**
    * Set when this request was issued by a worker on the origin rather than
    * by a page — the browser's gear-prefixed (⚙) Network rows. Currently the

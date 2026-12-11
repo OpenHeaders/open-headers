@@ -168,6 +168,8 @@ export const panelInspector = {
   'panel.inspector.sendAgain.sendOnly': 'Envoyer seulement',
   'panel.inspector.sendAgain.pageGone':
     "La page qui a fait cette requête n'est plus là ; elle ne peut donc pas être renvoyée.",
+  'panel.inspector.sendAgain.workerGone':
+    "Le worker qui a fait cette requête s'est terminé ; elle ne peut donc pas être renvoyée.",
   'panel.inspector.sendAgain.pageRefused': "La page n'a pas pu envoyer cette requête.",
   'panel.inspector.sendAgain.notSent': "Cette requête n'a pas pu être renvoyée.",
   'panel.inspector.sendAgain.bodyNotKept':

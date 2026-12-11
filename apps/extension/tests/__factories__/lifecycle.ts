@@ -121,8 +121,8 @@ export interface LifecycleOverrides {
   messageCapturesDropped?: number;
   /** Worker provenance — the SW-network plane's gear-row marker. */
   issuedByWorker?: RequestLifecycle['issuedByWorker'];
-  /** Which of the tab's frames issued it, as the debugger's capture stamps it. */
-  issuedByFrame?: RequestLifecycle['issuedByFrame'];
+  /** The dedicated worker that issued it, as the debugger's capture stamps it. */
+  workerTargetId?: string;
   /**
    * Convenience for tests that only need to tweak a few fields on hop 0
    * without rebuilding the whole `har` array. Ignored when `har` is also
@@ -169,7 +169,7 @@ export function makeLifecycle(over: LifecycleOverrides = {}): RequestLifecycle {
     ...(over.messageCaptures ? { messageCaptures: over.messageCaptures } : {}),
     ...(over.messageCapturesDropped != null ? { messageCapturesDropped: over.messageCapturesDropped } : {}),
     ...(over.issuedByWorker ? { issuedByWorker: over.issuedByWorker } : {}),
-    ...(over.issuedByFrame ? { issuedByFrame: over.issuedByFrame } : {}),
+    ...(over.workerTargetId ? { workerTargetId: over.workerTargetId } : {}),
     har,
     harBodyByHop: over.harBodyByHop ?? [],
   };

@@ -65,6 +65,7 @@ import { startResourceTimingRelay } from '../resource-timing-relay';
 import { startRuleEngineDriver } from '../rule-engine-driver';
 import { recordFiresForReport } from '../rule-engine-driver/fire-recorder';
 import { startRuleFirePortHost } from '../rule-fire-port-host';
+import { createDebuggerWorldRunner } from '../send-again/debugger-world';
 import { createEditAndSend, type EditAndSend } from '../send-again/edit-and-send';
 import { fillReferences } from '../send-again/edited-request-references';
 import { createSendAgain, type SendAgain, type SendAgainDeps } from '../send-again/send-again';
@@ -572,8 +573,23 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     return held && { content: held.postData, encoding: held.base64Encoded ? 'base64' : '' };
   };
 
+  // JS-contexts registry (JS contexts Phase A): the live execution-context
+  // set of a CDP-attached tab, from the executionContext* events the standing
+  // Runtime.enable already delivers (formerly dropped). Replace semantics —
+  // live state, not a log: the set self-seeds on attach (the enable replays
+  // live contexts), a session's subset drops when it clears or detaches, and
+  // the whole set dies with the attachment (tab-detached → forgetTab).
+  const jsContextHub = new JsContextHub({ bus: tabLifecycleBus });
+  startJsContextPortHost({ hub: jsContextHub });
+
   // Send again: what is sent comes from this pipeline's own record of the row
-  // and of the rules that fired on it, never from the asker.
+  // and of the rules that fired on it, never from the asker. A frame inside
+  // the page and a dedicated worker are reached through the debugger's worlds.
+  const debuggerWorlds = createDebuggerWorldRunner({
+    contextsOf: (tabId) => jsContextHub.snapshotTab(tabId),
+    workerSessionOf: (tabId, targetId) => lifecycleHost.debuggerSource.workerSessionOf(tabId, targetId),
+    sender: lifecycleHost.debuggerSource,
+  });
   const sendAgainDeps: SendAgainDeps = {
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
     firesOf: (tabId) => ruleFireHub.snapshotTab(tabId),
@@ -583,6 +599,8 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     loaderShown: (tabId) => loaderShown(lifecycleHost.debuggerSource, tabId),
     heldBody,
     runInDocument,
+    runInFrame: debuggerWorlds.runInFrame,
+    runInWorker: debuggerWorlds.runInWorker,
   };
   const sendRequestAgain = createSendAgain(sendAgainDeps);
 
@@ -595,14 +613,6 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     heldBody,
   });
 
-  // JS-contexts registry (JS contexts Phase A): the live execution-context
-  // set of a CDP-attached tab, from the executionContext* events the standing
-  // Runtime.enable already delivers (formerly dropped). Replace semantics —
-  // live state, not a log: the set self-seeds on attach (the enable replays
-  // live contexts), a session's subset drops when it clears or detaches, and
-  // the whole set dies with the attachment (tab-detached → forgetTab).
-  const jsContextHub = new JsContextHub({ bus: tabLifecycleBus });
-  startJsContextPortHost({ hub: jsContextHub });
   lifecycleHost.debuggerSource.subscribeContexts((event) => {
     switch (event.kind) {
       case 'context-created':

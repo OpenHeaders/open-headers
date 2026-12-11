@@ -74,6 +74,19 @@ export function jsContextKey(sessionKey: string, contextId: number): string {
   return `${sessionKey}::${contextId}`;
 }
 
+/**
+ * The session and the browser's per-session id a {@link jsContextKey} was
+ * minted from, split on its LAST `::` — the session key's own shape is opaque
+ * here. `null` for a text that is no such key.
+ */
+export function splitJsContextKey(contextKey: string): { sessionKey: string; contextId: number } | null {
+  const split = contextKey.lastIndexOf('::');
+  if (split <= 0) return null;
+  const contextId = Number(contextKey.slice(split + 2));
+  if (!Number.isInteger(contextId) || contextId <= 0) return null;
+  return { sessionKey: contextKey.slice(0, split), contextId };
+}
+
 /** Prefix that {@link jsContextKey} stamps for a session — every context of
  *  the session matches `startsWith`; used to drop a whole session's set when
  *  it detaches or clears. */

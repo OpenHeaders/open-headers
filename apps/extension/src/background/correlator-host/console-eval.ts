@@ -17,6 +17,7 @@
  */
 
 import type { ConsoleEntry } from '@openheaders/core/console-stream';
+import { splitJsContextKey } from '@openheaders/core/js-contexts';
 import { logger } from '@utils/logger';
 import {
   evalFailureEntry,
@@ -151,11 +152,9 @@ interface ContextAddress {
  * opaque here beyond the `target:` routing prefix).
  */
 function parseContextKey(contextKey: string): ContextAddress | null {
-  const split = contextKey.lastIndexOf('::');
-  if (split <= 0) return null;
-  const sessionKey = contextKey.slice(0, split);
-  const contextId = Number(contextKey.slice(split + 2));
-  if (!Number.isInteger(contextId) || contextId <= 0) return null;
+  const split = splitJsContextKey(contextKey);
+  if (split === null) return null;
+  const { sessionKey, contextId } = split;
   const targetId = sessionKey.startsWith(BROWSER_TARGET_PREFIX) ? sessionKey.slice(BROWSER_TARGET_PREFIX.length) : null;
   return { sessionKey, targetId, contextId };
 }

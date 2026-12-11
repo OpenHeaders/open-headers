@@ -1,6 +1,7 @@
 /**
- * Send again — the one function that makes a listed request once more, in
- * the page that made it.
+ * Send again — the one function that makes a listed request once more,
+ * where it was made: the page, a frame inside it, or a dedicated worker of
+ * it. So it names its world as `self`, which each of them has.
  *
  * It goes through the page's own `fetch`, so every rule meets the new request
  * as it met the first, and the list shows it as a request of the page. It
@@ -44,14 +45,14 @@ function sendAgainFunc(cfg: SendAgainConfig): Promise<SendAgainOutcome> {
     // No body arrives as no `body` at all: the browser drops a `null` under a key of an argument.
     const body = cfg.body ?? null;
     if (body?.encoding === 'base64') {
-      const binary = window.atob(body.content);
+      const binary = self.atob(body.content);
       const bytes = new Uint8Array(binary.length);
       for (let at = 0; at < binary.length; at++) bytes[at] = binary.charCodeAt(at);
       init.body = bytes;
     } else if (body !== null) {
       init.body = body.content;
     }
-    return window.fetch(cfg.url, init).then((response): SendAgainOutcome => {
+    return self.fetch(cfg.url, init).then((response): SendAgainOutcome => {
       try {
         void response.arrayBuffer().catch(() => undefined);
       } catch {

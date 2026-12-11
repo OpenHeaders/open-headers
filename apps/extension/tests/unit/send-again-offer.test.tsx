@@ -38,6 +38,7 @@ import { makePage, makeRow, type RowOverrides } from '../__factories__/lifecycle
 
 const ADDRESS = 'https://api.openheaders.io/v2/user';
 const PAGE_GONE = 'The page that made this request is gone, so it cannot be sent again.';
+const WORKER_GONE = 'The worker that made this request has ended, so it cannot be sent again.';
 const PAGE_REFUSED = 'The page could not send this request.';
 const BODY_NOT_KEPT = 'The body of this request was not kept, so it cannot be sent again.';
 const NEEDS_DEBUG_MODE = 'Sending a request with a body again needs Debug mode.';
@@ -190,44 +191,55 @@ describe('what the panel reads for a row', () => {
       expect(read(finished({ loaderId: 'L1' }), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
     });
 
-    it.each<TabKeeping | null>(['debug-mode', 'nothing', null])(
-      'says a frame inside the page made it, whatever its loader and whatever keeps the tab (%s)',
-      (keeping) => {
-        const inner = { requestId: 'r1', cannot: 'not-the-page' };
-        // A frame's loader is its own document's, never a listed page's.
-        expect(read(finished({ loaderId: 'L2', issuedByFrame: 'inner' }), pages, keeping)).toEqual(inner);
-        expect(read(finished({ loaderId: 'L2', issuedByFrame: 'inner' }), [], keeping)).toEqual(inner);
-      },
-    );
-
-    it('is offered where the main frame made it, and where the capture could not say which frame did', () => {
-      expect(read(finished({ loaderId: 'L1', issuedByFrame: 'main' }), pages, 'debug-mode')).toEqual({
-        requestId: 'r1',
-      });
-      // The page was loaded before the debugger came on, so no page lists its loader.
-      expect(read(finished({ loaderId: 'L2', issuedByFrame: 'main' }), pages, 'debug-mode')).toEqual({
-        requestId: 'r1',
-      });
+    it('is offered under a loader no page lists: a frame inside the page, or a page loaded before the debugger came on', () => {
+      // A frame's loader is its own document's, never a listed page's: the host reaches the frame by it.
       expect(read(finished({ loaderId: 'L2' }), pages, 'debug-mode')).toEqual({ requestId: 'r1' });
+      expect(read(finished({ loaderId: 'L2' }), [], 'debug-mode')).toEqual({ requestId: 'r1' });
+      expect(read(finished({ loaderId: 'L2' }), pages, null)).toEqual({ requestId: 'r1' });
     });
 
     it.each<TabKeeping | null>(['debug-mode', 'nothing', null])(
       'says the page is gone for a request no page lists that started before the latest page (%s)',
       (keeping) => {
         const gone = { requestId: 'r1', cannot: 'page-gone' };
-        const before = finished({ loaderId: 'L0', issuedByFrame: 'main', startedAtMs: 800, completedAtMs: 805 });
+        const before = finished({ loaderId: 'L0', startedAtMs: 800, completedAtMs: 805 });
         expect(read(before, pages, keeping)).toEqual(gone);
         // The page that came after was listed by the other capture.
         expect(read(before, shown({ documentId: 'D1' }), keeping)).toEqual(gone);
-        // Which frame made it was never told: it started before the page all the same.
-        const untold = finished({ loaderId: 'L0', startedAtMs: 800, completedAtMs: 805 });
-        expect(read(untold, pages, keeping)).toEqual(gone);
       },
     );
 
     it('keeps the offer for a request no page lists while no page is listed at all', () => {
-      const row = finished({ loaderId: 'L0', issuedByFrame: 'main', startedAtMs: 800, completedAtMs: 805 });
+      const row = finished({ loaderId: 'L0', startedAtMs: 800, completedAtMs: 805 });
       expect(read(row, [], 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
+  });
+
+  describe('a request a dedicated worker made, captured by the debugger', () => {
+    const pages = shown({ loaderId: 'L1' });
+    const byWorker = (over: RowOverrides = {}) => finished({ workerTargetId: 'W1', ...over });
+
+    it('is offered with the debugger on the tab, and on a surface that cannot say: the worker makes it again', () => {
+      expect(read(byWorker(), pages, 'debug-mode')).toEqual({ requestId: 'r1' });
+      expect(read(byWorker(), pages, null)).toEqual({ requestId: 'r1' });
+      expect(read(byWorker(), [], 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
+
+    it.each<TabKeeping>(['nothing', 'paused', 'devtools'])(
+      'says the debugger is off while %s keeps the tab: it is what reaches the worker',
+      (keeping) => {
+        expect(read(byWorker(), pages, keeping)).toEqual({ requestId: 'r1', cannot: 'debugger-off' });
+      },
+    );
+
+    it('says the page is gone where it started before the latest page listed: a worker ends with its page', () => {
+      const before = byWorker({ startedAtMs: 800, completedAtMs: 805 });
+      expect(read(before, pages, 'debug-mode')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
+    });
+
+    it('asks first for a request that may change something, as for the page’s own', () => {
+      const post = byWorker({ method: 'POST', harOverrides: { postDataText: BODY } });
+      expect(read(post, pages, 'debug-mode')).toEqual({ requestId: 'r1', ask: { method: 'POST' } });
     });
   });
 
@@ -236,7 +248,7 @@ describe('what the panel reads for a row', () => {
     const SINCE = 900;
     /** A POST the debugger captured, its body announced and left out of its event. */
     function upload(over: RowOverrides = {}): InspectorRowWithFires {
-      const row = finished({ method: 'POST', loaderId: 'L1', issuedByFrame: 'main', ...over });
+      const row = finished({ method: 'POST', loaderId: 'L1', ...over });
       const [first, ...rest] = row.lifecycle.har;
       if (!first?.request) throw new Error('the row holds no request');
       const headers = [...first.request.headers, { name: 'Content-Length', value: '304' }];
@@ -271,13 +283,9 @@ describe('what the panel reads for a row', () => {
       expect(read(upload(), pages, null)).toEqual(asked);
     });
 
-    it('says its page is gone, or that a frame made it, before anything of its body', () => {
+    it('says its page is gone before anything of its body', () => {
       const left = [...shown({ loaderId: 'L1' }), ...shown({ loaderId: 'L2' })];
       expect(read(upload(), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
-      expect(read(upload({ issuedByFrame: 'inner' }), pages, 'nothing')).toEqual({
-        requestId: 'r1',
-        cannot: 'not-the-page',
-      });
     });
 
     it('leaves a row whose body the record holds as it was: sent under any later debugger', () => {
@@ -419,6 +427,7 @@ describe('the sentence that says why', () => {
     ['not-page-code', 'panel.inspector.sendAgain.notPageCode'],
     ['not-the-page', 'panel.inspector.sendAgain.notThePage'],
     ['page-gone', 'panel.inspector.sendAgain.pageGone'],
+    ['worker-gone', 'panel.inspector.sendAgain.workerGone'],
     ['page-refused', 'panel.inspector.sendAgain.pageRefused'],
     ['body-not-kept', 'panel.inspector.sendAgain.bodyNotKept'],
     ['not-kept', 'panel.inspector.sendAgain.notSent'],
@@ -518,6 +527,7 @@ describe('the ways to have a request made again', () => {
   it.each([
     ['in-flight', IN_FLIGHT],
     ['not-the-page', NOT_THE_PAGE],
+    ['worker-gone', WORKER_GONE],
   ] as const)('says a request’s own reason in the button’s place: %s', (cannot, sentence) => {
     render(under('nothing', <RequestAgainActions sendAgain={{ requestId: 'r1', cannot }} reload={reload} />));
 
@@ -770,7 +780,7 @@ describe('what the panel reads for a request with no answer yet', () => {
   }
   const WITH_BODY: Sent = [{ name: 'Content-Length', value: '19' }];
   const debugged = (over: RowOverrides = {}, headers: Sent = []) =>
-    unanswered({ loaderId: 'L1', issuedByFrame: 'main', ...over }, { headers });
+    unanswered({ loaderId: 'L1', ...over }, { headers });
   const plain = (over: RowOverrides = {}) => unanswered(over, { documentId: 'D1', headers: [], provisional: true });
 
   it('offers a GET the page shown made, under either capture', () => {
@@ -811,7 +821,7 @@ describe('what the panel reads for a request with no answer yet', () => {
   });
 
   it('says it has not ended while its row does not hold the headers it went out with', () => {
-    const cooked = unanswered({ loaderId: 'L1', issuedByFrame: 'main' }, { headers: [], provisional: true });
+    const cooked = unanswered({ loaderId: 'L1' }, { headers: [], provisional: true });
     expect(read(cooked, shown({ loaderId: 'L1' }), 'debug-mode', SINCE)).toEqual({
       requestId: 'r1',
       cannot: 'in-flight',

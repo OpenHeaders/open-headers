@@ -182,6 +182,18 @@ describe('the send-again function', () => {
     await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: false });
   });
 
+  it('names its world as `self`, which a worker has where it has no `window`', async () => {
+    const workerFetch = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 200 }));
+    const injection = buildSendAgainInjection(CONFIG);
+    const inWorker = new Function('self', 'window', `return (${injection.func.toString()})`)(
+      { fetch: workerFetch, atob },
+      undefined,
+    ) as (cfg: unknown) => Promise<SendAgainOutcome>;
+    await expect(inWorker(asHandedOver(injection.args[0]))).resolves.toEqual({ sent: true, status: 200 });
+    expect(workerFetch).toHaveBeenCalledOnce();
+    expect(pageFetch).not.toHaveBeenCalled();
+  });
+
   it('leaves nothing behind in the page', async () => {
     pageFetch.mockResolvedValue(new Response('', { status: 200 }));
     const before = Object.getOwnPropertyNames(window).sort();

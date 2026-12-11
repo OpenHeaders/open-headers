@@ -9,14 +9,16 @@
  * list every navigation — none is listed while neither the browser's
  * developer tools nor the debugger is on the tab — so a request they cannot
  * place is still offered where it names its document, and the host, which
- * reads the tab live, settles whose it is at the press. One that names its
- * document by the debugger's loader says which frame made it, is of a page
- * left where it started before the latest page listed, and is tied to the
- * page only while the debugger is on the tab. One a frame inside the page
- * made names that frame's own document, where no debugger captured it: the
- * frame makes it again, and it too is of a page left where it started
- * before the latest page listed. One that names no document was not made by
- * the page itself.
+ * reads the tab live, settles whose it is at the press. One that names what
+ * made it in the debugger's words — the loader of the page or of a frame
+ * inside it, or a dedicated worker — is of a page left where it started
+ * before the latest page listed, and is tied to what made it only while the
+ * debugger is on the tab: the host reaches the frame or the worker through
+ * it, and settles at the press whether either is still there. One a frame
+ * inside the page made names that frame's own document, where no debugger
+ * captured it: the frame makes it again, and it too is of a page left where
+ * it started before the latest page listed. One that names nothing was made
+ * by nothing the record ties to the page.
  *
  * A body the record left with the debugger is there only while the debugger
  * that watched the request stays on the tab: once it has gone, the body was
@@ -67,9 +69,10 @@ export interface SendAgainOffer {
   readonly ask?: SendAgainQuestion;
 }
 
-/** The request names its document by the debugger's loader alone, as the host reads it. */
-function namedByLoader(lifecycle: RequestLifecycle): boolean {
-  return lifecycle.documentId === undefined && lifecycle.loaderId !== undefined;
+/** The request names what made it in the debugger's words alone: a loader, or a dedicated worker. */
+function namedByDebugger(lifecycle: RequestLifecycle): boolean {
+  if (lifecycle.documentId !== undefined || lifecycle.frameDocumentId !== undefined) return false;
+  return lifecycle.loaderId !== undefined || lifecycle.workerTargetId !== undefined;
 }
 
 /**
@@ -100,7 +103,12 @@ function bodyComesAtTheEnd(lifecycle: RequestLifecycle, keeping: TabKeeping | nu
 }
 
 /** A refusal no later press can change: whose request it is does not change. */
-const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set(['page-gone', 'not-the-page', 'unknown-request']);
+const SETTLED: ReadonlySet<SendAgainRefusalReason> = new Set([
+  'page-gone',
+  'worker-gone',
+  'not-the-page',
+  'unknown-request',
+]);
 
 /**
  * The offer for a row. `keeping` is what keeps the tab's requests now;
@@ -122,8 +130,7 @@ export function readSendAgain(
   }
   const binding = latestPageBinding(lifecycle, anchor);
   if (binding === 'superseded') return { requestId, cannot: 'page-gone' };
-  if (namedByLoader(lifecycle)) {
-    if (lifecycle.issuedByFrame === 'inner') return { requestId, cannot: 'not-the-page' };
+  if (namedByDebugger(lifecycle)) {
     if (binding === 'unbound' && startedBeforeLatestPage(lifecycle, anchor)) return { requestId, cannot: 'page-gone' };
     const bodyGone =
       verdict.heldBodyBytes !== undefined &&
@@ -195,6 +202,7 @@ export interface SendAgainWhy {
 
 const SENTENCE: Partial<Record<SendAgainRefusalReason, MessageKey>> = {
   'page-gone': 'panel.inspector.sendAgain.pageGone',
+  'worker-gone': 'panel.inspector.sendAgain.workerGone',
   'body-not-kept': 'panel.inspector.sendAgain.bodyNotKept',
   'page-refused': 'panel.inspector.sendAgain.pageRefused',
   'in-flight': 'panel.inspector.sendAgain.inFlight',

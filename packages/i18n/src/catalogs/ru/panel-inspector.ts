@@ -181,6 +181,8 @@ export const panelInspector = {
   'panel.inspector.sendAgain.sendOnly': 'Только отправить',
   'panel.inspector.sendAgain.pageGone':
     'Страницы, которая сделала этот запрос, больше нет, поэтому отправить его снова нельзя.',
+  'panel.inspector.sendAgain.workerGone':
+    'Воркер, который сделал этот запрос, завершился, поэтому отправить его снова нельзя.',
   'panel.inspector.sendAgain.pageRefused': 'Странице не удалось отправить этот запрос.',
   'panel.inspector.sendAgain.notSent': 'Не удалось отправить этот запрос снова.',
   'panel.inspector.sendAgain.bodyNotKept': 'Тело этого запроса не сохранено, поэтому его нельзя отправить снова.',

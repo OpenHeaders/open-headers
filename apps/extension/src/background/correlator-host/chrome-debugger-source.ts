@@ -83,14 +83,7 @@ import type {
   RawStreamResourceContent,
 } from './cdp-raw-payloads';
 import { type CdpBindingFire, type ChildTargetKind, type KeptChildSession, ROOT_SESSION_ID } from './cdp-session';
-import {
-  clearFrameRegistry,
-  frameStandingOf,
-  frameUrlOf,
-  isMainFrame,
-  setFrameUrl,
-  setMainFrameId,
-} from './main-frame-registry';
+import { clearFrameRegistry, frameUrlOf, isMainFrame, setFrameUrl, setMainFrameId } from './main-frame-registry';
 
 export type { CdpBindingFire, ChildTargetKind, KeptChildSession } from './cdp-session';
 // Re-exported for importers that consumed these from this module before the
@@ -446,6 +439,14 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
     return sessions;
   }
 
+  /** The kept session of a tab's dedicated worker, by the worker's target; none once the worker has ended. */
+  workerSessionOf(tabId: number, targetId: string): string | undefined {
+    for (const [sessionId, child] of this.childSessions) {
+      if (child.owner === tabId && child.kind === 'worker' && child.targetId === targetId) return sessionId;
+    }
+    return undefined;
+  }
+
   /** Whether a kept child session of this tab fronts the given target. */
   private hasLiveChildTarget(tabId: number, targetId: string | undefined): boolean {
     if (targetId === undefined) return false;
@@ -737,10 +738,11 @@ export class ChromeDebuggerEventSource implements CdpEventSource {
       this.fan(event);
       return;
     }
-    // A request's frame is told from the tab's main one here, at its start:
-    // the row keeps the answer for readers that hold no registry.
-    const issuedByFrame = frameStandingOf(tabId, event.frameId);
-    this.fan(issuedByFrame !== undefined ? { ...event, issuedByFrame } : event);
+    // A dedicated worker's request arrives on the worker's own session and
+    // names no frame: its row keeps the worker's target, which outlives this
+    // attachment's session.
+    const child = this.childSessions.get(sessionId);
+    this.fan(child?.kind === 'worker' ? { ...event, workerTargetId: child.targetId } : event);
   }
 
   private handlePageEvent(method: string, tabId: number, params: object): void {

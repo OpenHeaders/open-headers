@@ -164,6 +164,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editAndSend': '编辑后再次发送',
   'panel.inspector.sendAgain.sendOnly': '仅发送',
   'panel.inspector.sendAgain.pageGone': '发出此请求的页面已不存在，因此无法再次发送。',
+  'panel.inspector.sendAgain.workerGone': '发出此请求的 Worker 已结束，因此无法再次发送。',
   'panel.inspector.sendAgain.pageRefused': '页面未能发送此请求。',
   'panel.inspector.sendAgain.notSent': '未能再次发送此请求。',
   'panel.inspector.sendAgain.bodyNotKept': '此请求的请求体未保留，因此无法再次发送。',

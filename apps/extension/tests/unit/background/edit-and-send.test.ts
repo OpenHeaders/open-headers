@@ -83,6 +83,8 @@ function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): 
     loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
     heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => null),
     runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 200 })),
+    runInFrame: vi.fn<SendAgainDeps['runInFrame']>(async () => ({ sent: true, status: 200 })),
+    runInWorker: vi.fn<SendAgainDeps['runInWorker']>(async () => ({ sent: true, status: 200 })),
     ...overrides,
   };
 }
@@ -302,11 +304,32 @@ describe('the send', () => {
         'page-gone',
       ],
       ['no debugger is on the tab', { debugged: vi.fn<SendAgainDeps['debugged']>(() => false) }, 'debugger-off'],
-      ['an inner frame made it', { isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false) }, 'not-the-page'],
     ] as const)('is not sent where %s', async (_where, overrides, reason) => {
       const deps = makeDeps([debugged()], overrides);
       await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: false, reason });
       expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('has a frame inside the page send it, held to the row’s loader', async () => {
+      const deps = makeDeps([debugged({ frameId: 'FRAME-INNER' })], {
+        isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false),
+      });
+      await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual(SENT);
+      expect(deps.runInFrame).toHaveBeenCalledExactlyOnceWith(7, 'FRAME-INNER', 'LOADER-1', expect.anything());
+      expect(deps.runInDocument).not.toHaveBeenCalled();
+    });
+
+    it('has the dedicated worker that made the row’s request send it, and says so where it has ended', async () => {
+      const byWorker = debugged({ loaderId: undefined, frameId: undefined, workerTargetId: 'WORKER-1' });
+      const deps = makeDeps([byWorker]);
+      await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual(SENT);
+      expect(deps.runInWorker).toHaveBeenCalledExactlyOnceWith(7, 'WORKER-1', expect.anything());
+      const ended = makeDeps([byWorker], {
+        runInWorker: vi.fn<SendAgainDeps['runInWorker']>(async () => {
+          throw new Error('no such worker is watched');
+        }),
+      });
+      await expect(acts(ended).send(7, 'r1', edited(), false)).resolves.toEqual({ ok: false, reason: 'worker-gone' });
     });
 
     it('asks the debugger for no body: the changed request carries its own', async () => {

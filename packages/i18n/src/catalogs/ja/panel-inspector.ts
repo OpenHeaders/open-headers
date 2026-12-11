@@ -187,6 +187,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editAndSend': '編集して再送信',
   'panel.inspector.sendAgain.sendOnly': '送信のみ',
   'panel.inspector.sendAgain.pageGone': 'このリクエストを行ったページはもうないため、再送信できません。',
+  'panel.inspector.sendAgain.workerGone': 'このリクエストを行ったワーカーは終了したため、再送信できません。',
   'panel.inspector.sendAgain.pageRefused': 'ページはこのリクエストを送信できませんでした。',
   'panel.inspector.sendAgain.notSent': 'このリクエストを再送信できませんでした。',
   'panel.inspector.sendAgain.bodyNotKept': 'このリクエストのボディは保持されていないため、再送信できません。',

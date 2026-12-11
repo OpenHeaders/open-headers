@@ -191,11 +191,11 @@ export interface CdpRequestWillBeSent {
   /** Frame the request is issued for — absent for worker requests. */
   readonly frameId?: string;
   /**
-   * Which of the tab's frames {@link frameId} is, stamped by the adapter at
-   * arrival (the event names a frame, never the tab's main one). Absent
-   * where the adapter does not know the tab's main frame.
+   * The target of the dedicated worker that issued the request, stamped by
+   * the adapter at arrival: it is handed a worker's events on the worker's
+   * own session, and the event itself names no worker.
    */
-  readonly issuedByFrame?: 'main' | 'inner';
+  readonly workerTargetId?: string;
 }
 
 /** `Network.responseReceived` — headers-received + initial status. */

@@ -80,6 +80,8 @@ function makeDeps(rows: RequestLifecycle[], overrides: Partial<DepMocks> = {}): 
     loaderShown: vi.fn<SendAgainDeps['loaderShown']>(async () => 'LOADER-1'),
     heldBody: vi.fn<SendAgainDeps['heldBody']>(async () => null),
     runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 200 })),
+    runInFrame: vi.fn<SendAgainDeps['runInFrame']>(async () => ({ sent: true, status: 200 })),
+    runInWorker: vi.fn<SendAgainDeps['runInWorker']>(async () => ({ sent: true, status: 200 })),
     ...overrides,
   };
 }
@@ -241,13 +243,88 @@ describe('createSendAgain', () => {
       expect(deps.runInDocument).not.toHaveBeenCalled();
     });
 
-    it('is not sent where an inner frame made it', async () => {
-      const deps = makeDeps([debugged({ frameId: 'FRAME-INNER' })], {
-        isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false),
+    describe('made by a frame inside the page', () => {
+      const inner = { isMainFrame: vi.fn<SendAgainDeps['isMainFrame']>(() => false) };
+      const byFrame = (overrides: Partial<RequestLifecycle> = {}) => debugged({ frameId: 'FRAME-INNER', ...overrides });
+
+      it('runs in that frame, held to the row’s loader, and answers the status', async () => {
+        const deps = makeDeps([byFrame()], inner);
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+        expect(deps.runInFrame).toHaveBeenCalledExactlyOnceWith(
+          7,
+          'FRAME-INNER',
+          'LOADER-1',
+          expect.objectContaining({ kind: 'func' }),
+        );
+        // Nothing of the tab's own page is read, and nothing runs in it.
+        expect(deps.documentShown).not.toHaveBeenCalled();
+        expect(deps.runInDocument).not.toHaveBeenCalled();
       });
-      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'not-the-page' });
-      expect(deps.documentShown).not.toHaveBeenCalled();
-      expect(deps.runInDocument).not.toHaveBeenCalled();
+
+      it('answers the page gone where the frame no longer shows that loader', async () => {
+        const deps = makeDeps([byFrame()], {
+          ...inner,
+          runInFrame: vi.fn<SendAgainDeps['runInFrame']>(async () => {
+            throw new Error('the frame shows another document');
+          }),
+        });
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+      });
+
+      it('is not sent where no debugger is on the tab', async () => {
+        const deps = makeDeps([byFrame()], { ...inner, debugged: vi.fn<SendAgainDeps['debugged']>(() => false) });
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'debugger-off' });
+        expect(deps.runInFrame).not.toHaveBeenCalled();
+      });
+
+      it('is not sent where its row names no frame', async () => {
+        const deps = makeDeps([byFrame({ frameId: undefined })], inner);
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'not-the-page' });
+        expect(deps.runInFrame).not.toHaveBeenCalled();
+      });
+
+      it('reads what the frame hands back as a stranger’s word', async () => {
+        const deps = makeDeps([byFrame()], {
+          ...inner,
+          runInFrame: vi.fn<SendAgainDeps['runInFrame']>(async () => ({ sent: true, status: 'OK' })),
+        });
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-refused' });
+      });
+    });
+
+    describe('made by a dedicated worker', () => {
+      const byWorker = (overrides: Partial<RequestLifecycle> = {}) =>
+        debugged({ loaderId: undefined, frameId: undefined, workerTargetId: 'WORKER-1', ...overrides });
+
+      it('runs in that worker, and answers the status', async () => {
+        const deps = makeDeps([byWorker()]);
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+        expect(deps.runInWorker).toHaveBeenCalledExactlyOnceWith(
+          7,
+          'WORKER-1',
+          expect.objectContaining({ kind: 'func' }),
+        );
+        expect(deps.isMainFrame).not.toHaveBeenCalled();
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+        expect(deps.runInFrame).not.toHaveBeenCalled();
+      });
+
+      it('answers that the worker is gone where it has ended', async () => {
+        const deps = makeDeps([byWorker()], {
+          runInWorker: vi.fn<SendAgainDeps['runInWorker']>(async () => {
+            throw new Error('no such worker is watched');
+          }),
+        });
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'worker-gone' });
+        expect(deps.runInDocument).not.toHaveBeenCalled();
+      });
+
+      it('is not sent where no debugger is on the tab', async () => {
+        const deps = makeDeps([byWorker()], { debugged: vi.fn<SendAgainDeps['debugged']>(() => false) });
+        await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'debugger-off' });
+        expect(deps.runInWorker).not.toHaveBeenCalled();
+      });
     });
 
     describe('with a body the record does not hold', () => {

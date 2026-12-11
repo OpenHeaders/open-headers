@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { jsContextKey, jsContextSessionPrefix } from '../../src/js-contexts/types';
+import { jsContextKey, jsContextSessionPrefix, splitJsContextKey } from '../../src/js-contexts/types';
 import { JS_CONTEXTS_PORT_PREFIX, jsContextsPortName, parseJsContextsPortName } from '../../src/js-contexts/wire';
 
 describe('js-contexts port name', () => {
@@ -28,4 +28,16 @@ describe('js-contexts identity keys', () => {
     expect(jsContextKey('page', 3).startsWith(jsContextSessionPrefix('page'))).toBe(true);
     expect(jsContextKey('child-abc', 3).startsWith(jsContextSessionPrefix('page'))).toBe(false);
   });
+
+  it('splits a key back into its session and its id, on the last separator', () => {
+    expect(splitJsContextKey(jsContextKey('page', 3))).toEqual({ sessionKey: 'page', contextId: 3 });
+    expect(splitJsContextKey(jsContextKey('target:a::b', 12))).toEqual({ sessionKey: 'target:a::b', contextId: 12 });
+  });
+
+  it.each(['', 'page', '::3', 'page::', 'page::0', 'page::-1', 'page::1.5', 'page::three'])(
+    'reads %j as no key',
+    (text) => {
+      expect(splitJsContextKey(text)).toBeNull();
+    },
+  );
 });

@@ -14,8 +14,9 @@
  * is never among them: it is the debugger's to hand back, where a debugger
  * watched the request.
  *
- * Who made the request — the page shown now, a page the tab has left, an
- * inner frame — is the caller's to settle; this judges the request alone.
+ * Who made the request — the page shown now, a page the tab has left, a
+ * frame inside the page, a dedicated worker — is the caller's to settle;
+ * this judges the request alone.
  */
 
 import type { InspectorHarEntry } from '../types/har-source';
@@ -76,12 +77,14 @@ export type SendAgainHostRefusal =
   /** The host has no way to send one, or is not ready. */
   | 'unavailable'
   | 'unknown-request'
-  /** Made by an inner frame, or by nothing the record ties to the tab's own page. */
+  /** Made by nothing the record ties to the tab's page, a frame inside it or a worker of it. */
   | 'not-the-page'
   /** Made under the debugger, which is no longer on the tab: nothing ties the row to the page shown. */
   | 'debugger-off'
-  /** The tab has left the page that made it. */
+  /** The tab has left the page that made it, or the frame inside the page that made it has. */
   | 'page-gone'
+  /** The dedicated worker that made it has ended. */
+  | 'worker-gone'
   /** It may change something, and the ask did not carry the person's yes. */
   | 'needs-asking'
   /** The page's own `fetch` failed: its policy, the network. */
