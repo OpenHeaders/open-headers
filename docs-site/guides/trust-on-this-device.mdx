@@ -1,0 +1,95 @@
+---
+title: "Trust on this device"
+description: "A collection or workspace that arrives from outside runs no script and reads no secret kept on this device until you trust it there once — what is held, what a held request sends, and how to trust or stop trusting."
+---
+
+By the end of this page you know why a collection reads **Not trusted
+on this device**, what its requests send until you trust it, and how
+to give the trust or take it back.
+
+A request can carry scripts, and it can name secrets that only your
+device holds. A collection someone else wrote could use the first to
+reach the second. So, from 2026.11.3, what arrives from outside is
+held on the device it arrives on until you say, there, that you trust
+it.
+
+## What arrives held
+
+| It arrives as | Held as |
+| --- | --- |
+| A collection you import — an export of this app, another tool's collection, a HAR file | That collection |
+| A collection you generate from a spec | That collection |
+| A workspace you join from a server | The whole workspace |
+| A folder you open as a workspace | The whole workspace |
+| A workspace the desktop app brings to the browser extension, or the extension to the desktop app | The whole workspace, in the app it arrives in |
+
+Not held: a collection you create yourself, the sample collection, a
+request you paste as a cURL command, and anything you already had
+before you updated to 2026.11.3.
+
+A server keeps no trust of its own: it runs what the people signed in
+to it send.
+
+## What a held request does
+
+It is still sent. It goes without two things:
+
+- **Its scripts.** No pre-request or post-response script runs, and no
+  hook of a WebSocket, MQTT or gRPC session.
+- **The secrets this device keeps.** A vault entry, a variable marked
+  secret, a one-time code, a secret manager's value and an OAuth 2.0
+  token are not read: a reference such as `{{vault.token}}` goes out
+  as written. A client certificate and proxy credentials the request
+  names are not presented.
+
+The response says so. Its strip carries **Not trusted · N scripts not
+run**; the tag's box lists each script as **Not run** and each secret
+as **Not read**. A session that is still connected carries the same
+tag. A send that failed says it on its panel.
+
+In the sidebar a held collection's row reads *not trusted*.
+
+## Trust it
+
+Open a request of the collection and its **Scripts** tab. The chip
+reads **Not trusted on this device**; its box says what the trust
+frees — the count of scripts in the collection, its folders and its
+requests — and has one button:
+
+- **Trust this collection** for a collection held by itself.
+- **Trust this workspace** for a workspace held whole.
+
+The same button stands in the response's tag box and on a failed
+send's panel. After the press, send again: a response already on
+screen keeps its tag, now reading **Sent before trust**, and a session
+that is still connected reads **Started before trust** until you start
+it again.
+
+<Note>
+  The choice is kept **on this device only — it never syncs.** Trust
+  on your laptop says nothing on your desktop, and nobody else's press
+  reaches you. Each app is a device of its own: the desktop app, the
+  browser extension and a browser tab on the web app each ask once.
+</Note>
+
+<Warning>
+  Trusting a **workspace** trusts what its editors change later too.
+  A request a teammate adds next week runs its scripts on your device
+  without asking again. Trust a workspace when you trust everyone who
+  can edit it.
+</Warning>
+
+On the desktop app, a workspace set to **Developer mode** says so in
+the box before you press: once trusted, its scripts get full system
+access.
+
+## Stop trusting
+
+- **A collection:** its **⋯** menu in the sidebar, **Stop trusting on
+  this device**.
+- **A workspace:** its row in the Workspace Manager, the shield
+  button. A workspace held whole reads **Not trusted** beside its
+  name there.
+
+It acts at once, with no confirmation: one press of Trust gives it
+back.

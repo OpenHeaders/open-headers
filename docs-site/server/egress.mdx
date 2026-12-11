@@ -1,0 +1,178 @@
+---
+title: "Where the server may send"
+description: "What a server refuses to send to — its own machine, cloud metadata addresses, private addresses — and how its administrator allows the private ranges a team needs."
+---
+
+By the end of this page you know which addresses your server refuses,
+you have listed the private ranges your team sends to, and you know
+what a refused send looks like to the person who made it.
+
+A server sends on other people's word: a request someone runs on it, a
+script's `oh.sendRequest`, a workflow, an agent's tool call, a
+WebSocket, MQTT or gRPC session. Whoever can make it send can reach
+whatever the server's machine can reach — so, from 2026.11.3, the
+server holds every one of those to three rules.
+
+## What is refused
+
+| The address | Refused | Can be allowed |
+| --- | --- | --- |
+| **The server's own machine** — `localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`, every address of its own network interfaces, a local socket | Always, by default | Only by the [own-machine switch](#a-server-on-your-own-machine) |
+| **A link-local or cloud metadata address** — `169.254.0.0/16`, `fe80::/10`, and the metadata addresses clouds document outside those ranges | Always | Never |
+| **A private address** — `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, and every other range reserved from the public internet | Until its range is listed | By the [administrator's list](#allow-your-private-ranges) |
+
+Everything else — the public internet — is sent to as before.
+
+The rule reads the address a connection actually goes to, not the text
+of the URL:
+
+- An address is the same address however it is written — one decimal
+  number, hex, octal, a short form, the IPv4-mapped IPv6 form.
+- A name is refused when **any** address it resolves to is refused.
+- A request's **Resolve to address** is checked as the address
+  connected to.
+- A redirect is checked at every hop: one that lands on a refused
+  address ends the send there.
+- A proxy the request names is checked at the proxy's own address, and
+  a target written as an IP address is refused even behind a proxy.
+
+It holds sends and sessions alike — HTTP in every version, Server-Sent
+Events, WebSocket, MQTT, gRPC — and the refusal comes before any
+connection to that address is opened.
+
+## What a refused send says
+
+One sentence, naming the address:
+
+```
+This server does not send to its own machine (127.0.0.1).
+This server does not send to a link-local or cloud metadata address (169.254.169.254).
+This server does not send to the private address 10.1.2.3 — its administrator has not allowed it.
+```
+
+A person reads it as the response's error; a session as its failed
+connection; a script on the server as the error `oh.sendRequest`
+throws. The daemon logs one line per refused connection — the address
+and why, nothing of the request:
+
+```
+<ISO timestamp> WARN  [egress] refused a dial to 10.1.2.3 — a private address egress.allowPrivate does not list
+```
+
+## Allow your private ranges
+
+The list is empty on a new server **and after an upgrade**: sends to
+your internal services fail with the third sentence until their ranges
+are listed. Put them in `daemon.json`, then restart:
+
+```json
+{
+  "egress": {
+    "allowPrivate": ["10.20.0.0/16", "192.168.1.40"]
+  }
+}
+```
+
+```sh
+ohd restart
+```
+
+Addresses and ranges only — never names: a name is whatever its
+resolver says today. List the narrowest ranges that cover what your
+team sends to; every person, script and agent on the server can reach
+what the list holds.
+
+The same list from the other two places:
+
+| Where | Form |
+| --- | --- |
+| `daemon.json` | `egress.allowPrivate`, an array of strings |
+| Environment | `OH_DAEMON_EGRESS_ALLOW_PRIVATE=10.20.0.0/16,192.168.1.40` |
+| `ohd run` | `--egress-allow-private 10.20.0.0/16 --egress-allow-private 192.168.1.40` |
+
+A flag wins over the variable, and the variable over the file; the
+winner **replaces** the list below it — nothing is merged. The flag is
+`ohd run`'s alone: `ohd install` does not take or persist it, so an
+installed service reads the file (or its unit's environment). The
+keys are in the [`daemon.json` reference](/reference/daemon-json).
+
+The list is read at start. The start line of the log says what the
+running server holds:
+
+```
+… , private addresses allowed: 10.20.0.0/16 192.168.1.40/32
+… , private addresses allowed: none
+```
+
+A list that cannot mean what it says does not start a server — the
+daemon refuses to boot with the entry named
+([Troubleshooting](/server/troubleshooting#sends-from-the-server)).
+The server's own machine and the metadata addresses cannot be listed;
+a range that merely contains one is accepted, and those addresses stay
+refused inside it.
+
+## A server on your own machine
+
+A server you run on your own computer, to try an API on `localhost`,
+would refuse every such send. One switch lets it reach the machine it
+runs on:
+
+```json
+{
+  "egress": { "allowOwnMachine": true }
+}
+```
+
+Also `OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE=1`, or `ohd run
+--egress-allow-own-machine`. It lifts the machine's own addresses and
+a local socket, and nothing else: a metadata address stays refused,
+and a private address still needs the list.
+
+It is off by default, and the daemon warns at every start while it is
+on:
+
+```
+sends may reach this machine itself (egress.allowOwnMachine) — whoever can make this server send can reach what listens here; for a test rig or a server on your own machine, never one that others sign in to
+```
+
+Take the warning at its word. On a server other people sign in to,
+leave the switch off: everything that listens on that machine — a
+database's local port, an admin page bound to loopback — would be one
+request away from every member.
+
+## In a container
+
+A container's "own machine" is the container. The host it runs on, and
+the other containers beside it, are **private addresses** to the
+server: reach them by listing their range, not by the switch.
+
+```yaml
+services:
+  ohd:
+    image: ghcr.io/openheaders/ohd:<version>
+    environment:
+      OH_DAEMON_EGRESS_ALLOW_PRIVATE: "172.18.0.0/16"
+```
+
+## What the rule does not hold
+
+- **Destinations you configured for the server itself** — the audit
+  collector, the identity provider, the license renewal, and the
+  server's own outbound proxy (`proxy` in `daemon.json`). They are
+  yours, set in the same file as the list.
+- **A name behind a proxy.** When a send goes through a proxy — the
+  server's own, or one the request names — the proxy resolves the name,
+  and the server never sees the address. A target written as an IP
+  address is still checked.
+- **A workspace's git remote.** The `git` program dials it, not the
+  server's request engine.
+- **A translation prefix of your own.** An address in the well-known
+  IPv6 translation prefix (`64:ff9b::/96`) is read as the IPv4 address
+  it carries. A prefix your network chose for the same job is not
+  known to the rule.
+- **A public address that fronts something private** — a public load
+  balancer before an internal service is a public address.
+
+The desktop app and the browser extension are not servers: a request
+that runs on your own device reaches `localhost` and your network as
+it always has.

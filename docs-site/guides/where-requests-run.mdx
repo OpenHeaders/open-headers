@@ -113,6 +113,8 @@ popover:
   it, as they would through any agent or proxy. The popover reads "Runs
   on *server*. The request is filled in here first, variables and
   secrets included, then sent to *server*, which opens the connection."
+  A server refuses some addresses whoever asks — see
+  [Where the server may send](/server/egress).
 
 A knob the place cannot apply is named on the same popover, never
 dropped in silence. The one such knob today is the context's cookie
@@ -133,12 +135,41 @@ place, whatever the place's own script posture:
 - **The desktop app** runs them under the mode you choose on the
   request's **Settings** tab — **Safe mode** or **Developer mode**, per
   workspace, on this device only.
-- **The web app** runs them in the tab's own sandboxed Safe runtime —
-  the `oh.*` script API only, no filesystem, no process access, no
-  module loader. A browser tab has no Developer mode, so the Settings
-  tab states **Safe mode** as a fact rather than offering a choice.
+- **The web app** runs them in the tab's own sandboxed Safe runtime. A
+  browser tab has no Developer mode, so the Settings tab states **Safe
+  mode** as a fact rather than offering a choice.
+- **A server** runs a suite's and a workflow step's scripts in the
+  same Safe runtime.
 
 Each run records the mode it executed under on the response.
+
+A collection or workspace that arrived from outside runs no script
+until you trust it on the device — see
+[Trust on this device](/guides/trust-on-this-device).
+
+### What a Safe script has
+
+A Safe script runs in an engine of its own, apart from the app: the
+`oh.*` script API, the language, and a small library.
+
+| It has | It does not have |
+| --- | --- |
+| `oh.*`, with `oh.sendRequest` as its one way to the network | `fetch`, `XMLHttpRequest`, `WebSocket`, a page or a `document` |
+| `console`, `setTimeout`, `setInterval`, `queueMicrotask`, `performance.now` | A filesystem, a process, a module loader |
+| `TextEncoder`, `TextDecoder` (UTF-8), `atob`, `btoa`, `structuredClone`, `URL`, `URLSearchParams` | `Intl` — the editor underlines a use with "A script has no Intl here." |
+| `crypto.getRandomValues`, `crypto.randomUUID` | — |
+| `crypto.subtle` for SHA-1, SHA-256, SHA-384 and SHA-512 digests and HMAC keys | Every other `crypto.subtle` algorithm: RSA, ECDSA, AES, key derivation |
+
+A script is held to its time and its memory, and one past either is
+ended; the response still shows the console lines and test results it
+made. A result keeps a thousand console lines and a thousand test
+results and says how many more there were. A response body of more
+than 4 MiB of text is not handed to a script: the script fails with a
+sentence that names both sizes.
+
+On a server, and in one workbench tab of the extension, the scripts of
+32 live sessions run at once; a session past that still connects, and
+says its scripts did not run.
 
 ## Consent, attribution, refusal
 

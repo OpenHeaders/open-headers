@@ -33,6 +33,14 @@ ohd config set updates.autoUpdate true
 Off by default — a self-hosted server never changes its binary
 without you saying so.
 
+## After upgrading to 2026.11.3 or later
+
+From 2026.11.3 a server refuses to send to its own machine, and to a
+private address until its range is listed. The list starts empty, so
+after the upgrade list the ranges of the internal services your team
+sends to under `egress.allowPrivate` in `daemon.json`, then
+`ohd restart` — see [Where the server may send](/server/egress).
+
 ## Docker
 
 Container deployments upgrade by pulling a newer image tag instead —

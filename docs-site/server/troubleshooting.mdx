@@ -27,6 +27,21 @@ daemon printed — every message below is quoted verbatim.
 | Browser requests via a domain name are refused; log shows `rejected … request: host-forbidden (origin=… host=… peer=…)` | The hostname is not one the daemon answers as | Declare it: `ohd install --allowed-host oh.example.com`, then `ohd restart`; IPs, `localhost`, and `*.local` always work |
 | Log shows `rejected … request: origin-forbidden (…)` | A browser origin the route does not accept (e.g. a cross-origin page calling `/mcp`) | Expected posture — `/mcp` refuses browser-originated requests outright; call it from an agent or CLI instead |
 
+## Sends from the server
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A send or a session answers `This server does not send to the private address … — its administrator has not allowed it.` | The address is private and no listed range holds it — the list is empty until an administrator fills it, and after an upgrade to 2026.11.3 | List the range under `egress.allowPrivate` in `daemon.json`, then `ohd restart` — see [Where the server may send](/server/egress) |
+| `This server does not send to its own machine (…).` | The request targets the machine the server runs on | Expected on a shared server. On a server on your own machine that you alone use, set `egress.allowOwnMachine` to `true` and restart |
+| `This server does not send to a link-local or cloud metadata address (…).` | The address is link-local or a cloud's metadata service | Expected — no setting allows it |
+| Boot fails with `egress allow private: '…' is not an IP address or a range such as 10.0.0.0/8 — names are not listed` | A hostname in the list | List the address or range the name stands for |
+| `egress allow private: '…' is not a range — did you mean …?` | A range written with bits past its prefix (`10.0.0.1/8`) | Use the range the message names |
+| `egress allow private: '…' is this machine's own address, which a server never sends to` | The server's own machine in the list | Remove it; use `egress.allowOwnMachine` if the server is on your own machine |
+| `egress allow private: '…' is a link-local or cloud metadata address, which a server never sends to` | A metadata address in the list | Remove it — no setting allows it |
+| `egress allow private: '…' is a translated address — list the IPv4 range it carries` | An entry written in `64:ff9b::/96` | List the IPv4 range instead |
+| `<path>/daemon.json: egress.allowPrivate must be an array of strings` / `egress.allowOwnMachine must be a boolean` | A wrong shape in the file | Fix the value's type |
+| `egress allow own machine: expected 1/0/true/false, got '…'` | A value of `OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE` that is no yes or no | Set it to `1` or `0` |
+
 ## The served web app
 
 | Symptom | Cause | Fix |

@@ -36,7 +36,7 @@
       },
       {
         "tab": "Guides",
-        "pages": ["guides/index", "guides/where-requests-run"]
+        "pages": ["guides/index", "guides/where-requests-run", "guides/trust-on-this-device"]
       },
       {
         "tab": "Server",
@@ -47,7 +47,7 @@
           },
           {
             "group": "Run it",
-            "pages": ["server/install", "server/first-run", "server/lan-vs-tls", "server/docker"]
+            "pages": ["server/install", "server/first-run", "server/lan-vs-tls", "server/egress", "server/docker"]
           },
           {
             "group": "Operate it",
