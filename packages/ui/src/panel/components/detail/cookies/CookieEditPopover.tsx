@@ -44,6 +44,10 @@
  * cookies turns the form into a checklist saved as one batch, on hosts
  * that pass `batch` (see {@link useCookiePasteBatch}).
  *
+ * A new cookie whose name, domain and path a cookie already holds
+ * REPLACES that cookie, as a cookie a page sets does. The form says so
+ * before the Save, held against the jar the cookie would join.
+ *
  * A form that holds changes is KEPT when the popover closes — a click
  * outside must not cost what was typed. The popover hides it instead of
  * destroying it, so opening it again shows the form as it was left
@@ -88,7 +92,12 @@ import {
   type JarCookieKey,
   subscribeCookieJar,
 } from '../../../data/cookies/cookie-jar-cache';
-import { cookieSaveUrl, keepsCookiePlace, placeCookie } from '../../../data/cookies/cookie-move';
+import {
+  cookieSaveUrl,
+  keepsCookiePlace,
+  placeCookie,
+  replacesHeldCookie,
+} from '../../../data/cookies/cookie-move';
 import {
   type CookiePasteFill,
   fillChangedNothing,
@@ -98,7 +107,7 @@ import {
   undoFillField,
 } from '../../../data/cookies/cookie-paste';
 import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
-import { useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
+import { useJoinedSiteJar, useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
 import { useDocumentSync } from '../../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from './CookieEditFields';
 import { CookiePasteField } from './CookiePasteField';
@@ -278,6 +287,14 @@ function CookieEditFormBody({
     disabled: busy,
   });
   const listing = pasteBatch.total !== null;
+
+  // A new cookie at a place a cookie already holds replaces it — said
+  // before the Save. The jar is the one the cookie would join: the
+  // scope's, or its own host's once Domain names another site. A kept
+  // form reads nothing while it is closed.
+  const joinsJar = mode === 'add' && open && !listing && scopeUrl !== undefined && resolvedForm.domain.trim() !== '';
+  const joinedJar = useJoinedSiteJar(joinsJar ? cookieSaveUrl(resolvedForm, null, scopeUrl, scopeUrl) : undefined);
+  const replaces = joinsJar && replacesHeldCookie(resolvedForm, joinedJar);
 
   // The last single-cookie paste, tracked FIELD BY FIELD against the
   // form as it is now: a paste replaces everything it states, but the
@@ -472,6 +489,9 @@ function CookieEditFormBody({
             {note}
           </div>
         ))}
+      {replaces && constraintError === null && (
+        <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.replacesNote')}</div>
+      )}
       {refusalNote !== null && (
         <div className="dt-cookie-edit-note" role="alert">
           {refusalNote}

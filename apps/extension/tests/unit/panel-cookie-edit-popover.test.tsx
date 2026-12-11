@@ -18,6 +18,9 @@
  *
  * The trigger's holder says when the form is shown — a row keeps its
  * hover actions under an open form by it.
+ *
+ * A new cookie at a place a cookie already holds says before the Save
+ * that it replaces that cookie.
  */
 
 import {
@@ -977,6 +980,80 @@ describe('paste checklist (add mode, several cookies)', () => {
     paste('session=abc123');
     expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('session');
     expect(screen.queryByText('Cookies read: 2')).toBeNull();
+  });
+});
+
+describe('a new cookie at a place a cookie already holds', () => {
+  const NOTE = 'A cookie with this name, domain and path already exists — Save replaces it.';
+
+  function renderAddPopover() {
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE });
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn().mockResolvedValue([]) }}
+          onSubmit={onSubmit}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return onSubmit;
+  }
+
+  function nameInput(): HTMLInputElement {
+    return screen.getByLabelText('cookie name') as HTMLInputElement;
+  }
+
+  it('says before the Save that it replaces that cookie, and the Save writes it', async () => {
+    const onSubmit = renderAddPopover();
+    await screen.findByText('Add cookie');
+    expect(screen.queryByText(NOTE)).toBeNull();
+
+    fireEvent.change(nameInput(), { target: { value: 'sid' } });
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+
+    fireEvent.change(valueInput(), { target: { value: 'next' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'next', domain: 'openheaders.io' });
+  });
+
+  it('says nothing for a name no cookie holds, or for the whole domain’s cookie of that name', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    fireEvent.change(nameInput(), { target: { value: 'sid' } });
+    await screen.findByText(NOTE);
+    fireEvent.change(nameInput(), { target: { value: 'sid2' } });
+    expect(screen.queryByText(NOTE)).toBeNull();
+
+    fireEvent.change(nameInput(), { target: { value: 'sid' } });
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /Host-only/ }));
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('says it of one pasted cookie that names a held one', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    fireEvent.paste(screen.getByLabelText('Paste a cookie header or code'), {
+      clipboardData: { getData: () => 'Set-Cookie: sid=next; Path=/; Secure' },
+    });
+
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+  });
+
+  it('an edit never says it', async () => {
+    renderEditPopover(bindingFor());
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'next' } });
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });
 

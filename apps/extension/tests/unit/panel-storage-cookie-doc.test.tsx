@@ -729,7 +729,9 @@ describe('a new cookie’s draft, and a form handed over', () => {
   });
   const WRITTEN = makeJarCookie({ name: 'fresh', value: 'typed' });
 
-  it('a draft shows the form it was opened with, reads no jar, and is unsaved from the start', async () => {
+  const REPLACES_NOTE = 'A cookie with this name, domain and path already exists — Save replaces it.';
+
+  it('a draft shows the form it was opened with, is unsaved from the start, and reads the jar it would join', async () => {
     const fetcher = vi.fn(() => Promise.resolve([COOKIE] as readonly SiteJarCookie[] | null));
     setSiteCookieJarFetcher(fetcher);
     setCookieJarWriter({
@@ -741,7 +743,9 @@ describe('a new cookie’s draft, and a form handed over', () => {
 
     await waitFor(() => expect(nameInput().value).toBe('fresh'));
     expect(valueInput().value).toBe('typed');
-    expect(fetcher).not.toHaveBeenCalled();
+    // Read through the address the cookie would be written through: no cookie is at its place.
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith(SCOPE_URL));
+    expect(screen.queryByText(REPLACES_NOTE)).toBeNull();
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
     // No cookie yet to read again, or to point at in Storage.
@@ -765,19 +769,36 @@ describe('a new cookie’s draft, and a form handed over', () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it('a draft is never written over a cookie the jar already holds', async () => {
+  it('a draft at a place a cookie already holds says so before the Save, and its Save replaces that cookie', async () => {
     const set = vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: WRITTEN }));
     const onRekeyed = vi.fn();
-    installJar([COOKIE, makeJarCookie({ name: 'fresh', value: 'held' })], { set });
+    // As a browser's jar hands its cookies over: each names its store.
+    installJar([COOKIE, makeJarCookie({ name: 'fresh', value: 'held', storeId: '0' })], { set });
     render(<CookieEditorTab tab={DRAFT} onRevealInStorage={vi.fn()} onRekeyed={onRekeyed} />);
 
-    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    expect(await screen.findByText(REPLACES_NOTE)).toBeTruthy();
+    expect(set).not.toHaveBeenCalled();
+    // A name no cookie holds: nothing to say.
+    fireEvent.change(nameInput(), { target: { value: 'fresh2' } });
+    expect(screen.queryByText(REPLACES_NOTE)).toBeNull();
+    fireEvent.change(nameInput(), { target: { value: 'fresh' } });
+    expect(screen.getByText(REPLACES_NOTE)).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/already exists/)).toBeTruthy();
-    expect(set).not.toHaveBeenCalled();
-    expect(onRekeyed).not.toHaveBeenCalled();
-    expect(valueInput().value).toBe('typed');
+    await waitFor(() => expect(onRekeyed).toHaveBeenCalledWith(jarCookieToKey(WRITTEN)));
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.calls[0]).toMatchObject([{ name: 'fresh', value: 'typed' }]);
+    expect(screen.queryByText(/Pick a different identity/)).toBeNull();
+  });
+
+  it('a cookie’s own document never says it replaces a cookie', async () => {
+    installJar([COOKIE], { set: vi.fn(() => Promise.resolve<CookieWriteResult>({ cookie: COOKIE })) });
+    render(<CookieEditorTab tab={TAB} onRevealInStorage={vi.fn()} />);
+
+    await waitFor(() => expect(nameInput().value).toBe('sid'));
+    fireEvent.change(valueInput(), { target: { value: 'next' } });
+    expect(screen.queryByText(REPLACES_NOTE)).toBeNull();
   });
 
   // The Secure one is the whole domain’s: another identity than a draft’s, so no collision.
@@ -810,7 +831,7 @@ describe('a new cookie’s draft, and a form handed over', () => {
     );
 
     await waitFor(() => expect(nameInput().value).toBe('fresh'));
-    // A draft reads no jar: nothing holds Save before the press.
+    // A draft is held against the jar at its Save: nothing holds Save before the press.
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -864,7 +885,7 @@ describe('a new cookie’s draft, and a form handed over', () => {
     expect(set).toHaveBeenCalledTimes(1);
   });
 
-  it('a draft for a one-label host is never written over that host’s own cookie where the jar is Chromium’s', async () => {
+  it('a draft for a one-label host says it replaces that host’s own cookie where the jar is Chromium’s', async () => {
     const local = buildCookieDraftTab({
       nonce: 'n3',
       form: { ...FORM, domain: 'localhost', hostOnly: false, secure: false },
@@ -879,11 +900,11 @@ describe('a new cookie’s draft, and a form handed over', () => {
     setCookieJarWriter({ engine: 'chromium', set, remove: vi.fn(() => Promise.resolve(false)) });
     render(<CookieEditorTab tab={local} onRevealInStorage={vi.fn()} onRekeyed={vi.fn()} />);
 
-    await waitFor(() => expect(nameInput().value).toBe('fresh'));
+    // Domain is typed with Host-only off: that jar keeps the cookie host-only, where the held one is.
+    expect(await screen.findByText(REPLACES_NOTE)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/already exists/)).toBeTruthy();
-    expect(set).not.toHaveBeenCalled();
+    await waitFor(() => expect(set).toHaveBeenCalledTimes(1));
   });
 
   it('lays an edit’s handed-over fields over the jar’s, and a re-read shows the jar', async () => {

@@ -1,12 +1,16 @@
 /**
  * A cookie at a place it does not hold yet — the one sequence a cookie's
- * document and a row's Edit share: a different cookie at the new place
- * is never written over, the cookie is held against the jar it joins,
+ * document and a row's Edit share: a move never writes over a different
+ * cookie at the new place, the cookie is held against the jar it joins,
  * the new one is written first, and the one it leaves is deleted after.
+ * A cookie no jar holds yet replaces the one at its place, and its form
+ * can ask whether there is one.
  */
 
 import {
   type CookieEditFormValues,
+  cookieAtPlace,
+  emptyEditForm,
   jarCookieToEditForm,
   jarCookieToKey,
 } from '@openheaders/ui/panel/data/cookies/cookie-edit';
@@ -19,7 +23,12 @@ import {
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
-import { cookieSaveUrl, keepsCookiePlace, placeCookie } from '@openheaders/ui/panel/data/cookies/cookie-move';
+import {
+  cookieSaveUrl,
+  keepsCookiePlace,
+  placeCookie,
+  replacesHeldCookie,
+} from '@openheaders/ui/panel/data/cookies/cookie-move';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SCOPE_URL = 'https://app.openheaders.io/account';
@@ -196,7 +205,7 @@ describe('a move', () => {
 });
 
 describe('a cookie no jar holds yet', () => {
-  it('is written under the same collision check, and nothing is deleted', async () => {
+  it('is written with nothing deleted — over the cookie already at its place too', async () => {
     const jar = installJar([HELD]);
 
     expect(
@@ -204,8 +213,51 @@ describe('a cookie no jar holds yet', () => {
     ).toMatchObject({ kind: 'placed', moved: false, cookie: { name: 'fresh' } });
     expect(jar.calls).toEqual(['write']);
 
-    expect(await placeCookie({ form: formOf({}), from: null, writeUrl: SCOPE_URL, check: NO_BLOCK })).toEqual({
-      kind: 'collision',
-    });
+    expect(
+      await placeCookie({ form: formOf({ value: 'next' }), from: null, writeUrl: SCOPE_URL, check: NO_BLOCK }),
+    ).toMatchObject({ kind: 'placed', moved: false, cookie: { name: 'sid', value: 'next' } });
+    expect(jar.calls).toEqual(['write', 'write']);
+  });
+});
+
+describe('the cookie already at a place', () => {
+  // A new cookie's form names no store; a browser's jar names one on every cookie.
+  const NEW = { ...emptyEditForm({ domain: 'app.openheaders.io' }), name: 'sid', value: 'next' };
+  const STORED = makeJarCookie({ storeId: '0' });
+
+  it('is the one of the same name, domain, path and partition, whatever store it names', () => {
+    expect(replacesHeldCookie(NEW, [HELD])).toBe(true);
+    expect(replacesHeldCookie(NEW, [STORED])).toBe(true);
+    expect(replacesHeldCookie({ ...NEW, name: 'sid2' }, [STORED])).toBe(false);
+    expect(replacesHeldCookie({ ...NEW, path: '/account' }, [STORED])).toBe(false);
+    // The whole domain's cookie is another one than the host's own.
+    expect(replacesHeldCookie({ ...NEW, hostOnly: false }, [STORED])).toBe(false);
+    const partitioned = makeJarCookie({ storeId: '0', partitionKey: 'https://openheaders.io' });
+    expect(replacesHeldCookie(NEW, [partitioned])).toBe(false);
+  });
+
+  it('is not known before the jar is read', () => {
+    expect(replacesHeldCookie(NEW, null)).toBe(false);
+  });
+
+  it('is met by a key that names a store in that store alone', () => {
+    const inStore = (storeId: string) => ({ ...jarCookieToKey(HELD), storeId });
+    expect(cookieAtPlace([STORED], inStore('0'))).toBe(STORED);
+    expect(cookieAtPlace([STORED], inStore('1'))).toBeUndefined();
+  });
+
+  it('holds a move as it does where every cookie names its store', async () => {
+    const taken = makeJarCookie({ name: 'taken', storeId: '0' });
+    const jar = installJar([STORED, taken]);
+
+    expect(
+      await placeCookie({
+        form: { ...jarCookieToEditForm(STORED), name: 'taken' },
+        from: jarCookieToKey(STORED),
+        writeUrl: SCOPE_URL,
+        check: NO_BLOCK,
+      }),
+    ).toEqual({ kind: 'collision' });
+    expect(jar.calls).toEqual([]);
   });
 });

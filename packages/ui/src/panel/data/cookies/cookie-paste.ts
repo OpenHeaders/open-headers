@@ -9,13 +9,13 @@ import {
   COOKIE_CONFLICT_FIELDS,
   type CookieConflictField,
   type CookieEditFormValues,
+  cookieAtPlace,
   jarCookieToEditForm,
   mergeEditFormWithCanonical,
   normalizeSameSite,
   predictedJarKey,
 } from './cookie-edit';
 import type { CookieJarEngine, SiteJarCookie } from './cookie-jar-cache';
-import { cookiePartitionIdentity } from './cookie-partition';
 import type { PastedCookie, StatedCookie } from './cookie-paste-model';
 
 /** The domain a paste names, as the form writes one — empty when it
@@ -201,15 +201,7 @@ export function planPastedCookies(
     const held = pasted.stated === undefined ? heldCookie(pasted.name, jar) : undefined;
     const form =
       held !== undefined ? { ...jarCookieToEditForm(held), value: pasted.value } : applyPastedCookie(shared, pasted);
-    const key = predictedJarKey(form, engine);
-    const replaces = jar.some(
-      (c) =>
-        c.name === key.name &&
-        c.domain === key.domain &&
-        (c.path || '/') === key.path &&
-        cookiePartitionIdentity(c) === cookiePartitionIdentity(key),
-    );
-    return { pasted, form, replaces };
+    return { pasted, form, replaces: cookieAtPlace(jar, predictedJarKey(form, engine)) !== undefined };
   });
 }
 

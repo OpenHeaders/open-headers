@@ -227,6 +227,24 @@ export function jarKeysSameCookie(a: JarCookieKey, b: JarCookieKey): boolean {
   );
 }
 
+/**
+ * The jar's cookie at the place a Save lands on — its name, domain, path
+ * and partition. A key that names no store is a new cookie's: it is
+ * written to the store its jar is read from, so it meets that jar's
+ * cookie whatever store the cookie names. Two that both name a store
+ * meet only in the same one.
+ */
+export function cookieAtPlace<C extends JarCookie>(jar: readonly C[], place: JarCookieKey): C | undefined {
+  return jar.find(
+    (c) =>
+      c.name === place.name &&
+      c.domain === place.domain &&
+      (c.path || '/') === place.path &&
+      cookiePartitionIdentity(c) === cookiePartitionIdentity(place) &&
+      (!c.storeId || !place.storeId || c.storeId === place.storeId),
+  );
+}
+
 /** Identity for delete — domain / path / secure rebuild the URL SW-side. */
 export function rowToKey(row: CookieRow): JarCookieKey {
   return {

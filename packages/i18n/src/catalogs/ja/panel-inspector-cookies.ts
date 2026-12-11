@@ -209,6 +209,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.valueChanged': '値が変更',
   'panel.inspector.cookies.edit.goneNote':
     'この Cookie はフォームを開いている間にブラウザーで削除されました。保存すると書き戻します。',
+  'panel.inspector.cookies.edit.replacesNote':
+    '同じ名前、ドメイン、パスの Cookie がすでに存在します。保存するとそれを置き換えます。',
   'panel.inspector.cookies.edit.openInTab': '新しいタブで開く',
   'panel.inspector.cookies.edit.openDirtyTitle':
     '先に編集を保存またはキャンセルしてください。ドキュメントはブラウザーの Cookie ジャーから開きます',

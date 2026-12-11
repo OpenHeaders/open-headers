@@ -4,15 +4,20 @@
  * one of them asks for the cookie somewhere else — a move of a cookie
  * the jar holds, or the first Save of one no jar holds yet.
  *
- * One sequence for every form that can ask: a DIFFERENT cookie already
- * at the new place is never written over; the cookie is held against the
- * jar it is about to join; the new one is written first, so a refused
+ * One sequence for every form that can ask: a move never writes over a
+ * DIFFERENT cookie already at the new place; the cookie is held against
+ * the jar it is about to join; the new one is written first, so a refused
  * write leaves the original untouched; and the cookie it leaves is then
  * deleted — that one alone, by the writer's own exact delete.
+ *
+ * A cookie no jar holds yet REPLACES the one already at its place, as a
+ * cookie a page sets does — and its form says so before the Save
+ * ({@link replacesHeldCookie}).
  */
 
 import {
   type CookieEditFormValues,
+  cookieAtPlace,
   formToEdit,
   jarCookieToKey,
   jarKeysSameCookie,
@@ -51,6 +56,15 @@ export function cookieSaveUrl(
   return cookieReadUrl(predictedJarKey(form, cookieJarEngine()), scopeUrl);
 }
 
+/**
+ * Whether a new cookie's Save would replace a cookie its jar already
+ * holds at that place — what its form says before the Save. `false`
+ * until the jar is read.
+ */
+export function replacesHeldCookie(form: CookieEditFormValues, jar: readonly SiteJarCookie[] | null): boolean {
+  return jar !== null && cookieAtPlace(jar, predictedJarKey(form, cookieJarEngine())) !== undefined;
+}
+
 export interface CookiePlacement {
   /** The form, its `{{var}}` templates resolved. */
   form: CookieEditFormValues;
@@ -69,7 +83,7 @@ export interface CookiePlacement {
 export type CookiePlacing =
   /** The cookie is at its place; `moved` says a cookie was left and deleted. */
   | { kind: 'placed'; cookie: JarCookie; moved: boolean }
-  /** A different cookie already holds the place — nothing was written. */
+  /** A move onto a different cookie's place — nothing was written. */
   | { kind: 'collision' }
   /** The browser would refuse the write — nothing was written. */
   | { kind: 'held'; reason: string }
@@ -88,7 +102,7 @@ export async function placeCookie({
   const predicted = predictedJarKey(form, cookieJarEngine());
   const jar = await fetchSiteJarCookiesOnce(writeUrl);
   if (jar === null) return { kind: 'refused' };
-  if (jar.some((held) => jarKeysSameCookie(jarCookieToKey(held), predicted))) return { kind: 'collision' };
+  if (from !== null && cookieAtPlace(jar, predicted) !== undefined) return { kind: 'collision' };
   const reason = check(jar);
   if (reason !== undefined) return { kind: 'held', reason };
 

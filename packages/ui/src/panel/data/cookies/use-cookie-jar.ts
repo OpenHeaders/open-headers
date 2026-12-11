@@ -7,7 +7,8 @@
  * pattern for "renderer asks for platform-specific data".
  */
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useDocumentSync } from '../storage/use-document-sync';
 import {
   fetchSiteJarCookiesOnce,
   getJarCookiesForUrl,
@@ -44,6 +45,55 @@ export function useSiteJarOnce(url: string | undefined): readonly SiteJarCookie[
     };
   }, [url]);
   return jar;
+}
+
+/** How long a new cookie's address rests before its jar is read: the
+ *  address follows the form's Domain as it is typed. */
+const JOINED_JAR_REST_MS = 250;
+
+/**
+ * The site jar a new cookie would join — what its form reads to say
+ * whether a cookie already holds its place. Read from the browser as the
+ * form opens, never from the polled cache, and kept current on the
+ * cadence an open cookie document follows its cookie by: the form's word
+ * on what a Save replaces must hold at the Save. An address that changes
+ * is read once it rests. `null` until that read is in, and where no URL
+ * is given.
+ */
+export function useJoinedSiteJar(url: string | undefined): readonly SiteJarCookie[] | null {
+  const [rested, setRested] = useState(url);
+  useEffect(() => {
+    if (url === rested) return;
+    if (url === undefined || rested === undefined) {
+      setRested(url);
+      return;
+    }
+    const timer = setTimeout(() => setRested(url), JOINED_JAR_REST_MS);
+    return () => clearTimeout(timer);
+  }, [url, rested]);
+
+  const [read, setRead] = useState<{ url: string; jar: readonly SiteJarCookie[] | null } | null>(null);
+  const tokenRef = useRef(0);
+  const sync = useCallback(() => {
+    const token = ++tokenRef.current;
+    if (rested === undefined) {
+      // A form that reads again later starts from the browser's answer, not from this one.
+      setRead(null);
+      return;
+    }
+    void fetchSiteJarCookiesOnce(rested).then((jar) => {
+      if (token !== tokenRef.current) return;
+      setRead((held) =>
+        held !== null && held.url === rested && held.jar !== null && jar !== null && siteJarCookiesEqual(held.jar, jar)
+          ? held
+          : { url: rested, jar },
+      );
+    });
+  }, [rested]);
+  useEffect(sync, [sync]);
+  useDocumentSync({ enabled: rested !== undefined, sync, subscribe: subscribeCookieJar });
+
+  return read !== null && read.url === url ? read.jar : null;
 }
 
 function jarCookiesEqual(a: readonly JarCookie[], b: readonly JarCookie[]): boolean {

@@ -197,6 +197,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.valueChanged': 'значение изменилось',
   'panel.inspector.cookies.edit.goneNote':
     'Этот cookie удалён в браузере, пока форма была открыта — сохранение запишет его обратно.',
+  'panel.inspector.cookies.edit.replacesNote':
+    'Cookie с таким именем, доменом и путём уже существует — сохранение заменит его.',
   'panel.inspector.cookies.edit.openInTab': 'Открыть в новой вкладке',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Сначала сохраните или отмените правки — документ открывается из хранилища браузера',

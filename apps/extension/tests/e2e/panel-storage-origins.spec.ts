@@ -146,6 +146,11 @@
  *      actions under the open form — in Storage and in a request’s
  *      Cookies tab — so when the page changes size the form is still
  *      where its pencil is, and the actions go once the form is closed.
+ *  33. A new cookie at a place a cookie already holds replaces it, and
+ *      says so before the Save: the Add form once the held name is
+ *      typed, one pasted line that names it, a draft tab, and the Add
+ *      form of a request’s Cookies tab. A free name says nothing. Each
+ *      Save leaves the one cookie, as the form states it.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -2258,6 +2263,101 @@ test('a row’s Edit form keeps its pencil drawn under it, and stays beside it w
   // A press outside closes the form; the request is left on Headers, as the legs before leave it.
   await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
   await expect(form).toHaveCount(0);
+
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
+    { host: APP_HOST, name: NAME },
+  );
+});
+
+test('a new cookie at a place a cookie already holds says before the Save that it replaces it — the Add form, one pasted line, a draft tab and a request’s Add', async () => {
+  const NAME = 'oh_replaced';
+  const NOTE = 'A cookie with this name, domain and path already exists — Save replaces it.';
+  /** The page's host holds the cookie, HttpOnly — written through the browser's own call. */
+  const hold = (): Promise<unknown> =>
+    workbenchPage.evaluate(
+      ({ host, name }: { host: string; name: string }) =>
+        chrome.cookies.set({ url: `http://${host}/`, name, value: 'held', httpOnly: true }),
+      { host: APP_HOST, name: NAME },
+    );
+  /** Every cookie of the name on the page's line of hosts — the browser's own answer. */
+  const kept = (): Promise<string[]> =>
+    workbenchPage.evaluate(
+      async ({ site, name }: { site: string; name: string }) =>
+        (await chrome.cookies.getAll({ domain: site, name })).map(
+          (c) => `${c.domain}${c.path} = ${c.value}${c.httpOnly ? ' HttpOnly' : ''}`,
+        ),
+      { site: SITE, name: NAME },
+    );
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const add = panelPage.locator('button.dt-storage-add');
+
+  await hold();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(twinRows(APP_HOST, NAME)).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+
+  // The Add form: the held name says it, a free one does not, and Save writes the cookie as the form states it.
+  await add.click();
+  await retypeCookieField(form, 'Name', NAME);
+  await expect(form).toContainText(NOTE);
+  await retypeCookieField(form, 'Name', `${NAME}_free`);
+  await expect(form).not.toContainText(NOTE);
+  await retypeCookieField(form, 'Name', NAME);
+  await retypeCookieField(form, 'Value', 'typed');
+  await expect(form).toContainText(NOTE);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(kept).toEqual([`${APP_HOST}/ = typed`]);
+
+  // One pasted line that names the held cookie.
+  await hold();
+  await add.click();
+  await form.getByLabel('Paste a cookie header or code').evaluate((input, line) => {
+    const data = new DataTransfer();
+    data.setData('text', line);
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, `Set-Cookie: ${NAME}=pasted; Path=/`);
+  await expect(form).toContainText('Filled the whole cookie');
+  await expect(form).toContainText(NOTE);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(kept).toEqual([`${APP_HOST}/ = pasted`]);
+
+  // A draft tab says it too; its Save replaces the cookie and the tab is that cookie's document.
+  await hold();
+  await add.click();
+  await retypeCookieField(form, 'Name', NAME);
+  await retypeCookieField(form, 'Value', 'drafted');
+  await form.getByRole('button', { name: 'Open in new tab →' }).click();
+  await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(NAME);
+  await expect(shownDocument()).toContainText(NOTE);
+  await shownDocument().locator('.dt-storagedoc-save').click();
+  await expect.poll(kept).toEqual([`${APP_HOST}/ = drafted`]);
+  await expect(shownDocument().locator('.dt-storagedoc-save')).toBeDisabled();
+  await expect(shownDocument()).not.toContainText(NOTE);
+  await expect(shownDocument()).not.toContainText('Pick a different identity');
+
+  // The Add form of a request's Cookies tab, of a cookie that request sent.
+  await hold();
+  await sitePage.evaluate(
+    (url: string) => fetch(url, { credentials: 'include' }).then((r) => r.text()),
+    `${APP}/storage/site-cookies?leg=replaced`,
+  );
+  await panelPage.locator('.dt-row').filter({ hasText: 'leg=replaced' }).last().click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  await panelPage.locator('.dt-cookies-pane:visible button.dt-btn', { hasText: /^Add cookie$/ }).click();
+  await retypeCookieField(form, 'Name', NAME);
+  await retypeCookieField(form, 'Value', 'requested');
+  await expect(form).toContainText(NOTE);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(kept).toEqual([`${APP_HOST}/ = requested`]);
+  // The request is left on Headers, as the legs before leave it.
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
 
   await workbenchPage.evaluate(
     ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),

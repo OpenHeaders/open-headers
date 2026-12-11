@@ -206,6 +206,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.valueChanged': '값 변경됨',
   'panel.inspector.cookies.edit.goneNote':
     '양식이 열린 동안 이 쿠키가 브라우저에서 삭제되었습니다. 저장하면 다시 씁니다.',
+  'panel.inspector.cookies.edit.replacesNote':
+    '같은 이름, 도메인, 경로의 쿠키가 이미 있습니다. 저장하면 그 쿠키를 대체합니다.',
   'panel.inspector.cookies.edit.openInTab': '새 탭에서 열기',
   'panel.inspector.cookies.edit.openDirtyTitle':
     '먼저 편집을 저장하거나 취소하세요. 문서는 브라우저 쿠키 저장소에서 열립니다',

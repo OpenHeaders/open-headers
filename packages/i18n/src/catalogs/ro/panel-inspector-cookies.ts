@@ -204,6 +204,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.valueChanged': 'valoare schimbată',
   'panel.inspector.cookies.edit.goneNote':
     'Acest cookie a fost șters în browser cât timp formularul era deschis — Salvarea îl scrie înapoi.',
+  'panel.inspector.cookies.edit.replacesNote':
+    'Un cookie cu acest nume, domeniu și cale există deja — Salvarea îl înlocuiește.',
   'panel.inspector.cookies.edit.openInTab': 'Deschidere în filă nouă',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Salvați sau anulați mai întâi editările — documentul se deschide din depozitul browserului',

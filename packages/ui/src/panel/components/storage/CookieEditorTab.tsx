@@ -21,9 +21,12 @@
  * into a tab loses nothing. On a cookie's tab it is the edit popover's
  * unsaved fields, laid over the jar's once the document is read. A
  * DRAFT tab (`tab.cookieKey === null`) is a new cookie no jar holds
- * yet: the form is the whole document, it reads nothing and follows
- * nothing, and its first Save writes the cookie — under the same
- * collision check as a move — and re-keys the tab to it.
+ * yet: the form is the whole document, it reads no cookie of its own
+ * and follows none, and its first Save writes the cookie and re-keys
+ * the tab to it. The jar it would join is read, and followed as a
+ * cookie's document follows its cookie, for one thing: a cookie already
+ * at its place is replaced by that Save, and the draft says so before
+ * it, as the Add form does.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -52,8 +55,9 @@ import {
   subscribeCookieJar,
   writeJarCookie,
 } from '../../data/cookies/cookie-jar-cache';
-import { cookieSaveUrl, keepsCookiePlace, placeCookie } from '../../data/cookies/cookie-move';
+import { cookieSaveUrl, keepsCookiePlace, placeCookie, replacesHeldCookie } from '../../data/cookies/cookie-move';
 import { checkCookieWrite } from '../../data/cookies/cookie-write-check';
+import { useJoinedSiteJar } from '../../data/cookies/use-cookie-jar';
 import { type CookieInspectorTab, cookieTabId } from '../../data/inspector-tab';
 import { useDocumentReads } from '../../data/storage/use-document-reads';
 import { useDocumentSync } from '../../data/storage/use-document-sync';
@@ -243,6 +247,11 @@ export function CookieEditorTab({
   const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
   const constraintError = writeCheck.blocks[0] ?? null;
   const savable = dirty && writable && !anyUnresolved && isEditFormValid(resolvedForm) && constraintError === null;
+  // A draft at a place a cookie already holds replaces it — said before
+  // the Save, held against the jar the draft would join.
+  const joinsJar = isDraft && writable && resolvedForm.domain.trim() !== '';
+  const joinedJar = useJoinedSiteJar(joinsJar ? writeUrl : undefined);
+  const replaces = joinsJar && replacesHeldCookie(resolvedForm, joinedJar);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -414,6 +423,9 @@ export function CookieEditorTab({
             {note}
           </div>
         ))}
+      {replaces && constraintError === null && (
+        <div className="dt-storagedoc-note">{t('panel.inspector.cookies.edit.replacesNote')}</div>
+      )}
       {slot === 'loading' ? (
         <div className="dt-empty">{t('panel.storage.empty.loading')}</div>
       ) : slot === 'unavailable' ? (
