@@ -8,10 +8,39 @@ import { removeCookieForUrl, setCookieForUrl } from '@/background/modules/net/fe
 
 const setSpy = (): ReturnType<typeof vi.fn> => chrome.cookies.set as unknown as ReturnType<typeof vi.fn>;
 const removeSpy = (): ReturnType<typeof vi.fn> => chrome.cookies.remove as unknown as ReturnType<typeof vi.fn>;
+const getAllSpy = (): ReturnType<typeof vi.fn> => chrome.cookies.getAll as unknown as ReturnType<typeof vi.fn>;
+
+type GetAllCallback = (cookies: chrome.cookies.Cookie[]) => void;
+type SetCallback = (cookie: chrome.cookies.Cookie | null) => void;
+
+/** What the jar lists for a write's address, whatever is asked. */
+function listInJar(cookies: chrome.cookies.Cookie[]): void {
+  getAllSpy().mockImplementation((_details: chrome.cookies.GetAllDetails, callback?: GetAllCallback) =>
+    callback?.(cookies),
+  );
+}
+
+function jarCookie(overrides: Partial<chrome.cookies.Cookie> = {}): chrome.cookies.Cookie {
+  return {
+    name: 'sid',
+    value: 'abc',
+    domain: 'app.openheaders.io',
+    path: '/',
+    secure: false,
+    httpOnly: false,
+    hostOnly: true,
+    session: true,
+    sameSite: 'lax',
+    storeId: '0',
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   setSpy().mockClear();
   removeSpy().mockClear();
+  getAllSpy().mockReset();
+  listInJar([]);
 });
 
 describe('setCookieForUrl', () => {
@@ -178,6 +207,71 @@ describe('setCookieForUrl', () => {
       secure: true,
     });
     expect(res).toEqual({ cookie: null, error: 'Failed to parse or set cookie named "sid".' });
+  });
+});
+
+describe('the answer of a write', () => {
+  const domainEdit = {
+    name: 'sid',
+    value: 'next',
+    domain: '.app.openheaders.io',
+    path: '/',
+    hostOnly: false,
+    httpOnly: false,
+    secure: false,
+  };
+
+  it('is the browser’s own where that cookie is at the written place — the jar is not read', async () => {
+    const res = await setCookieForUrl(domainEdit);
+
+    expect(res.cookie).toMatchObject({ domain: '.app.openheaders.io', hostOnly: false, value: 'next' });
+    expect(getAllSpy()).not.toHaveBeenCalled();
+  });
+
+  it('is the cookie written, not the older one of its name the browser answers with', async () => {
+    const older = jarCookie();
+    const written = jarCookie({ domain: '.app.openheaders.io', hostOnly: false, value: 'next' });
+    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) => callback?.(older));
+    listInJar([older, written]);
+
+    const res = await setCookieForUrl(domainEdit);
+
+    expect(res.cookie).toMatchObject({ domain: '.app.openheaders.io', hostOnly: false, value: 'next' });
+    expect(getAllSpy().mock.calls.map(([details]) => details)).toEqual([
+      { url: 'http://app.openheaders.io/', name: 'sid' },
+    ]);
+  });
+
+  it('is the cookie written, not the one under a longer path', async () => {
+    const deeper = jarCookie({ path: '/account' });
+    const written = jarCookie({ value: 'next' });
+    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) =>
+      callback?.(deeper),
+    );
+    listInJar([deeper, written]);
+
+    const res = await setCookieForUrl({ ...domainEdit, domain: 'app.openheaders.io', hostOnly: true });
+
+    expect(res.cookie).toMatchObject({ path: '/', value: 'next' });
+  });
+
+  it('is the one cookie at the place where the browser kept it host-only whatever the write said', async () => {
+    const kept = jarCookie({ domain: '127.0.0.1', value: 'next' });
+    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) => callback?.(kept));
+    listInJar([kept]);
+
+    const res = await setCookieForUrl({ ...domainEdit, domain: '127.0.0.1' });
+
+    expect(res.cookie).toMatchObject({ domain: '127.0.0.1', hostOnly: true, value: 'next' });
+  });
+
+  it('stays the browser’s own when the jar lists no cookie at the written place', async () => {
+    const older = jarCookie();
+    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) => callback?.(older));
+
+    const res = await setCookieForUrl(domainEdit);
+
+    expect(res.cookie).toMatchObject({ domain: 'app.openheaders.io', hostOnly: true, value: 'abc' });
   });
 });
 

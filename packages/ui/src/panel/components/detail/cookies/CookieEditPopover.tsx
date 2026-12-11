@@ -18,6 +18,12 @@
  * tier the editor-tab document uses — chips, banner, merge review. The
  * footer's "Open in new tab" link escalates to that full document.
  *
+ * An edit that changes the cookie's place — its name, domain, path or
+ * host-only — MOVES the cookie, as the document does (`cookie-move`): a
+ * different cookie already there is never written over, the new one is
+ * written, and the one the form opened on is deleted alone. What went
+ * wrong is said in the form, which stays open.
+ *
  * The link MOVES the form into a tab: on a host whose tabs take a
  * hand-off it carries what was typed — an edit's unsaved fields laid
  * over the cookie's document (`onOpenWithEdits`), a new cookie's form as
@@ -77,6 +83,7 @@ import {
   type JarCookieKey,
   subscribeCookieJar,
 } from '../../../data/cookies/cookie-jar-cache';
+import { cookieSaveUrl, keepsCookiePlace, placeCookie } from '../../../data/cookies/cookie-move';
 import {
   type CookiePasteFill,
   fillChangedNothing,
@@ -128,11 +135,11 @@ interface FormBodyProps {
   onOpenDraft?: (form: CookieEditFormValues) => void;
   batch?: CookiePasteBatchHost;
   onCancel: () => void;
-  /** Write the form's cookie under the popover's busy / close-on-success;
-   *  resolves how the write went. */
-  onSave: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
-  /** Run a pasted batch's write under the popover's busy / close-on-success. */
-  onSaveBatch: (write: () => Promise<boolean>) => void;
+  /** The host's write of one cookie; resolves how the write went. */
+  submit: (edit: JarCookieEdit) => Promise<CookieWriteResult>;
+  /** Run a Save — the form's cookie, or a pasted batch — under the
+   *  popover's busy / close-on-success. */
+  onRunSave: (save: () => Promise<boolean>) => void;
   /** Mirrors up whether the form holds changes — the popover keeps such
    *  a form when it closes. */
   onHeldChange: (held: boolean) => void;
@@ -156,8 +163,8 @@ function CookieEditFormBody({
   onOpenDraft,
   batch,
   onCancel,
-  onSave,
-  onSaveBatch,
+  submit,
+  onRunSave,
   onHeldChange,
   onDiscard,
 }: FormBodyProps) {
@@ -235,17 +242,23 @@ function CookieEditFormBody({
   const { fields, anyUnresolved, resolvedForm } = useCookieFieldResolution(values);
 
   const dirty = !editFormsEqual(values, canonical);
-  // The address the form's jar is read through, and its cookie written
-  // through. The jar around the write is read once as the form opens: a
-  // Secure cookie a plain one may not shadow is found in it.
+  // The address the form's jar is read through. The jar around the write
+  // is read once as the form opens: a Secure cookie a plain one may not
+  // shadow is found in it.
   const scopeUrl = binding?.scopeUrl ?? batch?.scopeUrl;
   const jar = useSiteJarOnce(scopeUrl);
+  // The cookie an edit opened on, and whether its Save leaves that
+  // cookie's place: such a Save is a move, written through the address
+  // the jar it would join is read through.
+  const editedKey = live ? binding.cookieKey : null;
+  const moving = editedKey !== null && !keepsCookiePlace(resolvedForm, editedKey);
+  const writeUrl = live ? cookieSaveUrl(resolvedForm, editedKey, binding.scopeUrl, binding.scopeUrl) : scopeUrl;
 
   // Validity runs on the RESOLVED form — a `{{var}}` resolving to '' in
   // Name / Domain must block like a literal empty would. Same for what
   // the browser would refuse: the form blocks with the reason inline
   // instead of relaying a refusal that names none.
-  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl });
+  const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
   const constraintError = writeCheck.blocks[0] ?? null;
   const valid = isEditFormValid(resolvedForm) && constraintError === null;
   // A gone cookie is savable even when clean — Save re-creates it.
@@ -323,16 +336,46 @@ function CookieEditFormBody({
   // A write the browser refused after all, held with the form it was
   // refused for: the note stands until the form changes.
   const [refusal, setRefusal] = useState<{ form: CookieEditFormValues; reason: string } | null>(null);
+  /** Write the form's cookie — in place, or moved — and answer why it
+   *  did not go through, `null` when it did. */
+  const saveOne = async (): Promise<string | null> => {
+    const refused = (error: string | undefined): string =>
+      [t('panel.inspector.cookies.edit.paste.list.failed'), error].filter(Boolean).join(' — ');
+    if (!moving || writeUrl === undefined) {
+      const result = await submit(formToEdit(resolvedForm, writeUrl));
+      return result.cookie !== null ? null : refused(result.error);
+    }
+    const placing = await placeCookie({
+      form: resolvedForm,
+      from: editedKey,
+      writeUrl,
+      check: (site) =>
+        checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar: site, scopeUrl: writeUrl }).blocks[0],
+      write: submit,
+    });
+    switch (placing.kind) {
+      case 'placed':
+        return null;
+      case 'collision':
+        return t('panel.storage.doc.cookie.saveFailed.collision');
+      case 'held':
+        return placing.reason;
+      case 'refused':
+        return refused(placing.error);
+      case 'left-behind':
+        return t('panel.storage.doc.cookie.saveFailed.remove');
+    }
+  };
   const runSave = (): void => {
     if (listing) {
-      onSaveBatch(pasteBatch.save);
+      onRunSave(pasteBatch.save);
       return;
     }
     const written = values;
-    void onSave(formToEdit(resolvedForm, scopeUrl)).then((result) => {
-      if (result.cookie !== null) return;
-      const reason = [t('panel.inspector.cookies.edit.paste.list.failed'), result.error].filter(Boolean).join(' — ');
-      setRefusal({ form: written, reason });
+    onRunSave(async () => {
+      const reason = await saveOne();
+      if (reason !== null) setRefusal({ form: written, reason });
+      return reason === null;
     });
   };
   const refusalNote = refusal !== null && refusal.form === values && !listing ? refusal.reason : null;
@@ -555,18 +598,6 @@ export function CookieEditPopover({
       startFreshForm();
     });
   };
-  const handleSave = (edit: JarCookieEdit): Promise<CookieWriteResult> => {
-    setBusy(true);
-    return onSubmit(edit).then((result) => {
-      setBusy(false);
-      if (result.cookie !== null) {
-        setOpen(false);
-        startFreshForm();
-      }
-      return result;
-    });
-  };
-
   return (
     <span ref={triggerRef} className="dt-cookie-edit-trigger">
       <Popover
@@ -603,8 +634,8 @@ export function CookieEditPopover({
             onOpenDraft={onOpenDraft}
             batch={batch}
             onCancel={() => setOpen(false)}
-            onSave={handleSave}
-            onSaveBatch={runSave}
+            submit={onSubmit}
+            onRunSave={runSave}
             onHeldChange={setHeld}
             onDiscard={startFreshForm}
           />

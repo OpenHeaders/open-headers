@@ -19,8 +19,18 @@
  * dot). That address is also what the browser judges a write by: one
  * from plain `http` may not replace a Secure cookie of its name, one
  * from `https` may. So a write goes through the scheme of the page it
- * is made for; a delete is held to no such rule, and its address
- * follows the cookie's own Secure.
+ * is made for.
+ *
+ * A browser answers a write with the first cookie of that name at the
+ * address, which is not surely the one written; the answer given here
+ * is the cookie at the written place.
+ *
+ * A delete takes ONE cookie. Chromium's `cookies.remove` deletes every
+ * cookie of the name its address would be sent — a host's own and its
+ * parent's, a path's and the root's — so there a cookie is expired by a
+ * write under its own key instead, which touches nothing else. That
+ * write stores nothing and goes through `https`, the one address it is
+ * taken from whatever Secure cookie of the name stands beside it.
  *
  * Every read failure returns `{ cookies: null }`; every write failure
  * returns a null cookie / `ok: false` — the renderer treats those as
@@ -37,8 +47,12 @@
  */
 
 import type { JarCookieEditWire, JarCookieKeyWire, JarCookieWire, SiteJarCookieWire } from '@openheaders/core/bridge';
-import { cookies as cookiesApi } from '@utils/browser-api';
+import { cookies as cookiesApi, isChrome, isEdge } from '@utils/browser-api';
 import { logger } from '@utils/logger';
+
+/** Whether this browser's `cookies.remove` deletes every cookie of the
+ *  name its address would be sent — Chromium's does. */
+const REMOVE_TAKES_EVERY_MATCH = isChrome || isEdge;
 
 export interface FetchCookieJarResult {
   cookies: ReadonlyArray<JarCookieWire> | null;
@@ -279,17 +293,55 @@ export async function setCookieForUrl(cookie: JarCookieEditWire): Promise<SetCoo
     ...(cookie.storeId ? { storeId: cookie.storeId } : {}),
   };
 
-  return await new Promise<SetCookieResult>((resolve) => {
+  const answer = await new Promise<{ cookie: chrome.cookies.Cookie | null; error?: string }>((resolve) => {
     try {
-      api.set(details, (c, error) => {
-        if (c) resolve({ cookie: normalizeCookie(c) });
-        else resolve({ cookie: null, ...(error ? { error } : {}) });
-      });
+      api.set(details, (c, error) => resolve({ cookie: c ?? null, ...(error ? { error } : {}) }));
     } catch (e) {
       logger.info('CookieJarWrite', `set threw: ${(e as Error).message}`);
       resolve({ cookie: null, error: (e as Error).message });
     }
   });
+  if (answer.cookie === null) return { cookie: null, ...(answer.error ? { error: answer.error } : {}) };
+  return { cookie: normalizeCookie(await writtenCookie(answer.cookie, cookie, details)) };
+}
+
+function bareHost(domain: string): string {
+  return domain.replace(/^\./, '').toLowerCase();
+}
+
+/**
+ * The cookie a write stored. A browser answers a write with the first
+ * cookie of that name at the address — one under a longer path, or an
+ * older one of the same host or its parent, comes before the one
+ * written. So an answer that is not at the written place is looked up
+ * in the jar's own list for the address; a browser that keeps a cookie
+ * host-only whatever the write said has the one cookie there.
+ */
+async function writtenCookie(
+  answered: chrome.cookies.Cookie,
+  edit: JarCookieEditWire,
+  details: chrome.cookies.SetDetails,
+): Promise<chrome.cookies.Cookie> {
+  const host = bareHost(edit.domain);
+  const path = edit.path || '/';
+  const atPlace = (c: chrome.cookies.Cookie): boolean => {
+    const kept = wirePartition(c.partitionKey);
+    return (
+      c.path === path &&
+      bareHost(c.domain) === host &&
+      (kept.partitionKey ?? '') === (edit.partitionKey ?? '') &&
+      (edit.partitionCrossSite === undefined || kept.partitionCrossSite === edit.partitionCrossSite)
+    );
+  };
+  if (atPlace(answered) && answered.hostOnly === edit.hostOnly) return answered;
+  const listed = await getAllCookies({
+    url: details.url,
+    name: edit.name,
+    ...(details.partitionKey ? { partitionKey: details.partitionKey } : {}),
+    ...(edit.storeId ? { storeId: edit.storeId } : {}),
+  });
+  const placed = listed?.filter(atPlace) ?? [];
+  return placed.find((c) => c.hostOnly === edit.hostOnly) ?? (placed.length === 1 ? placed[0] : answered);
 }
 
 export async function removeCookieForUrl(key: JarCookieKeyWire): Promise<RemoveCookieResult> {
@@ -301,7 +353,11 @@ export async function removeCookieForUrl(key: JarCookieKeyWire): Promise<RemoveC
   if (!key?.name || !key.domain) return { ok: false };
 
   const partitionKey = toPartitionKey(key);
-  if (partitionKey?.hasCrossSiteAncestor !== undefined) return expirePartitionedCookie(key, partitionKey);
+  // A key that names its partition by the site alone is not whole: the
+  // browser picks which cookie under that site, as before.
+  const wholeKey =
+    partitionKey === undefined ? REMOVE_TAKES_EVERY_MATCH : partitionKey.hasCrossSiteAncestor !== undefined;
+  if (wholeKey) return expireCookie(key, partitionKey);
 
   const details: chrome.cookies.CookieDetails = {
     url: reconstructCookieUrl(key.domain, key.path, key.secure),
@@ -326,19 +382,23 @@ export async function removeCookieForUrl(key: JarCookieKeyWire): Promise<RemoveC
 }
 
 /**
- * Delete ONE partitioned cookie, named by its whole key. `cookies.remove`
- * is not exact here — under a key it also deletes the unpartitioned
- * cookie of the same name — so the cookie is expired by a write under
- * its own key, which touches nothing else. The answer is what the jar
- * holds afterwards, never the write's own.
+ * Delete ONE cookie, named by its whole key. `cookies.remove` is not
+ * exact — it deletes every cookie of the name its address would be sent,
+ * and under a partition key the unpartitioned one too — so the cookie
+ * is expired by a write under its own key, which touches nothing else.
+ * The write goes through `https` whatever the cookie: it stores nothing,
+ * and from a plain address the browser refuses it where a Secure cookie
+ * of the name covers. The answer is what the jar holds afterwards, never
+ * the write's own.
  */
-async function expirePartitionedCookie(
+async function expireCookie(
   key: JarCookieKeyWire,
-  partitionKey: chrome.cookies.CookiePartitionKey,
+  partitionKey: chrome.cookies.CookiePartitionKey | undefined,
 ): Promise<RemoveCookieResult> {
   const api = cookiesApi;
   if (!api) return { ok: false };
-  const url = reconstructCookieUrl(key.domain, key.path, key.secure);
+  const url = reconstructCookieUrl(key.domain, key.path, true);
+  const partition = partitionKey ? { partitionKey } : {};
   const store = key.storeId ? { storeId: key.storeId } : {};
   const details: chrome.cookies.SetDetails = {
     url,
@@ -350,7 +410,7 @@ async function expirePartitionedCookie(
     // land on a host-only cookie beside it.
     ...(key.domain.startsWith('.') ? { domain: key.domain } : {}),
     expirationDate: 1,
-    partitionKey,
+    ...partition,
     ...store,
   };
 
@@ -364,6 +424,6 @@ async function expirePartitionedCookie(
   });
   if (!written) return { ok: false };
 
-  const left = await getAllCookies({ url, name: key.name, partitionKey, ...store });
+  const left = await getAllCookies({ url, name: key.name, ...partition, ...store });
   return { ok: left?.some((c) => c.domain === key.domain && c.path === key.path) === false };
 }

@@ -9,9 +9,10 @@
  * Dirty derives from form-vs-canonical equality across ALL fields. A
  * Save that keeps the cookie's jar identity is a plain overwrite-in-
  * place; an identity change (name / domain / path / host-only flip) is
- * set-new-then-remove-old with a collision check first — a different
+ * a move, the one every cookie form makes (`cookie-move`): a different
  * cookie already at the new identity rejects with an inline note, never
- * a silent overwrite — and the committed move re-keys the tab via
+ * a silent overwrite, the new cookie is written, the old one alone is
+ * deleted — and the committed move re-keys the tab via
  * `onRekeyed`. Hosts without a jar write path render the document
  * read-only. Refresh while dirty arms first — a confirm discards the
  * drafts, never silently.
@@ -40,7 +41,6 @@ import {
   jarCookieToKey,
   jarKeysSameCookie,
   mergeEditFormWithCanonical,
-  predictedJarKey,
 } from '../../data/cookies/cookie-edit';
 import { cookieReadUrl } from '../../data/cookies/cookie-hosts';
 import {
@@ -48,11 +48,11 @@ import {
   fetchSiteJarCookiesOnce,
   isCookieJarWritable,
   type JarCookieKey,
-  removeJarCookie,
   type SiteJarCookie,
   subscribeCookieJar,
   writeJarCookie,
 } from '../../data/cookies/cookie-jar-cache';
+import { cookieSaveUrl, keepsCookiePlace, placeCookie } from '../../data/cookies/cookie-move';
 import { checkCookieWrite } from '../../data/cookies/cookie-write-check';
 import { type CookieInspectorTab, cookieTabId } from '../../data/inspector-tab';
 import { useDocumentReads } from '../../data/storage/use-document-reads';
@@ -75,22 +75,6 @@ interface CookieDocument {
 type DocumentSlot = 'loading' | 'unavailable' | CookieDocument;
 
 type SaveFailure = 'collision' | 'write' | 'remove';
-
-/**
- * The address a Save of the form writes through: the one the document is
- * read through while the cookie keeps its place, else the one the jar it
- * would join is read through.
- */
-function saveUrl(
-  form: CookieEditFormValues,
-  held: SiteJarCookie | null,
-  documentUrl: string,
-  tabScopeUrl: string,
-): string {
-  const predicted = predictedJarKey(form, cookieJarEngine());
-  const inPlace = held !== null && jarKeysSameCookie(predicted, jarCookieToKey(held));
-  return inPlace ? documentUrl : cookieReadUrl(predicted, tabScopeUrl);
-}
 
 const SAVE_FAILURE_NOTES: Record<SaveFailure, MessageKey> = {
   collision: 'panel.storage.doc.cookie.saveFailed.collision',
@@ -254,7 +238,8 @@ export function CookieEditorTab({
   // Validity runs on the RESOLVED form — a `{{var}}` resolving to '' in
   // Name / Domain must block like a literal empty would. The prefix/
   // Secure constraints block the same way, with the reason shown inline.
-  const writeUrl = saveUrl(resolvedForm, doc?.jar ?? null, scopeUrl, tab.scopeUrl);
+  const heldKey = doc?.jar == null ? null : jarCookieToKey(doc.jar);
+  const writeUrl = cookieSaveUrl(resolvedForm, heldKey, scopeUrl, tab.scopeUrl);
   const writeCheck = checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar, scopeUrl: writeUrl });
   const constraintError = writeCheck.blocks[0] ?? null;
   const savable = dirty && writable && !anyUnresolved && isEditFormValid(resolvedForm) && constraintError === null;
@@ -271,15 +256,13 @@ export function CookieEditorTab({
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (doc === null || !savable) return false;
-    const edit = formToEdit(resolvedForm, writeUrl);
     const oldKey = doc.jar === null ? null : jarCookieToKey(doc.jar);
-    const predicted = predictedJarKey(resolvedForm, cookieJarEngine());
     setSaving(true);
     setRefusal(null);
     setSaveBlock(null);
-    if (oldKey !== null && jarKeysSameCookie(predicted, oldKey)) {
+    if (oldKey !== null && keepsCookiePlace(resolvedForm, oldKey)) {
       // Same identity — the jar overwrites the cookie in place.
-      const written = await writeJarCookie(edit);
+      const written = await writeJarCookie(formToEdit(resolvedForm, writeUrl));
       setSaving(false);
       if (written.cookie === null) {
         setRefusal(written.error ?? null);
@@ -293,65 +276,45 @@ export function CookieEditorTab({
       else await fetchDocument();
       return true;
     }
-    // A new identity — a draft's first, or a move: a DIFFERENT cookie
-    // already there would be silently stomped by the set — reject instead.
-    const site = await fetchSiteJarCookiesOnce(writeUrl);
-    if (site === null) {
-      setSaving(false);
-      setSaveError('write');
-      return false;
-    }
-    if (site.some((c) => jarKeysSameCookie(jarCookieToKey(c), predicted))) {
-      setSaving(false);
-      setSaveError('collision');
-      return false;
-    }
-    // The cookie held against the jar it is about to join.
-    const refused = checkCookieWrite(t, resolvedForm, {
-      engine: cookieJarEngine(),
-      jar: site,
-      scopeUrl: writeUrl,
-    }).blocks[0];
-    if (refused !== undefined) {
-      setSaving(false);
-      setSaveBlock(refused);
-      return false;
-    }
-    // Set new first, then remove old — a failed set leaves the original
-    // untouched.
-    const written = await writeJarCookie(edit);
-    if (written.cookie === null) {
-      setSaving(false);
-      setRefusal(written.error ?? null);
-      setSaveError('write');
-      return false;
-    }
-    const newKey = jarCookieToKey(written.cookie);
-    if (oldKey === null) {
-      // The draft is a cookie now — the tab becomes its document.
-      setSaving(false);
-      leaveWriteLanding(cookieTabId(newKey), 'success');
-      onRekeyed?.(newKey);
-      return true;
-    }
-    if (jarKeysSameCookie(newKey, oldKey)) {
-      // The jar landed the write on the original identity after all —
-      // a plain overwrite, no move to commit.
-      setSaving(false);
-      await fetchDocument();
-      return true;
-    }
-    const removed = await removeJarCookie(oldKey);
+    // A new identity — a draft's first, or a move.
+    const placing = await placeCookie({
+      form: resolvedForm,
+      from: oldKey,
+      writeUrl,
+      check: (site) =>
+        checkCookieWrite(t, resolvedForm, { engine: cookieJarEngine(), jar: site, scopeUrl: writeUrl }).blocks[0],
+    });
     setSaving(false);
-    if (!removed) {
-      setSaveError('remove');
-      return false;
+    switch (placing.kind) {
+      case 'collision':
+        setSaveError('collision');
+        return false;
+      case 'held':
+        setSaveBlock(placing.reason);
+        return false;
+      case 'refused':
+        setRefusal(placing.error ?? null);
+        setSaveError('write');
+        return false;
+      case 'left-behind':
+        setSaveError('remove');
+        return false;
+      case 'placed': {
+        if (oldKey !== null && !placing.moved) {
+          // The jar landed the write on the original identity after all —
+          // a plain overwrite, no move to commit.
+          await fetchDocument();
+          return true;
+        }
+        // The draft is a cookie now, or the cookie's identity moved —
+        // re-keying the tab remounts this editor under the new key, which
+        // re-fetches through the read path.
+        const newKey = jarCookieToKey(placing.cookie);
+        leaveWriteLanding(cookieTabId(newKey), 'success');
+        onRekeyed?.(newKey);
+        return true;
+      }
     }
-    // The cookie's identity moved — re-keying the tab remounts this
-    // editor under the new key, which re-fetches through the read path.
-    leaveWriteLanding(cookieTabId(newKey), 'success');
-    onRekeyed?.(newKey);
-    return true;
   }, [doc, savable, resolvedForm, writeUrl, handOff, fetchDocument, onRekeyed, t]);
 
   useEffect(() => {

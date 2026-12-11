@@ -133,6 +133,14 @@
  *      is Previous and Next with their arrow keys, Back shows a page where it was left
  *      and ends on Contents with the page read marked, and a word finds
  *      a part inside another page and lands on it.
+ *  31. A cookie is moved and deleted alone. In its tab a Domain widened
+ *      or narrowed, a Path shortened and Host-only turned off each leave
+ *      the one cookie at its new place, the tab on it — and the parent’s
+ *      cookie of the same name untouched. A row’s bin takes its own
+ *      cookie where the host’s domain cookie, the parent’s or another
+ *      path’s shares the name, an HttpOnly one too, and a plain one under
+ *      a Secure cookie of its name. A row’s edit moves a cookie as the
+ *      tab does, and is never written over another cookie.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -338,7 +346,11 @@ function partitionCell(rows: Locator): Locator {
 /** Retype one text field of a cookie's edit form — the row's popover and
  *  the editor tab draw the same grid. The field is a contenteditable:
  *  select all and type, a fill does not reach its caret handling. */
-async function retypeCookieField(form: Locator, label: 'Name' | 'Value' | 'Domain', text: string): Promise<void> {
+async function retypeCookieField(
+  form: Locator,
+  label: 'Name' | 'Value' | 'Domain' | 'Path',
+  text: string,
+): Promise<void> {
   const field = form
     .locator('.dt-cookie-edit-field')
     .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: label }) })
@@ -2026,6 +2038,143 @@ test('a filter box’s (i) opens a card on its three toggles — Storage’s and
   // Docs is put away again, as the legs found the panel.
   await docs.getByRole('button', { name: 'Hide panel' }).click();
   await expect(docs).toBeHidden();
+});
+
+test('a cookie is moved and deleted alone — in its tab, by a row’s bin and by a row’s edit, another cookie of its name stays', async () => {
+  test.setTimeout(120_000);
+  const PREFIX = 'oh_alone_';
+  const own = { url: `http://${APP_HOST}/` };
+  const domain = { url: `http://${APP_HOST}/`, domain: APP_HOST };
+  const parents = { url: `http://${SITE}/`, domain: SITE };
+  const deep = { url: `http://${APP_HOST}/storage/x`, path: '/storage' };
+
+  /** Write cookies through the browser's own call, in order. */
+  const seed = (cookies: chrome.cookies.SetDetails[]): Promise<void> =>
+    workbenchPage.evaluate(async (list: chrome.cookies.SetDetails[]) => {
+      for (const details of list) await chrome.cookies.set(details);
+    }, cookies);
+  /** Every cookie of `name` on the page's line of hosts — the browser's own answer: its place and its value. */
+  const kept = (name: string): Promise<string[]> =>
+    workbenchPage.evaluate(
+      async ({ site, cookieName }: { site: string; cookieName: string }) =>
+        (await chrome.cookies.getAll({ domain: site, name: cookieName }))
+          .map((c) => `${c.domain}${c.path} = ${c.value}`)
+          .sort(),
+      { site: SITE, cookieName: name },
+    );
+  /** The Cookies row of `name` whose value is `value`, once the section lists the name `count` times. */
+  const rowOf = async (name: string, value: string, count: number): Promise<Locator> => {
+    const named = storageRows().filter({ has: panelPage.locator(`.dt-storage-key[title="${name}"]`) });
+    await expect(async () => {
+      await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+      await expect(named).toHaveCount(count, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    return named.filter({ hasText: value });
+  };
+  const hostOnly = (form: Locator): Locator =>
+    form.locator('label.dt-cookie-edit-toggle', { hasText: 'Host-only' }).getByRole('switch');
+
+  await showToolWindow('storage');
+  await openSection('Cookies');
+
+  // ── The cookie's tab ──────────────────────────────────────────────
+  /** Open the one cookie of `name` in its tab, make the move, Save, and expect the jar to hold `after`. */
+  const moveInTab = async (name: string, move: (doc: Locator) => Promise<void>, after: string[]): Promise<void> => {
+    const row = await rowOf(name, 'moved', after.length);
+    await row.locator('.dt-storage-key').click();
+    await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(name);
+    await move(shownDocument());
+    await shownDocument().locator('.dt-storagedoc-save').click();
+    await expect.poll(() => kept(name)).toEqual(after);
+    // The tab is the moved cookie's document, read from the jar again.
+    await expect(shownDocument().locator('.dt-storagedoc-crumb-key')).toHaveText(name);
+    await expect(shownDocument().locator('.dt-storagedoc-save')).toBeDisabled();
+    await expect(shownDocument()).not.toContainText('Cookie no longer in the jar');
+  };
+
+  await seed([{ ...domain, name: `${PREFIX}wide`, value: 'moved' }]);
+  await moveInTab(`${PREFIX}wide`, (doc) => retypeCookieField(doc, 'Domain', `.${SITE}`), [`.${SITE}/ = moved`]);
+
+  await seed([{ ...deep, name: `${PREFIX}short`, value: 'moved' }]);
+  await moveInTab(`${PREFIX}short`, (doc) => retypeCookieField(doc, 'Path', '/'), [`${APP_HOST}/ = moved`]);
+
+  await seed([{ ...parents, name: `${PREFIX}narrow`, value: 'moved' }]);
+  await moveInTab(`${PREFIX}narrow`, (doc) => retypeCookieField(doc, 'Domain', `.${APP_HOST}`), [
+    `.${APP_HOST}/ = moved`,
+  ]);
+
+  // The parent's cookie of the same name is older than the one moved, and is sent to its address too.
+  await seed([
+    { ...parents, name: `${PREFIX}flip`, value: 'parents' },
+    { ...own, name: `${PREFIX}flip`, value: 'moved' },
+  ]);
+  await moveInTab(`${PREFIX}flip`, (doc) => hostOnly(doc).click(), [`.${APP_HOST}/ = moved`, `.${SITE}/ = parents`]);
+  await expect(hostOnly(shownDocument())).not.toBeChecked();
+
+  // ── A row's bin ───────────────────────────────────────────────────
+  /** Press the bin of the cookie of `name` valued `value`, answer the question, and expect the jar to hold `after`. */
+  const bin = async (name: string, value: string, after: string[]): Promise<void> => {
+    const row = await rowOf(name, value, after.length + 1);
+    await pressRowAction(row, row.getByRole('button', { name: `Delete cookie ${name}` }));
+    await panelPage.locator('.dt-cookie-delete-confirm:visible').getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => kept(name)).toEqual(after);
+  };
+
+  const PAIR = `${PREFIX}pair`;
+  await seed([
+    { ...own, name: PAIR, value: 'own' },
+    { ...domain, name: PAIR, value: 'domain' },
+    { ...parents, name: PAIR, value: 'parents' },
+    { ...deep, name: PAIR, value: 'deep' },
+  ]);
+  await bin(PAIR, 'deep', [`.${APP_HOST}/ = domain`, `.${SITE}/ = parents`, `${APP_HOST}/ = own`]);
+  await bin(PAIR, 'own', [`.${APP_HOST}/ = domain`, `.${SITE}/ = parents`]);
+  await bin(PAIR, 'domain', [`.${SITE}/ = parents`]);
+
+  // An HttpOnly cookie, and a plain one under a Secure cookie of its name: each goes alone.
+  const GUARDED = `${PREFIX}guarded`;
+  await seed([
+    { url: `https://${SITE}/`, domain: SITE, name: GUARDED, value: 'secure', secure: true },
+    { url: `https://${APP_HOST}/`, name: GUARDED, value: 'plain' },
+    { ...deep, url: `https://${APP_HOST}/storage/x`, name: GUARDED, value: 'http-only', httpOnly: true },
+  ]);
+  await bin(GUARDED, 'http-only', [`.${SITE}/ = secure`, `${APP_HOST}/ = plain`]);
+  await bin(GUARDED, 'plain', [`.${SITE}/ = secure`]);
+
+  // ── A row's edit ──────────────────────────────────────────────────
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const EDITED = `${PREFIX}edited`;
+  const RENAMED = `${PREFIX}renamed`;
+  await seed([
+    { ...own, name: EDITED, value: 'edited' },
+    { ...own, name: `${PREFIX}taken`, value: 'taken' },
+  ]);
+  const edited = await rowOf(EDITED, 'edited', 1);
+  await pressRowAction(edited, edited.getByRole('button', { name: `Edit cookie ${EDITED}` }));
+  // Another cookie's place is never taken: the form says so and nothing is written.
+  await retypeCookieField(form, 'Name', `${PREFIX}taken`);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toContainText('A cookie with that name, domain and path already exists');
+  expect(await kept(`${PREFIX}taken`)).toEqual([`${APP_HOST}/ = taken`]);
+  expect(await kept(EDITED)).toEqual([`${APP_HOST}/ = edited`]);
+  // A free name with Host-only turned off: the cookie is moved, none is left where it was.
+  await retypeCookieField(form, 'Name', RENAMED);
+  await hostOnly(form).click();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(() => kept(RENAMED)).toEqual([`.${APP_HOST}/ = edited`]);
+  await expect.poll(() => kept(EDITED)).toEqual([]);
+
+  // The leg's cookies go as they came.
+  await workbenchPage.evaluate(
+    async ({ site, prefix }: { site: string; prefix: string }) => {
+      const left = (await chrome.cookies.getAll({ domain: site })).filter((c) => c.name.startsWith(prefix));
+      for (const c of left) {
+        await chrome.cookies.remove({ url: `https://${c.domain.replace(/^\./, '')}${c.path}`, name: c.name });
+      }
+    },
+    { site: SITE, prefix: PREFIX },
+  );
 });
 
 test('hold the panel open for a look', async () => {

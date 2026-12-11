@@ -429,11 +429,14 @@ export interface DevToolsRpc {
   };
 
   /**
-   * Delete a cookie from the browser jar by identity. The SW
-   * reconstructs the URL the same way and calls `chrome.cookies.remove`;
-   * `ok` is `false` when no matching cookie was removed. A partitioned
-   * cookie named by its whole key is removed alone, and `ok` is what the
-   * jar holds afterwards.
+   * Delete a cookie from the browser jar by identity. Where the
+   * browser's own remove would take every cookie of the name its address
+   * is sent, the SW expires the cookie by a write under its own key: it
+   * is removed alone, and `ok` is what the jar holds afterwards. So is a
+   * partitioned cookie named by its whole key, in any browser. Elsewhere
+   * the SW reconstructs the URL the same way and calls
+   * `chrome.cookies.remove`; `ok` is `false` when no matching cookie was
+   * removed.
    */
   removeCookieForUrl: {
     req: JarCookieKeyWire;

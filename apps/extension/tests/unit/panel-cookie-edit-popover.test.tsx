@@ -1035,6 +1035,79 @@ describe('the page a cookie is written for', () => {
   });
 });
 
+describe('an edit that changes the cookie’s place', () => {
+  function nameInput(): HTMLInputElement {
+    return screen.getByLabelText('cookie name') as HTMLInputElement;
+  }
+
+  function installWriter(removed: boolean) {
+    const remove = vi.fn(() => Promise.resolve(removed));
+    setCookieJarWriter({ set: vi.fn(() => Promise.resolve({ cookie: null })), remove });
+    return remove;
+  }
+
+  it('moves the cookie: the new one is written, then the one the form opened on is deleted', async () => {
+    const remove = installWriter(true);
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: makeJarCookie({ name: 'sid2' }) });
+    renderEditPopover(bindingFor(), onSubmit);
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: 'sid2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid2', value: 'abc' });
+    expect(remove).toHaveBeenCalledWith(bindingFor().cookieKey);
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+  });
+
+  it('never writes over a different cookie already at the new place, and says so in the form', async () => {
+    const remove = installWriter(true);
+    setSiteCookieJarFetcher(
+      vi.fn(() => Promise.resolve<readonly SiteJarCookie[]>([COOKIE, makeJarCookie({ name: 'taken' })])),
+    );
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: COOKIE });
+    renderEditPopover(bindingFor(), onSubmit);
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: 'taken' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+
+    expect(await screen.findByText(/already exists/)).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(nameInput().value).toBe('taken');
+  });
+
+  it('says both exist when the cookie it left could not be deleted, and stays open', async () => {
+    installWriter(false);
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: makeJarCookie({ name: 'sid2' }) });
+    renderEditPopover(bindingFor(), onSubmit);
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(nameInput(), { target: { value: 'sid2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+
+    expect(await screen.findByText(/couldn’t be removed/)).toBeTruthy();
+    expect(nameInput().value).toBe('sid2');
+  });
+
+  it('an edit that keeps the cookie’s place writes it and deletes nothing', async () => {
+    const remove = installWriter(true);
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: makeJarCookie({ value: 'rotated' }) });
+    renderEditPopover(bindingFor(), onSubmit);
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    fireEvent.change(valueInput(), { target: { value: 'rotated' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.querySelector('.ant-popover')?.className).toMatch(/-leave|-hidden/));
+    expect(remove).not.toHaveBeenCalled();
+  });
+});
+
 describe('live jar sync', () => {
   it('silently re-seeds a clean form when the jar changes underneath; Save stays disabled', async () => {
     let rows: readonly SiteJarCookie[] = [COOKIE];
