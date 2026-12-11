@@ -47,6 +47,7 @@ import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Tag, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import {
   ActionMark,
@@ -211,7 +212,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
         <span
           style={{
             fontFamily: MONO,
-            fontSize: 11,
+            fontSize: SPEC_SMALL,
             background: token.colorFillTertiary,
             borderRadius: 4,
             padding: '1px 6px',
@@ -243,7 +244,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
       data-open={open}
       data-fresh={fresh}
     >
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 10px' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 10px' }}>
         {naming !== null ? (
           // The name's field is no part of the row's press: the press is the lead alone while it stands.
           <>
@@ -281,7 +282,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
         {row.relations.map((relation) => (
           <span
             key={`${relation.outlineKey ?? ''}\n${relation.label}`}
-            style={{ color: token.colorTextSecondary, fontSize: 11, whiteSpace: 'nowrap' }}
+            style={{ color: token.colorTextSecondary, fontSize: SPEC_SMALL, whiteSpace: 'nowrap' }}
             data-testid="spec-visual-row-relation"
           >
             {relation.action !== undefined && <ActionMark action={relation.action} />}

@@ -13,7 +13,7 @@
   grid-template-columns: 150px minmax(0, 1fr);
   grid-template-columns: subgrid;
   align-items: baseline;
-  padding: 3px 0;
+  padding: var(--oh-spec-fact-pad) 0;
 }
 
 .oh-spec-card-fact-label {
@@ -25,7 +25,7 @@
 /* A keyword with no word of its own reads as the document wrote it. */
 .oh-spec-card-fact-keyword {
   font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 11px;
+  font-size: var(--oh-spec-small);
 }
 
 .oh-spec-card-fact-value {
@@ -45,13 +45,19 @@
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--ant-color-fill-tertiary);
-  font-size: 11px;
+  font-size: var(--oh-spec-small);
 }
 
 .oh-spec-card-fact-description {
   grid-column: 2;
   color: var(--ant-color-text-secondary);
   overflow-wrap: anywhere;
+}
+
+/* A part's own description: the markdown's colours, at the card's
+ * letters. */
+.oh-spec-card-description .oh-markdown {
+  font-size: inherit;
 }
 
 /* The fields of a schema, and what else a section lists by name: one
@@ -70,7 +76,7 @@
   grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content;
   grid-template-columns: subgrid;
   align-items: baseline;
-  padding: 5px 0;
+  padding: var(--oh-spec-row-pad) 0;
   border-bottom: 1px solid var(--ant-color-split);
 }
 
@@ -86,7 +92,7 @@
 
 .oh-spec-card-prop-facts {
   grid-column: 3;
-  font-size: 11px;
+  font-size: var(--oh-spec-small);
   color: var(--ant-color-text-tertiary);
   overflow-wrap: anywhere;
 }
@@ -152,6 +158,162 @@
 
 .oh-spec-card-under > section {
   min-width: 0;
+}
+
+/* What a box or a strip holds starts at its own edge. */
+.oh-spec-card-under-flush {
+  padding-inline-start: 0;
+}
+
+/* A section's head: its heading, or the strip it was picked by, then
+ * what the section says beside it, over one rule. */
+.oh-spec-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--ant-color-split);
+  font-weight: 600;
+}
+
+/* A section that is a box of its own: its head, then what it says. */
+.oh-spec-card-box {
+  min-width: 0;
+  border: 1px solid var(--ant-color-split);
+  border-radius: 6px;
+}
+
+.oh-spec-card-box > .oh-spec-card-head {
+  margin-bottom: 0;
+  padding: 4px 10px;
+}
+
+.oh-spec-card-box[data-folded='true'] > .oh-spec-card-head {
+  border-bottom: 0;
+}
+
+.oh-spec-card-box-body {
+  min-width: 0;
+  padding: 4px 10px 8px;
+}
+
+/* A box closes its own list: the last line in it has no rule under. */
+.oh-spec-card-box-body .oh-spec-card-prop:last-child {
+  border-bottom: 0;
+}
+
+/* The press that folds a box: all the room its head's words leave, its
+ * caret at the head's end. */
+.oh-spec-card-fold {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  min-width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 9px;
+  color: var(--ant-color-text-tertiary);
+  cursor: pointer;
+}
+
+.oh-spec-card-fold:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+
+/* The names of sections that stand in for one another: the one shown
+ * marked as the page marks the section its view starts in. */
+.oh-spec-card-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.oh-spec-card-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--oh-spec-control);
+  padding: 0 7px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ant-color-text);
+  white-space: nowrap;
+}
+
+button.oh-spec-card-turn {
+  cursor: pointer;
+}
+
+button.oh-spec-card-turn:hover {
+  background: var(--ant-color-fill-tertiary);
+}
+
+.oh-spec-card-turn.oh-spec-card-turn-on,
+button.oh-spec-card-turn.oh-spec-card-turn-on:hover {
+  color: var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+}
+
+.oh-spec-card-turn:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 1px;
+}
+
+/* A name the document wrote that stands alone: a label, no press. */
+.oh-spec-card-turn-alone {
+  border: 1px solid var(--ant-color-split);
+}
+
+.oh-spec-card-turn-count {
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-text-tertiary);
+}
+
+.oh-spec-card-turn-on .oh-spec-card-turn-count {
+  color: inherit;
+}
+
+/* The document's own names — a status, a content type — in the letters
+ * of code. */
+.oh-spec-card-strip-entries .oh-spec-card-turn {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: var(--oh-spec-small);
+}
+
+/* What a call sends and what comes back: side by side where the card
+ * has the room for both, the second under the first where it has not. */
+.oh-spec-card-room {
+  container-type: inline-size;
+  margin-top: 6px;
+}
+
+.oh-spec-card-side {
+  min-width: 0;
+}
+
+.oh-spec-card-side + .oh-spec-card-side {
+  margin-top: 10px;
+}
+
+@container (min-width: 600px) {
+  .oh-spec-card-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+  }
+
+  .oh-spec-card-side + .oh-spec-card-side {
+    margin-top: 0;
+  }
 }
 
 /* A name that leads to its part where it stands as a heading or at a

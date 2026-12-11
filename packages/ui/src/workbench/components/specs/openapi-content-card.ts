@@ -1,8 +1,11 @@
 /**
  * What a request and a response carry, as OpenAPI's cards say it: a
- * body under each content type it is offered in — the schema's type or
- * name beside the type, its fields under it — with the examples that
- * content type gives; a response's headers and its links.
+ * body's schema under each content type it is offered in — the schema's
+ * type or name beside the type, its fields under it — the examples a
+ * content type gives, a response's headers and its links. They are the
+ * kinds of thing one entry says, so they stand in for one another, and
+ * so do the content types under the schema and under the examples, and
+ * an operation's responses by their status (`alternatives`).
  *
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
@@ -26,6 +29,7 @@ import { headerFields } from './openapi-parameter-card';
 import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
 import {
+  alternativesSection,
   factsSection,
   fieldsSection,
   linesSection,
@@ -41,6 +45,9 @@ import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
 
 const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
+const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
+const EXAMPLES_HEADING = groupHeading(openApiComponentGroupKey('examples'), 'examples');
+const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
 
 const MEDIA_READ: ReadonlySet<string> = new Set(['schema', 'example', 'examples']);
 const EXAMPLE_READ: ReadonlySet<string> = new Set(['description', 'value']);
@@ -83,40 +90,89 @@ function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): Spe
 }
 
 /**
- * A body under each content type its holder offers it in, each with its
- * examples and what else it says, as written. A schema written in place
- * says where, for a page that writes its values anew; so does the
- * content type itself, the name of an entry its holder writes, where
- * the text takes another name for it.
+ * A content type a holder offers a body in: the entry written under it,
+ * and its name as a heading — which says where the entry is written,
+ * where the holder writes it itself and the text takes another name for
+ * it.
  */
-export function contentSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
-  const { reading } = reader;
+interface Media {
+  entry: OpenApiFollowed;
+  heading: SpecCardHeading;
+  named: Pick<SpecCardSection, 'headingAt'>;
+}
+
+function mediaOf({ reading }: OpenApiCardReader, holder: OpenApiFollowed): Media[] {
   const content = own(holder.value, 'content');
   if (!isRecord(content)) return [];
-  return Object.keys(content).flatMap((mediaType) => {
-    const media = heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType]));
+  return Object.keys(content).map((mediaType) => {
     const at = placeUnder(holder, 'content', mediaType);
-    const headingAt = at !== undefined && reading.takesNameAt(at) ? at : undefined;
-    return [
-      {
-        ...schemaSection(
-          reader,
-          { kind: 'text', text: mediaType },
-          own(media.value, 'schema'),
-          placeUnder(media, 'schema'),
-        ),
-        ...(headingAt !== undefined ? { headingAt } : {}),
-      },
-      ...exampleSections(reader, media),
-      ...unread(reading, media, MEDIA_READ).lines,
-    ];
+    return {
+      entry: heldBy(holder, reading.follow(own(content, mediaType), [...holder.path, 'content', mediaType])),
+      heading: { kind: 'text', text: mediaType },
+      named: at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {},
+    };
   });
 }
 
-/** What a request body says: its own plain facts, then its content. */
+/**
+ * A body's schema under its content type: the schema's type or name
+ * beside the type, its fields under it. A schema written in place says
+ * where, for a page that writes its values anew. What else the content
+ * type says stands under the schema, as written.
+ */
+function mediaSchema(reader: OpenApiCardReader, { entry, heading, named }: Media): SpecCardSection {
+  const schema = own(entry.value, 'schema');
+  const at = placeUnder(entry, 'schema');
+  const { lines } = unread(reader.reading, entry, MEDIA_READ);
+  if (lines.length === 0) return { ...schemaSection(reader, heading, schema, at), ...named };
+  return { ...partsSection(heading, [schemaSection(reader, null, schema, at), ...lines]), ...named };
+}
+
+/** What a body says by content type, a kind of thing apart: its schema under every type, the examples of each type that gives one. */
+interface ContentAspects {
+  schema: SpecCardSection[];
+  examples: SpecCardSection[];
+}
+
+function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): ContentAspects {
+  const offered = mediaOf(reader, holder);
+  if (offered.length === 0) return { schema: [], examples: [] };
+  const given = offered.flatMap((media) => {
+    const examples = exampleSections(reader, media.entry);
+    return examples.length > 0 ? [{ media, examples }] : [];
+  });
+  const byType = given.map(({ media, examples }) => ({ ...partsSection(media.heading, examples), ...media.named }));
+  return {
+    schema: [
+      partsSection(SCHEMA_HEADING, [
+        alternativesSection(
+          offered.map((media) => mediaSchema(reader, media)),
+          true,
+        ),
+      ]),
+    ],
+    examples:
+      given.length > 0
+        ? [
+            {
+              ...partsSection(EXAMPLES_HEADING, [alternativesSection(byType, true)]),
+              count: given.reduce((count, { examples }) => count + examples.length, 0),
+            },
+          ]
+        : [],
+  };
+}
+
+/** The kinds of thing an entry says, one shown at a time; none where it says none. */
+function aspects(sections: SpecCardSection[]): SpecCardSection[] {
+  return sections.length > 0 ? [alternativesSection(sections)] : [];
+}
+
+/** What a request body says: its own plain facts, then its schema and its examples by content type. */
 function bodySections(reader: OpenApiCardReader, body: OpenApiFollowed): SpecCardSection[] {
   const { fields, lines } = unread(reader.reading, body, BODY_READ);
-  return [...fieldsIfAny(fields), ...contentSections(reader, body), ...lines];
+  const { schema, examples } = contentAspects(reader, body);
+  return [...fieldsIfAny(fields), ...aspects([...schema, ...examples]), ...lines];
 }
 
 /** An operation's request body, under a heading of its own. */
@@ -179,44 +235,53 @@ function linkSections(reader: OpenApiCardReader, response: OpenApiFollowed): Spe
       heldBy(response, reader.reading.follow(own(links, name), [...response.path, 'links', name])),
     ),
   );
-  return [fieldsSection(groupHeading(openApiComponentGroupKey('links'), 'links'), fields)];
+  return [{ ...fieldsSection(groupHeading(openApiComponentGroupKey('links'), 'links'), fields), count: fields.length }];
 }
 
-/** What a response says: its own plain facts, its headers, its body by content type, its links. */
+/**
+ * What a response says: its own plain facts, then one at a time its
+ * body's schema by content type, its headers, its examples and its
+ * links.
+ */
 function responseSections(reader: OpenApiCardReader, response: OpenApiFollowed): SpecCardSection[] {
   const { fields, lines } = unread(reader.reading, response, RESPONSE_READ);
   const headers = headerFields(reader, response);
   // A response of the 2.0 shape carries its schema itself.
-  const schema = own(response.value, 'schema');
+  const own20 = own(response.value, 'schema');
+  const { schema, examples } = contentAspects(reader, response);
   return [
     ...fieldsIfAny(fields),
-    ...(headers.length > 0 ? [fieldsSection({ kind: 'label', label: 'headerParameters' }, headers)] : []),
-    ...(schema !== undefined ? [schemaSection(reader, { kind: 'label', label: 'body' }, schema)] : []),
-    ...contentSections(reader, response),
-    ...linkSections(reader, response),
+    ...aspects([
+      ...(own20 !== undefined ? [schemaSection(reader, SCHEMA_HEADING, own20)] : []),
+      ...schema,
+      ...(headers.length > 0 ? [{ ...fieldsSection(HEADERS_HEADING, headers), count: headers.length }] : []),
+      ...examples,
+      ...linkSections(reader, response),
+    ]),
     ...lines,
   ];
 }
 
-/** An operation's responses under one heading, each under its status with sections of its own. */
+/**
+ * An operation's responses under one heading, one status at a time,
+ * each with sections of its own. They are what comes back from a call.
+ */
 export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   const responses = own(operation.value, 'responses');
   if (!isRecord(responses) || Object.keys(responses).length === 0) return [];
+  const byStatus = Object.keys(responses).map((status) => {
+    const response = heldBy(
+      operation,
+      reading.follow(own(responses, status), [...operation.path, 'responses', status]),
+    );
+    return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
+      ...standsFor(reading, response, reader.namesAt),
+      ...described(response.value),
+    });
+  });
   return [
-    partsSection(
-      { kind: 'label', label: 'responses' },
-      Object.keys(responses).map((status) => {
-        const response = heldBy(
-          operation,
-          reading.follow(own(responses, status), [...operation.path, 'responses', status]),
-        );
-        return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
-          ...standsFor(reading, response, reader.namesAt),
-          ...described(response.value),
-        });
-      }),
-    ),
+    { ...partsSection({ kind: 'label', label: 'responses' }, [alternativesSection(byStatus, true)]), back: true },
   ];
 }
 

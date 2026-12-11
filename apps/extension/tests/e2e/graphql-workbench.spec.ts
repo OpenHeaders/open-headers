@@ -1611,7 +1611,13 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths › /memos › List memos');
   await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
   await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
-  await expect(panel.getByTestId('spec-card-heading')).toHaveText(['Responses', '200', 'application/jsonMemo[]']);
+  // One response is shown, of what it says one kind, of its body one content type.
+  await expect(panel.getByTestId('spec-card-heading')).toHaveText([
+    'Responses',
+    '200',
+    'Schema',
+    'application/jsonMemo[]',
+  ]);
   await expect(panel.getByTestId('spec-card-part-description')).toHaveText('The memos');
   await expect(panel.getByTestId('spec-card-field')).toHaveText(['itemsMemo']);
 

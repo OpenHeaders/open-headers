@@ -286,7 +286,7 @@ components:
 
 /** Every place a section says something of its is written at, the sections it holds read too. */
 function placesOf(section: SpecCardSection): (readonly string[])[] {
-  if (section.kind === 'parts') return section.sections.flatMap(placesOf);
+  if (section.kind === 'parts' || section.kind === 'alternatives') return section.sections.flatMap(placesOf);
   if (section.kind === 'links') return section.listAt !== undefined ? [section.listAt] : [];
   if (section.kind !== 'fields') return [];
   return section.fields.flatMap((field) =>
@@ -309,10 +309,16 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
   const partsOf = (section: SpecCardSection | undefined) => (section?.kind === 'parts' ? section.sections : []);
   const named = (section: SpecCardSection | undefined, name: string) =>
     fieldsOf(section).find((field) => field.name === name);
+  /** The sections that stand in for one another, among those an entry holds. */
+  const turnsOf = (section: SpecCardSection | undefined) =>
+    partsOf(section).flatMap((held) => (held.kind === 'alternatives' ? held.sections : []));
+  /** A kind of thing an entry says, by its fixed heading. */
+  const aspectOf = (entry: SpecCardSection | undefined, label: string) =>
+    turnsOf(entry).find((aspect) => aspect.heading?.kind === 'label' && aspect.heading.label === label);
 
   it('says a body’s fields as a reusable schema says its own: a type, a description, the lists of what it requires and allows', () => {
     const SCHEMA = [...CREATE, 'requestBody', 'content', 'application/json', 'schema'];
-    const [json] = partsOf(labelled('body'));
+    const [json] = turnsOf(aspectOf(labelled('body'), 'schema'));
     expect(named(json, 'title')).toMatchObject({
       type: [{ text: 'string', at: [...SCHEMA, 'properties', 'title', 'type'] }],
       required: true,
@@ -344,8 +350,9 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
 
   it('says a response’s header and a body that is one plain type, each where the response writes it', () => {
     const CREATED = [...CREATE, 'responses', '201'];
-    const [created] = partsOf(labelled('responses'));
-    const [headers, plain] = partsOf(created);
+    const [created] = turnsOf(labelled('responses'));
+    const headers = aspectOf(created, 'headerParameters');
+    const [plain] = turnsOf(aspectOf(created, 'schema'));
     expect(named(headers, 'Location')?.type).toEqual([
       { text: 'string', at: [...CREATED, 'headers', 'Location', 'schema', 'type'] },
     ]);
@@ -375,17 +382,17 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
   });
 
   it('says no place under a response it names by a reference, which the response’s own card says', () => {
-    const [, unauthorized] = partsOf(labelled('responses'));
-    expect(partsOf(unauthorized).length).toBeGreaterThan(0);
+    const [, unauthorized] = turnsOf(labelled('responses'));
+    expect(turnsOf(unauthorized).length).toBeGreaterThan(0);
     expect(unauthorized === undefined ? null : placesOf(unauthorized)).toEqual([]);
     const UNAUTHORIZED = ['components', 'responses', 'Unauthorized'];
     const own = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'component:responses:Unauthorized');
     expect((own?.sections ?? []).flatMap(placesOf)).toEqual([
-      [...UNAUTHORIZED, 'headers', 'WWW-Authenticate', 'schema', 'type'],
       // A property says where it is written itself, for what it can also say.
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'required'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title', 'type'],
+      [...UNAUTHORIZED, 'headers', 'WWW-Authenticate', 'schema', 'type'],
       // An example that says no value says what it does write, a plain value as any other.
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'examples', 'expired', 'externalValue'],
     ]);

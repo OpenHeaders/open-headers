@@ -18,6 +18,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useState } from 'react';
 import type { SpecPartField } from '../spec-part-fields';
 import SpecVisualFoldPress from './SpecVisualFoldPress';
@@ -59,7 +60,7 @@ const SpecVisualFields: React.FC<SpecVisualFieldsProps> = ({ fields, onField, on
           size="small"
           icon={<PlusOutlined />}
           onClick={() => onField(field)}
-          style={{ fontFamily: MONO, fontSize: 11, padding: 0, height: 'auto' }}
+          style={{ fontFamily: MONO, fontSize: SPEC_SMALL, padding: 0, height: 'auto' }}
           data-testid="spec-visual-field-add"
           data-field={field.keyword}
         >
@@ -85,7 +86,7 @@ const SpecVisualFields: React.FC<SpecVisualFieldsProps> = ({ fields, onField, on
       {press}
       {open && (
         <div style={{ paddingInlineStart: 17 }}>
-          <div style={{ color: token.colorTextTertiary, fontSize: 11 }}>
+          <div style={{ color: token.colorTextTertiary, fontSize: SPEC_SMALL }}>
             {t('workbench.editors.spec.visual.more.fieldsNote')}
           </div>
           {presses}

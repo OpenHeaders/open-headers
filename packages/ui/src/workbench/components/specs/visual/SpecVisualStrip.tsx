@@ -8,6 +8,7 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecPageSection } from '../spec-page';
 
@@ -37,7 +38,7 @@ const SpecVisualStrip: React.FC<SpecVisualStripProps> = ({ sections, inView, onR
             data-section={section.outlineKey}
           >
             {specOutlineGroupLabel(section.outlineKey, t) ?? section.text}
-            <span style={{ color: marked ? undefined : token.colorTextTertiary, fontSize: 11 }}>{section.count}</span>
+            <span style={{ color: marked ? undefined : token.colorTextTertiary, fontSize: SPEC_SMALL }}>{section.count}</span>
           </Button>
         );
       })}

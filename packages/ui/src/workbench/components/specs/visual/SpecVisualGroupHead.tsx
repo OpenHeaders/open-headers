@@ -16,6 +16,7 @@
 
 import { theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import type { SpecCardSource } from '../spec-card';
 import type { SpecPageGroup } from '../spec-page';
@@ -96,7 +97,7 @@ const SpecVisualGroupHead: React.FC<SpecVisualGroupHeadProps> = ({
       ) : (
         name
       )}
-      <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{group.rows.length}</span>
+      <span style={{ color: token.colorTextTertiary, fontSize: SPEC_SMALL }}>{group.rows.length}</span>
       {focused && (
         <SpecVisualRowTools
           name={group.text}

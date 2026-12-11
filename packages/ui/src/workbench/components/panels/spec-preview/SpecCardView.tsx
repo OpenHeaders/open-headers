@@ -47,8 +47,17 @@
  * that reads no way and does not say none is asked: it stands only
  * where a host draws beside its heading.
  *
- * A section that holds sections — a response, with its headers, its
- * bodies and its links — draws them set in under its heading. A field
+ * Under a card's name every section with a heading is a box of its
+ * own, with a caret at its head's end that folds it. Sections that
+ * stand in for one another are drawn one at a time, under the strip of
+ * their names (`SpecCardStrip`): an operation's responses by status, a
+ * body's content types, and — as a box with the strip for its head —
+ * what a response says by kind. A card that says what comes back from
+ * a call stands it beside the rest where it has the room. The letters
+ * are the size of the step its host mounts (`spec-card-sizes`).
+ *
+ * A section that holds sections — a callback, with the operations an
+ * address takes — draws them set in under its heading. A field
  * a section lists by its name says the reusable part it stands for on
  * a line of its own under its first; one that is a label and its value
  * says it after the value.
@@ -72,9 +81,10 @@ import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
 import type { MessageKey } from '@openheaders/i18n';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { demoteImagesToLinks, MarkdownView } from '@openheaders/ui/shared/markdown';
+import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { Tag, Typography, theme } from 'antd';
 import type React from 'react';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { METHOD_COLORS, methodTagText } from '../../sidebar/icons';
 import { specOutlineActionMark, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type {
@@ -90,6 +100,8 @@ import type {
   SpecCardWay,
   SpecCardWaysOf,
 } from '../../specs/spec-card';
+import SpecCardStrip from './SpecCardStrip';
+import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
 import './spec-card.css';
 
 const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
@@ -99,6 +111,7 @@ const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   headerParameters: 'workbench.editors.request.tab.headers',
   cookieParameters: 'workbench.editors.spec.preview.heading.cookies',
   body: 'workbench.editors.request.tab.body',
+  schema: 'workbench.editors.spec.preview.heading.schema',
   payload: 'workbench.editors.spec.preview.heading.payload',
   example: 'workbench.editors.spec.preview.heading.example',
   responses: 'workbench.editors.spec.preview.heading.responses',
@@ -165,7 +178,7 @@ const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
 /** The chip a member of a list stands as: a scheme and a scope here, a value and a tag on a spec's page. */
-export const CHIP_STYLE: React.CSSProperties = { fontSize: 11, lineHeight: '16px', marginInlineEnd: 4 };
+export const CHIP_STYLE: React.CSSProperties = { fontSize: SPEC_SMALL, lineHeight: '16px', marginInlineEnd: 4 };
 /** The letters of code a member is written in inside its chip, which sets its own: a scope here and on a spec's page. */
 export const CODE_STYLE: React.CSSProperties = { fontFamily: MONO };
 export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
@@ -310,7 +323,7 @@ export const ActionMark: React.FC<{ action: AsyncApiOperationAction }> = ({ acti
   );
 };
 
-const TYPE_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' };
+const TYPE_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: SPEC_SMALL, overflowWrap: 'anywhere' };
 const PLAIN_STYLE: React.CSSProperties = { overflowWrap: 'anywhere' };
 
 /** A declared type, in the letters of code; `plain` for a value the part says in words, set as the card's text. */
@@ -449,7 +462,7 @@ function useFieldMark({ field, drawMark }: Pick<FieldRowProps, 'field' | 'drawMa
   if (field.requiredAt !== undefined && drawMark !== undefined) {
     return drawMark(field.requiredAt, field.name, field.required, required);
   }
-  return field.required ? <span style={{ color: token.colorError, fontSize: 11 }}>{required}</span> : null;
+  return field.required ? <span style={{ color: token.colorError, fontSize: SPEC_SMALL }}>{required}</span> : null;
 }
 
 function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'drawText'>): React.ReactNode {
@@ -591,7 +604,7 @@ const LinkRow: React.FC<{ link: SpecCardLink; onReveal: Reveal }> = ({ link, onR
         )}
       </span>
       {link.detail !== undefined && (
-        <span style={{ color: token.colorTextTertiary, fontFamily: MONO, fontSize: 11, overflowWrap: 'anywhere' }}>
+        <span style={{ color: token.colorTextTertiary, fontFamily: MONO, fontSize: SPEC_SMALL, overflowWrap: 'anywhere' }}>
           {link.detail}
         </span>
       )}
@@ -707,7 +720,7 @@ const WayRows: React.FC<{
                   <Fragment key={scheme.name}>
                     <span style={{ color: quiet, marginInlineEnd: 8 }} data-testid="spec-card-scopes-of">
                       {way.schemes.length > 1 && (
-                        <span style={{ fontFamily: MONO, fontSize: 11, marginInlineEnd: 4 }}>{scheme.name}</span>
+                        <span style={{ fontFamily: MONO, fontSize: SPEC_SMALL, marginInlineEnd: 4 }}>{scheme.name}</span>
                       )}
                       {t('workbench.editors.spec.preview.fact.scopes')}
                     </span>
@@ -753,11 +766,7 @@ const WayRows: React.FC<{
   );
 };
 
-const Section: React.FC<{
-  section: SpecCardSection;
-  onReveal: Reveal;
-  /** The section starts at the top of what holds it. */
-  flush?: boolean;
+interface SpecCardDraws {
   drawValue?: DrawValue;
   drawList?: DrawList;
   drawText?: DrawText;
@@ -765,13 +774,89 @@ const Section: React.FC<{
   drawMore?: DrawMore;
   drawWays?: DrawWays;
   drawName?: DrawName;
-}> = ({ section, onReveal, flush = false, drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName }) => {
+}
+
+/**
+ * How a section stands as a box of its own: with a caret at its head's
+ * end that folds it, or with the strip it was picked by as its head.
+ */
+type SectionBox = 'fold' | 'picked';
+
+interface SectionProps extends SpecCardDraws {
+  section: SpecCardSection;
+  onReveal: Reveal;
+  /** The section starts at the top of what holds it. */
+  flush?: boolean;
+  /** The section is a box of its own, where it has a head to be one under. */
+  box?: SectionBox;
+  /** What stands in the heading's place: the strip the section was picked by. */
+  strip?: React.ReactNode;
+}
+
+type AlternativesOf = Extract<SpecCardSection, { kind: 'alternatives' }>;
+
+/**
+ * Sections that stand in for one another: the one picked, under the
+ * strip of all their names. The first is shown until another is
+ * picked. The one picked is found again by its name, and by its place
+ * once no member goes by that name — it was named anew where it
+ * stands — and the first is shown once it is gone. The kinds of thing
+ * an entry says are a box with the strip as its head; the entries of a
+ * list the document writes stand under their strip with no box.
+ */
+const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush: boolean } & SpecCardDraws> = ({
+  section,
+  onReveal,
+  flush,
+  ...draws
+}) => {
+  const t = useT();
+  const [picked, setPicked] = useState<{ name: string; place: number } | null>(null);
+  const members = section.sections.flatMap((member) =>
+    member.heading === null ? [] : [{ member, heading: member.heading, name: headingText(member.heading, t) }],
+  );
+  if (members.length === 0) return null;
+  const byName = members.findIndex(({ name }) => name === picked?.name);
+  const place = byName >= 0 ? byName : picked !== null && picked.place < members.length ? picked.place : 0;
+  const shown = members[place];
+  const entries = section.entries === true;
+  // A name the text takes another for is the host's to draw, where it is the one shown.
+  const named =
+    shown.member.headingAt !== undefined && shown.heading.kind === 'text'
+      ? (draws.drawName?.(shown.member.headingAt, shown.heading.text) ?? null)
+      : null;
+  return (
+    <Section
+      section={shown.member}
+      onReveal={onReveal}
+      flush={flush}
+      box={entries ? undefined : 'picked'}
+      strip={
+        <SpecCardStrip
+          members={members.map(({ name, member: { count } }) => ({ name, ...(count !== undefined ? { count } : {}) }))}
+          shown={place}
+          entries={entries}
+          named={named}
+          onPick={(name) => setPicked({ name, place: members.findIndex((member) => member.name === name) })}
+        />
+      }
+      {...draws}
+    />
+  );
+};
+
+const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box, strip, ...draws }) => {
+  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName } = draws;
   const { token } = theme.useToken();
   const t = useT();
+  const [folded, setFolded] = useState(false);
+  if (section.kind === 'alternatives') {
+    return <Alternatives section={section} onReveal={onReveal} flush={flush} {...draws} />;
+  }
   const { heading } = section;
   // A heading the document wrote as an entry's name is the host's to draw where the text takes another for it.
   const named =
-    section.headingAt !== undefined && heading?.kind === 'text'
+    strip === undefined && section.headingAt !== undefined && heading?.kind === 'text'
       ? (drawName?.(section.headingAt, heading.text) ?? null)
       : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
@@ -794,47 +879,15 @@ const Section: React.FC<{
   if (placeAlone && ticks === null) return null;
   // So is a section with no heading whose every field was one.
   if (section.kind === 'fields' && heading === null && section.of.length === 0 && fields.length === 0) return null;
-  return (
-    <section style={{ marginTop: flush ? 0 : heading === null ? 10 : 14 }}>
-      {heading !== null && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            // A host's control beside the heading is taller than its letters: the two are set on one middle.
-            alignItems: choice !== null ? 'center' : 'baseline',
-            gap: choice !== null ? 10 : 6,
-            fontWeight: 600,
-            paddingBottom: 4,
-            marginBottom: 2,
-            borderBottom: `1px solid ${token.colorSplit}`,
-          }}
-          data-testid="spec-card-heading"
-        >
-          <span style={{ overflowWrap: 'anywhere' }}>
-            {named ??
-              (section.headingKey !== undefined ? (
-                <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
-                  {headingText(heading, t)}
-                </PartLink>
-              ) : (
-                headingText(heading, t)
-              ))}
-          </span>
-          {section.chips.map((chip) => (
-            <Tag key={chip} style={MARK_STYLE}>
-              {chip}
-            </Tag>
-          ))}
-          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />}
-          {section.kind === 'fields' && section.of.length > 0 && (
-            <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-of">
-              <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
-            </span>
-          )}
-          {choice !== null && <span style={{ fontWeight: 400 }}>{choice}</span>}
-        </div>
-      )}
+  // A box stands under a head: a section with no heading is none.
+  const boxed = box !== undefined && heading !== null;
+  const folds = boxed && box === 'fold';
+  const open = !(folds && folded);
+  const Caret = open ? CaretDownOutlined : CaretRightOutlined;
+  // What a box or a strip holds starts at its own edge; what stands under a plain heading is set in from it.
+  const set = boxed || strip !== undefined ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
+  const body = (
+    <>
       {heading === null && section.kind === 'fields' && section.of.length > 0 && (
         <div style={{ color: token.colorTextSecondary, padding: '3px 0' }} data-testid="spec-card-of">
           <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
@@ -859,22 +912,10 @@ const Section: React.FC<{
         </div>
       )}
       {section.kind === 'parts' && section.sections.length > 0 && (
-        <div className="oh-spec-card-under">
+        <div className={set}>
           {section.sections.map((inner, index) => (
-            <Section
-              // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
-              key={index}
-              section={inner}
-              onReveal={onReveal}
-              flush
-              drawValue={drawValue}
-              drawList={drawList}
-              drawText={drawText}
-              drawMark={drawMark}
-              drawMore={drawMore}
-              drawWays={drawWays}
-              drawName={drawName}
-            />
+            // biome-ignore lint/suspicious/noArrayIndexKey: an entry's sections are built in one fixed order
+            <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
           ))}
         </div>
       )}
@@ -916,8 +957,8 @@ const Section: React.FC<{
             margin: '4px 0 0',
             padding: '7px 10px',
             fontFamily: MONO,
-            fontSize: 11,
-            lineHeight: '17px',
+            fontSize: SPEC_SMALL,
+            lineHeight: 1.55,
             background: token.colorFillQuaternary,
             border: `1px solid ${token.colorSplit}`,
             borderRadius: 6,
@@ -934,28 +975,121 @@ const Section: React.FC<{
           {t('workbench.editors.spec.preview.usedByNone')}
         </div>
       )}
+    </>
+  );
+  return (
+    <section
+      className={boxed ? 'oh-spec-card-box' : undefined}
+      style={{ marginTop: flush ? 0 : 10 }}
+      data-folded={folds ? !open : undefined}
+    >
+      {heading !== null && (
+        <div
+          className="oh-spec-card-head"
+          // A host's control or a strip in the head is taller than its letters: they are set on one middle.
+          style={{
+            alignItems: choice !== null || strip !== undefined ? 'center' : 'baseline',
+            gap: choice !== null ? 10 : 6,
+          }}
+          data-testid="spec-card-heading"
+        >
+          {strip ?? (
+            <span style={{ overflowWrap: 'anywhere' }}>
+              {named ??
+                (section.headingKey !== undefined ? (
+                  <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
+                    {headingText(heading, t)}
+                  </PartLink>
+                ) : (
+                  headingText(heading, t)
+                ))}
+            </span>
+          )}
+          {section.chips.map((chip) => (
+            <Tag key={chip} style={MARK_STYLE}>
+              {chip}
+            </Tag>
+          ))}
+          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />}
+          {section.kind === 'fields' && section.of.length > 0 && (
+            <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-of">
+              <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
+            </span>
+          )}
+          {choice !== null && <span style={{ fontWeight: 400 }}>{choice}</span>}
+          {folds && (
+            // The press is all the head's room its words leave, with its caret at the head's end.
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={headingText(heading, t)}
+              className="oh-spec-card-fold"
+              onClick={() => setFolded(open)}
+              data-testid="spec-card-fold"
+            >
+              <Caret />
+            </button>
+          )}
+        </div>
+      )}
+      {boxed ? (
+        // A folded box keeps what it holds, out of sight: what was picked in it is shown again once it opens.
+        <div className="oh-spec-card-box-body" hidden={!open}>
+          {body}
+        </div>
+      ) : (
+        body
+      )}
     </section>
   );
 };
 
-interface SpecCardDraws {
-  drawValue?: DrawValue;
-  drawList?: DrawList;
-  drawText?: DrawText;
-  drawMark?: DrawMark;
-  drawMore?: DrawMore;
-  drawWays?: DrawWays;
-  drawName?: DrawName;
-}
-
-/** A card's description as markdown, as the host draws one the text takes anew. */
-export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText }> = ({ card, drawText }) => {
+/** A card's description as markdown, as the host draws one the text takes anew; `flush` at the top of what holds it. */
+export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; flush?: boolean }> = ({
+  card,
+  drawText,
+  flush = false,
+}) => {
   const { description, descriptionAt } = card;
   if (description === undefined) return null;
   const drawn = markdownOf(description);
   return (
-    <div style={{ marginTop: 6 }} data-testid="spec-card-description">
+    <div className="oh-spec-card-description" style={{ marginTop: flush ? 0 : 6 }} data-testid="spec-card-description">
       {descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn}
+    </div>
+  );
+};
+
+/** Sections one under another, each with a heading a box of its own that folds. */
+const SectionList: React.FC<
+  { sections: readonly SpecCardSection[]; onReveal: Reveal; flush: boolean } & SpecCardDraws
+> = ({ sections, onReveal, flush, ...draws }) => (
+  <>
+    {sections.map((section, index) => (
+      <Section
+        // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
+        key={index}
+        section={section}
+        onReveal={onReveal}
+        flush={flush && index === 0}
+        box="fold"
+        {...draws}
+      />
+    ))}
+  </>
+);
+
+/** The line for a card that names a reference to another file. */
+const ElsewhereNote: React.FC<{ card: SpecCard }> = ({ card }) => {
+  const { token } = theme.useToken();
+  const t = useT();
+  if (!card.external) return null;
+  return (
+    <div
+      style={{ color: token.colorTextTertiary, fontSize: SPEC_SMALL, marginTop: 12 }}
+      data-testid="spec-card-external"
+    >
+      {t('workbench.editors.spec.preview.external')}
     </div>
   );
 };
@@ -970,23 +1104,12 @@ export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?:
   onReveal,
   flush = false,
   ...draws
-}) => {
-  const { token } = theme.useToken();
-  const t = useT();
-  return (
-    <>
-      {card.sections.map((section, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a card's sections are built in one fixed order
-        <Section key={index} section={section} onReveal={onReveal} flush={flush && index === 0} {...draws} />
-      ))}
-      {card.external && (
-        <div style={{ color: token.colorTextTertiary, fontSize: 11, marginTop: 12 }} data-testid="spec-card-external">
-          {t('workbench.editors.spec.preview.external')}
-        </div>
-      )}
-    </>
-  );
-};
+}) => (
+  <>
+    <SectionList sections={card.sections} onReveal={onReveal} flush={flush} {...draws} />
+    <ElsewhereNote card={card} />
+  </>
+);
 
 /**
  * What a card says under its name: the description as markdown, its
@@ -994,17 +1117,41 @@ export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?:
  * draws an open row's body with it, and says there how a plain value, a
  * list of names, a description — the part's, a field's — a field's
  * mark and what a field does not say yet are drawn.
+ *
+ * A card that says what comes back from a call stands that beside the
+ * rest, in two columns, where it has the room for both (`spec-card.css`);
+ * where it has not, what comes back stands under the rest.
  */
 export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal } & SpecCardDraws> = ({
   card,
   onReveal,
   ...draws
-}) => (
-  <>
-    <SpecCardText card={card} drawText={draws.drawText} />
-    <SpecCardParts card={card} onReveal={onReveal} {...draws} />
-  </>
-);
+}) => {
+  const back = card.sections.filter((section) => section.back === true);
+  if (back.length === 0) {
+    return (
+      <>
+        <SpecCardText card={card} drawText={draws.drawText} />
+        <SpecCardParts card={card} onReveal={onReveal} {...draws} />
+      </>
+    );
+  }
+  const sent = card.sections.filter((section) => section.back !== true);
+  return (
+    <div className="oh-spec-card-room">
+      <div className="oh-spec-card-two" data-testid="spec-card-two">
+        <div className="oh-spec-card-side" data-testid="spec-card-sent">
+          <SpecCardText card={card} drawText={draws.drawText} flush />
+          <SectionList sections={sent} onReveal={onReveal} flush={card.description === undefined} {...draws} />
+          <ElsewhereNote card={card} />
+        </div>
+        <div className="oh-spec-card-side" data-testid="spec-card-back">
+          <SectionList sections={back} onReveal={onReveal} flush {...draws} />
+        </div>
+      </div>
+    </div>
+  );
+};
 
 interface SpecCardViewProps {
   card: SpecCard;
@@ -1022,10 +1169,10 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
   const title = card.titleGroup !== undefined ? (specOutlineGroupLabel(card.titleGroup, t) ?? card.title) : card.title;
   const action = card.action !== undefined ? specOutlineActionMark(card.action, t) : null;
   return (
-    <div style={{ fontSize: 12 }} data-testid="spec-card">
+    <div data-testid="spec-card">
       {card.where.length > 0 && (
         <div
-          style={{ color: token.colorTextTertiary, fontSize: 11, marginBottom: 4, overflowWrap: 'anywhere' }}
+          style={{ color: token.colorTextTertiary, fontSize: SPEC_SMALL, marginBottom: 4, overflowWrap: 'anywhere' }}
           data-testid="spec-card-where"
         >
           {card.where.map(({ text, group }) => crumb(text, group)).join(' › ')}
@@ -1036,7 +1183,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
           <span
             style={{
               fontFamily: MONO,
-              fontSize: 12,
+              fontSize: SPEC_TEXT,
               fontWeight: 700,
               color: METHOD_COLORS[card.method] ?? token.colorText,
             }}
@@ -1046,7 +1193,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
           </span>
         )}
         {action !== null && (
-          <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700 }} data-testid="spec-card-action">
+          <span style={{ fontFamily: MONO, fontSize: SPEC_TEXT, fontWeight: 700 }} data-testid="spec-card-action">
             {`${action.glyph} ${action.label}`}
           </span>
         )}
@@ -1068,7 +1215,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
           style={{
             color: token.colorTextSecondary,
             fontFamily: MONO,
-            fontSize: 11,
+            fontSize: SPEC_SMALL,
             marginTop: 2,
             overflowWrap: 'anywhere',
           }}
@@ -1080,7 +1227,7 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
         <div
           style={{
             fontFamily: MONO,
-            fontSize: 11,
+            fontSize: SPEC_SMALL,
             background: token.colorFillTertiary,
             borderRadius: 4,
             padding: '5px 8px',

@@ -103,6 +103,25 @@ function renderPanel(activeTab: WorkbenchTab | null, active = true) {
 
 const textOf = (testId: string): string => screen.getByTestId(testId).textContent ?? '';
 
+/** The card's own presses change no text: one folds a box, one picks which of a strip's sections is shown. */
+const OWN_PRESSES = ['spec-card-fold', 'spec-card-turn'];
+
+/** What in the card could change the text: every press and field but the card's own. */
+function writers(): Element[] {
+  const card = screen.getByTestId('spec-card');
+  return Array.from(card.querySelectorAll('button, input, textarea, [role="button"]')).filter(
+    (node) => !OWN_PRESSES.includes(node.getAttribute('data-testid') ?? ''),
+  );
+}
+
+const headings = (): (string | null)[] => screen.getAllByTestId('spec-card-heading').map((node) => node.textContent);
+
+/** The names a strip of the card holds, the one shown marked with a star. */
+const turns = (strip: Element): string[] =>
+  within(strip as HTMLElement)
+    .getAllByTestId('spec-card-turn')
+    .map((turn) => `${turn.getAttribute('data-name')}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
+
 afterEach(() => {
   cleanup();
   __resetSpecLiveOutlinesForTests();
@@ -144,29 +163,58 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-title')).toBe('List notes');
     expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('line-through');
     expect(textOf('spec-card-url')).toBe('https://api.openheaders.io/v1/notes');
-    // A response stands under its status, its body under the content type, each set in under the one before.
-    expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual([
-      'Query Params',
-      'Responses',
-      '200',
-      'application/jsonNote[]',
-      'default→ ./errors.yaml#/Problem',
-    ]);
-    // The window changes no text: a content type reads as its words, and is no press.
+    // One response is shown, behind the strip of every status; of what it says one kind, and of its body one
+    // content type, which standing alone is a label and no press.
+    expect(headings()).toEqual(['Query Params', 'Responses', '200default', 'Schema', 'application/jsonNote[]']);
+    const [statuses, kinds, types] = screen.getAllByTestId('spec-card-strip');
+    expect(turns(statuses)).toEqual(['200*', 'default']);
+    expect(turns(kinds)).toEqual(['Schema*']);
+    expect(turns(types)).toEqual(['application/json*']);
+    expect(within(types).getByTestId('spec-card-turn').tagName).toBe('SPAN');
+    // The window changes no text: a content type reads as its words.
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
+    expect(writers()).toEqual([]);
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
       'limitintegerRequired',
       'itemsNote',
     ]);
-    const responses = screen.getAllByTestId('spec-card-heading')[1].closest('section');
-    expect(responses?.querySelectorAll('.oh-spec-card-under section')).toHaveLength(3);
+    // What a call sends stands apart from what comes back; a section with a heading is a box that folds.
+    expect(within(screen.getByTestId('spec-card-sent')).getAllByTestId('spec-card-heading')).toHaveLength(1);
+    const responses = screen.getByTestId('spec-card-back').querySelector('section');
+    expect(responses?.className).toBe('oh-spec-card-box');
     expect(textOf('spec-card-external')).toBe('A reference to another file is named as written; it is not read.');
+    // Another status picked is the one shown, with the part it stands for and nothing of the first.
+    fireEvent.click(within(statuses).getAllByTestId('spec-card-turn')[1]);
+    expect(headings()).toEqual(['Query Params', 'Responses', '200default→ ./errors.yaml#/Problem']);
+    expect(turns(screen.getAllByTestId('spec-card-strip')[0])).toEqual(['200', 'default*']);
+    // A box folded shows its head alone, and opens again on what was picked in it.
+    const fold = within(responses as HTMLElement).getByTestId('spec-card-fold');
+    const held = responses?.querySelector('.oh-spec-card-box-body') as HTMLElement;
+    expect(fold.getAttribute('aria-label')).toBe('Responses');
+    expect(held.hidden).toBe(false);
+    fireEvent.click(fold);
+    expect(held.hidden).toBe(true);
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(fold);
+    expect(held.hidden).toBe(false);
+    expect(turns(screen.getAllByTestId('spec-card-strip')[0])).toEqual(['200', 'default*']);
 
     act(() => publishSpecLiveCaret('spc00001', ['components', 'components:schemas', 'schema:Note']));
     expect(textOf('spec-card-where')).toBe('Components › Schemas › Note');
     expect(textOf('spec-card-title')).toBe('Note');
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toEqual(['GET/notesList notes']);
     expect(screen.queryByTestId('spec-card-external')).toBeNull();
+  });
+
+  it('draws at the tightest of the app’s size steps: its text, its smaller text and its controls', () => {
+    sayOutline();
+    publishSpecLiveCaret('spc00001', []);
+    renderPanel(SPEC_TAB);
+    const root = screen.getByTestId('spec-card').parentElement as HTMLElement;
+    expect(
+      ['--oh-spec-text', '--oh-spec-small', '--oh-spec-control'].map((name) => root.style.getPropertyValue(name)),
+    ).toEqual(['11px', '10px', '20px']);
+    expect(root.style.fontSize).toBe('var(--oh-spec-text)');
   });
 
   it('words a group as the sidebar does, and says so when nothing refers to a schema', () => {
@@ -270,7 +318,7 @@ describe('SpecPreviewPanel', () => {
       'Content typeapplication/json',
       'Tagsnotespresence',
     ]);
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
   });
 
@@ -291,7 +339,7 @@ describe('SpecPreviewPanel', () => {
     // A field its schema requires says so in a word; one it does not says nothing, and none draws a tick.
     // The values a field allows read as one text after their keyword, and none is a chip.
     expect(state.textContent).toBe('statestringdefault: open · enum: open, done');
-    expect(screen.getByTestId('spec-card').querySelector('button, input, [role="button"]')).toBeNull();
+    expect(writers()).toEqual([]);
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(screen.queryByTestId('spec-visual-mark')).toBeNull();
     expect(screen.queryByTestId('spec-visual-member')).toBeNull();
@@ -324,7 +372,7 @@ describe('SpecPreviewPanel', () => {
       'action',
     );
     expect(screen.queryByTestId('spec-visual-value-choice')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws the channel an operation is on as the link to it alone, with no press beside it', () => {
@@ -339,7 +387,7 @@ describe('SpecPreviewPanel', () => {
       'channel:noteEvents',
     );
     expect(screen.queryByTestId('spec-visual-value-names')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws the servers a channel is on as the names that lead to them, with no tick', () => {
@@ -348,7 +396,7 @@ describe('SpecPreviewPanel', () => {
     renderPanel(SPEC_TAB);
     expect(screen.getAllByTestId('spec-card-link').map((node) => node.textContent)).toContain('production');
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws no heading for the place of a list alone: an operation that lists its messages reads as it did', () => {
@@ -357,7 +405,7 @@ describe('SpecPreviewPanel', () => {
     renderPanel(SPEC_TAB);
     expect(screen.getAllByTestId('spec-card-heading').map((node) => node.textContent)).toEqual(['createNote', 'Reply']);
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws a reply’s messages as the names joined in its field, and no field for a reply that lists none', () => {
@@ -383,7 +431,7 @@ describe('SpecPreviewPanel', () => {
     act(() => sayAsyncOutline(NOTE_TOPICS.replace(LISTED, '')));
     expect(fields()).toEqual(['ChannelnoteRepliesnotes/replies', 'Address$message.header#/replyTo']);
     expect(screen.queryByTestId('spec-visual-list')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, input')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws nothing for a reusable reply that says no more than its description: no section stands empty', () => {
@@ -419,7 +467,7 @@ describe('SpecPreviewPanel', () => {
     expect([link?.textContent, link?.getAttribute('href')]).toEqual(['the logo', 'https://openheaders.io/logo.png']);
     // The window changes no text: the description has no press beside it and is none.
     expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
+    expect(writers()).toEqual([]);
   });
 
   it('draws a field’s own description as markdown under its line, in its row’s letters and read only', () => {
@@ -448,14 +496,15 @@ describe('SpecPreviewPanel', () => {
     expect(within(fieldOf('state')).queryByTestId('spec-card-field-description')).toBeNull();
     expect(screen.queryByTestId('spec-visual-text-press')).toBeNull();
     expect(screen.queryByTestId('spec-visual-field-more')).toBeNull();
-    expect(screen.getByTestId('spec-card').querySelector('button, textarea')).toBeNull();
-    // The part's own description keeps the markdown's letters.
+    expect(writers()).toEqual([]);
+    // The part's own description keeps the markdown's colours, at the card's letters.
     const described = NOTE_TOPICS.replace('description: Public broker', 'description: Public **broker**');
     act(() => sayAsyncOutline(described));
     act(() => publishSpecLiveCaret('spc00001', ['servers', 'server:production']));
     const own = screen.getByTestId('spec-card-description').querySelector('.oh-markdown');
     expect(own?.querySelector('strong')?.textContent).toBe('broker');
     expect(own?.classList.contains('oh-markdown-inherit')).toBe(false);
+    expect(screen.getByTestId('spec-card-description').className).toBe('oh-spec-card-description');
   });
 
   it('draws a response’s description in an OpenAPI text the same way', () => {
@@ -505,7 +554,6 @@ describe('SpecPreviewPanel', () => {
           .queryAllByTestId('spec-card-scope')
           .map((scope) => scope.textContent),
       }));
-    const headings = () => screen.getAllByTestId('spec-card-heading').map((node) => node.textContent);
 
     it('draws the document’s ways under an operation that writes no list: a row a way, and one line that leads to them', () => {
       sayOutline(false, NOTES_HTTP);

@@ -12,6 +12,7 @@
 
 import { Checkbox, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { holdTickFocus } from './tick-focus';
 
 interface SpecVisualMarkProps {
@@ -34,7 +35,7 @@ const SpecVisualMark: React.FC<SpecVisualMarkProps> = ({ word, marked, onMarked 
       }}
       data-testid="spec-visual-mark"
     >
-      <span style={{ fontSize: 11, color: marked ? token.colorError : token.colorTextTertiary }}>{word}</span>
+      <span style={{ fontSize: SPEC_SMALL, color: marked ? token.colorError : token.colorTextTertiary }}>{word}</span>
     </Checkbox>
   );
 };

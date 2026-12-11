@@ -106,10 +106,11 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
  * values then say their places, for a page that writes one anew, and a
  * schema written as a reference says beside the heading where that is
  * written. A name a field of it says again is the field's to write.
+ * With no heading it stands under its holder's.
  */
 export function schemaSection(
   { dialect }: OpenApiCardReader,
-  heading: SpecCardHeading,
+  heading: SpecCardHeading | null,
   schema: unknown,
   at?: readonly string[],
 ): SpecCardSection {

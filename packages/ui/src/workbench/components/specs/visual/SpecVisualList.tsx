@@ -19,6 +19,7 @@
 
 import { Checkbox, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { PartLink } from '../../panels/spec-preview/SpecCardView';
 import type { SpecValueList } from '../spec-value-lists';
 import { holdTickFocus } from './tick-focus';
@@ -90,7 +91,7 @@ const SpecVisualList: React.FC<SpecVisualListProps> = ({ list, onReveal, onListe
               minWidth: 0,
               overflowWrap: 'anywhere',
               fontFamily: MONO,
-              fontSize: 11,
+              fontSize: SPEC_SMALL,
               color: stray.ruledOut ? token.colorWarningText : token.colorTextSecondary,
             }}
           >

@@ -319,6 +319,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.items': 'Элементы',
   'workbench.editors.spec.preview.heading.cookies': 'Cookies',
   'workbench.editors.spec.preview.heading.responses': 'Ответы',
+  'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': 'Переменные',
   'workbench.editors.spec.preview.heading.usedBy': 'Используется в',
   'workbench.editors.spec.preview.usedByNone': 'На это ничто не ссылается.',

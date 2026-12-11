@@ -24,10 +24,11 @@ import { EditOutlined } from '@ant-design/icons';
 import { isMac } from '@openheaders/ui/shared/platform';
 import { Input } from 'antd';
 import type React from 'react';
+import { SPEC_TEXT } from '../../panels/spec-preview/spec-card-sizes';
 import { useEffect, useRef, useState } from 'react';
 import './spec-visual.css';
 
-const FIELD_STYLE: React.CSSProperties = { fontFamily: "'SF Mono', 'Fira Code', monospace", fontSize: 12 };
+const FIELD_STYLE: React.CSSProperties = { fontFamily: "'SF Mono', 'Fira Code', monospace", fontSize: SPEC_TEXT };
 const FIELD_ROWS = { minRows: 2, maxRows: 16 };
 
 interface SpecVisualTextProps {

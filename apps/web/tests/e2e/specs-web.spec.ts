@@ -3347,7 +3347,8 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   // A field left for another control writes what was typed; a word a comma would end is written quoted.
   await addOf(EVENT, 'change').click();
   await page.keyboard.insertText('moved, renamed');
-  await event.getByTestId('spec-card-heading').first().click();
+  // The heading's own words: the room after them is the press that folds its box.
+  await event.getByTestId('spec-card-heading').first().locator('span').first().click();
   await expect(chipsOf(EVENT, 'change')).toHaveText(['created', 'deleted', 'archived', 'moved, renamed']);
   await expect(cleanStrip()).toHaveText('No problems found');
 
@@ -3545,7 +3546,8 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
       space: own.whiteSpace,
     };
   });
-  expect(letters.size).toBe('12px');
+  // The text of the size step every spec surface is drawn at.
+  expect(letters.size).toBe('11px');
   expect(letters.size).toBe(letters.sizeAround);
   expect(letters.color).toBe(letters.colorAround);
   expect(letters.space).toBe('normal');
@@ -3647,7 +3649,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
     .getByTestId('spec-card-field-description');
   await expect(previewed.locator('li')).toHaveText(['starts at 1']);
   await expect(previewed.locator('strong')).toHaveText('order');
-  expect(await previewed.locator('.oh-markdown').evaluate((drawn) => getComputedStyle(drawn).fontSize)).toBe('12px');
+  expect(await previewed.locator('.oh-markdown').evaluate((drawn) => getComputedStyle(drawn).fontSize)).toBe('11px');
   await expect(preview.getByTestId('spec-visual-text-press')).toHaveCount(0);
   await expect(event.getByTestId('spec-visual-text-press')).toHaveCount(2);
 });
@@ -3757,7 +3759,8 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
       besideName: box.top < named.bottom && box.bottom > named.top,
     };
   });
-  expect(drawn.size).toBe('11px');
+  // The step's smaller text.
+  expect(drawn.size).toBe('10px');
   expect(drawn.width).toBeLessThan(drawn.fieldWidth / 2);
   expect(drawn.besideName).toBe(true);
 

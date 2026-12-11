@@ -154,9 +154,9 @@ function callbacksSection(reader: OpenApiCardReader, operation: OpenApiFollowed)
     if (callback.ref !== undefined) named.push(plainField(name, standsFor(reading, callback, reader.namesAt)));
     else written.push(partsSection({ kind: 'text', text: name }, callbackSections(reader, callback)));
   }
-  return [
-    partsSection(groupHeading(openApiComponentGroupKey('callbacks'), 'callbacks'), [...fieldsIfAny(named), ...written]),
-  ];
+  const heading = groupHeading(openApiComponentGroupKey('callbacks'), 'callbacks');
+  // A callback is a call made back to the caller: it stands with what comes back.
+  return [{ ...partsSection(heading, [...fieldsIfAny(named), ...written]), back: true }];
 }
 
 /**

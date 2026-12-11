@@ -148,6 +148,7 @@ import {
   SpecCardParts,
   SpecCardText,
 } from '../../panels/spec-preview/SpecCardView';
+import { SPEC_SMALL, SPEC_TEXT, useSpecSizeVars } from '../../panels/spec-preview/spec-card-sizes';
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type {
@@ -258,7 +259,7 @@ interface SpecVisualPageProps {
   onHistory: (step: SpecHistoryStep) => void;
 }
 
-const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: 11, padding: 0, height: 'auto' };
+const HEAD_ADD_STYLE: React.CSSProperties = { marginInlineStart: 'auto', fontSize: SPEC_SMALL, padding: 0, height: 'auto' };
 
 const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   visual,
@@ -282,6 +283,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const { token } = theme.useToken();
   const t = useT();
   const { source, page, chain, behind, takesParts } = visual;
+  const sizeVars = useSpecSizeVars();
   const containerRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -630,13 +632,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         // rows scrolled behind them would show in a padding above.
         padding: '0 12px 24px',
         outline: 'none',
+        ...sizeVars,
       }}
       data-testid="spec-visual"
     >
       {page === null ? (
         <Typography.Text
           type="secondary"
-          style={{ display: 'block', paddingTop: 4, fontSize: 11 }}
+          style={{ display: 'block', paddingTop: 4, fontSize: SPEC_SMALL }}
           data-testid="spec-visual-none"
         >
           {t(
@@ -646,10 +649,10 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )}
         </Typography.Text>
       ) : (
-        <div style={{ maxWidth: 1000, paddingTop: 4, fontSize: 12 }}>
+        <div style={{ maxWidth: 1000, paddingTop: 4 }}>
           {behind && (
             <div
-              style={{ color: token.colorWarningText, fontSize: 11, marginBottom: 8 }}
+              style={{ color: token.colorWarningText, fontSize: SPEC_SMALL, marginBottom: 8 }}
               data-testid="spec-visual-behind"
             >
               {t('workbench.editors.spec.visual.behind')}
@@ -670,7 +673,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 </span>
                 {page.head.subtitle !== undefined && (
                   <span
-                    style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: 12, minWidth: 0 }}
+                    style={{ color: token.colorTextSecondary, fontFamily: MONO, fontSize: SPEC_TEXT, minWidth: 0 }}
                     data-testid="spec-visual-version"
                   >
                     {headValue(page.head.subtitleAt, page.head.subtitle)}

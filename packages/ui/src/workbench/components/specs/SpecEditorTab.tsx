@@ -84,6 +84,8 @@ import { useSpecs } from '@openheaders/ui/shared/hooks/readers/useSpecs';
 import { applySpecSetFile } from '@openheaders/ui/shared/sync/spec-write-client';
 import type { Monaco } from '@monaco-editor/react';
 import { postSpecPreviewReveal } from '../../data/spec-preview-reveal';
+import { EditorSizesProvider } from '../editor-sizes';
+import { SPEC_SIZE_STEP } from '../panels/spec-preview/spec-card-sizes';
 import CodeEditor from '../shared/CodeEditor';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import EditorHeader from '../shell/EditorHeader';
@@ -1151,25 +1153,27 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
             />
           )}
           {face === 'visual' && visual !== null && (
-            <SpecVisualPage
-              visual={visual}
-              fallbackTitle={spec.name}
-              added={added}
-              revealed={revealed}
-              onReveal={handleReveal}
-              onInsert={handlePageInsert}
-              onRename={handlePageRename}
-              onRemove={handlePageRemove}
-              onField={handlePageField}
-              onValue={handlePageValue}
-              onListed={handlePageListed}
-              onMember={handlePageMember}
-              onWays={handlePageWays}
-              onScheme={handlePageScheme}
-              onName={handlePageName}
-              onShowCode={handleShowCode}
-              onHistory={handlePageHistory}
-            />
+            <EditorSizesProvider step={SPEC_SIZE_STEP}>
+              <SpecVisualPage
+                visual={visual}
+                fallbackTitle={spec.name}
+                added={added}
+                revealed={revealed}
+                onReveal={handleReveal}
+                onInsert={handlePageInsert}
+                onRename={handlePageRename}
+                onRemove={handlePageRemove}
+                onField={handlePageField}
+                onValue={handlePageValue}
+                onListed={handlePageListed}
+                onMember={handlePageMember}
+                onWays={handlePageWays}
+                onScheme={handlePageScheme}
+                onName={handlePageName}
+                onShowCode={handleShowCode}
+                onHistory={handlePageHistory}
+              />
+            </EditorSizesProvider>
           )}
           <div style={{ flex: 1, minHeight: 0, display: face === 'visual' ? 'none' : 'flex', flexDirection: 'column' }}>
             <CodeEditor

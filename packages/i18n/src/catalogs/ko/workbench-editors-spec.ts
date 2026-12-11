@@ -291,6 +291,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.items': '항목',
   'workbench.editors.spec.preview.heading.cookies': 'Cookies',
   'workbench.editors.spec.preview.heading.responses': '응답',
+  'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': '변수',
   'workbench.editors.spec.preview.heading.usedBy': '사용하는 곳',
   'workbench.editors.spec.preview.usedByNone': '이를 참조하는 것이 없습니다.',

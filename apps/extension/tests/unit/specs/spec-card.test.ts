@@ -244,6 +244,39 @@ function partsOf(section: SpecCardSection): SpecCardSection[] {
   return section.sections;
 }
 
+/** The sections that stand in for one another. */
+function alternativesOf(section: SpecCardSection | undefined): SpecCardSection[] {
+  if (section?.kind !== 'alternatives') throw new Error('not sections that stand in for one another');
+  return section.sections;
+}
+
+/** What a section holds where that is alternatives alone: the content types under a body's schema. */
+function turnsOf(section: SpecCardSection | undefined): SpecCardSection[] {
+  if (section === undefined) throw new Error('no such section');
+  const [only, ...more] = partsOf(section);
+  if (more.length > 0) throw new Error('more than alternatives alone');
+  return alternativesOf(only);
+}
+
+/** An operation's responses, each under its status. */
+const statusesOf = (card: SpecCard) => turnsOf(labelled(card, 'responses'));
+
+/** The kinds of thing an entry says, among its sections: its schema, its headers, its examples, its links. */
+const aspectsIn = (sections: readonly SpecCardSection[]) =>
+  alternativesOf(sections.find((section) => section.kind === 'alternatives'));
+
+/** An entry's schema under each content type it is offered in. */
+const schemasIn = (sections: readonly SpecCardSection[]) =>
+  turnsOf(aspectsIn(sections).find((s) => s.heading?.kind === 'label' && s.heading.label === 'schema'));
+
+/** An entry's examples under each content type that gives one. */
+const examplesIn = (sections: readonly SpecCardSection[]) =>
+  turnsOf(aspectsIn(sections).find((s) => s.heading?.kind === 'group' && s.heading.text === 'examples'));
+
+const SCHEMA_HEADING = { kind: 'label', label: 'schema' };
+const HEADERS_HEADING = { kind: 'label', label: 'headerParameters' };
+const EXAMPLES_HEADING = { kind: 'group', outlineKey: 'components:examples', text: 'examples' };
+
 /** Every outline key the cards of an OpenAPI text lead to, from the head's and from each row's. */
 function everyLead(text: string, groups: readonly SpecOutlineNode[]): string[] {
   const source = readSpecCardSource(text, 'openapi-3.1', groups);
@@ -256,7 +289,7 @@ function everyLead(text: string, groups: readonly SpecOutlineNode[]): string[] {
     } else if (section.kind === 'ways') {
       if (section.documentKey !== undefined) keys.push(section.documentKey);
       keys.push(...section.ways.flatMap((way) => way.schemes.flatMap((scheme) => scheme.outlineKey ?? [])));
-    } else if (section.kind === 'parts') {
+    } else if (section.kind === 'parts' || section.kind === 'alternatives') {
       section.sections.forEach(read);
     } else if (section.kind === 'fields') {
       const runs = section.fields.flatMap((field) => [...field.type, ...(field.ref !== undefined ? [field.ref] : [])]);
@@ -379,9 +412,15 @@ describe('an operation’s card', () => {
   });
 
   it('says each response under its status, its schema a name that leads to it', () => {
-    const [ok, fallback] = partsOf(labelled(card, 'responses'));
+    // They are what comes back from a call, one status standing in for another.
+    expect(labelled(card, 'responses')).toMatchObject({
+      back: true,
+      sections: [{ kind: 'alternatives', entries: true }],
+    });
+    const [ok, fallback] = statusesOf(card);
     expect(ok).toMatchObject({ heading: { kind: 'text', text: '200' }, description: 'The notes, newest first' });
-    expect(partsOf(ok)).toMatchObject([
+    expect(aspectsIn(partsOf(ok)).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING]);
+    expect(schemasIn(partsOf(ok))).toMatchObject([
       {
         heading: { kind: 'text', text: 'application/json' },
         of: [{ text: 'Note', outlineKey: 'schema:Note' }, { text: '[]' }],
@@ -502,7 +541,10 @@ describe('an operation’s card', () => {
   });
 
   it('reads its body’s fields through the schema it names, every part of an allOf', () => {
-    const [json] = partsOf(labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body'));
+    const body = labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body');
+    // A body is what a call sends.
+    expect(body.back).toBeUndefined();
+    const [json] = schemasIn(partsOf(body));
     expect(json).toMatchObject({
       heading: { kind: 'text', text: 'application/json' },
       of: [{ text: 'NewNote', outlineKey: 'schema:NewNote' }],
@@ -530,7 +572,7 @@ describe('an operation’s card', () => {
         description: 'The id of the note to read',
       },
     ]);
-    const missing = partsOf(partsOf(labelled(read, 'responses'))[1]);
+    const missing = schemasIn(partsOf(statusesOf(read)[1]));
     expect(missing).toMatchObject([{ heading: { text: 'application/json' }, of: [{ text: 'Missing' }], fields: [] }]);
   });
 });
@@ -728,8 +770,8 @@ paths:
     // A reference that leads to no parameter in this text is named as written, with no lead.
     expect(named).toMatchObject({ heading: { kind: 'text', text: 'parameters' } });
     expect(fieldsOf(named)).toMatchObject([{ name: '$ref', type: [{ text: '__proto__' }] }]);
-    const [ok] = partsOf(labelled(card, 'responses'));
-    expect(partsOf(ok)).toMatchObject([{ heading: { text: 'text/plain' }, of: [{ text: 'constructor' }] }]);
+    const [ok] = statusesOf(card);
+    expect(schemasIn(partsOf(ok))).toMatchObject([{ heading: { text: 'text/plain' }, of: [{ text: 'constructor' }] }]);
   });
 });
 
@@ -757,10 +799,13 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
 
   it('says a response’s headers, every content type it is offered in, an example and its links', () => {
     const list = httpCard('paths', 'path:/notes', 'operation:/notes:get');
-    const [ok, unauthorized, fallback] = partsOf(labelled(list, 'responses'));
+    const [ok, unauthorized, fallback] = statusesOf(list);
     expect(ok).toMatchObject({ heading: { text: '200' }, description: 'One page of notes' });
-    const [headers, json, example, csv, links] = partsOf(ok);
-    expect(headers.heading).toEqual({ kind: 'label', label: 'headerParameters' });
+    // One kind of thing at a time: the schema by content type, the headers, the examples, the links.
+    const [schema, headers, examples, links] = aspectsIn(partsOf(ok));
+    expect(schema.heading).toEqual(SCHEMA_HEADING);
+    const [json, csv] = turnsOf(schema);
+    expect(headers).toMatchObject({ heading: HEADERS_HEADING, count: 2 });
     expect(fieldsOf(headers)).toMatchObject([
       {
         name: 'X-RateLimit-Remaining',
@@ -775,6 +820,11 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       of: [{ text: 'NotePage', outlineKey: 'schema:NotePage' }],
     });
     expect(fieldsOf(json).map((field) => field.name)).toEqual(['items', 'nextCursor']);
+    // The examples stand under the content type that gives them, and say how many they are.
+    expect(examples).toMatchObject({ heading: EXAMPLES_HEADING, count: 1 });
+    const [ofJson] = turnsOf(examples);
+    expect(ofJson.heading).toEqual({ kind: 'text', text: 'application/json' });
+    const [example] = partsOf(ofJson);
     expect(example).toMatchObject({
       kind: 'lines',
       heading: { kind: 'label', label: 'example' },
@@ -786,7 +836,10 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     // A schema with no field says itself under its content type.
     expect(csv).toMatchObject({ heading: { text: 'text/csv' }, of: [], keywords: true });
     expect(fieldsOf(csv)).toMatchObject([{ name: 'type', type: [{ text: 'string' }] }]);
-    expect(links.heading).toEqual({ kind: 'group', outlineKey: 'components:links', text: 'links' });
+    expect(links).toMatchObject({
+      heading: { kind: 'group', outlineKey: 'components:links', text: 'links' },
+      count: 1,
+    });
     expect(fieldsOf(links)).toMatchObject([
       {
         name: 'nextPage',
@@ -800,8 +853,8 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       ref: { text: 'Unauthorized', outlineKey: 'component:responses:Unauthorized' },
       description: 'No sign-in, or one that has ended',
     });
-    expect(partsOf(unauthorized).map((section) => section.heading)).toEqual([
-      { kind: 'label', label: 'headerParameters' },
+    expect(aspectsIn(partsOf(unauthorized)).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING, HEADERS_HEADING]);
+    expect(schemasIn(partsOf(unauthorized)).map((section) => section.heading)).toEqual([
       { kind: 'text', text: 'application/problem+json' },
     ]);
     expect(fallback).toMatchObject({ ref: { text: './errors.yaml#/Problem', external: true }, sections: [] });
@@ -815,7 +868,10 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       ref: { text: 'NoteInput', outlineKey: 'component:requestBodies:NoteInput' },
       description: 'The note to write',
     });
-    const [facts, json, example, xml] = partsOf(body);
+    const [facts, said] = partsOf(body);
+    const [schema, examples] = alternativesOf(said);
+    const [json, xml] = turnsOf(schema);
+    const [example] = partsOf(turnsOf(examples)[0]);
     expect(fieldsOf(facts)).toMatchObject([{ name: 'required', type: [{ text: 'true' }] }]);
     expect(json).toMatchObject({ heading: { text: 'application/json' }, of: [{ text: 'NoteInput' }] });
     expect(example).toMatchObject({ kind: 'lines', chips: ['text'], summary: 'A text note' });
@@ -828,11 +884,13 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const callbacks = create.sections.find((s) => s.heading?.kind === 'group' && s.heading.text === 'callbacks');
     if (callbacks === undefined) throw new Error('the card has no callbacks');
     expect(callbacks.heading).toEqual({ kind: 'group', outlineKey: 'components:callbacks', text: 'callbacks' });
+    // A callback is a call made back: it stands with what comes back.
+    expect(callbacks.back).toBe(true);
     expect(fieldsOf(partsOf(callbacks)[0])).toMatchObject([
       { name: 'created', ref: { text: 'noteCreated', outlineKey: 'component:callbacks:noteCreated' } },
     ]);
-    const [created] = partsOf(labelled(create, 'responses'));
-    expect(fieldsOf(partsOf(created)[1])).toMatchObject([
+    const [created] = statusesOf(create);
+    expect(fieldsOf(aspectsIn(partsOf(created))[1])).toMatchObject([
       {
         name: 'readCreatedNote',
         type: [{ text: 'readNote', outlineKey: 'operation:/notes/{noteId}:get' }],
@@ -877,7 +935,7 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
     expect(changed).toMatchObject({ title: 'A note changed', method: 'POST' });
     expect(changed.url).toBeUndefined();
-    expect(partsOf(labelled(changed, 'body'))).toMatchObject([{ heading: { text: 'application/json' } }]);
+    expect(schemasIn(partsOf(labelled(changed, 'body')))).toMatchObject([{ heading: { text: 'application/json' } }]);
     expect(linksOf(labelled(httpCard('webhooks', 'webhook:noteChanged'), 'operations'))).toEqual([
       {
         label: 'noteChanged',
@@ -900,23 +958,25 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const unauthorized = component('responses', 'Unauthorized');
     expect(unauthorized.description).toBe('No sign-in, or one that has ended');
     expect(unauthorized.descriptionAt).toEqual(['components', 'responses', 'Unauthorized', 'description']);
-    expect(unauthorized.sections.map((section) => section.heading)).toEqual([
-      { kind: 'label', label: 'headerParameters' },
+    expect(aspectsIn(unauthorized.sections).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING, HEADERS_HEADING]);
+    expect(schemasIn(unauthorized.sections).map((section) => section.heading)).toEqual([
       { kind: 'text', text: 'application/problem+json' },
-      { kind: 'label', label: 'usedBy' },
     ]);
+    expect(unauthorized.sections.map((section) => section.heading)).toEqual([null, { kind: 'label', label: 'usedBy' }]);
     expect(linksOf(labelled(unauthorized, 'usedBy')).map((link) => link.outlineKey)).toEqual([
       'operation:/notes:get',
       'operation:/me:get',
     ]);
 
     const input = component('requestBodies', 'NoteInput');
-    expect(input.sections.map((section) => section.heading)).toEqual([
-      null,
+    expect(input.sections.map((section) => section.heading)).toEqual([null, null, { kind: 'label', label: 'usedBy' }]);
+    expect(aspectsIn(input.sections).map((aspect) => aspect.heading)).toEqual([SCHEMA_HEADING, EXAMPLES_HEADING]);
+    expect(schemasIn(input.sections).map((section) => section.heading)).toEqual([
       { kind: 'text', text: 'application/json' },
-      { kind: 'label', label: 'example' },
       { kind: 'text', text: 'application/xml' },
-      { kind: 'label', label: 'usedBy' },
+    ]);
+    expect(examplesIn(input.sections).map((section) => section.heading)).toEqual([
+      { kind: 'text', text: 'application/json' },
     ]);
 
     const remaining = component('headers', 'RateLimitRemaining');
@@ -934,47 +994,47 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
   it('says where a content type is written, for a body its part writes itself, and for no other heading', () => {
     const responses = ['paths', '/notes', 'get', 'responses', '200', 'content'];
     const list = httpCard('paths', 'path:/notes', 'operation:/notes:get');
-    const [ok, unauthorized] = partsOf(labelled(list, 'responses'));
-    expect(partsOf(ok).map((section) => section.headingAt)).toEqual([
-      undefined,
+    const [ok, unauthorized] = statusesOf(list);
+    const places = (sections: readonly SpecCardSection[]) => sections.map((section) => section.headingAt);
+    expect(places(schemasIn(partsOf(ok)))).toEqual([
       [...responses, 'application/json'],
-      undefined,
       [...responses, 'text/csv'],
-      undefined,
     ]);
+    // Under the examples a content type is the same entry's name.
+    expect(places(examplesIn(partsOf(ok)))).toEqual([[...responses, 'application/json']]);
+    // A kind of thing a response says is no name the document wrote.
+    expect(places(aspectsIn(partsOf(ok)))).toEqual([undefined, undefined, undefined, undefined]);
     // A response's status is no name a page writes here, nor is the heading the responses stand under.
     expect(ok.headingAt).toBeUndefined();
     expect(labelled(list, 'responses').headingAt).toBeUndefined();
     // A webhook's operation writes its body itself.
     const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
-    expect(partsOf(labelled(changed, 'body')).map((section) => section.headingAt)).toEqual([
+    expect(places(schemasIn(partsOf(labelled(changed, 'body'))))).toEqual([
       ['webhooks', 'noteChanged', 'post', 'requestBody', 'content', 'application/json'],
     ]);
     // A reusable part says the places of its own.
     const input = ['components', 'requestBodies', 'NoteInput', 'content'];
-    expect(component('requestBodies', 'NoteInput').sections.map((section) => section.headingAt)).toEqual([
-      undefined,
+    expect(places(schemasIn(component('requestBodies', 'NoteInput').sections))).toEqual([
       [...input, 'application/json'],
-      undefined,
       [...input, 'application/xml'],
-      undefined,
     ]);
-    expect(component('responses', 'Unauthorized').sections.map((section) => section.headingAt)).toEqual([
-      undefined,
+    expect(places(examplesIn(component('requestBodies', 'NoteInput').sections))).toEqual([
+      [...input, 'application/json'],
+    ]);
+    expect(places(schemasIn(component('responses', 'Unauthorized').sections))).toEqual([
       ['components', 'responses', 'Unauthorized', 'content', 'application/problem+json'],
-      undefined,
     ]);
     // What an operation reads through a reference is the reusable part's to name.
-    for (const section of partsOf(unauthorized)) expect(section.headingAt).toBeUndefined();
-    const create = httpCard('paths', 'path:/notes', 'operation:/notes:post');
-    for (const section of partsOf(labelled(create, 'body'))) expect(section.headingAt).toBeUndefined();
+    expect(places(schemasIn(partsOf(unauthorized)))).toEqual([undefined]);
+    const body = partsOf(labelled(httpCard('paths', 'path:/notes', 'operation:/notes:post'), 'body'));
+    expect(places([...schemasIn(body), ...examplesIn(body)])).toEqual([undefined, undefined, undefined]);
   });
 
   it('says no place for a content type the text takes no other name for: one written in flow style', () => {
     const WEBHOOK = ['webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post'];
     const inLines =
       "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Note'\n";
-    const bodyOf = (text: string) => partsOf(labelled(cardAt(text, 'openapi-3.1', WEBHOOK), 'body'));
+    const bodyOf = (text: string) => schemasIn(partsOf(labelled(cardAt(text, 'openapi-3.1', WEBHOOK), 'body')));
     const written = (to: string): string => {
       const text = NOTES_HTTP.replace(inLines, to);
       if (text === NOTES_HTTP) throw new Error('the fixture’s webhook writes its body otherwise');
@@ -1024,7 +1084,7 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     });
     const responses = partsOf(called).find((s) => s.heading?.kind === 'label' && s.heading.label === 'responses');
     if (responses === undefined) throw new Error('the callback’s operation has no responses');
-    expect(partsOf(responses)).toMatchObject([{ heading: { text: '204' }, description: 'Taken' }]);
+    expect(turnsOf(responses)).toMatchObject([{ heading: { text: '204' }, description: 'Taken' }]);
     expect(linksOf(usedBy).map((link) => link.outlineKey)).toEqual(['operation:/notes:post']);
 
     const item = component('pathItems', 'me');

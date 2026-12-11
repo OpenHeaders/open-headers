@@ -12,6 +12,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useState } from 'react';
 import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecInsertTarget } from '../spec-outline-insert';
@@ -96,7 +97,7 @@ const SpecVisualMore: React.FC<SpecVisualMoreProps> = ({ lacks, onInsert }) => {
               size="small"
               icon={<PlusOutlined />}
               onClick={() => onInsert(lack.insert)}
-              style={{ fontSize: 11, padding: 0, height: 'auto' }}
+              style={{ fontSize: SPEC_SMALL, padding: 0, height: 'auto' }}
               data-testid="spec-visual-lack-add"
             >
               {t('workbench.editors.spec.visual.add')}

@@ -315,6 +315,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.fact.items': 'Elemente',
   'workbench.editors.spec.preview.heading.cookies': 'Cookies',
   'workbench.editors.spec.preview.heading.responses': 'Răspunsuri',
+  'workbench.editors.spec.preview.heading.schema': 'Schema',
   'workbench.editors.spec.preview.heading.variables': 'Variabile',
   'workbench.editors.spec.preview.heading.usedBy': 'Folosit de',
   'workbench.editors.spec.preview.usedByNone': 'Nimic nu face referire la aceasta.',

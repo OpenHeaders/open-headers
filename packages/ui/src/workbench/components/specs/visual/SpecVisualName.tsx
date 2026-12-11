@@ -9,12 +9,13 @@
  */
 
 import type React from 'react';
+import { SPEC_TEXT } from '../../panels/spec-preview/spec-card-sizes';
 import SpecVisualInput from './SpecVisualInput';
 
 const STYLE: React.CSSProperties = {
   width: 220,
   fontFamily: "'SF Mono', 'Fira Code', monospace",
-  fontSize: 12,
+  fontSize: SPEC_TEXT,
   fontWeight: 600,
 };
 

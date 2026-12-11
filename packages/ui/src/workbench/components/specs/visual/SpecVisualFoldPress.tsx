@@ -11,6 +11,7 @@
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { theme } from 'antd';
 import type React from 'react';
+import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 
 interface SpecVisualFoldPressProps {
   open: boolean;
@@ -51,7 +52,7 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
         background: 'none',
         font: 'inherit',
         // Where the line has columns the press stands in its last, down every line of the list.
-        ...(quiet ? { fontSize: 11, whiteSpace: 'nowrap', gridColumn: '-2 / -1' } : {}),
+        ...(quiet ? { fontSize: SPEC_SMALL, whiteSpace: 'nowrap', gridColumn: '-2 / -1' } : {}),
         color: quiet ? token.colorTextTertiary : 'inherit',
         textAlign: 'start',
         cursor: 'pointer',
@@ -61,7 +62,7 @@ const SpecVisualFoldPress: React.FC<SpecVisualFoldPressProps> = ({
       <Caret style={{ fontSize: 9, color: token.colorTextTertiary }} />
       {quiet ? <span>{title}</span> : <b>{title}</b>}
       <span style={{ color: token.colorTextTertiary }}>{count}</span>
-      {note !== undefined && <span style={{ color: token.colorTextTertiary, fontSize: 11 }}>{note}</span>}
+      {note !== undefined && <span style={{ color: token.colorTextTertiary, fontSize: SPEC_SMALL }}>{note}</span>}
     </button>
   );
 };

@@ -177,7 +177,8 @@ describe('which parts a reference of an OpenAPI text can name', () => {
 /** Every name of a section that says where its reference is written, the sections it holds read too. */
 function namesOf(section: SpecCardSection): SpecCardTypePart[] {
   const own = section.ref !== undefined ? [section.ref] : [];
-  if (section.kind === 'parts') return [...own, ...section.sections.flatMap(namesOf)];
+  if (section.kind === 'parts' || section.kind === 'alternatives')
+    return [...own, ...section.sections.flatMap(namesOf)];
   if (section.kind !== 'fields') return own;
   return [
     ...own,
@@ -198,8 +199,8 @@ describe('where a card of an OpenAPI text says a reference is written', () => {
   it('says it of every reference an operation writes itself, and of none a part it names writes', () => {
     expect(written('operation:/notes:get')).toEqual([
       ['limit', [...LIST, 'parameters', '0', '$ref']],
-      ['RateLimitRemaining', [...LIST, 'responses', '200', 'headers', 'X-RateLimit-Remaining', '$ref']],
       ['NotePage', [...LIST, 'responses', '200', 'content', 'application/json', 'schema', '$ref']],
+      ['RateLimitRemaining', [...LIST, 'responses', '200', 'headers', 'X-RateLimit-Remaining', '$ref']],
       ['notePage', [...LIST, 'responses', '200', 'content', 'application/json', 'examples', 'firstPage', '$ref']],
       // The schema of the body it reads under this response is the response's own card's to say.
       ['Unauthorized', [...LIST, 'responses', '401', '$ref']],

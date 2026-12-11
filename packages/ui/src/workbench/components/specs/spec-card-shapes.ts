@@ -38,6 +38,15 @@
  * its own list is written (`at`), for a page that says it anew. A way
  * the part writes itself says where it is written too, for a page that
  * takes a scheme out of it and gives it another.
+ *
+ * Sections that stand in for one another say so (`alternatives`): a
+ * view shows one of them, picked by its heading. They are the entries
+ * of one list the document writes, each named by its key — an
+ * operation's responses by their status, a body's content types — or
+ * the kinds of thing one entry says, each under a fixed heading: its
+ * schema, its headers, its examples. A section that says what comes
+ * back from a call, and not what the call sends, says that too
+ * (`back`), for a view with the room to stand the two side by side.
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -184,6 +193,7 @@ export type SpecCardHeadingLabel =
   | 'headerParameters'
   | 'cookieParameters'
   | 'body'
+  | 'schema'
   | 'payload'
   | 'example'
   | 'responses'
@@ -221,6 +231,13 @@ interface SpecCardSectionBase {
   /** One line under the heading, as the document wrote it. */
   summary?: string;
   note?: SpecCardNote;
+  /** How many of what its heading names the section holds, said beside the heading where the section is picked by it. */
+  count?: number;
+  /**
+   * The section says what comes back from a call, and not what the
+   * call sends: a view with the room stands it beside the others.
+   */
+  back?: true;
 }
 
 export type SpecCardSection =
@@ -281,6 +298,22 @@ export type SpecCardSection =
       /** Markdown, as the document wrote it: the entry's own description. */
       description?: string;
       sections: SpecCardSection[];
+    })
+  /**
+   * Sections that stand in for one another, under no heading of their
+   * own: a view shows one, picked by its heading. One with no heading
+   * can be picked by none and is never shown.
+   */
+  | (SpecCardSectionBase & {
+      kind: 'alternatives';
+      sections: SpecCardSection[];
+      /**
+       * The alternatives are the entries of one list the document
+       * writes, each named by its key: an operation's responses, a
+       * body's content types. Absent where they are the kinds of thing
+       * one entry says, each under a heading the view words.
+       */
+      entries?: true;
     });
 
 export interface SpecCardCrumb {
@@ -410,6 +443,14 @@ export function partsSection(
     ...(more.summary !== undefined ? { summary: more.summary } : {}),
     ...(more.description !== undefined ? { description: more.description } : {}),
   };
+}
+
+/**
+ * Sections that stand in for one another, each picked by its heading;
+ * `entries` where they are the entries of one list the document writes.
+ */
+export function alternativesSection(sections: SpecCardSection[], entries = false): SpecCardSection {
+  return { kind: 'alternatives', heading: null, chips: [], sections, ...(entries ? { entries: true } : {}) };
 }
 
 /** A field that says a plain value and nothing of a schema. */
