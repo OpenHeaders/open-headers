@@ -161,7 +161,8 @@ function base64ToBytes(value: string): Uint8Array | null {
  * buffer may end mid-multibyte-sequence, which is the expected shape for
  * a body cut off mid-stream. Non-text stays base64. The size cap matches
  * {@link cdpBodyToHarBody}: over-cap text keeps the head, over-cap binary
- * drops to empty.
+ * drops to empty. The body is marked `soFar`: it is what had arrived, and
+ * the request had not ended.
  */
 export function streamedCdpBodyToHarBody(
   source: CdpBodySourceRequest,
@@ -186,6 +187,7 @@ export function streamedCdpBodyToHarBody(
         startedDateTime: source.startedDateTime,
         content: text.length <= capChars ? text : text.slice(0, capChars),
         encoding: '',
+        soFar: true,
       };
     }
   }
@@ -196,5 +198,6 @@ export function streamedCdpBodyToHarBody(
     startedDateTime: source.startedDateTime,
     content: bufferedData,
     encoding: 'base64',
+    soFar: true,
   };
 }

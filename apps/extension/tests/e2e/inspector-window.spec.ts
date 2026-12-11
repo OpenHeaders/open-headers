@@ -169,6 +169,9 @@
  *      status, and both carry the mark that says Debug mode stopped
  *      watching the tab, with the sentence on the request's Headers, whose
  *      Status Code line reads "(unknown)" as the list does.
+ *  35. A Response opened while its answer is still arriving shows what has
+ *      arrived, as sent. Once the answer has ended it shows the whole body,
+ *      pretty printed, with nothing pressed.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -2532,4 +2535,38 @@ test('a request in flight when Debug mode is turned on ends with its status, and
   await setDebugMode(true);
   await expect.poll(debuggedTabs).toEqual([tabId]);
   await expect(silent.getByTitle(letGo)).toHaveText(['(unknown)', '(unknown)']);
+});
+
+test('a Response opened while its answer is still arriving shows the whole answer, pretty printed, once it has ended', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const view = windowPage.locator('.dt-response-view:visible');
+  const lines = view.locator('.view-lines');
+  const toggle = view.locator('.dt-response-toolbar-btn').first();
+
+  // The debugger is on the tab, as the leg before left it. An answer that begins and does not end.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() => {
+    void fetch('/api/user?oh-case=begun-then-whole')
+      .then((answer) => answer.text())
+      .catch(() => undefined);
+  });
+  await expect(rowsOf('begun-then-whole')).toContainText('200');
+  await expect.poll(() => begun.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+
+  // Opened now, its Response is what has arrived: not a whole body, so drawn as sent.
+  await openRow('begun-then-whole');
+  await openSection('Response');
+  await expect(lines).toContainText('{"name":"John Doe","case":"', { timeout: 15_000 });
+  await expect(toggle).toHaveAttribute('title', 'Shown as sent: this body cannot be pretty printed');
+
+  // The answer ends: the whole body takes its place, laid out, with nothing pressed.
+  for (const answering of begun.splice(0)) answering.end('ended"}');
+  await expect(toggle).toHaveAttribute('title', 'Pretty print', { timeout: 10_000 });
+  await expect(toggle).toHaveClass(/active/);
+  await expect(lines).toContainText('"ended"');
+  await expect(lines.locator('.view-line')).toHaveCount(4);
 });

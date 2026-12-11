@@ -165,6 +165,13 @@ describe('streamedCdpBodyToHarBody', () => {
     expect(body.encoding).toBe('');
   });
 
+  it('marks what it hands over as the bytes so far, text or not', () => {
+    expect(streamedCdpBodyToHarBody(SOURCE, HTML_B64, 'text/html', 'utf-8').soFar).toBe(true);
+    expect(streamedCdpBodyToHarBody(SOURCE, 'AQID', 'image/png', undefined).soFar).toBe(true);
+    // A body fetched after the end is whole, and says nothing.
+    expect(cdpBodyToHarBody(SOURCE, { body: '{"ok":true}', base64Encoded: false }).soFar).toBeUndefined();
+  });
+
   it('carries the source request fields for context', () => {
     const body = streamedCdpBodyToHarBody(SOURCE, HTML_B64, 'text/html', 'utf-8');
     expect(body.method).toBe('GET');

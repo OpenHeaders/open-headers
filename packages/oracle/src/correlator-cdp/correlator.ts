@@ -50,6 +50,11 @@ export class CdpCorrelator implements RequestCorrelator {
     this.wallClock.toWallMs(tabId, sessionId, requestId, monotonicSec);
   private readonly harBuilder = new CdpHarBuilder(this.toWallMs);
   private readonly frameLoadTracker = new CdpFrameLoadTracker();
+  /**
+   * Per tab, the hops whose body was handed over as the bytes so far. A
+   * later ask for the whole that finds nothing must not take those away.
+   */
+  private readonly soFarBodies = new Map<number, Set<string>>();
   private readonly source: CdpEventSource;
   private readonly sourceUnsubscribe: () => void;
   private readonly pageUnsubscribe: () => void;
@@ -69,6 +74,7 @@ export class CdpCorrelator implements RequestCorrelator {
     this.harBuilder.forgetTab(tabId);
     this.wallClock.forgetTab(tabId);
     this.frameLoadTracker.forgetTab(tabId);
+    this.soFarBodies.delete(tabId);
   }
 
   /**
@@ -117,6 +123,10 @@ export class CdpCorrelator implements RequestCorrelator {
    * let go of it when the tab loaded another page, or evicted it. Only an
    * ask that itself failed resolves to an empty body. Either way the panel
    * leaves its indefinite "loading" state rather than spinning forever.
+   *
+   * A body read in flight is the bytes so far, and marked so; the panel asks
+   * again once the request has ended. That second answer replaces the first
+   * only if it has content: bytes already shown are not traded for nothing.
    */
   async requestBody(tabId: number, requestId: string, hopIndex: number): Promise<void> {
     if (!this.attached.has(tabId)) return;
@@ -125,6 +135,13 @@ export class CdpCorrelator implements RequestCorrelator {
       context === undefined
         ? unwatchedCdpHarBody(UNKNOWN_BODY_SOURCE)
         : await this.fetchBody(tabId, requestId, context);
+    const hop = `${requestId}:${hopIndex}`;
+    const shownSoFar = this.soFarBodies.get(tabId);
+    if (body.content === '' && shownSoFar?.has(hop) === true) return;
+    if (body.soFar === true) {
+      if (shownSoFar === undefined) this.soFarBodies.set(tabId, new Set([hop]));
+      else shownSoFar.add(hop);
+    }
     this.emit({ kind: 'body-attached', tabId, requestId, hopIndex, body });
   }
 
@@ -174,6 +191,7 @@ export class CdpCorrelator implements RequestCorrelator {
     this.harBuilder.clear();
     this.wallClock.clear();
     this.frameLoadTracker.clear();
+    this.soFarBodies.clear();
   }
 
   private onEvent(event: CdpNetworkEvent): void {

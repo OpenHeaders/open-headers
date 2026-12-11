@@ -335,6 +335,12 @@ export interface InspectorHarBody {
    * Absent on a body delivered whole.
    */
   omitted?: 'too-large' | 'unwatched';
+  /**
+   * Set when `content` is what had arrived when the body was read: the
+   * answer had begun and not ended. The whole body is to be had once the
+   * request ends, by asking again. Absent on a body read after the end.
+   */
+  soFar?: true;
 }
 
 /**

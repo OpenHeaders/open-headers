@@ -388,6 +388,60 @@ describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
     }
     correlator.dispose();
   });
+
+  const bodies = (updates: RequestLifecycleUpdate[]) =>
+    updates.flatMap((u) => (u.kind === 'body-attached' ? [u.body] : []));
+
+  it('marks a body read in flight as the bytes so far, and the body read after the end as whole', async () => {
+    const { source, correlator, collected } = attachedWith(responseEvent);
+    source.streamResponder = () => Promise.resolve({ bufferedData: 'AQID' });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(bodies(collected)).toMatchObject([{ content: 'AQID', soFar: true }]);
+
+    source.emit(finishedEvent);
+    source.bodyResponder = () => Promise.resolve({ body: '{"name":"John Doe"}', base64Encoded: false });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    const [, whole] = bodies(collected);
+    expect(whole?.content).toBe('{"name":"John Doe"}');
+    expect(whole?.soFar).toBeUndefined();
+    correlator.dispose();
+  });
+
+  it('a body read after the end is never marked as the bytes so far', async () => {
+    const { source, correlator, collected } = attachedFinished();
+    source.bodyResponder = () => Promise.resolve({ body: '{"ok":true}', base64Encoded: false });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(bodies(collected)[0]?.soFar).toBeUndefined();
+    correlator.dispose();
+  });
+
+  it('keeps the bytes so far where the later ask for the whole finds nothing', async () => {
+    const { source, correlator, collected } = attachedWith(responseEvent);
+    source.streamResponder = () => Promise.resolve({ bufferedData: 'AQID' });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    source.emit(finishedEvent);
+
+    // The browser refuses the whole, then the ask itself fails: neither takes the shown bytes away.
+    source.bodyResponder = () => Promise.resolve(null);
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    source.bodyResponder = () => Promise.reject(new Error('no body'));
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(source.bodyCalls).toHaveLength(2);
+    expect(bodies(collected)).toMatchObject([{ content: 'AQID', soFar: true }]);
+    correlator.dispose();
+  });
+
+  it('forgets which bytes it handed over with the tab', async () => {
+    const { source, correlator, collected } = attachedWith(responseEvent);
+    source.streamResponder = () => Promise.resolve({ bufferedData: 'AQID' });
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    correlator.detachTab(TAB);
+    correlator.attachTab(TAB);
+    // Attached anew it watches nothing of the request: the answer says so, as for any other.
+    await correlator.requestBody(TAB, STORE_ID, 0);
+    expect(bodies(collected)).toMatchObject([{ soFar: true }, { content: '', omitted: 'unwatched' }]);
+    correlator.dispose();
+  });
 });
 
 describe('CdpCorrelator — requestSentBody (the body a request was sent with, on demand)', () => {

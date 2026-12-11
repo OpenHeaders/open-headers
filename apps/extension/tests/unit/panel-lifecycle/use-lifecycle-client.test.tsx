@@ -396,6 +396,44 @@ describe('useLifecycleClient', () => {
     ]);
   });
 
+  it('a body that lands as the bytes so far may be asked for again; a whole one may not', () => {
+    installNavigation(7);
+    const port = fakePort(lifecyclePortName(7));
+    installTransport(() => port);
+
+    const { container } = render(<Probe />);
+    const bodyFrames = () => port.posted.filter((m) => (m as { kind: string }).kind === 'request-body');
+    const land = (soFar: boolean) =>
+      act(() => {
+        port.emit({
+          kind: 'lifecycle-update',
+          update: {
+            kind: 'body-attached',
+            tabId: 7,
+            requestId: 'r1',
+            hopIndex: 0,
+            body: {
+              method: 'GET',
+              url: 'https://openheaders.io/a',
+              startedDateTime: '2026-12-11T00:00:00.000Z',
+              content: '{"name":"John',
+              encoding: '',
+              ...(soFar ? { soFar: true as const } : {}),
+            },
+          },
+        });
+      });
+
+    click(container, 'body-a0');
+    land(true);
+    click(container, 'body-a0');
+    expect(bodyFrames()).toHaveLength(2);
+
+    land(false);
+    click(container, 'body-a0');
+    expect(bodyFrames()).toHaveLength(2);
+  });
+
   it('clears the body de-dupe on reconnect so an interrupted fetch is re-issued', () => {
     installNavigation(9);
     const first = fakePort(lifecyclePortName(9));

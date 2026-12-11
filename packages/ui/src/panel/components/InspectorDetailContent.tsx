@@ -500,6 +500,8 @@ export function InspectorDetailContent({
   // body, but the composed pull routes the fetch to the wire twin. The
   // request is de-duped per hop in the client; the body lands as a
   // `body-attached` update and the classifier's `loading` covers the gap.
+  // A body read while its answer was arriving is the bytes so far: once the
+  // request has ended it is asked for again, and the whole takes its place.
   const wireJoined = wireJoinedIds?.has(lc.requestId) === true;
   const bodyOnDemand = source === 'cdp' || source === 'proxy' || wireJoined;
   // A row the plain capture closed with no body is not the debugger's to
@@ -508,7 +510,8 @@ export function InspectorDetailContent({
   useEffect(() => {
     if (!bodyOnDemand || closedWithoutBody) return;
     if (section !== 'response' && section !== 'preview') return;
-    if (currentResponseBody(lc) !== null) return;
+    const body = currentResponseBody(lc);
+    if (body !== null && !(body.soFar === true && lc.completedAtMs != null)) return;
     requestResponseBody(lc.requestId, lc.redirectHopCount);
   }, [bodyOnDemand, closedWithoutBody, section, lc, requestResponseBody]);
 

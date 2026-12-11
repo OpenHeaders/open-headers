@@ -89,7 +89,9 @@ export interface UseLifecycleClientResult {
    * carry no body until asked). De-duped per `(requestId, hopIndex)` so the
    * panel can call it freely from a render effect; the body lands as a
    * `body-attached` update on the push channel. The de-dupe is cleared on
-   * reconnect, so a fetch interrupted by an SW eviction is re-issued.
+   * reconnect, so a fetch interrupted by an SW eviction is re-issued, and
+   * for a hop whose body landed as the bytes so far (`soFar`), so the whole
+   * can be asked for once the request has ended.
    */
   requestResponseBody(requestId: string, hopIndex: number): void;
 }
@@ -155,6 +157,9 @@ export function useLifecycleClient(options: UseLifecycleClientOptions = {}): Use
           if (msg.sessionToken != null) setSessionToken(msg.sessionToken);
           break;
         case 'lifecycle-update':
+          if (msg.update.kind === 'body-attached' && msg.update.body.soFar === true) {
+            requestedBodiesRef.current.delete(`${msg.update.requestId}:${msg.update.hopIndex}`);
+          }
           store.apply(msg.update);
           break;
         case 'tab-cleared':
