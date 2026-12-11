@@ -4605,6 +4605,9 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf(LIST_NOTES)).getByTestId('spec-card-note').textContent).toBe(
       'Defined by a reference — edit it on the referenced component.',
     );
+    // Its name, with the press that names another, stands at that sentence's end and not beside the content type.
+    expect(body.parentElement?.getAttribute('data-testid')).toBe('spec-card-said');
+    expect(body.closest('[data-testid="spec-card-heading"]')).toBeNull();
     fireEvent.click(within(body).getByTestId('spec-visual-value-names'));
     fireEvent.click(listed()[1]);
     const LIST = ['paths', '/notes', 'get'];

@@ -54,6 +54,18 @@
   overflow-wrap: anywhere;
 }
 
+/* The sentence that says a section is defined by its reference, and
+ * the name it speaks of at its end: after its last word, wherever the
+ * sentence wraps, the name and its press kept together. */
+.oh-spec-card-said {
+  padding: 3px 0;
+}
+
+.oh-spec-card-said > :last-child {
+  margin-inline-start: 10px;
+  white-space: nowrap;
+}
+
 /* A part's own description: the markdown's colours, at the card's
  * letters. */
 .oh-spec-card-description .oh-markdown {

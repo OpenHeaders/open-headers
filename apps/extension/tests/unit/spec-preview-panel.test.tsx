@@ -242,9 +242,11 @@ describe('SpecPreviewPanel', () => {
     sayOutline(false, text);
     publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
     renderPanel(SPEC_TAB);
-    // The name stands beside the content type, as what the body stands for.
-    expect(headings().at(-1)).toBe('application/json→ Note');
+    // The content type alone is the heading: the schema's name stands at the end of the sentence that speaks of it.
+    expect(headings().at(-1)).toBe('application/json');
     expect(textOf('spec-card-note')).toBe('Defined by a reference — edit it on the referenced component.');
+    expect(textOf('spec-card-said')).toBe('Defined by a reference — edit it on the referenced component.→ Note');
+    expect(screen.getByTestId('spec-card-said').lastElementChild?.getAttribute('data-testid')).toBe('spec-card-ref');
     const code = screen.getByTestId('spec-card-code');
     expect(code.getAttribute('data-syntax')).toBe('yaml');
     const view = within(code).getByTestId('code-editor') as HTMLTextAreaElement;

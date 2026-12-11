@@ -16,7 +16,9 @@
  * struck through, as its row does. Lines of the file, and an example,
  * are drawn as text and never as markup; the lines of another part read
  * where that part is named — a schema a body is of — are drawn as code
- * (`SpecCardCode`), under the sentence that says where they are defined. A picture a description names
+ * (`SpecCardCode`), under the sentence that says where they are defined,
+ * which ends with that part's name: the link to it, and where a host
+ * draws one the press that names another in its place. A picture a description names
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
@@ -883,6 +885,8 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
   if (placeAlone && ticks === null) return null;
   // So is a section with no heading whose every field was one.
   if (section.kind === 'fields' && heading === null && section.of.length === 0 && fields.length === 0) return null;
+  // A note that says the section is defined by its reference is about that name: the name stands at its end.
+  const said = section.note === 'definedByReference' && section.ref !== undefined;
   // A box stands under a head: a section with no heading is none.
   const boxed = box !== undefined && heading !== null;
   const folds = boxed && box === 'fold';
@@ -902,9 +906,17 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
           {section.summary}
         </div>
       )}
-      {section.note !== undefined && (
+      {section.note !== undefined && !said && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-note">
           {t(NOTE_KEYS[section.note])}
+        </div>
+      )}
+      {section.note !== undefined && section.ref !== undefined && said && (
+        <div className="oh-spec-card-said" data-testid="spec-card-said">
+          <span style={{ color: token.colorTextTertiary }} data-testid="spec-card-note">
+            {t(NOTE_KEYS[section.note])}
+          </span>
+          <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />
         </div>
       )}
       {section.kind === 'parts' && section.description !== undefined && (
@@ -1017,7 +1029,9 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
               {chip}
             </Tag>
           ))}
-          {section.ref !== undefined && <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />}
+          {section.ref !== undefined && !said && (
+            <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />
+          )}
           {section.kind === 'fields' && section.of.length > 0 && (
             <span style={{ color: token.colorTextSecondary, fontWeight: 400 }} data-testid="spec-card-of">
               <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
