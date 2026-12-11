@@ -20,7 +20,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMeasuredCssHeights } from '@openheaders/ui/shared/hooks/dom/useMeasuredStickyOffset';
-import { ApiRequestsIcon } from '@openheaders/ui/shared/icons';
 import { CtaMenu } from './headers/CtaMenu';
 import {
   type AnnotatedHeader,
@@ -365,14 +364,13 @@ export function HeadersView({
             * and the right edge keeps it apart from the rule CTAs. */}
           <button
             type="button"
-            className="dt-btn dt-header-create-api"
+            className="dt-btn dt-btn--api dt-header-create-api"
             onClick={(e) => {
               e.preventDefault();
               onCreateApiRequest();
             }}
             title={t('panel.inspector.headers.createApiRequestTitle')}
           >
-            <ApiRequestsIcon style={{ fontSize: 10, marginRight: 4 }} />
             {t('panel.inspector.headers.createApiRequest')}
           </button>
           {/* Floated after it, so it stands to its left. */}

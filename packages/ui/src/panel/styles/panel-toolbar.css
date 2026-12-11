@@ -920,38 +920,49 @@
   cursor: not-allowed;
 }
 
-/* OH-branded action — buttons that create or edit Open Headers rules
-   use the neutral grey button field (not the primary blue) and lead
-   with the product logo at its original colors, so they read as OH
-   actions, not native inspection chrome. The mark flows inline with
-   the label — nothing to clip, nothing to overlay. */
-.dt-btn--oh::before {
+/* Tool action — a button that creates or edits a Browser Interceptor
+   rule uses the neutral grey button field (not the primary blue) and
+   leads with the interceptor's "Bi" badge; the one that creates an API
+   request leads with the "api" badge, in the same format. The badge is
+   a mask over a colour: quiet grey at rest. It flows inline with the
+   label — nothing to clip, nothing to overlay. */
+.dt-btn--oh::before,
+.dt-btn--api::before {
   content: '';
   display: inline-block;
   width: 13px;
   height: 13px;
   margin-right: 5px;
   vertical-align: -3px;
-  filter: grayscale(1);
-  background: var(--dt-oh-logo) center / contain no-repeat;
+  background: var(--dt-text-muted);
+  -webkit-mask: var(--dt-bi-mark) center / contain no-repeat;
+  mask: var(--dt-bi-mark) center / contain no-repeat;
 }
 
-/* Inline product mark — flows with surrounding text (empty-state copy
-   naming Open Headers rules, etc.). Greyscale like the resting
-   `.dt-btn--oh` CTAs, so it reads as quiet copy, not a highlight. */
+.dt-btn--api::before {
+  -webkit-mask-image: var(--dt-api-mark);
+  mask-image: var(--dt-api-mark);
+}
+
+/* Inline "Bi" badge — flows with surrounding text (empty-state copy
+   naming the interceptor's rules, a menu's items). Grey like the
+   resting `.dt-btn--oh` buttons, so it reads as quiet copy, not a
+   highlight. */
 .dt-oh-mark {
   display: inline-block;
   width: 12px;
   height: 12px;
   vertical-align: -2px;
-  filter: grayscale(1);
-  background: var(--dt-oh-logo) center / contain no-repeat;
+  background: var(--dt-text-muted);
+  -webkit-mask: var(--dt-bi-mark) center / contain no-repeat;
+  mask: var(--dt-bi-mark) center / contain no-repeat;
 }
 
-/* Hover wakes the mark up to its full brand colors — a quiet reward
+/* Hover wakes the badge up to the product's blue — a quiet reward
    that doubles as feedback on the otherwise-neutral button. */
-.dt-btn--oh:hover:not(:disabled)::before {
-  filter: none;
+.dt-btn--oh:hover:not(:disabled)::before,
+.dt-btn--api:hover:not(:disabled)::before {
+  background: var(--dt-brand);
 }
 
 /* Plain dt-btn has no disabled treatment — keep the one these buttons
