@@ -305,6 +305,39 @@ describe('what the panel reads for a row', () => {
     expect(read(finished(), [])).toEqual({ requestId: 'r1', cannot: 'not-the-page' });
   });
 
+  describe('a request a frame inside the page made, captured with no debugger', () => {
+    /** It names the frame's own document, and no page's. */
+    function byFrame(over: RowOverrides = {}): InspectorRowWithFires {
+      const row = finished(over);
+      return { ...row, lifecycle: { ...row.lifecycle, frameDocumentId: 'F1' } };
+    }
+
+    it.each<TabKeeping | null>(['nothing', 'paused', 'devtools', 'debug-mode', null])(
+      'is offered whatever keeps the tab (%s): the frame makes it again',
+      (keeping) => {
+        expect(read(byFrame(), shown({ documentId: 'D1' }), keeping)).toEqual({ requestId: 'r1' });
+        expect(read(byFrame(), shown({ loaderId: 'L1' }), keeping)).toEqual({ requestId: 'r1' });
+      },
+    );
+
+    it('is offered while no page is listed at all, for the host to settle', () => {
+      expect(read(byFrame(), [])).toEqual({ requestId: 'r1' });
+    });
+
+    it('says the page is gone where it started before the latest page listed', () => {
+      const before = byFrame({ startedAtMs: 800, completedAtMs: 805 });
+      expect(read(before, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1', cannot: 'page-gone' });
+      expect(read(before, [])).toEqual({ requestId: 'r1' });
+    });
+
+    it('says a body was never held for any other method, as for the page’s own', () => {
+      expect(read(withNoFeed(byFrame({ method: 'POST' })), shown({ documentId: 'D1' }))).toEqual({
+        requestId: 'r1',
+        cannot: 'body-never-held',
+      });
+    });
+  });
+
   it('says a request with no answer yet has not ended: its record holds no request', () => {
     const row = finished({ documentId: 'D1', completedAtMs: undefined, phase: 'pending' });
     const unanswered = { ...row, lifecycle: { ...row.lifecycle, har: [] } };

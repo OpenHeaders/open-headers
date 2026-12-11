@@ -106,6 +106,9 @@
  *      request a frame inside the page made is greyed and says so; the
  *      page's own request is offered, and once the tab has loaded another
  *      page it is greyed and says its page is gone. Neither is sent twice.
+ *      With the debugger off, a frame's request is made again by the frame
+ *      itself — it arrives as from the frame's document — and not once the
+ *      frame is gone.
  *  23. A request body its request event left out — a text of 100 KB, an
  *      upload with a file — is in the Payload section all the same: read
  *      from the debugger when the section is shown, the text laid out and
@@ -240,6 +243,8 @@ const carried = new Map<string, string[]>();
 const arrivedAs = new Map<string, Array<{ method: string; note: string; cookie: string | null }>>();
 /** The address each request to the API arrived at, by its marker, in the order they arrived. */
 const addressOf = new Map<string, string[]>();
+/** The document each request to the API said it came from, by its marker, in the order they arrived. */
+const cameFrom = new Map<string, string[]>();
 /** The answers begun and not ended: those to a marker that starts with "begun". Their leg ends them. */
 const begun: http.ServerResponse[] = [];
 /** The requests not answered at all: those whose marker starts with "unanswered". Their leg answers them. */
@@ -356,6 +361,7 @@ test.beforeAll(async () => {
         };
         arrivedAs.set(marker, [...(arrivedAs.get(marker) ?? []), how]);
         addressOf.set(marker, [...(addressOf.get(marker) ?? []), req.url ?? '']);
+        cameFrom.set(marker, [...(cameFrom.get(marker) ?? []), req.headers.referer ?? '']);
         if (marker.startsWith('unanswered')) {
           unanswered.push(res);
           return;
@@ -1455,6 +1461,41 @@ test('"Send again" is greyed for a request a frame inside the page made, and for
   await greyedWith('left-behind', 'The page that made this request is gone, so it cannot be sent again.');
   expect(carried.get('made-by-frame')).toHaveLength(1);
   expect(carried.get('left-behind')).toHaveLength(1);
+
+  // With the debugger off, a frame's row names the frame's own document: the frame itself makes its request again.
+  const toggle = windowPage.locator('.rules-statusbar .dt-footer-debug-cluster').getByRole('switch');
+  await toggle.click();
+  await expect.poll(debuggedTabs).toEqual([]);
+  await heldPage.evaluate(async () => {
+    const frame = document.createElement('iframe');
+    frame.id = 'plain-frame';
+    frame.src = '/framed';
+    await new Promise((loaded) => {
+      frame.addEventListener('load', loaded);
+      document.body.append(frame);
+    });
+    await frame.contentWindow?.ohRequest('frame-plain');
+  });
+  await expect(rowsOf('frame-plain')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  await sendOnlyFromMenu('frame-plain');
+  await expect(rowsOf('frame-plain')).toHaveCount(2);
+  expect(cameFrom.get('frame-plain')).toEqual([`${origin}/framed`, `${origin}/framed`]);
+
+  // Once the frame is gone, so is the document that made the request: nothing is sent, by the page or by anything else.
+  await heldPage.evaluate(() => document.getElementById('plain-frame')?.remove());
+  const framed = await rowsOf('frame-plain').first().getAttribute('data-row-id');
+  expect(await workbench.rpc('sendRequestAgain', { tabId: held.tabId, requestId: framed })).toEqual({
+    ok: false,
+    reason: 'page-gone',
+  });
+  await windowPage.waitForTimeout(500);
+  expect(cameFrom.get('frame-plain')).toHaveLength(2);
+
+  // Debug mode back on: the next leg takes the tab with the debugger on it.
+  await toggle.click();
+  await windowPage.getByTestId('debug-mode-ask').getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
 });
 
 test('the Payload section shows a body its request event left out, and says why where it cannot', async () => {

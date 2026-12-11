@@ -276,6 +276,15 @@ export interface RequestLifecycle {
    */
   readonly documentId?: string;
   /**
+   * UUID of the document of a frame inside the page, where that frame issued
+   * the request — webRequest `documentId` of a `sub_frame`. Never a
+   * page-binding key: it names the frame's own document and no committed
+   * page's, so the row stays unbound, and a reader that has the request made
+   * again reaches the frame that made it. Stamped once at request start;
+   * heuristic-path only, as {@link documentId} is.
+   */
+  readonly frameDocumentId?: string;
+  /**
    * Frame the request was issued for — CDP `Network.requestWillBeSent.frameId`.
    * Set once at request start, stable across redirect hops. Lets consumers
    * that need webRequest-style frame semantics (the rule-engine driver's

@@ -75,6 +75,19 @@ describe('webRequestEventToUpdates — happy-path projection', () => {
     expect(noFrameType[0].lifecycle.documentId).toBeUndefined();
   });
 
+  it('started names the document of a frame inside the page under a key of its own', () => {
+    const started = (event: Partial<typeof onBeforeRequest>) => {
+      const [update] = webRequestEventToUpdates({ ...onBeforeRequest, ...event });
+      if (update?.kind !== 'started') throw new Error('expected started');
+      return update.lifecycle;
+    };
+    expect(started({ documentId: 'DOC-IFRAME', frameType: 'sub_frame' }).frameDocumentId).toBe('DOC-IFRAME');
+    // The page's own document is the page-binding key, and a fenced frame is no frame of the page.
+    expect(started({ documentId: 'DOC-A', frameType: 'outermost_frame' }).frameDocumentId).toBeUndefined();
+    expect(started({ documentId: 'DOC-FENCED', frameType: 'fenced_frame' }).frameDocumentId).toBeUndefined();
+    expect(started({ frameType: 'sub_frame' }).frameDocumentId).toBeUndefined();
+  });
+
   it('onSendHeaders → phase patch with provisional request headers', () => {
     const updates = webRequestEventToUpdates({
       method_kind: 'onSendHeaders',

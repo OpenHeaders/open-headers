@@ -12,8 +12,11 @@
  * reads the tab live, settles whose it is at the press. One that names its
  * document by the debugger's loader says which frame made it, is of a page
  * left where it started before the latest page listed, and is tied to the
- * page only while the debugger is on the tab. One that names no document
- * was not made by the page itself.
+ * page only while the debugger is on the tab. One a frame inside the page
+ * made names that frame's own document, where no debugger captured it: the
+ * frame makes it again, and it too is of a page left where it started
+ * before the latest page listed. One that names no document was not made by
+ * the page itself.
  *
  * A body the record left with the debugger is there only while the debugger
  * that watched the request stays on the tab: once it has gone, the body was
@@ -129,7 +132,8 @@ export function readSendAgain(
     if (bodyGone) return { requestId, cannot: 'body-not-kept' };
     if (keeping !== null && keeping !== 'debug-mode') return { requestId, cannot: 'debugger-off' };
   } else if (binding === 'unbound' && lifecycle.documentId === undefined) {
-    return { requestId, cannot: 'not-the-page' };
+    if (lifecycle.frameDocumentId === undefined) return { requestId, cannot: 'not-the-page' };
+    if (startedBeforeLatestPage(lifecycle, anchor)) return { requestId, cannot: 'page-gone' };
   }
   return verdict.safeMethod ? { requestId } : { requestId, ask: { method: verdict.request.method } };
 }

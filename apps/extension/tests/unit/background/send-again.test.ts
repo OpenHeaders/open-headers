@@ -340,6 +340,27 @@ describe('createSendAgain', () => {
     expect(deps.runInDocument).not.toHaveBeenCalled();
   });
 
+  describe('a row a frame inside the page made, captured with no debugger', () => {
+    const byFrame = () => makeLifecycle({ documentId: undefined, frameDocumentId: 'DOC-FRAME' });
+
+    it('runs in the frame’s own document, whatever the tab shows now', async () => {
+      const deps = makeDeps([byFrame()]);
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: true, status: 200 });
+      expect(deps.runInDocument).toHaveBeenCalledExactlyOnceWith(7, 'DOC-FRAME', expect.anything());
+      expect(deps.debugged).not.toHaveBeenCalled();
+      expect(deps.documentShown).not.toHaveBeenCalled();
+    });
+
+    it('answers the page gone where the frame has loaded another document since', async () => {
+      const deps = makeDeps([byFrame()], {
+        runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => {
+          throw new Error('No document with id DOC-FRAME in tab with id 7');
+        }),
+      });
+      await expect(createSendAgain(deps)(7, 'r1', false)).resolves.toEqual({ ok: false, reason: 'page-gone' });
+    });
+  });
+
   it('answers the page gone where the browser finds no such document', async () => {
     const deps = makeDeps([makeLifecycle()], {
       runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => {

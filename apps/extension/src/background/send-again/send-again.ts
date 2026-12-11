@@ -8,10 +8,10 @@
  * asker's word that the person said yes.
  *
  * A row names its document in one of two ways. A request captured without
- * the debugger carries its document's own id, and only where the tab's own
- * page made it. One captured by the debugger carries its frame and its
- * loader: the debugger has to be on the tab still, the frame its main one,
- * and the loader the one the tab shows now.
+ * the debugger carries its document's own id: the page's, or that of a frame
+ * inside the page, which then makes it again. One captured by the debugger
+ * carries its frame and its loader: the debugger has to be on the tab still,
+ * the frame its main one, and the loader the one the tab shows now.
  *
  * A body the record does not hold is asked of the debugger that watched the
  * request, once the document is settled, and sent only where it comes back
@@ -89,6 +89,7 @@ export function judgedRow(
 /** The document that made a row's request, where the tab still shows it. */
 export async function documentThatMade(deps: SendAgainDeps, lifecycle: RequestLifecycle): Promise<MakingDocument> {
   if (lifecycle.documentId !== undefined) return { documentId: lifecycle.documentId };
+  if (lifecycle.frameDocumentId !== undefined) return { documentId: lifecycle.frameDocumentId };
   if (lifecycle.loaderId === undefined) return { refusal: 'not-the-page' };
   if (!deps.debugged(lifecycle.tabId)) return { refusal: 'debugger-off' };
   if (!deps.isMainFrame(lifecycle.tabId, lifecycle.frameId)) return { refusal: 'not-the-page' };

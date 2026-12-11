@@ -75,6 +75,9 @@ function startedUpdate(event: Extract<WebRequestEvent, { method_kind: 'onBeforeR
     // stamping it would falsely supersede a live iframe row, so sub-frame
     // (and fenced-frame) rows stay unbound and keep the start-time floor.
     ...(event.frameType === 'outermost_frame' && event.documentId ? { documentId: event.documentId } : {}),
+    // A frame inside the page names its own document under a key no page
+    // binding reads.
+    ...(event.frameType === 'sub_frame' && event.documentId ? { frameDocumentId: event.documentId } : {}),
     phase: 'pending',
     redirectHopCount: 0,
     redirectHops: [],
