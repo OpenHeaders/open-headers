@@ -108,7 +108,7 @@ registerSetting({
   key: 'editor.fontSize',
   subcategory: 'font',
   type: 'number',
-  default: 13,
+  default: 12,
   schema: v.pipe(v.number(), v.integer(), v.minValue(8), v.maxValue(32)),
   labelKey: 'workbench.settings.def.editor.fontSize.label',
   descriptionKey: 'workbench.settings.def.editor.fontSize.description',

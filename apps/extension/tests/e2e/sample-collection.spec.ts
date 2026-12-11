@@ -7,8 +7,8 @@
  *   S1  The press on the empty section's link: the twelve requests land in
  *       the drawn order, the notice names the pieces, Sign in opens.
  *   S1b Each of the five kinds of request opens its editor at the side
- *       tree's size: its tab labels and its grid's cells in the tree's
- *       text, a grid row a 24px line.
+ *       tree's size: its tab labels, its grid's cells and its body's
+ *       code in the tree's text, a grid row a 24px line.
  *   S2  The vault's `API_KEY` set in the Vault row, and nothing sent yet:
  *       the server's count of calls is the same after the browser is
  *       closed and opened again — a worker wake, when a saved workflow
@@ -184,6 +184,11 @@ test('S1b — each kind of request opens its editor at the side tree size', asyn
   const gridRow = page.locator('.editable-grid-row').filter({ visible: true }).first();
   await expect.poll(async () => Math.round((await gridRow.boundingBox())?.height ?? 0)).toBe(25);
   expect(await drawnTextSize(gridRow.locator('.oh-template-input-editable'))).toBe(treeText);
+
+  // Its body's code, at the code editor's own default.
+  await workbench.openEditorTab(/Body/);
+  const codeLine = page.locator('.monaco-editor .view-line').filter({ visible: true });
+  await expect.poll(() => drawnTextSize(codeLine)).toBe(treeText);
 });
 
 test('S2 — the API key is set in the Vault row, and nothing is sent across a worker wake', async () => {

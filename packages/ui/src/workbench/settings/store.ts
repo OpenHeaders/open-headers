@@ -23,6 +23,10 @@
  *   5. Cross-context sync. The store subscribes to every scope on
  *      init, so changes in the popup propagate to workbench.html and
  *      vice versa.
+ *
+ *   6. One-time steps. A scope as stored goes through the steps it has
+ *      not been through before any value of it is read (`migrations/`),
+ *      and every save carries the scope's version.
  */
 
 import { hasCapability } from '@openheaders/core/capabilities';
@@ -32,6 +36,7 @@ import { hostLogger as logger } from '@openheaders/core/logger';
 // chunk-level import cycle at build time.
 import { stableStringify } from '@openheaders/ui/shared/forms/fingerprint';
 import * as v from 'valibot';
+import { migrateScopeDict, stampScopeVersion } from './migrations/migrate';
 import { allDefaults, allDefs, getDef, subscribeRegistry } from './registry';
 import type { DictStorage, SettingScope, StorageUnsubscribe } from './storage/adapter';
 import { ChromeDictStorage } from './storage/chrome-storage';
@@ -153,6 +158,26 @@ function applyManagedDict(raw: Record<string, unknown>): void {
   }
 }
 
+/**
+ * A scope as stored, through the one-time steps it has not been
+ * through. A dict a step changed is saved at once, so the step runs
+ * once; a storage that refuses the save leaves the step to the next
+ * load. An empty dict is never written here: a storage that could not
+ * be read yet answers one too, and its first save carries the version.
+ */
+async function loadScope(scope: SettingScope): Promise<Record<string, unknown>> {
+  const stored = await dictStorage.load(scope);
+  const { dict, changed } = migrateScopeDict(scope, stored);
+  if (changed && Object.keys(stored).length > 0) {
+    try {
+      await dictStorage.save(scope, dict);
+    } catch (err) {
+      logger.info('Settings', `could not save "${scope}" after its one-time steps`, err);
+    }
+  }
+  return dict;
+}
+
 // ── Initialization ───────────────────────────────────────────────────
 
 /**
@@ -197,7 +222,7 @@ export function initSettingsStore(): Promise<void> {
     for (const scope of SCOPES) {
       const scopeDefs = defsByScope.get(scope);
       if (!scopeDefs || scopeDefs.length === 0) continue;
-      const raw = await dictStorage.load(scope);
+      const raw = await loadScope(scope);
       for (const def of scopeDefs) {
         if (def.key in raw) {
           const validated = validate(def, raw[def.key]);
@@ -214,7 +239,10 @@ export function initSettingsStore(): Promise<void> {
         }
       }
       // Subscribe for cross-context updates on this scope.
-      const unsub = dictStorage.subscribe(scope, (values) => {
+      const unsub = dictStorage.subscribe(scope, (received) => {
+        // A dict another context wrote is read through the steps too: one
+        // from before a step never brings back what the step dropped.
+        const { dict: values } = migrateScopeDict(scope, received);
         for (const def of scopeDefs) {
           if (def.key in values) {
             const validated = validate(def, values[def.key]);
@@ -275,7 +303,7 @@ subscribeRegistry(() => {
   // default as quickly as possible.
   if (!state.ready) return;
   for (const scope of scopesToReload) {
-    void dictStorage.load(scope).then((raw) => {
+    void loadScope(scope).then((raw) => {
       for (const def of allDefs()) {
         if (def.scope !== scope) continue;
         if (!(def.key in raw)) continue;
@@ -373,7 +401,7 @@ async function flushScope(scope: SettingScope): Promise<void> {
     if (def.scope !== scope) continue;
     dict[def.key] = state.values.get(def.key);
   }
-  await dictStorage.save(scope, dict);
+  await dictStorage.save(scope, stampScopeVersion(scope, dict));
 }
 
 export function reset<K extends SettingKey>(key: K): void {
