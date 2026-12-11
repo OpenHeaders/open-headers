@@ -36,8 +36,10 @@ import type React from 'react';
 import { useCallback, useMemo, useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useFileOffers } from '../../offers/FileOffersContext';
+import { useEditorSizes } from '../editor-sizes';
 import type { GripResizeXHandler } from '../template-input';
 import { EditableGridTable, type EditableRowAdapter } from './EditableGridTable';
+import { besideControlCellField } from './editable-grid-styles';
 import { GridValueField } from './GridValueField';
 
 // Value column gets a wider proportional share (1.6fr) for the file
@@ -69,11 +71,6 @@ const nextRowId = (): string => `mp-${++rowIdCounter}`;
 
 type IdentifiedPart = MultipartPart & { __id: string };
 type IdentifiedFilePart = Extract<IdentifiedPart, { kind: 'file' }>;
-
-const cellFont: React.CSSProperties = {
-  fontFamily: "'SF Mono', 'Fira Code', monospace",
-  fontSize: 12,
-};
 
 const makeEmptyText = (id: string): IdentifiedPart => ({
   __id: id,
@@ -200,6 +197,7 @@ const ValueCell: React.FC<ValueCellProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const cellField = besideControlCellField(useEditorSizes());
 
   const switchKind = (kind: 'text' | 'file') => {
     if (kind === row.kind) return;
@@ -241,10 +239,9 @@ const ValueCell: React.FC<ValueCellProps> = ({
           onChange={(next) => update({ ...row, value: next })}
           onResizeX={onResizeX}
           style={{
-            ...cellFont,
+            ...cellField,
             flex: 1,
             minWidth: 0,
-            padding: '4px 6px',
             color: dim ? token.colorTextQuaternary : token.colorText,
           }}
         />
@@ -294,6 +291,7 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const sizes = useEditorSizes();
   // `fileRefs` can be undefined on rows that pre-date the multi-file
   // schema widening; normalize to an empty list so the UI treats it
   // as "no selection yet".
@@ -496,7 +494,7 @@ const FileValueCell: React.FC<FileValueCellProps> = ({
             textAlign: 'left',
             color: isEmpty ? token.colorTextTertiary : token.colorPrimary,
             cursor: inert ? 'not-allowed' : 'pointer',
-            fontSize: 12,
+            fontSize: sizes.cellText,
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,

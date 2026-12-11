@@ -5,6 +5,7 @@
 
 import type { GlobalToken } from 'antd';
 import type React from 'react';
+import type { EditorSizes } from '../editor-sizes';
 
 // The editable's unitless line-height, in every display mode. Exported
 // so callers that vertically center the collapsed line inside a taller
@@ -45,6 +46,8 @@ export function splitLayoutSurfaceStyle(
 
 interface EditableStyleParams {
   size: 'small' | 'middle' | 'large';
+  /** The size step of the editor around the field: a small field's height and text. */
+  sizes: EditorSizes;
   variant: 'outlined' | 'borderless';
   status?: 'error';
   isFocused: boolean;
@@ -67,6 +70,7 @@ interface EditableStyleParams {
 
 export function buildEditableStyle({
   size,
+  sizes,
   variant,
   status,
   isFocused,
@@ -82,10 +86,11 @@ export function buildEditableStyle({
   surfaceStyle,
 }: EditableStyleParams): React.CSSProperties {
   // Derive paddings from `size` — match AntD defaults so we visually
-  // line up with sibling AntD inputs. Caller styles override via
-  // `style` prop (applied last).
+  // line up with sibling AntD inputs; a small field is as tall as the
+  // editor's small controls. Caller styles override via `style` prop
+  // (applied last).
   const sizePadding = size === 'small' ? '0 7px' : size === 'large' ? '6.5px 11px' : '4px 11px';
-  const sizeMinHeight = size === 'small' ? 24 : size === 'large' ? 40 : 32;
+  const sizeMinHeight = size === 'small' ? sizes.control : size === 'large' ? 40 : 32;
 
   // `status === 'error'` wins regardless of focus so the error
   // colour doesn't flicker back to primary-blue when the field is
@@ -110,7 +115,7 @@ export function buildEditableStyle({
     // visible gap before the first icon.
     ...(railInset > 0 ? { paddingRight: railInset + (displayCollapsed && secret ? 4 : 0) } : null),
     lineHeight: TEMPLATE_INPUT_LINE_HEIGHT,
-    fontSize: size === 'small' ? 12 : size === 'large' ? 16 : 14,
+    fontSize: size === 'small' ? sizes.cellText : size === 'large' ? 16 : 14,
     fontFamily: 'inherit',
     color: disabled ? token.colorTextDisabled : token.colorText,
     background:

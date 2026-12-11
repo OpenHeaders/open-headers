@@ -19,7 +19,9 @@ import { theme } from 'antd';
 import type React from 'react';
 import { useRef } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
+import { useEditorSizes } from '../editor-sizes';
 import { EditableGridTable, type EditableRowAdapter } from './EditableGridTable';
+import { besideControlCellField } from './editable-grid-styles';
 import { GridValueField } from './GridValueField';
 
 interface FormEditorProps {
@@ -33,11 +35,6 @@ let rowIdCounter = 0;
 const nextRowId = (): string => `ff-${++rowIdCounter}`;
 
 type IdentifiedField = FormField & { __id: string };
-
-const cellFont: React.CSSProperties = {
-  fontFamily: "'SF Mono', 'Fira Code', monospace",
-  fontSize: 12,
-};
 
 const ADAPTER: EditableRowAdapter<IdentifiedField> = {
   getId: (r) => r.__id,
@@ -88,6 +85,7 @@ function textToFields(text: string): IdentifiedField[] {
 const FormEditor: React.FC<FormEditorProps> = ({ fields, onChange }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const cellField = besideControlCellField(useEditorSizes());
 
   // Hydrate transient ids. `idsRef` preserves ids across re-renders so
   // drag reorders + in-place edits don't remount the underlying row
@@ -123,10 +121,9 @@ const FormEditor: React.FC<FormEditorProps> = ({ fields, onChange }) => {
           onChange={(next) => update({ ...row, value: next })}
           onResizeX={ctx.onValueResizeX}
           style={{
-            ...cellFont,
+            ...cellField,
             flex: 1,
             minWidth: 0,
-            padding: '4px 6px',
             color: ctx.dim ? token.colorTextQuaternary : token.colorText,
           }}
         />

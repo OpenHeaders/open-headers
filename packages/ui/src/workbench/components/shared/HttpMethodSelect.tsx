@@ -11,6 +11,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Select } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import { useEditorSizes } from '../editor-sizes';
 import { METHOD_COLORS } from '../sidebar/icons';
 
 const METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
@@ -48,8 +49,8 @@ function persistCustomMethods(methods: readonly string[]): void {
 // Colored labels so the dropdown menu reads like the tree and the
 // trigger — antd renders the same node in both places. Custom methods
 // fall back to the neutral secondary tint.
-const methodLabel = (m: string): React.ReactNode => (
-  <span style={{ fontWeight: 700, color: METHOD_COLORS[m] ?? 'var(--ant-color-text)', fontSize: 12 }}>{m}</span>
+const methodLabel = (m: string, fontSize: number): React.ReactNode => (
+  <span style={{ fontWeight: 700, color: METHOD_COLORS[m] ?? 'var(--ant-color-text)', fontSize }}>{m}</span>
 );
 
 interface MethodOption {
@@ -68,6 +69,7 @@ interface HttpMethodSelectProps {
 
 const HttpMethodSelect: React.FC<HttpMethodSelectProps> = ({ value, onChange, ...rest }) => {
   const t = useT();
+  const { cellText } = useEditorSizes();
   const [customMethods, setCustomMethods] = useState<string[]>(() => readCustomMethods() ?? []);
   const [methodSearch, setMethodSearch] = useState('');
 
@@ -95,7 +97,7 @@ const HttpMethodSelect: React.FC<HttpMethodSelectProps> = ({ value, onChange, ..
     }
     const toOption = (m: string): MethodOption => ({
       value: m,
-      label: methodLabel(m),
+      label: methodLabel(m, cellText),
       custom: customs.includes(m),
     });
     const q = methodSearch.trim().toUpperCase();
@@ -113,14 +115,14 @@ const HttpMethodSelect: React.FC<HttpMethodSelectProps> = ({ value, onChange, ..
       options.push({
         value: q,
         label: (
-          <span style={{ fontSize: 12 }}>
+          <span style={{ fontSize: cellText }}>
             {t('workbench.editors.request.method.usePrefix')} <strong>{q}</strong>
           </span>
         ),
       });
     }
     return options;
-  }, [methodSearch, customMethods, value, t]);
+  }, [methodSearch, customMethods, value, t, cellText]);
 
   return (
     <Select

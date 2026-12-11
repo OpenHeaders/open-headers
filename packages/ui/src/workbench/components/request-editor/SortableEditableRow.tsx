@@ -14,8 +14,9 @@ import type React from 'react';
 import { useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ConflictDiffChip, SetRowConflictChip } from '@openheaders/ui/shared/awareness';
+import { useEditorSizes } from '../editor-sizes';
 import type { GripResizeXHandler } from '../template-input';
-import { cellFont, gridLine, ROW_CONTROL_HEIGHT } from './editable-grid-styles';
+import { cellFont, gridLine } from './editable-grid-styles';
 import type {
   AuxColumn,
   EditableGridTableProps,
@@ -78,6 +79,8 @@ export function SortableEditableRow<Row>({
 }: SortableEditableRowProps<Row>): React.ReactElement {
   const { token } = theme.useToken();
   const t = useT();
+  const sizes = useEditorSizes();
+  const cellText = cellFont(sizes);
   const id = adapter.getId(row);
 
   // ── Conflict lookups ──────────────────────────────────────────
@@ -162,7 +165,7 @@ export function SortableEditableRow<Row>({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          minHeight: ROW_CONTROL_HEIGHT,
+          minHeight: sizes.row,
           cursor: rowControlsHidden ? 'default' : 'grab',
           color: token.colorTextTertiary,
           fontSize: 12,
@@ -177,7 +180,7 @@ export function SortableEditableRow<Row>({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            minHeight: ROW_CONTROL_HEIGHT,
+            minHeight: sizes.row,
           }}
         >
           <input
@@ -185,7 +188,7 @@ export function SortableEditableRow<Row>({
             checked={enabled}
             disabled={isPlaceholder}
             onChange={(e) => onUpdate(adapter.setEnabled(row, e.target.checked))}
-            style={{ width: 14, height: 14, cursor: isPlaceholder ? 'not-allowed' : 'pointer' }}
+            style={{ width: sizes.check, height: sizes.check, cursor: isPlaceholder ? 'not-allowed' : 'pointer' }}
           />
         </span>
       )}
@@ -199,15 +202,15 @@ export function SortableEditableRow<Row>({
             data-testid="oh-grid-locked-key"
             title={localKey}
             style={{
-              ...cellFont,
-              padding: '4px 10px',
+              ...cellText,
+              padding: `${sizes.cellPadding}px 10px`,
               flex: 1,
               minWidth: 0,
               // Border-box like the key Input it stands in for, so the
-              // padding sits inside the 32px line and a locked row is
+              // padding sits inside the row's line and a locked row is
               // exactly as tall as an editable one.
               boxSizing: 'border-box',
-              minHeight: ROW_CONTROL_HEIGHT,
+              minHeight: sizes.row,
               display: 'flex',
               alignItems: 'center',
               overflow: 'hidden',
@@ -229,8 +232,8 @@ export function SortableEditableRow<Row>({
             placeholder={keyPlaceholder}
             onChange={(e) => onUpdate(adapter.setKey(row, e.target.value))}
             style={{
-              ...cellFont,
-              padding: '4px 10px',
+              ...cellText,
+              padding: `${sizes.cellPadding}px 10px`,
               flex: 1,
               minWidth: 0,
               color: dim ? token.colorTextQuaternary : token.colorText,
@@ -260,7 +263,7 @@ export function SortableEditableRow<Row>({
             alignItems: 'center',
             alignSelf: 'stretch',
             minWidth: 0,
-            minHeight: ROW_CONTROL_HEIGHT,
+            minHeight: sizes.row,
           }}
         >
           {aux.render(row, onUpdate, { isPlaceholder, dim, expanded: rowFocused })}
@@ -323,7 +326,7 @@ export function SortableEditableRow<Row>({
             alignItems: 'center',
             alignSelf: 'stretch',
             minWidth: 0,
-            minHeight: ROW_CONTROL_HEIGHT,
+            minHeight: sizes.row,
           }}
         >
           {aux.render(row, onUpdate, { isPlaceholder, dim, expanded: rowFocused })}
@@ -353,8 +356,8 @@ export function SortableEditableRow<Row>({
               placeholder={t('workbench.editors.grid.description')}
               onChange={(e) => onUpdate(adapter.setDescription(row, e.target.value))}
               style={{
-                padding: '4px 10px',
-                fontSize: 12,
+                padding: `${sizes.cellPadding}px 10px`,
+                fontSize: sizes.cellText,
                 flex: 1,
                 minWidth: 0,
                 color: dim ? token.colorTextQuaternary : token.colorText,
@@ -381,7 +384,7 @@ export function SortableEditableRow<Row>({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-end',
-          minHeight: ROW_CONTROL_HEIGHT,
+          minHeight: sizes.row,
           gap: 4,
         }}
       >

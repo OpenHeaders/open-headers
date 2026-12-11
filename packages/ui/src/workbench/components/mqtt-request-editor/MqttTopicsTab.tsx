@@ -17,10 +17,11 @@ import { generateUid } from '@openheaders/core/utils';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Select, Switch, Tag, Tooltip, Typography, theme } from 'antd';
 import type React from 'react';
-import { cellFont } from '../request-editor/editable-grid-styles';
+import { useEditorSizes } from '../editor-sizes';
+import { centredCellField } from '../request-editor/editable-grid-styles';
 import { EditableGridTable } from '../request-editor/EditableGridTable';
 import type { EditableRowAdapter } from '../request-editor/editable-grid-types';
-import { TEMPLATE_INPUT_LINE_HEIGHT, TemplateInput } from '../template-input';
+import { TemplateInput } from '../template-input';
 import type { TopicOptionsUnsaved } from './mqtt-gear-unsaved';
 import { mqttSettingsRowInfo } from './MqttSettingsRowInfo';
 import { grantFailureLabel } from './session-display';
@@ -28,11 +29,6 @@ import TopicOptionsPopover from './TopicOptionsPopover';
 import type { LiveSubscriptionMark } from './useMqttSessionPlane';
 
 const { Text } = Typography;
-
-// The Params-cell metrics: center the collapsed line inside the 32px
-// cell with symmetric padding (see `KeyValueTable`).
-const CELL_LINE_PX = 12 * TEMPLATE_INPUT_LINE_HEIGHT;
-const CELL_VERTICAL_PADDING = (32 - CELL_LINE_PX) / 2;
 
 /** Topics-grid row adapter — the topic filter rides the key track; the
  *  ⋯ options slot, QoS and Subscribe each own an aux/value track. */
@@ -79,6 +75,8 @@ const MqttTopicsTab: React.FC<MqttTopicsTabProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  // The Params cells' own field: one collapsed line centred in the row.
+  const cellField = centredCellField(useEditorSizes());
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="mqtt-topics-table">
       {/* The stored table is the DRAFT the session subscribes from at
@@ -130,9 +128,8 @@ const MqttTopicsTab: React.FC<MqttTopicsTabProps> = ({
                   status={filterError ? 'error' : undefined}
                   onChange={(topicFilter) => update({ ...row, topicFilter })}
                   style={{
-                    ...cellFont,
+                    ...cellField,
                     flex: 1,
-                    padding: `${CELL_VERTICAL_PADDING}px 6px`,
                     color: ctx.dim ? token.colorTextQuaternary : token.colorText,
                   }}
                   data-testid="mqtt-topic-filter-input"
@@ -284,9 +281,8 @@ const MqttTopicsTab: React.FC<MqttTopicsTabProps> = ({
             placeholder={t('workbench.editors.grid.description')}
             onChange={(description) => update({ ...row, description })}
             style={{
-              ...cellFont,
+              ...cellField,
               flex: 1,
-              padding: `${CELL_VERTICAL_PADDING}px 6px`,
               color: ctx.dim ? token.colorTextQuaternary : token.colorText,
             }}
           />

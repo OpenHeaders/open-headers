@@ -40,7 +40,8 @@
  *
  * Contracts live in `editable-grid-types.ts` (re-exported here for
  * callers); the row component in `SortableEditableRow.tsx`; shared
- * presentation constants in `editable-grid-styles.ts`.
+ * presentation in `editable-grid-styles.ts`. Every size it draws at is
+ * read from the editor's size step (`editor-sizes`).
  */
 
 import { EditOutlined, InfoCircleOutlined, MoreOutlined } from '@ant-design/icons';
@@ -53,6 +54,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { GoToIcon } from '@openheaders/ui/shared/icons';
 import { type InfoPopoverContent, InfoTrigger } from '@openheaders/ui/shared/info-popover';
+import { useEditorSizes } from '../editor-sizes';
 import type { GripResizeXEvent } from '../template-input';
 import {
   cellFont,
@@ -111,6 +113,10 @@ export function EditableGridTable<Row>({
 }: EditableGridTableProps<Row>): React.ReactElement {
   const { token } = theme.useToken();
   const t = useT();
+  const sizes = useEditorSizes();
+  const cellText = cellFont(sizes);
+  const headerLabel = headerLabelStyle(sizes);
+  const band = sizes.bandPadding;
   const effectiveKeyPlaceholder = keyPlaceholder ?? t('workbench.editors.grid.key');
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -343,7 +349,13 @@ export function EditableGridTable<Row>({
       type="text"
       icon={<EditOutlined />}
       onClick={() => (bulkMode ? exitBulk() : enterBulk())}
-      style={{ fontSize: 11, height: 20, padding: '0 6px', color: token.colorTextSecondary, flexShrink: 0 }}
+      style={{
+        fontSize: sizes.headerActionText,
+        height: sizes.headerAction,
+        padding: '0 6px',
+        color: token.colorTextSecondary,
+        flexShrink: 0,
+      }}
     >
       {bulkMode ? t('workbench.editors.grid.keyValue') : t('workbench.editors.grid.bulk')}
     </Button>
@@ -358,13 +370,19 @@ export function EditableGridTable<Row>({
       ref={resize.registerHeaderRef(col)}
       className={headerInfo?.[col] ? 'oh-info-hover-host' : undefined}
       style={{
-        ...headerLabelStyle,
+        ...headerLabel,
         // Bordered cells stretch to the header strip so the divider
         // spans its full height — the centered default would shrink an
         // empty or short cell's border to a floating tick.
         ...(withBorder ? { borderLeft: gridLine(token), alignSelf: 'stretch' } : null),
         ...(col === lastVisibleColumn && bulkToggleButton
-          ? { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '3px 4px 3px 10px' }
+          ? {
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              padding: `${sizes.headerActionPadding}px 4px ${sizes.headerActionPadding}px 10px`,
+            }
           : null),
       }}
     >
@@ -422,7 +440,7 @@ export function EditableGridTable<Row>({
           // show through as the rows pass behind.
           background: `linear-gradient(${token.colorFillAlter}, ${token.colorFillAlter}), ${token.colorBgContainer}`,
           borderBottom: gridLine(token),
-          fontSize: 12,
+          fontSize: sizes.cellText,
           fontWeight: 500,
           color: token.colorTextSecondary,
           position: 'sticky',
@@ -442,7 +460,7 @@ export function EditableGridTable<Row>({
                 onChange={(e) => toggleAll(e.target.checked)}
                 aria-label={t('workbench.editors.grid.selectAllAria')}
                 title={t('workbench.editors.grid.selectAllTitle')}
-                style={{ width: 14, height: 14, cursor: 'pointer' }}
+                style={{ width: sizes.check, height: sizes.check, cursor: 'pointer' }}
               />
             </span>
           ) : (
@@ -455,7 +473,7 @@ export function EditableGridTable<Row>({
             key={`aux-key-${String(i)}`}
             className={aux.info ? 'oh-info-hover-host' : undefined}
             style={{
-              ...headerLabelStyle,
+              ...headerLabel,
               ...(aux.divider ? { borderLeft: gridLine(token), alignSelf: 'stretch' } : null),
             }}
           >
@@ -469,7 +487,7 @@ export function EditableGridTable<Row>({
               key={`aux-value-${String(i)}`}
               className={aux.info ? 'oh-info-hover-host' : undefined}
               style={{
-                ...headerLabelStyle,
+                ...headerLabel,
                 ...(aux.divider ? { borderLeft: gridLine(token), alignSelf: 'stretch' } : null),
               }}
             >
@@ -488,8 +506,7 @@ export function EditableGridTable<Row>({
           autoSize={{ minRows: 6, maxRows: 18 }}
           variant="borderless"
           style={{
-            fontFamily: "'SF Mono', 'Fira Code', monospace",
-            fontSize: 12,
+            ...cellText,
             padding: '8px 12px',
             background: token.colorBgContainer,
           }}
@@ -512,7 +529,7 @@ export function EditableGridTable<Row>({
                 size="small"
                 icon={<GoToIcon />}
                 onClick={s.action.onClick}
-                style={{ fontSize: 12, height: 20, padding: '0 4px', flexShrink: 0 }}
+                style={{ fontSize: sizes.cellText, height: sizes.rowAction, padding: '0 4px', flexShrink: 0 }}
               >
                 {s.action.label}
               </Button>
@@ -547,8 +564,8 @@ export function EditableGridTable<Row>({
                       disabled={!s.onToggle}
                       onChange={(e) => s.onToggle?.(e.target.checked)}
                       style={{
-                        width: 14,
-                        height: 14,
+                        width: sizes.check,
+                        height: sizes.check,
                         cursor: s.onToggle ? 'pointer' : 'default',
                         opacity: s.enabled ? 0.65 : 1,
                       }}
@@ -557,8 +574,8 @@ export function EditableGridTable<Row>({
                 )}
                 <span
                   style={{
-                    ...cellFont,
-                    padding: '6px 10px',
+                    ...cellText,
+                    padding: `${band}px 10px`,
                     color: s.enabled ? token.colorText : token.colorTextQuaternary,
                     display: 'flex',
                     alignItems: 'center',
@@ -610,13 +627,13 @@ export function EditableGridTable<Row>({
                     {s.editableValue?.prefix && (
                       <span
                         style={{
-                          ...cellFont,
+                          ...cellText,
                           flexShrink: 0,
                           // Pin to the field's first line — matching top
                           // padding — so the prefix doesn't float to
                           // mid-height when the field expands.
                           alignSelf: 'flex-start',
-                          padding: '6px 0 6px 10px',
+                          padding: `${band}px 0 ${band}px 10px`,
                           color: valueColor,
                           ...struck,
                         }}
@@ -635,10 +652,11 @@ export function EditableGridTable<Row>({
                         onResizeX={showDescriptionColumn ? handleValueGripResizeX : undefined}
                         ariaLabel={t('workbench.editors.grid.suggestionValueAria', { key: s.key })}
                         style={{
-                          ...cellFont,
+                          ...cellText,
                           flex: 1,
                           minWidth: 0,
-                          padding: s.editableValue.prefix ? '6px 10px 6px 2px' : '6px 10px',
+                          minHeight: sizes.row,
+                          padding: s.editableValue.prefix ? `${band}px 10px ${band}px 2px` : `${band}px 10px`,
                           color: valueColor,
                           ...struck,
                         }}
@@ -659,10 +677,10 @@ export function EditableGridTable<Row>({
                             }
                           }}
                           style={{
-                            ...cellFont,
+                            ...cellText,
                             flex: 1,
                             minWidth: 0,
-                            padding: '6px 10px',
+                            padding: `${band}px 10px`,
                             color: valueColor,
                             overflow: 'hidden',
                             cursor: 'default',
@@ -689,8 +707,8 @@ export function EditableGridTable<Row>({
                 {showDescriptionColumn && (
                   <span
                     style={{
-                      padding: '6px 4px 6px 10px',
-                      fontSize: 12,
+                      padding: `${band}px 4px ${band}px 10px`,
+                      fontSize: sizes.cellText,
                       borderLeft: gridLine(token),
                       display: 'flex',
                       alignItems: 'center',

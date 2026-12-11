@@ -14,6 +14,8 @@
  * it stands now — asks first, as "Send again" does. The copy stays as typed
  * after a send, with a line that says how it went and leads to the new row.
  *
+ * The copy is drawn at the size of the pane it stands in (`editor-sizes`).
+ *
  * Nothing of a copy is saved. Its mark says it holds changes that were not
  * sent: it differs from the request as read, or as last sent from here.
  */
@@ -23,6 +25,7 @@ import type { EditedRequest, SendAgainRequest } from '@openheaders/core/request-
 import { ShortcutHintTitle } from '@openheaders/ui/components/ShortcutKbd';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { isMac } from '@openheaders/ui/shared/platform';
+import { EditorSizesProvider } from '@openheaders/ui/workbench/components/editor-sizes/EditorSizesProvider';
 import BodyTab from '@openheaders/ui/workbench/components/request-editor/BodyTab';
 import type { Draft } from '@openheaders/ui/workbench/components/request-editor/draft';
 import HeadersTab from '@openheaders/ui/workbench/components/request-editor/HeadersTab';
@@ -157,95 +160,97 @@ const RequestEditForm: React.FC<RequestEditFormProps> = ({
   const sentRequestId = outcome?.ok ? findSentRequest(outcome.sent) : null;
 
   return (
-    <div
-      className="dt-storagedoc"
-      data-testid="oh-request-edit"
-      tabIndex={-1}
-      style={{ outline: 'none' }}
-      onKeyDownCapture={handleKeyDown}
-    >
-      <div className="dt-storagedoc-toolbar">
-        <RequestUrlBar draft={draft} setDraft={setDraft} onSend={press} />
-        {question ? (
-          <SendAgainAsk question={question} open={asking} onOpenChange={setAsking} onConfirm={() => send(true)}>
-            {sendButton}
-          </SendAgainAsk>
-        ) : (
-          <Tooltip
-            placement="bottom"
-            title={
-              <ShortcutHintTitle label={SEND_SHORTCUT}>{t('workbench.editors.request.send.label')}</ShortcutHintTitle>
-            }
-          >
-            {sendButton}
-          </Tooltip>
-        )}
-      </div>
-      {outcome?.ok && (
-        <div className="dt-storagedoc-note" data-testid="oh-request-edit-sent">
-          {t('panel.inspector.requestEdit.sent', { status: outcome.status })}
-          {sentRequestId !== null && (
-            <button type="button" className="dt-storagedoc-note-action" onClick={() => onOpenRequest(sentRequestId)}>
-              {t('panel.inspector.requestEdit.showSent')}
-            </button>
-          )}
-        </div>
-      )}
-      {why && (
-        <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert" data-testid="oh-request-edit-cannot">
-          {why.sentence}
-          {why.control != null && <span className="dt-again-way">{why.control}</span>}
-        </div>
-      )}
-      <div style={{ flex: '0 0 auto', padding: '4px 12px 0' }}>
-        <Tabs
-          size="small"
-          activeKey={activeTab}
-          onChange={(key) => setActiveTab(key as TabKey)}
-          items={tabItems}
-          className="rules-request-tabs"
-          tabBarStyle={{ marginBottom: 0 }}
-        />
-      </div>
+    <EditorSizesProvider step="dense">
       <div
-        className="dt-storagedoc-source dt-scrollbar"
-        style={{ overflow: 'auto', overscrollBehavior: 'none', padding: '0 12px' }}
+        className="dt-storagedoc"
+        data-testid="oh-request-edit"
+        tabIndex={-1}
+        style={{ outline: 'none' }}
+        onKeyDownCapture={handleKeyDown}
       >
-        <div style={{ padding: '10px 0', flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
-          {activeTab === 'params' && (
-            <ParamsTab
-              rows={draft.params}
-              onChange={(params) => setDraft((d) => ({ ...d, params }))}
-              pathRows={draft.pathParams}
-              onPathChange={(pathParams) => setDraft((d) => ({ ...d, pathParams }))}
-              url={draft.url}
-              auth={draft.auth}
-            />
+        <div className="dt-storagedoc-toolbar">
+          <RequestUrlBar draft={draft} setDraft={setDraft} onSend={press} />
+          {question ? (
+            <SendAgainAsk question={question} open={asking} onOpenChange={setAsking} onConfirm={() => send(true)}>
+              {sendButton}
+            </SendAgainAsk>
+          ) : (
+            <Tooltip
+              placement="bottom"
+              title={
+                <ShortcutHintTitle label={SEND_SHORTCUT}>{t('workbench.editors.request.send.label')}</ShortcutHintTitle>
+              }
+            >
+              {sendButton}
+            </Tooltip>
           )}
-          {activeTab === 'headers' && (
-            <HeadersTab
-              rows={draft.headers}
-              onChange={(headers) => setDraft((d) => ({ ...d, headers }))}
-              body={draft.body}
-              auth={draft.auth}
-              listsAutoHeaders={false}
-            />
-          )}
-          {activeTab === 'body' &&
-            (copy.bodyIsBytes ? (
-              <span className="dt-col-muted" data-testid="oh-request-edit-body-bytes">
-                {t('panel.inspector.requestEdit.bodyNotText')}
-              </span>
-            ) : (
-              <BodyTab
-                body={draft.body}
-                onChange={(body) => setDraft((d) => ({ ...d, body }))}
-                offersFormData={false}
+        </div>
+        {outcome?.ok && (
+          <div className="dt-storagedoc-note" data-testid="oh-request-edit-sent">
+            {t('panel.inspector.requestEdit.sent', { status: outcome.status })}
+            {sentRequestId !== null && (
+              <button type="button" className="dt-storagedoc-note-action" onClick={() => onOpenRequest(sentRequestId)}>
+                {t('panel.inspector.requestEdit.showSent')}
+              </button>
+            )}
+          </div>
+        )}
+        {why && (
+          <div className="dt-storagedoc-note dt-storagedoc-note--error" role="alert" data-testid="oh-request-edit-cannot">
+            {why.sentence}
+            {why.control != null && <span className="dt-again-way">{why.control}</span>}
+          </div>
+        )}
+        <div style={{ flex: '0 0 auto', padding: '4px 12px 0' }}>
+          <Tabs
+            size="small"
+            activeKey={activeTab}
+            onChange={(key) => setActiveTab(key as TabKey)}
+            items={tabItems}
+            className="rules-request-tabs"
+            tabBarStyle={{ marginBottom: 0 }}
+          />
+        </div>
+        <div
+          className="dt-storagedoc-source dt-scrollbar"
+          style={{ overflow: 'auto', overscrollBehavior: 'none', padding: '0 12px' }}
+        >
+          <div style={{ padding: '10px 0', flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
+            {activeTab === 'params' && (
+              <ParamsTab
+                rows={draft.params}
+                onChange={(params) => setDraft((d) => ({ ...d, params }))}
+                pathRows={draft.pathParams}
+                onPathChange={(pathParams) => setDraft((d) => ({ ...d, pathParams }))}
+                url={draft.url}
+                auth={draft.auth}
               />
-            ))}
+            )}
+            {activeTab === 'headers' && (
+              <HeadersTab
+                rows={draft.headers}
+                onChange={(headers) => setDraft((d) => ({ ...d, headers }))}
+                body={draft.body}
+                auth={draft.auth}
+                listsAutoHeaders={false}
+              />
+            )}
+            {activeTab === 'body' &&
+              (copy.bodyIsBytes ? (
+                <span className="dt-col-muted" data-testid="oh-request-edit-body-bytes">
+                  {t('panel.inspector.requestEdit.bodyNotText')}
+                </span>
+              ) : (
+                <BodyTab
+                  body={draft.body}
+                  onChange={(body) => setDraft((d) => ({ ...d, body }))}
+                  offersFormData={false}
+                />
+              ))}
+          </div>
         </div>
       </div>
-    </div>
+    </EditorSizesProvider>
   );
 };
 

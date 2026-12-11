@@ -26,14 +26,22 @@ export function resolvePrimaryColor(variant: ThemeVariant, accentColor: string):
   return variant.honorsAccentColor ? accentColor : (variant.antdTokens.colorPrimary ?? accentColor);
 }
 
-export function buildAntTheme(input: AntThemeInput): ThemeConfig {
-  const { variant, isDarkMode, isCompactMode, accentColor, uiScale, fontFamily } = input;
-  const primaryColor = resolvePrimaryColor(variant, accentColor);
+/** The algorithms of an appearance: its mode, its density step when it has one, its dark links. */
+export function resolveAntAlgorithm(
+  input: Pick<AntThemeInput, 'variant' | 'isDarkMode' | 'isCompactMode' | 'accentColor'>,
+): NonNullable<ThemeConfig['algorithm']> {
+  const { variant, isDarkMode, isCompactMode, accentColor } = input;
   const algorithms: Array<typeof theme.darkAlgorithm> = [isDarkMode ? theme.darkAlgorithm : theme.defaultAlgorithm];
   if (isCompactMode) algorithms.push(theme.compactAlgorithm);
   // Dark links read in a pale tint of the primary — see link-tokens.
-  if (isDarkMode) algorithms.push(darkLinkAlgorithm(primaryColor));
-  const algorithm = algorithms.length === 1 ? algorithms[0] : algorithms;
+  if (isDarkMode) algorithms.push(darkLinkAlgorithm(resolvePrimaryColor(variant, accentColor)));
+  return algorithms.length === 1 ? algorithms[0] : algorithms;
+}
+
+export function buildAntTheme(input: AntThemeInput): ThemeConfig {
+  const { variant, accentColor, uiScale, fontFamily } = input;
+  const primaryColor = resolvePrimaryColor(variant, accentColor);
+  const algorithm = resolveAntAlgorithm(input);
   const token = {
     ...variant.antdTokens,
     // Accent color is user-controlled only on variants that opt in.

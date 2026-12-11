@@ -23,6 +23,7 @@ import { ensureScheme, needsSchemeNormalization } from '@openheaders/ui/shared/f
 import { useImportText } from '../../hooks/ImportTextContext';
 import HttpMethodSelect from '../shared/HttpMethodSelect';
 import { type Draft, derivePathParamRows, draftParamsToQueryParams, mergeParamsFromUrl } from './draft';
+import { centredLinePadding, useEditorSizes } from '../editor-sizes';
 import { TEMPLATE_INPUT_LINE_HEIGHT, TemplateInput, type TemplateInputPathParams } from '../template-input';
 
 interface RequestUrlBarProps {
@@ -34,6 +35,7 @@ interface RequestUrlBarProps {
 
 const RequestUrlBar: React.FC<RequestUrlBarProps> = ({ draft, setDraft, onSend }) => {
   const t = useT();
+  const sizes = useEditorSizes();
   const importText = useImportText();
   const pathParams = useMemo<TemplateInputPathParams>(
     () => ({
@@ -100,12 +102,12 @@ const RequestUrlBar: React.FC<RequestUrlBarProps> = ({ draft, setDraft, onSend }
             width: '100%',
             minWidth: 0,
             fontFamily: "'SF Mono', monospace",
-            fontSize: 12,
-            // Center the collapsed line inside the 24px min-height with
-            // symmetric padding — padding (unlike a taller line-height)
-            // keeps the line box identical collapsed vs focus-expanded,
-            // so the text doesn't shift vertically on click.
-            padding: `${(24 - 12 * TEMPLATE_INPUT_LINE_HEIGHT) / 2}px 7px`,
+            fontSize: sizes.cellText,
+            // Center the collapsed line inside the small field's height
+            // with symmetric padding — padding (unlike a taller
+            // line-height) keeps the line box identical collapsed vs
+            // focus-expanded, so the text doesn't shift vertically on click.
+            padding: `${centredLinePadding(sizes.control, sizes.cellText, TEMPLATE_INPUT_LINE_HEIGHT)}px 7px`,
           }}
           onPressEnter={onSend}
           // Pasting a curl command routes into the curl import flow

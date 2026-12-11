@@ -38,6 +38,7 @@ import { createPortal } from 'react-dom';
 import './template-input.css';
 import { useSettingValue } from '../../settings/hooks';
 import { getCaretOffset, setCaretOffset } from './caret';
+import { useEditorSizes } from '../editor-sizes';
 import { createActionLabel } from './create-target';
 import { buildEditableStyle, splitLayoutSurfaceStyle } from './editable-style';
 import { type RefState, renderHighlightedHtml, TEMPLATE_REGEX } from './highlight';
@@ -65,7 +66,7 @@ const TemplateInput = forwardRef<HTMLDivElement, TemplateInputProps>(
       onResizeX,
       allowClear = false,
       placeholder = '',
-      size = 'middle',
+      size: sizeProp,
       variant = 'outlined',
       disableSuggestions = false,
       style,
@@ -91,6 +92,9 @@ const TemplateInput = forwardRef<HTMLDivElement, TemplateInputProps>(
   ) => {
     const sessionLocked = useSessionLocked();
     const disabled = disabledProp || sessionLocked;
+    // A field that names no size takes the one of the editor around it.
+    const sizes = useEditorSizes();
+    const size = sizeProp ?? sizes.field;
     const editableRef = useRef<HTMLDivElement | null>(null);
     const mergedRef = useCallback(
       (instance: HTMLDivElement | null) => {
@@ -295,6 +299,7 @@ const TemplateInput = forwardRef<HTMLDivElement, TemplateInputProps>(
 
     const editableStyle = buildEditableStyle({
       size,
+      sizes,
       variant,
       status,
       isFocused,

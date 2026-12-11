@@ -23,7 +23,7 @@
 
 import { UiThemeProvider } from './ui-theme';
 import { getCapability } from '@openheaders/core/capabilities';
-import { buildAntTheme, getVariant, type ThemeVariant } from '@openheaders/ui/themes';
+import { buildAntTheme, getVariant, resolveAntAlgorithm, type ThemeVariant } from '@openheaders/ui/themes';
 // Concrete modules, not the settings barrel — the barrel reaches
 // SettingsProvider's schema side-effect chain, which loops back into
 // this context layer and closes a chunk-level import cycle at build
@@ -31,7 +31,7 @@ import { buildAntTheme, getVariant, type ThemeVariant } from '@openheaders/ui/th
 import { useSettingValue } from '@openheaders/ui/workbench/settings/hooks';
 import { set as setSettingValue } from '@openheaders/ui/workbench/settings/store';
 import { resolveAppearanceFontFamily } from '@openheaders/ui/workbench/settings/schema/appearance';
-import { ConfigProvider, theme as antdTheme } from 'antd';
+import { ConfigProvider, type ThemeConfig, theme as antdTheme } from 'antd';
 import type React from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
@@ -50,6 +50,8 @@ interface ThemeContextValue {
   monacoTheme: string;
   /** The chrome's scale — for a surface that sizes itself in pixels, outside the theme's tokens. */
   uiScale: number;
+  /** The theme's algorithm with no density step — for a surface that draws at sizes of its own. */
+  baseAlgorithm: NonNullable<ThemeConfig['algorithm']>;
 }
 
 // Sentinel default — ThemeProvider always overrides this. The variant
@@ -66,6 +68,7 @@ export const ThemeContext = createContext<ThemeContextValue>({
   variant: DEFAULT_VARIANT,
   monacoTheme: DEFAULT_VARIANT.monacoTheme,
   uiScale: 1,
+  baseAlgorithm: antdTheme.defaultAlgorithm,
 });
 
 export const useTheme = (): ThemeContextValue => useContext(ThemeContext);
@@ -148,6 +151,11 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     [variant, isDarkMode, isCompactMode, accentColor, uiScale, fontFamily],
   );
 
+  const baseAlgorithm = useMemo(
+    () => resolveAntAlgorithm({ variant, isDarkMode, isCompactMode: false, accentColor }),
+    [variant, isDarkMode, accentColor],
+  );
+
   // The chrome the host paints outside the document — the Windows /
   // Linux title-bar overlay — takes the top bar's palette under the
   // active variant (`colorBgLayout` under `colorText`, what TopBar
@@ -172,6 +180,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
         variant,
         monacoTheme: variant.monacoTheme,
         uiScale,
+        baseAlgorithm,
       }}
     >
       <ConfigProvider theme={antTheme}>

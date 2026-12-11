@@ -1,10 +1,14 @@
 /**
- * Presentation constants + injected hover CSS shared by the
- * `EditableGridTable` shell and its `SortableEditableRow` rows.
+ * Presentation shared by the `EditableGridTable` shell, its
+ * `SortableEditableRow` rows and the cells its callers draw: the
+ * hairlines, the column floors, the styles a size step gives a cell and
+ * a header (`editor-sizes`), and the injected hover CSS.
  */
 
 import type { GlobalToken } from 'antd/es/theme/interface';
 import type React from 'react';
+import { centredLinePadding, type EditorSizes } from '../editor-sizes';
+import { TEMPLATE_INPUT_LINE_HEIGHT } from '../template-input';
 
 // The grid's hairlines — the frame, the header's rule, the row
 // separators, the column dividers — read the theme's secondary FILL,
@@ -41,28 +45,41 @@ export const RESIZE_DRAG_MIN_WIDTH = 90;
 // scroll their own overflow internally.
 export const DEFAULT_COLUMN_WIDTH = `minmax(${RESIZE_MIN_WIDTH}px, 1fr)`;
 
-export const cellFont: React.CSSProperties = {
-  fontFamily: "'SF Mono', 'Fira Code', monospace",
-  fontSize: 12,
-};
+/** A cell's text: the monospace face at the step's cell size. */
+export function cellFont(sizes: EditorSizes): React.CSSProperties {
+  return { fontFamily: "'SF Mono', 'Fira Code', monospace", fontSize: sizes.cellText };
+}
 
-// One collapsed-cell line height (matches the cell field's middle
-// minHeight). Rows top-align (`align-items: start`) so an expanded cell's
-// first line lines up with its siblings; giving the small leading/
-// trailing controls this min-height keeps them on that first line
-// instead of floating to the top of a grown row.
-export const ROW_CONTROL_HEIGHT = 32;
+/** A template field that fills its cell: one collapsed line centred in
+ *  the row by symmetric padding. Padding (unlike a taller line-height)
+ *  keeps the line box the same collapsed and focus-expanded, so the
+ *  text does not shift when a click expands the row. */
+export function centredCellField(sizes: EditorSizes): React.CSSProperties {
+  return {
+    ...cellFont(sizes),
+    minHeight: sizes.row,
+    padding: `${centredLinePadding(sizes.row, sizes.cellText, TEMPLATE_INPUT_LINE_HEIGHT)}px 6px`,
+  };
+}
+
+/** A template field beside another control in its cell (a kind picker,
+ *  a file list): the cell's own padding above and below. */
+export function besideControlCellField(sizes: EditorSizes): React.CSSProperties {
+  return { ...cellFont(sizes), minHeight: sizes.row, padding: `${sizes.cellPadding}px 6px` };
+}
 
 // Column-header label cell. `min-width: 0` + ellipsis so the label
 // truncates within its (possibly narrow) flex column instead of
 // spilling into the neighbouring column / trailing actions.
-export const headerLabelStyle: React.CSSProperties = {
-  padding: '6px 10px',
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
+export function headerLabelStyle(sizes: EditorSizes): React.CSSProperties {
+  return {
+    padding: `${sizes.bandPadding}px 10px`,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  };
+}
 
 // Hover-reveal for the drag handle + delete button (same transition so
 // the row controls appear/disappear together), the hover highlight for

@@ -25,6 +25,7 @@ import LiveVariableEditor from '../live/LiveVariableEditor';
 import LiveWorkflowEditor from '../live/LiveWorkflowEditor';
 import MockEditorTab from '../mock/MockEditorTab';
 import type { StepRequestOpeners } from '../live/step-facts';
+import { EditorSizesProvider } from '../editor-sizes';
 import GraphqlRequestEditorTab from '../graphql-request-editor/GraphqlRequestEditorTab';
 import GrpcRequestEditorTab from '../grpc-request-editor/GrpcRequestEditorTab';
 import MqttRequestEditorTab from '../mqtt-request-editor/MqttRequestEditorTab';
@@ -515,102 +516,112 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   }
   if (tab.mode === 'request-edit' && tab.requestUid) {
     return (
-      <RequestEditor
-        mode="request-edit"
-        requestUid={tab.requestUid}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenPackageLibrary={openScriptPackages}
-        onOpenResponseExample={openResponseExampleTab}
-        onOpenGraphqlRequest={openGraphqlRequestEditTab}
-        onOpenContainerAuth={openContainerAuth}
-        onOpenContainerScripts={openContainerScripts}
-        onOpenContainerSettings={openContainerSettings}
-        mayConvertToGraphql={editorOffers.request.convertToGraphql}
-        mayCreateWorkflow={createOffers.workflow}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
-        onExtractToWorkflow={(target, seedStep) => {
-          if (target === 'new') {
-            openCreateLiveWorkflow({ seedSteps: [seedStep] });
-            return;
-          }
-          const wf = liveWorkflows.find((w) => w.uid === target.workflowUid);
-          openLiveWorkflowEdit(target.workflowUid, wf?.name ?? t('workbench.shell.fallback.workflow'), [seedStep]);
-        }}
-      />
+      <EditorSizesProvider step="compact">
+        <RequestEditor
+          mode="request-edit"
+          requestUid={tab.requestUid}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenPackageLibrary={openScriptPackages}
+          onOpenResponseExample={openResponseExampleTab}
+          onOpenGraphqlRequest={openGraphqlRequestEditTab}
+          onOpenContainerAuth={openContainerAuth}
+          onOpenContainerScripts={openContainerScripts}
+          onOpenContainerSettings={openContainerSettings}
+          mayConvertToGraphql={editorOffers.request.convertToGraphql}
+          mayCreateWorkflow={createOffers.workflow}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+          registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
+          onExtractToWorkflow={(target, seedStep) => {
+            if (target === 'new') {
+              openCreateLiveWorkflow({ seedSteps: [seedStep] });
+              return;
+            }
+            const wf = liveWorkflows.find((w) => w.uid === target.workflowUid);
+            openLiveWorkflowEdit(target.workflowUid, wf?.name ?? t('workbench.shell.fallback.workflow'), [seedStep]);
+          }}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'grpc-edit' && tab.grpcRequestUid) {
     return (
-      <GrpcRequestEditorTab
-        grpcRequestUid={tab.grpcRequestUid}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenGrpcResponseExample={openGrpcResponseExampleTab}
-        onOpenContainerAuth={openContainerAuth}
-        onOpenContainerScripts={openContainerScripts}
-        onOpenContainerSettings={openContainerSettings}
-        onOpenPackageLibrary={openScriptPackages}
-        mayImportSpec={createOffers.spec}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-      />
+      <EditorSizesProvider step="compact">
+        <GrpcRequestEditorTab
+          grpcRequestUid={tab.grpcRequestUid}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenGrpcResponseExample={openGrpcResponseExampleTab}
+          onOpenContainerAuth={openContainerAuth}
+          onOpenContainerScripts={openContainerScripts}
+          onOpenContainerSettings={openContainerSettings}
+          onOpenPackageLibrary={openScriptPackages}
+          mayImportSpec={createOffers.spec}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'websocket-edit' && tab.websocketRequestUid) {
     return (
-      <WebSocketRequestEditorTab
-        websocketRequestUid={tab.websocketRequestUid}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenWsResponseExample={openWsResponseExampleTab}
-        onOpenContainerAuth={openContainerAuth}
-        onOpenContainerScripts={openContainerScripts}
-        onOpenContainerSettings={openContainerSettings}
-        onOpenPackageLibrary={openScriptPackages}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-      />
+      <EditorSizesProvider step="compact">
+        <WebSocketRequestEditorTab
+          websocketRequestUid={tab.websocketRequestUid}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenWsResponseExample={openWsResponseExampleTab}
+          onOpenContainerAuth={openContainerAuth}
+          onOpenContainerScripts={openContainerScripts}
+          onOpenContainerSettings={openContainerSettings}
+          onOpenPackageLibrary={openScriptPackages}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'mqtt-edit' && tab.mqttRequestUid) {
     return (
-      <MqttRequestEditorTab
-        mqttRequestUid={tab.mqttRequestUid}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenMqttResponseExample={openMqttResponseExampleTab}
-        onOpenContainerAuth={openContainerAuth}
-        onOpenContainerScripts={openContainerScripts}
-        onOpenContainerSettings={openContainerSettings}
-        onOpenPackageLibrary={openScriptPackages}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-      />
+      <EditorSizesProvider step="compact">
+        <MqttRequestEditorTab
+          mqttRequestUid={tab.mqttRequestUid}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenMqttResponseExample={openMqttResponseExampleTab}
+          onOpenContainerAuth={openContainerAuth}
+          onOpenContainerScripts={openContainerScripts}
+          onOpenContainerSettings={openContainerSettings}
+          onOpenPackageLibrary={openScriptPackages}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'graphql-edit' && tab.graphqlRequestUid) {
     return (
-      <GraphqlRequestEditorTab
-        graphqlRequestUid={tab.graphqlRequestUid}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenResponseExample={openResponseExampleTab}
-        onOpenContainerAuth={openContainerAuth}
-        onOpenContainerScripts={openContainerScripts}
-        onOpenContainerSettings={openContainerSettings}
-        onOpenPackageLibrary={openScriptPackages}
-        mayImportSpec={createOffers.spec}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-      />
+      <EditorSizesProvider step="compact">
+        <GraphqlRequestEditorTab
+          graphqlRequestUid={tab.graphqlRequestUid}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenResponseExample={openResponseExampleTab}
+          onOpenContainerAuth={openContainerAuth}
+          onOpenContainerScripts={openContainerScripts}
+          onOpenContainerSettings={openContainerSettings}
+          onOpenPackageLibrary={openScriptPackages}
+          mayImportSpec={createOffers.spec}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'rule-create') {
@@ -637,23 +648,25 @@ const WorkbenchTabBody: React.FC<WorkbenchTabBodyProps> = ({
   }
   if (tab.mode === 'request-create') {
     return (
-      <RequestEditor
-        mode="request-create"
-        draftName={tab.draftName ?? tab.label}
-        workspaceId={editingScopeWorkspaceId}
-        onOpenPackageLibrary={openScriptPackages}
-        seedRequestContent={tab.seedRequestContent}
-        preferredCollectionId={tab.preferredCollectionId}
-        preferredFolderPath={tab.preferredFolderPath}
-        mayConvertToGraphql={editorOffers.request.convertToGraphql}
-        mayCreateWorkflow={createOffers.workflow}
-        maySaveResponse={editorOffers.request.saveResponse}
-        maySendAtServer={editorOffers.request.sendAtServer}
-        onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
-        registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
-        registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
-        onSaveDraft={(draftData) => onRequestSaveDraft(tab.id, draftData)}
-      />
+      <EditorSizesProvider step="compact">
+        <RequestEditor
+          mode="request-create"
+          draftName={tab.draftName ?? tab.label}
+          workspaceId={editingScopeWorkspaceId}
+          onOpenPackageLibrary={openScriptPackages}
+          seedRequestContent={tab.seedRequestContent}
+          preferredCollectionId={tab.preferredCollectionId}
+          preferredFolderPath={tab.preferredFolderPath}
+          mayConvertToGraphql={editorOffers.request.convertToGraphql}
+          mayCreateWorkflow={createOffers.workflow}
+          maySaveResponse={editorOffers.request.saveResponse}
+          maySendAtServer={editorOffers.request.sendAtServer}
+          onDirtyChange={(dirty) => handleDirtyChange(tab.id, dirty)}
+          registerSaveRef={(saveFn) => registerSaveRef(tab.id, saveFn)}
+          registerDuplicateRef={(fn) => registerRequestDuplicateRef(tab.id, fn)}
+          onSaveDraft={(draftData) => onRequestSaveDraft(tab.id, draftData)}
+        />
+      </EditorSizesProvider>
     );
   }
   if (tab.mode === 'grpc-response-example' && tab.grpcResponseExampleUid) {

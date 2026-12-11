@@ -16,7 +16,9 @@ import { Button, Tooltip, theme } from 'antd';
 import type React from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { GoToIcon } from '@openheaders/ui/shared/icons';
-import { TEMPLATE_INPUT_LINE_HEIGHT, TemplateInput } from '../template-input';
+import { useEditorSizes } from '../editor-sizes';
+import { TemplateInput } from '../template-input';
+import { centredCellField } from './editable-grid-styles';
 import type { AuxColumn, EditableGridTableProps } from './editable-grid-types';
 import {
   type BulkEditConfig,
@@ -107,18 +109,6 @@ const KV_ADAPTER: EditableRowAdapter<KeyValueRow> = {
   isEmpty: (r) => !r.key && !r.value && !r.description,
 };
 
-const cellFont: React.CSSProperties = {
-  fontFamily: "'SF Mono', 'Fira Code', monospace",
-  fontSize: 12,
-};
-
-// Center the collapsed single line inside the 32px cell with symmetric
-// padding. Padding (unlike a taller line-height) keeps the line box
-// metrics identical between the collapsed and focus-expanded states, so
-// the text doesn't shift vertically when a click expands the row.
-const CELL_LINE_PX = 12 * TEMPLATE_INPUT_LINE_HEIGHT;
-const CELL_VERTICAL_PADDING = (32 - CELL_LINE_PX) / 2;
-
 const KeyValueTable: React.FC<KeyValueTableProps> = ({
   rows,
   onChange,
@@ -136,6 +126,8 @@ const KeyValueTable: React.FC<KeyValueTableProps> = ({
 }) => {
   const { token } = theme.useToken();
   const t = useT();
+  const sizes = useEditorSizes();
+  const cellField = centredCellField(sizes);
   const effectiveKeyPlaceholder = keyPlaceholder ?? t('workbench.editors.grid.key');
   const effectiveValuePlaceholder = valuePlaceholder ?? t('workbench.editors.grid.value');
 
@@ -168,9 +160,8 @@ const KeyValueTable: React.FC<KeyValueTableProps> = ({
         placeholder={placeholder}
         onChange={(next) => update(set(row, next))}
         style={{
-          ...cellFont,
+          ...cellField,
           flex: 1,
-          padding: `${CELL_VERTICAL_PADDING}px 6px`,
           color: ctx.dim ? token.colorTextQuaternary : token.colorText,
         }}
       />
@@ -207,10 +198,9 @@ const KeyValueTable: React.FC<KeyValueTableProps> = ({
             onChange={(next) => update({ ...row, value: next })}
             onResizeX={ctx.onValueResizeX}
             style={{
-              ...cellFont,
+              ...cellField,
               flex: 1,
               minWidth: 0,
-              padding: `${CELL_VERTICAL_PADDING}px 6px`,
               color: ctx.dim ? token.colorTextQuaternary : token.colorText,
               ...(warning ? { textDecoration: 'line-through', textDecorationThickness: 1 } : null),
             }}
@@ -235,7 +225,7 @@ const KeyValueTable: React.FC<KeyValueTableProps> = ({
                 size="small"
                 icon={<GoToIcon />}
                 onClick={warning.action.onClick}
-                style={{ fontSize: 12, height: 20, padding: '0 4px', flexShrink: 0 }}
+                style={{ fontSize: sizes.cellText, height: sizes.rowAction, padding: '0 4px', flexShrink: 0 }}
               >
                 {warning.action.label}
               </Button>
