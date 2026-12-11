@@ -46,7 +46,8 @@
  * type a body is written under, the status a response is; and what the
  * entries of a map the text takes one more under and one out of have
  * (`drawEntries`): an operation's responses, and at their foot a body's
- * content types and a response's headers.
+ * content types and a response's headers; and how a value of data the
+ * text takes anew whole is (`drawData`): an example's.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -57,6 +58,7 @@ import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import {
   ActionMark,
+  type DrawData,
   type DrawEntries,
   type DrawList,
   type DrawMark,
@@ -155,6 +157,8 @@ interface SpecVisualRowProps {
   drawName: DrawName | undefined;
   /** What writes an entry more and takes one out; undefined where the text takes no edit from the page. */
   drawEntries: DrawEntries | undefined;
+  /** How a value of data the text takes anew whole is drawn; undefined where the text takes no edit from the page. */
+  drawData: DrawData | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -178,6 +182,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawWays,
   drawName,
   drawEntries,
+  drawData,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -335,6 +340,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawWays={drawWays}
             drawName={drawName}
             drawEntries={drawEntries}
+            drawData={drawData}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

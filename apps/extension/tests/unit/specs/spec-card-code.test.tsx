@@ -10,6 +10,8 @@ interface Given {
   variableAutoComplete?: boolean;
   minHeight?: number;
   onEditorMount?: (editor: unknown, monacoApi: unknown) => void;
+  wordWrapOverride?: string;
+  cornerExtra?: unknown;
 }
 
 const given = vi.hoisted(() => ({ last: null as Given | null }));
@@ -43,7 +45,7 @@ afterEach(() => {
 });
 
 describe('a part’s own lines as code', () => {
-  it('is the app’s code view, read only, in the syntax the lines are written in, with no variable in it dressed', () => {
+  it('is the app’s code view, read only, in the syntax the lines are written in, its long lines wrapped, with no variable in it dressed', () => {
     render(<SpecCardCode text={'type: object'} syntax="yaml" />);
     expect(screen.getByTestId('spec-card-code').getAttribute('data-syntax')).toBe('yaml');
     expect(given.last).toMatchObject({
@@ -51,6 +53,7 @@ describe('a part’s own lines as code', () => {
       language: 'yaml',
       readOnly: true,
       variableAutoComplete: false,
+      wordWrapOverride: 'on',
     });
     cleanup();
     render(<SpecCardCode text={'{}'} syntax="json" />);
@@ -71,6 +74,15 @@ describe('a part’s own lines as code', () => {
     content.height = 900;
     act(() => said.changed());
     expect(given.last?.minHeight).toBe(340);
+  });
+
+  it('stands what its host gives it in the view’s corner, and nothing there without', () => {
+    render(<SpecCardCode text={'{}'} syntax="json" />);
+    expect(given.last?.cornerExtra).toBeNull();
+    cleanup();
+    const mark = <button type="button">out</button>;
+    render(<SpecCardCode text={'{}'} syntax="json" corner={mark} />);
+    expect(given.last?.cornerExtra).toBe(mark);
   });
 
   it('starts a long text at seventeen lines', () => {

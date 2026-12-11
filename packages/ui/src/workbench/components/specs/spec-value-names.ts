@@ -16,11 +16,16 @@
  * which names the entries go by: an entry takes none of those, so none
  * of them is among the known ones.
  *
+ * An example a content type names goes by a name its author chose, of
+ * no set (`openapi-examples`): one more takes any text none beside it
+ * goes by, and none is known for it.
+ *
  * A part's own name is its row's to write (`planSpecRename`), and is
  * none here. A card says where a name is written, and no more: a view
  * that changes no text asks nothing here.
  */
 
+import { OPENAPI_EXAMPLE, openApiExampleNameFits, openApiExamplesAt } from './openapi-examples';
 import {
   openApiKnownNamesUnder,
   openApiNameFits,
@@ -29,7 +34,7 @@ import {
 } from './openapi-open-sets';
 import type { OpenApiReading } from './openapi-reading';
 import type { SpecCardSource } from './spec-card';
-import { isRecord, valueAt } from './spec-doc-values';
+import { isRecord, own, valueAt } from './spec-doc-values';
 import { takesEntriesAt } from './spec-reading';
 import type { SpecValueName } from './spec-value-shapes';
 
@@ -71,7 +76,23 @@ export function specValueName(source: SpecCardSource, at: readonly string[]): Sp
 export function specValueNewName(source: SpecCardSource, at: readonly string[]): SpecValueName | null {
   const { document } = source;
   if (document === null || document.format !== 'openapi' || !takesEntriesAt(document.reading, at)) return null;
-  return nameUnder(document.reading, at, () => true);
+  return openApiExamplesAt(at) ? exampleName(document.reading, at) : nameUnder(document.reading, at, () => true);
+}
+
+/**
+ * What the name of an example more can be, among those a content type
+ * names at `at`: any text, as their author chose the others, less the
+ * names they go by — and the name the one it gives with no name takes
+ * once it has one, where it gives that one.
+ */
+function exampleName(reading: OpenApiReading, at: readonly string[]): SpecValueName {
+  const entries = valueAt(reading.root, at);
+  const single = own(valueAt(reading.root, at.slice(0, -1)), OPENAPI_EXAMPLE) !== undefined;
+  return {
+    taken: [...(isRecord(entries) ? Object.keys(entries) : []), ...(single ? [OPENAPI_EXAMPLE] : [])],
+    known: [],
+    fits: openApiExampleNameFits,
+  };
 }
 
 /**

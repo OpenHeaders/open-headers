@@ -5,7 +5,8 @@
  * them; Format stays live for a language without a formatter (the
  * editor resolves the click); a buffer that can be typed in carries
  * Find, Replace and Format, and one that is only read Find and Copy of
- * its whole text — unless its host says its own row copies.
+ * its whole text — unless its host says its own row copies; a small
+ * value shown in place has Copy alone.
  */
 
 import CodeEditorActions, {
@@ -115,6 +116,19 @@ describe('CodeEditorActions', () => {
     render(<CodeEditorActions target={ref} language="json" readOnly copy={false} />);
     expect(screen.getByTestId('code-editor-find')).toBeTruthy();
     expect(screen.queryByTestId('code-editor-copy')).toBeNull();
+  });
+
+  it('is Copy alone for a small value shown in place, typed in or only read', () => {
+    const { ref } = target();
+    render(<CodeEditorActions target={ref} language="json" copyAlone iconsOnly />);
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([
+      'code-editor-copy',
+    ]);
+    cleanup();
+    render(<CodeEditorActions target={ref} language="json" readOnly copyAlone iconsOnly />);
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([
+      'code-editor-copy',
+    ]);
   });
 
   it('rests with the cluster where the host shows no buffer', () => {

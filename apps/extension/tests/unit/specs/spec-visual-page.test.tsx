@@ -41,6 +41,7 @@ import { OPENAPI_KNOWN_STATUSES } from '@openheaders/ui/workbench/components/spe
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
 import type {
+  SpecPartData,
   SpecPartEntry,
   SpecPartItem,
   SpecPartListed,
@@ -80,16 +81,32 @@ import { NOTE_SCHEMAS } from '../../__fixtures__/asyncapi-note-schemas';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
-// The code view is the app's Monaco host: here a field that holds what it was given.
+// The code view is the app's Monaco host: here a field that holds what it was given, says what is typed in
+// it, and stands what its host puts in its corner after it.
 vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
-  default: ({ value, readOnly, language }: { value?: string; readOnly?: boolean; language?: string }) => (
-    <textarea
-      data-testid="code-editor"
-      data-language={language}
-      value={value}
-      readOnly={readOnly}
-      onChange={() => {}}
-    />
+  default: ({
+    value,
+    readOnly = false,
+    language,
+    onChange,
+    cornerExtra,
+  }: {
+    value?: string;
+    readOnly?: boolean;
+    language?: string;
+    onChange?: (value: string) => void;
+    cornerExtra?: React.ReactNode;
+  }) => (
+    <>
+      <textarea
+        data-testid="code-editor"
+        data-language={language}
+        value={value}
+        readOnly={readOnly}
+        onChange={(event) => onChange?.(event.target.value)}
+      />
+      {cornerExtra}
+    </>
   ),
 }));
 
@@ -123,6 +140,7 @@ interface Asks {
   onName: (named: SpecPartName) => void;
   onEntry: (entry: SpecPartEntry) => void;
   onItem: (item: SpecPartItem) => void;
+  onData: (data: SpecPartData) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -147,6 +165,7 @@ const Face: React.FC<
   onName,
   onEntry,
   onItem,
+  onData,
   onShowCode,
   onHistory,
 }) => {
@@ -171,6 +190,7 @@ const Face: React.FC<
       onName={onName}
       onEntry={onEntry}
       onItem={onItem}
+      onData={onData}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -217,6 +237,7 @@ function asks() {
     onName: vi.fn<Asks['onName']>(),
     onEntry: vi.fn<Asks['onEntry']>(),
     onItem: vi.fn<Asks['onItem']>(),
+    onData: vi.fn<Asks['onData']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -4274,29 +4295,30 @@ describe('an OpenAPI text on the page', () => {
     show(LIST_NOTES, 'Examples');
     const back = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back'));
     const names = () =>
-      within(back.getByTestId('spec-card-names'))
+      within(back.getAllByTestId('spec-card-names')[0])
         .getAllByTestId('spec-card-turn')
         .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+    // The first content type's: the second gives none yet, and stands under it with its press alone.
+    const first = () => back.getAllByTestId('spec-card-aside')[0];
     const shown = () => {
-      const aside = within(back.getByTestId('spec-card-aside'));
+      const aside = within(first());
       const code = aside.getByTestId('code-editor') as HTMLTextAreaElement;
-      return [
-        aside.queryByTestId('spec-card-stands')?.textContent ?? null,
-        code.value,
-        code.readOnly,
-        code.dataset.language,
-      ];
+      return [aside.queryByTestId('spec-card-said')?.textContent ?? null, code.value, code.dataset.language];
     };
-    // The first is shown: the reusable example it stands for, then its value, read only.
+    // The first is shown: its value, under the sentence that names the reusable example it stands for.
     expect(names()).toEqual(['firstPage*', 'empty']);
-    expect(shown()).toEqual(['→ notePage', '{\n  "items": [],\n  "nextCursor": null\n}', true, 'json']);
+    expect(shown()).toEqual([
+      'Defined by a reference — edit it on the referenced component.→ notePage',
+      '{\n  "items": [],\n  "nextCursor": null\n}',
+      'json',
+    ]);
     // Another picked by its name is the one shown, with the line it says of itself.
     show(LIST_NOTES, 'empty');
     expect(names()).toEqual(['firstPage', 'empty*']);
-    expect(shown()).toEqual([null, '{\n  "items": []\n}', true, 'json']);
-    expect(back.getByTestId('spec-card-aside').textContent).toContain('Nothing yet');
+    expect(shown()).toEqual([null, '{\n  "items": []\n}', 'json']);
+    expect(first().textContent).toContain('Nothing yet');
     // The list says the name: the one shown has no head to say it again.
-    expect(within(back.getByTestId('spec-card-aside')).queryByTestId('spec-card-heading')).toBeNull();
+    expect(within(first()).queryByTestId('spec-card-heading')).toBeNull();
     // The list is no strip: the strips over it are the statuses and the kinds still.
     expect(strips(LIST_NOTES).map((strip) => strip.find((name) => name.endsWith('*')))).toEqual(['200*', 'Examples*']);
   });
@@ -5523,9 +5545,10 @@ describe('an OpenAPI text on the page', () => {
         ['application/json', 'object'],
         ['text/csv', 'string'],
       ]);
-      // Under the examples the content type that gives them is the same entry's name, and the same press.
+      // Under the examples a content type is the same entry's name, and the same press: the one that gives
+      // none yet too.
       show(LIST_NOTES, 'Examples');
-      expect(presses(LIST_NOTES)).toEqual(['application/json']);
+      expect(presses(LIST_NOTES)).toEqual(['application/json', 'text/csv']);
       // The response it names is read through the reference: its content type is a label as any other.
       show(LIST_NOTES, '401');
       show(LIST_NOTES, 'Schema');
@@ -6099,7 +6122,8 @@ describe('an OpenAPI text on the page', () => {
       sayNotes();
       renderFace();
       sayCaret('components', 'components:responses', 'component:responses:NotFound');
-      expect(strips('component:responses:NotFound')).toEqual([['Schema*', 'Headers']]);
+      // Its content type gives no example yet: the examples stand all the same, for the press that writes a first.
+      expect(strips('component:responses:NotFound')).toEqual([['Schema*', 'Headers', 'Examples']]);
       expect(anothers('component:responses:NotFound').map((press) => press.textContent)).toEqual(['Add content type']);
       sayCaret('components', 'components:requestBodies', 'component:requestBodies:NoteInput');
       expect(anothers('component:requestBodies:NoteInput').map((press) => press.textContent)).toEqual([
@@ -6128,6 +6152,302 @@ describe('an OpenAPI text on the page', () => {
       open();
       expect(anothers(LIST_NOTES)).toEqual([]);
       expect(within(describedIn(LIST_NOTES)).queryByTestId('spec-visual-text-press')).toBeNull();
+    });
+  });
+
+  describe('the examples of a content type of an open row', () => {
+    const JSON_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+    const CSV_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
+    const ONE = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    /** The fixture with a second example of the first content type, written in place. */
+    const TWO = NOTES_HTTP.replace(
+      ONE,
+      `${ONE}                empty:\n                  summary: Nothing yet\n                  value:\n                    items: []\n`,
+    );
+    const sayTwo = () => sayOutline(TWO, false, 'yaml', 'openapi-3.1');
+    const open = () => {
+      sayCaret('paths', 'path:/notes', LIST_NOTES);
+      show(LIST_NOTES, 'Examples');
+    };
+    /** The lists of names an open row draws down a side, a content type a list, in the page's order. */
+    const asides = (outlineKey: string) => within(rowOf(outlineKey)).getAllByTestId('spec-card-aside');
+    const namesIn = (aside: HTMLElement) =>
+      within(aside)
+        .queryAllByTestId('spec-card-turn')
+        .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+    /** The press under a list of names that writes one more. */
+    const more = (aside: HTMLElement) =>
+      within(within(aside).getByTestId('spec-card-names-more')).getByTestId('spec-visual-entry-add');
+    const entryField = () => screen.getByTestId('spec-visual-entry-input') as HTMLInputElement;
+    const marked = (field: HTMLInputElement) => field.closest('.ant-input-status-error') !== null;
+    const boxIn = (aside: HTMLElement) => within(aside).getByTestId('code-editor') as HTMLTextAreaElement;
+    const faultIn = (aside: HTMLElement) => within(aside).queryByTestId('spec-visual-data-fault')?.textContent ?? null;
+    const binIn = (aside: HTMLElement) => within(aside).queryByTestId('spec-visual-entry-delete');
+    const COMMAND = isMac ? { metaKey: true } : { ctrlKey: true };
+
+    it('stands every content type among the examples, one that gives none yet with its press alone', () => {
+      expect(TWO).not.toBe(NOTES_HTTP);
+      sayNotes();
+      renderFace();
+      open();
+      const [ofJson, ofCsv] = asides(LIST_NOTES);
+      expect(asides(LIST_NOTES)).toHaveLength(2);
+      expect(namesIn(ofJson)).toEqual(['firstPage*']);
+      expect(more(ofJson).textContent).toBe('Add');
+      // No example yet: no name, no box, the press alone.
+      expect(namesIn(ofCsv)).toEqual([]);
+      expect(within(ofCsv).queryByTestId('code-editor')).toBeNull();
+      expect(more(ofCsv).textContent).toBe('Add');
+      // The kind counts the examples there are.
+      expect(strips(LIST_NOTES)[1]).toEqual(['Schema', 'Headers', 'Examples*', 'Links']);
+    });
+
+    it('asks for an example under the name typed, and never for a name one beside it goes by', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const [ofJson] = asides(LIST_NOTES);
+      fireEvent.click(more(ofJson));
+      expect(entryField().value).toBe('');
+      expect(marked(entryField())).toBe(false);
+      expect(screen.queryAllByTestId('spec-visual-value-known-option')).toEqual([]);
+      fireEvent.change(entryField(), { target: { value: 'firstPage' } });
+      expect(marked(entryField())).toBe(true);
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry).not.toHaveBeenCalled();
+      fireEvent.click(more(asides(LIST_NOTES)[0]));
+      fireEvent.change(entryField(), { target: { value: ' no match ' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...JSON_OK, 'examples', 'no match'], held: true }]]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+      // The press stands again, and has the focus back.
+      expect(document.activeElement).toBe(more(asides(LIST_NOTES)[0]));
+    });
+
+    it('asks for a first example of a content type that gives none, under its own map', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(more(asides(LIST_NOTES)[1]));
+      fireEvent.change(entryField(), { target: { value: 'onePage' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...CSV_OK, 'examples', 'onePage'], held: true }]]);
+    });
+
+    it('shows the example the tab then writes, and the one shown before once a step of undo takes it back', () => {
+      sayNotes();
+      renderFace();
+      open();
+      fireEvent.click(more(asides(LIST_NOTES)[0]));
+      fireEvent.change(entryField(), { target: { value: 'empty' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      act(() => sayTwo());
+      expect(namesIn(asides(LIST_NOTES)[0])).toEqual(['firstPage', 'empty*']);
+      expect(boxIn(asides(LIST_NOTES)[0]).value).toBe('{\n  "items": []\n}');
+      act(() => sayNotes());
+      expect(namesIn(asides(LIST_NOTES)[0])).toEqual(['firstPage*']);
+      expect(strips(LIST_NOTES)[1]).toEqual(['Schema', 'Headers', 'Examples*', 'Links']);
+    });
+
+    it('reads an example named by a reference only, under the sentence that says where it is defined', () => {
+      sayNotes();
+      renderFace();
+      open();
+      const [ofJson] = asides(LIST_NOTES);
+      expect(boxIn(ofJson).readOnly).toBe(true);
+      expect(within(ofJson).getByTestId('spec-card-said').textContent).toBe(
+        'Defined by a reference — edit it on the referenced component.→ notePage',
+      );
+      expect(within(ofJson).queryByTestId('spec-visual-data')).toBeNull();
+    });
+
+    it('types an example the part writes in the box it is read in, and asks for its value once it reads as JSON', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'empty');
+      const [ofJson] = asides(LIST_NOTES);
+      const box = boxIn(ofJson);
+      expect([box.readOnly, box.dataset.language, box.value]).toEqual([false, 'json', '{\n  "items": []\n}']);
+      expect(faultIn(ofJson)).toBeNull();
+      // What is typed is read as it is typed: while it is no JSON, a bar says why and nothing is asked.
+      fireEvent.change(box, { target: { value: '{"items": [' } });
+      const fault = faultIn(ofJson);
+      expect(fault).not.toBeNull();
+      expect(() => JSON.parse('{"items": [')).toThrow(fault ?? '');
+      fireEvent.blur(box);
+      expect(asked.onData).not.toHaveBeenCalled();
+      expect(box.value).toBe('{"items": [');
+      // Once it reads, the bar is gone, and leaving the box asks for it.
+      fireEvent.change(box, { target: { value: '{"items": [1]}' } });
+      expect(faultIn(ofJson)).toBeNull();
+      fireEvent.blur(box);
+      expect(asked.onData.mock.calls).toEqual([
+        [{ path: [...JSON_OK, 'examples', 'empty', 'value'], json: '{"items": [1]}' }],
+      ]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('asks nothing for a box left as the text says it, and holds what was typed until the text says another value', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'empty');
+      const box = boxIn(asides(LIST_NOTES)[0]);
+      fireEvent.blur(box);
+      fireEvent.change(box, { target: { value: '{}' } });
+      fireEvent.change(box, { target: { value: '{\n  "items": []\n}' } });
+      fireEvent.blur(box);
+      expect(asked.onData).not.toHaveBeenCalled();
+      fireEvent.change(box, { target: { value: '{"items":[1]}' } });
+      fireEvent.blur(box);
+      // The text has not said the value yet: the box shows what was given, not the value from before.
+      expect(box.value).toBe('{"items":[1]}');
+      const written = TWO.replace(
+        '                    items: []\n',
+        '                    items:\n                      - 1\n',
+      );
+      expect(written).not.toBe(TWO);
+      act(() => sayOutline(written, false, 'yaml', 'openapi-3.1'));
+      expect(boxIn(asides(LIST_NOTES)[0]).value).toBe('{\n  "items": [\n    1\n  ]\n}');
+    });
+
+    it('gives at Enter with the command key, puts back what the text says at Escape, and keeps its keys its own', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      show(LIST_NOTES, 'empty');
+      const box = boxIn(asides(LIST_NOTES)[0]);
+      fireEvent.change(box, { target: { value: '[]' } });
+      fireEvent.keyDown(box, { key: 'Enter', ...COMMAND });
+      expect(asked.onData.mock.calls).toEqual([[{ path: [...JSON_OK, 'examples', 'empty', 'value'], json: '[]' }]]);
+      // Enter alone is a line of the box's own.
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(asked.onData).toHaveBeenCalledTimes(1);
+      fireEvent.change(box, { target: { value: '{"other": true}' } });
+      fireEvent.keyDown(box, { key: 'Escape' });
+      expect(box.value).toBe('{\n  "items": []\n}');
+      fireEvent.blur(box);
+      expect(asked.onData).toHaveBeenCalledTimes(1);
+      // The undo keys typed in the box are no step of the page's.
+      fireEvent.keyDown(box, { key: 'z', ...COMMAND });
+      expect(asked.onHistory).not.toHaveBeenCalled();
+    });
+
+    it('takes an example out at the mark in its box’s corner: one written in place, and one named by a reference', () => {
+      sayTwo();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const first = binIn(asides(LIST_NOTES)[0]);
+      expect(first?.getAttribute('aria-label')).toBe('Delete');
+      fireEvent.click(first as HTMLElement);
+      show(LIST_NOTES, 'empty');
+      const box = boxIn(asides(LIST_NOTES)[0]);
+      const bin = binIn(asides(LIST_NOTES)[0]) as HTMLElement;
+      // A press in the box's own corner is no leave: what was typed is not asked for on the way to it.
+      fireEvent.change(box, { target: { value: '[]' } });
+      fireEvent.blur(box, { relatedTarget: bin });
+      fireEvent.click(bin);
+      expect(asked.onData).not.toHaveBeenCalled();
+      expect(asked.onEntry.mock.calls).toEqual([
+        [{ path: [...JSON_OK, 'examples', 'firstPage'], held: false }],
+        [{ path: [...JSON_OK, 'examples', 'empty'], held: false }],
+      ]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('gives the one a content type writes with no name the same box, its mark, and the press for one beside it', () => {
+      const schema = '            text/csv:\n              schema:\n                type: string\n';
+      const single = NOTES_HTTP.replace(schema, `${schema}              example: ok\n`);
+      if (single === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
+      sayOutline(single, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const ofCsv = asides(LIST_NOTES)[1];
+      expect(namesIn(ofCsv)).toEqual(['Example*']);
+      const box = boxIn(ofCsv);
+      expect([box.readOnly, box.value]).toEqual([false, '"ok"']);
+      fireEvent.change(box, { target: { value: '"fine"' } });
+      fireEvent.blur(box);
+      expect(asked.onData.mock.calls).toEqual([[{ path: [...CSV_OK, 'example'], json: '"fine"' }]]);
+      // The name it takes once it has one is none a new one beside it can go by.
+      fireEvent.click(more(ofCsv));
+      fireEvent.change(entryField(), { target: { value: 'example' } });
+      expect(marked(entryField())).toBe(true);
+      fireEvent.change(entryField(), { target: { value: 'second' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      fireEvent.click(binIn(asides(LIST_NOTES)[1]) as HTMLElement);
+      expect(asked.onEntry.mock.calls).toEqual([
+        [{ path: [...CSV_OK, 'examples', 'second'], held: true }],
+        [{ path: [...CSV_OK, 'example'], held: false }],
+      ]);
+    });
+
+    it('gives a reusable request body’s examples the same presses, and a reusable example its box in its own row', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      const INPUT = 'component:requestBodies:NoteInput';
+      sayCaret('components', 'components:requestBodies', INPUT);
+      show(INPUT, 'Examples');
+      const [ofJson, ofXml] = asides(INPUT);
+      expect(namesIn(ofJson)).toEqual(['text*']);
+      expect(boxIn(ofJson).readOnly).toBe(false);
+      expect(binIn(ofJson)).not.toBeNull();
+      expect(namesIn(ofXml)).toEqual([]);
+      expect(more(ofXml).textContent).toBe('Add');
+      const PAGE = 'component:examples:notePage';
+      sayCaret('components', 'components:examples', PAGE);
+      const row = within(rowOf(PAGE));
+      const box = row.getByTestId('code-editor') as HTMLTextAreaElement;
+      expect(box.readOnly).toBe(false);
+      // Its Delete is its row's own: its box has none.
+      expect(row.getByTestId('spec-visual-data').querySelector('[data-testid="spec-visual-entry-delete"]')).toBeNull();
+      fireEvent.change(box, { target: { value: '{"items":[],"nextCursor":"b2"}' } });
+      fireEvent.blur(box);
+      expect(asked.onData.mock.calls).toEqual([
+        [{ path: ['components', 'examples', 'notePage', 'value'], json: '{"items":[],"nextCursor":"b2"}' }],
+      ]);
+    });
+
+    it('draws none of it for what an operation reads through a reference: it is the reusable part’s to change', () => {
+      sayNotes();
+      renderFace();
+      const CREATE = 'operation:/notes:post';
+      sayCaret('paths', 'path:/notes', CREATE);
+      const sent = within(within(rowOf(CREATE)).getByTestId('spec-card-sent'));
+      const turn = sent
+        .getAllByTestId('spec-card-turn')
+        .find((drawn) => drawn.getAttribute('data-name') === 'Examples');
+      fireEvent.click(turn as HTMLElement);
+      const drawn = sent.getAllByTestId('spec-card-aside');
+      // The content type that gives an example alone, read only, with no press under its name and no mark.
+      expect(drawn).toHaveLength(1);
+      expect(namesIn(drawn[0])).toEqual(['text*']);
+      expect(boxIn(drawn[0]).readOnly).toBe(true);
+      expect(within(drawn[0]).queryByTestId('spec-card-names-more')).toBeNull();
+      expect(binIn(drawn[0])).toBeNull();
+    });
+
+    it('draws none of it on a text that takes no edit from the page: one written in JSON', () => {
+      sayOutline(TWO, false, 'json', 'openapi-3.1');
+      renderFace();
+      open();
+      const drawn = asides(LIST_NOTES);
+      expect(drawn).toHaveLength(1);
+      expect(within(drawn[0]).queryByTestId('spec-card-names-more')).toBeNull();
+      show(LIST_NOTES, 'empty');
+      expect(boxIn(asides(LIST_NOTES)[0]).readOnly).toBe(true);
+      expect(binIn(asides(LIST_NOTES)[0])).toBeNull();
+      expect(within(rowOf(LIST_NOTES)).queryByTestId('spec-visual-data')).toBeNull();
     });
   });
 

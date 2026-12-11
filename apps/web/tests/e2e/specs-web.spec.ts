@@ -181,6 +181,11 @@
  *       header typed at the foot of its headers, shown though it carries
  *       none yet, a content type typed at the foot of its schema, and
  *       its description typed at the press beside it, a step of undo
+ *       each; an example typed in the box it is read in, what is no
+ *       JSON said under the box and never written, one more written
+ *       under a name typed — beside the one given with no name, which
+ *       then takes a name — and one taken out at the mark in its box's
+ *       corner, the last with the key of their map, a step of undo
  *       each; a
  *       summary typed is the row's name; a
  *       field from the fold at its foot is written as its last line; the
@@ -4212,6 +4217,102 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(contentTypes).toHaveCount(1);
   await page.keyboard.press(undo);
   await expect(kind('Headers')).toHaveText('Headers');
+  await expect(kind('Schema')).toHaveAttribute('data-on', 'true');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The response's content type gives one example, with no name: it is read in a box that is typed in, Copy
+  // and what takes it out in the box's corner with no pointer over it. What is typed is read as it is typed:
+  // while it is no JSON a bar under the box says why, and the box's own undo key takes it back, the text as
+  // it was. What reads as JSON is written at Enter with the command key, the row open.
+  const selectAll = process.platform === 'darwin' ? 'Meta+A' : 'Control+A';
+  const give = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
+  const examples = responses.getByTestId('spec-card-aside');
+  const exampleNames = examples.getByTestId('spec-card-turn');
+  const exampleAdd = examples.getByTestId('spec-card-names-more').getByTestId('spec-visual-entry-add');
+  const exampleBox = examples.getByTestId('spec-visual-data');
+  const exampleOut = examples.getByTestId('spec-visual-entry-delete');
+  const exampleFault = examples.getByTestId('spec-visual-data-fault');
+  await expect(kind('Examples')).toHaveText('Examples1');
+  await kind('Examples').click();
+  await expect(exampleNames).toHaveText(['Example']);
+  await expect(exampleBox.locator('.view-lines')).toContainText('"note_1"');
+  await page.mouse.move(0, 0);
+  await expect(exampleBox.getByTestId('code-editor-corner')).toHaveCSS('opacity', '1');
+  await expect(exampleBox.getByTestId('code-editor-copy')).toBeVisible();
+  await expect(exampleOut).toBeVisible();
+  // A whole text is put into the box as one paste: typed key by key, the box closes each bracket by itself.
+  const pasteOver = async (text: string) => {
+    await page.keyboard.press(selectAll);
+    await page.evaluate((pasted) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', pasted);
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    }, text);
+  };
+  await exampleBox.locator('.view-lines').click();
+  // The two are all its corner holds, with the focus in the box too: no other mark covers a value of one line.
+  await expect(exampleBox.getByTestId('code-editor-corner').getByRole('button')).toHaveCount(2);
+  await pasteOver('[{"id": "note_1"');
+  await expect(exampleFault).toContainText('JSON');
+  await page.keyboard.press(undo);
+  await expect(exampleFault).toHaveCount(0);
+  await expect(exampleBox.locator('.view-lines')).toContainText('"Release checklist"');
+  await pasteOver('[{"id": "note_2", "tags": []}]');
+  await expect(exampleFault).toHaveCount(0);
+  await page.keyboard.press(give);
+  await expect(exampleBox.locator('.view-lines')).toContainText('"note_2"');
+  await expect(exampleBox.locator('.view-lines')).not.toContainText('"Release checklist"');
+  await expect(kind('Examples')).toHaveText('Examples1');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The press under the names writes one more under the name typed. The content type gave its one with no
+  // name, which the format has beside no other: that one is written under the format's word for it, saying
+  // what it said, and the new one beside it, shown, an empty object. The word the first takes is no name the
+  // new one can go by.
+  await expect(exampleAdd).toHaveText('Add');
+  await exampleAdd.click();
+  await expect(entryField).toBeFocused();
+  await entryField.fill('example');
+  await expect(examples.locator('.ant-input-status-error')).toHaveCount(1);
+  await entryField.fill('empty');
+  await expect(examples.locator('.ant-input-status-error')).toHaveCount(0);
+  await entryField.press('Enter');
+  await expect(exampleNames).toHaveText(['example', 'empty']);
+  await expect(examples.locator('[data-testid="spec-card-turn"][data-name="empty"]')).toHaveAttribute(
+    'data-on',
+    'true',
+  );
+  await expect(exampleBox.locator('.view-lines')).toHaveText('{}');
+  await expect(kind('Examples')).toHaveText('Examples2');
+  await expect(exampleAdd).toBeFocused();
+  await examples.locator('[data-testid="spec-card-turn"][data-name="example"]').click();
+  await expect(exampleBox.locator('.view-lines')).toContainText('"note_2"');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The mark in a box's corner takes its example out, and the last one takes the key of their map with it:
+  // the content type then stands with the press alone. The page's undo key brings the two back, a step
+  // each, then the one with no name as it was written, then what it said before it was typed over.
+  await exampleOut.click();
+  await expect(exampleNames).toHaveText(['empty']);
+  await exampleOut.click();
+  await expect(exampleNames).toHaveCount(0);
+  await expect(exampleBox).toHaveCount(0);
+  await expect(exampleAdd).toHaveText('Add');
+  await expect(kind('Examples')).toHaveText('Examples');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(exampleNames).toHaveText(['empty']);
+  await page.keyboard.press(undo);
+  await expect(exampleNames).toHaveText(['example', 'empty']);
+  await page.keyboard.press(undo);
+  await expect(exampleNames).toHaveText(['Example']);
+  await expect(exampleBox.locator('.view-lines')).toContainText('"note_2"');
+  await page.keyboard.press(undo);
+  await expect(exampleBox.locator('.view-lines')).toContainText('"Release checklist"');
+  await expect(kind('Examples')).toHaveText('Examples1');
+  await kind('Schema').click();
   await expect(kind('Schema')).toHaveAttribute('data-on', 'true');
   await expect(operation).toHaveAttribute('data-open', 'true');
 

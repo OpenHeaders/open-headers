@@ -7,7 +7,8 @@
  * To JSON, a number keeps its spelling wherever JSON can spell it; an
  * alias is written out where it stands; comments have nowhere to go,
  * so the result says how many the text held. To YAML, collections open
- * into blocks and a string drops the quotes it does not need.
+ * into blocks and a string drops the quotes it does not need
+ * (`yaml-data`).
  *
  * A text that does not parse, or holds what JSON cannot spell, is
  * refused with one sentence in the parser's own register.
@@ -16,6 +17,7 @@
 import type { Document, Scalar, YAMLMap, YAMLSeq } from 'yaml';
 import { isAlias, isMap, isNode, isScalar, isSeq, parseDocument, visit } from 'yaml';
 import type { SpecTextSyntax } from './spec-text-syntax';
+import { yamlOpened } from './yaml-data';
 
 export type SpecConversion =
   | {
@@ -123,15 +125,7 @@ function toJson(text: string, doc: Document, indent: SpecConvertIndent): SpecCon
 }
 
 function toYaml(doc: Document, indent: SpecConvertIndent): SpecConversion {
-  visit(doc, {
-    Collection(_key, node) {
-      // An empty collection has no block form.
-      if (node.items.length > 0) node.flow = false;
-    },
-    Scalar(_key, node) {
-      if (typeof node.value === 'string') delete node.type;
-    },
-  });
+  yamlOpened(doc);
   return { ok: true, text: doc.toString({ indent: Math.max(1, indent.tabSize), lineWidth: 0 }), commentsLost: 0 };
 }
 

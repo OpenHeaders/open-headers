@@ -23,6 +23,14 @@
  * last response is its format's to say, which asks every operation for
  * one; what an entry first says is too (`openapi-insert`), and where its
  * lines land and which are its own the syntax's (`yaml-entry-lines`).
+ * It answers for an example of a content type too, which goes by a
+ * name its author chose, or by none: written under a name, taken out
+ * either way, and where a content type gave its one with no name, that
+ * one written under a name beside the new one (`openapi-examples`).
+ * `planSpecData` answers which lines a value of data is written over
+ * to say another whole — an example's, typed as JSON: which places hold
+ * data is its format's to say, how a value reads as the text's own
+ * lines the syntax's (`yaml-data`).
  * A part a list holds — a server of an
  * OpenAPI text — starts where its item does (`yaml-list`), and goes as
  * an item goes: its own lines, the list's key with its last. `planSpecField` answers what a part
@@ -80,6 +88,15 @@ import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
 import {
+  OPENAPI_EXAMPLE,
+  OPENAPI_EXAMPLES,
+  openApiDataAt,
+  openApiExampleAt,
+  openApiExampleNameFits,
+  openApiExampleSnippet,
+  openApiExamplesNamed,
+} from './openapi-examples';
+import {
   openApiEntrySnippet,
   openApiFieldPlan,
   openApiListedIndex,
@@ -97,6 +114,7 @@ import { parseSpecDocument } from './spec-doc-path';
 import { own } from './spec-doc-values';
 import {
   type SpecInsertion,
+  type SpecPartData,
   type SpecPartEntry,
   type SpecPartField,
   type SpecPartItem,
@@ -111,7 +129,8 @@ import {
 } from './spec-insertion';
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
-import { planYamlEntryLines } from './yaml-entry-lines';
+import { yamlDataLines } from './yaml-data';
+import { planYamlEntryLines, yamlEntrySaidAt, yamlEntryTakesAt } from './yaml-entry-lines';
 import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { type YamlList, yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
@@ -122,6 +141,7 @@ import { planYamlValue } from './yaml-value';
 
 export type {
   SpecInsertion,
+  SpecPartData,
   SpecPartEntry,
   SpecPartField,
   SpecPartItem,
@@ -237,7 +257,9 @@ export function planSpecName(
  * where the text writes no such map yet — or held no longer: a
  * response's own lines. The entry is named by where it is written, so
  * the plan is of the text as it stands. The caret of lines taken is
- * left on the key of the map that held them, in the operation.
+ * left on the key of the map that held them, in the operation. An
+ * example of a content type goes by a name of no set, or by none, and
+ * is written and taken out by rules of its own (`exampleEntry`).
  *
  * No plan for a place whose names are of no set, a text that is no
  * name of the set there, a name an entry beside it goes by already, a
@@ -257,6 +279,11 @@ export function planSpecEntry(
   const name = path[path.length - 1];
   const under = path.slice(0, -1);
   const key = under[under.length - 1];
+  const example = openApiExampleAt(path);
+  if (example !== null) {
+    const text = parseYamlRoot(content);
+    return text === null ? null : exampleEntry(text, content, entry, example);
+  }
   const set = openApiNameSetAt(path);
   if (name === undefined || key === undefined || set === null || !openApiNameFits(set, name)) return null;
   const root = parseYamlRoot(content);
@@ -276,6 +303,84 @@ export function planSpecEntry(
   const holder = mapAt(root, under.slice(0, -1));
   if (holder === null || findPair(holder, key) !== null || findPair(holder, '$ref') !== null) return null;
   return planYamlEntryLines(root, content, under, snippetUnder(key, snippet));
+}
+
+/**
+ * An example a content type of an OpenAPI text gives from now on, under
+ * a name its author chose — written as the last of the examples it
+ * names, with their map's key where the text writes none yet — or gives
+ * no longer: its own lines, the map's key with its last, and the lines
+ * of the one it gave with no name.
+ *
+ * A content type gives its examples by name or one with no name, never
+ * both (`openapi-examples`): where it gives one with no name, that one's
+ * lines are written over by the map of the two — itself under a name,
+ * saying what it said as the text wrote it, and the new one beside it.
+ *
+ * No plan for a text that is no name, a name an example beside it goes
+ * by — the name the one with no name takes, too — one with no name to
+ * write, a content type written as a reference or that gives its
+ * examples both ways, an example to take out that is not there, and a
+ * map a page cannot change by itself (`yaml-entry-lines`).
+ */
+function exampleEntry(
+  root: YAMLMap,
+  content: string,
+  { path, held }: SpecPartEntry,
+  example: 'named' | 'unnamed',
+): SpecEntryPlan | null {
+  const name = path[path.length - 1];
+  const under = path.slice(0, -1);
+  if (example === 'unnamed') return held ? null : planYamlEntryLines(root, content, path, null);
+  const beside = mapAt(root, under);
+  const said = beside !== null && findPair(beside, name) !== null;
+  if (!held) {
+    if (!said || !yamlEntryTakesAt(root, content, path)) return null;
+    // The map's key goes with its last entry: a key left over none says another thing than one that is not there.
+    return planYamlEntryLines(root, content, beside.items.length === 1 ? under : path, null);
+  }
+  const media = under.slice(0, -1);
+  const holder = mapAt(root, media);
+  if (said || !openApiExampleNameFits(name) || holder === null || findPair(holder, '$ref') !== null) return null;
+  const snippet = openApiExampleSnippet(name, media[media.length - 1]);
+  const named = findPair(holder, OPENAPI_EXAMPLES) !== null;
+  if (findPair(holder, OPENAPI_EXAMPLE) !== null) {
+    const single = [...media, OPENAPI_EXAMPLE];
+    const written = named || name === OPENAPI_EXAMPLE ? null : yamlEntrySaidAt(root, content, single);
+    return written === null ? null : planYamlEntryLines(root, content, single, openApiExamplesNamed(written, snippet));
+  }
+  if (beside !== null) return planYamlEntryLines(root, content, path, snippet);
+  // No map of them yet: its key is written with its first example, where the content type says none under it.
+  return named ? null : planYamlEntryLines(root, content, under, snippetUnder(OPENAPI_EXAMPLES, snippet));
+}
+
+/**
+ * A value of data of `content` written anew whole — what an example of
+ * an OpenAPI text says (`openapi-examples`): the lines of its entry
+ * written over by the value the JSON is, as the text's syntax writes it
+ * under the entry's key (`yaml-data`). The value is named by where it
+ * is written, so the plan is of the text as it stands. The caret is
+ * left on the key of what holds the entry.
+ *
+ * No plan for a place that holds no data, a text that is no JSON, a
+ * value the text does not write yet, the value it writes already, and
+ * an entry a page cannot write by itself (`yaml-entry-lines`).
+ */
+export function planSpecData(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  data: SpecPartData,
+): Extract<SpecEntryPlan, { kind: 'over' }> | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  const keyword = data.path[data.path.length - 1];
+  if (keyword === undefined || !openApiDataAt(data.path)) return null;
+  const written = yamlDataLines(keyword, data.json);
+  const root = parseYamlRoot(content);
+  if (root === null || 'fault' in written) return null;
+  const over = planYamlEntryLines(root, content, data.path, { lines: written.lines, token: keyword });
+  if (over === null || over.kind !== 'over') return null;
+  return content.slice(over.plan.offset, over.plan.end) === over.plan.text ? null : over;
 }
 
 /**

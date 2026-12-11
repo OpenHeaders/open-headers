@@ -147,6 +147,20 @@
  * picked is asked of the tab as a reference written into the list. Both
  * lists show though empty, each with its presses alone.
  *
+ * The examples a content type of an open row's part gives take one
+ * more, a value typed anew and lose one where the card says the
+ * places. Under their names, down the side of the one shown, stands
+ * the press that writes one more, in the page's word for it: its field
+ * takes any name none of them goes by, and the name given is asked of
+ * the tab as an example written under it, which is then the one shown.
+ * A content type that gives none yet stands among the examples all the
+ * same, with that press alone. An example the part writes itself is
+ * typed in the box it is read in (`SpecVisualData`): what is typed is
+ * asked of the tab as its value written anew whole, once it reads as
+ * one. In the box's corner stands the mark that asks for the example
+ * taken out (`SpecVisualOut`), on one named by a reference too, which
+ * is read only.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * response or a request body the part writes in place, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -176,6 +190,7 @@ import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  type DrawData,
   type DrawEntries,
   type DrawList,
   type DrawMark,
@@ -191,6 +206,7 @@ import { SPEC_SMALL, SPEC_TEXT, useSpecSizeVars } from '../../panels/spec-previe
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type {
+  SpecPartData,
   SpecPartEntry,
   SpecPartItem,
   SpecPartListed,
@@ -211,6 +227,7 @@ import { type SpecValueName, specNameRefuses, specValueName, specValueNewName } 
 import { specValueSchemes } from '../spec-value-schemes';
 import SpecVisualAdd, { type SpecVisualGive } from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
+import SpecVisualData from './SpecVisualData';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
 import SpecVisualKnown from './SpecVisualKnown';
@@ -226,7 +243,7 @@ import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
 import SpecVisualWays from './SpecVisualWays';
-import { anotherEntryText, anotherItemText, existingItemText } from './spec-entry-words';
+import { anotherEntryText, anotherItemText, existingItemText, moreEntryText } from './spec-entry-words';
 import { bringToTop, partsTop, shows } from './spec-page-view';
 import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
@@ -308,6 +325,8 @@ interface SpecVisualPageProps {
   onEntry: (entry: SpecPartEntry) => void;
   /** Writes an item that has no row of its own, in place, into a list under a name. */
   onItem: (item: SpecPartItem) => void;
+  /** Writes a value of data anew whole, as the JSON it was typed as. */
+  onData: (data: SpecPartData) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -334,6 +353,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onName,
   onEntry,
   onItem,
+  onData,
   onShowCode,
   onHistory,
 }) => {
@@ -438,9 +458,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       more: (at, show) => {
         const names = specValueNewName(source, at);
         if (names === null) return null;
+        const label = moreEntryText(at, t);
         return (
           <SpecVisualAdd
             testId="spec-visual-entry-add"
+            {...(label !== null ? { label } : {})}
             onGive={(name) => {
               show(name);
               onEntry({ path: [...at, name], held: true });
@@ -449,10 +471,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           />
         );
       },
-      out: (at) => (
+      out: (at, where) => (
         <SpecVisualOut
+          mark={where === 'corner'}
           onOut={() => {
-            // An entry taken out takes its word with it.
+            // An entry taken out takes its press with it.
             keepFocus();
             onEntry({ path: at, held: false });
           }}
@@ -511,6 +534,15 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       },
     };
   }, [takesParts, source, onEntry, onItem, onListed, keepFocus, t]);
+  const drawData = useMemo<DrawData | undefined>(
+    () =>
+      takesParts
+        ? (at, json, corner) => (
+            <SpecVisualData json={json} corner={corner} onData={(typed) => onData({ path: at, json: typed })} />
+          )
+        : undefined,
+    [takesParts, onData],
+  );
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
     (at: readonly string[], code: boolean) => {
@@ -753,6 +785,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawWays={drawWays}
         drawName={drawName}
         drawEntries={drawEntries}
+        drawData={drawData}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

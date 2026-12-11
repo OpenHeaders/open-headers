@@ -72,6 +72,15 @@
  * are where it holds others too (`carried`); with none, such a section
  * is its list's place alone.
  *
+ * An example is read as the JSON it is, whatever the text is written
+ * in. One its part writes itself says where its value is written
+ * (`at`), for a page that writes it anew whole, and where its own entry
+ * is (`writtenAt`), for one that takes it out; the examples a content
+ * type names say where their map is written (`at`), for a page that
+ * writes one more under a name — a content type that names none yet is
+ * then that place alone. One named by a reference is another part's to
+ * change: it says that it is defined there, as a schema does.
+ *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
  * the text is written in. One named by a reference is another part's:
  * where it is named the card says that part's JSON (`code`), the name
@@ -282,7 +291,8 @@ interface SpecCardSectionBase {
   /**
    * Where the text writes the entry the section says, when the part
    * writes it itself and a page can take it out: the names from the
-   * text's root down to it — a response under its status.
+   * text's root down to it — a response under its status, an example
+   * under its name.
    */
   writtenAt?: readonly string[];
   /** Marks beside the heading: a media type. */
@@ -383,6 +393,12 @@ export type SpecCardSection =
       kind: 'lines';
       text: string;
       /**
+       * Where the text writes the value the lines read — an example's,
+       * read as JSON — when the part writes it itself and a page can
+       * write it anew whole: the names from the text's root down to it.
+       */
+      at?: readonly string[];
+      /**
        * The lines are those the text writes another part in, read where
        * that part is named — the schema a body is of — and to be read
        * as the code they are, in the syntax they are written in.
@@ -456,7 +472,9 @@ export type SpecCardSection =
        * Where the text writes the map the entries are of, when the part
        * writes it itself and a page can write an entry more under it:
        * the names from the text's root down to its key — an operation's
-       * responses.
+       * responses, and the examples a content type names, whose map the
+       * text may not write yet. Alternatives that hold none and say it
+       * are the map's place alone.
        */
       at?: readonly string[];
     });

@@ -3,9 +3,10 @@
 // Fades the Find / Replace / Format cluster in only when the editor
 // is hovered or focused so it stays out of the way during reading and
 // pops when the user is about to act. Focus-within covers keyboard
-// users. A cluster that holds Copy — a buffer that is only read —
-// stays in sight with Copy alone, and its other actions come with the
-// pointer.
+// users. A cluster that holds Copy — a buffer that is only read, or a
+// small value shown in place — stays in sight with Copy alone, and its
+// other actions come with the pointer. A host's own action marked to
+// stay (`oh-code-editor-stays`) stays beside Copy.
 
 .rules-code-editor {
   .rules-code-editor-actions {
@@ -25,7 +26,7 @@
   // other action, so the corner is Copy again once the pointer is gone.
   &:not(:hover):not(:focus-within),
   &:not(:hover):has(.oh-code-editor-copy:focus:not(:focus-visible)) {
-    .rules-code-editor-actions:has(.oh-code-editor-copy) button:not(.oh-code-editor-copy) {
+    .rules-code-editor-actions:has(.oh-code-editor-copy) button:not(.oh-code-editor-copy):not(.oh-code-editor-stays) {
       display: none;
     }
   }

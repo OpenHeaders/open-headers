@@ -23,6 +23,11 @@
  * No plan for a place a page writes no entry at, for an entry to take
  * out that is not there, and for a text that would no longer read
  * (`yaml-reads`).
+ *
+ * An entry also says what it says as the text writes it
+ * (`yamlEntrySaidAt`), for a format that writes it again under another
+ * key: its lines then stand as they did, each as far in from its new
+ * key as it was from its own.
  */
 
 import type { YAMLMap } from 'yaml';
@@ -61,7 +66,7 @@ export function yamlEntryTakesAt(root: unknown, content: string, path: readonly 
   return keyAt(root, content, path) !== null;
 }
 
-/** Lines written over an entry's own, at the margin its key stands at. */
+/** Lines written over an entry's own, at the margin its key stands at; an empty line stays empty. */
 function writtenOver(content: string, entry: YamlEntry, lines: readonly string[]): SpecReplacement | null {
   const start = lineStart(content, entry.start);
   const end = yamlEntryEnd(content, entry);
@@ -69,8 +74,25 @@ function writtenOver(content: string, entry: YamlEntry, lines: readonly string[]
   const lineBreak = content.includes('\r\n') ? '\r\n' : '\n';
   // The last line of a text may end on no line break: what the entry ended on is kept.
   const tail = /\r?\n$/.exec(content.slice(start, end))?.[0] ?? '';
-  const text = `${lines.map((line) => `${margin}${line}`).join(lineBreak)}${tail}`;
+  const text = `${lines.map((line) => (line === '' ? '' : `${margin}${line}`)).join(lineBreak)}${tail}`;
   return yamlWrittenWhole(content, { offset: start, end, text });
+}
+
+/**
+ * What the entry at `path` under `root` says, as `content` writes it:
+ * what follows its key on the key's line, the colon first, then every
+ * line after it, set against the margin its key stands at. Null for an
+ * entry a page cannot write by itself, and for one the text does not
+ * hold.
+ */
+export function yamlEntrySaidAt(root: YAMLMap, content: string, path: readonly string[]): string[] | null {
+  const place = keyAt(root, content, path);
+  const entry = place === null || place.key === null ? null : yamlEntryAt(root, place.key);
+  if (entry === null) return null;
+  const margin = entry.start - lineStart(content, entry.start);
+  const written = content.slice(entry.end, yamlEntryEnd(content, entry)).replace(/\r?\n$/, '');
+  const [first, ...rest] = written.split(/\r?\n/);
+  return [first, ...rest.map((line) => line.slice(Math.min(margin, line.length - line.trimStart().length)))];
 }
 
 /**

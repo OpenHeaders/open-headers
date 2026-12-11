@@ -54,7 +54,11 @@
  * at the foot of the entries a section lists one under another — a
  * body's content types, a response's headers — what writes another,
  * and at the foot of the items of a list it lists the same way — a
- * part's parameters — what gives the list one more;
+ * part's parameters — what gives the list one more; under the names
+ * of a content type's examples what writes one more, and in the corner
+ * of an example's box what takes it out; and how a value of data the
+ * text takes anew whole is drawn (`DrawData`), an example's, in the
+ * place of the box it is read in;
  * an entry's own description is the host's to draw as a part's is; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
@@ -69,7 +73,9 @@
  * the place of a map of entries alone — a response that says no header
  * yet — or of a list of items alone — an operation that says no
  * parameter yet: it stands, and is one of those picked by name, only
- * where a host draws what writes a first.
+ * where a host draws what writes a first. So is a content type that
+ * names no example yet, and the examples themselves where no content
+ * type gives one.
  *
  * Under a card's name every section with a heading is a box of its
  * own, with a caret at its head's end that folds it. Sections that
@@ -228,17 +234,19 @@ export type DrawName = (at: readonly string[], name: string, show?: (name: strin
  */
 export interface DrawEntries {
   /**
-   * At the end of the strip of the entries' names, what writes one
-   * more: the map by where it is written, and what shows the entry of a
-   * name once the text holds it. Nothing where the host writes none
-   * there.
+   * At the end of the strip of the entries' names — under them, where
+   * they stand down the side — what writes one more: the map by where
+   * it is written, which the text may not do yet, and what shows the
+   * entry of a name once the text holds it. Nothing where the host
+   * writes none there.
    */
   more: (at: readonly string[], show: (name: string) => void) => React.ReactNode;
   /**
-   * At the end of the line an entry says its key on, what takes the
-   * entry out: the entry by where it is written.
+   * What takes an entry out: the entry by where it is written, and
+   * where the press stands — at the end of the line the entry says its
+   * key on, or in the corner of the box its value is read in.
    */
-  out: (at: readonly string[]) => React.ReactNode;
+  out: (at: readonly string[], where: 'line' | 'corner') => React.ReactNode;
   /**
    * At the foot of the entries a section lists one under another — a
    * body's content types, a response's headers — what writes another:
@@ -256,6 +264,13 @@ export interface DrawEntries {
   item: (at: readonly string[], carried: string | undefined) => React.ReactNode;
 }
 
+/**
+ * How a host draws a value of data the text takes anew whole — an
+ * example's: the value by where it is written, the JSON it reads as,
+ * and what stands in its box's corner beside the box's own marks.
+ */
+export type DrawData = (at: readonly string[], json: string, corner: React.ReactNode) => React.ReactNode;
+
 /** Where a section says the map of the entries it lists is written, for a host that writes another at its foot. */
 function entriesAt(section: SpecCardSection): readonly string[] | undefined {
   return section.kind === 'parts' || section.kind === 'fields' ? section.at : undefined;
@@ -268,10 +283,17 @@ function itemsAt(section: SpecCardSection): readonly string[] | undefined {
 
 /**
  * Whether a section says the place of a map of entries, or of a list of
- * items, and lists none of them: it is then that place alone.
+ * items, and lists none of them: it is then that place alone. So are
+ * entries that stand in for one another where none stands yet — the
+ * examples a content type names — and an entry that says such places
+ * and no more: a content type among the examples, and the examples
+ * themselves where no content type gives one.
  */
 function isPlaceAlone(section: SpecCardSection): boolean {
-  if (entriesAt(section) === undefined && itemsAt(section) === undefined) return false;
+  if (section.kind === 'alternatives') return section.at !== undefined && section.sections.length === 0;
+  if (entriesAt(section) === undefined && itemsAt(section) === undefined) {
+    return section.kind === 'parts' && section.sections.length > 0 && section.sections.every(isPlaceAlone);
+  }
   if (section.kind === 'parts') return section.sections.length === 0;
   return section.kind === 'fields' && section.fields.length === 0;
 }
@@ -286,6 +308,19 @@ function anotherOf(section: SpecCardSection, drawEntries: DrawEntries | undefine
   if (list !== undefined && section.kind === 'fields') return drawEntries?.item(list, section.carried) ?? null;
   const at = entriesAt(section);
   return at !== undefined ? (drawEntries?.another(at) ?? null) : null;
+}
+
+/**
+ * Whether a host draws what writes a first at a place a section is
+ * alone: at its own foot, under the names of entries none of which
+ * stands yet, or at such a place of what it holds.
+ */
+function drawsFirst(section: SpecCardSection, drawEntries: DrawEntries | undefined): boolean {
+  if (section.kind === 'alternatives') {
+    return section.at !== undefined && (drawEntries?.more(section.at, () => {}) ?? null) !== null;
+  }
+  if (anotherOf(section, drawEntries) !== null) return true;
+  return section.kind === 'parts' && section.sections.some((inner) => drawsFirst(inner, drawEntries));
 }
 
 /**
@@ -819,6 +854,7 @@ interface SpecCardDraws {
   drawWays?: DrawWays;
   drawName?: DrawName;
   drawEntries?: DrawEntries;
+  drawData?: DrawData;
 }
 
 /**
@@ -878,11 +914,23 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   const [picked, setPicked] = useState<{ name: string; was?: string; place: number } | null>(null);
   // One that is the place of a map alone is a member only where a host writes a first there.
   const members = section.sections.flatMap((member) =>
-    member.heading === null || (isPlaceAlone(member) && anotherOf(member, draws.drawEntries) === null)
+    member.heading === null || (isPlaceAlone(member) && !drawsFirst(member, draws.drawEntries))
       ? []
       : [{ member, heading: member.heading, name: headingText(member.heading, t) }],
   );
-  if (members.length === 0) return null;
+  if (members.length === 0) {
+    // Names their author chose, none yet: their map's place alone, with what a host writes a first by.
+    const first =
+      section.aside === true && section.at !== undefined
+        ? (draws.drawEntries?.more(section.at, (name) => setPicked({ name, place: 0 })) ?? null)
+        : null;
+    if (first === null) return null;
+    return (
+      <div className="oh-spec-card-aside" style={{ marginTop: flush ? 0 : 10 }} data-testid="spec-card-aside">
+        <SpecCardNames names={[]} shown={0} onPick={() => {}} foot={first} />
+      </div>
+    );
+  }
   const placeOf = (name: string | undefined) => members.findIndex((member) => member.name === name);
   const byName = placeOf(picked?.name);
   const before = byName >= 0 ? byName : placeOf(picked?.was);
@@ -898,11 +946,14 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   const shown = members[place];
   const entries = section.entries === true;
   const pick = (name: string) => setPicked({ name, place: placeOf(name) });
+  // The one shown stays until the text holds the name asked for, and is shown again once it holds it no longer.
+  const show = (name: string) => setPicked({ name, was: shown.name, place });
+  const more = section.at !== undefined ? (draws.drawEntries?.more(section.at, show) ?? null) : null;
   if (section.aside === true) {
-    // Names their author chose stand down the side of the one shown.
+    // Names their author chose stand down the side of the one shown, what a host writes one more by under them.
     return (
       <div className="oh-spec-card-aside" style={{ marginTop: flush ? 0 : 10 }} data-testid="spec-card-aside">
-        <SpecCardNames names={members.map(({ name }) => name)} shown={place} onPick={pick} />
+        <SpecCardNames names={members.map(({ name }) => name)} shown={place} onPick={pick} foot={more} />
         <div className="oh-spec-card-aside-shown">
           <Section section={shown.member} onReveal={onReveal} flush listed {...draws} />
         </div>
@@ -912,13 +963,10 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   // A name the text takes another for is the host's to draw, where it is the one shown — in the strip, unless
   // the entry says its key again on a line of its own: the name is drawn there.
   const keyed = shown.member.kind === 'parts' && shown.member.keyed !== undefined;
-  // The one shown stays until the text holds the name asked for, and is shown again once it holds it no longer.
-  const show = (name: string) => setPicked({ name, was: shown.name, place });
   const named =
     !keyed && shown.member.headingAt !== undefined && shown.heading.kind === 'text'
       ? (draws.drawName?.(shown.member.headingAt, shown.heading.text, show) ?? null)
       : null;
-  const more = section.at !== undefined ? (draws.drawEntries?.more(section.at, show) ?? null) : null;
   return (
     <Section
       section={shown.member}
@@ -960,7 +1008,7 @@ const Section: React.FC<SectionProps> = ({
   show,
   ...draws
 }) => {
-  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName, drawEntries } = draws;
+  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName, drawEntries, drawData } = draws;
   const { token } = theme.useToken();
   const t = useT();
   const [folded, setFolded] = useState(false);
@@ -991,10 +1039,15 @@ const Section: React.FC<SectionProps> = ({
       ? (drawName?.(section.headingAt, heading.text, show) ?? null)
       : null;
   const named = keyed ? null : name;
-  const out = keyed && section.writtenAt !== undefined ? (drawEntries?.out(section.writtenAt) ?? null) : null;
+  const out = keyed && section.writtenAt !== undefined ? (drawEntries?.out(section.writtenAt, 'line') ?? null) : null;
   // A section that is the place of a map of entries alone is the host's to draw, by what writes a first there.
   const another = anotherOf(section, drawEntries);
-  if (another === null && isPlaceAlone(section)) return null;
+  if (isPlaceAlone(section) && !drawsFirst(section, drawEntries)) return null;
+  // Lines read as code stand in a box: what takes their entry out stands in its corner, and a value the text
+  // takes anew whole is the host's to draw there.
+  const code = section.kind === 'lines' && section.code !== undefined ? section : null;
+  const corner = code?.writtenAt !== undefined ? (drawEntries?.out(code.writtenAt, 'corner') ?? null) : null;
+  const data = code?.at !== undefined ? (drawData?.(code.at, code.text, corner) ?? null) : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -1128,9 +1181,9 @@ const Section: React.FC<SectionProps> = ({
           drawWays={drawWays}
         />
       )}
-      {section.kind === 'lines' && section.code !== undefined && (
-        <SpecCardCode text={section.text} syntax={section.code} />
-      )}
+      {code !== null &&
+        code.code !== undefined &&
+        (data ?? <SpecCardCode text={code.text} syntax={code.code} corner={corner} />)}
       {section.kind === 'readings' && (
         <>
           {heading === null && pick !== null && (

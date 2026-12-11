@@ -287,6 +287,42 @@ describe('what the name of an entry more of a map can be written as', () => {
     expect(specNameRefuses(name, 'X-Trace')).toBe(false);
   });
 
+  it('is any name no example of the content type goes by yet, with none known: their author chose the others', () => {
+    const name = newNameUnder(NOTES_HTTP, [...LISTED, 'application/json', 'examples']);
+    if (name === null) throw new Error('the map takes no entry');
+    expect(name).toMatchObject({ taken: ['firstPage'], known: [] });
+    expect(specNameRefuses(name, 'firstPage')).toBe(true);
+    expect(specNameRefuses(name, 'empty')).toBe(false);
+    expect(specNameRefuses(name, 'a first page')).toBe(false);
+    expect(specNameRefuses(name, 'FirstPage')).toBe(false);
+    // A content type that names none yet takes any: the map's key is then written with its first.
+    expect(newNameUnder(NOTES_HTTP, [...LISTED, 'text/csv', 'examples'])).toMatchObject({ taken: [], known: [] });
+    expect(newNameUnder(NOTES_HTTP, [...INPUT, 'application/xml', 'examples'])).toMatchObject({ taken: [] });
+  });
+
+  it('leaves out the name the one example with no name takes, where a content type gives that one', () => {
+    const schema = '            text/csv:\n              schema:\n                type: string\n';
+    const single = written(schema, `${schema}              example: ok\n`);
+    const name = newNameUnder(single, [...LISTED, 'text/csv', 'examples']);
+    if (name === null) throw new Error('the map takes no entry');
+    expect(name.taken).toEqual(['example']);
+    expect(specNameRefuses(name, 'example')).toBe(true);
+    expect(specNameRefuses(name, 'second')).toBe(false);
+  });
+
+  it('is none for the examples of anything but a content type, and where a page writes no example by itself', () => {
+    expect(newNameUnder(NOTES_HTTP, ['components', 'examples'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '0', 'examples'])).toBeNull();
+    // A response the operation writes as a reference: its content types are the reusable part's.
+    const unauthorized = [...RESPONSES, '401', 'content', 'application/problem+json', 'examples'];
+    expect(newNameUnder(NOTES_HTTP, unauthorized)).toBeNull();
+    const braces = written(
+      "              examples:\n                firstPage:\n                  $ref: '#/components/examples/notePage'\n",
+      "              examples: { firstPage: { $ref: '#/components/examples/notePage' } }\n",
+    );
+    expect(newNameUnder(braces, [...LISTED, 'application/json', 'examples'])).toBeNull();
+  });
+
   it('is one where what holds the map writes none yet: the map’s key is then written with its first entry', () => {
     const created = ['paths', '/notes', 'post', 'responses', '201'];
     const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];

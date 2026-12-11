@@ -66,7 +66,19 @@
  * no such list, and a list a page cannot change by itself. A reusable
  * parameter such a list is to name is written as a reference, its last
  * item; no plan for one it names already, a pointer to no reusable
- * parameter the text holds, and a reference to take out.
+ * parameter the text holds, and a reference to take out. An example a
+ * content type is to give is written under its name as the last of
+ * those it names, the map's key with its first, saying an empty value;
+ * where the content type gave its one with no name, that one is written
+ * under a name too, saying what it said, and the new one beside it. One
+ * it is to give no longer loses its own lines, the map's key with its
+ * last. No plan for a text that is no name, a name taken, a content
+ * type that gives its examples both ways, and a map a page cannot
+ * change by itself. An example's value is written anew whole: the lines
+ * of its entry written over by what the JSON says, as the text's syntax
+ * writes it; no plan for the value the text says already, a text that
+ * is no JSON, a place that holds no data, and a value the text does not
+ * write.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -74,6 +86,7 @@ import { buildOpenApiOutline } from '@openheaders/ui/workbench/components/specs/
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
+  planSpecData,
   planSpecEntry,
   planSpecItem,
   planSpecListed,
@@ -2181,6 +2194,281 @@ describe('a reusable parameter an operation of an OpenAPI text names from now on
     expect(
       planSpecListed(NOTES_HTTP, 'openapi-3.1', 'json', { path: DELETED, written: LIMIT, listed: true }),
     ).toBeNull();
+  });
+});
+
+describe('an example a content type of an OpenAPI text gives from now on, or no longer', () => {
+  const JSON_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
+  const CSV_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
+  const XML_INPUT = ['components', 'requestBodies', 'NoteInput', 'content', 'application/xml'];
+  const NAMED =
+    "              examples:\n                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
+  const CSV = '            text/csv:\n              schema:\n                type: string\n';
+
+  const plan = (content: string, path: string[], held = true) =>
+    planSpecEntry(content, 'openapi-3.1', 'yaml', { path, held });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function written(content: string, path: string[], held = true): string | null {
+    const asked = plan(content, path, held);
+    if (asked === null) return null;
+    const { offset, text } = asked.plan;
+    const end = asked.kind === 'add' ? offset : asked.plan.end;
+    return content.slice(0, offset) + text + content.slice(end);
+  }
+
+  /** The fixture with a content type that gives its one example with no name. */
+  const unnamed = (lines: string): string => {
+    const text = NOTES_HTTP.replace(CSV, `${CSV}${lines}`);
+    if (text === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
+    return text;
+  };
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes one under its name as the last of those the content type names, saying an empty value', () => {
+    expect(written(NOTES_HTTP, [...JSON_OK, 'examples', 'empty'])).toBe(
+      NOTES_HTTP.replace(NAMED, `${NAMED}                empty:\n                  value: {}\n`),
+    );
+    // A name the text's syntax would read otherwise is written in quotes.
+    expect(written(NOTES_HTTP, [...JSON_OK, 'examples', 'no: match'])).toBe(
+      NOTES_HTTP.replace(NAMED, `${NAMED}                'no: match':\n                  value: {}\n`),
+    );
+  });
+
+  it('writes the map’s key with its first example, as the last of the content type: an empty text where it is text', () => {
+    expect(written(NOTES_HTTP, [...CSV_OK, 'examples', 'onePage'])).toBe(
+      NOTES_HTTP.replace(CSV, `${CSV}              examples:\n                onePage:\n                  value: ''\n`),
+    );
+    expect(written(NOTES_HTTP, [...XML_INPUT, 'examples', 'text'])).toContain(
+      "        application/xml:\n          schema:\n            $ref: '#/components/schemas/NoteInput'\n          examples:\n            text:\n              value: {}\n",
+    );
+  });
+
+  it('selects the value, and leaves the caret in the operation', () => {
+    for (const path of [
+      [...JSON_OK, 'examples', 'empty'],
+      [...CSV_OK, 'examples', 'onePage'],
+    ]) {
+      const asked = plan(NOTES_HTTP, path);
+      if (asked?.kind !== 'add') throw new Error('no example is written');
+      const next = written(NOTES_HTTP, path) ?? '';
+      expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toMatch(/^(\{\}|'')$/);
+      expect(chainIn(next, asked.plan.selectionStart).at(-1)).toMatch(/^operation:/);
+    }
+  });
+
+  it('writes the one given with no name under a name too, saying what it said, and the new one beside it', () => {
+    const block = unnamed('              example: |\n                id,title\n                note_1,Release\n');
+    expect(written(block, [...CSV_OK, 'examples', 'second'])).toBe(
+      unnamed(
+        "              examples:\n                example:\n                  value: |\n                    id,title\n                    note_1,Release\n                second:\n                  value: ''\n",
+      ),
+    );
+    const line = unnamed('              example: ok # the least\n');
+    expect(written(line, [...CSV_OK, 'examples', 'second'])).toBe(
+      unnamed(
+        "              examples:\n                example:\n                  value: ok # the least\n                second:\n                  value: ''\n",
+      ),
+    );
+    const asked = plan(block, [...CSV_OK, 'examples', 'second']);
+    if (asked?.kind !== 'over') throw new Error('the one with no name is not written over');
+    expect(block.slice(asked.caret, asked.caret + 'text/csv:'.length)).toBe('text/csv:');
+  });
+
+  it('takes one out: its own lines, the caret on the key of the examples', () => {
+    const two = written(NOTES_HTTP, [...JSON_OK, 'examples', 'empty']) ?? '';
+    expect(written(two, [...JSON_OK, 'examples', 'empty'], false)).toBe(NOTES_HTTP);
+    expect(written(two, [...JSON_OK, 'examples', 'firstPage'], false)).toBe(
+      NOTES_HTTP.replace(NAMED, '              examples:\n                empty:\n                  value: {}\n'),
+    );
+    const asked = plan(two, [...JSON_OK, 'examples', 'empty'], false);
+    if (asked?.kind !== 'over') throw new Error('no example is taken out');
+    expect(two.slice(asked.caret, asked.caret + 'examples:'.length)).toBe('examples:');
+  });
+
+  it('takes the last one out with the key of their map, the caret on the content type', () => {
+    expect(written(NOTES_HTTP, [...JSON_OK, 'examples', 'firstPage'], false)).toBe(NOTES_HTTP.replace(NAMED, ''));
+    const asked = plan(NOTES_HTTP, [...JSON_OK, 'examples', 'firstPage'], false);
+    if (asked?.kind !== 'over') throw new Error('no example is taken out');
+    expect(NOTES_HTTP.slice(asked.caret, asked.caret + 'application/json:'.length)).toBe('application/json:');
+    // What was written first is taken back whole.
+    const first = written(NOTES_HTTP, [...CSV_OK, 'examples', 'onePage']) ?? '';
+    expect(written(first, [...CSV_OK, 'examples', 'onePage'], false)).toBe(NOTES_HTTP);
+  });
+
+  it('takes out the one given with no name', () => {
+    const block = unnamed('              example: |\n                id,title\n                note_1,Release\n');
+    expect(written(block, [...CSV_OK, 'example'], false)).toBe(NOTES_HTTP);
+  });
+
+  it('has no plan for a text that is no name, a name an example beside it goes by, and none to write with no name', () => {
+    expect(plan(NOTES_HTTP, [...JSON_OK, 'examples', 'firstPage'])).toBeNull();
+    for (const name of ['', ' ', ' led', 'trailed ', 'two\nlines']) {
+      expect(plan(NOTES_HTTP, [...JSON_OK, 'examples', name]), JSON.stringify(name)).toBeNull();
+    }
+    expect(plan(NOTES_HTTP, [...CSV_OK, 'example'])).toBeNull();
+    // The one with no name takes the format's word for it: no example beside it goes by that.
+    const line = unnamed('              example: ok\n');
+    expect(plan(line, [...CSV_OK, 'examples', 'example'])).toBeNull();
+    expect(plan(NOTES_HTTP, [...CSV_OK, 'examples', 'example'])).not.toBeNull();
+  });
+
+  it('has no plan for one to take out that is not there', () => {
+    expect(plan(NOTES_HTTP, [...JSON_OK, 'examples', 'empty'], false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...CSV_OK, 'examples', 'onePage'], false)).toBeNull();
+    expect(plan(NOTES_HTTP, [...CSV_OK, 'example'], false)).toBeNull();
+  });
+
+  it('has no plan where a content type gives its examples both ways, is not written, or is read through a reference', () => {
+    const both = NOTES_HTTP.replace(NAMED, `              example: {}\n${NAMED}`);
+    if (both === NOTES_HTTP) throw new Error('the fixture writes its examples otherwise');
+    expect(plan(both, [...JSON_OK, 'examples', 'empty'])).toBeNull();
+    expect(
+      plan(NOTES_HTTP, ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/html', 'examples', 'a']),
+    ).toBeNull();
+    const unauthorized = ['paths', '/notes', 'get', 'responses', '401', 'content', 'application/problem+json'];
+    expect(plan(NOTES_HTTP, [...unauthorized, 'examples', 'a'])).toBeNull();
+  });
+
+  it('has no plan where a page writes no entry by itself: examples in braces, a key that says no map', () => {
+    const braces = NOTES_HTTP.replace(
+      NAMED,
+      "              examples: { firstPage: { $ref: '#/components/examples/notePage' } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its examples otherwise');
+    expect(plan(braces, [...JSON_OK, 'examples', 'empty'])).toBeNull();
+    expect(plan(braces, [...JSON_OK, 'examples', 'firstPage'], false)).toBeNull();
+    const none = NOTES_HTTP.replace(CSV, `${CSV}              examples: {}\n`);
+    expect(plan(none, [...CSV_OK, 'examples', 'onePage'])).toBeNull();
+    const unsaid = NOTES_HTTP.replace(CSV, `${CSV}              examples:\n`);
+    expect(plan(unsaid, [...CSV_OK, 'examples', 'onePage'])).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no such example', () => {
+    const path = [...JSON_OK, 'examples', 'empty'];
+    expect(planSpecEntry('openapi: [', 'openapi-3.1', 'yaml', { path, held: true })).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'openapi-3.1', 'json', { path, held: true })).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'asyncapi', 'yaml', { path, held: true })).toBeNull();
+  });
+});
+
+describe('the value of an example of an OpenAPI text written anew whole', () => {
+  const TEXT_VALUE = [
+    'components',
+    'requestBodies',
+    'NoteInput',
+    'content',
+    'application/json',
+    'examples',
+    'text',
+    'value',
+  ];
+  const PAGE_VALUE = ['components', 'examples', 'notePage', 'value'];
+  const CSV_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
+  const SAID = '              value:\n                title: Release checklist\n';
+  const PAGE = '      value:\n        items: []\n        nextCursor: null\n';
+  const CSV = '            text/csv:\n              schema:\n                type: string\n';
+
+  const plan = (content: string, path: string[], json: string) =>
+    planSpecData(content, 'openapi-3.1', 'yaml', { path, json });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function written(content: string, path: string[], json: string): string | null {
+    const asked = plan(content, path, json);
+    return asked === null
+      ? null
+      : content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.end);
+  }
+
+  it('writes the lines of the value over, as the text’s syntax writes what the JSON says', () => {
+    expect(written(NOTES_HTTP, TEXT_VALUE, '{"title":"Shopping","tags":["home","week"],"done":false}')).toBe(
+      NOTES_HTTP.replace(
+        SAID,
+        '              value:\n                title: Shopping\n                tags:\n                  - home\n                  - week\n                done: false\n',
+      ),
+    );
+    expect(written(NOTES_HTTP, PAGE_VALUE, '{"items":[{"id":"note_1"}],"nextCursor":"b2Zm"}')).toBe(
+      NOTES_HTTP.replace(PAGE, '      value:\n        items:\n          - id: note_1\n        nextCursor: b2Zm\n'),
+    );
+  });
+
+  it('writes an empty collection and a plain value on the key’s line', () => {
+    expect(written(NOTES_HTTP, TEXT_VALUE, '{}')).toBe(NOTES_HTTP.replace(SAID, '              value: {}\n'));
+    expect(written(NOTES_HTTP, TEXT_VALUE, '"none"')).toBe(NOTES_HTTP.replace(SAID, '              value: none\n'));
+    expect(written(NOTES_HTTP, PAGE_VALUE, 'null')).toBe(NOTES_HTTP.replace(PAGE, '      value: null\n'));
+  });
+
+  it('writes the one a content type gives with no name the same way, a text of lines as a block', () => {
+    const block = NOTES_HTTP.replace(
+      CSV,
+      `${CSV}              example: |\n                id,title\n                note_1,Release\n`,
+    );
+    if (block === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
+    expect(written(block, [...CSV_OK, 'example'], '"id\\nnote_2\\n"')).toBe(
+      NOTES_HTTP.replace(CSV, `${CSV}              example: |\n                id\n                note_2\n`),
+    );
+  });
+
+  it('takes back what it wrote: the value given and the one before is the text before', () => {
+    const next = written(NOTES_HTTP, TEXT_VALUE, '{"title":"Shopping"}') ?? '';
+    expect(written(next, TEXT_VALUE, '{"title":"Release checklist"}')).toBe(NOTES_HTTP);
+  });
+
+  it('leaves the caret above the lines it writes, on the key of what holds the value', () => {
+    const asked = plan(NOTES_HTTP, TEXT_VALUE, '{}');
+    if (asked === null) throw new Error('no value is written');
+    expect(asked.kind).toBe('over');
+    expect(NOTES_HTTP.slice(asked.caret, asked.caret + 'text:'.length)).toBe('text:');
+    expect(asked.caret).toBeLessThan(asked.plan.offset);
+  });
+
+  it('has no plan for the value the text says already, however the JSON is spaced', () => {
+    expect(plan(NOTES_HTTP, TEXT_VALUE, '{"title":"Release checklist"}')).toBeNull();
+    expect(plan(NOTES_HTTP, TEXT_VALUE, '{\n  "title": "Release checklist"\n}')).toBeNull();
+    expect(plan(NOTES_HTTP, PAGE_VALUE, '{"items":[],"nextCursor":null}')).toBeNull();
+  });
+
+  it('has no plan for a text that is no JSON, and one that says a name twice', () => {
+    for (const json of ['', '{s}', '{"title": }', 'title: Shopping', '{"a":1,"a":2}']) {
+      expect(plan(NOTES_HTTP, TEXT_VALUE, json), JSON.stringify(json)).toBeNull();
+    }
+  });
+
+  it('has no plan for a place that holds no data, and for a value the text does not write', () => {
+    expect(plan(NOTES_HTTP, TEXT_VALUE.slice(0, -1), '{}')).toBeNull();
+    expect(plan(NOTES_HTTP, [...TEXT_VALUE.slice(0, -1), 'summary'], '"A note"')).toBeNull();
+    expect(plan(NOTES_HTTP, ['info', 'title'], '"Notes"')).toBeNull();
+    // An example named by a reference writes no value of its own, and a content type that gives none no example.
+    const first = [
+      'paths',
+      '/notes',
+      'get',
+      'responses',
+      '200',
+      'content',
+      'application/json',
+      'examples',
+      'firstPage',
+    ];
+    expect(plan(NOTES_HTTP, [...first, 'value'], '{}')).toBeNull();
+    expect(plan(NOTES_HTTP, [...CSV_OK, 'example'], '"a"')).toBeNull();
+  });
+
+  it('has no plan where a page writes no entry by itself: an example in braces', () => {
+    const braces = NOTES_HTTP.replace(
+      `            text:\n              summary: A text note\n${SAID}`,
+      '            text: { summary: A text note, value: { title: Release checklist } }\n',
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its example otherwise');
+    expect(plan(braces, TEXT_VALUE, '{}')).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no such value', () => {
+    expect(planSpecData('openapi: [', 'openapi-3.1', 'yaml', { path: TEXT_VALUE, json: '{}' })).toBeNull();
+    expect(planSpecData(NOTES_HTTP, 'openapi-3.1', 'json', { path: TEXT_VALUE, json: '{}' })).toBeNull();
+    expect(planSpecData(NOTES_HTTP, 'asyncapi', 'yaml', { path: TEXT_VALUE, json: '{}' })).toBeNull();
   });
 });
 

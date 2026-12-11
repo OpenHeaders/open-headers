@@ -89,7 +89,11 @@ export interface SpecValueMembers {
   known?: readonly string[];
 }
 
-/** What the name an entry of the text goes by can be written as, where it is one of an open set: a content type, a status. */
+/**
+ * What the name an entry of the text goes by can be written as, where
+ * it is one of an open set — a content type, a status — or one its
+ * author chooses: an example's, for which no member is known.
+ */
 export interface SpecValueName {
   /** The names the entries beside it go by: none of them is one it can take. */
   taken: readonly string[];

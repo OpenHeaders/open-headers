@@ -7,7 +7,9 @@
  * the buffer so they never cover long first lines.
  *
  * What a buffer offers follows whether it can be typed in: Replace and
- * Format where it can, Copy of its whole text where it is only read.
+ * Format where it can, Copy of its whole text where it is only read. A
+ * small value shown in place has Copy alone (`copyAlone`), typed in or
+ * not: the other actions would cover its first line.
  *
  * One look across the API client: every toolbar row shows icon + name
  * for each action, by construction — the compact icon-only form is the
@@ -54,6 +56,10 @@ interface CodeEditorActionsProps {
    *  it; a host whose own row already copies what it shows passes
    *  false. */
   copy?: boolean;
+  /** The cluster is Copy alone, on a buffer that is typed in too: a
+   *  small value shown in place, whose first line the other actions
+   *  would cover. They stay on their chords. */
+  copyAlone?: boolean;
   /** Drop the visible action names and keep the icons — the hover
    *  corner overlay inside the buffer; a toolbar row never sets it. */
   iconsOnly?: boolean;
@@ -67,7 +73,8 @@ const CodeEditorActions: React.FC<CodeEditorActionsProps> = ({
   target,
   language,
   readOnly = false,
-  copy = readOnly,
+  copyAlone = false,
+  copy = readOnly || copyAlone,
   iconsOnly = false,
   disabled = false,
   style,
@@ -85,22 +92,26 @@ const CodeEditorActions: React.FC<CodeEditorActionsProps> = ({
   const replaceShortcutLabel = useShortcutLabel('replace');
   const formatShortcutLabel = useShortcutLabel('format-code');
 
+  // What can be done to the buffer beside reading and copying it: none of it where the cluster is Copy alone.
+  const edits = !readOnly && !copyAlone;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 2, ...style }}>
-      <Tooltip title={<ShortcutHintTitle label={findShortcutLabel}>{findText}</ShortcutHintTitle>} placement="top">
-        <Button
-          size="small"
-          type="text"
-          icon={<SearchOutlined />}
-          disabled={disabled}
-          onClick={() => target.current?.find()}
-          aria-label={findText}
-          data-testid="code-editor-find"
-        >
-          {iconsOnly ? null : findText}
-        </Button>
-      </Tooltip>
-      {!readOnly && (
+      {!copyAlone && (
+        <Tooltip title={<ShortcutHintTitle label={findShortcutLabel}>{findText}</ShortcutHintTitle>} placement="top">
+          <Button
+            size="small"
+            type="text"
+            icon={<SearchOutlined />}
+            disabled={disabled}
+            onClick={() => target.current?.find()}
+            aria-label={findText}
+            data-testid="code-editor-find"
+          >
+            {iconsOnly ? null : findText}
+          </Button>
+        </Tooltip>
+      )}
+      {edits && (
         <Tooltip
           title={<ShortcutHintTitle label={replaceShortcutLabel}>{replaceText}</ShortcutHintTitle>}
           placement="top"
@@ -122,7 +133,7 @@ const CodeEditorActions: React.FC<CodeEditorActionsProps> = ({
           it resolves on the click (the editor detects a structured
           language or shows the reason inline), so the row never has a
           gap or a dead button. */}
-      {!readOnly && (
+      {edits && (
         <Tooltip
           title={<ShortcutHintTitle label={formatShortcutLabel}>{formatText}</ShortcutHintTitle>}
           placement="top"

@@ -118,8 +118,9 @@ export interface SpecPartName {
  * An entry a part of a spec's text holds from now on, or holds no
  * longer, for an entry that is no part with a row of its own — a
  * response an operation writes under its status, a body under its
- * content type, a header of a response under its name: the entry by the
- * names from the text's root down to it, its own last.
+ * content type, a header of a response under its name, an example of a
+ * content type under the name its author gives it, or with no name: the
+ * entry by the names from the text's root down to it, its own last.
  */
 export interface SpecPartEntry {
   path: readonly string[];
@@ -138,6 +139,16 @@ export interface SpecPartItem {
   path: readonly string[];
   name: string;
   carried?: string;
+}
+
+/**
+ * A value of data a part of a spec's text says, written anew whole — an
+ * example's: the value by the names from the text's root down to it,
+ * and what it says next, as the JSON it was typed as.
+ */
+export interface SpecPartData {
+  path: readonly string[];
+  json: string;
 }
 
 /** A snippet written under a key of its own: the key's line, then the snippet's lines a step in. */

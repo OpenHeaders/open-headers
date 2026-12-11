@@ -9,8 +9,9 @@
  * a way to sign in needs from now on or no longer, another name for an
  * entry that is no part with a row of its own, such an entry a part
  * holds from now on or no longer, an item a list holds from now on that
- * is written in place and has no row either, and a step back or forward
- * through the text's own undo history.
+ * is written in place and has no row either, a value of data written
+ * anew whole, and a step back or forward through the text's own undo
+ * history.
  *
  * A command names an outline key or a part's own names, never an
  * offset: the tab resolves them against its OWN text, so a row drawn
@@ -22,6 +23,7 @@
  */
 
 import type {
+  SpecPartData,
   SpecPartEntry,
   SpecPartField,
   SpecPartItem,
@@ -61,6 +63,8 @@ export type SpecEditorCommand =
   | { kind: 'entry'; entry: SpecPartEntry }
   /** Write an item that has no row, in place, into a list under a name; the tab finds the list in its own text. */
   | { kind: 'item'; item: SpecPartItem }
+  /** Write a value of data anew whole, as the JSON it was typed as; the tab finds the value in its own text. */
+  | { kind: 'data'; data: SpecPartData }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

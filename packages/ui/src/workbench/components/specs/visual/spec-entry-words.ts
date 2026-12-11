@@ -3,7 +3,9 @@
  * entry of a map, or an item of a list, that stands one under another
  * on the page. An entry is worded by the keyword the document writes
  * its map under: a response's headers, a body's content types. A map
- * with no words here has no such press. An item of a list of
+ * with no words here has no such press. The press that stands with
+ * the names of entries shown one at a time says a word only under
+ * names that stand down a side: a content type's examples. An item of a list of
  * parameters is worded by where a call carries it, where the page
  * lists those of one place apart: a header, or a parameter. What names
  * a reusable part in the list has one wording.
@@ -23,6 +25,22 @@ const HEADER_PLACE = 'header';
 /** What a press that writes another entry of the map written at a place says; null for a map it has no words for. */
 export function anotherEntryText(at: readonly string[], t: Translate): string | null {
   const key = ANOTHER_KEYS.get(at[at.length - 1] ?? '');
+  return key !== undefined ? t(key) : null;
+}
+
+/** The maps whose entries' names stand down a side, the press that writes one more under them in the page's one word for it. */
+const MORE_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  ['examples', 'workbench.editors.spec.visual.add'],
+]);
+
+/**
+ * What a press that writes one more entry of the map written at a place
+ * says, where it stands with the entries' names: under the names of a
+ * content type's examples. Null for a map whose press is its mark
+ * alone — an operation's responses, after the strip of their statuses.
+ */
+export function moreEntryText(at: readonly string[], t: Translate): string | null {
+  const key = MORE_KEYS.get(at[at.length - 1] ?? '');
   return key !== undefined ? t(key) : null;
 }
 

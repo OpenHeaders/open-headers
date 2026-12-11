@@ -6,7 +6,8 @@
  * room is cut short and said whole on hover.
  *
  * A member is what stands at its place in the list, as a strip's is
- * (`SpecCardStrip`).
+ * (`SpecCardStrip`). Under the last stands what a host writes one more
+ * by (`foot`), which stands alone where the list holds none yet.
  */
 
 import type React from 'react';
@@ -16,9 +17,11 @@ interface SpecCardNamesProps {
   /** The place of the member shown. */
   shown: number;
   onPick: (name: string) => void;
+  /** What a host writes one more by, under the names; nothing where it writes none. */
+  foot?: React.ReactNode;
 }
 
-const SpecCardNames: React.FC<SpecCardNamesProps> = ({ names, shown, onPick }) => (
+const SpecCardNames: React.FC<SpecCardNamesProps> = ({ names, shown, onPick, foot = null }) => (
   <div className="oh-spec-card-names" data-testid="spec-card-names">
     {names.map((name, place) => {
       const on = place === shown;
@@ -39,6 +42,11 @@ const SpecCardNames: React.FC<SpecCardNamesProps> = ({ names, shown, onPick }) =
         </button>
       );
     })}
+    {foot !== null && (
+      <div className="oh-spec-card-names-foot" data-testid="spec-card-names-more">
+        {foot}
+      </div>
+    )}
   </div>
 );
 

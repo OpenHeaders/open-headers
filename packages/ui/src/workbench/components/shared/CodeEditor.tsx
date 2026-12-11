@@ -116,6 +116,17 @@ interface CodeEditorProps {
   /** Populated with the editor's imperative action surface — hand it
    *  to an externally-rendered `CodeEditorActions`. */
   actionsRef?: React.MutableRefObject<CodeEditorActionsTarget | null>;
+  /** What the corner cluster holds. `'copy'`: Copy of the buffer's whole
+   *  text alone, on a buffer that is typed in too, in sight as on one
+   *  that is only read — a small value shown in place, whose first line
+   *  the whole cluster would cover; Find, Replace and Format stay on
+   *  their chords. Omit for the cluster a buffer has by whether it can
+   *  be typed in. */
+  cornerHolds?: 'copy';
+  /** The host's own action at the end of the corner cluster, there
+   *  whenever the corner is. A button of it that carries the class
+   *  `oh-code-editor-stays` stays in sight with Copy. */
+  cornerExtra?: React.ReactNode;
   /** Opt the host into format-time language detection: when Format
    *  runs on a buffer whose language has no formatter and the text
    *  reads as a structured language, the host receives it to adopt
@@ -151,6 +162,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   linkDetection = false,
   actions = 'corner',
   actionsRef,
+  cornerHolds,
+  cornerExtra,
   onLanguageDetected,
 }) => {
   // Read-only buffers get the viewer wiring: "View JWT" hover link and a
@@ -575,6 +588,9 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
             top: 6,
             right: 14,
             zIndex: 12,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
             // Elevated rounded rect (same chrome as the Scripts tab's
             // Packages/Snippets bar) — the icons floated transparent over
             // the buffer text and became unreadable on long first lines.
@@ -585,7 +601,14 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
             boxShadow: token.boxShadowTertiary,
           }}
         >
-          <CodeEditorActions target={actionsTargetRef} language={language} readOnly={readOnly} iconsOnly />
+          <CodeEditorActions
+            target={actionsTargetRef}
+            language={language}
+            readOnly={readOnly}
+            copyAlone={cornerHolds === 'copy'}
+            iconsOnly
+          />
+          {cornerExtra}
         </div>
       )}
       {/* Grip strip — reserved row below the editor so Monaco's vertical

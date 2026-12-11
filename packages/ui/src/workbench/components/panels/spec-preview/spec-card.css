@@ -392,6 +392,13 @@ button.oh-spec-card-turn.oh-spec-card-turn-on:hover {
   min-width: 0;
 }
 
+/* What a host writes one more by, under the names: set in as far as a
+ * name's own letters are. */
+.oh-spec-card-names-foot {
+  min-width: 0;
+  padding: 2px 7px 0;
+}
+
 /* The address a call goes to: what its server gives set quiet before
  * what the part itself adds. */
 .oh-spec-card-address {
