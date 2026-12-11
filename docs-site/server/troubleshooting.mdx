@@ -27,6 +27,23 @@ daemon printed — every message below is quoted verbatim.
 | Browser requests via a domain name are refused; log shows `rejected … request: host-forbidden (origin=… host=… peer=…)` | The hostname is not one the daemon answers as | Declare it: `ohd install --allowed-host oh.example.com`, then `ohd restart`; IPs, `localhost`, and `*.local` always work |
 | Log shows `rejected … request: origin-forbidden (…)` | A browser origin the route does not accept (e.g. a cross-origin page calling `/mcp`) | Expected posture — `/mcp` refuses browser-originated requests outright; call it from an agent or CLI instead |
 
+## Outbound requests
+
+A server refuses some destinations on every request, script send
+(`oh.sendRequest`) and session it opens for someone: its own machine, a
+link-local or cloud metadata address, and any private address its
+administrator has not listed. Each refused connection is one `WARN` line
+under `egress` in the daemon log, `refused a dial to <address> — <why>`,
+and the start line ends with `private addresses allowed: …` (`none` by
+default).
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A request run on the server fails with `This server does not send to the private address … — its administrator has not allowed it.` | The target resolves to a private address that `egress.allowPrivate` does not list. The list is empty by default, so every private address is refused | Add the address or range to `egress.allowPrivate` in [`daemon.json`](/reference/daemon-json#the-egress-object), for example `["10.0.0.0/8", "192.168.1.20"]`, then `ohd restart`. List addresses and ranges, never hostnames. `OH_DAEMON_EGRESS_ALLOW_PRIVATE` (comma-separated) and `ohd run --egress-allow-private` (repeatable) set it too: the flag wins over the variable, the variable over the file, and each replaces the whole list below it |
+| A request run on the server fails with `This server does not send to its own machine (…).` | The target is `localhost`, one of the server's own addresses, or a local socket | Point the request at the service's network address instead. For a test rig, or a server only you use, set `egress.allowOwnMachine` to `true` (or `OH_DAEMON_EGRESS_ALLOW_OWN_MACHINE`, or `--egress-allow-own-machine`) and restart. Never turn it on for a server others sign in to: anyone who can make it send could reach whatever listens on that machine. The daemon logs a warning at every start while it is on |
+| A request run on the server fails with `This server does not send to a link-local or cloud metadata address (…).` | The target is a link-local or cloud metadata address | No setting allows it. Send the request from this device or the desktop app instead, see [Where requests run](/guides/where-requests-run) |
+| The daemon refuses to start with `… '<entry>' is not an IP address or a range such as 10.0.0.0/8 — names are not listed` | An `egress.allowPrivate` entry is a hostname or not an address | Replace it with the address or range it resolves to. Entries naming the machine's own or a metadata address refuse the start the same way |
+
 ## The served web app
 
 | Symptom | Cause | Fix |
