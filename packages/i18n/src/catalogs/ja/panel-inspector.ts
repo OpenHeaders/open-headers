@@ -204,6 +204,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     'ページはこのリクエストを現在の内容のままでは送信できません。アドレス、メソッド、またはヘッダーが、ページから送信できるものではありません。',
   'panel.inspector.requestEdit.responseHere': 'リクエストを送信すると、ここにレスポンスが表示されます。',
+  'panel.inspector.requestEdit.jumpToRequest': 'リクエストへ移動',
   'panel.inspector.requestEdit.bodyNotText': 'このリクエストのボディはテキストではないため、そのまま送信されます。',
   'panel.inspector.sendAgain.ask.dontShow': '今後表示しない',
   'panel.inspector.sendAgain.ask.title': 'このリクエストを再送信しますか？',

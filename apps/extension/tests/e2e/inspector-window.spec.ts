@@ -172,6 +172,9 @@
  *  35. A Response opened while its answer is still arriving shows what has
  *      arrived, as sent. Once the answer has ended it shows the whole body,
  *      pretty printed, with nothing pressed.
+ *  36. Under a copy, the row of sections of the request its send made ends
+ *      in "Jump to request", at its right: a press shows that request in
+ *      its own tab, where the row of sections carries no such button.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -2569,4 +2572,45 @@ test('a Response opened while its answer is still arriving shows the whole answe
   await expect(toggle).toHaveClass(/active/);
   await expect(lines).toContainText('"ended"');
   await expect(lines.locator('.view-line')).toHaveCount(4);
+});
+
+test('under a copy, "Jump to request" stands at the right of the sections and shows the request in its own tab', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const { copy, send, answer } = copyShown();
+  const jump = windowPage.getByTestId('jump-to-request').filter({ visible: true });
+
+  // A GET of the page's own, its copy opened and sent as it is: the request the send made stands under the copy.
+  await expect.poll(debuggedTabs).toEqual([held.tabId]);
+  await heldPage.evaluate(() => window.ohRequest('jump-get'));
+  await expect(rowsOf('jump-get')).toHaveCount(1);
+  await windowPage.waitForTimeout(500);
+  const ways = await sendAgainWays('jump-get');
+  await ways.getByRole('button', { name: 'Edit and Send again' }).click();
+  await expect(send).toBeVisible({ timeout: 15_000 });
+  await send.click();
+  await expect(answer).toBeVisible({ timeout: 10_000 });
+  await expect(rowsOf('jump-get')).toHaveCount(2);
+
+  // The button ends the row of sections, right of the last of them.
+  await expect(jump).toHaveText('Jump to request');
+  const sections = answer.locator('.dt-detail-sections');
+  const row = await sections.boundingBox();
+  const last = await sections.getByRole('tab').last().boundingBox();
+  const place = await jump.boundingBox();
+  if (!row || !last || !place) throw new Error('the row of sections is not drawn');
+  expect(place.x).toBeGreaterThan(last.x + last.width);
+  expect(row.x + row.width - (place.x + place.width)).toBeLessThan(16);
+  expect(place.y).toBeGreaterThanOrEqual(row.y);
+  expect(place.y + place.height).toBeLessThanOrEqual(row.y + row.height);
+
+  // A press shows the request the send made in its own tab: the copy steps back, and the button is not drawn there.
+  await jump.click();
+  await expect(copy).toHaveCount(0);
+  await expect(windowPage.locator('.dt-detail-sections:visible')).toHaveCount(1);
+  await expect(jump).toHaveCount(0);
+  await openSection('Headers');
+  await expect(windowPage.locator('.dt-headers-pane:visible')).toContainText('oh-case=jump-get');
 });

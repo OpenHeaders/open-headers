@@ -186,6 +186,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     "La page ne peut pas envoyer cette requête telle qu'elle est écrite : son adresse, sa méthode ou un en-tête n'est pas de ceux qu'une page peut envoyer.",
   'panel.inspector.requestEdit.responseHere': 'La réponse apparaît ici une fois la requête envoyée.',
+  'panel.inspector.requestEdit.jumpToRequest': 'Aller à la requête',
   'panel.inspector.requestEdit.bodyNotText':
     "Le corps de cette requête n'est pas du texte, il est donc envoyé tel quel.",
   'panel.inspector.sendAgain.ask.dontShow': 'Ne plus afficher',

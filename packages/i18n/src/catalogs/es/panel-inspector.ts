@@ -190,6 +190,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     'La página no puede enviar esta solicitud tal como está escrita: su dirección, su método o un encabezado no es de los que una página puede enviar.',
   'panel.inspector.requestEdit.responseHere': 'La respuesta aparece aquí una vez enviada la solicitud.',
+  'panel.inspector.requestEdit.jumpToRequest': 'Ir a la solicitud',
   'panel.inspector.requestEdit.bodyNotText':
     'El cuerpo de esta solicitud no es texto, así que se envía tal como estaba.',
   'panel.inspector.sendAgain.ask.dontShow': 'No volver a mostrar',

@@ -191,6 +191,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     'The page cannot send this request as it is written: its address, its method or a header is not one a page may send.',
   'panel.inspector.requestEdit.responseHere': 'The response shows here once the request is sent.',
+  'panel.inspector.requestEdit.jumpToRequest': 'Jump to request',
   'panel.inspector.requestEdit.bodyNotText': 'The body of this request is not text, so it is sent as it was.',
   'panel.inspector.sendAgain.ask.dontShow': "Don't show again",
   'panel.inspector.sendAgain.ask.title': 'Send this request again?',

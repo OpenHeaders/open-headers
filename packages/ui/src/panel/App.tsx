@@ -997,6 +997,7 @@ function PanelContentReady({
       activeSection: DetailSection,
       onSectionChange: (section: DetailSection) => void,
       search?: RequestDetailSearch,
+      onJumpToRequest?: () => void,
     ) => {
       const row = data.lookupByRequestId.get(requestId);
       if (!row) {
@@ -1013,6 +1014,7 @@ function PanelContentReady({
           baselineMs={data.baselineMs}
           pageOrigin={filterConfig.pageOrigin}
           onOpenRequest={handleCrossNav}
+          onJumpToRequest={onJumpToRequest}
           getRowByUrl={getRowByUrl}
           getNewerRequest={getNewerRequest}
           getNewerSentBodyRequest={getNewerSentBodyRequest}
@@ -1058,6 +1060,14 @@ function PanelContentReady({
       openCookieDraft,
       t,
     ],
+  );
+
+  // Under a copy, the request its send made is drawn away from its own tab:
+  // the view leads there.
+  const renderSentRequestDetail = useCallback(
+    (requestId: string, activeSection: DetailSection, onSectionChange: (section: DetailSection) => void) =>
+      renderRequestDetail(requestId, activeSection, onSectionChange, undefined, () => handleCrossNav(requestId)),
+    [renderRequestDetail, handleCrossNav],
   );
 
   // ── Editor group tab body ──────────────────────────────────
@@ -1124,7 +1134,7 @@ function PanelContentReady({
             tab={tab}
             onDirtyChange={(dirty) => groups.updateTab(tab.id, { dirty })}
             findSentRequest={findSentRequest}
-            drawRequestDetails={renderRequestDetail}
+            drawRequestDetails={renderSentRequestDetail}
           />
         );
       }
@@ -1182,6 +1192,7 @@ function PanelContentReady({
       groups,
       findSentRequest,
       renderRequestDetail,
+      renderSentRequestDetail,
       revealInStorage,
       revealDomInStorage,
       revealCookiesInStorage,

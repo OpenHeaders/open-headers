@@ -200,6 +200,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     'Die Seite kann diese Anfrage so nicht senden: Ihre Adresse, ihre Methode oder ein Header ist keiner, den eine Seite senden darf.',
   'panel.inspector.requestEdit.responseHere': 'Die Antwort erscheint hier, sobald die Anfrage gesendet wurde.',
+  'panel.inspector.requestEdit.jumpToRequest': 'Zur Anfrage springen',
   'panel.inspector.requestEdit.bodyNotText':
     'Der Body dieser Anfrage ist kein Text, daher wird er unverändert gesendet.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nicht mehr anzeigen',

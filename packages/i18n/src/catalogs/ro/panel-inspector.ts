@@ -204,6 +204,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     'Pagina nu poate trimite această cerere așa cum este scrisă: adresa, metoda sau un antet nu este dintre cele pe care o pagină le poate trimite.',
   'panel.inspector.requestEdit.responseHere': 'Răspunsul apare aici după ce cererea este trimisă.',
+  'panel.inspector.requestEdit.jumpToRequest': 'Salt la cerere',
   'panel.inspector.requestEdit.bodyNotText': 'Corpul acestei cereri nu este text, așa că este trimis așa cum era.',
   'panel.inspector.sendAgain.ask.dontShow': 'Nu se mai afișează',
   'panel.inspector.sendAgain.ask.title': 'Trimiteți din nou această cerere?',

@@ -196,6 +196,7 @@ export const panelInspector = {
   'panel.inspector.sendAgain.editNotSendable':
     '페이지가 이 요청을 지금 적힌 그대로는 보낼 수 없습니다. 주소, 메서드 또는 헤더가 페이지에서 보낼 수 있는 것이 아닙니다.',
   'panel.inspector.requestEdit.responseHere': '요청을 보내면 여기에 응답이 표시됩니다.',
+  'panel.inspector.requestEdit.jumpToRequest': '요청으로 이동',
   'panel.inspector.requestEdit.bodyNotText': '이 요청의 본문은 텍스트가 아니므로 그대로 보냅니다.',
   'panel.inspector.sendAgain.ask.dontShow': '다시 표시 안 함',
   'panel.inspector.sendAgain.ask.title': '이 요청을 다시 보내시겠습니까?',

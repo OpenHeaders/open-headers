@@ -78,6 +78,9 @@ interface InspectorDetailContentProps {
   baselineMs: number | null;
   pageOrigin: string | null;
   onOpenRequest?: (requestId: string) => void;
+  /** Lead to this request's own tab — handed where its details are drawn
+   *  somewhere else: under the copy whose send made it. */
+  onJumpToRequest?: () => void;
   getRowByUrl: (url: string) => InspectorRowWithFires | null;
   /** A later request to the same address, or failing that the same path,
    *  whose content is not lost — the one to read in place of a request whose
@@ -232,6 +235,7 @@ export function InspectorDetailContent({
   baselineMs,
   pageOrigin,
   onOpenRequest,
+  onJumpToRequest,
   getRowByUrl,
   getNewerRequest,
   getNewerSentBodyRequest,
@@ -583,6 +587,16 @@ export function InspectorDetailContent({
             {t(s.labelKey)}
           </button>
         ))}
+        {onJumpToRequest && (
+          <button
+            type="button"
+            className="dt-btn dt-detail-sections-jump"
+            data-testid="jump-to-request"
+            onClick={onJumpToRequest}
+          >
+            {t('panel.inspector.requestEdit.jumpToRequest')}
+          </button>
+        )}
       </div>
 
       <div
