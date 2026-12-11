@@ -123,3 +123,13 @@ export function openApiHeldAt(at: readonly string[]): OpenApiHeld | null {
   if (taken === at.length) return held;
   return held === 'schema' && leadsToSchema(at.slice(taken)) ? 'schema' : null;
 }
+
+/**
+ * What every entry of the map written at a place is, whatever name it
+ * goes by: a response under an operation's `responses`, a body under a
+ * `content`. Null for a place that is no map of such entries.
+ */
+export function openApiHeldUnder(at: readonly string[]): OpenApiHeld | null {
+  // The way asks an entry for a name and reads none of it.
+  return openApiHeldAt([...at, '']);
+}

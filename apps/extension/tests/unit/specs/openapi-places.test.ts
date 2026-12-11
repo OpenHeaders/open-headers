@@ -13,13 +13,16 @@
  * a content type, a parameter and a header, and a link under a
  * response. A reusable part of each kind stands under its section. A
  * keyword or a value of an object is no object, what an example says is
- * data, and a place reached another way holds none.
+ * data, and a place reached another way holds none. A map says what
+ * every entry of it is, whatever name the entry goes by, and a place
+ * that is no map of such entries says none.
  */
 
-import { openApiHeldAt } from '@openheaders/ui/workbench/components/specs/openapi-places';
+import { openApiHeldAt, openApiHeldUnder } from '@openheaders/ui/workbench/components/specs/openapi-places';
 import { describe, expect, it } from 'vitest';
 
 const held = (pointer: string) => openApiHeldAt(pointer.split(' '));
+const under = (pointer: string) => openApiHeldUnder(pointer.split(' '));
 
 describe('what stands at a place of an OpenAPI document', () => {
   it('is a path item for a path, a webhook, a reusable one and what a callback writes under an address', () => {
@@ -90,5 +93,24 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('paths')).toBeNull();
     expect(held('info')).toBeNull();
     expect(openApiHeldAt([])).toBeNull();
+  });
+});
+
+describe('what every entry of a map of an OpenAPI document is', () => {
+  it('is what the map lists, whatever name an entry goes by', () => {
+    expect(under('paths /notes get responses')).toBe('response');
+    expect(under('components responses')).toBe('response');
+    expect(under('paths /notes get responses 200 content')).toBe('mediaType');
+    expect(under('paths /notes get responses 200 headers')).toBe('header');
+    expect(under('paths')).toBe('pathItem');
+    expect(under('components schemas')).toBe('schema');
+  });
+
+  it('is nothing for a place that is no map of such entries', () => {
+    expect(under('paths /notes get')).toBeNull();
+    expect(under('paths /notes get responses 200')).toBeNull();
+    expect(under('paths /notes get summary')).toBeNull();
+    expect(under('info')).toBeNull();
+    expect(openApiHeldUnder([])).toBeNull();
   });
 });

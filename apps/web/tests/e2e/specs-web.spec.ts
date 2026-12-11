@@ -174,7 +174,11 @@
  *   T29 Visual reads an OpenAPI text as a page and writes it: the
  *       sidebar's sections as tabs, a path a group of its operations, a
  *       sidebar row and a name on a row or in a card leading the page,
- *       an open operation's card; a summary typed is the row's name; a
+ *       an open operation's card; a response written under a status
+ *       typed after the strip of its responses, its status typed anew on
+ *       its own line and the response still the one shown, Delete at
+ *       that line's end, and none for an operation's only response; a
+ *       summary typed is the row's name; a
  *       field from the fold at its foot is written as its last line; the
  *       type of a parameter the operation writes itself is picked from
  *       its line; the tags it names are chips, a tag typed after the
@@ -4079,6 +4083,69 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(sent.getByTestId('spec-card-url-path')).toHaveText('/notes');
   await expect(sent.getByTestId('spec-card-field-place')).toHaveText(['in Query', 'in Query']);
   await expect(operation.getByTestId('spec-card-key')).toHaveText('Status code200');
+
+  // An operation's only response has no Delete. The press after the strip of its statuses makes a field over
+  // the statuses it says no response under yet: the one typed is written as a response under it, saying what
+  // HTTP calls it, and is the one shown.
+  const responses = operation.getByTestId('spec-card-back');
+  const statuses = responses.getByTestId('spec-card-strip').first().getByTestId('spec-card-turn');
+  const statusLine = responses.getByTestId('spec-card-key');
+  const statusField = visual.getByTestId('spec-visual-value-input');
+  await expect(statuses).toHaveText(['200']);
+  await expect(statusLine.getByTestId('spec-visual-entry-delete')).toHaveCount(0);
+  await responses.getByTestId('spec-visual-entry-add').click();
+  await expect(responses.getByTestId('spec-visual-entry-input')).toBeFocused();
+  await expect(
+    page.locator('[data-testid="spec-visual-value-known-option"][data-value="201"]').filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-testid="spec-visual-value-known-option"][data-value="200"]').filter({ visible: true }),
+  ).toHaveCount(0);
+  await responses.getByTestId('spec-visual-entry-input').fill('200');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(1);
+  await responses.getByTestId('spec-visual-entry-input').fill('404');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(0);
+  await responses.getByTestId('spec-visual-entry-input').press('Enter');
+  await expect(statuses).toHaveText(['200', '404']);
+  await expect(responses.locator('[data-testid="spec-card-turn"][data-name="404"]')).toHaveAttribute('data-on', 'true');
+  await expect(statusLine).toHaveText('Status code404Delete');
+  await expect(responses.getByTestId('spec-card-part-description')).toHaveText('Not Found');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // The status of the response shown is a press on its own line. One another response goes by, and a text
+  // that is no status, are marked; the one typed is written as the response's key, which then stands first,
+  // by its number, and is still the one shown, the focus back on the press.
+  await statusLine.getByTestId('spec-visual-value').click();
+  await expect(statusField).toHaveValue('404');
+  await statusField.fill('200');
+  await expect(statusLine.locator('.ant-input-status-error')).toHaveCount(1);
+  await statusField.fill('not found');
+  await expect(statusLine.locator('.ant-input-status-error')).toHaveCount(1);
+  await statusField.fill('101');
+  await expect(statusLine.locator('.ant-input-status-error')).toHaveCount(0);
+  await statusField.press('Enter');
+  await expect(statuses).toHaveText(['101', '200']);
+  await expect(responses.locator('[data-testid="spec-card-turn"][data-name="101"]')).toHaveAttribute('data-on', 'true');
+  await expect(statusLine).toHaveText('Status code101Delete');
+  await expect(responses.getByTestId('spec-card-part-description')).toHaveText('Not Found');
+  await expect(statusLine.getByTestId('spec-visual-value')).toBeFocused();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
+  // Delete at the end of the status line takes the shown response out; the one left is the operation's last
+  // and has none. The page's undo key brings the response back, then its status, then takes the response
+  // away again: three edits, a step each.
+  await statusLine.getByTestId('spec-visual-entry-delete').click();
+  await expect(statuses).toHaveText(['200']);
+  await expect(statusLine).toHaveText('Status code200');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(statuses).toHaveText(['101', '200']);
+  await page.keyboard.press(undo);
+  await expect(statuses).toHaveText(['200', '404']);
+  await page.keyboard.press(undo);
+  await expect(statuses).toHaveText(['200']);
+  await expect(statusLine).toHaveText('Status code200');
+  await expect(operation).toHaveAttribute('data-open', 'true');
 
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
   // is the name its line reads.

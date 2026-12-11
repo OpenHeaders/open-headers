@@ -8,7 +8,11 @@
  * types stand one under another, under the schema and under the
  * examples, each an entry under its name (`entry`) with the type of
  * its schema in a word. A response says its status again on a line of
- * its own (`keyed`).
+ * its own (`keyed`); one its operation writes itself says where it is
+ * written, where the text takes another status for it and where it
+ * takes the response out — an operation's only response stays — and
+ * the responses together say where their map is written, where the
+ * text takes one more.
  *
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
@@ -290,20 +294,29 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
   const { reading } = reader;
   const responses = own(operation.value, 'responses');
   if (!isRecord(responses) || Object.keys(responses).length === 0) return [];
-  const byStatus = Object.keys(responses).map((status) => {
+  const statuses = Object.keys(responses);
+  const byStatus = statuses.map((status) => {
+    const at = placeUnder(operation, 'responses', status);
     const response = heldBy(
       operation,
       reading.follow(own(responses, status), [...operation.path, 'responses', status]),
     );
-    return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
-      ...standsFor(reading, response, reader.namesAt),
-      ...described(response.value),
-      keyed: 'statusCode',
-    });
+    return {
+      ...partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
+        ...standsFor(reading, response, reader.namesAt),
+        ...described(response.value),
+        keyed: 'statusCode',
+      }),
+      ...(at !== undefined && reading.takesNameAt(at) ? { headingAt: at } : {}),
+      // An operation keeps its last response: the format asks every operation for one.
+      ...(at !== undefined && statuses.length > 1 && reading.takesEntryAt(at) ? { writtenAt: at } : {}),
+    };
   });
+  const listed = placeUnder(operation, 'responses');
+  const more = listed !== undefined && reading.takesFieldsAt(listed) ? listed : undefined;
   return [
     {
-      ...partsSection({ kind: 'label', label: 'responses' }, [alternativesSection(byStatus, 'entries')]),
+      ...partsSection({ kind: 'label', label: 'responses' }, [alternativesSection(byStatus, 'entries', more)]),
       back: true,
     },
   ];

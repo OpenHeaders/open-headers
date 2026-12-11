@@ -26,6 +26,11 @@
  * Where the document asks for none, its own starts as the one
  * requirement an Add writes. Where the entry lands is the syntax's
  * (`yaml-entry-lines`).
+ *
+ * A response an operation is given under a status says the one thing
+ * the format asks of every response, its description: what HTTP calls
+ * the status where it has a name for it (`openapi-statuses`), and the
+ * words a response's description is first written with otherwise.
  */
 
 import type { YAMLMap } from 'yaml';
@@ -33,6 +38,7 @@ import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
 import type { OpenApiComponentKind } from './openapi-part-keys';
 import type { OpenApiSecurityNamed } from './openapi-security';
+import { openApiStatusPhrase } from './openapi-statuses';
 import type { SpecCardWaysOf } from './spec-card-shapes';
 import { type SpecPartField, type SpecSnippet, uniqueName } from './spec-insertion';
 import { yamlFlowWord } from './yaml-flow-list';
@@ -179,6 +185,12 @@ export function openApiInsertPlan(root: YAMLMap, target: OpenApiInsertTarget): Y
 export function openApiFieldPlan(root: YAMLMap, field: SpecPartField): YamlInsertPlan | null {
   const snippet = openApiFieldSnippet(root, field);
   return snippet === null ? null : { snippet, section: { path: [...field.path], seq: false } };
+}
+
+/** A response as an operation first writes one under a status, its description what ends up selected. */
+export function openApiResponseSnippet(status: string): SpecSnippet {
+  const token = yamlScalar(openApiStatusPhrase(status) ?? 'Response description');
+  return { lines: [`${yamlScalar(status)}:`, `  description: ${token}`], token };
 }
 
 const SECURITY = 'security';

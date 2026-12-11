@@ -11,9 +11,17 @@
  * entry and which lines are an entry's is the text's syntax's to say
  * (`yaml-rename`, `yaml-remove`). `planSpecName` answers the same of
  * an entry that is no part with a row of its own, named by the names
- * that lead to it: that its name is one a page writes anew is its
- * format's to say — the content type a body of an OpenAPI text is
- * written under (`openapi-places`). A part a list holds — a server of an
+ * that lead to it: that its name is one a page writes anew, and that a
+ * text is a name it takes, is its format's to say — the content type a
+ * body of an OpenAPI text is written under, the status a response of an
+ * operation is (`openapi-open-sets`). `planSpecEntry` answers what such
+ * an entry is first written with, as the last of the map that holds it,
+ * and which lines go for it to be gone: a response under a status its
+ * operation says none under yet. That an operation keeps its last
+ * response is its format's to say, which asks every operation for one;
+ * what a response first says is too (`openapi-insert`), and where its
+ * lines land and which are its own the syntax's (`yaml-entry-lines`).
+ * A part a list holds — a server of an
  * OpenAPI text — starts where its item does (`yaml-list`), and goes as
  * an item goes: its own lines, the list's key with its last. `planSpecField` answers what a part
  * that lacks a field is given to say it, and where: which fields a part
@@ -63,14 +71,15 @@ import type { SpecFormat } from '@openheaders/core/types';
 import type { Document } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
-import { openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
-import { openApiHeldAt } from './openapi-places';
+import { openApiFieldPlan, openApiResponseSnippet, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
+import { openApiNameFits, openApiNameSetAt } from './openapi-open-sets';
 import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
 import { own } from './spec-doc-values';
 import type {
   SpecInsertion,
+  SpecPartEntry,
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
@@ -83,7 +92,7 @@ import type {
 import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { planYamlEntryLines } from './yaml-entry-lines';
-import { findPair, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
+import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
@@ -93,6 +102,7 @@ import { planYamlValue } from './yaml-value';
 
 export type {
   SpecInsertion,
+  SpecPartEntry,
   SpecPartField,
   SpecPartListed,
   SpecPartMember,
@@ -176,10 +186,12 @@ function renaming({ key, references }: YamlRename): SpecRenaming {
 /**
  * Another name for an entry of `content` that is no part with a row of
  * its own — the content type a body of an OpenAPI text is written
- * under: its key, and every reference of the text that goes through
- * the entry. The entry is named by where it is written, so the plan is
- * of the text as it stands. No plan for a place whose name the format
- * leaves no page to write, and where a rename has none (`yaml-rename`).
+ * under, the status a response of an operation is: its key, and every
+ * reference of the text that goes through the entry. The entry is named
+ * by where it is written, so the plan is of the text as it stands. No
+ * plan for a place whose name the format leaves no page to write, a
+ * text the format takes as no name there — a status that is none — and
+ * where a rename has none (`yaml-rename`).
  */
 export function planSpecName(
   content: string,
@@ -188,10 +200,44 @@ export function planSpecName(
   named: SpecPartName,
 ): SpecRenaming | null {
   if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
-  if (openApiHeldAt(named.path) !== 'mediaType') return null;
+  const set = openApiNameSetAt(named.path);
+  if (set === null || !openApiNameFits(set, named.name.trim())) return null;
   const root = parseYamlRoot(content);
   const plan = root === null ? null : planYamlRenameAt(root, named.path, named.name);
   return plan === null ? null : renaming(plan);
+}
+
+/**
+ * An entry of `content` that is no part with a row of its own, held
+ * from now on — a response under a status its operation says none under
+ * yet, written as the last of the operation's responses with its
+ * description selected — or held no longer: its own lines. The entry is
+ * named by where it is written, so the plan is of the text as it
+ * stands. The caret of lines taken is left on the key of the map that
+ * held them, in the operation.
+ *
+ * No plan for a place that is no response of an operation, a text that
+ * is no status, a status the operation says a response under already,
+ * a response it does not say, its last one, and a map a page cannot
+ * change by itself (`yaml-entry-lines`).
+ */
+export function planSpecEntry(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  entry: SpecPartEntry,
+): SpecEntryPlan | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  const { path, held } = entry;
+  const name = path[path.length - 1];
+  if (name === undefined || openApiNameSetAt(path) !== 'status' || !openApiNameFits('status', name)) return null;
+  const root = parseYamlRoot(content);
+  const beside = root === null ? null : mapAt(root, path.slice(0, -1));
+  if (root === null || beside === null) return null;
+  const said = findPair(beside, name) !== null;
+  // A response is written where the operation says none of its status, and taken out while another stands.
+  if (held ? said : !said || beside.items.length === 1) return null;
+  return planYamlEntryLines(root, content, path, held ? openApiResponseSnippet(name) : null);
 }
 
 /**

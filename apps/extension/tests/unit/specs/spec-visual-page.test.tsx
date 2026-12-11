@@ -29,14 +29,19 @@
  * its line, and the undo keys. Last, an OpenAPI text on the same page:
  * its sections, a group a path, a row an operation, and what the page
  * asks of such a text — an Add at a head, a row's Rename where its part
- * goes by a name, a path's tools at its own head.
+ * goes by a name, a path's tools at its own head, and the responses of
+ * an open operation: the status of the one shown a press on its own
+ * line, Delete at that line's end, and after the strip of the statuses
+ * the press that writes one more.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
 import { isMac } from '@openheaders/ui/shared/platform';
+import { OPENAPI_KNOWN_STATUSES } from '@openheaders/ui/workbench/components/specs/openapi-statuses';
 import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card';
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
 import type {
+  SpecPartEntry,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -115,6 +120,7 @@ interface Asks {
   onWays: (ways: SpecPartWays) => void;
   onScheme: (scheme: SpecPartScheme) => void;
   onName: (named: SpecPartName) => void;
+  onEntry: (entry: SpecPartEntry) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -137,6 +143,7 @@ const Face: React.FC<
   onWays,
   onScheme,
   onName,
+  onEntry,
   onShowCode,
   onHistory,
 }) => {
@@ -159,6 +166,7 @@ const Face: React.FC<
       onWays={onWays}
       onScheme={onScheme}
       onName={onName}
+      onEntry={onEntry}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -203,6 +211,7 @@ function asks() {
     onWays: vi.fn<Asks['onWays']>(),
     onScheme: vi.fn<Asks['onScheme']>(),
     onName: vi.fn<Asks['onName']>(),
+    onEntry: vi.fn<Asks['onEntry']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -4234,11 +4243,13 @@ describe('an OpenAPI text on the page', () => {
     ]);
     // The reusable parameter a line stands for is named on the type's line, before what it says beside its type.
     expect(within(sent).getByTestId('spec-card-field-ref').parentElement?.className).toBe('oh-spec-card-prop-facts');
-    // The response shown says its status code on a line of its own, and so does the next one picked.
+    // The response shown says its status code on a line of its own, and so does the next one picked; the line
+    // ends in what takes the response out.
     const back = within(row.getByTestId('spec-card-back'));
-    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code200');
+    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code200Delete');
+    expect(back.getByTestId('spec-card-key-value').textContent).toBe('200');
     show(LIST_NOTES, '401');
-    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code401');
+    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code401Delete');
     // A part no call goes to says no address.
     sayCaret('components', 'components:schemas', 'schema:Note');
     expect(within(rowOf('schema:Note')).queryByTestId('spec-card-url')).toBeNull();
@@ -5641,6 +5652,286 @@ describe('an OpenAPI text on the page', () => {
       sayCaret('paths', 'path:/notes', LIST_NOTES);
       expect(named(LIST_NOTES)).toEqual([]);
       expect(headings(LIST_NOTES).some((heading) => heading?.startsWith('application/json'))).toBe(true);
+    });
+  });
+
+  describe('the responses of an open operation', () => {
+    const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
+    const RESPONSES = ['paths', '/notes', 'get', 'responses'];
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    /** The statuses known in the fixture, which writes none beside the likeliest, less those taken. */
+    const statusesLess = (...taken: string[]) =>
+      [...OPENAPI_KNOWN_STATUSES].sort().filter((status) => !taken.includes(status));
+    const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
+    /** The line the shown response says its status again on. */
+    const statusLine = (outlineKey: string) => within(rowOf(outlineKey)).getByTestId('spec-card-key');
+    const statusPress = (outlineKey: string) => within(statusLine(outlineKey)).queryByTestId('spec-visual-value');
+    const deletePress = (outlineKey: string) =>
+      within(statusLine(outlineKey)).queryByTestId('spec-visual-entry-delete');
+    const addPress = (outlineKey: string) => within(rowOf(outlineKey)).queryByTestId('spec-visual-entry-add');
+    const pressed = (press: HTMLElement | null): HTMLElement => {
+      if (press === null) throw new Error('the row draws no such press');
+      return press;
+    };
+    const statusField = () => screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+    const entryField = () => screen.getByTestId('spec-visual-entry-input') as HTMLInputElement;
+    const listed = () =>
+      screen.getAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'));
+    const marked = (field: HTMLInputElement) => field.closest('.ant-input-status-error') !== null;
+
+    it('says the shown response’s status as a press on its own line, and leaves the strip its names', () => {
+      sayNotes();
+      renderFace();
+      open();
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*', '401', 'default']);
+      expect(statusLine(LIST_NOTES).textContent).toBe('Status code200Delete');
+      expect(statusPress(LIST_NOTES)?.textContent).toBe('200');
+      // The strip picks a response; it writes no name.
+      const [strip] = within(rowOf(LIST_NOTES)).getAllByTestId('spec-card-strip');
+      expect(within(strip).queryByTestId('spec-visual-value')).toBeNull();
+      show(LIST_NOTES, '401');
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '401*', 'default']);
+      expect(statusPress(LIST_NOTES)?.textContent).toBe('401');
+    });
+
+    it('becomes a field over the statuses known, less those the operation’s other responses go by', () => {
+      sayNotes();
+      renderFace();
+      open();
+      fireEvent.click(pressed(statusPress(LIST_NOTES)));
+      expect(statusField().value).toBe('200');
+      expect(listed()).toEqual(statusesLess('401', 'default'));
+    });
+
+    it('asks the tab for the status typed, by where the response is written, and never for a text that is none', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressed(statusPress(LIST_NOTES)));
+      // A status another response goes by, and a text that is no status, are marked and never given.
+      for (const refused of ['401', 'default', 'ok', '2xx', '700']) {
+        fireEvent.change(statusField(), { target: { value: refused } });
+        expect(marked(statusField()), refused).toBe(true);
+      }
+      fireEvent.change(statusField(), { target: { value: 'ok' } });
+      fireEvent.keyDown(statusField(), ENTER);
+      expect(asked.onName).not.toHaveBeenCalled();
+      fireEvent.click(pressed(statusPress(LIST_NOTES)));
+      fireEvent.change(statusField(), { target: { value: ' 206 ' } });
+      expect(marked(statusField())).toBe(false);
+      fireEvent.keyDown(statusField(), ENTER);
+      expect(asked.onName.mock.calls).toEqual([[{ path: [...RESPONSES, '200'], name: '206' }]]);
+      // A status is no value and no part's name: nothing else is asked, and the row stays open.
+      expect(asked.onValue).not.toHaveBeenCalled();
+      expect(asked.onRename).not.toHaveBeenCalled();
+      expect(asked.onEntry).not.toHaveBeenCalled();
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('reads another status once the tab says it, the press the one it was and its response still shown', () => {
+      sayNotes();
+      renderFace();
+      open();
+      show(LIST_NOTES, '401');
+      const press = statusPress(LIST_NOTES);
+      const next = NOTES_HTTP.replace(
+        "        '401':\n          $ref: '#/components/responses/Unauthorized'\n        default:",
+        "        '403':\n          $ref: '#/components/responses/Unauthorized'\n        default:",
+      );
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '403*', 'default']);
+      expect(statusPress(LIST_NOTES)).toBe(press);
+      expect(press?.textContent).toBe('403');
+    });
+
+    it('keeps a response shown under a status that stands elsewhere among the others', () => {
+      sayNotes();
+      renderFace();
+      open();
+      fireEvent.click(pressed(statusPress(LIST_NOTES)));
+      fireEvent.change(statusField(), { target: { value: '500' } });
+      fireEvent.keyDown(statusField(), ENTER);
+      // The one shown stays until the text holds the status asked for.
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*', '401', 'default']);
+      const next = NOTES_HTTP.replace(
+        "        '200':\n          description: One page of notes\n",
+        "        '500':\n          description: One page of notes\n",
+      );
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      // The codes stand in their order as numbers: the response named anew is the second now, and still the one shown.
+      expect(strips(LIST_NOTES)[0]).toEqual(['401', '500*', 'default']);
+      expect(statusPress(LIST_NOTES)?.textContent).toBe('500');
+      expect(within(rowOf(LIST_NOTES)).getByTestId('spec-card-part-description').textContent).toBe('One page of notes');
+      // A step of undo brings the text back, and the response with it where it stood.
+      act(() => sayNotes());
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*', '401', 'default']);
+    });
+
+    it('shows a response again under the status it had once the text says that one again, and its neighbour once it is gone', () => {
+      sayNotes();
+      renderFace();
+      open();
+      show(LIST_NOTES, '401');
+      fireEvent.click(pressed(statusPress(LIST_NOTES)));
+      fireEvent.change(statusField(), { target: { value: '100' } });
+      fireEvent.keyDown(statusField(), ENTER);
+      const unauthorized = "        '401':\n          $ref: '#/components/responses/Unauthorized'\n        default:";
+      const next = NOTES_HTTP.replace(unauthorized, unauthorized.replace("'401'", "'100'"));
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      // The response stands first now, by its number, and is the one shown.
+      expect(strips(LIST_NOTES)[0]).toEqual(['100*', '200', 'default']);
+      // A step of undo: the status it had is back where it stood, and so is the eye.
+      act(() => sayNotes());
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '401*', 'default']);
+      // A step of redo, then the response taken out: the one that stands in its place is shown.
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(strips(LIST_NOTES)[0]).toEqual(['100*', '200', 'default']);
+      const gone = NOTES_HTTP.replace(unauthorized, '        default:');
+      expect(gone).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(gone, false, 'yaml', 'openapi-3.1'));
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*', 'default']);
+    });
+
+    it('holds Delete at the end of the status line, which asks the tab for the shown response taken out', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      expect(deletePress(LIST_NOTES)?.textContent).toBe('Delete');
+      fireEvent.click(pressed(deletePress(LIST_NOTES)));
+      show(LIST_NOTES, 'default');
+      fireEvent.click(pressed(deletePress(LIST_NOTES)));
+      expect(asked.onEntry.mock.calls).toEqual([
+        [{ path: [...RESPONSES, '200'], held: false }],
+        [{ path: [...RESPONSES, 'default'], held: false }],
+      ]);
+      // It is no part's Delete: the operation's own stands on its row's line.
+      expect(asked.onRemove).not.toHaveBeenCalled();
+      // The word goes with its response: the page takes the focus, so its keys still land.
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    });
+
+    it('shows the response that took the place of one taken out, and the first where the last went', () => {
+      sayNotes();
+      renderFace();
+      open();
+      show(LIST_NOTES, '401');
+      const less = NOTES_HTTP.replace(
+        "        '401':\n          $ref: '#/components/responses/Unauthorized'\n        default:",
+        '        default:',
+      );
+      expect(less).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(less, false, 'yaml', 'openapi-3.1'));
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', 'default*']);
+      const first = less.replace("        default:\n          $ref: './errors.yaml#/Problem'\n", '');
+      expect(first).not.toBe(less);
+      act(() => sayOutline(first, false, 'yaml', 'openapi-3.1'));
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*']);
+      // The one left is the operation's last: it has no Delete.
+      expect(deletePress(LIST_NOTES)).toBeNull();
+      expect(statusPress(LIST_NOTES)?.textContent).toBe('200');
+    });
+
+    it('holds no Delete for an operation’s only response, which still takes another status and one more beside it', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(strips(DELETE_NOTE)[0]).toEqual(['204*']);
+      expect(deletePress(DELETE_NOTE)).toBeNull();
+      expect(statusLine(DELETE_NOTE).textContent).toBe('Status code204');
+      expect(statusPress(DELETE_NOTE)?.textContent).toBe('204');
+      expect(addPress(DELETE_NOTE)).not.toBeNull();
+    });
+
+    it('holds after the strip the press that writes one more, a field over the statuses not yet used', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const add = pressed(addPress(LIST_NOTES));
+      expect(add.closest('[data-testid="spec-card-heading"]')).toBe(
+        within(rowOf(LIST_NOTES)).getAllByTestId('spec-card-strip')[0].closest('[data-testid="spec-card-heading"]'),
+      );
+      fireEvent.click(add);
+      expect(entryField().value).toBe('');
+      expect(marked(entryField())).toBe(false);
+      expect(listed()).toEqual(statusesLess('200', '401', 'default'));
+      // A status a response goes by already, and a text that is no status, are marked and never given.
+      for (const refused of ['200', 'default', 'created', '99']) {
+        fireEvent.change(entryField(), { target: { value: refused } });
+        expect(marked(entryField()), refused).toBe(true);
+      }
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry).not.toHaveBeenCalled();
+      fireEvent.click(pressed(addPress(LIST_NOTES)));
+      fireEvent.change(entryField(), { target: { value: '404' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...RESPONSES, '404'], held: true }]]);
+      expect(screen.queryByTestId('spec-visual-entry-input')).toBeNull();
+      // A known one is given at its press.
+      fireEvent.click(pressed(addPress(LIST_NOTES)));
+      const created = screen
+        .getAllByTestId('spec-visual-value-known-option')
+        .find((option) => option.getAttribute('data-value') === '201');
+      if (created === undefined) throw new Error('the field lists no 201');
+      fireEvent.click(created);
+      expect(asked.onEntry.mock.calls[1]).toEqual([{ path: [...RESPONSES, '201'], held: true }]);
+      expect(asked.onName).not.toHaveBeenCalled();
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('shows the response it asked for once the text holds it, and the one shown until then', () => {
+      sayNotes();
+      renderFace();
+      open();
+      show(LIST_NOTES, '401');
+      fireEvent.click(pressed(addPress(LIST_NOTES)));
+      fireEvent.change(entryField(), { target: { value: '404' } });
+      fireEvent.keyDown(entryField(), ENTER);
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '401*', 'default']);
+      const last = "        default:\n          $ref: './errors.yaml#/Problem'\n";
+      const more = NOTES_HTTP.replace(last, `${last}        '404':\n          description: Not Found\n`);
+      expect(more).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(more, false, 'yaml', 'openapi-3.1'));
+      // The strip reads the codes in their order as numbers, whatever line the text writes one on.
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '401', '404*', 'default']);
+      expect(statusPress(LIST_NOTES)?.textContent).toBe('404');
+      expect(within(rowOf(LIST_NOTES)).getByTestId('spec-card-part-description').textContent).toBe('Not Found');
+      // Taken out again, it leaves the eye on the response that stands in its place.
+      act(() => sayNotes());
+      expect(strips(LIST_NOTES)[0]).toEqual(['200', '401', 'default*']);
+    });
+
+    it('is text, with no Delete and no press for one more, where the text takes no edit of the responses', () => {
+      const braces = NOTES_HTTP.replace(
+        "      responses:\n        '204':\n          description: The note is deleted\n",
+        "      responses: { '204': { description: The note is deleted }, '401': { description: No } }\n",
+      );
+      if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+      sayOutline(braces, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+      expect(strips(DELETE_NOTE)[0]).toEqual(['204*', '401']);
+      expect(statusLine(DELETE_NOTE).textContent).toBe('Status code204');
+      expect(statusPress(DELETE_NOTE)).toBeNull();
+      expect(deletePress(DELETE_NOTE)).toBeNull();
+      expect(addPress(DELETE_NOTE)).toBeNull();
+    });
+
+    it('is text on a text that takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      open();
+      expect(strips(LIST_NOTES)[0]).toEqual(['200*', '401', 'default']);
+      expect(statusLine(LIST_NOTES).textContent).toBe('Status code200');
+      expect(statusPress(LIST_NOTES)).toBeNull();
+      expect(deletePress(LIST_NOTES)).toBeNull();
+      expect(addPress(LIST_NOTES)).toBeNull();
     });
   });
 

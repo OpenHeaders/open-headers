@@ -44,7 +44,18 @@
  * as a part is — its key, quoted where the text needs it, with every
  * reference through it — found by the names it is written under; no
  * plan for a place that is no content type's, a name the body is
- * offered in already, and where a page names no entry by itself.
+ * offered in already, and where a page names no entry by itself. The
+ * status a response of an operation is written under is named anew the
+ * same way, quoted as the text quotes a code; no plan for a text that
+ * is no status, and for a reusable response's name. A response an
+ * operation is to hold is written under its status as the last of the
+ * operation's responses, saying its description — what HTTP calls the
+ * status, selected; one it is to hold no longer loses its own lines,
+ * and the caret is left on the key of the operation's responses. No
+ * plan for a status the operation says a response under already, one it
+ * says none under, its last response, a text that is no status, a place
+ * that is no response of an operation, and a map a page cannot change
+ * by itself.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -52,6 +63,7 @@ import { buildOpenApiOutline } from '@openheaders/ui/workbench/components/specs/
 import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/spec-outline';
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
+  planSpecEntry,
   planSpecListed,
   planSpecMember,
   planSpecName,
@@ -1575,6 +1587,246 @@ describe('another content type for a body of an OpenAPI text', () => {
     expect(planSpecName(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
     expect(planSpecName(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
     expect(planSpecName(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
+describe('another status for a response of an operation of an OpenAPI text', () => {
+  const RESPONSES = ['paths', '/notes', 'get', 'responses'];
+  const UNAUTHORIZED = "        '401':\n          $ref: '#/components/responses/Unauthorized'\n        default:\n";
+  /** A text whose first path refers into the response its second writes, under a status it writes as a number. */
+  const REFERRED = [
+    'openapi: 3.1.0',
+    'info:',
+    '  title: Referred',
+    '  version: 1.0.0',
+    'paths:',
+    '  /copies:',
+    '    get:',
+    '      responses:',
+    "        '200':",
+    '          description: OK',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    "                $ref: '#/paths/~1notes/get/responses/200/content/application~1json/schema'",
+    '  /notes:',
+    '    get:',
+    '      responses:',
+    '        200:',
+    '          description: OK',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    '                type: object',
+    '        default:',
+    '          description: Any other',
+    '',
+  ].join('\n');
+
+  const plan = (content: string, path: string[], name: string) =>
+    planSpecName(content, 'openapi-3.1', 'yaml', { path, name });
+
+  function named(content: string, path: string[], name: string): string | null {
+    const asked = plan(content, path, name);
+    if (asked === null) return null;
+    return [...asked.stretches]
+      .reverse()
+      .reduce((text, { offset, end, text: next }) => text.slice(0, offset) + next + text.slice(end), content);
+  }
+
+  it('writes the key alone, quoted as the text quotes a code: the response keeps its lines', () => {
+    expect(named(NOTES_HTTP, [...RESPONSES, '200'], '206')).toBe(
+      NOTES_HTTP.replace(
+        "        '200':\n          description: One page of notes\n",
+        "        '206':\n          description: One page of notes\n",
+      ),
+    );
+    expect(named(NOTES_HTTP, [...RESPONSES, '401'], ' 403 ')).toBe(
+      NOTES_HTTP.replace(UNAUTHORIZED, UNAUTHORIZED.replace("'401'", "'403'")),
+    );
+    // A range and the word for every other status are no numbers: the text writes them plain.
+    expect(named(NOTES_HTTP, [...RESPONSES, '401'], '4XX')).toBe(
+      NOTES_HTTP.replace(UNAUTHORIZED, UNAUTHORIZED.replace("'401'", '4XX')),
+    );
+    expect(named(REFERRED, ['paths', '/notes', 'get', 'responses', 'default'], '500')).toBe(
+      REFERRED.replace('        default:\n', "        '500':\n"),
+    );
+  });
+
+  it('writes with the key every reference that goes through it, and a status the text wrote as a number', () => {
+    const next = named(REFERRED, ['paths', '/notes', 'get', 'responses', '200'], '206') ?? '';
+    expect(next).toBe(
+      REFERRED.replace('get/responses/200/content', 'get/responses/206/content').replace(
+        '        200:\n          description: OK\n          content:\n            application/json:\n              schema:\n                type: object',
+        "        '206':\n          description: OK\n          content:\n            application/json:\n              schema:\n                type: object",
+      ),
+    );
+    // The response that refers keeps its own status.
+    expect(next).toContain(
+      "        '200':\n          description: OK\n          content:\n            application/json:\n              schema:\n                $ref:",
+    );
+  });
+
+  it('has no plan for a text that is no status, the status it has, and one another response goes by', () => {
+    for (const name of ['ok', '2xx', '700', '20', 'application/json', '   ', '']) {
+      expect(plan(NOTES_HTTP, [...RESPONSES, '200'], name), JSON.stringify(name)).toBeNull();
+    }
+    expect(plan(NOTES_HTTP, [...RESPONSES, '200'], '200')).toBeNull();
+    expect(plan(NOTES_HTTP, [...RESPONSES, '200'], '401')).toBeNull();
+    expect(plan(NOTES_HTTP, [...RESPONSES, '200'], 'default')).toBeNull();
+    // What another operation says a response under is free.
+    expect(plan(NOTES_HTTP, [...RESPONSES, '200'], '201')).not.toBeNull();
+  });
+
+  it('has no plan for a reusable response’s name, a status the text does not write, and one written inside braces', () => {
+    expect(plan(NOTES_HTTP, ['components', 'responses', 'NotFound'], '404')).toBeNull();
+    expect(plan(NOTES_HTTP, [...RESPONSES, '404'], '410')).toBeNull();
+    expect(plan(NOTES_HTTP, RESPONSES, '404')).toBeNull();
+    const braces = NOTES_HTTP.replace(
+      "      responses:\n        '204':\n          description: The note is deleted\n",
+      "      responses: { '204': { description: The note is deleted } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses', '204'];
+    expect(plan(NOTES_HTTP, deleted, '200')).not.toBeNull();
+    expect(plan(braces, deleted, '200')).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no such name', () => {
+    const ask = { path: [...RESPONSES, '200'], name: '206' };
+    expect(planSpecName('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecName(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
+  });
+});
+
+describe('a response an operation of an OpenAPI text holds from now on, or no longer', () => {
+  const RESPONSES = ['paths', '/notes', 'get', 'responses'];
+  const DELETED = ['paths', '/notes/{noteId}', 'delete', 'responses'];
+  const LAST = "        default:\n          $ref: './errors.yaml#/Problem'\n";
+  const UNAUTHORIZED = "        '401':\n          $ref: '#/components/responses/Unauthorized'\n";
+
+  const plan = (content: string, path: string[], held: boolean) =>
+    planSpecEntry(content, 'openapi-3.1', 'yaml', { path, held });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function written(content: string, path: string[], held: boolean): string | null {
+    const asked = plan(content, path, held);
+    if (asked === null) return null;
+    const { offset, text } = asked.plan;
+    const end = asked.kind === 'add' ? offset : asked.plan.end;
+    return content.slice(0, offset) + text + content.slice(end);
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes a response under its status as the last of the operation’s, saying what HTTP calls the status', () => {
+    expect(written(NOTES_HTTP, [...RESPONSES, '404'], true)).toBe(
+      NOTES_HTTP.replace(LAST, `${LAST}        '404':\n          description: Not Found\n`),
+    );
+    expect(written(NOTES_HTTP, [...DELETED, '401'], true)).toBe(
+      NOTES_HTTP.replace(
+        "        '204':\n          description: The note is deleted\n",
+        "        '204':\n          description: The note is deleted\n        '401':\n          description: Unauthorized\n",
+      ),
+    );
+  });
+
+  it('selects the description, and leaves the caret in the operation', () => {
+    const asked = plan(NOTES_HTTP, [...RESPONSES, '404'], true);
+    if (asked?.kind !== 'add') throw new Error('no response is written');
+    const next = written(NOTES_HTTP, [...RESPONSES, '404'], true) ?? '';
+    expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe('Not Found');
+    expect(chainIn(next, asked.plan.selectionStart).at(-1)).toBe('operation:/notes:get');
+  });
+
+  it('writes a range and default plain, and the words a description is first written with where HTTP has no name', () => {
+    expect(written(NOTES_HTTP, [...RESPONSES, '5XX'], true)).toBe(
+      NOTES_HTTP.replace(LAST, `${LAST}        5XX:\n          description: Response description\n`),
+    );
+    expect(written(NOTES_HTTP, [...RESPONSES, '418'], true)).toBe(
+      NOTES_HTTP.replace(LAST, `${LAST}        '418':\n          description: Response description\n`),
+    );
+    expect(written(NOTES_HTTP, [...DELETED, 'default'], true)).toContain(
+      '          description: The note is deleted\n        default:\n          description: Response description\n',
+    );
+  });
+
+  it('takes a response out: its own lines, whatever they hold, the caret on the key of the operation’s responses', () => {
+    expect(written(NOTES_HTTP, [...RESPONSES, '401'], false)).toBe(NOTES_HTTP.replace(UNAUTHORIZED, ''));
+    const ok = NOTES_HTTP.slice(NOTES_HTTP.indexOf("        '200':\n"), NOTES_HTTP.indexOf(UNAUTHORIZED));
+    expect(ok).toContain('nextPage');
+    expect(written(NOTES_HTTP, [...RESPONSES, '200'], false)).toBe(NOTES_HTTP.replace(ok, ''));
+    const asked = plan(NOTES_HTTP, [...RESPONSES, '401'], false);
+    if (asked?.kind !== 'over') throw new Error('no response is taken out');
+    expect(NOTES_HTTP.slice(asked.caret, asked.caret + 'responses:'.length)).toBe('responses:');
+    expect(chainIn(NOTES_HTTP, asked.caret).at(-1)).toBe('operation:/notes:get');
+    const next = written(NOTES_HTTP, [...RESPONSES, '401'], false) ?? '';
+    expect(chainIn(next, asked.caret).at(-1)).toBe('operation:/notes:get');
+  });
+
+  it('takes back what it wrote: a response written and taken out is the text before', () => {
+    const next = written(NOTES_HTTP, [...RESPONSES, '404'], true) ?? '';
+    expect(written(next, [...RESPONSES, '404'], false)).toBe(NOTES_HTTP);
+  });
+
+  it('has no plan for a status the operation says already, one it says none under, and a text that is no status', () => {
+    expect(plan(NOTES_HTTP, [...RESPONSES, '200'], true)).toBeNull();
+    expect(plan(NOTES_HTTP, [...RESPONSES, 'default'], true)).toBeNull();
+    expect(plan(NOTES_HTTP, [...RESPONSES, '404'], false)).toBeNull();
+    for (const name of ['ok', '2xx', '700', '', 'application/json']) {
+      expect(plan(NOTES_HTTP, [...RESPONSES, name], true), JSON.stringify(name)).toBeNull();
+    }
+  });
+
+  it('keeps an operation’s last response: the format asks every operation for one', () => {
+    expect(plan(NOTES_HTTP, [...DELETED, '204'], false)).toBeNull();
+    const two = written(NOTES_HTTP, [...DELETED, '401'], true) ?? '';
+    expect(written(two, [...DELETED, '204'], false)).toBe(
+      NOTES_HTTP.replace(
+        "        '204':\n          description: The note is deleted\n",
+        "        '401':\n          description: Unauthorized\n",
+      ),
+    );
+  });
+
+  it('has no plan for a place that is no response of an operation', () => {
+    const none: string[][] = [
+      [],
+      ['paths', '/notes'],
+      ['paths', '/notes', 'get'],
+      RESPONSES,
+      ['components', 'responses', '404'],
+      ['components', 'responses', 'NotFound'],
+      [...RESPONSES, '200', 'content', 'text/csv'],
+      [...RESPONSES, '200', 'headers', '404'],
+    ];
+    for (const at of none) {
+      expect(plan(NOTES_HTTP, at, true), at.join('/')).toBeNull();
+      expect(plan(NOTES_HTTP, at, false), at.join('/')).toBeNull();
+    }
+  });
+
+  it('has no plan where a page writes no entry by itself: responses in braces, an operation that writes none', () => {
+    const braces = NOTES_HTTP.replace(
+      "      responses:\n        '204':\n          description: The note is deleted\n",
+      "      responses: { '204': { description: The note is deleted }, '401': { description: No } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+    expect(plan(braces, [...DELETED, '404'], true)).toBeNull();
+    expect(plan(braces, [...DELETED, '401'], false)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'put', 'responses', '200'], true)).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no response', () => {
+    const ask = { path: [...RESPONSES, '404'], held: true };
+    expect(planSpecEntry('openapi: [3.1.0', 'openapi-3.1', 'yaml', ask)).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'openapi-3.1', 'json', ask)).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'asyncapi', 'yaml', ask)).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'graphql', 'yaml', ask)).toBeNull();
+    expect(planSpecEntry(NOTES_HTTP, 'openapi-3.0', 'yaml', ask)).not.toBeNull();
   });
 });
 

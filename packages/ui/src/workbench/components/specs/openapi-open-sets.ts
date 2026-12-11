@@ -20,21 +20,28 @@
  * A name is one of an open set too, where the format writes a member as
  * the key of an entry: the content type a body is written under
  * (`openapi-places`) — a request body's and a response's, a parameter's
- * and a header's. The members known are the ones a body is likeliest to
- * come in and every content type the text writes a body under.
+ * and a header's — and the status a response of an operation is written
+ * under. The members known are the ones a body is likeliest to come in
+ * and every content type the text writes a body under; the statuses a
+ * response is likeliest to be written under (`openapi-statuses`) and
+ * every status the text writes one under. Any text is a content type; a
+ * status is one only where the format reads it as one. A reusable
+ * response goes by a name its author chose, of no set.
  *
  * The members stand in one order, a text before every longer one that
  * starts with it, so the member a typed text spells out comes before
  * the ones it only begins.
  */
 
-import { openApiHeldAt } from './openapi-places';
+import { openApiHeldAt, openApiHeldUnder } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import { openApiSchemaAt } from './openapi-schemas';
+import { isOpenApiStatus, OPENAPI_KNOWN_STATUSES } from './openapi-statuses';
 import { eachRecord, type Json, own, text, valueAt } from './spec-doc-values';
 
 const FORMAT = 'format';
-const CONTENT = 'content';
+/** The keywords a map of entries named by a member of an open set is written under. */
+const NAMED_UNDER: ReadonlySet<string> = new Set(['content', 'responses']);
 
 /** The content types a body is likeliest to come in. */
 const CONTENT_TYPES: readonly string[] = [
@@ -128,35 +135,69 @@ export function openApiKnownAt(reading: OpenApiReading, at: readonly string[]): 
   return [...new Set(known)].sort();
 }
 
-const contentTypesBy = new WeakMap<OpenApiReading, readonly string[]>();
+/** An open set the format writes a member of as the key of an entry. */
+export type OpenApiNameSet = 'contentType' | 'status';
 
-/** Every content type a text writes a body under, in the order it writes them. */
-function readContentTypes(root: Json): string[] {
-  const written: string[] = [];
+/** The members of each set a person is likeliest to mean. */
+const LIKELIEST: Readonly<Record<OpenApiNameSet, readonly string[]>> = {
+  contentType: CONTENT_TYPES,
+  status: OPENAPI_KNOWN_STATUSES,
+};
+
+/**
+ * The open set the names of the entries of the map written at a place
+ * are members of: a body's content types, an operation's responses;
+ * null for a place that is no such map.
+ */
+export function openApiNameSetUnder(at: readonly string[]): OpenApiNameSet | null {
+  const held = openApiHeldUnder(at);
+  if (held === 'mediaType') return 'contentType';
+  // A reusable response goes by a name its author chose; an operation's by its status.
+  return held === 'response' && openApiHeldAt(at.slice(0, -1)) === 'operation' ? 'status' : null;
+}
+
+/** The open set the name of the entry written at a place is a member of; null for a name of no such set. */
+export function openApiNameSetAt(at: readonly string[]): OpenApiNameSet | null {
+  return at.length === 0 ? null : openApiNameSetUnder(at.slice(0, -1));
+}
+
+/** Whether a text is a member of a set at all: any text is a content type, a status what the format reads as one. */
+export function openApiNameFits(set: OpenApiNameSet, name: string): boolean {
+  return set !== 'status' || isOpenApiStatus(name);
+}
+
+/** The members of each set a text writes an entry under, in the order it writes them. */
+type Written = Readonly<Record<OpenApiNameSet, readonly string[]>>;
+
+const writtenBy = new WeakMap<OpenApiReading, Written>();
+
+function readWritten(root: Json): Written {
+  const written: Record<OpenApiNameSet, string[]> = { contentType: [], status: [] };
   eachRecord(root, (record, path) => {
-    if (path[path.length - 1] !== CONTENT) return;
+    const keyword = path[path.length - 1];
+    const set = keyword !== undefined && NAMED_UNDER.has(keyword) ? openApiNameSetUnder(path) : null;
+    if (set === null) return;
     for (const name of Object.keys(record)) {
-      if (openApiHeldAt([...path, name]) === 'mediaType') written.push(name);
+      if (openApiNameFits(set, name)) written[set].push(name);
     }
   });
   return written;
 }
 
-function contentTypesOf(reading: OpenApiReading): readonly string[] {
-  const held = contentTypesBy.get(reading);
+function writtenOf(reading: OpenApiReading): Written {
+  const held = writtenBy.get(reading);
   if (held !== undefined) return held;
-  const written = readContentTypes(reading.root);
-  contentTypesBy.set(reading, written);
+  const written = readWritten(reading.root);
+  writtenBy.set(reading, written);
   return written;
 }
 
 /**
- * The known members of the open set the name of the entry written at a
- * place is one of — a content type: the ones a body is likeliest to come
- * in and the ones the text writes; null for a place whose name is of no
- * such set.
+ * The known members of the open set the names of the entries of the map
+ * written at a place are of: the ones named for the set and the ones
+ * the text writes; null for a place that is no such map.
  */
-export function openApiKnownNamesAt(reading: OpenApiReading, at: readonly string[]): readonly string[] | null {
-  if (openApiHeldAt(at) !== 'mediaType') return null;
-  return [...new Set([...CONTENT_TYPES, ...contentTypesOf(reading)])].sort();
+export function openApiKnownNamesUnder(reading: OpenApiReading, at: readonly string[]): readonly string[] | null {
+  const set = openApiNameSetUnder(at);
+  return set === null ? null : [...new Set([...LIKELIEST[set], ...writtenOf(reading)[set]])].sort();
 }

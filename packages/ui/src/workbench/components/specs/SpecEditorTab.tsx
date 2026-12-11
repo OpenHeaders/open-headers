@@ -58,7 +58,9 @@
  * with its last and the list's key with its last way; another name for
  * an entry that has no row — the content type a body is written under —
  * is its key alone with every reference through it, as a part's name
- * is; and the page's undo
+ * is; such an entry a part takes or loses — a response under its
+ * status — is its own lines alone, an Add's edit and a part taken
+ * out's; and the page's undo
  * and redo keys are steps of the text's own history. Each of these changes the text whole, so its text is
  * read at once and the caret is not said until it has been: the
  * outline's places are the text before's. A name and a value put the
@@ -114,6 +116,7 @@ import { findSpecOutlineSpan } from './spec-outline';
 import { planSpecInsertion, type SpecInsertTarget, specAcceptsInserts } from './spec-outline-insert';
 import { specOutlinePartAt } from './spec-outline-part';
 import {
+  planSpecEntry,
   planSpecField,
   planSpecListed,
   planSpecMember,
@@ -124,6 +127,7 @@ import {
   planSpecValue,
   planSpecWays,
   type SpecInsertion,
+  type SpecPartEntry,
   type SpecPartField,
   type SpecPartListed,
   type SpecPartMember,
@@ -618,6 +622,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeStretches],
   );
 
+  // The press after an operation's responses, and the word at the end
+  // of a response's status line → a response written under its status
+  // as the last of the operation's, an Add's own edit with its
+  // description selected, or the response's lines taken out. The place
+  // is found in the LIVE model text by the names it is written under;
+  // the caret is left inside the operation, which stays the open one.
+  const handleEntry = useCallback(
+    (entry: SpecPartEntry) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const written = planSpecEntry(text, format, specTextSyntax(text, syntaxRef.current), entry);
+      if (written?.kind === 'add') writeInsertion(written.plan, 'spec-part-entry', false);
+      if (written?.kind === 'over') writeStretches([written.plan], 'spec-part-entry', written.caret);
+    },
+    [writeInsertion, writeStretches],
+  );
+
   // The page's Delete → the part's own lines taken out as one edit
   // between two undo stops, its section's key line with them when it
   // was the section's last part. The caret is left on the group above
@@ -786,6 +809,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleName(command.named);
         return;
       }
+      if (command.kind === 'entry') {
+        handleEntry(command.entry);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -810,6 +837,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleWays,
     handleScheme,
     handleName,
+    handleEntry,
     handleRename,
     handleRemove,
     handleHistory,
@@ -906,6 +934,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageName = useCallback(
     (named: SpecPartName) => postSpecEditorCommand(specUid, { kind: 'name', named }),
+    [specUid],
+  );
+  const handlePageEntry = useCallback(
+    (entry: SpecPartEntry) => postSpecEditorCommand(specUid, { kind: 'entry', entry }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -1170,6 +1202,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
                 onWays={handlePageWays}
                 onScheme={handlePageScheme}
                 onName={handlePageName}
+                onEntry={handlePageEntry}
                 onShowCode={handleShowCode}
                 onHistory={handlePageHistory}
               />

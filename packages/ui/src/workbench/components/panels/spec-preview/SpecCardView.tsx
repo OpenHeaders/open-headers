@@ -45,7 +45,12 @@
  * more, or the part's own list a way more, and the scopes asked of a
  * scheme where the text takes one more and one out, and how a heading
  * is that is the name of an entry the text takes another name for
- * (`DrawName`) — the content type a body is written under; the window
+ * (`DrawName`) — the content type a body is written under, and a
+ * response's status on the line that says it again, which is where its
+ * name is drawn and not in the strip — and what the entries of a map
+ * the text takes one more under and one out of have (`DrawEntries`): at
+ * the end of the strip of an operation's responses what writes one
+ * more, at the end of a response's status line what takes it out; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
  * markdown, a mark as its word on the field that has it, a way's chips
@@ -200,10 +205,32 @@ export interface DrawWays {
 /**
  * How a host draws a heading that is the name of an entry the text
  * takes another name for — the content type a body is written under:
- * the entry by where it is written, and the name it goes by. Nothing
+ * the entry by where it is written, the name it goes by, and — for an
+ * entry shown in the place of the entries beside it — what shows the
+ * entry of a name once the text holds it, so the one named anew stays
+ * the one shown wherever its new name stands among the others. Nothing
  * where the host names none there, and the heading reads as its words.
  */
-export type DrawName = (at: readonly string[], name: string) => React.ReactNode;
+export type DrawName = (at: readonly string[], name: string, show?: (name: string) => void) => React.ReactNode;
+
+/**
+ * What a host draws for the entries of a map the text takes one more
+ * under and one out of — an operation's responses.
+ */
+export interface DrawEntries {
+  /**
+   * At the end of the strip of the entries' names, what writes one
+   * more: the map by where it is written, and what shows the entry of a
+   * name once the text holds it. Nothing where the host writes none
+   * there.
+   */
+  more: (at: readonly string[], show: (name: string) => void) => React.ReactNode;
+  /**
+   * At the end of the line an entry says its key on, what takes the
+   * entry out: the entry by where it is written.
+   */
+  out: (at: readonly string[]) => React.ReactNode;
+}
 
 /**
  * A name that leads to its part — the app's link, reached by the
@@ -721,6 +748,7 @@ interface SpecCardDraws {
   drawMore?: DrawMore;
   drawWays?: DrawWays;
   drawName?: DrawName;
+  drawEntries?: DrawEntries;
 }
 
 /**
@@ -744,6 +772,11 @@ interface SectionProps extends SpecCardDraws {
    * leads what it says.
    */
   listed?: boolean;
+  /**
+   * The section is shown in the place of the sections beside it: what
+   * shows the one of a name once the text holds it.
+   */
+  show?: (name: string) => void;
 }
 
 type AlternativesOf = Extract<SpecCardSection, { kind: 'alternatives' }>;
@@ -755,7 +788,15 @@ type AlternativesOf = Extract<SpecCardSection, { kind: 'alternatives' }>;
  * once no member goes by that name — it was named anew where it
  * stands — and the first is shown once it is gone. The kinds of thing
  * an entry says are a box with the strip as its head; the entries of a
- * list the document writes stand under their strip with no box.
+ * list the document writes stand under their strip with no box. Where a
+ * host writes an entry more, that stands at the strip's end, and the
+ * one shown stays until the text holds the new one, which is then
+ * shown. A host that names the shown one anew says the name it asked
+ * for the same way: the entry is then shown under it, wherever that
+ * name stands among the others. Once the text holds the name asked for
+ * no longer — a step of undo — the one shown before it is shown again,
+ * by the name it went by; and where the one picked is gone under either
+ * name, the entry that stands in its place is.
  */
 const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush: boolean } & SpecCardDraws> = ({
   section,
@@ -764,16 +805,26 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   ...draws
 }) => {
   const t = useT();
-  const [picked, setPicked] = useState<{ name: string; place: number } | null>(null);
+  const [picked, setPicked] = useState<{ name: string; was?: string; place: number } | null>(null);
   const members = section.sections.flatMap((member) =>
     member.heading === null ? [] : [{ member, heading: member.heading, name: headingText(member.heading, t) }],
   );
   if (members.length === 0) return null;
-  const byName = members.findIndex(({ name }) => name === picked?.name);
-  const place = byName >= 0 ? byName : picked !== null && picked.place < members.length ? picked.place : 0;
+  const placeOf = (name: string | undefined) => members.findIndex((member) => member.name === name);
+  const byName = placeOf(picked?.name);
+  const before = byName >= 0 ? byName : placeOf(picked?.was);
+  const place = before >= 0 ? before : picked !== null && picked.place < members.length ? picked.place : 0;
+  // Where the one picked stands is the place it leaves once it is gone: kept as the text moves it. A member
+  // beside it that goes by the name before is another entry — the picked one was written, not named anew —
+  // and is no name of it.
+  const beside = picked?.was !== undefined && byName >= 0 && placeOf(picked.was) >= 0;
+  if (picked !== null && byName >= 0 && (picked.place !== byName || beside)) {
+    const was = beside ? undefined : picked.was;
+    setPicked({ name: picked.name, place: byName, ...(was !== undefined ? { was } : {}) });
+  }
   const shown = members[place];
   const entries = section.entries === true;
-  const pick = (name: string) => setPicked({ name, place: members.findIndex((member) => member.name === name) });
+  const pick = (name: string) => setPicked({ name, place: placeOf(name) });
   if (section.aside === true) {
     // Names their author chose stand down the side of the one shown.
     return (
@@ -785,33 +836,58 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
       </div>
     );
   }
-  // A name the text takes another for is the host's to draw, where it is the one shown.
+  // A name the text takes another for is the host's to draw, where it is the one shown — in the strip, unless
+  // the entry says its key again on a line of its own: the name is drawn there.
+  const keyed = shown.member.kind === 'parts' && shown.member.keyed !== undefined;
+  // The one shown stays until the text holds the name asked for, and is shown again once it holds it no longer.
+  const show = (name: string) => setPicked({ name, was: shown.name, place });
   const named =
-    shown.member.headingAt !== undefined && shown.heading.kind === 'text'
-      ? (draws.drawName?.(shown.member.headingAt, shown.heading.text) ?? null)
+    !keyed && shown.member.headingAt !== undefined && shown.heading.kind === 'text'
+      ? (draws.drawName?.(shown.member.headingAt, shown.heading.text, show) ?? null)
       : null;
+  const more = section.at !== undefined ? (draws.drawEntries?.more(section.at, show) ?? null) : null;
   return (
     <Section
       section={shown.member}
       onReveal={onReveal}
       flush={flush}
       box={entries ? undefined : 'picked'}
+      show={show}
       strip={
-        <SpecCardStrip
-          members={members.map(({ name, member: { count } }) => ({ name, ...(count !== undefined ? { count } : {}) }))}
-          shown={place}
-          entries={entries}
-          named={named}
-          onPick={pick}
-        />
+        <>
+          <SpecCardStrip
+            members={members.map(({ name, member: { count } }) => ({
+              name,
+              ...(count !== undefined ? { count } : {}),
+            }))}
+            shown={place}
+            entries={entries}
+            named={named}
+            onPick={pick}
+          />
+          {more !== null && (
+            <span className="oh-spec-card-head-end" data-testid="spec-card-more">
+              {more}
+            </span>
+          )}
+        </>
       }
       {...draws}
     />
   );
 };
 
-const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box, strip, listed = false, ...draws }) => {
-  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName } = draws;
+const Section: React.FC<SectionProps> = ({
+  section,
+  onReveal,
+  flush = false,
+  box,
+  strip,
+  listed = false,
+  show,
+  ...draws
+}) => {
+  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName, drawEntries } = draws;
   const { token } = theme.useToken();
   const t = useT();
   const [folded, setFolded] = useState(false);
@@ -834,11 +910,15 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
       onPick={(name) => onReading(name === readings[0] ? 'json' : 'fields')}
     />
   ) : null;
-  // A heading the document wrote as an entry's name is the host's to draw where the text takes another for it.
-  const named =
-    strip === undefined && section.headingAt !== undefined && heading?.kind === 'text'
-      ? (drawName?.(section.headingAt, heading.text) ?? null)
+  // A heading the document wrote as an entry's name is the host's to draw where the text takes another for it:
+  // on the line the entry says its key again on, where it has one, and in the heading's own place otherwise.
+  const keyed = section.kind === 'parts' && section.keyed !== undefined;
+  const name =
+    (keyed || strip === undefined) && section.headingAt !== undefined && heading?.kind === 'text'
+      ? (drawName?.(section.headingAt, heading.text, show) ?? null)
       : null;
+  const named = keyed ? null : name;
+  const out = keyed && section.writtenAt !== undefined ? (drawEntries?.out(section.writtenAt) ?? null) : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
   const waysAt = section.kind === 'ways' ? section.at : undefined;
   const choice = waysAt !== undefined && whose !== undefined ? (drawWays?.whose(waysAt, whose) ?? null) : null;
@@ -908,12 +988,20 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
         </div>
       )}
       {section.kind === 'parts' && section.keyed !== undefined && heading !== null && (
-        // The key the entry is written under, said again as a part's own fact is: a label, then its value.
+        // The key the entry is written under, said again as a part's own fact is: a label, then its value — the
+        // host's press where the text takes another — and at the line's end what the host takes the entry out by.
         <div className="oh-spec-card-facts" data-testid="spec-card-key">
           <div className="oh-spec-card-fact">
             <span className="oh-spec-card-fact-label">{keyLabelText(section.keyed, t)}</span>
-            <span className="oh-spec-card-fact-value" style={TYPE_STYLE} data-testid="spec-card-key-value">
-              {headingText(heading, t)}
+            <span className="oh-spec-card-fact-value">
+              <span style={TYPE_STYLE} data-testid="spec-card-key-value">
+                {name ?? headingText(heading, t)}
+              </span>
+              {out !== null && (
+                <span className="oh-spec-card-head-end" data-testid="spec-card-key-out">
+                  {out}
+                </span>
+              )}
             </span>
           </div>
         </div>

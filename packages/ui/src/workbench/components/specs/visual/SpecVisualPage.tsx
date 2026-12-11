@@ -109,7 +109,23 @@
  * content types are known and which the entries beside it go by
  * (`spec-value-names`), and the text typed is asked of the tab as
  * another name for the entry, written with every reference through it.
- * The caret goes to the name, in the part, so its row stays open.
+ * The caret goes to the name, in the part, so its row stays open. The
+ * status a response of an open operation is written under is a press
+ * the same way, on the line that says it: over the statuses known, less
+ * those the operation's other responses go by, and a text that is no
+ * status is marked and never asked. The page says the status it asked
+ * for to the card, which shows one response at a time: the response
+ * stays the one shown under its new status, wherever that stands among
+ * the others.
+ *
+ * An open operation's responses take one more and lose one where the
+ * card says the places: after the strip of their statuses stands the
+ * press a list's new member has (`SpecVisualAdd`), whose field stands
+ * over the statuses the operation says no response under yet, and the
+ * status given is asked of the tab as a response written under it,
+ * which is then the one shown; at the end of a response's status line
+ * stands the word that asks for it taken out (`SpecVisualOut`). The
+ * caret stays in the operation, so its row stays open.
  *
  * A description the text takes anew — an open row's part's, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -127,7 +143,8 @@
  * that held it is gone — a deleted row's, a name's field, the press of
  * a field now written, the tick of a name its list holds no longer and
  * cannot name, the press of a member or a scheme taken out, the press
- * of the last scheme there was to give. A value's field hands it back
+ * of the last scheme there was to give, the word of a response taken
+ * out. A value's field hands it back
  * to the value.
  */
 
@@ -138,6 +155,7 @@ import { Button, Typography, theme } from 'antd';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  type DrawEntries,
   type DrawList,
   type DrawMark,
   type DrawMore,
@@ -152,6 +170,7 @@ import { SPEC_SMALL, SPEC_TEXT, useSpecSizeVars } from '../../panels/spec-previe
 import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type {
+  SpecPartEntry,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -165,15 +184,18 @@ import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
-import { specNameRefuses, specValueName } from '../spec-value-names';
+import { specNameRefuses, specValueName, specValueNewName } from '../spec-value-names';
 import { specValueSchemes } from '../spec-value-schemes';
+import SpecVisualAdd from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
+import SpecVisualKnown from './SpecVisualKnown';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
+import SpecVisualOut from './SpecVisualOut';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualSchemeAdd from './SpecVisualSchemeAdd';
 import SpecVisualStrip from './SpecVisualStrip';
@@ -185,6 +207,8 @@ import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
+/** The field a new entry's name is typed in, after the strip of the names beside it: in their letters. */
+const ENTRY_FIELD_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: SPEC_SMALL, fontWeight: 400 };
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -253,6 +277,8 @@ interface SpecVisualPageProps {
   onScheme: (scheme: SpecPartScheme) => void;
   /** Writes another name for an entry a part holds that has no row of its own. */
   onName: (named: SpecPartName) => void;
+  /** Writes an entry that has no row of its own under a part, or takes it out. */
+  onEntry: (entry: SpecPartEntry) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -277,6 +303,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onWays,
   onScheme,
   onName,
+  onEntry,
   onShowCode,
   onHistory,
 }) => {
@@ -305,7 +332,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawName = useMemo<DrawName | undefined>(
     () =>
       takesParts
-        ? (at, name) => {
+        ? (at, name, show) => {
             const names = specValueName(source, at);
             if (names === null) return null;
             return (
@@ -313,7 +340,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
                 text={name}
                 kind={{ kind: 'text', known: names.known }}
                 refuses={(typed) => specNameRefuses(names, typed)}
-                onValue={(typed) => onName({ path: at, name: typed })}
+                onValue={(typed) => {
+                  // An entry shown in the place of those beside it stays the one shown under its new name.
+                  show?.(typed);
+                  onName({ path: at, name: typed });
+                }}
               />
             );
           }
@@ -360,6 +391,46 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const addedKey = takesParts && added !== null && added !== named ? added.outlineKey : null;
   const namingKey = renaming !== null && renaming.chain === chain ? renaming.outlineKey : addedKey;
   const keepFocus = useCallback(() => containerRef.current?.focus({ preventScroll: true }), []);
+  const drawEntries = useMemo<DrawEntries | undefined>(
+    () =>
+      takesParts
+        ? {
+            more: (at, show) => {
+              const names = specValueNewName(source, at);
+              if (names === null) return null;
+              return (
+                <SpecVisualAdd
+                  testId="spec-visual-entry-add"
+                  onGive={(name) => {
+                    show(name);
+                    onEntry({ path: [...at, name], held: true });
+                  }}
+                  field={(give) => (
+                    <SpecVisualKnown
+                      text=""
+                      known={names.known}
+                      refuses={(typed) => specNameRefuses(names, typed)}
+                      onGive={give}
+                      style={ENTRY_FIELD_STYLE}
+                      testId="spec-visual-entry-input"
+                    />
+                  )}
+                />
+              );
+            },
+            out: (at) => (
+              <SpecVisualOut
+                onOut={() => {
+                  // An entry taken out takes its word with it.
+                  keepFocus();
+                  onEntry({ path: at, held: false });
+                }}
+              />
+            ),
+          }
+        : undefined,
+    [takesParts, source, onEntry, keepFocus],
+  );
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
     (at: readonly string[], code: boolean) => {
@@ -601,6 +672,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawMore={drawMore}
         drawWays={drawWays}
         drawName={drawName}
+        drawEntries={drawEntries}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

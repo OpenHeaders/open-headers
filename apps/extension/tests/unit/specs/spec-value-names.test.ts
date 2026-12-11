@@ -11,21 +11,42 @@
  * flow style or reached through a list, in a text written in JSON, in a
  * text of another format and in a text no reader reads. A text typed
  * for the name is refused where an entry beside it goes by it.
+ *
+ * The status a response of an operation is written under is a name of
+ * an open set too: it says the statuses the operation's other responses
+ * go by and the statuses known, less those, and a text typed for it is
+ * refused where it is no status as well. A reusable response's name is
+ * none. The name of an entry more is asked by where the map is written:
+ * every name the map holds is taken, and a map a page writes no entry
+ * under by itself has none.
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
+import { OPENAPI_KNOWN_STATUSES } from '@openheaders/ui/workbench/components/specs/openapi-statuses';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { convertSpecText } from '@openheaders/ui/workbench/components/specs/spec-syntax-convert';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
-import { specNameRefuses, specValueName } from '@openheaders/ui/workbench/components/specs/spec-value-names';
+import {
+  specNameRefuses,
+  specValueName,
+  specValueNewName,
+} from '@openheaders/ui/workbench/components/specs/spec-value-names';
 import { describe, expect, it } from 'vitest';
 import { NOTE_TOPICS } from '../../__fixtures__/asyncapi-note-topics';
 import { NOTES_HTTP } from '../../__fixtures__/openapi-notes';
 
-function nameAt(text: string, at: string[], format: SpecFormat = 'openapi-3.1') {
+function sourceOf(text: string, format: SpecFormat) {
   const groups = buildSpecOutlineGroups(text, format);
   if (groups === null) throw new Error('the text has no outline');
-  return specValueName(readSpecCardSource(text, format, groups), at);
+  return readSpecCardSource(text, format, groups);
+}
+
+function nameAt(text: string, at: string[], format: SpecFormat = 'openapi-3.1') {
+  return specValueName(sourceOf(text, format), at);
+}
+
+function newNameUnder(text: string, at: string[], format: SpecFormat = 'openapi-3.1') {
+  return specValueNewName(sourceOf(text, format), at);
 }
 
 /** The fixture with other lines in place of some of its own. */
@@ -89,7 +110,7 @@ describe('what the content type a body is written under can be written as', () =
       [],
       ['info', 'title'],
       ['paths', '/notes', 'get'],
-      ['paths', '/notes', 'get', 'responses', '200'],
+      ['paths', '/notes', 'get', 'responses'],
       LISTED,
       [...LISTED, 'application/json', 'schema'],
       [...LISTED, 'application/json', 'examples', 'firstPage'],
@@ -146,5 +167,108 @@ describe('a text typed for the name of an entry', () => {
     expect(specNameRefuses(name, '*/*')).toBe(false);
     // A content type's letters are the text's own: another case is another name.
     expect(specNameRefuses(name, 'TEXT/CSV')).toBe(false);
+  });
+
+  it('is refused for a status where it is no status, and where another response goes by it', () => {
+    const name = nameAt(NOTES_HTTP, [...LISTED.slice(0, -2), '200']);
+    if (name === null) throw new Error('the place takes no name');
+    expect(specNameRefuses(name, '401')).toBe(true);
+    expect(specNameRefuses(name, 'default')).toBe(true);
+    expect(specNameRefuses(name, 'ok')).toBe(true);
+    expect(specNameRefuses(name, '2xx')).toBe(true);
+    expect(specNameRefuses(name, '700')).toBe(true);
+    expect(specNameRefuses(name, '200')).toBe(false);
+    expect(specNameRefuses(name, '418')).toBe(false);
+    expect(specNameRefuses(name, '2XX')).toBe(false);
+  });
+});
+
+/** The statuses known in the fixture, which writes none beside the likeliest, in the order they stand in. */
+const STATUSES = [...OPENAPI_KNOWN_STATUSES].sort();
+const statusesLess = (...taken: string[]) => STATUSES.filter((member) => !taken.includes(member));
+
+const RESPONSES = ['paths', '/notes', 'get', 'responses'];
+
+describe('what the status a response of an operation is written under can be written as', () => {
+  it('is a name of the known statuses, less those the operation’s other responses go by', () => {
+    expect(nameAt(NOTES_HTTP, [...RESPONSES, '200'])).toMatchObject({
+      taken: ['401', 'default'],
+      known: statusesLess('401', 'default'),
+    });
+    expect(nameAt(NOTES_HTTP, [...RESPONSES, 'default'])).toMatchObject({
+      taken: ['200', '401'],
+      known: statusesLess('200', '401'),
+    });
+    expect(nameAt(NOTES_HTTP, ['paths', '/notes/{noteId}', 'delete', 'responses', '204'])).toMatchObject({
+      taken: [],
+      known: STATUSES,
+    });
+  });
+
+  it('is one for a webhook’s, a callback’s and a reusable path item’s operation, and in a 3.0 text', () => {
+    const taken = { taken: [], known: STATUSES };
+    expect(nameAt(NOTES_HTTP, ['webhooks', 'noteChanged', 'post', 'responses', '204'])).toMatchObject(taken);
+    const callback = ['components', 'callbacks', 'noteCreated', '{$request.body#/callbackUrl}', 'post', 'responses'];
+    expect(nameAt(NOTES_HTTP, [...callback, '204'])).toMatchObject(taken);
+    expect(nameAt(NOTES_HTTP, ['components', 'pathItems', 'me', 'get', 'responses', '200'])).toMatchObject({
+      taken: ['401'],
+    });
+    expect(nameAt(NOTES_HTTP, [...RESPONSES, '200'], 'openapi-3.0')).not.toBeNull();
+  });
+
+  it('is none for a reusable response’s name, a status the text does not write, and one written inside braces', () => {
+    expect(nameAt(NOTES_HTTP, ['components', 'responses', 'NotFound'])).toBeNull();
+    expect(nameAt(NOTES_HTTP, [...RESPONSES, '404'])).toBeNull();
+    const braces = written(
+      "      responses:\n        '204':\n          description: The note is deleted\n",
+      "      responses: { '204': { description: The note is deleted } }\n",
+    );
+    expect(nameAt(braces, ['paths', '/notes/{noteId}', 'delete', 'responses', '204'])).toBeNull();
+  });
+});
+
+describe('what the name of an entry more of a map can be written as', () => {
+  it('is a status no response of the operation goes by yet', () => {
+    expect(newNameUnder(NOTES_HTTP, RESPONSES)).toMatchObject({
+      taken: ['200', '401', 'default'],
+      known: statusesLess('200', '401', 'default'),
+    });
+    expect(newNameUnder(NOTES_HTTP, ['paths', '/notes/{noteId}', 'delete', 'responses'])).toMatchObject({
+      taken: ['204'],
+      known: statusesLess('204'),
+    });
+  });
+
+  it('refuses a status a response goes by, and a text that is no status', () => {
+    const name = newNameUnder(NOTES_HTTP, RESPONSES);
+    if (name === null) throw new Error('the map takes no entry');
+    expect(specNameRefuses(name, '200')).toBe(true);
+    expect(specNameRefuses(name, 'default')).toBe(true);
+    expect(specNameRefuses(name, 'created')).toBe(true);
+    expect(specNameRefuses(name, '201')).toBe(false);
+    expect(specNameRefuses(name, '5XX')).toBe(false);
+  });
+
+  it('is none for a map whose names are of no set, and for one a page writes no entry under by itself', () => {
+    expect(newNameUnder(NOTES_HTTP, ['components', 'responses'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, ['paths'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, ['paths', '/notes', 'get'])).toBeNull();
+    expect(newNameUnder(NOTES_HTTP, [...RESPONSES, '200'])).toBeNull();
+    // An operation that writes no responses has no map to write under.
+    expect(newNameUnder(NOTES_HTTP, ['paths', '/notes', 'put', 'responses'])).toBeNull();
+    const braces = written(
+      "      responses:\n        '204':\n          description: The note is deleted\n",
+      "      responses: { '204': { description: The note is deleted } }\n",
+    );
+    expect(newNameUnder(braces, ['paths', '/notes/{noteId}', 'delete', 'responses'])).toBeNull();
+  });
+
+  it('is none in a text written in JSON, in a text of another format, and in a text no reader reads', () => {
+    const json = convertSpecText(NOTES_HTTP, 'json', { tabSize: 2, insertSpaces: true });
+    if (!json.ok) throw new Error('the fixture is not written as JSON');
+    expect(newNameUnder(json.text, RESPONSES)).toBeNull();
+    expect(newNameUnder(NOTE_TOPICS, ['channels'], 'asyncapi')).toBeNull();
+    const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1') ?? [];
+    expect(specValueNewName({ format: 'openapi-3.1', groups, document: null }, RESPONSES)).toBeNull();
   });
 });

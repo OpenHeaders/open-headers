@@ -16,11 +16,23 @@
  * type a body is written under — a response's, a request body's, a
  * header's — and of none anywhere else: the members known are the ones
  * a body is likeliest to come in and every content type the text writes
- * a body under, each once, in the same order.
+ * a body under, each once, in the same order. So is the status a
+ * response of an operation is written under — a path's operation, a
+ * webhook's, a callback's — and not the name a reusable response goes
+ * by: the members known are the statuses likeliest and every status the
+ * text writes a response under. Any text is a content type; a status is
+ * what the format reads as one.
  */
 
-import { openApiKnownAt, openApiKnownNamesAt } from '@openheaders/ui/workbench/components/specs/openapi-open-sets';
+import {
+  openApiKnownAt,
+  openApiKnownNamesUnder,
+  openApiNameFits,
+  openApiNameSetAt,
+  openApiNameSetUnder,
+} from '@openheaders/ui/workbench/components/specs/openapi-open-sets';
 import { openApiSchemaKeywords } from '@openheaders/ui/workbench/components/specs/openapi-schemas';
+import { OPENAPI_KNOWN_STATUSES } from '@openheaders/ui/workbench/components/specs/openapi-statuses';
 import { readSpecCardSource } from '@openheaders/ui/workbench/components/specs/spec-card';
 import { buildSpecOutlineGroups } from '@openheaders/ui/workbench/components/specs/spec-validation';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +48,8 @@ function readingOf(text: string) {
 
 const knownAt = (text: string, ...at: string[]): readonly string[] | null => openApiKnownAt(readingOf(text), at);
 
-const namesAt = (text: string, ...at: string[]): readonly string[] | null => openApiKnownNamesAt(readingOf(text), at);
+const namesUnder = (text: string, ...at: string[]): readonly string[] | null =>
+  openApiKnownNamesUnder(readingOf(text), at);
 
 /** The content types a body is likeliest to come in, in the order the members stand in. */
 const CONTENT_TYPES = [
@@ -274,7 +287,64 @@ describe('the formats that are known for a schema', () => {
   });
 });
 
-describe('the known members of the open set a name is one of, by where the entry is written', () => {
+describe('the open set a name is one of', () => {
+  const OK = [...GET, 'responses', '200'];
+
+  it('is the content types under whatever carries a body, and the statuses under an operation’s responses', () => {
+    expect(openApiNameSetUnder([...OK, 'content'])).toBe('contentType');
+    expect(openApiNameSetUnder([...GET, 'requestBody', 'content'])).toBe('contentType');
+    expect(openApiNameSetUnder(['components', 'responses', 'NotFound', 'content'])).toBe('contentType');
+    expect(openApiNameSetUnder([...GET, 'responses'])).toBe('status');
+    expect(openApiNameSetUnder(['webhooks', 'noteChanged', 'post', 'responses'])).toBe('status');
+    expect(openApiNameSetUnder(['components', 'pathItems', 'me', 'get', 'responses'])).toBe('status');
+    expect(openApiNameSetUnder(['components', 'callbacks', 'noteCreated', '{$url}', 'post', 'responses'])).toBe(
+      'status',
+    );
+  });
+
+  it('is asked by where an entry is written too, written yet or not', () => {
+    expect(openApiNameSetAt([...OK, 'content', 'application/json'])).toBe('contentType');
+    expect(openApiNameSetAt([...OK, 'content', 'text/html'])).toBe('contentType');
+    expect(openApiNameSetAt(OK)).toBe('status');
+    expect(openApiNameSetAt([...GET, 'responses', '404'])).toBe('status');
+  });
+
+  it('is none for a reusable response’s name, and for any other place', () => {
+    const none: string[][] = [
+      [],
+      ['info'],
+      ['paths'],
+      ['components', 'responses'],
+      ['components', 'schemas'],
+      [...GET],
+      [...OK],
+      [...OK, 'headers'],
+      [...OK, 'content', 'application/json'],
+      // A `responses` and a `content` under what holds none.
+      ['responses'],
+      ['info', 'responses'],
+      ['paths', '/notes', 'responses'],
+      ['content'],
+      ['info', 'content'],
+      [...GET, 'content'],
+    ];
+    for (const at of none) expect(openApiNameSetUnder(at), at.join('/')).toBeNull();
+    expect(openApiNameSetAt([])).toBeNull();
+    expect(openApiNameSetAt(['components', 'responses', 'NotFound'])).toBeNull();
+    expect(openApiNameSetAt([...GET, 'responses'])).toBeNull();
+    expect(openApiNameSetAt([...OK, 'content'])).toBeNull();
+  });
+
+  it('takes any text as a content type, and as a status what the format reads as one', () => {
+    for (const name of ['application/json', '*/*', 'x', '200']) expect(openApiNameFits('contentType', name)).toBe(true);
+    for (const name of ['200', '404', '5XX', 'default']) expect(openApiNameFits('status', name), name).toBe(true);
+    for (const name of ['', 'ok', '2xx', '700', 'application/json']) {
+      expect(openApiNameFits('status', name), name).toBe(false);
+    }
+  });
+});
+
+describe('the known members of the open set the names of a map are of, by where the map is written', () => {
   const OK = [...GET, 'responses', '200'];
   /** A text that writes a content type under a header and a body, and what looks like one where no body is. */
   const CARRIED = [
@@ -307,12 +377,19 @@ describe('the known members of the open set a name is one of, by where the entry
     '',
   ].join('\n');
 
-  it('are the content types for the name a body is written under, written yet or not', () => {
-    expect(namesAt(PLACES, ...OK, 'content', 'application/json')).toEqual(CONTENT_TYPES);
-    expect(namesAt(PLACES, ...OK, 'content', 'text/html')).toEqual(CONTENT_TYPES);
-    expect(namesAt(PLACES, ...GET, 'requestBody', 'content', 'application/json')).toEqual(CONTENT_TYPES);
-    expect(namesAt(PLACES, 'components', 'requestBodies', 'New', 'content', 'application/json')).toEqual(CONTENT_TYPES);
-    expect(namesAt(PLACES, ...OK, 'headers', 'X-Count', 'content', 'text/plain')).toEqual(CONTENT_TYPES);
+  it('are the content types for a map of bodies, written yet or not', () => {
+    expect(namesUnder(PLACES, ...OK, 'content')).toEqual(CONTENT_TYPES);
+    expect(namesUnder(PLACES, ...GET, 'requestBody', 'content')).toEqual(CONTENT_TYPES);
+    expect(namesUnder(PLACES, 'components', 'requestBodies', 'New', 'content')).toEqual(CONTENT_TYPES);
+    expect(namesUnder(PLACES, ...OK, 'headers', 'X-Count', 'content')).toEqual(CONTENT_TYPES);
+  });
+
+  it('are the statuses for an operation’s responses, written yet or not', () => {
+    const statuses = [...OPENAPI_KNOWN_STATUSES].sort();
+    expect(namesUnder(PLACES, ...GET, 'responses')).toEqual(statuses);
+    expect(namesUnder(PLACES, 'paths', '/notes', 'post', 'responses')).toEqual(statuses);
+    expect(statuses.slice(0, 4)).toEqual(['200', '201', '202', '204']);
+    expect(statuses[statuses.length - 1]).toBe('default');
   });
 
   it('are none for any other place', () => {
@@ -321,22 +398,34 @@ describe('the known members of the open set a name is one of, by where the entry
       ['info', 'title'],
       [...GET],
       [...OK],
-      // The map of content types is no name itself, nor is what a content type holds.
-      [...OK, 'content'],
+      // An entry of such a map is no map of names itself, nor is what it holds.
+      [...OK, 'content', 'application/json'],
       [...BODY],
-      [...OK, 'content', 'application/json', 'example'],
-      [...OK, 'headers', 'X-Count'],
-      ['components', 'schemas', 'Note'],
+      [...OK, 'headers'],
+      ['components', 'schemas'],
+      ['components', 'responses'],
       // A `content` under what is no body.
-      ['content', 'application/json'],
-      ['info', 'content', 'application/json'],
-      [...GET, 'content', 'application/json'],
+      ['content'],
+      ['info', 'content'],
+      [...GET, 'content'],
     ];
-    for (const at of none) expect(namesAt(PLACES, ...at), at.join('/')).toBeNull();
+    for (const at of none) expect(namesUnder(PLACES, ...at), at.join('/')).toBeNull();
+  });
+
+  it('hold every status the text writes a response under, each once, and no name that is no status', () => {
+    const house = PLACES.replace(
+      "        '200':\n          description: OK\n",
+      "        '200':\n          description: OK\n        '418':\n          description: Teapot\n        x-note:\n          description: None\n        4XX:\n          description: Any\n",
+    );
+    expect(house).not.toBe(PLACES);
+    expect(namesUnder(house, ...GET, 'responses')).toEqual([...OPENAPI_KNOWN_STATUSES, '418', '4XX'].sort());
+    // What a reusable response goes by is no status.
+    const reusable = `${PLACES}  responses:\n    '599':\n      description: Named as a status\n`;
+    expect(namesUnder(reusable, ...GET, 'responses')).toEqual([...OPENAPI_KNOWN_STATUSES].sort());
   });
 
   it('hold every content type the text writes a body under, each once', () => {
-    expect(namesAt(NOTES_HTTP, 'paths', '/notes', 'get', 'responses', '200', 'content', 'application/json')).toEqual([
+    expect(namesUnder(NOTES_HTTP, 'paths', '/notes', 'get', 'responses', '200', 'content')).toEqual([
       'application/json',
       'application/octet-stream',
       'application/problem+json',
@@ -349,14 +438,14 @@ describe('the known members of the open set a name is one of, by where the entry
   });
 
   it('hold a header’s, and nothing written where no body is: in an example, under a part of another kind', () => {
-    const carried = namesAt(CARRIED, ...OK, 'content', 'text/csv') ?? [];
+    const carried = namesUnder(CARRIED, ...OK, 'content') ?? [];
     expect(carried).toEqual([...CONTENT_TYPES, 'application/vnd.filter+json', 'text/csv'].sort());
     // The same members whichever place asks.
-    expect(namesAt(CARRIED, ...OK, 'headers', 'X-Filter', 'content', 'application/vnd.filter+json')).toEqual(carried);
+    expect(namesUnder(CARRIED, ...OK, 'headers', 'X-Filter', 'content')).toEqual(carried);
   });
 
   it('stand a text before every longer one that starts with it', () => {
-    const known = namesAt(CARRIED.replace('text/csv', 'text/pl'), ...OK, 'content', 'text/pl');
+    const known = namesUnder(CARRIED.replace('text/csv', 'text/pl'), ...OK, 'content');
     if (known === null) throw new Error('the place is of no set');
     for (const member of known) expect(known.find((other) => other.startsWith(member))).toBe(member);
     expect(known.slice(known.indexOf('text/pl'))).toEqual(['text/pl', 'text/plain']);

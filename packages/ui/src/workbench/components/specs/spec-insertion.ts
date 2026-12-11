@@ -114,6 +114,17 @@ export interface SpecPartName {
   name: string;
 }
 
+/**
+ * An entry a part of a spec's text holds from now on, or holds no
+ * longer, for an entry that is no part with a row of its own — a
+ * response an operation writes under its status: the entry by the names
+ * from the text's root down to it, its own last.
+ */
+export interface SpecPartEntry {
+  path: readonly string[];
+  held: boolean;
+}
+
 /** A name no entry has yet: the base, then the base with a number, so a second Add never repeats a name. */
 export function uniqueName(base: string, taken: ReadonlySet<string>, separator: string): string {
   if (!taken.has(base)) return base;

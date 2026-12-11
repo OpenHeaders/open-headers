@@ -55,7 +55,12 @@
  * carried elsewhere says where a call carries it (`place`): a
  * parameter's. An entry whose heading is the key it is written under
  * says where that key is said again, on a line of its own (`keyed`): a
- * response's status code.
+ * response's status code. Such an entry says where it is written, where
+ * its part writes it itself: for a page that names it anew
+ * (`headingAt`), and for one that takes it out (`writtenAt`) — which an
+ * operation's only response does not say, the format asking every
+ * operation for one. The entries together say where their map is
+ * written (`at`), for a page that writes one more under it.
  *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
  * the text is written in. One named by a reference is another part's:
@@ -261,9 +266,15 @@ interface SpecCardSectionBase {
    * Where the text writes the entry the heading is the name of, when
    * the part writes it itself and a page can name it anew: the names
    * from the text's root down to it — the content type a body is
-   * written under.
+   * written under, the status a response is.
    */
   headingAt?: readonly string[];
+  /**
+   * Where the text writes the entry the section says, when the part
+   * writes it itself and a page can take it out: the names from the
+   * text's root down to it — a response under its status.
+   */
+  writtenAt?: readonly string[];
   /** Marks beside the heading: a media type. */
   chips: string[];
   /** The reusable part the section's own stands for, where the document wrote a reference. */
@@ -395,6 +406,13 @@ export type SpecCardSection =
        * of the one shown, and not in a row over it.
        */
       aside?: true;
+      /**
+       * Where the text writes the map the entries are of, when the part
+       * writes it itself and a page can write an entry more under it:
+       * the names from the text's root down to its key — an operation's
+       * responses.
+       */
+      at?: readonly string[];
     });
 
 export interface SpecCardCrumb {
@@ -551,11 +569,14 @@ export function partsSection(
  * Sections that stand in for one another, each picked by its heading:
  * the kinds of thing one entry says (`kinds`), the entries of one list
  * the document writes, each named by its key (`entries`), or entries
- * that go by names their author chose (`named`).
+ * that go by names their author chose (`named`). `at` is where the
+ * text writes the map of the entries, where a page writes one more
+ * under it.
  */
 export function alternativesSection(
   sections: SpecCardSection[],
   of: 'kinds' | 'entries' | 'named' = 'kinds',
+  at?: readonly string[],
 ): SpecCardSection {
   return {
     kind: 'alternatives',
@@ -564,6 +585,7 @@ export function alternativesSection(
     sections,
     ...(of !== 'kinds' ? { entries: true } : {}),
     ...(of === 'named' ? { aside: true } : {}),
+    ...(at !== undefined ? { at } : {}),
   };
 }
 

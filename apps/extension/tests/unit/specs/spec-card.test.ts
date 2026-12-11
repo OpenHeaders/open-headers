@@ -1124,8 +1124,7 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(places(examplesIn(partsOf(ok)))).toEqual([[...responses, 'application/json']]);
     // A kind of thing a response says is no name the document wrote.
     expect(places(aspectsIn(partsOf(ok)))).toEqual([undefined, undefined, undefined, undefined]);
-    // A response's status is no name a page writes here, nor is the heading the responses stand under.
-    expect(ok.headingAt).toBeUndefined();
+    // The heading the responses stand under is no name the document wrote.
     expect(labelled(list, 'responses').headingAt).toBeUndefined();
     // A webhook's operation writes its body itself.
     const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
@@ -1148,6 +1147,54 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(places(schemasIn(partsOf(unauthorized)))).toEqual([undefined]);
     const body = partsOf(labelled(httpCard('paths', 'path:/notes', 'operation:/notes:post'), 'body'));
     expect(places([...schemasIn(body), ...examplesIn(body)])).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('says where a response of an operation is written, and where its responses take one more', () => {
+    const responses = ['paths', '/notes', 'get', 'responses'];
+    const list = httpCard('paths', 'path:/notes', 'operation:/notes:get');
+    const each = [
+      [...responses, '200'],
+      [...responses, '401'],
+      [...responses, 'default'],
+    ];
+    // Where the text takes another status for it, and where it takes it out: one named by a reference too.
+    expect(statusesOf(list).map((response) => response.headingAt)).toEqual(each);
+    expect(statusesOf(list).map((response) => response.writtenAt)).toEqual(each);
+    expect(partsOf(labelled(list, 'responses'))).toMatchObject([
+      { kind: 'alternatives', entries: true, at: responses },
+    ]);
+    // An operation's only response stays: the format asks every operation for one.
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'responses'];
+    const remove = httpCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete');
+    const [only] = statusesOf(remove);
+    expect(only.headingAt).toEqual([...deleted, '204']);
+    expect(only.writtenAt).toBeUndefined();
+    expect(partsOf(labelled(remove, 'responses'))).toMatchObject([{ at: deleted }]);
+    // A webhook's operation says the places of its own.
+    const changed = httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+    expect(statusesOf(changed).map((response) => response.headingAt)).toEqual([
+      ['webhooks', 'noteChanged', 'post', 'responses', '204'],
+    ]);
+    // A reusable response goes by a name its row writes: its card says no such place.
+    const unauthorized = component('responses', 'Unauthorized');
+    expect(unauthorized.sections.every((section) => section.writtenAt === undefined)).toBe(true);
+  });
+
+  it('says no place for the responses the text takes no edit of: an operation’s written in flow style', () => {
+    const inLines = "      responses:\n        '204':\n          description: The note is deleted\n";
+    const braces = NOTES_HTTP.replace(
+      inLines,
+      "      responses: { '204': { description: The note is deleted }, '401': { description: No } }\n",
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+    const card = cardAt(braces, 'openapi-3.1', ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete']);
+    expect(statusesOf(card)).toMatchObject([{ heading: { text: '204' } }, { heading: { text: '401' } }]);
+    expect(statusesOf(card).map((response) => [response.headingAt, response.writtenAt])).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+    const [entries] = partsOf(labelled(card, 'responses'));
+    expect(entries.kind === 'alternatives' ? entries.at : null).toBeUndefined();
   });
 
   it('says no place for a content type the text takes no other name for: one written in flow style', () => {

@@ -43,7 +43,9 @@
  * what says whose they are, beside their heading, a way's chips and
  * what gives a way a scheme more; and so is a heading that is the name
  * of an entry the text takes another name for (`drawName`): the content
- * type a body is written under.
+ * type a body is written under, the status a response is; and what the
+ * entries of a map the text takes one more under and one out of have
+ * (`drawEntries`): an operation's responses.
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -54,6 +56,7 @@ import { SPEC_SMALL } from '../../panels/spec-preview/spec-card-sizes';
 import { useMemo } from 'react';
 import {
   ActionMark,
+  type DrawEntries,
   type DrawList,
   type DrawMark,
   type DrawMore,
@@ -149,6 +152,8 @@ interface SpecVisualRowProps {
   drawWays: DrawWays | undefined;
   /** How a heading that is an entry's name is drawn; undefined where the text takes no edit from the page. */
   drawName: DrawName | undefined;
+  /** What writes an entry more and takes one out; undefined where the text takes no edit from the page. */
+  drawEntries: DrawEntries | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -171,6 +176,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawMore,
   drawWays,
   drawName,
+  drawEntries,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -327,6 +333,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawMore={drawMore}
             drawWays={drawWays}
             drawName={drawName}
+            drawEntries={drawEntries}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

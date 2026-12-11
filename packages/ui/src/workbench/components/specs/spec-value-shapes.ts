@@ -88,7 +88,7 @@ export interface SpecValueMembers {
   known?: readonly string[];
 }
 
-/** What the name an entry of the text goes by can be written as, where it is one of an open set: a content type. */
+/** What the name an entry of the text goes by can be written as, where it is one of an open set: a content type, a status. */
 export interface SpecValueName {
   /** The names the entries beside it go by: none of them is one it can take. */
   taken: readonly string[];
@@ -97,6 +97,8 @@ export interface SpecValueName {
    * taken, a text before every longer one that starts with it.
    */
   known: readonly string[];
+  /** Whether a text is a member of the set at all, where not every text is: a status. */
+  fits?: (name: string) => boolean;
 }
 
 /** A scheme of the text a way to sign in can be given, by its name. */
