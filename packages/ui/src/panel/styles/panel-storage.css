@@ -197,12 +197,14 @@
 }
 
 /* Every storage scroll container: no macOS rubber-band at the edges, no
- * scroll chaining into the surface behind it, and a plain persistent
- * scrollbar instead of the fading overlay one — a filled pane visibly
- * holds more. Standard `scrollbar-width`/`scrollbar-color` (not the
- * webkit pseudos) so the thumb stays compositor-driven and can't lag
- * behind the scroll when the panel's main thread is busy — same
- * rationale as the dock-body reveal in dock-layout.css. */
+ * scroll chaining into the surface behind it, and a thin scrollbar in
+ * the panel's grey. Where the system's scrollbars are the overlay kind
+ * it still takes no room and comes and goes with a scroll — a row's
+ * actions stand clear of it (`.dt-storage-row-actions`). Standard
+ * `scrollbar-width`/`scrollbar-color` (not the webkit pseudos) so the
+ * thumb stays compositor-driven and can't lag behind the scroll when
+ * the panel's main thread is busy — same rationale as the dock-body
+ * reveal in dock-layout.css. */
 .dt-storage-nav,
 .dt-storage-body,
 .dt-storagedoc-preview,
@@ -1220,10 +1222,16 @@
 /* Hover action lane — floats over the value cell's right edge, revealed
  * on row hover (focused-content affordance stays reachable by keyboard:
  * focus-within reveals it too). Pinned variant (add/edit rows) is always
- * visible. */
+ * visible.
+ *
+ * It ends 18px from the row's end, as a request's Headers rows end their
+ * last action: where the system's scrollbars take no room of their own,
+ * the list's bar is drawn over its right edge and takes the presses of
+ * its last 14px while it shows — just after a scroll, when a person goes
+ * for a row's bin. */
 .dt-storage-row-actions {
   position: absolute;
-  right: 4px;
+  right: 18px;
   top: 50%;
   transform: translateY(-50%);
   display: none;
@@ -1246,12 +1254,12 @@
 
 /* In a joined list the lane floats over the Origin cell, whose mark
  * sits at its end: the cell makes room, so the origin's name gives way
- * and the mark stays readable. The lane covers 40px of the cell (two
- * 18px actions, a 2px gap and its 6px lead, less the 4px it sits inside
- * the row's padding); 2px more keeps the mark off its edge. */
+ * and the mark stays readable. The lane reaches 54px into the cell (two
+ * 18px actions, a 2px gap, its 6px lead and the 10px it stands off the
+ * cell's end); 2px more keeps the mark off its edge. */
 .dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):hover > .dt-storage-origin,
 .dt-storage-grid--origins .dt-storage-row:not(.dt-storage-row--editing):focus-within > .dt-storage-origin {
-  padding-right: 42px;
+  padding-right: 56px;
 }
 
 .dt-storage-action {
@@ -1291,7 +1299,7 @@
 .dt-storage-row--editing {
   background: var(--dt-row-selected);
   align-items: center;
-  padding-right: 104px;
+  padding-right: 118px;
 }
 
 .dt-storage-row--editing .dt-storage-row-actions {

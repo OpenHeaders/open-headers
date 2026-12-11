@@ -2335,8 +2335,8 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   await panelPage.mouse.wheel(0, -120);
   await expect.poll(async () => (await place()).pencil).toBe(before.pencil);
 
-  // Closed, the row's actions go as before.
-  await panelPage.getByText(/^\d+ of \d+ cookies?$/).click();
+  // Closed by a press outside it — on the section's own name, which the form never covers — the row's actions go as before.
+  await openSection('Cookies');
   await expect(form).toHaveCount(0);
   await expect(pencil).toBeHidden();
 
@@ -2344,6 +2344,10 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   const ask = panelPage.locator('.dt-cookie-delete-confirm:visible');
   await pressRowAction(stored, stored.getByRole('button', { name: `Delete cookie ${NAME}` }));
   await expect(ask).toContainText(`Delete cookie “${NAME}”?`);
+  // The bin stands clear of the table's right edge, where its scrollbar takes the presses just after a scroll.
+  const binBox = await stored.getByRole('button', { name: `Delete cookie ${NAME}` }).boundingBox();
+  if (!binBox) throw new Error('no bin');
+  expect(tableBox.x + tableBox.width - (binBox.x + binBox.width)).toBeGreaterThanOrEqual(18);
   await panelPage.mouse.move(tableBox.x + 60, tableBox.y + tableBox.height - 12);
   await panelPage.mouse.wheel(0, 120);
   await expect(ask).toHaveCount(0);
