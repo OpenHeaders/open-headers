@@ -1673,7 +1673,7 @@ test('the Payload section shows a body its request event left out, and says why 
   await expect(payload).toContainText('John Doe');
 });
 
-test('a socket message that is not text is drawn as a window of its rows, each way its toolbar reads it', async () => {
+test('a socket message that is not text is drawn as a window of its rows, each way its toolbar reads it, in a section its row folds', async () => {
   test.setTimeout(60_000);
   const held = await hold();
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
@@ -1732,6 +1732,16 @@ test('a socket message that is not text is drawn as a window of its rows, each w
 
   await way('Hex Viewer');
   await expect(preview.locator('.dt-hex-row').first()).toContainText('00000000');
+
+  // The section's own row folds it to that row alone, and opens it again.
+  const sectionRow = windowPage.getByTestId('stream-section-message').filter({ visible: true });
+  await expect(sectionRow).toHaveJSProperty('open', true);
+  await sectionRow.locator('summary').click();
+  await expect(preview).toHaveCount(0);
+  await expect(sectionRow).toHaveJSProperty('open', false);
+  await sectionRow.locator('summary').click();
+  await expect(preview.locator('.dt-hex-row').first()).toContainText('00000000');
+  expect(await windowed(preview.locator('.dt-hex-viewer'), '.dt-hex-row')).toEqual(asWindowed);
 });
 
 test('a saved Override request body shows what the next request sends, and "Send again" sends it', async () => {

@@ -37,8 +37,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': '분할',
   'panel.inspector.streams.view.splitSideBySide': '좌우 배치',
   'panel.inspector.streams.view.splitStacked': '상하 배치',
-  'panel.inspector.streams.view.splitDisabledTitle': '창을 분할하려면 페이로드 미리보기를 켜세요',
-  'panel.inspector.streams.view.showPreview': '페이로드 미리보기 표시',
+  'panel.inspector.streams.section.message': '메시지',
+  'panel.inspector.streams.section.event': '이벤트',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.

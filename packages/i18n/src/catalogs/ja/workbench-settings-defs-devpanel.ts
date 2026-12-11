@@ -132,7 +132,7 @@ export const workbenchSettingsDefsDevpanel = {
     '幅に上限を設け、必要に応じて横にスクロールします。',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.label': 'ペイロードプレビューを表示',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
-    'Messages / EventStream グリッドの下にペイロードプレビューのペインを表示します。選択したフレームやイベントが JSON ツリー、生テキスト、またはバイナリビューアーとして描画される、サイズ変更可能な分割です。オフにするとグリッドがペイン全体を使います。',
+    'Messages / EventStream グリッドの下にペイロードプレビューのペインを表示します。選択したフレームやイベントが JSON ツリー、生テキスト、またはバイナリビューアーとして描画される、サイズ変更可能な分割です。オフにすると、その行だけに折りたたまれます。',
   'workbench.settings.def.devpanelNetwork.sortKind.label': '並べ替えのソース',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     '並べ替え状態のどちら側が有効かです。`mode` は名前付きの複合並べ替えモード（失敗を先頭に / 最も遅いものを先頭に / …）のいずれかを実行します。`column` はユーザーが列ヘッダーをクリックして選んだ単一列の並べ替えを実行します。パネルは自動的に切り替えます。列ヘッダーをクリックするとこれは `column` に、表示メニューでモードを選ぶと `mode` になります。',

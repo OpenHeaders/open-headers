@@ -120,7 +120,7 @@ export const workbenchSettingsDefsDevpanel = {
     'Capped widths, scrolls horizontally when needed.',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.label': 'Show Payload Preview',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
-    'Show the payload preview pane under the Messages / EventStream grids — the resizable split where the selected frame or event renders as a JSON tree, raw text, or binary viewer. Turn off to give the grid the whole pane.',
+    'Show the payload preview pane under the Messages / EventStream grids — the resizable split where the selected frame or event renders as a JSON tree, raw text, or binary viewer. Turn off to fold it to its row.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': 'Sort Source',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     'Which side of the sort state is active. `mode` runs one of the named compound sort modes (Failures first / Slowest first / …). `column` runs the single-column sort the user picked by clicking a column header. The panel switches automatically — clicking a column header sets this to `column`; picking a mode in the View menu sets it to `mode`.',

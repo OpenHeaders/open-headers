@@ -41,9 +41,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': 'Divizare',
   'panel.inspector.streams.view.splitSideBySide': 'Alăturat',
   'panel.inspector.streams.view.splitStacked': 'Suprapus',
-  'panel.inspector.streams.view.splitDisabledTitle':
-    'Activați previzualizarea conținutului util pentru a diviza panoul',
-  'panel.inspector.streams.view.showPreview': 'Afișare previzualizare conținut util',
+  'panel.inspector.streams.section.message': 'Mesaj',
+  'panel.inspector.streams.section.event': 'Eveniment',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':

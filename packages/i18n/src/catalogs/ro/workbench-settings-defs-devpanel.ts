@@ -158,7 +158,7 @@ export const workbenchSettingsDefsDevpanel = {
     'Lățimi plafonate, derulează orizontal la nevoie.',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.label': 'Afișare previzualizare conținut util',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
-    'Afișează panoul de previzualizare a conținutului util sub grilele Messages / EventStream — împărțirea redimensionabilă în care cadrul sau evenimentul selectat se redă ca arbore JSON, text brut sau vizualizator binar. Dezactivați pentru a da grilei tot panoul.',
+    'Afișează panoul de previzualizare a conținutului util sub grilele Messages / EventStream — împărțirea redimensionabilă în care cadrul sau evenimentul selectat se redă ca arbore JSON, text brut sau vizualizator binar. Dezactivați pentru a-l plia la rândul său.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': 'Sursa sortării',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     'Ce parte a stării de sortare este activă. `mode` rulează unul dintre modurile de sortare compuse cu nume (Eșecurile mai întâi / Cele mai lente mai întâi / …). `column` rulează sortarea pe o singură coloană aleasă de utilizator cu un clic pe antetul coloanei. Panoul comută automat — clicul pe un antet de coloană o setează la `column`; alegerea unui mod din meniul Vizualizare o setează la `mode`.',

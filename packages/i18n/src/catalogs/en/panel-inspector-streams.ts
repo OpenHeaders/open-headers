@@ -37,8 +37,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': 'Split',
   'panel.inspector.streams.view.splitSideBySide': 'Side by side',
   'panel.inspector.streams.view.splitStacked': 'Stacked',
-  'panel.inspector.streams.view.splitDisabledTitle': 'Enable the payload preview to split the pane',
-  'panel.inspector.streams.view.showPreview': 'Show payload preview',
+  'panel.inspector.streams.section.message': 'Message',
+  'panel.inspector.streams.section.event': 'Event',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.

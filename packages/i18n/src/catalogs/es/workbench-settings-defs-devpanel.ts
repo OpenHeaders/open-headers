@@ -157,7 +157,7 @@ export const workbenchSettingsDefsDevpanel = {
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
     'Muestra el panel de vista previa de la carga útil bajo las cuadrículas Messages / EventStream — la ' +
     'división redimensionable donde el frame o el evento seleccionado se representa como árbol JSON, texto sin ' +
-    'procesar o visor binario. Desactívalo para darle todo el panel a la cuadrícula.',
+    'procesar o visor binario. Desactívalo para plegarlo a su fila.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': 'Fuente del orden',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     'Qué lado del estado de orden está activo. `mode` ejecuta uno de los modos de orden compuestos con nombre ' +

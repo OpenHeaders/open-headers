@@ -40,8 +40,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': 'Разделение',
   'panel.inspector.streams.view.splitSideBySide': 'Рядом',
   'panel.inspector.streams.view.splitStacked': 'Друг над другом',
-  'panel.inspector.streams.view.splitDisabledTitle': 'Включите предпросмотр полезной нагрузки, чтобы разделить панель',
-  'panel.inspector.streams.view.showPreview': 'Показывать предпросмотр полезной нагрузки',
+  'panel.inspector.streams.section.message': 'Сообщение',
+  'panel.inspector.streams.section.event': 'Событие',
 
   // Fire-rail dot titles + row actions.
   'panel.inspector.streams.fire.appliedFrame':

@@ -153,7 +153,7 @@ export const workbenchSettingsDefsDevpanel = {
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
     'Zeigt den Payload-Vorschaubereich unter den Rastern Messages / EventStream — die größenverstellbare ' +
     'Teilung, in der der ausgewählte Frame oder das Ereignis als JSON-Baum, Rohtext oder Binär-Viewer ' +
-    'gerendert wird. Schalte sie aus, um dem Raster den ganzen Bereich zu geben.',
+    'gerendert wird. Schalte sie aus, um sie auf ihre Zeile einzuklappen.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': 'Quelle der Sortierung',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     'Welche Seite des Sortierzustands aktiv ist. `mode` führt einen der benannten zusammengesetzten ' +

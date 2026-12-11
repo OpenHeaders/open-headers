@@ -151,7 +151,7 @@ export const workbenchSettingsDefsDevpanel = {
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
     "Affiche le volet d'aperçu de la charge utile sous les grilles Messages / EventStream — la division " +
     "redimensionnable où le frame ou l'événement sélectionné se rend en arbre JSON, texte brut ou visionneuse " +
-    'binaire. Désactivez pour donner tout le volet à la grille.',
+    'binaire. Désactivez pour le replier sur sa ligne.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': 'Source du tri',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     "Quel côté de l'état de tri est actif. `mode` exécute un des modes de tri composés nommés (Échecs en " +

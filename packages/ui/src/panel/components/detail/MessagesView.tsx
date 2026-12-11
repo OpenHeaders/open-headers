@@ -28,11 +28,11 @@
  *     the hovered frame. Who may not make a rule gets neither create —
  *     the row's Override nor the toolbar's "Override message"; "Edit
  *     rule" stays.
- *   - Selecting a row opens the payload preview in a resizable pane —
- *     JSON tree / verbatim text for text frames, a Base64 / Hex / UTF-8
- *     viewer for binary frames. The grid/payload split is a standard
- *     Allotment sash; a toolbar toggle swaps stacked (default) for
- *     side-by-side, same affordance as the workbench editors.
+ *   - Selecting a row opens the payload in the "Message" section under
+ *     the grid — JSON tree / verbatim text for text frames, a Base64 /
+ *     Hex / UTF-8 viewer for binary frames. The section folds to its row
+ *     by a press on it (`devpanelNetwork.messagesShowPreview`); see
+ *     `StreamSplit` for the split, stacked (default) or side by side.
  *   - "Clear all" hides everything received so far for this request
  *     (view-local; the underlying lifecycle list is untouched).
  *
@@ -48,7 +48,6 @@ import type { LifecycleSource, RequestLifecycle } from '@openheaders/core/reques
 import type { InspectorHarEntry, Rule } from '@openheaders/core/types';
 import { InfoPopover } from '@openheaders/ui/shared/info-popover';
 import { useModifiedSettings, useResetSettings, useSetting } from '@openheaders/ui/workbench/settings/hooks';
-import { Allotment } from 'allotment';
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -76,6 +75,7 @@ import MessagePreview from './streams/MessagePreview';
 import { MessagesColumnInfo, wsDirectionInfo, wsFireRailInfo } from './streams/MessagesColumnInfo';
 import { MESSAGES_VIEW_MENU_KEYS, MessagesViewMenu } from './streams/MessagesViewMenu';
 import StreamGridToolbar, { type WsDirectionFilter } from './streams/StreamGridToolbar';
+import StreamSplit from './streams/StreamSplit';
 import { StreamRowViewAction } from './streams/StreamRowViewAction';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import { formatStreamTime, streamTimeTooltip } from './streams/stream-time';
@@ -379,11 +379,9 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
           <MessagesViewMenu
             layout={gridLayout}
             splitLayout={layout}
-            showPreview={showPreview}
             modified={viewMenuModified}
             onLayoutChange={setGridLayout}
             onSplitLayoutChange={setLayout}
-            onToggleShowPreview={() => setShowPreview(!showPreview)}
             onReset={resetViewMenu}
           />
         }
@@ -393,157 +391,156 @@ export default function MessagesView({ lifecycle, har, source, fires, rulesByUid
           {t('panel.inspector.messages.truncation', { shown: all.length, count: dropped })}
         </div>
       )}
-      {/* Allotment captures its orientation at mount and ignores later
-        `vertical` prop changes, so remount on `layout` change via `key` —
-        same discipline as the workbench request editor. */}
-      <div className="dt-ws-split">
-        <Allotment key={layout} vertical={layout === 'vertical'} proportionalLayout separator>
-          <Allotment.Pane minSize={layout === 'vertical' ? 80 : 200} preferredSize="60%">
-            <div
-              className={`dt-ws-list${gridLayout === 'compact' ? ' dt-ws-list--compact' : ''}`}
-              ref={listRef}
-              onScroll={onScroll}
-              role="listbox"
-              aria-label={t('panel.inspector.messages.listAria')}
-              tabIndex={0}
-              onKeyDown={handleListKeyDown}
-            >
-              <div className="dt-ws-row dt-ws-row-header">
-                <InfoPopover content={fireRailInfo} trigger="hover" placement="bottomLeft">
-                  <span className="dt-rail-head">
-                    <span className="dt-rail-head-dot" />
-                  </span>
-                </InfoPopover>
-                <InfoPopover content={directionInfo} trigger="hover" placement="bottomLeft">
-                  <span className="dt-ws-dir dt-ws-dir-head">⇅</span>
-                </InfoPopover>
-                {WS_COLUMNS.map((col) => (
-                  <div key={col.key} className="dt-col-header-cell" ref={registerCellRef(col.key)}>
-                    <MessagesColumnInfo infoKey={col.key} />
-                    <button
-                      type="button"
-                      className="dt-col-sort"
-                      disabled={col.key !== 'time'}
-                      title={col.key === 'time' ? rowLabels.sortByTime : undefined}
-                      onClick={
-                        col.key === 'time' ? () => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc')) : undefined
-                      }
-                    >
-                      {col.label}
-                      {col.key === 'time' && <span aria-hidden="true"> {sortDir === 'asc' ? '▲' : '▼'}</span>}
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className="dt-col-resizer"
-                      aria-label={t('panel.inspector.streams.resizeColumnAria', { column: col.label })}
-                      onPointerDown={(e) => beginResize(e, col.key)}
-                      onDoubleClick={() => resetColumnWidth(col.key)}
-                    />
-                  </div>
-                ))}
-              </div>
-              {topPadPx > 0 && <div aria-hidden="true" style={{ height: topPadPx }} />}
-              {visible.slice(start, end).map((m) => {
-                const isSelected = m.index === selectedIndex;
-                const attribution = attributionByIndex.get(m.index) ?? null;
-                const fireTier = attribution?.tier ?? null;
-                const modification = attribution?.modification ?? null;
-                const droppedCopy = m.type === 'send' ? rowLabels.droppedSendCell : rowLabels.droppedRecvCell;
-                const editsRule = editRuleForFrame(m) !== null;
-                return (
-                  <div
-                    key={`ws-${m.index}`}
-                    className={`dt-ws-row ${directionClass(m.type)}${isSelected ? ' dt-ws-row--selected' : ''}${m.synthetic ? ' dt-ws-row--synthetic' : ''}`}
-                    title={
-                      m.synthetic
-                        ? m.capture?.op === 'dropped'
-                          ? rowLabels.syntheticDroppedTitle
-                          : rowLabels.syntheticInjectedTitle
-                        : opcodeDescription(m.opcode, m.mask)
-                    }
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => setSelectedIndex(m.index)}
-                  >
-                    <span className="dt-col-dot">
-                      {fireTier !== null && (
-                        <span
-                          className={`dt-fire-dot ${FIRE_DOT_CLASS[fireTier]}`}
-                          title={fireDotTitle(rowLabels, m, fireTier, modification)}
-                        />
-                      )}
-                    </span>
-                    <span className="dt-ws-dir" aria-hidden="true">
-                      {directionArrow(m.type)}
-                    </span>
-                    {modification === null ? (
-                      <span className="dt-ws-data">{frameDataLabel(m)}</span>
-                    ) : (
-                      // Original | Modified at a glance — the wire side and
-                      // the page side of the rewrite, mirroring the preview
-                      // pane's split (a side the page/capture never saw
-                      // says so instead of pretending).
-                      <span className="dt-ws-data dt-ws-data--split">
-                        <span className="dt-ws-data-side">
-                          {modification.kind === 'replaced-on-wire'
-                            ? (modification.original ?? <span className="dt-col-muted">{rowLabels.notCaptured}</span>)
-                            : frameDataLabel(m)}
-                        </span>
-                        <span className="dt-ws-data-split-divider" aria-hidden="true" />
-                        <span className="dt-ws-data-side">
-                          {modification.kind === 'replaced-in-page' && modification.modified}
-                          {modification.kind === 'replaced-on-wire' && frameDataLabel(m)}
-                          {modification.kind === 'dropped' && <span className="dt-col-muted">{droppedCopy}</span>}
-                        </span>
-                      </span>
-                    )}
-                    <span className="dt-ws-len">{frameLengthLabel(m)}</span>
-                    <span className="dt-ws-time" title={streamTimeTooltip(m.atMs)}>
-                      {formatStreamTime(m.atMs)}
-                    </span>
-                    <span className="dt-ws-row-actions">
-                      {m.type !== 'error' && m.opcode === WS_OPCODE_TEXT && <StreamRowViewAction payload={m.data} />}
-                      <button
-                        type="button"
-                        className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
-                        data-hover-name={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
-                        aria-label={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
-                        onClick={(e) => handleCopy(e, m)}
-                      >
-                        {copiedIndex === m.index ? <CheckOutlined /> : <CopyOutlined />}
-                      </button>
-                      {(editsRule || mayCreate) && (
-                        <button
-                          type="button"
-                          className="dt-btn dt-btn--oh dt-ws-action"
-                          data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
-                          onClick={(e) => openRuleAction(e, m)}
-                        >
-                          {editsRule ? rowLabels.editRule : rowLabels.override}
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-              {bottomPadPx > 0 && <div aria-hidden="true" style={{ height: bottomPadPx }} />}
-            </div>
-          </Allotment.Pane>
-          <Allotment.Pane minSize={layout === 'vertical' ? 60 : 160} visible={showPreview}>
-            {/* A hidden pane keeps its DOM mounted at size 0 — gate the
-              content too so the preview fully unmounts when toggled off. */}
-            {showPreview && (
+      <StreamSplit
+        layout={layout}
+        sections={[
+          {
+            key: 'message',
+            title: t('panel.inspector.streams.section.message'),
+            open: showPreview,
+            onOpenChange: setShowPreview,
+            body: (
               <div className="dt-ws-preview">
                 <MessagePreview
                   frame={selected}
                   attribution={selected !== null ? (attributionByIndex.get(selected.index) ?? null) : null}
                 />
               </div>
-            )}
-          </Allotment.Pane>
-        </Allotment>
-      </div>
+            ),
+          },
+        ]}
+      >
+        <div
+          className={`dt-ws-list${gridLayout === 'compact' ? ' dt-ws-list--compact' : ''}`}
+          ref={listRef}
+          onScroll={onScroll}
+          role="listbox"
+          aria-label={t('panel.inspector.messages.listAria')}
+          tabIndex={0}
+          onKeyDown={handleListKeyDown}
+        >
+          <div className="dt-ws-row dt-ws-row-header">
+            <InfoPopover content={fireRailInfo} trigger="hover" placement="bottomLeft">
+              <span className="dt-rail-head">
+                <span className="dt-rail-head-dot" />
+              </span>
+            </InfoPopover>
+            <InfoPopover content={directionInfo} trigger="hover" placement="bottomLeft">
+              <span className="dt-ws-dir dt-ws-dir-head">⇅</span>
+            </InfoPopover>
+            {WS_COLUMNS.map((col) => (
+              <div key={col.key} className="dt-col-header-cell" ref={registerCellRef(col.key)}>
+                <MessagesColumnInfo infoKey={col.key} />
+                <button
+                  type="button"
+                  className="dt-col-sort"
+                  disabled={col.key !== 'time'}
+                  title={col.key === 'time' ? rowLabels.sortByTime : undefined}
+                  onClick={
+                    col.key === 'time' ? () => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc')) : undefined
+                  }
+                >
+                  {col.label}
+                  {col.key === 'time' && <span aria-hidden="true"> {sortDir === 'asc' ? '▲' : '▼'}</span>}
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="dt-col-resizer"
+                  aria-label={t('panel.inspector.streams.resizeColumnAria', { column: col.label })}
+                  onPointerDown={(e) => beginResize(e, col.key)}
+                  onDoubleClick={() => resetColumnWidth(col.key)}
+                />
+              </div>
+            ))}
+          </div>
+          {topPadPx > 0 && <div aria-hidden="true" style={{ height: topPadPx }} />}
+          {visible.slice(start, end).map((m) => {
+            const isSelected = m.index === selectedIndex;
+            const attribution = attributionByIndex.get(m.index) ?? null;
+            const fireTier = attribution?.tier ?? null;
+            const modification = attribution?.modification ?? null;
+            const droppedCopy = m.type === 'send' ? rowLabels.droppedSendCell : rowLabels.droppedRecvCell;
+            const editsRule = editRuleForFrame(m) !== null;
+            return (
+              <div
+                key={`ws-${m.index}`}
+                className={`dt-ws-row ${directionClass(m.type)}${isSelected ? ' dt-ws-row--selected' : ''}${m.synthetic ? ' dt-ws-row--synthetic' : ''}`}
+                title={
+                  m.synthetic
+                    ? m.capture?.op === 'dropped'
+                      ? rowLabels.syntheticDroppedTitle
+                      : rowLabels.syntheticInjectedTitle
+                    : opcodeDescription(m.opcode, m.mask)
+                }
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => setSelectedIndex(m.index)}
+              >
+                <span className="dt-col-dot">
+                  {fireTier !== null && (
+                    <span
+                      className={`dt-fire-dot ${FIRE_DOT_CLASS[fireTier]}`}
+                      title={fireDotTitle(rowLabels, m, fireTier, modification)}
+                    />
+                  )}
+                </span>
+                <span className="dt-ws-dir" aria-hidden="true">
+                  {directionArrow(m.type)}
+                </span>
+                {modification === null ? (
+                  <span className="dt-ws-data">{frameDataLabel(m)}</span>
+                ) : (
+                  // Original | Modified at a glance — the wire side and
+                  // the page side of the rewrite, mirroring the preview
+                  // pane's split (a side the page/capture never saw
+                  // says so instead of pretending).
+                  <span className="dt-ws-data dt-ws-data--split">
+                    <span className="dt-ws-data-side">
+                      {modification.kind === 'replaced-on-wire'
+                        ? (modification.original ?? <span className="dt-col-muted">{rowLabels.notCaptured}</span>)
+                        : frameDataLabel(m)}
+                    </span>
+                    <span className="dt-ws-data-split-divider" aria-hidden="true" />
+                    <span className="dt-ws-data-side">
+                      {modification.kind === 'replaced-in-page' && modification.modified}
+                      {modification.kind === 'replaced-on-wire' && frameDataLabel(m)}
+                      {modification.kind === 'dropped' && <span className="dt-col-muted">{droppedCopy}</span>}
+                    </span>
+                  </span>
+                )}
+                <span className="dt-ws-len">{frameLengthLabel(m)}</span>
+                <span className="dt-ws-time" title={streamTimeTooltip(m.atMs)}>
+                  {formatStreamTime(m.atMs)}
+                </span>
+                <span className="dt-ws-row-actions">
+                  {m.type !== 'error' && m.opcode === WS_OPCODE_TEXT && <StreamRowViewAction payload={m.data} />}
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
+                    data-hover-name={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
+                    aria-label={copiedIndex === m.index ? rowLabels.copied : rowLabels.copyPayload}
+                    onClick={(e) => handleCopy(e, m)}
+                  >
+                    {copiedIndex === m.index ? <CheckOutlined /> : <CopyOutlined />}
+                  </button>
+                  {(editsRule || mayCreate) && (
+                    <button
+                      type="button"
+                      className="dt-btn dt-btn--oh dt-ws-action"
+                      data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                      onClick={(e) => openRuleAction(e, m)}
+                    >
+                      {editsRule ? rowLabels.editRule : rowLabels.override}
+                    </button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+          {bottomPadPx > 0 && <div aria-hidden="true" style={{ height: bottomPadPx }} />}
+        </div>
+      </StreamSplit>
     </div>
   );
 }

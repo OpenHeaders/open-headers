@@ -310,10 +310,54 @@
 /* ── WS preview pane (grid / preview split) ─────────────────────── */
 
 /* Hosts the Allotment grid/payload split — the same draggable sash the
-   rest of the app uses between panes. */
+   rest of the app uses between panes — over the rows of the folded
+   sections left for its foot (StreamSplit). */
 .dt-ws-split {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-stream-split-panes {
+  flex: 1;
+  min-height: 0;
+}
+
+.dt-stream-split-side,
+.dt-stream-section {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-stream-section-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* A section's row: the detail pane's disclosure row, standing still. */
+.dt-stream-section-row {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  padding: 0 8px;
+}
+
+.dt-stream-section-row > summary {
+  position: static;
+}
+
+.dt-stream-split-foot {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--dt-border);
+}
+
+.dt-stream-split-foot > .dt-stream-section-row:last-child > summary {
+  border-bottom: 0;
 }
 
 .dt-ws-preview {

@@ -36,8 +36,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': '拆分',
   'panel.inspector.streams.view.splitSideBySide': '并排',
   'panel.inspector.streams.view.splitStacked': '堆叠',
-  'panel.inspector.streams.view.splitDisabledTitle': '启用负载预览后才能拆分窗格',
-  'panel.inspector.streams.view.showPreview': '显示负载预览',
+  'panel.inspector.streams.section.message': '消息',
+  'panel.inspector.streams.section.event': '事件',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.

@@ -37,8 +37,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': '分割',
   'panel.inspector.streams.view.splitSideBySide': '左右に並べる',
   'panel.inspector.streams.view.splitStacked': '上下に重ねる',
-  'panel.inspector.streams.view.splitDisabledTitle': 'ペインを分割するにはペイロードプレビューを有効にしてください',
-  'panel.inspector.streams.view.showPreview': 'ペイロードプレビューを表示',
+  'panel.inspector.streams.section.message': 'メッセージ',
+  'panel.inspector.streams.section.event': 'イベント',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.

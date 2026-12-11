@@ -134,7 +134,7 @@ export const workbenchSettingsDefsDevpanel = {
     '너비에 상한을 두고 필요하면 가로로 스크롤합니다.',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.label': '페이로드 미리보기 표시',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
-    'Messages / EventStream 그리드 아래에 페이로드 미리보기 창을 표시합니다. 선택한 프레임이나 이벤트가 JSON 트리, 원시 텍스트 또는 바이너리 뷰어로 렌더링되는 크기 조절 가능한 분할입니다. 그리드에 창 전체를 주려면 끄세요.',
+    'Messages / EventStream 그리드 아래에 페이로드 미리보기 창을 표시합니다. 선택한 프레임이나 이벤트가 JSON 트리, 원시 텍스트 또는 바이너리 뷰어로 렌더링되는 크기 조절 가능한 분할입니다. 끄면 해당 행으로 접힙니다.',
   'workbench.settings.def.devpanelNetwork.sortKind.label': '정렬 소스',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     '정렬 상태의 어느 쪽이 활성인지입니다. `mode`는 이름 있는 복합 정렬 모드 (실패 우선 / 가장 느린 것 우선 / …) 중 하나를 실행합니다. `column`은 사용자가 열 머리글을 클릭해 고른 단일 열 정렬을 실행합니다. 패널이 자동으로 전환합니다. 열 머리글을 클릭하면 `column`으로, 보기 메뉴에서 모드를 고르면 `mode`로 설정됩니다.',

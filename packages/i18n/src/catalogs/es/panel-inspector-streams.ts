@@ -32,8 +32,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': 'División',
   'panel.inspector.streams.view.splitSideBySide': 'Lado a lado',
   'panel.inspector.streams.view.splitStacked': 'Apilados',
-  'panel.inspector.streams.view.splitDisabledTitle': 'Activa la vista previa de la carga útil para dividir el panel',
-  'panel.inspector.streams.view.showPreview': 'Mostrar la vista previa de la carga útil',
+  'panel.inspector.streams.section.message': 'Mensaje',
+  'panel.inspector.streams.section.event': 'Evento',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.

@@ -124,7 +124,7 @@ export const workbenchSettingsDefsDevpanel = {
   'workbench.settings.def.devpanelNetwork.messagesLayout.option.wide.description': '列宽有上限，需要时水平滚动。',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.label': '显示负载预览',
   'workbench.settings.def.devpanelNetwork.messagesShowPreview.description':
-    '在 Messages / EventStream 网格下方显示负载预览窗格——即可调大小的拆分区域，选中的帧或事件在其中渲染为 JSON 树、原始文本或二进制查看器。关闭后网格占据整个窗格。',
+    '在 Messages / EventStream 网格下方显示负载预览窗格——即可调大小的拆分区域，选中的帧或事件在其中渲染为 JSON 树、原始文本或二进制查看器。关闭后它会折叠为一行。',
   'workbench.settings.def.devpanelNetwork.sortKind.label': '排序来源',
   'workbench.settings.def.devpanelNetwork.sortKind.description':
     '排序状态的哪一侧处于活动。`mode` 运行某个具名的复合排序模式（失败优先 / 最慢优先 / …）。`column` 运行用户点击列头选出的单列排序。面板会自动切换——点击列头把它设为 `column`；在“视图”菜单选择模式则设为 `mode`。',

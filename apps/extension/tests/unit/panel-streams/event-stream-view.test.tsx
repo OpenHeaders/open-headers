@@ -521,17 +521,21 @@ describe('EventStreamView — preview pane', () => {
     ).toBeNull();
   });
 
-  it('View ▾ hides the payload preview (and disables the Split control with it); toggling back restores both', () => {
+  it('the Event row folds the section to that row and opens it again; View ▾ has no tick for it', () => {
     const { container } = renderView(makeSseLifecycle([sse()]));
+    const row = () => screen.getByTestId('stream-section-message');
     expect(container.querySelector('.dt-ws-preview')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    expect((screen.getByLabelText('Split') as HTMLSelectElement).disabled).toBe(false);
-    fireEvent.click(screen.getByLabelText('Show payload preview'));
+    expect(row().hasAttribute('open')).toBe(true);
+    fireEvent.click(within(row()).getByText('Event'));
     expect(container.querySelector('.dt-ws-preview')).toBeNull();
-    expect((screen.getByLabelText('Split') as HTMLSelectElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('Show payload preview'));
-    expect(container.querySelector('.dt-ws-preview')).toBeTruthy();
+    expect(row().hasAttribute('open')).toBe(false);
+    expect(row().closest('.dt-stream-split-foot')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(screen.queryByLabelText('Show payload preview')).toBeNull();
     expect((screen.getByLabelText('Split') as HTMLSelectElement).disabled).toBe(false);
+    fireEvent.click(within(row()).getByText('Event'));
+    expect(container.querySelector('.dt-ws-preview')).toBeTruthy();
+    expect(row().closest('.dt-stream-section')).toBeTruthy();
   });
 });
 

@@ -19,8 +19,9 @@
  *     "Override" opening the quick-create popover seeded from the event.
  *     Who may not make a rule gets neither create — the row's Override
  *     nor the toolbar's "Override event"; "Edit rule" stays.
- *   - Selecting a row opens the payload preview (`SseEventPreview`) in
- *     the resizable Allotment split.
+ *   - Selecting a row opens the payload (`SseEventPreview`) in the
+ *     "Event" section under the grid, folded to its row by a press on it
+ *     (`StreamSplit`).
  *
  * Data sources: the live `lifecycle.messages` plane (CDP tabs) is
  * preferred; the finished response body is the heuristic fallback
@@ -34,7 +35,6 @@ import type { LifecycleSource, RequestLifecycle } from '@openheaders/core/reques
 import type { Rule } from '@openheaders/core/types';
 import { InfoPopover } from '@openheaders/ui/shared/info-popover';
 import { useModifiedSettings, useResetSettings, useSetting } from '@openheaders/ui/workbench/settings/hooks';
-import { Allotment } from 'allotment';
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -65,6 +65,7 @@ import { SSE_COLUMNS, sseColumnMinWidth, sseGridTemplate } from './streams/sse-g
 import { type SseDisplayEvent, sseDisplayEvents } from './streams/sse-events';
 import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
 import StreamGridToolbar from './streams/StreamGridToolbar';
+import StreamSplit from './streams/StreamSplit';
 import { StreamRowViewAction } from './streams/StreamRowViewAction';
 import { formatStreamTime, streamTimeTooltip } from './streams/stream-time';
 import { useMessagesSplitLayout } from './streams/use-messages-split-layout';
@@ -349,11 +350,9 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
           <MessagesViewMenu
             layout={gridLayout}
             splitLayout={layout}
-            showPreview={showPreview}
             modified={viewMenuModified}
             onLayoutChange={setGridLayout}
             onSplitLayoutChange={setLayout}
-            onToggleShowPreview={() => setShowPreview(!showPreview)}
             onReset={resetViewMenu}
           />
         }
@@ -363,146 +362,146 @@ export default function EventStreamView({ lifecycle, source, fires, rulesByUid }
           {t('panel.inspector.sse.truncation', { shown: all.length, count: dropped })}
         </div>
       )}
-      {/* Allotment captures its orientation at mount — remount on layout
-        change via `key`, same discipline as the Messages grid. */}
-      <div className="dt-ws-split">
-        <Allotment key={layout} vertical={layout === 'vertical'} proportionalLayout separator>
-          <Allotment.Pane minSize={layout === 'vertical' ? 80 : 200} preferredSize="60%">
-            <div
-              className={`dt-sse-list${gridLayout === 'compact' ? ' dt-sse-list--compact' : ''}`}
-              ref={listRef}
-              onScroll={onScroll}
-              role="listbox"
-              aria-label={t('panel.inspector.sse.listAria')}
-              tabIndex={0}
-              onKeyDown={handleListKeyDown}
-            >
-              <div className="dt-sse-row dt-sse-row-header">
-                <InfoPopover content={fireRailInfo} trigger="hover" placement="bottomLeft">
-                  <span className="dt-rail-head">
-                    <span className="dt-rail-head-dot" />
-                  </span>
-                </InfoPopover>
-                {SSE_COLUMNS.map((col) => {
-                  const sortKey = col.key === 'data' ? null : col.key;
-                  return (
-                  <div key={col.key} className="dt-col-header-cell" ref={registerCellRef(col.key)}>
-                    <SseColumnInfo infoKey={col.key} />
-                    <button
-                      type="button"
-                      className="dt-col-sort"
-                      disabled={sortKey === null}
-                      title={
-                        sortKey === null
-                          ? undefined
-                          : t('panel.inspector.streams.sortByTitle', { column: col.label.toLowerCase() })
-                      }
-                      onClick={sortKey === null ? undefined : () => onSort(sortKey)}
-                    >
-                      {col.label}
-                      {sortColumn === col.key && <span aria-hidden="true"> {sortDir === 'asc' ? '▲' : '▼'}</span>}
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className="dt-col-resizer"
-                      aria-label={t('panel.inspector.streams.resizeColumnAria', { column: col.label })}
-                      onPointerDown={(e) => beginResize(e, col.key)}
-                      onDoubleClick={() => resetColumnWidth(col.key)}
-                    />
-                  </div>
-                  );
-                })}
-              </div>
-              {topPadPx > 0 && <div aria-hidden="true" style={{ height: topPadPx }} />}
-              {visible.slice(start, end).map((ev) => {
-                const isSelected = ev.index === selectedIndex;
-                const attribution = attributionByIndex.get(ev.index) ?? null;
-                const fireTier = attribution?.tier ?? null;
-                const modification = attribution?.modification ?? null;
-                const editsRule = editRuleForEvent(ev) !== null;
-                return (
-                  <div
-                    key={`sse-${ev.index}`}
-                    className={`dt-sse-row${isSelected ? ' dt-sse-row--selected' : ''}${ev.synthetic ? ' dt-sse-row--synthetic' : ''}`}
-                    title={ev.synthetic ? rowLabels.syntheticTitle : undefined}
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => setSelectedIndex(ev.index)}
-                  >
-                    <span className="dt-col-dot">
-                      {fireTier !== null && (
-                        <span
-                          className={`dt-fire-dot ${FIRE_DOT_CLASS[fireTier]}`}
-                          title={fireDotTitle(rowLabels, ev, fireTier, modification)}
-                        />
-                      )}
-                    </span>
-                    <span className="dt-sse-id dt-col-muted">{ev.id ?? ''}</span>
-                    <span className="dt-sse-type">{ev.eventName}</span>
-                    {modification === null || modification.kind === 'replaced-on-wire' ? (
-                      <span className="dt-sse-data" title={ev.data}>
-                        {ev.data}
-                      </span>
-                    ) : (
-                      // Original | Modified at a glance — the wire side and
-                      // the page side, mirroring the preview pane's split.
-                      <span className="dt-sse-data dt-sse-data--split">
-                        <span className="dt-sse-data-side">{ev.data}</span>
-                        <span className="dt-sse-data-split-divider" aria-hidden="true" />
-                        <span className="dt-sse-data-side">
-                          {modification.kind === 'replaced-in-page' && modification.modified}
-                          {modification.kind === 'dropped' && (
-                            <span className="dt-col-muted">{rowLabels.droppedRecvCell}</span>
-                          )}
-                        </span>
-                      </span>
-                    )}
-                    <span className="dt-sse-time" title={ev.atMs != null ? streamTimeTooltip(ev.atMs) : undefined}>
-                      {ev.atMs != null ? formatStreamTime(ev.atMs) : ''}
-                    </span>
-                    <span className="dt-sse-row-actions">
-                      <StreamRowViewAction payload={ev.data} />
-                      <button
-                        type="button"
-                        className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
-                        data-hover-name={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
-                        aria-label={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
-                        onClick={(e) => handleCopy(e, ev)}
-                      >
-                        {copiedIndex === ev.index ? <CheckOutlined /> : <CopyOutlined />}
-                      </button>
-                      {(editsRule || mayCreate) && (
-                        <button
-                          type="button"
-                          className="dt-btn dt-btn--oh dt-ws-action"
-                          data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
-                          onClick={(e) => openRuleAction(e, ev)}
-                        >
-                          {editsRule ? rowLabels.editRule : rowLabels.override}
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-              {bottomPadPx > 0 && <div aria-hidden="true" style={{ height: bottomPadPx }} />}
-            </div>
-          </Allotment.Pane>
-          <Allotment.Pane minSize={layout === 'vertical' ? 60 : 160} visible={showPreview}>
-            {/* A hidden pane keeps its DOM mounted at size 0 — gate the
-              content too so the preview fully unmounts when toggled off. */}
-            {showPreview && (
+      <StreamSplit
+        layout={layout}
+        sections={[
+          {
+            key: 'message',
+            title: t('panel.inspector.streams.section.event'),
+            open: showPreview,
+            onOpenChange: setShowPreview,
+            body: (
               <div className="dt-ws-preview">
                 <SseEventPreview
                   event={selected}
                   attribution={selected !== null ? (attributionByIndex.get(selected.index) ?? null) : null}
                 />
               </div>
-            )}
-          </Allotment.Pane>
-        </Allotment>
-      </div>
+            ),
+          },
+        ]}
+      >
+        <div
+          className={`dt-sse-list${gridLayout === 'compact' ? ' dt-sse-list--compact' : ''}`}
+          ref={listRef}
+          onScroll={onScroll}
+          role="listbox"
+          aria-label={t('panel.inspector.sse.listAria')}
+          tabIndex={0}
+          onKeyDown={handleListKeyDown}
+        >
+          <div className="dt-sse-row dt-sse-row-header">
+            <InfoPopover content={fireRailInfo} trigger="hover" placement="bottomLeft">
+              <span className="dt-rail-head">
+                <span className="dt-rail-head-dot" />
+              </span>
+            </InfoPopover>
+            {SSE_COLUMNS.map((col) => {
+              const sortKey = col.key === 'data' ? null : col.key;
+              return (
+              <div key={col.key} className="dt-col-header-cell" ref={registerCellRef(col.key)}>
+                <SseColumnInfo infoKey={col.key} />
+                <button
+                  type="button"
+                  className="dt-col-sort"
+                  disabled={sortKey === null}
+                  title={
+                    sortKey === null
+                      ? undefined
+                      : t('panel.inspector.streams.sortByTitle', { column: col.label.toLowerCase() })
+                  }
+                  onClick={sortKey === null ? undefined : () => onSort(sortKey)}
+                >
+                  {col.label}
+                  {sortColumn === col.key && <span aria-hidden="true"> {sortDir === 'asc' ? '▲' : '▼'}</span>}
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="dt-col-resizer"
+                  aria-label={t('panel.inspector.streams.resizeColumnAria', { column: col.label })}
+                  onPointerDown={(e) => beginResize(e, col.key)}
+                  onDoubleClick={() => resetColumnWidth(col.key)}
+                />
+              </div>
+              );
+            })}
+          </div>
+          {topPadPx > 0 && <div aria-hidden="true" style={{ height: topPadPx }} />}
+          {visible.slice(start, end).map((ev) => {
+            const isSelected = ev.index === selectedIndex;
+            const attribution = attributionByIndex.get(ev.index) ?? null;
+            const fireTier = attribution?.tier ?? null;
+            const modification = attribution?.modification ?? null;
+            const editsRule = editRuleForEvent(ev) !== null;
+            return (
+              <div
+                key={`sse-${ev.index}`}
+                className={`dt-sse-row${isSelected ? ' dt-sse-row--selected' : ''}${ev.synthetic ? ' dt-sse-row--synthetic' : ''}`}
+                title={ev.synthetic ? rowLabels.syntheticTitle : undefined}
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => setSelectedIndex(ev.index)}
+              >
+                <span className="dt-col-dot">
+                  {fireTier !== null && (
+                    <span
+                      className={`dt-fire-dot ${FIRE_DOT_CLASS[fireTier]}`}
+                      title={fireDotTitle(rowLabels, ev, fireTier, modification)}
+                    />
+                  )}
+                </span>
+                <span className="dt-sse-id dt-col-muted">{ev.id ?? ''}</span>
+                <span className="dt-sse-type">{ev.eventName}</span>
+                {modification === null || modification.kind === 'replaced-on-wire' ? (
+                  <span className="dt-sse-data" title={ev.data}>
+                    {ev.data}
+                  </span>
+                ) : (
+                  // Original | Modified at a glance — the wire side and
+                  // the page side, mirroring the preview pane's split.
+                  <span className="dt-sse-data dt-sse-data--split">
+                    <span className="dt-sse-data-side">{ev.data}</span>
+                    <span className="dt-sse-data-split-divider" aria-hidden="true" />
+                    <span className="dt-sse-data-side">
+                      {modification.kind === 'replaced-in-page' && modification.modified}
+                      {modification.kind === 'dropped' && (
+                        <span className="dt-col-muted">{rowLabels.droppedRecvCell}</span>
+                      )}
+                    </span>
+                  </span>
+                )}
+                <span className="dt-sse-time" title={ev.atMs != null ? streamTimeTooltip(ev.atMs) : undefined}>
+                  {ev.atMs != null ? formatStreamTime(ev.atMs) : ''}
+                </span>
+                <span className="dt-sse-row-actions">
+                  <StreamRowViewAction payload={ev.data} />
+                  <button
+                    type="button"
+                    className="dt-btn dt-btn-primary dt-ws-action dt-ws-action--icon"
+                    data-hover-name={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
+                    aria-label={copiedIndex === ev.index ? rowLabels.copied : rowLabels.copyPayload}
+                    onClick={(e) => handleCopy(e, ev)}
+                  >
+                    {copiedIndex === ev.index ? <CheckOutlined /> : <CopyOutlined />}
+                  </button>
+                  {(editsRule || mayCreate) && (
+                    <button
+                      type="button"
+                      className="dt-btn dt-btn--oh dt-ws-action"
+                      data-hover-name={editsRule ? rowLabels.editRuleTitle : rowLabels.createRuleTitle}
+                      onClick={(e) => openRuleAction(e, ev)}
+                    >
+                      {editsRule ? rowLabels.editRule : rowLabels.override}
+                    </button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+          {bottomPadPx > 0 && <div aria-hidden="true" style={{ height: bottomPadPx }} />}
+        </div>
+      </StreamSplit>
     </div>
   );
 }

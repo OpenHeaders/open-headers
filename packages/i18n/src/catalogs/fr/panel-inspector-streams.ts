@@ -28,8 +28,8 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.view.split': 'Scission',
   'panel.inspector.streams.view.splitSideBySide': 'Côte à côte',
   'panel.inspector.streams.view.splitStacked': 'Empilés',
-  'panel.inspector.streams.view.splitDisabledTitle': "Activez l'aperçu de la charge utile pour scinder le panneau",
-  'panel.inspector.streams.view.showPreview': "Afficher l'aperçu de la charge utile",
+  'panel.inspector.streams.section.message': 'Message',
+  'panel.inspector.streams.section.event': 'Événement',
 
   // Fire-rail dot titles + row actions — resolved once per locale into
   // the row labels object.
