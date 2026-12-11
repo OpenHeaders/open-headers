@@ -136,6 +136,17 @@
  * body or no header yet shows the kind all the same, empty but for its
  * press: the tab then writes the map's key with its first entry.
  *
+ * An open row's parameters take one more where the card says the place
+ * of their list — an operation's, a path item's: at the foot of the
+ * parameters, and of the headers among them, stands that press again,
+ * whose field stands over the names known there and not taken
+ * (`spec-value-items`); the name given is asked of the tab as a
+ * parameter written in place. Beside it stands the press that names a
+ * reusable parameter, where the text holds one the list can name: it
+ * opens the page's own list of them (`SpecVisualPick`), and the one
+ * picked is asked of the tab as a reference written into the list. Both
+ * lists show though empty, each with its presses alone.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * response or a request body the part writes in place, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -181,6 +192,7 @@ import { specInsertLabel, specOutlineGroupLabel } from '../../sidebar/spec-outli
 import type { SpecHistoryStep } from '../spec-editor-commands';
 import type {
   SpecPartEntry,
+  SpecPartItem,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -191,6 +203,7 @@ import type {
 import type { SpecInsertTarget } from '../spec-outline-insert';
 import type { SpecPage, SpecPageRow } from '../spec-page';
 import { type SpecPartField, specFieldsAt } from '../spec-part-fields';
+import { specValueNewItem, specValueOffers } from '../spec-value-items';
 import { specValueKind } from '../spec-value-kinds';
 import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
@@ -206,13 +219,14 @@ import SpecVisualMark from './SpecVisualMark';
 import SpecVisualMembers from './SpecVisualMembers';
 import SpecVisualMore from './SpecVisualMore';
 import SpecVisualOut from './SpecVisualOut';
+import SpecVisualPick from './SpecVisualPick';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualSchemeAdd from './SpecVisualSchemeAdd';
 import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
 import SpecVisualWays from './SpecVisualWays';
-import { anotherEntryText } from './spec-entry-words';
+import { anotherEntryText, anotherItemText, existingItemText } from './spec-entry-words';
 import { bringToTop, partsTop, shows } from './spec-page-view';
 import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
@@ -220,6 +234,8 @@ import type { SpecVisual } from './use-spec-visual';
 const MONO = "'SF Mono', 'Fira Code', monospace";
 /** The field a new entry's name is typed in, after the strip of the names beside it: in their letters. */
 const ENTRY_FIELD_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: SPEC_SMALL, fontWeight: 400 };
+/** The list a reusable part is picked from, at the foot of the items it joins: in the letters of the press it opens from. */
+const OFFER_LIST_STYLE: React.CSSProperties = { fontSize: SPEC_SMALL, minWidth: '16ch' };
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -290,6 +306,8 @@ interface SpecVisualPageProps {
   onName: (named: SpecPartName) => void;
   /** Writes an entry that has no row of its own under a part, or takes it out. */
   onEntry: (entry: SpecPartEntry) => void;
+  /** Writes an item that has no row of its own, in place, into a list under a name. */
+  onItem: (item: SpecPartItem) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -315,6 +333,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onScheme,
   onName,
   onEntry,
+  onItem,
   onShowCode,
   onHistory,
 }) => {
@@ -452,8 +471,46 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           />
         );
       },
+      item: (at, carried) => {
+        const names = specValueNewItem(source, at, carried);
+        if (names === null) return null;
+        const offers = specValueOffers(source, at, carried);
+        return (
+          <span className="oh-spec-visual-adds">
+            <SpecVisualAdd
+              testId="spec-visual-item-add"
+              label={anotherItemText(carried, t)}
+              onGive={(name) => onItem({ path: at, name, ...(carried !== undefined ? { carried } : {}) })}
+              field={nameField(names)}
+            />
+            {offers.length > 0 && (
+              <SpecVisualAdd
+                testId="spec-visual-item-existing"
+                label={existingItemText(t)}
+                onGive={(written) => {
+                  // The last part there is to name takes the press with it.
+                  if (offers.length === 1) keepFocus();
+                  onListed({ path: at, written, listed: true });
+                }}
+                field={(give) => (
+                  <SpecVisualPick
+                    text=""
+                    options={offers.map(({ written, name, detail }) => ({
+                      value: written,
+                      label: name,
+                      ...(detail !== undefined ? { detail } : {}),
+                    }))}
+                    onGive={give}
+                    style={OFFER_LIST_STYLE}
+                  />
+                )}
+              />
+            )}
+          </span>
+        );
+      },
     };
-  }, [takesParts, source, onEntry, keepFocus, t]);
+  }, [takesParts, source, onEntry, onItem, onListed, keepFocus, t]);
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
     (at: readonly string[], code: boolean) => {

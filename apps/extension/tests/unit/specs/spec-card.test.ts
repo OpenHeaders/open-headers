@@ -827,13 +827,13 @@ paths:
                 $ref: '#/components/schemas/constructor'
 `;
     const card = cardAt(text, 'openapi-3.1', ['paths', 'path:/odd', 'operation:/odd:get']);
-    // The operation names no tag and writes no sign-in: its first two sections are the places of those lists alone.
-    const [, , placed, named] = card.sections;
     // A place the format does not name is said as the document wrote it, in the one list.
-    expect(placed).toMatchObject({ heading: { kind: 'label', label: 'parameters' } });
+    const placed = labelled(card, 'parameters');
     expect(fieldsOf(placed)).toMatchObject([{ name: 'constructor', place: 'toString' }]);
-    // A reference that leads to no parameter in this text is named as written, with no lead.
-    expect(named).toMatchObject({ heading: { kind: 'text', text: 'parameters' } });
+    // A reference that leads to no parameter in this text is named as written, with no lead, after the two lists.
+    const named = card.sections.find((s) => s.heading?.kind === 'text' && s.heading.text === 'parameters');
+    if (named === undefined) throw new Error('the card names no parameter as written');
+    expect(card.sections.indexOf(named)).toBeGreaterThan(card.sections.indexOf(labelled(card, 'headerParameters')));
     expect(fieldsOf(named)).toMatchObject([{ name: '$ref', type: [{ text: '__proto__' }] }]);
     const [ok] = statusesOf(card);
     expect(schemasIn(partsOf(ok))).toMatchObject([{ heading: { text: 'text/plain' }, of: [{ text: 'constructor' }] }]);
@@ -1023,8 +1023,10 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
 
   it('says the parameters an operation takes from its path as shared, each the part it stands for', () => {
     const remove = httpCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete');
-    const shared = labelled(remove, 'parameters');
-    expect(shared.note).toBe('sharedParameters');
+    // Its own list stands first, empty: what its path shares is the list under the note.
+    const shared = remove.sections.find((section) => section.note === 'sharedParameters');
+    if (shared === undefined) throw new Error('the card says no shared parameters');
+    expect(shared.heading).toEqual({ kind: 'label', label: 'parameters' });
     expect(fieldsOf(shared)).toMatchObject([
       {
         name: 'noteId',
@@ -1222,6 +1224,65 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(takes(partsOf(labelled(changed, 'body')))).toEqual([
       ['webhooks', 'noteChanged', 'post', 'requestBody', 'content'],
     ]);
+  });
+
+  it('says where an operation’s and a path item’s parameters take one more: each of the two lists, written yet or not', () => {
+    /** The lists of parameters a card says the place of: the heading, the place, which items, how many it lists. */
+    const lists = (card: SpecCard) =>
+      card.sections.flatMap((section) =>
+        section.kind === 'fields' && section.itemsAt !== undefined
+          ? [
+              [
+                section.heading?.kind === 'label' ? section.heading.label : null,
+                section.itemsAt,
+                section.carried,
+                section.fields.length,
+              ],
+            ]
+          : [],
+      );
+    const listed = ['paths', '/notes', 'get', 'parameters'];
+    expect(lists(httpCard('paths', 'path:/notes', 'operation:/notes:get'))).toEqual([
+      ['parameters', listed, undefined, 3],
+      ['headerParameters', listed, 'header', 0],
+    ]);
+    // An operation that writes none: each list stands as its place alone, over what its path shares.
+    const deleted = ['paths', '/notes/{noteId}', 'delete', 'parameters'];
+    const remove = httpCard('paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete');
+    expect(lists(remove)).toEqual([
+      ['parameters', deleted, undefined, 0],
+      ['headerParameters', deleted, 'header', 0],
+    ]);
+    // What a path shares is the path's to change: it says no place, and no list of headers where it shares none.
+    const shared = remove.sections.filter((section) => section.note === 'sharedParameters');
+    expect(shared.map((section) => (section.kind === 'fields' ? section.itemsAt : null))).toEqual([undefined]);
+    // A webhook's operation and a reusable path item say the places of their own.
+    const changed = ['webhooks', 'noteChanged', 'post', 'parameters'];
+    expect(
+      lists(httpCard('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post')).map(([, at]) => at),
+    ).toEqual([changed, changed]);
+    const me = ['components', 'pathItems', 'me', 'parameters'];
+    expect(lists(component('pathItems', 'me')).map(([, at]) => at)).toEqual([me, me]);
+  });
+
+  it('says no such place where the text takes no item there: parameters in braces, an operation in braces', () => {
+    const chain = ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete'];
+    const placesOf = (from: string, to: string) => {
+      const text = NOTES_HTTP.replace(from, to);
+      if (text === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+      return cardAt(text, 'openapi-3.1', chain).sections.flatMap((section) =>
+        section.kind === 'fields' && section.itemsAt !== undefined ? [section.itemsAt] : [],
+      );
+    };
+    expect(
+      placesOf('      operationId: deleteNote\n', '      operationId: deleteNote\n      parameters: []\n'),
+    ).toEqual([]);
+    expect(
+      placesOf(
+        "      tags: [notes]\n      operationId: deleteNote\n      security: []\n      responses:\n        '204':\n          description: The note is deleted\n",
+        "      { responses: { '204': { description: The note is deleted } } }\n",
+      ),
+    ).toEqual([]);
   });
 
   it('says no such place where the text takes no entry there: a response in braces, a key that says no map', () => {

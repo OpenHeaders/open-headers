@@ -412,8 +412,9 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
   });
 
   it('says no place of a parameter it takes from its path, which the path’s own card says', () => {
-    const shared = labelled('headerParameters');
-    expect(shared?.note).toBe('sharedParameters');
+    // The operation's own headers stand first, as the place of their list alone: the path's are the ones noted.
+    const shared = card?.sections.find((section) => section.note === 'sharedParameters');
+    expect(shared?.heading).toEqual({ kind: 'label', label: 'headerParameters' });
     expect(shared === undefined ? null : placesOf(shared)).toEqual([]);
     const path = buildSpecCardOf(sourceOf(NOTES_IN_PLACE), 'path:/notes');
     expect((path?.sections ?? []).flatMap(placesOf)).toContainEqual([

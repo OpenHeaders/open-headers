@@ -126,6 +126,20 @@ export interface SpecPartEntry {
   held: boolean;
 }
 
+/**
+ * An item a list of a spec's text holds from now on, for an item that is
+ * no part with a row of its own and names none — a parameter an
+ * operation writes in place: the list by the names from the text's root
+ * down to its key, which the text may not write yet, and the name the
+ * item goes by. `carried` where the item is given among those of the
+ * list a call carries in one place: a header.
+ */
+export interface SpecPartItem {
+  path: readonly string[];
+  name: string;
+  carried?: string;
+}
+
 /** A snippet written under a key of its own: the key's line, then the snippet's lines a step in. */
 export function snippetUnder(key: string, { lines, token }: SpecSnippet): SpecSnippet {
   return { lines: [`${key}:`, ...lines.map((line) => `  ${line}`)], token };

@@ -4215,6 +4215,46 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(kind('Schema')).toHaveAttribute('data-on', 'true');
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // What the call sends takes one more the same way. Its parameters end with the press that writes another,
+  // and the headers among them stand though it carries none, with theirs; the text holds no reusable
+  // parameter, so no press names one. A name the query holds is marked; the one typed is written in the
+  // query, a string, and listed, the focus back on the press. A header typed among the headers is listed
+  // there. The page's undo key takes the two back, a step each.
+  const itemAdd = sent.getByTestId('spec-visual-item-add');
+  const itemField = sent.getByTestId('spec-visual-entry-input');
+  const parameter = (name: string) => sent.locator(`[data-testid="spec-card-field"][data-field="${name}"]`);
+  await expect(itemAdd).toHaveText(['Add parameter', 'Add header']);
+  await expect(sent.getByTestId('spec-visual-item-existing')).toHaveCount(0);
+  await itemAdd.first().click();
+  await expect(itemField).toBeFocused();
+  await itemField.fill('tag');
+  await expect(sent.locator('.ant-input-status-error')).toHaveCount(1);
+  await itemField.fill('cursor');
+  await expect(sent.locator('.ant-input-status-error')).toHaveCount(0);
+  await itemField.press('Enter');
+  await expect(parameter('cursor').getByTestId('spec-card-field-type')).toHaveText('string');
+  await expect(sent.getByTestId('spec-card-field-place')).toHaveText(['in Query', 'in Query', 'in Query']);
+  await expect(itemAdd.first()).toBeFocused();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await itemAdd.nth(1).click();
+  await expect(
+    page.locator('[data-testid="spec-visual-value-known-option"][data-value="If-Match"]').filter({ visible: true }),
+  ).toHaveCount(1);
+  await itemField.fill('Retry After');
+  await expect(sent.locator('.ant-input-status-error')).toHaveCount(1);
+  await itemField.fill('If-Match');
+  await itemField.press('Enter');
+  await expect(parameter('If-Match').getByTestId('spec-card-field-type')).toHaveText('string');
+  await expect(sent.getByTestId('spec-card-field-place')).toHaveCount(3);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(parameter('If-Match')).toHaveCount(0);
+  await expect(parameter('cursor')).toHaveCount(1);
+  await page.keyboard.press(undo);
+  await expect(parameter('cursor')).toHaveCount(0);
+  await expect(itemAdd).toHaveText(['Add parameter', 'Add header']);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
   // is the name its line reads.
   await expect(operation.getByTestId('spec-visual-row-code')).toHaveText('Show in code');

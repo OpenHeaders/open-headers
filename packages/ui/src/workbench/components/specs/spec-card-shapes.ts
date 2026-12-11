@@ -65,7 +65,12 @@
  * under another — a body's content types and a response's headers,
  * whose map the text may not write yet. Such a section that lists none
  * is its map's place alone. An entry written in place says where its
- * own description is written, as a part does (`descriptionAt`).
+ * own description is written, as a part does (`descriptionAt`). Fields
+ * that are the items of a list, and no entries of a map — a part's
+ * parameters — say where that list is written (`itemsAt`), for a page
+ * that writes one more as its last, and which of the list's items they
+ * are where it holds others too (`carried`); with none, such a section
+ * is its list's place alone.
  *
  * A schema is read as the JSON it is, whole (`spec-json`), whatever
  * the text is written in. One named by a reference is another part's:
@@ -325,6 +330,20 @@ export type SpecCardSection =
        * with no field that says it is the map's place alone.
        */
       at?: readonly string[];
+      /**
+       * Where the text writes the list the fields are items of, when
+       * the part writes it itself and a page can write an item more as
+       * its last: the names from the text's root down to its key, which
+       * may not be written yet — an operation's parameters. A section
+       * with no field that says it is the list's place alone.
+       */
+      itemsAt?: readonly string[];
+      /**
+       * Which of that list's items the section lists, where the list
+       * holds others too: the place a call carries them in, as the
+       * document names it — the parameters a header carries.
+       */
+      carried?: string;
     })
   | (SpecCardSectionBase & {
       kind: 'links';
@@ -503,7 +522,13 @@ export type SpecCardBody = Omit<SpecCard, 'where' | 'external'>;
 export function fieldsSection(
   heading: SpecCardHeading | null,
   fields: SpecCardField[],
-  more: { chips?: string[]; of?: SpecCardTypePart[]; at?: readonly string[] } = {},
+  more: {
+    chips?: string[];
+    of?: SpecCardTypePart[];
+    at?: readonly string[];
+    itemsAt?: readonly string[];
+    carried?: string;
+  } = {},
 ): SpecCardSection {
   return {
     kind: 'fields',
@@ -512,6 +537,8 @@ export function fieldsSection(
     of: more.of ?? [],
     fields,
     ...(more.at !== undefined ? { at: more.at } : {}),
+    ...(more.itemsAt !== undefined ? { itemsAt: more.itemsAt } : {}),
+    ...(more.carried !== undefined ? { carried: more.carried } : {}),
   };
 }
 

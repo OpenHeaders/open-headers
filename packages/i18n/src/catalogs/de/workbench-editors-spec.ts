@@ -221,6 +221,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.removeMember': '{value} entfernen',
   'workbench.editors.spec.visual.another.header': 'Header hinzufügen',
   'workbench.editors.spec.visual.another.contentType': 'Inhaltstyp hinzufügen',
+  'workbench.editors.spec.visual.another.parameter': 'Parameter hinzufügen',
+  'workbench.editors.spec.visual.another.existing': 'Vorhandenen verwenden',
   'workbench.editors.spec.visual.ways.document': 'Des Dokuments',
   'workbench.editors.spec.visual.ways.own': 'Eigene',
   'workbench.editors.spec.visual.ways.none': 'Keine',

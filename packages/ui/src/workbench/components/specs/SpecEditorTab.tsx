@@ -118,6 +118,7 @@ import { specOutlinePartAt } from './spec-outline-part';
 import {
   planSpecEntry,
   planSpecField,
+  planSpecItem,
   planSpecListed,
   planSpecMember,
   planSpecName,
@@ -129,6 +130,7 @@ import {
   type SpecInsertion,
   type SpecPartEntry,
   type SpecPartField,
+  type SpecPartItem,
   type SpecPartListed,
   type SpecPartMember,
   type SpecPartName,
@@ -500,7 +502,8 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeStretches],
   );
 
-  // A tick of a list of names the page draws → a reference to the part
+  // A tick of a list of names the page draws, and a reusable parameter
+  // picked at the foot of an operation's → a reference to the part
   // written as the list's last item, an Add's own edit, or the lines of
   // the item that is that reference taken out. The list is found in the
   // LIVE model text by the names it is written under, and the item by
@@ -641,6 +644,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       if (written?.kind === 'over') writeStretches([written.plan], 'spec-part-entry', written.caret);
     },
     [writeInsertion, writeStretches],
+  );
+
+  // The press at the foot of an operation's parameters, and of the
+  // headers among them → a parameter written in place under its name as
+  // the last item of their list — with the list's key where the text
+  // writes none yet — an Add's own edit with its schema's type
+  // selected. The list is found in the LIVE model text by the names it
+  // is written under; the caret is left inside the operation, which
+  // stays the open one.
+  const handleItem = useCallback(
+    (item: SpecPartItem) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const plan = planSpecItem(text, format, specTextSyntax(text, syntaxRef.current), item);
+      if (plan) writeInsertion(plan, 'spec-part-item', false);
+    },
+    [writeInsertion],
   );
 
   // The page's Delete → the part's own lines taken out as one edit
@@ -815,6 +837,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleEntry(command.entry);
         return;
       }
+      if (command.kind === 'item') {
+        handleItem(command.item);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -840,6 +866,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleScheme,
     handleName,
     handleEntry,
+    handleItem,
     handleRename,
     handleRemove,
     handleHistory,
@@ -940,6 +967,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageEntry = useCallback(
     (entry: SpecPartEntry) => postSpecEditorCommand(specUid, { kind: 'entry', entry }),
+    [specUid],
+  );
+  const handlePageItem = useCallback(
+    (item: SpecPartItem) => postSpecEditorCommand(specUid, { kind: 'item', item }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -1205,6 +1236,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
                 onScheme={handlePageScheme}
                 onName={handlePageName}
                 onEntry={handlePageEntry}
+                onItem={handlePageItem}
                 onShowCode={handleShowCode}
                 onHistory={handlePageHistory}
               />

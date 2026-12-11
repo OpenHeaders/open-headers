@@ -8,8 +8,9 @@
  * from now on or no longer, whose a part's ways to sign in are, a scheme
  * a way to sign in needs from now on or no longer, another name for an
  * entry that is no part with a row of its own, such an entry a part
- * holds from now on or no longer, and a step back or forward through
- * the text's own undo history.
+ * holds from now on or no longer, an item a list holds from now on that
+ * is written in place and has no row either, and a step back or forward
+ * through the text's own undo history.
  *
  * A command names an outline key or a part's own names, never an
  * offset: the tab resolves them against its OWN text, so a row drawn
@@ -23,6 +24,7 @@
 import type {
   SpecPartEntry,
   SpecPartField,
+  SpecPartItem,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -57,6 +59,8 @@ export type SpecEditorCommand =
   | { kind: 'name'; named: SpecPartName }
   /** Write an entry that has no row under the part that holds it, or take it out; the tab finds its place in its own text. */
   | { kind: 'entry'; entry: SpecPartEntry }
+  /** Write an item that has no row, in place, into a list under a name; the tab finds the list in its own text. */
+  | { kind: 'item'; item: SpecPartItem }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

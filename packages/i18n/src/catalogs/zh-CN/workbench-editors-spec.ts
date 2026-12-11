@@ -198,6 +198,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.removeMember': '移除 {value}',
   'workbench.editors.spec.visual.another.header': '添加标头',
   'workbench.editors.spec.visual.another.contentType': '添加内容类型',
+  'workbench.editors.spec.visual.another.parameter': '添加参数',
+  'workbench.editors.spec.visual.another.existing': '使用现有项',
   'workbench.editors.spec.visual.ways.document': '文档的',
   'workbench.editors.spec.visual.ways.own': '自己的',
   'workbench.editors.spec.visual.ways.none': '无',

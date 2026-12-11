@@ -55,7 +55,18 @@
  * plan for a status the operation says a response under already, one it
  * says none under, its last response, a text that is no status, a place
  * that is no response of an operation, and a map a page cannot change
- * by itself.
+ * by itself. A parameter an operation or a path item of an OpenAPI text
+ * is to hold is written in place as the last item of its list, the
+ * list's key with it where the text writes none yet: its name, where a
+ * call carries it — a header where it is given among the headers, the
+ * path where the address has the name in braces, the query otherwise —
+ * and a schema that is a string, selected. No plan for a name the list
+ * holds a parameter under already in that place, written in place or
+ * through a reference, a text HTTP writes no header as, a place that is
+ * no such list, and a list a page cannot change by itself. A reusable
+ * parameter such a list is to name is written as a reference, its last
+ * item; no plan for one it names already, a pointer to no reusable
+ * parameter the text holds, and a reference to take out.
  */
 
 import { buildAsyncApiOutline } from '@openheaders/ui/workbench/components/specs/asyncapi-outline';
@@ -64,6 +75,7 @@ import { findSpecOutlineSpan } from '@openheaders/ui/workbench/components/specs/
 import { specOutlinePartAt } from '@openheaders/ui/workbench/components/specs/spec-outline-part';
 import {
   planSpecEntry,
+  planSpecItem,
   planSpecListed,
   planSpecMember,
   planSpecName,
@@ -1959,6 +1971,216 @@ describe('a content type and a header a body of an OpenAPI text holds from now o
     expect(plan(said, [...DELETED, 'headers', 'ETag'])).toBeNull();
     const braces = NOTES_HTTP.replace(GONE, "        '204': { description: The note is deleted }\n");
     expect(plan(braces, [...DELETED, 'headers', 'ETag'])).toBeNull();
+  });
+});
+
+describe('a parameter an operation of an OpenAPI text holds from now on', () => {
+  const LISTED = ['paths', '/notes', 'get', 'parameters'];
+  const DELETED = ['paths', '/notes/{noteId}', 'delete', 'parameters'];
+  const SESSION = '        - name: session\n          in: cookie\n          schema:\n            type: string\n';
+  const GONE = "        '204':\n          description: The note is deleted\n";
+  const SHARED = "    parameters:\n      - $ref: '#/components/parameters/noteId'\n";
+
+  const plan = (content: string, path: string[], name: string, carried?: string) =>
+    planSpecItem(content, 'openapi-3.1', 'yaml', { path, name, ...(carried !== undefined ? { carried } : {}) });
+
+  /** The text once the plan is written, as the tab writes it in one edit. */
+  function written(content: string, path: string[], name: string, carried?: string): string | null {
+    const asked = plan(content, path, name, carried);
+    return asked === null ? null : content.slice(0, asked.offset) + asked.text + content.slice(asked.offset);
+  }
+
+  const chainIn = (content: string, offset: number): string[] =>
+    specOutlinePartAt(buildOpenApiOutline(content), offset)?.chain ?? [];
+
+  it('writes a parameter as the last of the list, in the query, with a schema that is a string', () => {
+    expect(written(NOTES_HTTP, LISTED, 'cursor')).toBe(
+      NOTES_HTTP.replace(
+        SESSION,
+        `${SESSION}        - name: cursor\n          in: query\n          schema:\n            type: string\n`,
+      ),
+    );
+    // A name the text's syntax would read otherwise is written in quotes.
+    expect(written(NOTES_HTTP, LISTED, '1')).toContain(`${SESSION}        - name: '1'\n          in: query\n`);
+  });
+
+  it('writes one given among the headers as a header', () => {
+    expect(written(NOTES_HTTP, LISTED, 'If-Match', 'header')).toBe(
+      NOTES_HTTP.replace(
+        SESSION,
+        `${SESSION}        - name: If-Match\n          in: header\n          schema:\n            type: string\n`,
+      ),
+    );
+  });
+
+  it('writes the list’s key with its first item, as the last of the operation, where the text writes no list', () => {
+    expect(written(NOTES_HTTP, DELETED, 'force')).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}      parameters:\n        - name: force\n          in: query\n          schema:\n            type: string\n`,
+      ),
+    );
+  });
+
+  it('writes a name the address has in braces in the path, which a call always carries', () => {
+    expect(written(NOTES_HTTP, DELETED, 'noteId')).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}      parameters:\n        - name: noteId\n          in: path\n          required: true\n          schema:\n            type: string\n`,
+      ),
+    );
+    // A path's own list reads its address the same way; a name it has not is the query's.
+    const unsaid = NOTES_HTTP.replace(SHARED, '    parameters:\n      - name: verbose\n        in: query\n');
+    if (unsaid === NOTES_HTTP) throw new Error('the fixture writes its path’s parameters otherwise');
+    expect(written(unsaid, ['paths', '/notes/{noteId}', 'parameters'], 'noteId')).toContain(
+      '        in: query\n      - name: noteId\n        in: path\n        required: true\n        schema:\n          type: string\n',
+    );
+  });
+
+  it('writes one more under the list it has just written', () => {
+    const first = written(NOTES_HTTP, DELETED, 'force') ?? '';
+    expect(written(first, DELETED, 'If-Match', 'header')).toBe(
+      NOTES_HTTP.replace(
+        GONE,
+        `${GONE}      parameters:\n        - name: force\n          in: query\n          schema:\n            type: string\n        - name: If-Match\n          in: header\n          schema:\n            type: string\n`,
+      ),
+    );
+  });
+
+  it('writes them for a webhook’s operation, a reusable path item, its operation and a callback’s alike', () => {
+    expect(written(NOTES_HTTP, ['webhooks', 'noteChanged', 'post', 'parameters'], 'X-Signature', 'header')).toContain(
+      '          description: The event was taken\n      parameters:\n        - name: X-Signature\n          in: header\n',
+    );
+    expect(written(NOTES_HTTP, ['components', 'pathItems', 'me', 'parameters'], 'fields')).toContain(
+      "            $ref: '#/components/responses/Unauthorized'\n      parameters:\n        - name: fields\n          in: query\n",
+    );
+    expect(written(NOTES_HTTP, ['components', 'pathItems', 'me', 'get', 'parameters'], 'fields')).toContain(
+      "            $ref: '#/components/responses/Unauthorized'\n        parameters:\n          - name: fields\n            in: query\n",
+    );
+    // What a callback's address has in braces is no name of a parameter.
+    const called = ['components', 'callbacks', 'noteCreated', '{$request.body#/callbackUrl}', 'post', 'parameters'];
+    expect(written(NOTES_HTTP, called, '$request.body#/callbackUrl')).toContain(
+      '              description: Taken\n          parameters:\n            - name: $request.body#/callbackUrl\n              in: query\n',
+    );
+  });
+
+  it('selects the type, and leaves the caret in the operation', () => {
+    for (const [path, name] of [
+      [LISTED, 'cursor'],
+      [DELETED, 'noteId'],
+    ] as const) {
+      const asked = plan(NOTES_HTTP, [...path], name);
+      if (asked === null) throw new Error('no parameter is written');
+      const next = written(NOTES_HTTP, [...path], name) ?? '';
+      expect(next.slice(asked.selectionStart, asked.selectionEnd)).toBe('string');
+      expect(chainIn(next, asked.selectionStart).at(-1)).toMatch(/^operation:/);
+    }
+  });
+
+  it('has no plan for a name the list holds in the place it would be given: written in place, or through a reference', () => {
+    expect(plan(NOTES_HTTP, LISTED, 'tag')).toBeNull();
+    expect(plan(NOTES_HTTP, LISTED, 'limit')).toBeNull();
+    // One another place carries is a name the query takes, and a name the query carries one a header takes.
+    expect(plan(NOTES_HTTP, LISTED, 'session')).not.toBeNull();
+    expect(plan(NOTES_HTTP, LISTED, 'tag', 'header')).not.toBeNull();
+    const first = written(NOTES_HTTP, LISTED, 'If-Match', 'header') ?? '';
+    expect(plan(first, LISTED, 'If-Match', 'header')).toBeNull();
+  });
+
+  it('has no plan for no name, and among the headers for a text HTTP writes no header as', () => {
+    expect(plan(NOTES_HTTP, LISTED, '')).toBeNull();
+    for (const name of ['', 'Retry After', 'X-Count:', 'a/b']) {
+      expect(plan(NOTES_HTTP, LISTED, name, 'header'), JSON.stringify(name)).toBeNull();
+    }
+  });
+
+  it('has no plan for a place that is no list of an operation’s or a path item’s parameters', () => {
+    expect(plan(NOTES_HTTP, ['components', 'parameters'], 'cursor')).toBeNull();
+    expect(plan(NOTES_HTTP, ['components', 'links', 'readNote', 'parameters'], 'cursor')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'tags'], 'cursor')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'responses', '200', 'parameters'], 'cursor')).toBeNull();
+  });
+
+  it('has no plan where a page writes no item by itself: a list in braces, an operation the text does not write, a path written as a reference', () => {
+    const braces = NOTES_HTTP.replace(
+      '      operationId: deleteNote\n',
+      '      operationId: deleteNote\n      parameters: []\n',
+    );
+    if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+    expect(plan(braces, DELETED, 'force')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'put', 'parameters'], 'force')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/gone', 'get', 'parameters'], 'force')).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/me', 'parameters'], 'force')).toBeNull();
+  });
+
+  it('has no plan for a text that does not parse, one written in JSON, or a format that writes no parameter', () => {
+    expect(plan('paths: [', LISTED, 'cursor')).toBeNull();
+    expect(planSpecItem(NOTES_HTTP, 'openapi-3.1', 'json', { path: LISTED, name: 'cursor' })).toBeNull();
+    expect(planSpecItem(NOTES_HTTP, 'asyncapi', 'yaml', { path: LISTED, name: 'cursor' })).toBeNull();
+    expect(planSpecItem(NOTES_HTTP, 'graphql', 'yaml', { path: LISTED, name: 'cursor' })).toBeNull();
+  });
+});
+
+describe('a reusable parameter an operation of an OpenAPI text names from now on', () => {
+  const LISTED = ['paths', '/notes', 'get', 'parameters'];
+  const DELETED = ['paths', '/notes/{noteId}', 'delete', 'parameters'];
+  const SESSION = '        - name: session\n          in: cookie\n          schema:\n            type: string\n';
+  const GONE = "        '204':\n          description: The note is deleted\n";
+  const NOTE_ID = '#/components/parameters/noteId';
+  const LIMIT = '#/components/parameters/limit';
+
+  const plan = (content: string, path: string[], written: string, listed = true) =>
+    planSpecListed(content, 'openapi-3.1', 'yaml', { path, written, listed });
+
+  function named(content: string, path: string[], written: string): string | null {
+    const asked = plan(content, path, written);
+    if (asked?.kind !== 'add') return null;
+    return content.slice(0, asked.plan.offset) + asked.plan.text + content.slice(asked.plan.offset);
+  }
+
+  it('writes a reference to it as the last of the list', () => {
+    expect(named(NOTES_HTTP, LISTED, NOTE_ID)).toBe(
+      NOTES_HTTP.replace(SESSION, `${SESSION}        - $ref: '${NOTE_ID}'\n`),
+    );
+  });
+
+  it('writes the list’s key with it, as the last of the operation, where the text writes no list', () => {
+    expect(named(NOTES_HTTP, DELETED, LIMIT)).toBe(
+      NOTES_HTTP.replace(GONE, `${GONE}      parameters:\n        - $ref: '${LIMIT}'\n`),
+    );
+  });
+
+  it('selects the reference', () => {
+    const asked = plan(NOTES_HTTP, LISTED, NOTE_ID);
+    if (asked?.kind !== 'add') throw new Error('no reference is written');
+    const next = named(NOTES_HTTP, LISTED, NOTE_ID) ?? '';
+    expect(next.slice(asked.plan.selectionStart, asked.plan.selectionEnd)).toBe(`'${NOTE_ID}'`);
+  });
+
+  it('has no plan for one the list names already, and for a pointer to no reusable parameter the text holds', () => {
+    expect(plan(NOTES_HTTP, LISTED, LIMIT)).toBeNull();
+    for (const written of [
+      '#/components/parameters/none',
+      '#/components/schemas/Note',
+      '#/components/parameters/limit/schema',
+      './shared.yaml#/components/parameters/limit',
+    ]) {
+      expect(plan(NOTES_HTTP, DELETED, written), written).toBeNull();
+    }
+  });
+
+  it('takes none out: a parameter goes as what its row is', () => {
+    expect(plan(NOTES_HTTP, LISTED, LIMIT, false)).toBeNull();
+  });
+
+  it('has no plan for a list that names no reusable part, a list in braces, and under a path written as a reference', () => {
+    expect(plan(NOTES_HTTP, ['servers'], LIMIT)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'tags'], LIMIT)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/me', 'parameters'], LIMIT)).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/gone', 'get', 'parameters'], LIMIT)).toBeNull();
+    expect(
+      planSpecListed(NOTES_HTTP, 'openapi-3.1', 'json', { path: DELETED, written: LIMIT, listed: true }),
+    ).toBeNull();
   });
 });
 

@@ -17,11 +17,18 @@
  * shared. A reference that leads to no parameter in this text is named
  * as written.
  *
+ * The two lists a part writes itself say where its parameters are
+ * written, each which of them it lists, where the text takes one more
+ * there — the list written yet or not: each then stands with no
+ * parameter too, as its list's place alone, for a page that writes a
+ * first. What a path item shares says no place.
+ *
  * Also the cards of the two as reusable parts: what the part says of
  * itself, its schema's fields, and what refers to it.
  */
 
 import { type OpenApiCardReader, type OpenApiPartCard, schemaSection, usedBySection } from './openapi-card-readings';
+import { OPENAPI_HEADER_PLACE } from './openapi-parameters';
 import type { OpenApiFollowed } from './openapi-reading';
 import { schemaFacts, schemaType } from './schema-fields';
 import {
@@ -33,14 +40,14 @@ import {
   type SpecCardSection,
 } from './spec-card-shapes';
 import { isRecord, list, own, text } from './spec-doc-values';
-import { heldBy, placeUnder } from './spec-reading';
+import { heldBy, placeUnder, takesItemAt } from './spec-reading';
 import { described, describedAt, fieldsIfAny, lineFields, standsFor, unread } from './spec-reading-card';
 
 const PARAMETERS_HEADING: SpecCardHeading = { kind: 'label', label: 'parameters' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
 
 /** The place whose parameters are a list of their own. */
-const HEADER_PLACE = 'header';
+const HEADER_PLACE = OPENAPI_HEADER_PLACE;
 /** The places the one list is read in, in order; any other the document names follows them. */
 const LISTED_PLACES: readonly string[] = ['path', 'query', 'cookie'];
 
@@ -116,10 +123,25 @@ function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Param
 }
 
 /**
+ * Where a holder writes its list of parameters, where it writes itself
+ * and the text takes an item more there, the list written yet or not.
+ */
+function listAt({ reading }: OpenApiCardReader, holder: OpenApiFollowed): readonly string[] | undefined {
+  const at = placeUnder(holder, 'parameters');
+  return at !== undefined && takesItemAt(reading, at) ? at : undefined;
+}
+
+/**
  * The parameters as their lists: one of those carried anywhere but in a
  * header, each saying its place, then one of those a header carries.
+ * `at` is where their list is written, where a page writes one more:
+ * each of the two then says it, and stands with no parameter too.
  */
-function listSections({ byPlace }: Parameters, note?: SpecCardNote): SpecCardSection[] {
+function listSections(
+  { byPlace }: Parameters,
+  more: { note?: SpecCardNote; at?: readonly string[] } = {},
+): SpecCardSection[] {
+  const { note, at } = more;
   const others = [...byPlace.keys()].filter((place) => place !== HEADER_PLACE && !LISTED_PLACES.includes(place));
   const listed = [...LISTED_PLACES, ...others].flatMap((place) =>
     [...(byPlace.get(place)?.values() ?? [])].map(
@@ -127,12 +149,16 @@ function listSections({ byPlace }: Parameters, note?: SpecCardNote): SpecCardSec
     ),
   );
   const headers = [...(byPlace.get(HEADER_PLACE)?.values() ?? [])];
-  const under = (heading: SpecCardHeading, fields: SpecCardField[]): SpecCardSection[] => {
-    if (fields.length === 0) return [];
-    const section = fieldsSection(heading, fields);
+  const under = (heading: SpecCardHeading, fields: SpecCardField[], carried?: string): SpecCardSection[] => {
+    if (fields.length === 0 && at === undefined) return [];
+    const section = fieldsSection(
+      heading,
+      fields,
+      at !== undefined ? { itemsAt: at, ...(carried !== undefined ? { carried } : {}) } : {},
+    );
     return [note !== undefined ? { ...section, note } : section];
   };
-  return [...under(PARAMETERS_HEADING, listed), ...under(HEADERS_HEADING, headers)];
+  return [...under(PARAMETERS_HEADING, listed), ...under(HEADERS_HEADING, headers, HEADER_PLACE)];
 }
 
 function unreadSection(fields: SpecCardField[]): SpecCardSection[] {
@@ -142,7 +168,8 @@ function unreadSection(fields: SpecCardField[]): SpecCardSection[] {
 /** The parameters a part writes itself, as their lists. */
 export function parameterSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
   const parameters = parametersOf(reader, holder);
-  return [...listSections(parameters), ...unreadSection(parameters.unread)];
+  const at = listAt(reader, holder);
+  return [...listSections(parameters, at !== undefined ? { at } : {}), ...unreadSection(parameters.unread)];
 }
 
 /** An operation's parameters: its own as their lists, then those its path item shares that it does not write itself. */
@@ -152,15 +179,17 @@ export function operationParameterSections(
   pathItem: OpenApiFollowed | undefined,
 ): SpecCardSection[] {
   const written = parametersOf(reader, operation);
-  if (pathItem === undefined) return [...listSections(written), ...unreadSection(written.unread)];
+  const at = listAt(reader, operation);
+  const lists = listSections(written, at !== undefined ? { at } : {});
+  if (pathItem === undefined) return [...lists, ...unreadSection(written.unread)];
   // What its path item shares is the path item's to change.
   const shared = parametersOf(reader, { ...pathItem, ofAnother: true });
   for (const [place, fields] of shared.byPlace) {
     for (const name of written.byPlace.get(place)?.keys() ?? []) fields.delete(name);
   }
   return [
-    ...listSections(written),
-    ...listSections(shared, 'sharedParameters'),
+    ...lists,
+    ...listSections(shared, { note: 'sharedParameters' }),
     ...unreadSection([...written.unread, ...shared.unread]),
   ];
 }

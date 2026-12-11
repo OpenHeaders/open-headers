@@ -52,7 +52,9 @@
  * the end of the strip of an operation's responses what writes one
  * more, at the end of a response's status line what takes it out, and
  * at the foot of the entries a section lists one under another — a
- * body's content types, a response's headers — what writes another;
+ * body's content types, a response's headers — what writes another,
+ * and at the foot of the items of a list it lists the same way — a
+ * part's parameters — what gives the list one more;
  * an entry's own description is the host's to draw as a part's is; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
@@ -65,8 +67,9 @@
  * that reads no way and does not say none is asked: it stands only
  * where a host draws beside its heading. And so is a section that is
  * the place of a map of entries alone — a response that says no header
- * yet: it stands, and is one of those picked by name, only where a host
- * draws what writes a first.
+ * yet — or of a list of items alone — an operation that says no
+ * parameter yet: it stands, and is one of those picked by name, only
+ * where a host draws what writes a first.
  *
  * Under a card's name every section with a heading is a box of its
  * own, with a caret at its head's end that folds it. Sections that
@@ -243,6 +246,14 @@ export interface DrawEntries {
    * Nothing where the host writes none there.
    */
   another: (at: readonly string[]) => React.ReactNode;
+  /**
+   * At the foot of the items of a list a section lists one under
+   * another — a part's parameters — what gives the list one more: the
+   * list by where it is written, which the text may not do yet, and
+   * which of its items the section lists, where it holds others too.
+   * Nothing where the host gives none there.
+   */
+  item: (at: readonly string[], carried: string | undefined) => React.ReactNode;
 }
 
 /** Where a section says the map of the entries it lists is written, for a host that writes another at its foot. */
@@ -250,15 +261,29 @@ function entriesAt(section: SpecCardSection): readonly string[] | undefined {
   return section.kind === 'parts' || section.kind === 'fields' ? section.at : undefined;
 }
 
-/** Whether a section says the place of a map of entries and lists none of them: it is then that place alone. */
+/** Where a section says the list of the items it lists is written, for a host that gives it one more at its foot. */
+function itemsAt(section: SpecCardSection): readonly string[] | undefined {
+  return section.kind === 'fields' ? section.itemsAt : undefined;
+}
+
+/**
+ * Whether a section says the place of a map of entries, or of a list of
+ * items, and lists none of them: it is then that place alone.
+ */
 function isPlaceAlone(section: SpecCardSection): boolean {
-  if (entriesAt(section) === undefined) return false;
+  if (entriesAt(section) === undefined && itemsAt(section) === undefined) return false;
   if (section.kind === 'parts') return section.sections.length === 0;
   return section.kind === 'fields' && section.fields.length === 0;
 }
 
-/** What a host draws at the foot of a section for another entry of the map it says the place of; null for none. */
+/**
+ * What a host draws at the foot of a section for another of what it
+ * lists — an entry of the map, an item of the list it says the place
+ * of; null for none.
+ */
 function anotherOf(section: SpecCardSection, drawEntries: DrawEntries | undefined): React.ReactNode {
+  const list = itemsAt(section);
+  if (list !== undefined && section.kind === 'fields') return drawEntries?.item(list, section.carried) ?? null;
   const at = entriesAt(section);
   return at !== undefined ? (drawEntries?.another(at) ?? null) : null;
 }

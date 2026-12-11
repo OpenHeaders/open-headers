@@ -35,17 +35,28 @@
  * written with otherwise. A body under a content type and a header of a
  * response say a schema of one type: an object for a body, a string for
  * a header and for a body of a type that is text.
+ *
+ * A parameter an operation or a path item is given (`openapi-parameters`)
+ * is an item of a list, and goes by no key: one written in place says
+ * its name, where a call carries it — and that a call always does, for
+ * one in the path, which the format asks of each — and a schema of one
+ * type, a string; one that names a reusable parameter is a reference to
+ * it, written only where the text holds that parameter. Which item of a
+ * list is a parameter of a name and a place, and which a reference, is
+ * read off the items as the text writes them.
  */
 
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
 import type { OpenApiNameSet } from './openapi-open-sets';
+import { OPENAPI_PATH_PLACE, openApiParametersAt } from './openapi-parameters';
 import type { OpenApiComponentKind } from './openapi-part-keys';
 import type { OpenApiSecurityNamed } from './openapi-security';
 import { openApiStatusPhrase } from './openapi-statuses';
 import type { SpecCardWaysOf } from './spec-card-shapes';
-import { type SpecPartField, type SpecSnippet, uniqueName } from './spec-insertion';
+import { isLocalRef, pointerSegments } from './spec-doc-values';
+import { type SpecPartField, type SpecPartListed, type SpecSnippet, uniqueName } from './spec-insertion';
 import { yamlFlowWord } from './yaml-flow-list';
 import { findPair, keysAt, mapAt, mapKeys, type YamlInsertPlan, type YamlSection, yamlScalar } from './yaml-insert';
 
@@ -213,6 +224,72 @@ const ENTRY_SNIPPETS: Readonly<Record<OpenApiNameSet, (name: string) => SpecSnip
 /** An entry as its holder first writes one under a name of an open set: a response, a body, a header. */
 export function openApiEntrySnippet(set: OpenApiNameSet, name: string): SpecSnippet {
   return ENTRY_SNIPPETS[set](name);
+}
+
+/** A parameter as a list first writes one in place, its schema's type what ends up selected. */
+export function openApiParameterSnippet(name: string, place: string): SpecSnippet {
+  const type = 'string';
+  return {
+    lines: [
+      `name: ${yamlScalar(name)}`,
+      `in: ${yamlScalar(place)}`,
+      ...(place === OPENAPI_PATH_PLACE ? ['required: true'] : []),
+      'schema:',
+      `  type: ${type}`,
+    ],
+    token: type,
+  };
+}
+
+/** What an item of a list says under a key on its own line, as the text writes it; undefined where it says no plain value. */
+function saidUnder(item: unknown, key: string): string | undefined {
+  const value = isMap(item) ? findPair(item, key)?.value : undefined;
+  if (!isScalar(value)) return undefined;
+  return typeof value.value === 'string' || typeof value.value === 'number' ? String(value.value) : undefined;
+}
+
+/** The parameter an item of a list is: the item itself, or the one of the text it names by a reference. */
+function parameterOf(root: YAMLMap, item: unknown): unknown {
+  const ref = saidUnder(item, '$ref');
+  return ref !== undefined && isLocalRef(ref) ? mapAt(root, pointerSegments(ref)) : item;
+}
+
+/**
+ * Which item of a list, each as the text writes it, is a parameter of a
+ * name carried in a place — written in place, or named by a reference
+ * into the text whose root mapping is `root`; -1 where none is.
+ */
+export function openApiParameterIndex(root: YAMLMap, items: readonly unknown[], name: string, place: string): number {
+  return items.findIndex((item) => {
+    const parameter = parameterOf(root, item);
+    return saidUnder(parameter, 'name') === name && saidUnder(parameter, 'in') === place;
+  });
+}
+
+/** Which item of a list, each as the text writes it, is the reference written `written`; -1 where none is. */
+export function openApiListedIndex(items: readonly unknown[], written: string): number {
+  return items.findIndex((item) => saidUnder(item, '$ref') === written);
+}
+
+const REUSABLE_PARAMETERS = ['components', 'parameters'];
+
+/**
+ * A reusable part a list of the text names from now on, written as the
+ * list's last item: a reference to it, which is what ends up selected.
+ * Null for a list that names none — any but an operation's and a path
+ * item's parameters — and for a reference to no reusable parameter the
+ * text holds.
+ */
+export function openApiListedPlan(root: YAMLMap, { path, written }: SpecPartListed): YamlInsertPlan | null {
+  if (!openApiParametersAt(path) || !isLocalRef(written)) return null;
+  const named = pointerSegments(written);
+  const name = named[REUSABLE_PARAMETERS.length];
+  const reusable = REUSABLE_PARAMETERS.every((section, index) => named[index] === section);
+  if (!reusable || name === undefined || named.length !== REUSABLE_PARAMETERS.length + 1) return null;
+  const parts = mapAt(root, REUSABLE_PARAMETERS);
+  if (parts === null || findPair(parts, name) === null) return null;
+  const token = yamlScalar(written);
+  return { snippet: { lines: [`$ref: ${token}`], token }, section: { path: [...path], seq: true } };
 }
 
 const SECURITY = 'security';

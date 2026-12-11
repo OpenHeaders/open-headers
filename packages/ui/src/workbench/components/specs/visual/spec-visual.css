@@ -63,6 +63,16 @@
   gap: 5px;
 }
 
+/* Two such presses at one foot — what writes an item more, and what
+ * names a reusable one: side by side, the second under the first where
+ * the room is too narrow for both. */
+.oh-spec-visual-adds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+}
+
 /* The press beside a description: it makes the description a field. The
  * description holds links of its own, so it is no press itself. */
 .oh-spec-visual-edit {

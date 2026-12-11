@@ -211,6 +211,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.removeMember': '{value} 제거',
   'workbench.editors.spec.visual.another.header': '헤더 추가',
   'workbench.editors.spec.visual.another.contentType': '콘텐츠 유형 추가',
+  'workbench.editors.spec.visual.another.parameter': '매개변수 추가',
+  'workbench.editors.spec.visual.another.existing': '기존 항목 사용',
   'workbench.editors.spec.visual.ways.document': '문서의 것',
   'workbench.editors.spec.visual.ways.own': '자체',
   'workbench.editors.spec.visual.ways.none': '없음',

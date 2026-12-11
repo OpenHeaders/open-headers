@@ -38,9 +38,15 @@
  * `planSpecListed` answers what a list of names is given to name a
  * part it did not, and which lines go for it to name one no longer:
  * what an item that names a part is written as is its format's to say
- * (`asyncapi-insert`), which places hold a list a page can change and
- * which lines are an item's the syntax's (`yaml-list`, `yaml-insert`,
- * `yaml-remove`). `planSpecMember` answers the same of a list of plain
+ * (`asyncapi-insert`, `openapi-insert`), which places hold a list a page
+ * can change and which lines are an item's the syntax's (`yaml-list`,
+ * `yaml-insert`, `yaml-remove`). Of an OpenAPI text the list is an
+ * operation's and a path item's parameters, which a page gives a
+ * reference more and takes none from. `planSpecItem` answers what such
+ * a list is given to hold a parameter written in place, under a name:
+ * where a call carries it by that name, that the name is one, and what
+ * the item first says is its format's to say (`openapi-parameters`,
+ * `openapi-insert`). `planSpecMember` answers the same of a list of plain
  * values and one value — a property's name among those its schema
  * requires, a value among those it allows, a scope among those a way to
  * sign in asks of a scheme: how such a list is written, in lines or in
@@ -70,11 +76,21 @@
  */
 
 import type { SpecFormat } from '@openheaders/core/types';
-import type { Document } from 'yaml';
+import type { Document, YAMLMap } from 'yaml';
 import { isMap } from 'yaml';
 import { asyncApiFieldPlan, asyncApiListedIndex, asyncApiListedPlan } from './asyncapi-insert';
-import { openApiEntrySnippet, openApiFieldPlan, openApiSchemeSnippet, openApiWaysSnippet } from './openapi-insert';
+import {
+  openApiEntrySnippet,
+  openApiFieldPlan,
+  openApiListedIndex,
+  openApiListedPlan,
+  openApiParameterIndex,
+  openApiParameterSnippet,
+  openApiSchemeSnippet,
+  openApiWaysSnippet,
+} from './openapi-insert';
 import { openApiNameFits, openApiNameSetAt } from './openapi-open-sets';
+import { openApiParameterFits, openApiParameterPlace, openApiParametersAt } from './openapi-parameters';
 import { openApiScopesAt, openApiSecurityAt, openApiSecurityNamed, openApiSignInAt } from './openapi-security';
 import { findOutlineChain, walkOutlineChain } from './outline-card';
 import { parseSpecDocument } from './spec-doc-path';
@@ -83,6 +99,7 @@ import {
   type SpecInsertion,
   type SpecPartEntry,
   type SpecPartField,
+  type SpecPartItem,
   type SpecPartListed,
   type SpecPartMember,
   type SpecPartName,
@@ -96,7 +113,7 @@ import type { SpecOutlineNode } from './spec-outline';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
 import { planYamlEntryLines } from './yaml-entry-lines';
 import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
-import { yamlItemAt, yamlListAt } from './yaml-list';
+import { type YamlList, yamlItemAt, yamlListAt } from './yaml-list';
 import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename, planYamlRenameAt, type YamlRename } from './yaml-rename';
@@ -107,6 +124,7 @@ export type {
   SpecInsertion,
   SpecPartEntry,
   SpecPartField,
+  SpecPartItem,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -305,7 +323,8 @@ export function planSpecValue(
  * list is named by where it is written and the item by the reference
  * it is, so the plan is of the text as it stands. No plan for a list a
  * page cannot change by itself, a part the list names already, and a
- * reference it does not hold.
+ * reference it does not hold. Of an OpenAPI text the list is one of
+ * parameters (`openApiListed`).
  */
 export function planSpecListed(
   content: string,
@@ -313,10 +332,11 @@ export function planSpecListed(
   syntax: SpecTextSyntax,
   listed: SpecPartListed,
 ): SpecListedPlan | null {
-  if (format !== 'asyncapi' || syntax !== 'yaml') return null;
+  if (!specFormatHasTextSyntax(format) || syntax !== 'yaml') return null;
   const root = parseYamlRoot(content);
   const list = root === null ? null : yamlListAt(root, content, listed.path);
   if (root === null || list === null) return null;
+  if (format !== 'asyncapi') return openApiListed(content, root, list, listed);
   const index = asyncApiListedIndex(list.items, listed.written);
   if (listed.listed) {
     const written = index === -1 ? asyncApiListedPlan(root, listed) : null;
@@ -325,6 +345,63 @@ export function planSpecListed(
   }
   const plan = index === -1 ? null : planYamlItemRemoval(content, root, list, index);
   return plan === null ? null : { kind: 'take', plan: { ...plan, caret: list.holder ?? 0 } };
+}
+
+/** Whether what a list is written under says what another says: a reference, which takes no list of its own. */
+function namesAnother(root: YAMLMap, path: readonly string[]): boolean {
+  const holder = mapAt(root, path.slice(0, -1));
+  return holder !== null && findPair(holder, '$ref') !== null;
+}
+
+/**
+ * A list of parameters of an OpenAPI text naming a reusable parameter
+ * from now on: a reference to it written as the list's last item, the
+ * list's key with it where the text writes none yet. A parameter is
+ * taken out as what its row is, whatever it is written as, so a page
+ * takes no reference out here. No plan for one the list names already,
+ * and under a holder written as a reference.
+ */
+function openApiListed(content: string, root: YAMLMap, list: YamlList, listed: SpecPartListed): SpecListedPlan | null {
+  if (!listed.listed || namesAnother(root, listed.path)) return null;
+  if (openApiListedIndex(list.items, listed.written) !== -1) return null;
+  const written = openApiListedPlan(root, listed);
+  const plan = written === null ? null : placeYamlSnippet(content, root, written);
+  return plan === null ? null : { kind: 'add', plan };
+}
+
+/**
+ * A list of `content` holding from now on an item written in place
+ * under a name — a parameter an operation or a path item of an OpenAPI
+ * text writes itself: its name, where a call carries it and a schema of
+ * one type, written as the list's last item with the type selected, the
+ * list's key with it where the text writes none yet. The list is named
+ * by where it is written, so the plan is of the text as it stands.
+ *
+ * No plan for a place that is no such list, a text that is no name
+ * there, a name the list holds a parameter under already in the place
+ * it would be given — written in place, or named by a reference — a
+ * list a page cannot change by itself, and one under a holder written
+ * as a reference.
+ */
+export function planSpecItem(
+  content: string,
+  format: SpecFormat,
+  syntax: SpecTextSyntax,
+  item: SpecPartItem,
+): SpecInsertion | null {
+  if (!specFormatHasTextSyntax(format) || format === 'asyncapi' || syntax !== 'yaml') return null;
+  const { path, name, carried } = item;
+  if (!openApiParametersAt(path)) return null;
+  const place = openApiParameterPlace(path, name, carried);
+  if (!openApiParameterFits(place, name)) return null;
+  const root = parseYamlRoot(content);
+  const list = root === null ? null : yamlListAt(root, content, path);
+  if (root === null || list === null || namesAnother(root, path)) return null;
+  if (openApiParameterIndex(root, list.items, name, place) !== -1) return null;
+  return placeYamlSnippet(content, root, {
+    snippet: openApiParameterSnippet(name, place),
+    section: { path: [...path], seq: true },
+  });
 }
 
 /**

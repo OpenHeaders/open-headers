@@ -42,6 +42,7 @@ import * as specCard from '@openheaders/ui/workbench/components/specs/spec-card'
 import type { SpecHistoryStep } from '@openheaders/ui/workbench/components/specs/spec-editor-commands';
 import type {
   SpecPartEntry,
+  SpecPartItem,
   SpecPartListed,
   SpecPartMember,
   SpecPartName,
@@ -121,6 +122,7 @@ interface Asks {
   onScheme: (scheme: SpecPartScheme) => void;
   onName: (named: SpecPartName) => void;
   onEntry: (entry: SpecPartEntry) => void;
+  onItem: (item: SpecPartItem) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -144,6 +146,7 @@ const Face: React.FC<
   onScheme,
   onName,
   onEntry,
+  onItem,
   onShowCode,
   onHistory,
 }) => {
@@ -167,6 +170,7 @@ const Face: React.FC<
       onScheme={onScheme}
       onName={onName}
       onEntry={onEntry}
+      onItem={onItem}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -212,6 +216,7 @@ function asks() {
     onScheme: vi.fn<Asks['onScheme']>(),
     onName: vi.fn<Asks['onName']>(),
     onEntry: vi.fn<Asks['onEntry']>(),
+    onItem: vi.fn<Asks['onItem']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -4173,7 +4178,8 @@ describe('an OpenAPI text on the page', () => {
       within(within(rowOf(LIST_NOTES)).getByTestId(testId))
         .getAllByTestId('spec-card-heading')
         .map((heading) => heading.firstElementChild?.textContent);
-    expect(side('spec-card-sent')).toEqual(['Authorization', 'Parameters']);
+    // The operation carries no header: that list stands all the same, for the press that writes a first.
+    expect(side('spec-card-sent')).toEqual(['Authorization', 'Parameters', 'Headers']);
     // One status of the responses and one kind of what it says are drawn; the content types of its body stand
     // one under another, each under its name.
     expect(side('spec-card-back')).toEqual([
@@ -6122,6 +6128,262 @@ describe('an OpenAPI text on the page', () => {
       open();
       expect(anothers(LIST_NOTES)).toEqual([]);
       expect(within(describedIn(LIST_NOTES)).queryByTestId('spec-visual-text-press')).toBeNull();
+    });
+  });
+
+  describe('the parameters of an open operation', () => {
+    const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
+    const READ_NOTE = 'operation:/notes/{noteId}:get';
+    const LISTED = ['paths', '/notes', 'get', 'parameters'];
+    const DELETED = ['paths', '/notes/{noteId}', 'delete', 'parameters'];
+    const SHARED = "    parameters:\n      - $ref: '#/components/parameters/noteId'\n";
+    const SESSION = '        - name: session\n          in: cookie\n          schema:\n            type: string\n';
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const openDeleted = () => sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
+    /** The presses an open row draws at the foot of its lists of parameters. */
+    const presses = (outlineKey: string): HTMLElement[] =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-another')
+        .flatMap((foot) => [
+          ...within(foot).queryAllByTestId('spec-visual-item-add'),
+          ...within(foot).queryAllByTestId('spec-visual-item-existing'),
+        ]);
+    /** Those presses by the list each stands at the foot of: the list's heading, then what its presses say. */
+    const feet = (outlineKey: string): string[][] =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-another')
+        .filter((foot) => within(foot).queryByTestId('spec-visual-item-add') !== null)
+        .map((foot) => [
+          foot.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent ?? '',
+          ...[...foot.querySelectorAll('button')].map((drawn) => drawn.textContent ?? ''),
+        ]);
+    const pressOf = (outlineKey: string, says: string): HTMLElement => {
+      const found = presses(outlineKey).find((drawn) => drawn.textContent === says);
+      if (found === undefined) throw new Error(`the row ${outlineKey} draws no "${says}"`);
+      return found;
+    };
+    const nameField = () => screen.getByTestId('spec-visual-entry-input') as HTMLInputElement;
+    const known = () =>
+      screen.queryAllByTestId('spec-visual-value-known-option').map((option) => option.getAttribute('data-value'));
+    const marked = (field: HTMLInputElement) => field.closest('.ant-input-status-error') !== null;
+    const options = () => screen.getAllByTestId('spec-visual-value-pick-option');
+
+    it('ends the parameters, and the headers among them, with the press that writes one more, and the one that names a reusable one where there is one to name', () => {
+      sayNotes();
+      renderFace();
+      // An operation that says no parameter: its two lists stand all the same, each empty but for its presses.
+      // Of the two reusable parameters its path shares one with it already, and neither is a header.
+      openDeleted();
+      expect(feet(DELETE_NOTE)).toEqual([
+        ['Parameters', 'Add parameter', 'Use existing'],
+        ['Headers', 'Add header'],
+      ]);
+      // This one names the first already, and its address has no place for the other, which the path carries.
+      open();
+      expect(feet(LIST_NOTES)).toEqual([
+        ['Parameters', 'Add parameter'],
+        ['Headers', 'Add header'],
+      ]);
+    });
+
+    it('asks the tab for a parameter under the name typed, by where the list is written, and never for one it holds', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'Add parameter'));
+      expect(nameField().value).toBe('');
+      // The address has no name in braces: none is known.
+      expect(known()).toEqual([]);
+      // A name the list holds in the query already — written in place, or through a reference — is marked.
+      for (const taken of ['tag', 'limit']) {
+        fireEvent.change(nameField(), { target: { value: taken } });
+        expect(marked(nameField()), taken).toBe(true);
+      }
+      fireEvent.keyDown(nameField(), ENTER);
+      expect(asked.onItem).not.toHaveBeenCalled();
+      // One another place carries is a name the query takes.
+      fireEvent.click(pressOf(LIST_NOTES, 'Add parameter'));
+      fireEvent.change(nameField(), { target: { value: 'session' } });
+      expect(marked(nameField())).toBe(false);
+      fireEvent.change(nameField(), { target: { value: ' cursor ' } });
+      fireEvent.keyDown(nameField(), ENTER);
+      expect(asked.onItem.mock.calls).toEqual([[{ path: LISTED, name: 'cursor' }]]);
+      expect(asked.onListed).not.toHaveBeenCalled();
+      expect(openRows()).toEqual([LIST_NOTES]);
+      // The press stands again, and has the focus back.
+      expect(document.activeElement).toBe(pressOf(LIST_NOTES, 'Add parameter'));
+    });
+
+    it('asks for a header among the headers, over the ones a call is likeliest to carry, and never for a text HTTP writes none as', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'Add header'));
+      expect(known()).toEqual(expect.arrayContaining(['Accept-Language', 'Idempotency-Key', 'If-Match']));
+      for (const refused of ['Retry After', 'X-Count:']) {
+        fireEvent.change(nameField(), { target: { value: refused } });
+        expect(marked(nameField()), refused).toBe(true);
+      }
+      fireEvent.change(nameField(), { target: { value: 'If-None-Match' } });
+      expect(marked(nameField())).toBe(false);
+      fireEvent.keyDown(nameField(), ENTER);
+      expect(asked.onItem.mock.calls).toEqual([[{ path: LISTED, name: 'If-None-Match', carried: 'header' }]]);
+    });
+
+    it('lists under the field the names the address has in braces that no parameter says yet', () => {
+      // The path says its own `noteId`: the operation need not say it again.
+      sayNotes();
+      const asked = asks();
+      const view = render(<Face {...asked} />);
+      openDeleted();
+      fireEvent.click(pressOf(DELETE_NOTE, 'Add parameter'));
+      expect(known()).toEqual([]);
+      view.unmount();
+      const unsaid = NOTES_HTTP.replace(SHARED, '');
+      if (unsaid === NOTES_HTTP) throw new Error('the fixture writes its path’s parameters otherwise');
+      sayOutline(unsaid, false, 'yaml', 'openapi-3.1');
+      render(<Face {...asked} />);
+      openDeleted();
+      fireEvent.click(pressOf(DELETE_NOTE, 'Add parameter'));
+      expect(known()).toEqual(['noteId']);
+      fireEvent.click(screen.getByTestId('spec-visual-value-known-option'));
+      expect(asked.onItem.mock.calls).toEqual([[{ path: DELETED, name: 'noteId' }]]);
+    });
+
+    it('opens the list of the reusable parameters the operation does not name, and asks the tab for the one picked', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      openDeleted();
+      fireEvent.click(pressOf(DELETE_NOTE, 'Use existing'));
+      expect(options().map((option) => option.getAttribute('data-value'))).toEqual(['#/components/parameters/limit']);
+      // A parameter reads by its name, with where a call carries it beside it.
+      expect(options()[0].textContent).toBe('limitquery');
+      fireEvent.click(options()[0]);
+      expect(asked.onListed.mock.calls).toEqual([
+        [{ path: DELETED, written: '#/components/parameters/limit', listed: true }],
+      ]);
+      expect(asked.onItem).not.toHaveBeenCalled();
+      // The last there was to name takes the press with it: the page has the focus.
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    });
+
+    it('gives none where the list of reusable parameters is closed by Escape', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      openDeleted();
+      fireEvent.click(pressOf(DELETE_NOTE, 'Use existing'));
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
+      expect(asked.onListed).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(pressOf(DELETE_NOTE, 'Use existing'));
+    });
+
+    it('lists one the path carries where the address has its name in braces and the path does not share it, and keeps the focus on the press while another is left', () => {
+      const unsaid = NOTES_HTTP.replace(SHARED, '');
+      if (unsaid === NOTES_HTTP) throw new Error('the fixture writes its path’s parameters otherwise');
+      sayOutline(unsaid, false, 'yaml', 'openapi-3.1');
+      const asked = asks();
+      render(<Face {...asked} />);
+      openDeleted();
+      fireEvent.click(pressOf(DELETE_NOTE, 'Use existing'));
+      expect(options().map((option) => option.textContent)).toEqual(['noteIdpath', 'limitquery']);
+      fireEvent.click(options()[0]);
+      expect(asked.onListed.mock.calls).toEqual([
+        [{ path: DELETED, written: '#/components/parameters/noteId', listed: true }],
+      ]);
+      expect(document.activeElement).toBe(pressOf(DELETE_NOTE, 'Use existing'));
+    });
+
+    it('has no "Use existing" once the operation names every reusable parameter it can', () => {
+      sayNotes();
+      renderFace();
+      openDeleted();
+      const gone = "        '204':\n          description: The note is deleted\n";
+      const next = NOTES_HTTP.replace(
+        gone,
+        `${gone}      parameters:\n        - $ref: '#/components/parameters/limit'\n`,
+      );
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([DELETE_NOTE]);
+      expect(feet(DELETE_NOTE)).toEqual([
+        ['Parameters', 'Add parameter'],
+        ['Headers', 'Add header'],
+      ]);
+      expect(fieldsOf(DELETE_NOTE).some((text) => text?.startsWith('limit'))).toBe(true);
+    });
+
+    it('draws no press under the parameters an operation takes from its path: they are the path’s to change', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('paths', 'path:/notes/{noteId}', READ_NOTE);
+      const shared = within(rowOf(READ_NOTE))
+        .getAllByTestId('spec-card-field')
+        .find((field) => field.getAttribute('data-field') === 'noteId');
+      expect(shared?.closest('section')?.querySelector('[data-testid="spec-card-another"]')).toBeNull();
+      // Its own two lists stand over them, empty.
+      expect(feet(READ_NOTE).map(([heading]) => heading)).toEqual(['Parameters', 'Headers']);
+    });
+
+    it('reads the header the tab then writes, in its list with the press after it', () => {
+      sayNotes();
+      renderFace();
+      open();
+      const next = NOTES_HTTP.replace(
+        SESSION,
+        `${SESSION}        - name: If-Match\n          in: header\n          schema:\n            type: string\n`,
+      );
+      expect(next).not.toBe(NOTES_HTTP);
+      act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
+      expect(openRows()).toEqual([LIST_NOTES]);
+      expect(feet(LIST_NOTES)).toEqual([
+        ['Parameters', 'Add parameter'],
+        ['Headers', 'Add header'],
+      ]);
+      const header = within(rowOf(LIST_NOTES))
+        .getAllByTestId('spec-card-field')
+        .find((field) => field.getAttribute('data-field') === 'If-Match');
+      // Its type is the page's press, as any schema's the operation writes itself.
+      expect(header === undefined ? null : within(header).queryByTestId('spec-visual-value')).not.toBeNull();
+      const foot = pressOf(LIST_NOTES, 'Add header').closest('[data-testid="spec-card-another"]');
+      expect(header?.compareDocumentPosition(foot as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('gives a reusable path item’s row and a webhook’s operation the same presses', () => {
+      sayNotes();
+      renderFace();
+      sayCaret('components', 'components:pathItems', 'component:pathItems:me');
+      expect(feet('component:pathItems:me').map(([heading]) => heading)).toEqual(['Parameters', 'Headers']);
+      sayCaret('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
+      expect(feet('webhook:noteChanged:operation:post').map(([heading]) => heading)).toEqual(['Parameters', 'Headers']);
+    });
+
+    it('draws none of it where the text takes no item there: parameters written in braces', () => {
+      const braces = NOTES_HTTP.replace(
+        '      operationId: deleteNote\n',
+        '      operationId: deleteNote\n      parameters: []\n',
+      );
+      if (braces === NOTES_HTTP) throw new Error('the fixture writes its last operation otherwise');
+      sayOutline(braces, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      openDeleted();
+      expect(presses(DELETE_NOTE)).toEqual([]);
+      expect(feet(DELETE_NOTE)).toEqual([]);
+    });
+
+    it('draws none of it on a text that takes no edit from the page: one written in JSON', () => {
+      sayNotes('json');
+      renderFace();
+      openDeleted();
+      expect(presses(DELETE_NOTE)).toEqual([]);
+      open();
+      expect(presses(LIST_NOTES)).toEqual([]);
+      // The parameters the operation says read as before, under their heading alone.
+      expect(fieldsOf(LIST_NOTES).some((text) => text?.startsWith('tag'))).toBe(true);
     });
   });
 

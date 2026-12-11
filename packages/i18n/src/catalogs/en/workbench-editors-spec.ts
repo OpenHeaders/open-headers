@@ -201,6 +201,9 @@ export const workbenchEditorsSpec = {
   // What the press at the foot of a response's headers, and of a body's content types, writes another of.
   'workbench.editors.spec.visual.another.header': 'Add header',
   'workbench.editors.spec.visual.another.contentType': 'Add content type',
+  // The two presses at the foot of an operation's parameters: one writes a parameter, one names a reusable one.
+  'workbench.editors.spec.visual.another.parameter': 'Add parameter',
+  'workbench.editors.spec.visual.another.existing': 'Use existing',
   // Whose an operation's ways to sign in are: the three members of the choice beside their heading.
   'workbench.editors.spec.visual.ways.document': 'The document’s',
   'workbench.editors.spec.visual.ways.own': 'Its own',

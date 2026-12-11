@@ -197,6 +197,20 @@ export function takesEntriesAt(reading: SpecReading, at: readonly string[]): boo
   return refOf(valueAt(reading.root, holder)) === undefined && reading.takesFieldsAt(holder);
 }
 
+/**
+ * Whether a page can write by itself an item more into the list a
+ * place is of: a list the text takes an item into, which — where the
+ * text writes nothing there yet — is one under what holds it, which
+ * then takes the list's key with its first item. What is written as a
+ * reference says what another says, and takes no key of its own.
+ */
+export function takesItemAt(reading: SpecReading, at: readonly string[]): boolean {
+  if (at.length === 0 || !reading.takesItemsAt(at)) return false;
+  if (valueAt(reading.root, at) !== undefined) return true;
+  const holder = at.slice(0, -1);
+  return refOf(valueAt(reading.root, holder)) === undefined && reading.takesFieldsAt(holder);
+}
+
 /** The outline keys of the rows that stand somewhere in the text. */
 export function heldOutlineKeys(groups: readonly SpecOutlineNode[]): Set<string> {
   const keys = new Set<string>();
