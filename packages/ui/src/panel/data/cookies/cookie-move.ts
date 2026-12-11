@@ -57,12 +57,21 @@ export function cookieSaveUrl(
 }
 
 /**
- * Whether a new cookie's Save would replace a cookie its jar already
- * holds at that place — what its form says before the Save. `false`
- * until the jar is read.
+ * The cookie a new cookie's Save would replace: the one its jar already
+ * holds at that place — what its form says before the Save, and can
+ * point at. `null` until the jar is read, and where the place is free.
  */
+export function heldCookieAtPlace(
+  form: CookieEditFormValues,
+  jar: readonly SiteJarCookie[] | null,
+): SiteJarCookie | null {
+  if (jar === null) return null;
+  return cookieAtPlace(jar, predictedJarKey(form, cookieJarEngine())) ?? null;
+}
+
+/** Whether a new cookie's Save would replace a cookie its jar already holds. */
 export function replacesHeldCookie(form: CookieEditFormValues, jar: readonly SiteJarCookie[] | null): boolean {
-  return jar !== null && cookieAtPlace(jar, predictedJarKey(form, cookieJarEngine())) !== undefined;
+  return heldCookieAtPlace(form, jar) !== null;
 }
 
 export interface CookiePlacement {

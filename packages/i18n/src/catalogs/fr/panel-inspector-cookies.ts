@@ -201,6 +201,7 @@ export const panelInspectorCookies = {
     'Ce cookie a été supprimé dans le navigateur pendant que le formulaire était ouvert — Enregistrer le ' + 'réécrit.',
   'panel.inspector.cookies.edit.replacesNote':
     'Un cookie avec ce nom, ce domaine et ce chemin existe déjà — Enregistrer le remplace.',
+  'panel.inspector.cookies.edit.goToCookie': 'Aller au cookie',
   'panel.inspector.cookies.edit.openInTab': 'Ouvrir dans un nouvel onglet',
   'panel.inspector.cookies.edit.openDirtyTitle':
     "Enregistrez ou annulez d'abord vos modifications — le document s'ouvre depuis la réserve du navigateur",

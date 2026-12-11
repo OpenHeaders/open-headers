@@ -48,7 +48,15 @@
  *
  * A new cookie whose name, domain and path a cookie already holds
  * REPLACES that cookie, as a cookie a page sets does. The form says so
- * before the Save, held against the jar the cookie would join.
+ * before the Save, held against the jar the cookie would join, and
+ * where the host can show a jar row the sentence ends in a link to
+ * that cookie's row in Storage.
+ *
+ * Every sentence on what Save does — why it waits, what the browser
+ * will change, what it replaces, why a write did not go through — is
+ * drawn in the form's foot, over the buttons and outside what scrolls,
+ * as the cookie's document draws them beside its own Save: a form
+ * taller than its room never has one under its fold.
  *
  * A form that holds changes is KEPT when the popover closes — a click
  * outside must not cost what was typed. The popover hides it instead of
@@ -86,21 +94,18 @@ import {
   jarKeysSameCookie,
   mergeEditFormWithCanonical,
 } from '../../../data/cookies/cookie-edit';
+import { jarUrlOrigin } from '../../../data/cookies/cookie-hosts';
 import {
   type CookieWriteResult,
   cookieJarEngine,
   fetchSiteJarCookiesOnce,
   type JarCookieEdit,
   type JarCookieKey,
+  jarCookieRowKey,
   type SiteJarCookie,
   subscribeCookieJar,
 } from '../../../data/cookies/cookie-jar-cache';
-import {
-  cookieSaveUrl,
-  keepsCookiePlace,
-  placeCookie,
-  replacesHeldCookie,
-} from '../../../data/cookies/cookie-move';
+import { cookieSaveUrl, heldCookieAtPlace, keepsCookiePlace, placeCookie } from '../../../data/cookies/cookie-move';
 import {
   type CookiePasteFill,
   fillChangedNothing,
@@ -113,6 +118,7 @@ import {
 import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
 import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
 import { useJoinedSiteJar, useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
+import { useRevealCookiesInStorage } from '../../../data/storage-reveal-intent';
 import { useDocumentSync } from '../../../data/storage/use-document-sync';
 import { CookieEditFields, useCookieFieldResolution } from './CookieEditFields';
 import { CookiePasteField } from './CookiePasteField';
@@ -142,7 +148,7 @@ interface FormBodyProps {
    *  while it is closed. */
   open: boolean;
   busy: boolean;
-  /** Viewport-fit cap (room beneath the trigger); the form scrolls inside it. */
+  /** Viewport-fit cap (the room on the trigger's side); the fields scroll inside it, over the foot. */
   maxHeight?: number;
   /** Set when the edit opens on the LIVE jar value and the clicked row
    *  captured a different one — renders the Request Rules-style "value
@@ -298,8 +304,17 @@ function CookieEditFormBody({
   // scope's, or its own host's once Domain names another site. A kept
   // form reads nothing while it is closed.
   const joinsJar = mode === 'add' && open && !listing && scopeUrl !== undefined && resolvedForm.domain.trim() !== '';
-  const joinedJar = useJoinedSiteJar(joinsJar ? cookieSaveUrl(resolvedForm, null, scopeUrl, scopeUrl) : undefined);
-  const replaces = joinsJar && replacesHeldCookie(resolvedForm, joinedJar);
+  const joinedUrl = joinsJar ? cookieSaveUrl(resolvedForm, null, scopeUrl, scopeUrl) : undefined;
+  const joinedJar = useJoinedSiteJar(joinedUrl);
+  const replaced = joinsJar ? heldCookieAtPlace(resolvedForm, joinedJar) : null;
+  // The sentence's link: Storage's Cookies with that cookie's row
+  // highlighted, its host among the listed ones. The form stays as it is.
+  const revealCookies = useRevealCookiesInStorage();
+  const replacedOrigin = joinedUrl === undefined ? null : jarUrlOrigin(joinedUrl);
+  const goToReplaced =
+    replaced === null || revealCookies === null || replacedOrigin === null
+      ? null
+      : (): void => revealCookies({ rows: [jarCookieRowKey(replaced)], origin: replacedOrigin });
 
   // The last single-cookie paste, tracked FIELD BY FIELD against the
   // form as it is now: a paste replaces everything it states, but the
@@ -470,99 +485,107 @@ function CookieEditFormBody({
   };
 
   return (
-    <div
-      className="dt-cookie-edit-popover dt-scrollbar"
-      style={maxHeight != null ? { maxHeight, overflowY: 'auto', overscrollBehavior: 'none' } : undefined}
-    >
-      <div className="dt-cookie-edit-popover-title">
-        {mode === 'add' ? t('panel.inspector.cookies.cta.addCookie') : t('panel.inspector.cookies.edit.editTitle')}
-        {valueNote && (
-          <span className="dt-exec-badge dt-exec-badge--rule-modified" title={valueNote}>
-            {t('panel.inspector.cookies.edit.valueChanged')}
-          </span>
-        )}
-      </div>
-      {conflictTier.banner}
-      {conflictTier.dialog}
-      {gone && (
-        <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.goneNote')}</div>
-      )}
-      {mode === 'add' && (
-        <CookiePasteField
-          fill={activeFill}
-          onPasted={fillFromPasted}
-          onUndo={() => {
-            if (activeFill !== null) setValues(undoFill(values, activeFill));
-            setPasteFill(null);
-          }}
-          disabled={busy}
-          listed={pasteBatch.total}
-          onList={batch !== undefined ? listPasted : undefined}
-        />
-      )}
-      {pasteBatch.node}
-      <CookieEditFields
-        values={values}
-        fields={fields}
-        set={set}
-        busy={busy}
-        affixes={mode === 'add' ? filledAffixes : conflictTier.affixes}
-        omitIdentity={listing}
-      />
-      {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
-      {!listing &&
-        constraintError === null &&
-        writeCheck.notes.map((note) => (
-          <div key={note} className="dt-cookie-edit-note">
-            {note}
-          </div>
-        ))}
-      {replaces && constraintError === null && (
-        <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.replacesNote')}</div>
-      )}
-      {refusalNote !== null && (
-        <div className="dt-cookie-edit-note" role="alert">
-          {refusalNote}
+    <div className="dt-cookie-edit-popover" style={maxHeight != null ? { maxHeight } : undefined}>
+      <div className="dt-cookie-edit-scroll dt-scrollbar">
+        <div className="dt-cookie-edit-popover-title">
+          {mode === 'add' ? t('panel.inspector.cookies.cta.addCookie') : t('panel.inspector.cookies.edit.editTitle')}
+          {valueNote && (
+            <span className="dt-exec-badge dt-exec-badge--rule-modified" title={valueNote}>
+              {t('panel.inspector.cookies.edit.valueChanged')}
+            </span>
+          )}
         </div>
-      )}
+        {conflictTier.banner}
+        {conflictTier.dialog}
+        {mode === 'add' && (
+          <CookiePasteField
+            fill={activeFill}
+            onPasted={fillFromPasted}
+            onUndo={() => {
+              if (activeFill !== null) setValues(undoFill(values, activeFill));
+              setPasteFill(null);
+            }}
+            disabled={busy}
+            listed={pasteBatch.total}
+            onList={batch !== undefined ? listPasted : undefined}
+          />
+        )}
+        {pasteBatch.node}
+        <CookieEditFields
+          values={values}
+          fields={fields}
+          set={set}
+          busy={busy}
+          affixes={mode === 'add' ? filledAffixes : conflictTier.affixes}
+          omitIdentity={listing}
+        />
+      </div>
 
-      <div className="dt-cookie-edit-actions">
-        {hasOpenLink && (
-          <span
-            className="dt-cookie-edit-open"
-            title={
-              openHeld
-                ? t('panel.inspector.cookies.edit.openDirtyTitle')
-                : t('panel.inspector.cookies.edit.openTitle')
-            }
-          >
-            <Button type="link" size="small" disabled={busy || openHeld} onClick={openInTab}>
-              {t('panel.inspector.cookies.edit.openInTab')} →
+      <div className="dt-cookie-edit-foot">
+        {gone && <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.goneNote')}</div>}
+        {pasteBatch.notes}
+        {!listing && constraintError !== null && <div className="dt-cookie-edit-note">{constraintError}</div>}
+        {!listing &&
+          constraintError === null &&
+          writeCheck.notes.map((note) => (
+            <div key={note} className="dt-cookie-edit-note">
+              {note}
+            </div>
+          ))}
+        {replaced !== null && constraintError === null && (
+          <div className="dt-cookie-edit-note">
+            {t('panel.inspector.cookies.edit.replacesNote')}
+            {goToReplaced !== null && (
+              <button type="button" className="dt-cookie-edit-goto" onClick={goToReplaced}>
+                {t('panel.inspector.cookies.edit.goToCookie')} →
+              </button>
+            )}
+          </div>
+        )}
+        {refusalNote !== null && (
+          <div className="dt-cookie-edit-note" role="alert">
+            {refusalNote}
+          </div>
+        )}
+
+        <div className="dt-cookie-edit-actions">
+          {hasOpenLink && (
+            <span
+              className="dt-cookie-edit-open"
+              title={
+                openHeld
+                  ? t('panel.inspector.cookies.edit.openDirtyTitle')
+                  : t('panel.inspector.cookies.edit.openTitle')
+              }
+            >
+              <Button type="link" size="small" disabled={busy || openHeld} onClick={openInTab}>
+                {t('panel.inspector.cookies.edit.openInTab')} →
+              </Button>
+            </span>
+          )}
+          {holdsChanges && (
+            <Button type="link" size="small" className="dt-cookie-edit-discard" disabled={busy} onClick={onDiscard}>
+              {t('panel.inspector.cookies.edit.discard')}
             </Button>
-          </span>
-        )}
-        {holdsChanges && (
-          <Button type="link" size="small" className="dt-cookie-edit-discard" disabled={busy} onClick={onDiscard}>
-            {t('panel.inspector.cookies.edit.discard')}
-          </Button>
-        )}
-        <Tooltip
-          title={<ShortcutHintTitle label={saveLabel}>{saveText}</ShortcutHintTitle>}
-          placement="bottomRight"
-          zIndex={1090}
-        >
-          <Button
-            size="small"
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={runSave}
-            disabled={!canSave}
-            loading={busy}
-            style={{ fontSize: 11, ...(canSave ? { background: saveAccent, borderColor: saveAccent } : {}) }}
+          )}
+          <Tooltip
+            title={<ShortcutHintTitle label={saveLabel}>{saveText}</ShortcutHintTitle>}
+            placement="bottomRight"
+            zIndex={1090}
           >
-            {saveText}
-          </Button>
-        </Tooltip>
+            <Button
+              size="small"
+              type="primary"
+              icon={<SaveOutlined />}
+              onClick={runSave}
+              disabled={!canSave}
+              loading={busy}
+              style={{ fontSize: 11, ...(canSave ? { background: saveAccent, borderColor: saveAccent } : {}) }}
+            >
+              {saveText}
+            </Button>
+          </Tooltip>
+        </div>
       </div>
     </div>
   );

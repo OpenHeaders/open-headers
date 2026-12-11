@@ -158,6 +158,12 @@
  *      not sent fills Name and Value alone. Under a pasted list one
  *      sentence says what Save does with names and values, another what
  *      it does with whole cookies — each where the list holds its kind.
+ *  35. The sentences on what Save does are drawn beside Save, outside
+ *      what scrolls: in a page too short for the form, why Save waits
+ *      and what Save replaces are in sight with the button. The
+ *      "replaces" sentence ends in "Go to cookie", which shows that
+ *      cookie's row highlighted in Storage's Cookies — from Storage's
+ *      Add and from a request's — and leaves the form as it is.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -2456,6 +2462,88 @@ test('one pasted name and value fills the form as the cookie the page is already
       await chrome.cookies.remove({ url: `http://${host}/`, name: `${name}_new` });
     },
     { site: SITE, host: APP_HOST, name: NAME },
+  );
+});
+
+test('what Save does is said beside Save in a page too short for the form, and "Go to cookie" shows the cookie a Save replaces', async () => {
+  const NAME = 'oh_beside_save';
+  const NOTE = 'A cookie with this name, domain and path already exists — Save replaces it.';
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) =>
+      chrome.cookies.set({ url: `http://${host}/`, name, value: 'held', httpOnly: true }),
+    { host: APP_HOST, name: NAME },
+  );
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const held = twinRows(APP_HOST, NAME);
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(held).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const save = form.getByRole('button', { name: 'Save' });
+  const goTo = form.getByRole('button', { name: 'Go to cookie →' });
+  const chip = panelPage.locator('.dt-storage-highlight-chip');
+
+  // The page alone made short, as in the narrow-pane leg: the form has less room than it is tall.
+  const page = await panelPage.evaluate(() => ({ width: window.innerWidth }));
+  const cdp = await context.newCDPSession(panelPage);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: page.width,
+    height: 600,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    await panelPage.locator('button.dt-storage-add').click();
+    await retypeCookieField(form, 'Name', `__Secure-${NAME}`);
+    await retypeCookieField(form, 'Value', 'v');
+    const fields = form.locator('.dt-cookie-edit-scroll');
+    expect(await fields.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(form.getByText('__Secure- cookies must have the Secure flag on.')).toBeInViewport();
+    await expect(save).toBeDisabled();
+    await expect(save).toBeInViewport();
+
+    // The held name: what Save replaces is in sight with Save, and its link shows that cookie's row.
+    await retypeCookieField(form, 'Name', NAME);
+    await expect(form.getByText(NOTE)).toBeInViewport();
+    await expect(save).toBeEnabled();
+    await goTo.click();
+    await expect(held).toHaveClass(/dt-storage-row--highlighted/);
+    await expect(chip).toContainText('Highlighted: 1');
+    await expect(form.getByText(NOTE)).toBeInViewport();
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.detach();
+  }
+  // Discard, then a press outside — on the chip, which takes the highlight off — closes the form.
+  await form.getByRole('button', { name: 'Discard' }).click();
+  await chip.click();
+  await expect(held).not.toHaveClass(/dt-storage-row--highlighted/);
+  await expect(form).toHaveCount(0);
+
+  // The Add form of a request's Cookies tab ends the sentence in the same link.
+  await sitePage.evaluate(
+    (url: string) => fetch(url, { credentials: 'include' }).then((r) => r.text()),
+    `${APP}/storage/site-cookies?leg=beside`,
+  );
+  await panelPage.locator('.dt-row').filter({ hasText: 'leg=beside' }).last().click();
+  await panelPage.getByRole('tab', { name: 'Cookies', exact: true }).click();
+  await panelPage.locator('.dt-cookies-pane:visible button.dt-btn', { hasText: /^Add cookie$/ }).click();
+  await retypeCookieField(form, 'Name', NAME);
+  await expect(form).toContainText(NOTE);
+  await goTo.click();
+  await expect(held).toHaveClass(/dt-storage-row--highlighted/);
+  await expect(form).toContainText(NOTE);
+  await form.getByRole('button', { name: 'Discard' }).click();
+  await chip.click();
+  // The request is left on Headers, as the legs before leave it.
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
+    { host: APP_HOST, name: NAME },
   );
 });
 

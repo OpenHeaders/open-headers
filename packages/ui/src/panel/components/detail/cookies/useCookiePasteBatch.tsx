@@ -7,8 +7,10 @@
  * Every row says what Save does with it — a new cookie, or a write onto
  * one the jar already holds (see `planPastedCookie`): a name and value
  * leave that cookie its identity and attributes, a cookie pasted whole
- * is written as it states. The note under the rows says each of the two
- * where the list holds a row of that kind. Still a transform until Save:
+ * is written as it states. One sentence says each of the two where the
+ * list holds a row of that kind (`notes`) — the form draws them beside
+ * its Save, with its other sentences on what Save does. Still a
+ * transform until Save:
  * the rows are a plan over the live shared fields, so fixing a field a
  * row trips on (a `__Host-` name wanting Secure) frees that row. Save
  * writes the checked rows in order and keeps the form open on any
@@ -54,6 +56,8 @@ export interface CookiePasteBatch {
   /** Write the checked rows; resolves whether every one landed. */
   save: () => Promise<boolean>;
   node: ReactNode;
+  /** What Save does with each kind of row the list holds. */
+  notes: ReactNode;
 }
 
 const NO_ROWS: ReadonlySet<number> = new Set();
@@ -178,14 +182,20 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
             </div>
           ))}
         </div>
+      </div>
+    );
+
+  const notes =
+    cookies === null ? null : (
+      <>
         {cookies.some((cookie) => cookie.stated === undefined) && (
           <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.sharedNote')}</div>
         )}
         {cookies.some((cookie) => cookie.stated !== undefined) && (
           <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.wholeNote')}</div>
         )}
-      </div>
+      </>
     );
 
-  return { total: cookies === null ? null : cookies.length, savable: checked.length, list, save, node };
+  return { total: cookies === null ? null : cookies.length, savable: checked.length, list, save, node, notes };
 }

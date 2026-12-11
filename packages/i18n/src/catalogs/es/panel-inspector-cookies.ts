@@ -204,6 +204,7 @@ export const panelInspectorCookies = {
     'Esta cookie se eliminó en el navegador mientras el formulario estaba abierto — Guardar la vuelve a ' + 'escribir.',
   'panel.inspector.cookies.edit.replacesNote':
     'Ya existe una cookie con este nombre, dominio y ruta — Guardar la reemplaza.',
+  'panel.inspector.cookies.edit.goToCookie': 'Ir a la cookie',
   'panel.inspector.cookies.edit.openInTab': 'Abrir en una pestaña nueva',
   'panel.inspector.cookies.edit.openDirtyTitle':
     'Guarda o cancela tus cambios primero — el documento se abre desde el tarro del navegador',

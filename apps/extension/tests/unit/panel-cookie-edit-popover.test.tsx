@@ -20,7 +20,11 @@
  * hover actions under an open form by it.
  *
  * A new cookie at a place a cookie already holds says before the Save
- * that it replaces that cookie.
+ * that it replaces that cookie, and the sentence ends in a link that
+ * shows that cookie's row in Storage where the host can show one.
+ *
+ * Every sentence on what Save does is drawn in the form's foot, over
+ * the buttons and outside what scrolls.
  *
  * One pasted name and value is held against the jar as each of a pasted
  * list is: a name the page is already sent fills the form as that cookie
@@ -37,16 +41,22 @@ import { deleteKeyForRow, emptyEditForm, jarCookieToEditForm } from '@openheader
 import {
   __resetCookieJarCacheForTests,
   invalidateJarCache,
+  jarCookieRowKey,
   type SiteJarCookie,
   setCookieJarWriter,
   setSiteCookieJarFetcher,
 } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
 import { jarToRow } from '@openheaders/ui/panel/data/cookies/cookie-model';
+import {
+  StorageRevealIntentProvider,
+  useRegisterCookieRevealer,
+} from '@openheaders/ui/panel/data/storage-reveal-intent';
 // The popover's save chord reads `keyboard.save` from the settings
 // registry — import the schema barrel for its side effects.
 import '@openheaders/ui/workbench/settings/schema';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The conflict chip's resolve popover rides antd Popover →
@@ -988,7 +998,7 @@ describe('paste checklist (add mode, several cookies)', () => {
     expect(screen.queryByText('Cookies read: 2')).toBeNull();
   });
 
-  it('says under the rows what Save does with each kind of cookie the list holds', async () => {
+  it('says what Save does with each kind of cookie the list holds', async () => {
     const PAIRS = 'New cookies take the attributes below. Existing ones keep theirs and only change value.';
     const WHOLE = 'Whole cookies are saved as pasted — an existing one is replaced entirely.';
     renderBatchPopover();
@@ -1200,6 +1210,121 @@ describe('a new cookie at a place a cookie already holds', () => {
     await waitFor(() => expect(valueInput().value).toBe('abc'));
     fireEvent.change(valueInput(), { target: { value: 'next' } });
     expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('ends in a link that shows that cookie’s row in Storage, and the form stays as it is', async () => {
+    const reveal = vi.fn();
+    function Shell({ children }: { children: ReactNode }) {
+      useRegisterCookieRevealer(reveal);
+      return children;
+    }
+    render(
+      <AntApp>
+        <StorageRevealIntentProvider>
+          <Shell>
+            <CookieEditPopover
+              mode="add"
+              canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+              batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn().mockResolvedValue([]) }}
+              onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
+            >
+              <button type="button">Add</button>
+            </CookieEditPopover>
+          </Shell>
+        </StorageRevealIntentProvider>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText('Add cookie');
+
+    fireEvent.change(nameInput(), { target: { value: 'sid' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to cookie →' }));
+
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(reveal).toHaveBeenCalledWith({ rows: [jarCookieRowKey(COOKIE)], origin: 'https://openheaders.io' });
+    expect(nameInput().value).toBe('sid');
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it('draws no link on a host that shows no jar rows', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    fireEvent.change(nameInput(), { target: { value: 'sid' } });
+    await screen.findByText(NOTE);
+    expect(screen.queryByRole('button', { name: /Go to cookie/ })).toBeNull();
+  });
+});
+
+describe('the form’s foot', () => {
+  const PASTE_LABEL = 'Paste a cookie header or code';
+
+  /** The sentence is drawn over the buttons, and is no part of what scrolls. */
+  function expectBesideSave(sentence: HTMLElement): void {
+    const foot = sentence.closest('.dt-cookie-edit-foot');
+    expect(foot).not.toBeNull();
+    expect(foot?.contains(screen.getByRole('button', { name: /Save/ }))).toBe(true);
+    expect(sentence.closest('.dt-cookie-edit-scroll')).toBeNull();
+  }
+
+  function renderAddPopover() {
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: false })}
+          batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn().mockResolvedValue([]) }}
+          onSubmit={vi.fn().mockResolvedValue({ cookie: COOKIE })}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  }
+
+  it('holds what Save replaces and why Save waits, and the fields scroll above it', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+    const name = screen.getByLabelText('cookie name') as HTMLInputElement;
+    expect(name.closest('.dt-cookie-edit-scroll')).not.toBeNull();
+    expect(name.closest('.dt-cookie-edit-foot')).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'sid' } });
+    expectBesideSave(
+      await screen.findByText('A cookie with this name, domain and path already exists — Save replaces it.'),
+    );
+
+    fireEvent.change(name, { target: { value: '__Secure-sid' } });
+    expectBesideSave(screen.getByText('__Secure- cookies must have the Secure flag on.'));
+    expect((screen.getByRole('button', { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('holds what Save does with each kind of a pasted list', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    fireEvent.paste(screen.getByLabelText(PASTE_LABEL), {
+      clipboardData: { getData: () => 'Cookie: sid=rotated\nSet-Cookie: user=john.doe; Path=/' },
+    });
+    await screen.findByText('Replaces');
+    expectBesideSave(
+      screen.getByText('New cookies take the attributes below. Existing ones keep theirs and only change value.'),
+    );
+    expectBesideSave(screen.getByText('Whole cookies are saved as pasted — an existing one is replaced entirely.'));
+    expect(screen.getByText('Replaces').closest('.dt-cookie-edit-scroll')).not.toBeNull();
+  });
+
+  it('holds the word that a cookie deleted under an edit is written back', async () => {
+    let rows: readonly SiteJarCookie[] = [COOKIE];
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve(rows)));
+    renderEditPopover(bindingFor());
+
+    await waitFor(() => expect(valueInput().value).toBe('abc'));
+    rows = [];
+    invalidateJarCache();
+
+    expectBesideSave(await screen.findByText(/deleted in the browser/));
   });
 });
 
