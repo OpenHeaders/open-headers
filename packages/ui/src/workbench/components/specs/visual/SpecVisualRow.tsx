@@ -10,7 +10,10 @@
  * window draws it; what the line says as the direction, the mark and
  * the box, the body lists first among the part's fields, each under its
  * own keyword — a schema's type and what it says beside it among them,
- * so the body draws no quiet line: it would say them twice.
+ * so the body draws no quiet line: it would say them twice. Nor does it
+ * draw the address a call goes to where the line holds it in its box;
+ * a row whose line holds none — an operation under its path — has the
+ * address at its body's top.
  *
  * The part's name is what its row is known by, so it takes its room on
  * the line first: the box takes what is left, then the summary, each one
@@ -315,6 +318,8 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <SpecCardSections
             card={card}
             onReveal={onReveal}
+            // A line that holds the box of where its part is reached has said the address.
+            addressSaid={row.place !== undefined}
             drawValue={drawValue}
             drawList={drawList}
             drawText={drawText}

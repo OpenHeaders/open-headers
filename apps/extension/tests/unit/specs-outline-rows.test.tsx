@@ -164,7 +164,7 @@ describe('a spec and its outline rows', () => {
       ['Notes API', 0, undefined, true],
       ['Servers', 1, SPEC_ID, true],
       ['Tags', 1, SPEC_ID, true],
-      ['Paths', 1, SPEC_ID, true],
+      ['Paths / Endpoints', 1, SPEC_ID, true],
       ['Components', 1, SPEC_ID, true],
       ['Security', 1, SPEC_ID, true],
       ['Files', 1, SPEC_ID, true],
@@ -194,7 +194,7 @@ describe('a spec and its outline rows', () => {
     expect(nodes.slice(1).map((node) => [node.label, node.badge])).toEqual([
       ['Servers', undefined],
       ['Tags', undefined],
-      ['Paths', undefined],
+      ['Paths / Endpoints', undefined],
       ['Components', undefined],
       ['Schemas', undefined],
       ['Security Schemes', undefined],
@@ -289,7 +289,7 @@ components:
     expect(nodes.slice(1).map((node) => [textOf(node.icon), node.label, node.depth])).toEqual([
       ['', 'Servers', 1],
       ['', 'Tags', 1],
-      ['', 'Paths', 1],
+      ['', 'Paths / Endpoints', 1],
       ['', '/me', 2],
       // A path written as a reference lists what its path item writes.
       ['GET', 'Read the signed-in person', 3],
@@ -358,7 +358,7 @@ components:
     expect(offers).toEqual([
       'Servers',
       'Tags',
-      'Paths',
+      'Paths / Endpoints',
       '/notes',
       '/notes/{noteId}',
       'Schemas',
@@ -586,7 +586,7 @@ components:
 
     expect(nodesOf(specs, { filterText: 'refund' }).nodes.map((node) => node.label)).toEqual([
       'Billing API',
-      'Paths',
+      'Paths / Endpoints',
       '/charges',
       'Refund a charge',
     ]);
@@ -602,7 +602,7 @@ components:
       'Billing API',
       'Servers',
       'Tags',
-      'Paths',
+      'Paths / Endpoints',
       '/charges',
       'Refund a charge',
       'Components',

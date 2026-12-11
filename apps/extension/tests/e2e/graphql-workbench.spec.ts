@@ -1608,7 +1608,7 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   // The caret in an operation: its card, read from the unsaved text.
   await goToSymbol('GET /memos');
   await expect(title).toHaveText('List memos');
-  await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths › /memos › List memos');
+  await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths / Endpoints › /memos › List memos');
   await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
   await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
   // One response is shown, of what it says one kind, of its body one content type.

@@ -4111,7 +4111,7 @@ describe('an OpenAPI text on the page', () => {
     expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
       'Servers2',
       'Tags2',
-      'Paths3',
+      'Paths / Endpoints3',
       'Webhooks1',
       'Components18',
       'Security2',
@@ -4164,7 +4164,7 @@ describe('an OpenAPI text on the page', () => {
       within(within(rowOf(LIST_NOTES)).getByTestId(testId))
         .getAllByTestId('spec-card-heading')
         .map((heading) => heading.firstElementChild?.textContent);
-    expect(side('spec-card-sent')).toEqual(['Authorization', 'Query Params', 'Cookies']);
+    expect(side('spec-card-sent')).toEqual(['Authorization', 'Parameters']);
     // One status of the responses, one kind of what it says and one content type of its body are drawn.
     expect(side('spec-card-back')).toEqual([
       'Responses',
@@ -4205,6 +4205,87 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf('schema:Note')).queryByTestId('spec-card-strip')).toBeNull();
   });
 
+  it('says an open operation’s address over what it sends, its parameters in one list with each one’s place, and a response’s status code', () => {
+    sayNotes();
+    renderFace();
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    const row = within(rowOf(LIST_NOTES));
+    const sent = row.getByTestId('spec-card-sent');
+    // The address leads what the call sends: what its server gives, then its path.
+    const address = within(sent).getByTestId('spec-card-url');
+    expect(sent.firstElementChild).toBe(address);
+    expect(Array.from(address.children, (part) => [part.getAttribute('data-testid'), part.textContent])).toEqual([
+      ['spec-card-url-server', 'https://{region}.api.openheaders.io/v2'],
+      ['spec-card-url-path', '/notes'],
+    ]);
+    // One list holds the parameters of every place but a header, each saying where a call carries it.
+    const places = within(sent)
+      .getAllByTestId('spec-card-field')
+      .flatMap((line) => {
+        const place = within(line).queryByTestId('spec-card-field-place');
+        return place === null ? [] : [[line.getAttribute('data-field'), place.textContent]];
+      });
+    expect(places).toEqual([
+      ['limit', 'in Query'],
+      ['tag', 'in Query'],
+      ['session', 'in Cookie'],
+    ]);
+    // The reusable parameter a line stands for is named on the type's line, before what it says beside its type.
+    expect(within(sent).getByTestId('spec-card-field-ref').parentElement?.className).toBe('oh-spec-card-prop-facts');
+    // The response shown says its status code on a line of its own, and so does the next one picked.
+    const back = within(row.getByTestId('spec-card-back'));
+    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code200');
+    show(LIST_NOTES, '401');
+    expect(back.getByTestId('spec-card-key').textContent).toBe('Status code401');
+    // A part no call goes to says no address.
+    sayCaret('components', 'components:schemas', 'schema:Note');
+    expect(within(rowOf('schema:Note')).queryByTestId('spec-card-url')).toBeNull();
+  });
+
+  it('lists a content type’s examples by their names down the side, the one picked shown as the code it is', () => {
+    const one = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
+    const text = NOTES_HTTP.replace(
+      one,
+      `${one}                empty:\n                  summary: Nothing yet\n                  value:\n                    items: []\n`,
+    );
+    if (text === NOTES_HTTP) throw new Error('the fixture names its example otherwise');
+    sayOutline(text, false, 'yaml', 'openapi-3.1');
+    renderFace();
+    sayCaret('paths', 'path:/notes', LIST_NOTES);
+    show(LIST_NOTES, 'Examples');
+    const back = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back'));
+    const names = () =>
+      within(back.getByTestId('spec-card-names'))
+        .getAllByTestId('spec-card-turn')
+        .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+    const shown = () => {
+      const aside = within(back.getByTestId('spec-card-aside'));
+      const code = aside.getByTestId('code-editor') as HTMLTextAreaElement;
+      return [
+        aside.queryByTestId('spec-card-stands')?.textContent ?? null,
+        code.value,
+        code.readOnly,
+        code.dataset.language,
+      ];
+    };
+    // The first is shown: the reusable example it stands for, then its value, read only.
+    expect(names()).toEqual(['firstPage*', 'empty']);
+    expect(shown()).toEqual(['→ notePage', 'items: []\nnextCursor: null', true, 'yaml']);
+    // Another picked by its name is the one shown, with the line it says of itself.
+    show(LIST_NOTES, 'empty');
+    expect(names()).toEqual(['firstPage', 'empty*']);
+    expect(shown()).toEqual([null, 'items: []', true, 'yaml']);
+    expect(back.getByTestId('spec-card-aside').textContent).toContain('Nothing yet');
+    // The list says the name: the one shown has no head to say it again.
+    expect(within(back.getByTestId('spec-card-aside')).queryByTestId('spec-card-heading')).toBeNull();
+    // The list is no strip: the strips over it are the statuses, the kinds and the content types still.
+    expect(strips(LIST_NOTES).map((strip) => strip.find((name) => name.endsWith('*')))).toEqual([
+      '200*',
+      'Examples*',
+      'application/json*',
+    ]);
+  });
+
   it('strikes the name of an operation the document says is no longer to be used, and no other', () => {
     sayNotes();
     renderFace();
@@ -4234,7 +4315,7 @@ describe('an OpenAPI text on the page', () => {
     expect(openRows()).toEqual([LIST_NOTES]);
     // Its body is its card: what its line draws first — a keyword the page knows worded — then what a call carries
     // and what comes back.
-    expect(fieldsOf(LIST_NOTES).slice(0, 2)).toEqual(['SummaryList notes', 'operationIdlistNotes']);
+    expect(fieldsOf(LIST_NOTES).slice(0, 2)).toEqual(['SummaryList notes', 'Operation IDlistNotes']);
     const body = within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-body');
     expect(body.textContent).toContain('One page of notes');
     sayCaret('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
@@ -4290,7 +4371,7 @@ describe('an OpenAPI text on the page', () => {
     expect(lacks.map((lack) => lack.textContent)).toEqual([
       'ServersWhere the application is reached: a host and its protocol.Add',
       'TagsA name that groups operations.Add',
-      'PathsAn address that calls go to, with the operations it takes.Add',
+      'Paths / EndpointsAn address that calls go to, with the operations it takes.Add',
       'SchemasA data shape that payloads and headers refer to.Add',
       'Security SchemesHow a client proves who it is to a server.Add',
       'SecurityThe schemes every call must carry.Add',

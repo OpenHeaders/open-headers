@@ -273,7 +273,7 @@ const GenerateCollectionModal: React.FC<GenerateCollectionModalProps> = ({
                   value={choices.folders}
                   options={[
                     { value: 'tags', label: t('workbench.editors.spec.outline.groups.tags') },
-                    { value: 'paths', label: t('workbench.editors.spec.outline.groups.paths') },
+                    { value: 'paths', label: t('workbench.editors.spec.generate.option.paths') },
                     { value: 'none', label: t('workbench.editors.spec.generate.option.none') },
                   ]}
                   onChange={(value) => choose('folders', value)}

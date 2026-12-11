@@ -74,18 +74,18 @@
 
 /* The fields of a schema, and what else a section lists by name: one
  * column a kind of thing said — the name, its type, what the document
- * says beside it, its mark, what a host stands at the line's end — so
- * each stands at one place down the list. */
+ * says beside it, its mark, where a call carries it, what a host stands
+ * at the line's end — so each stands at one place down the list. */
 .oh-spec-card-props {
   display: grid;
-  grid-template-columns: fit-content(40%) fit-content(30%) minmax(0, 1fr) max-content max-content;
+  grid-template-columns: fit-content(40%) fit-content(30%) minmax(0, 1fr) max-content max-content max-content;
   column-gap: 10px;
 }
 
 .oh-spec-card-prop {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content;
+  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content max-content;
   grid-template-columns: subgrid;
   align-items: baseline;
   padding: var(--oh-spec-row-pad) 0;
@@ -113,11 +113,19 @@
   grid-column: 4;
 }
 
-/* The reusable part a field stands for: a line of its own, so no
- * column gives its room to a name of any length. */
+/* The reusable part a field stands for: it leads what the field says
+ * beside its type, in that column, where a name of any length wraps. */
 .oh-spec-card-prop-ref {
-  grid-column: 1 / -1;
-  overflow-wrap: anywhere;
+  margin-inline-end: 8px;
+}
+
+/* Where a call carries a field: quiet words that end at the line's end. */
+.oh-spec-card-prop-place {
+  grid-column: 5;
+  justify-self: end;
+  font-size: var(--oh-spec-small);
+  color: var(--ant-color-text-tertiary);
+  white-space: nowrap;
 }
 
 .oh-spec-card-prop-description {
@@ -298,6 +306,60 @@ button.oh-spec-card-turn.oh-spec-card-turn-on:hover {
 .oh-spec-card-strip-entries .oh-spec-card-turn {
   font-family: 'SF Mono', 'Fira Code', monospace;
   font-size: var(--oh-spec-small);
+}
+
+/* Entries that go by names their author chose: the names down the
+ * side, in a column no wider than a third of the room, the one shown
+ * in the rest. */
+.oh-spec-card-aside {
+  display: grid;
+  grid-template-columns: fit-content(33%) minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+
+.oh-spec-card-names {
+  display: flex;
+  flex-direction: column;
+  row-gap: 2px;
+  min-width: 0;
+}
+
+.oh-spec-card-names .oh-spec-card-turn {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.oh-spec-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oh-spec-card-aside-shown {
+  min-width: 0;
+}
+
+/* The address a call goes to: what its server gives set quiet before
+ * what the part itself adds. */
+.oh-spec-card-address {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--ant-color-fill-tertiary);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: var(--oh-spec-small);
+  overflow-wrap: anywhere;
+}
+
+.oh-spec-card-address-server {
+  color: var(--ant-color-text-tertiary);
+}
+
+/* The path stays whole on a line of its own where the box is too
+ * narrow for both, and breaks only where it is longer than the box. */
+.oh-spec-card-address-path {
+  display: inline-block;
+  max-width: 100%;
 }
 
 /* What a call sends and what comes back: side by side where the card

@@ -292,7 +292,7 @@ const serverCard: PartCard = (reader, base, part, read) => {
   return {
     ...base,
     ...(protocol !== undefined ? { chip: protocol.toUpperCase() } : {}),
-    ...(host !== undefined ? { url: `${host}${text(own(value, 'pathname')) ?? ''}` } : {}),
+    ...(host !== undefined ? { url: { path: `${host}${text(own(value, 'pathname')) ?? ''}` } } : {}),
     ...lineFields(reader.reading, read, ['host', 'pathname', 'protocol']),
     ...describedAt(reading, read),
     sections: [
@@ -332,7 +332,7 @@ const channelCard: PartCard = (reader, base, part, read) => {
   const operations = operationsOn(reading, part);
   return {
     ...base,
-    ...(address !== undefined ? { url: address } : {}),
+    ...(address !== undefined ? { url: { path: address } } : {}),
     ...lineFields(reader.reading, read, ['address']),
     ...describedAt(reading, read),
     sections: [
@@ -463,7 +463,7 @@ const operationCard: PartCard = (reader, base, part, read) => {
   return {
     ...base,
     ...(action !== undefined ? { action } : {}),
-    ...(address !== undefined ? { url: address } : {}),
+    ...(address !== undefined ? { url: { path: address } } : {}),
     // The box is the channel's address, which is the channel's to say: the operation lists its direction alone.
     ...lineFields(reader.reading, read, ['action']),
     ...describedAt(reading, read),

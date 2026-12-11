@@ -2,8 +2,9 @@
  * An operation, the path item it is written under and a callback, as
  * OpenAPI's cards say them.
  *
- * An operation: the URL a call goes to — the first server that applies,
- * its own before its path item's before the document's — how a call
+ * An operation: the address a call goes to — what the first server that
+ * applies gives, its own before its path item's before the document's,
+ * then its path — how a call
  * may sign in, and whose those ways are: the document's where it writes
  * no list, its own where it writes one, none where the list it writes
  * is empty (`openapi-security`); its parameters and those its path item
@@ -41,6 +42,7 @@ import {
   fieldsSection,
   partsSection,
   plainField,
+  type SpecCardAddress,
   type SpecCardField,
   type SpecCardHeading,
   type SpecCardLink,
@@ -190,8 +192,11 @@ export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
   const { under } = part;
   const pathItem = under !== undefined ? reading.read(under) : undefined;
   const subtitle = text(own(value, 'operationId'));
-  const server = firstServerUrl(own(value, 'servers'), own(pathItem?.value, 'servers'), reading.root.servers) ?? '';
-  const called = under?.kind === 'paths' ? `${server.replace(/\/$/, '')}${under.name}` : undefined;
+  const server = (
+    firstServerUrl(own(value, 'servers'), own(pathItem?.value, 'servers'), reading.root.servers) ?? ''
+  ).replace(/\/$/, '');
+  const called: SpecCardAddress | undefined =
+    under?.kind === 'paths' ? { ...(server !== '' ? { server } : {}), path: under.name } : undefined;
   return {
     ...base,
     deprecated: own(value, 'deprecated') === true,

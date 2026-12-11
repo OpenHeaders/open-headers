@@ -338,7 +338,7 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
   });
 
   it('says a parameter of its own by its schema’s type and what it says beside it, under a content type too', () => {
-    const query = labelled('queryParameters');
+    const query = labelled('parameters');
     expect(named(query, 'dryRun')).toMatchObject({
       type: [{ text: 'boolean', at: [...CREATE, 'parameters', '0', 'schema', 'type'] }],
       facts: [{ keyword: 'default', text: 'false', at: [...CREATE, 'parameters', '0', 'schema', 'default'] }],

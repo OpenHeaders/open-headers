@@ -10,9 +10,10 @@
  * line and in its row's letters. A name that is a part of the same text
  * is a link: it moves the caret of the spec's tab there.
  *
- * It words what the card leaves to the view: a fixed heading takes the
- * request editor's own word for that part of a request, a group's name
- * and an operation's direction the sidebar's. A deprecated part reads
+ * It words what the card leaves to the view (`spec-card-words`): a
+ * fixed heading, a group's name and an operation's direction as the
+ * sidebar words them, where a call carries a parameter — said at the
+ * end of the parameter's line. A deprecated part reads
  * struck through, as its row does. Lines of the file, and an example,
  * are drawn as text and never as markup; the lines of another part read
  * where that part is named — a schema a body is of — are drawn as code
@@ -56,15 +57,22 @@
  * stand in for one another are drawn one at a time, under the strip of
  * their names (`SpecCardStrip`): an operation's responses by status, a
  * body's content types, and — as a box with the strip for its head —
- * what a response says by kind. A card that says what comes back from
- * a call stands it beside the rest where it has the room. The letters
+ * what a response says by kind. Entries that go by names their author
+ * chose — a content type's examples — are drawn one at a time too,
+ * their names down the side of the one shown (`SpecCardNames`), which
+ * has no head to say its name again: the part it stands for leads it. A
+ * response says its status code again on a line of its own, a label
+ * and its value. A card that says what comes back from
+ * a call stands it beside the rest where it has the room, with the
+ * address the call goes to in a box at the top of what it sends
+ * (`SpecCardAddress`). The letters
  * are the size of the step its host mounts (`spec-card-sizes`).
  *
  * A section that holds sections — a callback, with the operations an
  * address takes — draws them set in under its heading. A field
  * a section lists by its name says the reusable part it stands for on
- * a line of its own under its first; one that is a label and its value
- * says it after the value.
+ * its type's line, before what it says beside the type; one that is a
+ * label and its value says it after the value.
  *
  * How a call may sign in reads as rows of chips, a row an accepted way:
  * "or" before every row but the first, the schemes a way needs together
@@ -82,8 +90,7 @@
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
-import type { MessageKey } from '@openheaders/i18n';
-import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
+import { useT } from '@openheaders/ui/context/LocaleContext';
 import { demoteImagesToLinks, MarkdownView } from '@openheaders/ui/shared/markdown';
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
 import { Tag, Typography, theme } from 'antd';
@@ -94,92 +101,20 @@ import { specOutlineActionMark, specOutlineGroupLabel } from '../../sidebar/spec
 import type {
   SpecCard,
   SpecCardField,
-  SpecCardHeading,
-  SpecCardHeadingLabel,
   SpecCardLink,
-  SpecCardNote,
   SpecCardScheme,
   SpecCardSection,
   SpecCardTypePart,
   SpecCardWay,
   SpecCardWaysOf,
 } from '../../specs/spec-card';
+import SpecCardAddress from './SpecCardAddress';
 import SpecCardCode from './SpecCardCode';
+import SpecCardNames from './SpecCardNames';
 import SpecCardStrip from './SpecCardStrip';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
+import { factWord, headingText, keyLabelText, noteText, placeText } from './spec-card-words';
 import './spec-card.css';
-
-const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
-  authorization: 'workbench.editors.request.tab.authorization',
-  pathParameters: 'workbench.editors.request.params.pathHeading',
-  queryParameters: 'workbench.editors.request.params.queryHeading',
-  headerParameters: 'workbench.editors.request.tab.headers',
-  cookieParameters: 'workbench.editors.spec.preview.heading.cookies',
-  body: 'workbench.editors.request.tab.body',
-  schema: 'workbench.editors.spec.preview.heading.schema',
-  payload: 'workbench.editors.spec.preview.heading.payload',
-  example: 'workbench.editors.spec.preview.heading.example',
-  responses: 'workbench.editors.spec.preview.heading.responses',
-  reply: 'workbench.editors.spec.preview.heading.reply',
-  operations: 'workbench.editors.spec.outline.groups.operations',
-  variables: 'workbench.editors.spec.preview.heading.variables',
-  usedBy: 'workbench.editors.spec.preview.heading.usedBy',
-};
-
-const NOTE_KEYS: Record<SpecCardNote, MessageKey> = {
-  everyServer: 'workbench.editors.spec.preview.note.everyServer',
-  everyMessage: 'workbench.editors.spec.preview.note.everyMessage',
-  madeFromSchema: 'workbench.editors.spec.preview.note.madeFromSchema',
-  sharedParameters: 'workbench.editors.spec.preview.note.sharedParameters',
-  definedByReference: 'workbench.editors.spec.preview.note.definedByReference',
-};
-
-/**
- * The words for the document's keywords a part's own facts are written
- * under. A keyword with no word here — an extension, a binding's own —
- * reads as the document wrote it.
- */
-const FACT_KEYS: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
-  ['termsOfService', 'workbench.editors.spec.preview.fact.termsOfService'],
-  ['contact', 'workbench.editors.spec.preview.fact.contact'],
-  ['license', 'workbench.editors.spec.preview.fact.license'],
-  ['externalDocs', 'workbench.editors.spec.preview.fact.externalDocs'],
-  ['id', 'workbench.editors.spec.preview.fact.id'],
-  ['defaultContentType', 'workbench.editors.spec.preview.fact.defaultContentType'],
-  ['contentType', 'workbench.editors.spec.preview.fact.contentType'],
-  ['tags', 'workbench.editors.spec.preview.fact.tags'],
-  ['title', 'workbench.editors.spec.preview.fact.title'],
-  ['summary', 'workbench.editors.spec.preview.fact.summary'],
-  ['host', 'workbench.editors.spec.preview.fact.host'],
-  ['pathname', 'workbench.editors.spec.preview.fact.pathname'],
-  ['protocol', 'workbench.editors.spec.preview.fact.protocol'],
-  ['protocolVersion', 'workbench.editors.spec.preview.fact.protocolVersion'],
-  ['address', 'workbench.editors.spec.preview.fact.address'],
-  ['action', 'workbench.editors.spec.preview.fact.action'],
-  ['channel', 'workbench.editors.spec.preview.fact.channel'],
-  ['messages', 'workbench.editors.spec.preview.fact.messages'],
-  ['name', 'workbench.editors.spec.preview.fact.name'],
-  ['location', 'workbench.editors.spec.preview.fact.location'],
-  ['type', 'workbench.editors.spec.preview.fact.type'],
-  ['scheme', 'workbench.editors.spec.preview.fact.scheme'],
-  ['bearerFormat', 'workbench.editors.spec.preview.fact.bearerFormat'],
-  ['openIdConnectUrl', 'workbench.editors.spec.preview.fact.openIdConnectUrl'],
-  ['url', 'workbench.editors.spec.preview.fact.url'],
-  ['correlationId', 'workbench.editors.spec.preview.fact.correlationId'],
-  ['scopes', 'workbench.editors.spec.preview.fact.scopes'],
-  ['format', 'workbench.editors.spec.preview.fact.format'],
-  ['const', 'workbench.editors.spec.preview.fact.const'],
-  ['default', 'workbench.editors.spec.preview.fact.default'],
-  ['enum', 'workbench.editors.spec.preview.fact.enum'],
-  ['minimum', 'workbench.editors.spec.preview.fact.minimum'],
-  ['maximum', 'workbench.editors.spec.preview.fact.maximum'],
-  ['minLength', 'workbench.editors.spec.preview.fact.minLength'],
-  ['maxLength', 'workbench.editors.spec.preview.fact.maxLength'],
-  ['pattern', 'workbench.editors.spec.preview.fact.pattern'],
-  ['examples', 'workbench.editors.spec.preview.fact.examples'],
-  ['deprecated', 'workbench.editors.spec.preview.fact.deprecated'],
-  ['items', 'workbench.editors.spec.preview.fact.items'],
-]);
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
 const MARK_STYLE: React.CSSProperties = { fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 };
@@ -188,12 +123,6 @@ export const CHIP_STYLE: React.CSSProperties = { fontSize: SPEC_SMALL, lineHeigh
 /** The letters of code a member is written in inside its chip, which sets its own: a scope here and on a spec's page. */
 export const CODE_STYLE: React.CSSProperties = { fontFamily: MONO };
 export const STRUCK: React.CSSProperties = { textDecoration: 'line-through' };
-
-function headingText(heading: SpecCardHeading, t: Translate): string {
-  if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
-  if (heading.kind === 'group') return specOutlineGroupLabel(heading.outlineKey, t) ?? heading.text;
-  return heading.text;
-}
 
 /** Puts the caret of the spec's tab on the part with this outline key. */
 type Reveal = (outlineKey: string) => void;
@@ -489,6 +418,7 @@ const FieldRow: React.FC<FieldRowProps> = ({
   drawMark,
   drawMore,
 }) => {
+  const t = useT();
   const mark = useFieldMark({ field, drawMark });
   const description = fieldDescription({ field, drawText });
   return (
@@ -505,19 +435,24 @@ const FieldRow: React.FC<FieldRowProps> = ({
           {ticks ?? <TypeText parts={field.type} onReveal={onReveal} drawValue={drawValue} />}
         </span>
       )}
-      {field.facts.length > 0 && (
+      {(field.ref !== undefined || field.facts.length > 0) && (
         <span className="oh-spec-card-prop-facts">
+          {field.ref !== undefined && (
+            // The reusable part's name leads what the field says beside its type, on the type's line.
+            <span className="oh-spec-card-prop-ref" data-testid="spec-card-field-ref">
+              <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />
+            </span>
+          )}
           <FactsRun field={field} drawValue={drawValue} drawList={drawList} />
         </span>
       )}
       {mark !== null && <span className="oh-spec-card-prop-mark">{mark}</span>}
-      {field.at !== undefined && drawMore?.(field.at)}
-      {field.ref !== undefined && (
-        // A line of its own: a reusable part's name is as long as its author made it, and the columns keep their room.
-        <div className="oh-spec-card-prop-ref" data-testid="spec-card-field-ref">
-          <StandsFor part={field.ref} onReveal={onReveal} drawValue={drawValue} />
-        </div>
+      {field.place !== undefined && (
+        <span className="oh-spec-card-prop-place" data-testid="spec-card-field-place" data-place={field.place}>
+          {placeText(field.place, t)}
+        </span>
       )}
+      {field.at !== undefined && drawMore?.(field.at)}
       {description !== null && (
         <div className="oh-spec-card-prop-description" data-testid="spec-card-field-description">
           {description}
@@ -546,17 +481,17 @@ const FactRow: React.FC<FieldRowProps> = ({
   const t = useT();
   const mark = useFieldMark({ field, drawMark });
   const description = fieldDescription({ field, drawText });
-  const word = FACT_KEYS.get(field.name);
+  const word = factWord(field.name, t);
   return (
     <div className="oh-spec-card-fact" data-testid="spec-card-field" data-field={field.name}>
       <span
-        className={word !== undefined ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
+        className={word !== null ? 'oh-spec-card-fact-label' : 'oh-spec-card-fact-label oh-spec-card-fact-keyword'}
         style={field.deprecated ? STRUCK : undefined}
         // A worded label says on hover the keyword the document writes.
-        title={word !== undefined ? field.name : undefined}
+        title={word !== null ? field.name : undefined}
         data-testid="spec-card-fact-label"
       >
-        {word !== undefined ? t(word) : field.name}
+        {word ?? field.name}
       </span>
       <span className="oh-spec-card-fact-value" data-testid="spec-card-fact-value">
         {ticks ??
@@ -797,6 +732,12 @@ interface SectionProps extends SpecCardDraws {
   box?: SectionBox;
   /** What stands in the heading's place: the strip the section was picked by. */
   strip?: React.ReactNode;
+  /**
+   * The section was picked from the list of names that stands beside
+   * it, which says its name: it has no head, and the part it stands for
+   * leads what it says.
+   */
+  listed?: boolean;
 }
 
 type AlternativesOf = Extract<SpecCardSection, { kind: 'alternatives' }>;
@@ -826,6 +767,18 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   const place = byName >= 0 ? byName : picked !== null && picked.place < members.length ? picked.place : 0;
   const shown = members[place];
   const entries = section.entries === true;
+  const pick = (name: string) => setPicked({ name, place: members.findIndex((member) => member.name === name) });
+  if (section.aside === true) {
+    // Names their author chose stand down the side of the one shown.
+    return (
+      <div className="oh-spec-card-aside" style={{ marginTop: flush ? 0 : 10 }} data-testid="spec-card-aside">
+        <SpecCardNames names={members.map(({ name }) => name)} shown={place} onPick={pick} />
+        <div className="oh-spec-card-aside-shown">
+          <Section section={shown.member} onReveal={onReveal} flush listed {...draws} />
+        </div>
+      </div>
+    );
+  }
   // A name the text takes another for is the host's to draw, where it is the one shown.
   const named =
     shown.member.headingAt !== undefined && shown.heading.kind === 'text'
@@ -843,7 +796,7 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
           shown={place}
           entries={entries}
           named={named}
-          onPick={(name) => setPicked({ name, place: members.findIndex((member) => member.name === name) })}
+          onPick={pick}
         />
       }
       {...draws}
@@ -851,7 +804,7 @@ const Alternatives: React.FC<{ section: AlternativesOf; onReveal: Reveal; flush:
   );
 };
 
-const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box, strip, ...draws }) => {
+const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box, strip, listed = false, ...draws }) => {
   const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName } = draws;
   const { token } = theme.useToken();
   const t = useT();
@@ -896,6 +849,11 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
   const set = boxed || strip !== undefined ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
   const body = (
     <>
+      {listed && section.ref !== undefined && !said && (
+        <div style={{ padding: '3px 0' }} data-testid="spec-card-stands">
+          <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />
+        </div>
+      )}
       {heading === null && section.kind === 'fields' && section.of.length > 0 && (
         <div style={{ color: token.colorTextSecondary, padding: '3px 0' }} data-testid="spec-card-of">
           <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
@@ -908,13 +866,13 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
       )}
       {section.note !== undefined && !said && (
         <div style={{ color: token.colorTextTertiary, padding: '3px 0' }} data-testid="spec-card-note">
-          {t(NOTE_KEYS[section.note])}
+          {noteText(section.note, t)}
         </div>
       )}
       {section.note !== undefined && section.ref !== undefined && said && (
         <div className="oh-spec-card-said" data-testid="spec-card-said">
           <span style={{ color: token.colorTextTertiary }} data-testid="spec-card-note">
-            {t(NOTE_KEYS[section.note])}
+            {noteText(section.note, t)}
           </span>
           <StandsFor part={section.ref} onReveal={onReveal} drawValue={drawValue} />
         </div>
@@ -925,6 +883,17 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
           data-testid="spec-card-part-description"
         >
           {markdownOf(section.description, true)}
+        </div>
+      )}
+      {section.kind === 'parts' && section.keyed !== undefined && heading !== null && (
+        // The key the entry is written under, said again as a part's own fact is: a label, then its value.
+        <div className="oh-spec-card-facts" data-testid="spec-card-key">
+          <div className="oh-spec-card-fact">
+            <span className="oh-spec-card-fact-label">{keyLabelText(section.keyed, t)}</span>
+            <span className="oh-spec-card-fact-value" style={TYPE_STYLE} data-testid="spec-card-key-value">
+              {headingText(heading, t)}
+            </span>
+          </div>
         </div>
       )}
       {section.kind === 'parts' && section.sections.length > 0 && (
@@ -939,7 +908,8 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
         <div className={says ? 'oh-spec-card-facts' : 'oh-spec-card-props'}>
           {fields.map((drawn) => (
             <Row
-              key={drawn.field.name}
+              // One list may hold two fields of one name, each carried in a place of its own.
+              key={`${drawn.field.place ?? ''}\n${drawn.field.name}`}
               field={drawn.field}
               ticks={drawn.ticks}
               onReveal={onReveal}
@@ -1002,7 +972,7 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
       style={{ marginTop: flush ? 0 : 10 }}
       data-folded={folds ? !open : undefined}
     >
-      {heading !== null && (
+      {heading !== null && !listed && (
         <div
           className="oh-spec-card-head"
           // A host's control or a strip in the head is taller than its letters: they are set on one middle.
@@ -1142,16 +1112,21 @@ export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?:
  * A card that says what comes back from a call stands that beside the
  * rest, in two columns, where it has the room for both (`spec-card.css`);
  * where it has not, what comes back stands under the rest.
+ *
+ * The address a call goes to leads what the card says, in a box of its
+ * own (`SpecCardAddress`) — at the top of what the call sends, where
+ * the card stands in two. A host whose own line says the address says
+ * so (`addressSaid`), and the card draws none.
  */
-export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal } & SpecCardDraws> = ({
-  card,
-  onReveal,
-  ...draws
-}) => {
+export const SpecCardSections: React.FC<
+  { card: SpecCard; onReveal: Reveal; addressSaid?: boolean } & SpecCardDraws
+> = ({ card, onReveal, addressSaid = false, ...draws }) => {
+  const address = addressSaid ? undefined : card.url;
   const back = card.sections.filter((section) => section.back === true);
   if (back.length === 0) {
     return (
       <>
+        {address !== undefined && <SpecCardAddress address={address} />}
         <SpecCardText card={card} drawText={draws.drawText} />
         <SpecCardParts card={card} onReveal={onReveal} {...draws} />
       </>
@@ -1162,8 +1137,14 @@ export const SpecCardSections: React.FC<{ card: SpecCard; onReveal: Reveal } & S
     <div className="oh-spec-card-room">
       <div className="oh-spec-card-two" data-testid="spec-card-two">
         <div className="oh-spec-card-side" data-testid="spec-card-sent">
-          <SpecCardText card={card} drawText={draws.drawText} flush />
-          <SectionList sections={sent} onReveal={onReveal} flush={card.description === undefined} {...draws} />
+          {address !== undefined && <SpecCardAddress address={address} flush />}
+          <SpecCardText card={card} drawText={draws.drawText} flush={address === undefined} />
+          <SectionList
+            sections={sent}
+            onReveal={onReveal}
+            flush={address === undefined && card.description === undefined}
+            {...draws}
+          />
           <ElsewhereNote card={card} />
         </div>
         <div className="oh-spec-card-side" data-testid="spec-card-back">
@@ -1242,22 +1223,6 @@ const SpecCardView: React.FC<SpecCardViewProps> = ({ card, fallbackTitle, onReve
           }}
         >
           {card.subtitle}
-        </div>
-      )}
-      {card.url !== undefined && (
-        <div
-          style={{
-            fontFamily: MONO,
-            fontSize: SPEC_SMALL,
-            background: token.colorFillTertiary,
-            borderRadius: 4,
-            padding: '5px 8px',
-            margin: '6px 0',
-            overflowWrap: 'anywhere',
-          }}
-          data-testid="spec-card-url"
-        >
-          {card.url}
         </div>
       )}
       <SpecCardSections card={card} onReveal={onReveal} />

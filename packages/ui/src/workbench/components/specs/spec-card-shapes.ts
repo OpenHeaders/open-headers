@@ -44,9 +44,18 @@
  * of one list the document writes, each named by its key — an
  * operation's responses by their status, a body's content types — or
  * the kinds of thing one entry says, each under a fixed heading: its
- * schema, its headers, its examples. A section that says what comes
- * back from a call, and not what the call sends, says that too
- * (`back`), for a view with the room to stand the two side by side.
+ * schema, its headers, its examples. Entries that go by names their
+ * author chose — a content type's examples — say so (`aside`): a view
+ * lists the names down the side of the one shown. A section that says
+ * what comes back from a call, and not what the call sends, says that
+ * too (`back`), for a view with the room to stand the two side by side.
+ *
+ * The address a call goes to is said in two: what its server gives,
+ * then what the part itself adds. A field one list holds with fields
+ * carried elsewhere says where a call carries it (`place`): a
+ * parameter's. An entry whose heading is the key it is written under
+ * says where that key is said again, on a line of its own (`keyed`): a
+ * response's status code.
  *
  * A schema named by a reference is another part's: where it is named
  * the card says that part's own lines of the text (`code`), the name
@@ -112,6 +121,12 @@ export interface SpecCardField {
   marks?: true;
   /** The reusable part the field stands for, where the document wrote a reference: a parameter, a header. */
   ref?: SpecCardTypePart;
+  /**
+   * Where a call carries the field, as the document names the place,
+   * said where its list holds fields carried in more than one: a
+   * parameter in the path, in the query or in a cookie.
+   */
+  place?: string;
   /**
    * Where the text writes the field, when the part writes it itself and
    * a page can write under it what the field can say and does not yet:
@@ -193,10 +208,8 @@ export type SpecCardWaysOf = 'document' | 'own' | 'none';
 
 export type SpecCardHeadingLabel =
   | 'authorization'
-  | 'pathParameters'
-  | 'queryParameters'
+  | 'parameters'
   | 'headerParameters'
-  | 'cookieParameters'
   | 'body'
   | 'schema'
   | 'payload'
@@ -222,6 +235,15 @@ export type SpecCardNote =
   | 'madeFromSchema'
   | 'sharedParameters'
   | 'definedByReference';
+
+/** What the key an entry is written under is, where the entry says it again on a line of its own; worded by the view. */
+export type SpecCardKeyLabel = 'statusCode';
+
+/** The address a call goes to: what its server gives, where one does, then what the part itself adds. */
+export interface SpecCardAddress {
+  server?: string;
+  path: string;
+}
 
 interface SpecCardSectionBase {
   heading: SpecCardHeading | null;
@@ -316,6 +338,12 @@ export type SpecCardSection =
       kind: 'parts';
       /** Markdown, as the document wrote it: the entry's own description. */
       description?: string;
+      /**
+       * The heading is the key the entry is written under, and the
+       * entry says it again on a line of its own, under this label: a
+       * response its status code.
+       */
+      keyed?: SpecCardKeyLabel;
       sections: SpecCardSection[];
     })
   /**
@@ -333,6 +361,12 @@ export type SpecCardSection =
        * one entry says, each under a heading the view words.
        */
       entries?: true;
+      /**
+       * The entries go by names their author chose, of any length — a
+       * content type's examples: a view lists the names down the side
+       * of the one shown, and not in a row over it.
+       */
+      aside?: true;
     });
 
 export interface SpecCardCrumb {
@@ -365,7 +399,7 @@ export interface SpecCard {
   subtitle?: string;
   /** Where the text writes the quiet line, when it is one plain value a page can write anew: the document's version. */
   subtitleAt?: readonly string[];
-  url?: string;
+  url?: SpecCardAddress;
   /**
    * The plain values the marks, the box and the quiet line are drawn
    * from, each a field under its own keyword: a server's host, pathname
@@ -447,11 +481,22 @@ export function linesSection(heading: SpecCardHeading | null, lines: string): Sp
   return { kind: 'lines', heading, chips: [], text: lines };
 }
 
+/** Lines of text to be read as the code they are, in the syntax they are written in. */
+export function codeSection(heading: SpecCardHeading | null, lines: string, code: SpecTextSyntax): SpecCardSection {
+  return { kind: 'lines', heading, chips: [], text: lines, code };
+}
+
 /** What an entry written in place says, under its own heading: its mark, the part it stands for, its own words, then its sections. */
 export function partsSection(
   heading: SpecCardHeading,
   sections: SpecCardSection[],
-  more: { chips?: string[]; ref?: SpecCardTypePart; summary?: string; description?: string } = {},
+  more: {
+    chips?: string[];
+    ref?: SpecCardTypePart;
+    summary?: string;
+    description?: string;
+    keyed?: SpecCardKeyLabel;
+  } = {},
 ): SpecCardSection {
   return {
     kind: 'parts',
@@ -461,15 +506,28 @@ export function partsSection(
     ...(more.ref !== undefined ? { ref: more.ref } : {}),
     ...(more.summary !== undefined ? { summary: more.summary } : {}),
     ...(more.description !== undefined ? { description: more.description } : {}),
+    ...(more.keyed !== undefined ? { keyed: more.keyed } : {}),
   };
 }
 
 /**
- * Sections that stand in for one another, each picked by its heading;
- * `entries` where they are the entries of one list the document writes.
+ * Sections that stand in for one another, each picked by its heading:
+ * the kinds of thing one entry says (`kinds`), the entries of one list
+ * the document writes, each named by its key (`entries`), or entries
+ * that go by names their author chose (`named`).
  */
-export function alternativesSection(sections: SpecCardSection[], entries = false): SpecCardSection {
-  return { kind: 'alternatives', heading: null, chips: [], sections, ...(entries ? { entries: true } : {}) };
+export function alternativesSection(
+  sections: SpecCardSection[],
+  of: 'kinds' | 'entries' | 'named' = 'kinds',
+): SpecCardSection {
+  return {
+    kind: 'alternatives',
+    heading: null,
+    chips: [],
+    sections,
+    ...(of !== 'kinds' ? { entries: true } : {}),
+    ...(of === 'named' ? { aside: true } : {}),
+  };
 }
 
 /** A field that says a plain value and nothing of a schema. */

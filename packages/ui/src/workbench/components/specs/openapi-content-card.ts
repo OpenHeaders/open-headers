@@ -4,8 +4,10 @@
  * type or name beside the type, its fields under it — the examples a
  * content type gives, a response's headers and its links. They are the
  * kinds of thing one entry says, so they stand in for one another, and
- * so do the content types under the schema and under the examples, and
- * an operation's responses by their status (`alternatives`).
+ * so do the content types under the schema and under the examples, the
+ * examples of one content type by their names, and an operation's
+ * responses by their status (`alternatives`). A response says its
+ * status again on a line of its own (`keyed`).
  *
  * A request body and a response are no parts of the document where an
  * operation writes them: its card says each under a heading of its own,
@@ -15,7 +17,8 @@
  * is that part's to change, and is said so at every step down
  * (`heldBy`).
  *
- * An example is its value as the file writes it. A link says the
+ * An example is its value as the file writes it, read as the code it
+ * is. A link says the
  * operation it leads to — by its id, or by where it is written — as a
  * name that leads there, and what it passes on.
  *
@@ -30,9 +33,9 @@ import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
 import {
   alternativesSection,
+  codeSection,
   factsSection,
   fieldsSection,
-  linesSection,
   partsSection,
   plainField,
   type SpecCardField,
@@ -43,6 +46,7 @@ import {
 import { isLocalRef, isRecord, own, pointerSegments, text } from './spec-doc-values';
 import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
+import { specTextSyntax } from './spec-text-syntax';
 
 const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
 const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
@@ -64,24 +68,32 @@ function writtenLines({ reading }: OpenApiCardReader, entry: OpenApiFollowed, ke
   return reading.linesAt([...entry.path, keyword]) ?? JSON.stringify(value, null, 2);
 }
 
-/** The examples a content type gives: the one it writes itself, then each it names. */
+/** An example's value under a heading, to be read as the code it is. */
+function exampleValue(heading: SpecCardHeading, lines: string): SpecCardSection {
+  return codeSection(heading, lines, specTextSyntax(lines, 'yaml'));
+}
+
+/**
+ * The examples a content type gives: the one it writes itself, under
+ * the heading an example has, then each it names, under its name.
+ */
 function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): SpecCardSection[] {
   const { reading } = reader;
   const sections: SpecCardSection[] = [];
   const single = writtenLines(reader, media, 'example');
-  if (single !== undefined) sections.push(linesSection(EXAMPLE_HEADING, single));
+  if (single !== undefined) sections.push(exampleValue(EXAMPLE_HEADING, single));
   const examples = own(media.value, 'examples');
   if (!isRecord(examples)) return sections;
   for (const name of Object.keys(examples)) {
     const example = heldBy(media, reading.follow(own(examples, name), [...media.path, 'examples', name]));
     const lines = writtenLines(reader, example, 'value');
     const summary = text(own(example.value, 'summary'));
+    const heading: SpecCardHeading = { kind: 'text', text: name };
     sections.push({
       // One that says no value — one kept at an address — says what it does write.
       ...(lines !== undefined
-        ? linesSection(EXAMPLE_HEADING, lines)
-        : factsSection(EXAMPLE_HEADING, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
-      chips: [name],
+        ? exampleValue(heading, lines)
+        : factsSection(heading, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
       ...standsFor(reading, example, reader.namesAt),
       ...(summary !== undefined ? { summary } : {}),
     });
@@ -141,13 +153,17 @@ function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): Con
     const examples = exampleSections(reader, media.entry);
     return examples.length > 0 ? [{ media, examples }] : [];
   });
-  const byType = given.map(({ media, examples }) => ({ ...partsSection(media.heading, examples), ...media.named }));
+  // A content type's examples go by their names, one shown at a time.
+  const byType = given.map(({ media, examples }) => ({
+    ...partsSection(media.heading, [alternativesSection(examples, 'named')]),
+    ...media.named,
+  }));
   return {
     schema: [
       partsSection(SCHEMA_HEADING, [
         alternativesSection(
           offered.map((media) => mediaSchema(reader, media)),
-          true,
+          'entries',
         ),
       ]),
     ],
@@ -155,7 +171,7 @@ function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): Con
       given.length > 0
         ? [
             {
-              ...partsSection(EXAMPLES_HEADING, [alternativesSection(byType, true)]),
+              ...partsSection(EXAMPLES_HEADING, [alternativesSection(byType, 'entries')]),
               count: given.reduce((count, { examples }) => count + examples.length, 0),
             },
           ]
@@ -278,10 +294,14 @@ export function responsesSection(reader: OpenApiCardReader, operation: OpenApiFo
     return partsSection({ kind: 'text', text: status }, responseSections(reader, response), {
       ...standsFor(reading, response, reader.namesAt),
       ...described(response.value),
+      keyed: 'statusCode',
     });
   });
   return [
-    { ...partsSection({ kind: 'label', label: 'responses' }, [alternativesSection(byStatus, true)]), back: true },
+    {
+      ...partsSection({ kind: 'label', label: 'responses' }, [alternativesSection(byStatus, 'entries')]),
+      back: true,
+    },
   ];
 }
 
@@ -306,7 +326,7 @@ export const exampleCard: OpenApiPartCard = (reader, base, part, read) => {
     ...describedAt(reading, read),
     sections: [
       ...fieldsIfAny(fields),
-      ...(value !== undefined ? [linesSection(EXAMPLE_HEADING, value)] : []),
+      ...(value !== undefined ? [exampleValue(EXAMPLE_HEADING, value)] : []),
       ...lines,
       usedBySection(reader, part),
     ],

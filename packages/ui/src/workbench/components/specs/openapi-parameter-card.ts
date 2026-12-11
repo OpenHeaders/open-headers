@@ -8,12 +8,14 @@
  * one read through a reference, and one an operation takes from its
  * path item, is another part's to change and says no place.
  *
- * Parameters stand by place — path, query, header, cookie, then any
- * other place as the document names it. An operation takes its path
- * item's parameters too, each unless it writes one of the same name and
- * place itself: those stand apart from its own, said as shared. A
- * reference that leads to no parameter in this text is named as
- * written.
+ * A part's parameters are one list, each saying where a call carries
+ * it — in the path, the query, a cookie, then any other place as the
+ * document names it; those carried in a header are a list of their own,
+ * under the heading a response's headers have. An operation takes its
+ * path item's parameters too, each unless it writes one of the same
+ * name and place itself: those stand apart from its own, said as
+ * shared. A reference that leads to no parameter in this text is named
+ * as written.
  *
  * Also the cards of the two as reusable parts: what the part says of
  * itself, its schema's fields, and what refers to it.
@@ -26,7 +28,7 @@ import {
   fieldsSection,
   plainField,
   type SpecCardField,
-  type SpecCardHeadingLabel,
+  type SpecCardHeading,
   type SpecCardNote,
   type SpecCardSection,
 } from './spec-card-shapes';
@@ -34,12 +36,13 @@ import { isRecord, list, own, text } from './spec-doc-values';
 import { heldBy, placeUnder } from './spec-reading';
 import { described, describedAt, fieldsIfAny, lineFields, standsFor, unread } from './spec-reading-card';
 
-const PLACE_LABELS: ReadonlyMap<string, SpecCardHeadingLabel> = new Map([
-  ['path', 'pathParameters'],
-  ['query', 'queryParameters'],
-  ['header', 'headerParameters'],
-  ['cookie', 'cookieParameters'],
-]);
+const PARAMETERS_HEADING: SpecCardHeading = { kind: 'label', label: 'parameters' };
+const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
+
+/** The place whose parameters are a list of their own. */
+const HEADER_PLACE = 'header';
+/** The places the one list is read in, in order; any other the document names follows them. */
+const LISTED_PLACES: readonly string[] = ['path', 'query', 'cookie'];
 
 const ENTRY_READ: ReadonlySet<string> = new Set(['description', 'schema', 'deprecated', 'in']);
 
@@ -112,45 +115,52 @@ function parametersOf(reader: OpenApiCardReader, holder: OpenApiFollowed): Param
   return parameters;
 }
 
-function placeSections({ byPlace }: Parameters, note?: SpecCardNote): SpecCardSection[] {
-  const places = [...PLACE_LABELS.keys(), ...[...byPlace.keys()].filter((place) => !PLACE_LABELS.has(place))];
-  return places.flatMap((place) => {
-    const fields = byPlace.get(place);
-    if (fields === undefined || fields.size === 0) return [];
-    const label = PLACE_LABELS.get(place);
-    const section = fieldsSection(label !== undefined ? { kind: 'label', label } : { kind: 'text', text: place }, [
-      ...fields.values(),
-    ]);
+/**
+ * The parameters as their lists: one of those carried anywhere but in a
+ * header, each saying its place, then one of those a header carries.
+ */
+function listSections({ byPlace }: Parameters, note?: SpecCardNote): SpecCardSection[] {
+  const others = [...byPlace.keys()].filter((place) => place !== HEADER_PLACE && !LISTED_PLACES.includes(place));
+  const listed = [...LISTED_PLACES, ...others].flatMap((place) =>
+    [...(byPlace.get(place)?.values() ?? [])].map(
+      (field): SpecCardField => (place !== '' ? { ...field, place } : field),
+    ),
+  );
+  const headers = [...(byPlace.get(HEADER_PLACE)?.values() ?? [])];
+  const under = (heading: SpecCardHeading, fields: SpecCardField[]): SpecCardSection[] => {
+    if (fields.length === 0) return [];
+    const section = fieldsSection(heading, fields);
     return [note !== undefined ? { ...section, note } : section];
-  });
+  };
+  return [...under(PARAMETERS_HEADING, listed), ...under(HEADERS_HEADING, headers)];
 }
 
 function unreadSection(fields: SpecCardField[]): SpecCardSection[] {
   return fields.length > 0 ? [fieldsSection({ kind: 'text', text: 'parameters' }, fields)] : [];
 }
 
-/** The parameters a part writes itself, by place. */
+/** The parameters a part writes itself, as their lists. */
 export function parameterSections(reader: OpenApiCardReader, holder: OpenApiFollowed): SpecCardSection[] {
   const parameters = parametersOf(reader, holder);
-  return [...placeSections(parameters), ...unreadSection(parameters.unread)];
+  return [...listSections(parameters), ...unreadSection(parameters.unread)];
 }
 
-/** An operation's parameters: its own by place, then those its path item shares that it does not write itself. */
+/** An operation's parameters: its own as their lists, then those its path item shares that it does not write itself. */
 export function operationParameterSections(
   reader: OpenApiCardReader,
   operation: OpenApiFollowed,
   pathItem: OpenApiFollowed | undefined,
 ): SpecCardSection[] {
   const written = parametersOf(reader, operation);
-  if (pathItem === undefined) return [...placeSections(written), ...unreadSection(written.unread)];
+  if (pathItem === undefined) return [...listSections(written), ...unreadSection(written.unread)];
   // What its path item shares is the path item's to change.
   const shared = parametersOf(reader, { ...pathItem, ofAnother: true });
   for (const [place, fields] of shared.byPlace) {
     for (const name of written.byPlace.get(place)?.keys() ?? []) fields.delete(name);
   }
   return [
-    ...placeSections(written),
-    ...placeSections(shared, 'sharedParameters'),
+    ...listSections(written),
+    ...listSections(shared, 'sharedParameters'),
     ...unreadSection([...written.unread, ...shared.unread]),
   ];
 }

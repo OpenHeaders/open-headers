@@ -356,7 +356,7 @@ test('T1 â€” Specs with no spec holds the Rules file row alone; a spec from the 
   await expect(page.locator(`[data-item-id^="${specRowId}:"]`).filter({ visible: true })).toHaveText([
     /^Servers$/,
     /^Tags$/,
-    /^Paths$/,
+    /^Paths \/ Endpoints$/,
     /^Components$/,
     /^Security$/,
     /^Files$/,
@@ -4042,7 +4042,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(strip.getByTestId('spec-visual-strip-section')).toHaveText([
     'Servers1',
     'Tags1',
-    'Paths2',
+    'Paths / Endpoints2',
     'Components5',
     'Security1',
   ]);
@@ -4068,9 +4068,17 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   );
   await expect(operation.getByTestId('spec-visual-row-relation')).toHaveText(['notes']);
   await expect(operation.locator('[data-testid="spec-card-field"][data-field="operationId"]')).toHaveText(
-    'operationIdlistNotes',
+    'Operation IDlistNotes',
   );
   await expect(operation.getByTestId('spec-visual-row-body')).toContainText('The notes, newest first');
+  // The address a call goes to leads what the call sends: what its server gives, then its path. Its parameters
+  // are one list, each line ending with where a call carries it; the response shown says its status code.
+  const sent = operation.getByTestId('spec-card-sent');
+  await expect(sent.locator(':scope > *').first()).toHaveAttribute('data-testid', 'spec-card-url');
+  await expect(sent.getByTestId('spec-card-url-server')).toHaveText('https://api.openheaders.com/v1');
+  await expect(sent.getByTestId('spec-card-url-path')).toHaveText('/notes');
+  await expect(sent.getByTestId('spec-card-field-place')).toHaveText(['in Query', 'in Query']);
+  await expect(operation.getByTestId('spec-card-key')).toHaveText('Status code200');
 
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
   // is the name its line reads.
@@ -4382,7 +4390,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(nameField).toHaveValue('/new-path');
   await nameField.fill('/tags');
   await nameField.press('Enter');
-  await expect(stripSection('paths')).toHaveText('Paths3');
+  await expect(stripSection('paths')).toHaveText('Paths / Endpoints3');
   await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET']);
   await expect(head('path:/tags').getByTestId('spec-visual-row-delete')).toHaveText('Delete');
   await expect(head('path:/notes').getByTestId('spec-visual-row-delete')).toHaveCount(0);
@@ -4398,7 +4406,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await head('path:/tags').getByTestId('spec-visual-group-press').click();
   await head('path:/tags').getByTestId('spec-visual-row-delete').click();
   await expect(group('path:/tags')).toHaveCount(0);
-  await expect(stripSection('paths')).toHaveText('Paths2');
+  await expect(stripSection('paths')).toHaveText('Paths / Endpoints2');
   await page.keyboard.press(undo);
   await expect(group('path:/tags').getByTestId('spec-visual-row-method')).toHaveText(['GET', 'POST']);
 

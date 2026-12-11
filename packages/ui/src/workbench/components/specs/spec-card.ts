@@ -23,11 +23,13 @@ import type { SpecOutlineNode } from './spec-outline';
 
 export type {
   SpecCard,
+  SpecCardAddress,
   SpecCardCrumb,
   SpecCardFact,
   SpecCardField,
   SpecCardHeading,
   SpecCardHeadingLabel,
+  SpecCardKeyLabel,
   SpecCardLink,
   SpecCardNote,
   SpecCardScheme,

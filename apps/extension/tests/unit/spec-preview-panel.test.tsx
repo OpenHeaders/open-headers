@@ -174,14 +174,20 @@ describe('SpecPreviewPanel', () => {
     sayOutline();
     publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
     renderPanel(SPEC_TAB);
-    expect(textOf('spec-card-where')).toBe('Paths › /notes › List notes');
+    expect(textOf('spec-card-where')).toBe('Paths / Endpoints › /notes › List notes');
     expect(textOf('spec-card-method')).toBe('GET');
     expect(textOf('spec-card-title')).toBe('List notes');
     expect(screen.getByTestId('spec-card-title').style.textDecoration).toBe('line-through');
-    expect(textOf('spec-card-url')).toBe('https://api.openheaders.io/v1/notes');
+    // The address a call goes to leads what the call sends: what its server gives, then its path.
+    expect(screen.getByTestId('spec-card-sent').firstElementChild).toBe(screen.getByTestId('spec-card-url'));
+    expect([textOf('spec-card-url-server'), textOf('spec-card-url-path')]).toEqual([
+      'https://api.openheaders.io/v1',
+      '/notes',
+    ]);
     // One response is shown, behind the strip of every status; of what it says one kind, and of its body one
     // content type, which standing alone is a label and no press.
-    expect(headings()).toEqual(['Query Params', 'Responses', '200default', 'Schema', 'application/jsonNote[]']);
+    expect(headings()).toEqual(['Parameters', 'Responses', '200default', 'Schema', 'application/jsonNote[]']);
+    expect(textOf('spec-card-key')).toBe('Status code200');
     const [statuses, kinds, types] = screen.getAllByTestId('spec-card-strip');
     expect(turns(statuses)).toEqual(['200*', 'default']);
     expect(turns(kinds)).toEqual(['Schema*']);
@@ -190,8 +196,9 @@ describe('SpecPreviewPanel', () => {
     // The window changes no text: a content type reads as its words.
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(writers()).toEqual([]);
+    // A parameter's line ends with where a call carries it.
     expect(screen.getAllByTestId('spec-card-field').map((node) => node.textContent)).toEqual([
-      'limitintegerRequired',
+      'limitintegerRequiredin Query',
       'itemsNote',
     ]);
     // What a call sends stands apart from what comes back; a section with a heading is a box that folds.
@@ -201,7 +208,8 @@ describe('SpecPreviewPanel', () => {
     expect(textOf('spec-card-external')).toBe('A reference to another file is named as written; it is not read.');
     // Another status picked is the one shown, with the part it stands for and nothing of the first.
     fireEvent.click(within(statuses).getAllByTestId('spec-card-turn')[1]);
-    expect(headings()).toEqual(['Query Params', 'Responses', '200default→ ./errors.yaml#/Problem']);
+    expect(headings()).toEqual(['Parameters', 'Responses', '200default→ ./errors.yaml#/Problem']);
+    expect(textOf('spec-card-key')).toBe('Status codedefault');
     expect(turns(screen.getAllByTestId('spec-card-strip')[0])).toEqual(['200', 'default*']);
     // A box folded shows its head alone, and opens again on what was picked in it.
     const fold = within(responses as HTMLElement).getByTestId('spec-card-fold');

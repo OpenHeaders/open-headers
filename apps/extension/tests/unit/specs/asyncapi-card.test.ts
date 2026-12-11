@@ -321,7 +321,7 @@ describe('a server’s card', () => {
       where: [{ text: 'servers', group: 'servers' }, { text: 'production' }],
       title: 'production',
       chip: 'MQTTS',
-      url: '{region}.mqtt.openheaders.io:8883/v2',
+      url: { path: '{region}.mqtt.openheaders.io:8883/v2' },
       description: 'Public broker',
     });
     expect(production.ref).toBeUndefined();
@@ -386,7 +386,7 @@ describe('a server’s card', () => {
     expect(card('server:development')).toMatchObject({
       title: 'development',
       chip: 'MQTT',
-      url: 'localhost:1883',
+      url: { path: 'localhost:1883' },
       ref: { text: 'local', outlineKey: 'component:servers:local' },
     });
   });
@@ -400,7 +400,7 @@ describe('a channel’s card', () => {
     expect(events).toMatchObject({
       where: [{ text: 'channels', group: 'channels' }, { text: 'notes/{noteId}/events' }],
       title: 'noteEvents',
-      url: 'notes/{noteId}/events',
+      url: { path: 'notes/{noteId}/events' },
       description: 'Every change to one note.',
     });
     expect(events.lineFields).toEqual([
@@ -529,7 +529,7 @@ describe('an operation’s card', () => {
   const send = card('asyncOperation:sendCreateNote');
 
   it('says its direction, its channel as a name that leads there, and the address a message goes to', () => {
-    expect(receive).toMatchObject({ title: 'onNoteEvent', action: 'receive', url: 'notes/{noteId}/events' });
+    expect(receive).toMatchObject({ title: 'onNoteEvent', action: 'receive', url: { path: 'notes/{noteId}/events' } });
     expect(fieldsOf(receive.sections[0])).toEqual([
       plain('channel', {
         // The name leads to the channel and says where the operation writes the reference to it.
@@ -544,7 +544,7 @@ describe('an operation’s card', () => {
       }),
       plain('summary', { type: [{ text: 'A note changed', at: ['operations', 'onNoteEvent', 'summary'] }] }),
     ]);
-    expect(send).toMatchObject({ action: 'send', url: 'notes/commands' });
+    expect(send).toMatchObject({ action: 'send', url: { path: 'notes/commands' } });
     // The address in its box is its channel's to say, so the operation says no field for it: its direction alone.
     expect(receive.lineFields).toEqual([
       plain('action', { type: [{ text: 'receive', at: ['operations', 'onNoteEvent', 'action'] }] }),
@@ -969,7 +969,7 @@ describe('a reusable part’s card', () => {
 
   it('reads a reusable server as a server, and says what stands for it in place of the channels on it', () => {
     const local = card('component:servers:local');
-    expect(local).toMatchObject({ title: 'local', chip: 'MQTT', url: 'localhost:1883' });
+    expect(local).toMatchObject({ title: 'local', chip: 'MQTT', url: { path: 'localhost:1883' } });
     expect(local.sections).toEqual([
       {
         kind: 'links',
