@@ -497,7 +497,8 @@
 .dt-cookie-delete-trigger {
   display: inline-flex;
 }
-.dt-cookie-row:has(.dt-cookie-delete-trigger[data-open]) .dt-cookie-row-actions {
+.dt-cookie-row:has(.dt-cookie-delete-trigger[data-open]) .dt-cookie-row-actions,
+.dt-cookie-row:has(.dt-cookie-edit-trigger[data-open]) .dt-cookie-row-actions {
   opacity: 1;
   pointer-events: auto;
 }
@@ -563,7 +564,9 @@
  *    panel (low height, wide). ────────────────────────────────────── */
 /* Measuring wrapper around the edit popover's trigger — holds the ref the
  * viewport-fit hook reads to size the form to the room beneath it. Inline so
- * it doesn't disturb the pencil / Add button's own layout. */
+ * it doesn't disturb the pencil / Add button's own layout. While the form
+ * is open it says so (`data-open`), and a row keeps the actions the pencil
+ * sits in, as it does for the bin's question. */
 .dt-cookie-edit-trigger {
   display: inline-flex;
 }

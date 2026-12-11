@@ -50,6 +50,11 @@
  * (fields, paste marks, checklist); a Save or the footer's Discard
  * starts the next form from the canonical. A clean form is destroyed on
  * close as before.
+ *
+ * A row's pencil lives in the row's hover actions: the wrapper says when
+ * the form is open, so the row keeps those actions under it — a press
+ * inside the form takes the hover and the focus off the row, and a form
+ * whose pencil is no longer drawn has nothing to stay beside.
  */
 
 import { SaveOutlined, ThunderboltOutlined } from '@ant-design/icons';
@@ -599,7 +604,7 @@ export function CookieEditPopover({
     });
   };
   return (
-    <span ref={triggerRef} className="dt-cookie-edit-trigger">
+    <span ref={triggerRef} className="dt-cookie-edit-trigger" data-open={open || undefined}>
       <Popover
         ref={popoverRef}
         open={open}

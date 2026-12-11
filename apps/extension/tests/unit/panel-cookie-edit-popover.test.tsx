@@ -15,6 +15,9 @@
  * A form that holds changes is kept when its popover closes: it is as
  * it was left when opened again, ends with its Save or the footer's
  * Discard, and claims the save chord only while it is shown.
+ *
+ * The trigger's holder says when the form is shown — a row keeps its
+ * hover actions under an open form by it.
  */
 
 import {
@@ -1266,5 +1269,27 @@ describe('a form that holds changes', () => {
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ name: 'sid', value: 'rotated' });
+  });
+});
+
+describe('the trigger’s holder', () => {
+  it('says the form is open while it is shown, and no longer once it is closed', async () => {
+    render(
+      <AntApp>
+        <CookieEditPopover mode="edit" canonical={jarCookieToEditForm(COOKIE)} onSubmit={vi.fn()}>
+          <button type="button">Edit</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    const pencil = screen.getByRole('button', { name: 'Edit' });
+    const holder = pencil.closest('.dt-cookie-edit-trigger');
+    expect(holder?.hasAttribute('data-open')).toBe(false);
+
+    fireEvent.click(pencil);
+    await screen.findByText('Edit cookie');
+    expect(holder?.hasAttribute('data-open')).toBe(true);
+
+    fireEvent.click(pencil);
+    await waitFor(() => expect(holder?.hasAttribute('data-open')).toBe(false));
   });
 });

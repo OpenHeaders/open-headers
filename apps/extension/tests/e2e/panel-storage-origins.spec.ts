@@ -141,6 +141,11 @@
  *      path’s shares the name, an HttpOnly one too, and a plain one under
  *      a Secure cookie of its name. A row’s edit moves a cookie as the
  *      tab does, and is never written over another cookie.
+ *  32. A row’s Edit form stays beside its pencil. A press inside the
+ *      form takes the hover and the focus off the row: the row keeps its
+ *      actions under the open form — in Storage and in a request’s
+ *      Cookies tab — so when the page changes size the form is still
+ *      where its pencil is, and the actions go once the form is closed.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -2174,6 +2179,89 @@ test('a cookie is moved and deleted alone — in its tab, by a row’s bin and b
       }
     },
     { site: SITE, prefix: PREFIX },
+  );
+});
+
+test('a row’s Edit form keeps its pencil drawn under it, and stays beside it when the page changes size', async () => {
+  const NAME = 'oh_anchored';
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) =>
+      chrome.cookies.set({ url: `http://${host}/`, name, value: 'anchored' }),
+    { host: APP_HOST, name: NAME },
+  );
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  const stored = twinRows(APP_HOST, NAME);
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(stored).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const title = form.locator('.dt-cookie-edit-popover-title');
+  const pencil = stored.getByRole('button', { name: `Edit cookie ${NAME}` });
+  /** Where the form sits from its pencil: the gap above the pencil, and how far their right edges are apart. */
+  const besidePencil = async (): Promise<{ above: number; right: number }> => {
+    const formBox = await form.boundingBox();
+    const pencilBox = await pencil.boundingBox();
+    if (!formBox || !pencilBox) throw new Error('no form or no pencil');
+    return {
+      above: pencilBox.y - (formBox.y + formBox.height),
+      right: formBox.x + formBox.width - (pencilBox.x + pencilBox.width),
+    };
+  };
+
+  // A press inside the form: neither the pointer nor the focus is the row's, and the pencil is still drawn.
+  await pressRowAction(stored, pencil);
+  await title.click();
+  await expect(pencil).toBeVisible();
+  await expect(form).toBeInViewport();
+  const opened = await besidePencil();
+  /** How far the form has moved from where it sat beside its pencil when it opened. */
+  const drift = async (): Promise<number> => {
+    const now = await besidePencil();
+    return Math.max(Math.abs(now.above - opened.above), Math.abs(now.right - opened.right));
+  };
+
+  // The page alone changes size, as in the narrow-pane leg: the form is where its pencil is.
+  const page = await panelPage.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const cdp = await context.newCDPSession(panelPage);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: page.width - 40,
+    height: page.height - 40,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    await expect(pencil).toBeVisible();
+    await expect(form).toBeInViewport();
+    await expect.poll(drift).toBeLessThanOrEqual(2);
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.detach();
+  }
+  await expect(form).toBeInViewport();
+  await expect.poll(drift).toBeLessThanOrEqual(2);
+
+  // Closed, the row's actions go as before.
+  await panelPage.getByText(/^\d+ of \d+ cookies?$/).click();
+  await expect(form).toHaveCount(0);
+  await expect(pencil).toBeHidden();
+
+  // A request's Cookies row keeps its actions under the open form the same way.
+  await seedTwinCookies(LINE);
+  await readOtherSite('/storage/site-cookies', 'anchored');
+  const sent = await requestCookieRows('anchored', 'request', LINE);
+  const kept = sent.filter({ has: panelPage.locator('.dt-cookie-value-text', { hasText: /^kept$/ }) });
+  await pressRowAction(kept, kept.getByRole('button', { name: 'Edit cookie', exact: true }));
+  await title.click();
+  await expect(kept.locator('.dt-cookie-row-actions')).toHaveCSS('opacity', '1');
+  // A press outside closes the form; the request is left on Headers, as the legs before leave it.
+  await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
+    { host: APP_HOST, name: NAME },
   );
 });
 
