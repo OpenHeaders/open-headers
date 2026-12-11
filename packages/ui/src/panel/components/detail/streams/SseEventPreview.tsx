@@ -1,7 +1,7 @@
 /**
  * SseEventPreview — the EventStream tab's lower pane: the full payload
  * of the selected event. Twin of `MessagePreview` collapsed to the SSE
- * contract: data is always text (the `TextPayload` JSON | Raw viewer),
+ * contract: data is always text (the `TextPayload` Preview | Data viewer),
  * and every rule action is receive-side — a modified event splits
  * Original | Modified with the response delivery-path captions (the
  * wire holds the original; the replacement was delivered in the page),

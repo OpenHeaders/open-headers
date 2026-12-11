@@ -233,30 +233,35 @@ describe('MessagesView — preview pane', () => {
     expect(screen.getByText('Select message to browse its content.')).toBeTruthy();
   });
 
-  it('selecting a text frame shows the payload; JSON renders as a tree', () => {
+  it('selecting a JSON frame shows its payload pretty printed, in Data', async () => {
     const { container } = renderView(makeWsLifecycle([ws({ data: '{"op":"subscribe"}' })]));
     fireEvent.click(container.querySelector('[role="option"]') as HTMLElement);
-    const preview = container.querySelector('.dt-msg-preview-json');
-    expect(preview).toBeTruthy();
-    expect(preview?.textContent).toContain('subscribe');
+    const viewer = await screen.findByTestId('monaco-viewer');
+    expect(viewer.textContent).toBe('{\n  "op": "subscribe"\n}');
+    expect(viewer.getAttribute('data-language')).toBe('json');
+    expect(container.querySelector('.dt-msg-preview-json')).toBeNull();
   });
 
-  it('a parseable payload offers JSON | Raw; Raw shows the Monaco buffer JSON-colored', async () => {
+  it('a parseable payload offers Preview | Data; Preview shows the tree', async () => {
     const { container } = renderView(makeWsLifecycle([ws({ data: '{"op":"subscribe"}' })]));
     fireEvent.click(container.querySelector('[role="option"]') as HTMLElement);
-    fireEvent.click(screen.getByRole('button', { name: 'Raw' }));
+    // The list's own "Data" column header is a button too: the modes are asked for in the lower pane.
+    const pane = within(container.querySelector('.dt-ws-preview') as HTMLElement);
+    fireEvent.click(pane.getByRole('button', { name: 'Preview' }));
+    const preview = container.querySelector('.dt-msg-preview-json');
+    expect(preview?.textContent).toContain('subscribe');
+    expect(screen.queryByTestId('monaco-viewer')).toBeNull();
+    fireEvent.click(pane.getByRole('button', { name: 'Data' }));
     expect(container.querySelector('.dt-msg-preview-json')).toBeNull();
-    const viewer = await screen.findByTestId('monaco-viewer');
-    expect(viewer.textContent).toBe('{"op":"subscribe"}');
-    expect(viewer.getAttribute('data-language')).toBe('json');
-    fireEvent.click(screen.getByRole('button', { name: 'JSON' }));
-    expect(container.querySelector('.dt-msg-preview-json')).toBeTruthy();
+    expect(await screen.findByTestId('monaco-viewer')).toBeTruthy();
   });
 
   it('a non-JSON payload gets no mode switch', () => {
     const { container } = renderView(makeWsLifecycle([ws({ data: 'plain text' })]));
     fireEvent.click(container.querySelector('[role="option"]') as HTMLElement);
-    expect(screen.queryByRole('button', { name: 'Raw' })).toBeNull();
+    const pane = within(container.querySelector('.dt-ws-preview') as HTMLElement);
+    expect(pane.queryByRole('button', { name: 'Data' })).toBeNull();
+    expect(pane.queryByRole('button', { name: 'Preview' })).toBeNull();
   });
 
   it('View ▾ hides the payload preview (and disables the Split control with it); toggling back restores both', () => {

@@ -127,7 +127,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': 'Selectați un mesaj pentru a-i răsfoi conținutul.',
   'panel.inspector.streams.preview.noEventTitle': 'Niciun eveniment selectat',
   'panel.inspector.streams.preview.noEventHint': 'Selectați un eveniment pentru a-i răsfoi conținutul.',
-  'panel.inspector.streams.preview.raw': 'Brut',
   'panel.inspector.streams.preview.copy': 'Copiere',
   'panel.inspector.streams.preview.copied': 'Copiat',
   'panel.inspector.streams.preview.copyTitle': 'Copiere în clipboard',

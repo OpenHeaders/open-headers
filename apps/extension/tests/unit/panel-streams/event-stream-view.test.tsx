@@ -12,7 +12,7 @@ import type { RequestLifecycle, StreamMessage } from '@openheaders/core/request-
 import type { Rule, SseAction, SseRule } from '@openheaders/core/types';
 import EventStreamView from '@openheaders/ui/panel/components/detail/EventStreamView';
 import type { InspectorFire } from '@openheaders/ui/panel/data/types';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { makeLifecycle } from '../../__factories__/lifecycle';
 
@@ -311,8 +311,8 @@ describe('EventStreamView — Original | Modified split', () => {
     fireEvent.click(container.querySelector('[role="option"]') as HTMLElement);
     expect(screen.getByText('Original · server → page')).toBeTruthy();
     expect(screen.getByText('Modified · server → Open Headers → page')).toBeTruthy();
-    // The Original side is plain text — it mounts the lazy Monaco viewer.
-    await screen.findByTestId('monaco-viewer');
+    // Both sides mount the lazy Monaco viewer: the Original is plain text, the Modified is JSON, open in Data.
+    expect(await screen.findAllByTestId('monaco-viewer')).toHaveLength(2);
     const panes = container.querySelectorAll('.dt-body-split-pane');
     expect(panes[0].textContent).toContain('echo:hello');
     expect(panes[1].textContent).toContain('replaced');
@@ -495,15 +495,19 @@ describe('EventStreamView — preview pane', () => {
     expect(screen.getByText('Select an event to browse its content.')).toBeTruthy();
   });
 
-  it('a parseable payload offers JSON | Raw; Raw shows the Monaco buffer JSON-colored', async () => {
+  it('a parseable payload opens pretty printed in Data, and offers Preview | Data; Preview shows the tree', async () => {
     const { container } = renderView(makeSseLifecycle([sse({ data: '{"op":"subscribe"}' })]));
     fireEvent.click(container.querySelector('[role="option"]') as HTMLElement);
-    expect(container.querySelector('.dt-msg-preview-json')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Raw' }));
-    expect(container.querySelector('.dt-msg-preview-json')).toBeNull();
     const viewer = await screen.findByTestId('monaco-viewer');
-    expect(viewer.textContent).toBe('{"op":"subscribe"}');
+    expect(viewer.textContent).toBe('{\n  "op": "subscribe"\n}');
     expect(viewer.getAttribute('data-language')).toBe('json');
+    expect(container.querySelector('.dt-msg-preview-json')).toBeNull();
+    // The list's own "Data" column header is a button too: the modes are asked for in the lower pane.
+    const pane = within(container.querySelector('.dt-ws-preview') as HTMLElement);
+    expect(pane.getByRole('button', { name: 'Data' }).className).toContain('active');
+    fireEvent.click(pane.getByRole('button', { name: 'Preview' }));
+    expect(container.querySelector('.dt-msg-preview-json')).toBeTruthy();
+    expect(screen.queryByTestId('monaco-viewer')).toBeNull();
   });
 
   it('a plain-text payload shows in the Monaco viewer with no mode switch', async () => {
@@ -512,7 +516,9 @@ describe('EventStreamView — preview pane', () => {
     const viewer = await screen.findByTestId('monaco-viewer');
     expect(viewer.textContent).toBe('not json at all');
     expect(viewer.getAttribute('data-language')).toBe('plaintext');
-    expect(screen.queryByRole('button', { name: 'Raw' })).toBeNull();
+    expect(
+      within(container.querySelector('.dt-ws-preview') as HTMLElement).queryByRole('button', { name: 'Data' }),
+    ).toBeNull();
   });
 
   it('View ▾ hides the payload preview (and disables the Split control with it); toggling back restores both', () => {

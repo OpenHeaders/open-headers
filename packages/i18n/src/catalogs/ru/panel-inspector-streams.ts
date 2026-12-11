@@ -125,7 +125,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': 'Выберите сообщение, чтобы просмотреть его содержимое.',
   'panel.inspector.streams.preview.noEventTitle': 'Событие не выбрано',
   'panel.inspector.streams.preview.noEventHint': 'Выберите событие, чтобы просмотреть его содержимое.',
-  'panel.inspector.streams.preview.raw': 'Исходный',
   'panel.inspector.streams.preview.copy': 'Копировать',
   'panel.inspector.streams.preview.copied': 'Скопировано',
   'panel.inspector.streams.preview.copyTitle': 'Копировать в буфер обмена',

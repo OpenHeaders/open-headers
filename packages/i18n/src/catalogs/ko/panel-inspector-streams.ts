@@ -110,7 +110,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': '메시지를 선택하면 내용을 볼 수 있습니다.',
   'panel.inspector.streams.preview.noEventTitle': '선택한 이벤트가 없습니다',
   'panel.inspector.streams.preview.noEventHint': '이벤트를 선택하면 내용을 볼 수 있습니다.',
-  'panel.inspector.streams.preview.raw': 'Raw',
   'panel.inspector.streams.preview.copy': '복사',
   'panel.inspector.streams.preview.copied': '복사됨',
   'panel.inspector.streams.preview.copyTitle': '클립보드에 복사',

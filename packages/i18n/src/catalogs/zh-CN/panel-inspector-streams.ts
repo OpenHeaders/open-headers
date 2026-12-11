@@ -105,7 +105,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': '选择一条消息以浏览其内容。',
   'panel.inspector.streams.preview.noEventTitle': '未选择事件',
   'panel.inspector.streams.preview.noEventHint': '选择一个事件以浏览其内容。',
-  'panel.inspector.streams.preview.raw': '原始',
   'panel.inspector.streams.preview.copy': '复制',
   'panel.inspector.streams.preview.copied': '已复制',
   'panel.inspector.streams.preview.copyTitle': '复制到剪贴板',

@@ -3,8 +3,9 @@
  * the selected frame.
  *
  *   - No selection → "No message selected" empty state.
- *   - Text / error frames → a JSON tree when the payload parses as
- *     JSON (Raw mode = the Monaco viewer), the Monaco viewer otherwise.
+ *   - Text / error frames → Preview | Data when the payload parses as
+ *     JSON (Data, the Response section's text viewer, is how it opens;
+ *     Preview is the tree), the Monaco viewer otherwise.
  *   - Binary frames → Base64 / Hex / UTF-8 viewer with a copy action
  *     (copies the current view's representation).
  *   - A frame a `ws` rule modified → the Original | Modified split
@@ -28,6 +29,7 @@ import { overrideLabels } from '../override-labels';
 import ResponseViewerToolbar, { type ViewMode } from '../ResponseViewerToolbar';
 import Skeleton from '../Skeleton';
 import SplitBodyView from '../SplitBodyView';
+import TextBodyViewer from '../TextBodyViewer';
 import { type WsDisplayFrame, WS_OPCODE_BINARY } from './ws-frames';
 
 // Lazy like every Monaco consumer — a static import would pull Monaco
@@ -133,61 +135,62 @@ function BinaryPreview({ frame }: { frame: WsDisplayFrame }) {
   );
 }
 
+/** The word of the lists' own "Data" column, which is the same in every language. */
+const DATA_MODE = 'Data';
+
 /**
  * Text payload rendering shared by the captured frame and the derived
- * replacement: a JSON tree when the payload parses (with a bottom
- * `JSON | Raw` mode switch — same toolbar anatomy as the Response
- * viewer, so the parsed view is an offer, not an assumption), the
- * Monaco viewer otherwise (and as the Raw mode) — find-in-payload,
- * folding, the JWT underline plane and the whole-buffer Decode chip,
- * exactly the Response tab's body anatomy. Exported for the
+ * replacement. A payload that parses as JSON is read two ways, behind a
+ * `Preview | Data` switch at the right of the bottom bar. Data, the way
+ * it opens, is the Response section's own text viewer: pretty printed,
+ * with the `{ }` toggle that shows it as sent and the cursor readout.
+ * Preview is the tree the request's Preview section draws. Any other
+ * text is the Monaco viewer alone — find-in-payload, folding, the JWT
+ * underline plane and the whole-buffer Decode chip. Exported for the
  * EventStream preview twin — SSE payloads are always text, so this is
  * its whole payload story.
  */
 export function TextPayload({ text }: { text: string }) {
   const t = useT();
   const json = useMemo(() => tryParseJson(text), [text]);
-  const [raw, setRaw] = useState(false);
-  const showJson = json !== undefined && !raw;
+  const [tree, setTree] = useState(false);
+  if (json === undefined) {
+    return (
+      <div className="dt-msg-preview-content dt-msg-preview-content--code">
+        <Suspense fallback={<Skeleton />}>
+          {/* Frames are transient — always a viewer, never write-back.
+              CodeViewer's own planes cover the decode ladder: the JWT
+              underline owns a wholly-JWT frame, the corner chip the
+              other whole-buffer encodings. */}
+          <CodeViewer value={text} language="plaintext" readOnly />
+        </Suspense>
+      </div>
+    );
+  }
+  const modes = (
+    <div className="dt-response-toolbar-modes">
+      <button type="button" className={`dt-response-toolbar-btn ${tree ? 'active' : ''}`} onClick={() => setTree(true)}>
+        {t('panel.inspector.sections.preview')}
+      </button>
+      <button
+        type="button"
+        className={`dt-response-toolbar-btn ${tree ? '' : 'active'}`}
+        onClick={() => setTree(false)}
+      >
+        {DATA_MODE}
+      </button>
+    </div>
+  );
+  if (!tree) return <TextBodyViewer text={text} declaredMime="application/json" toolbarTrailing={modes} />;
   return (
     <>
-      {showJson ? (
-        <div className="dt-msg-preview-content dt-msg-preview-json">
-          <JsonTree value={json} defaultExpandedDepth={2} />
-        </div>
-      ) : (
-        <div className="dt-msg-preview-content dt-msg-preview-content--code">
-          <Suspense fallback={<Skeleton />}>
-            {/* Frames are transient — always a viewer, never write-back.
-                CodeViewer's own planes cover the decode ladder: the JWT
-                underline owns a wholly-JWT frame, the corner chip the
-                other whole-buffer encodings. */}
-            <CodeViewer value={text} language={json !== undefined ? 'json' : 'plaintext'} readOnly />
-          </Suspense>
-        </div>
-      )}
-      {json !== undefined && (
-        <div className="dt-response-toolbar">
-          <div className="dt-response-toolbar-left">
-            <div className="dt-response-toolbar-modes">
-              <button
-                type="button"
-                className={`dt-response-toolbar-btn ${showJson ? 'active' : ''}`}
-                onClick={() => setRaw(false)}
-              >
-                JSON
-              </button>
-              <button
-                type="button"
-                className={`dt-response-toolbar-btn ${raw ? 'active' : ''}`}
-                onClick={() => setRaw(true)}
-              >
-                {t('panel.inspector.streams.preview.raw')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="dt-msg-preview-content dt-msg-preview-json">
+        <JsonTree value={json} defaultExpandedDepth={2} />
+      </div>
+      <div className="dt-response-toolbar">
+        <div className="dt-response-toolbar-left" />
+        {modes}
+      </div>
     </>
   );
 }

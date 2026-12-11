@@ -118,7 +118,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': 'Selecciona un mensaje para examinar su contenido.',
   'panel.inspector.streams.preview.noEventTitle': 'Ningún evento seleccionado',
   'panel.inspector.streams.preview.noEventHint': 'Selecciona un evento para examinar su contenido.',
-  'panel.inspector.streams.preview.raw': 'Sin procesar',
   'panel.inspector.streams.preview.copy': 'Copiar',
   'panel.inspector.streams.preview.copied': 'Copiado',
   'panel.inspector.streams.preview.copyTitle': 'Copiar al portapapeles',

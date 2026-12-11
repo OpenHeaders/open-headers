@@ -124,7 +124,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': 'Wähle eine Nachricht, um ihren Inhalt anzusehen.',
   'panel.inspector.streams.preview.noEventTitle': 'Kein Event ausgewählt',
   'panel.inspector.streams.preview.noEventHint': 'Wähle ein Event, um seinen Inhalt anzusehen.',
-  'panel.inspector.streams.preview.raw': 'Roh',
   'panel.inspector.streams.preview.copy': 'Kopieren',
   'panel.inspector.streams.preview.copied': 'Kopiert',
   'panel.inspector.streams.preview.copyTitle': 'In die Zwischenablage kopieren',

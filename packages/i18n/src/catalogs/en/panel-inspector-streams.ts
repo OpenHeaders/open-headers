@@ -116,7 +116,6 @@ export const panelInspectorStreams = {
   'panel.inspector.streams.preview.noMessageHint': 'Select message to browse its content.',
   'panel.inspector.streams.preview.noEventTitle': 'No event selected',
   'panel.inspector.streams.preview.noEventHint': 'Select an event to browse its content.',
-  'panel.inspector.streams.preview.raw': 'Raw',
   'panel.inspector.streams.preview.copy': 'Copy',
   'panel.inspector.streams.preview.copied': 'Copied',
   'panel.inspector.streams.preview.copyTitle': 'Copy to clipboard',
