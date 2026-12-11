@@ -16,6 +16,10 @@
  *
  * An event stream of the page is handed an event the same way, with a type
  * and an id. Nothing goes to a stream's server: the page only hears it.
+ *
+ * A socket's message may be bytes, spelled in base64 by the asker: the
+ * socket sends them as bytes, or the page is handed them as its socket has
+ * binary messages. A stream is handed none: an event's data is text.
  */
 
 import {
@@ -35,8 +39,14 @@ export interface StreamSendDeps {
   /** A debugger is on the tab now. */
   debugged(tabId: number): boolean;
   sockets: Pick<PageSockets, 'act'>;
-  /** List a message the page was handed on a row's socket, or — with `event` — an event of a row's stream. */
-  listHanded(tabId: number, requestId: string, text: string, event?: StreamSendEvent): void;
+  /** List what the page was handed: a message of a row's socket, or — with `event` — an event of a row's stream. */
+  listHanded(tabId: number, requestId: string, handed: HandedMessage): void;
+}
+
+export interface HandedMessage {
+  readonly text: string;
+  readonly encoding?: 'base64';
+  readonly event?: StreamSendEvent;
 }
 
 export type StreamSend = (
@@ -62,16 +72,24 @@ export function createStreamSend(deps: StreamSendDeps): StreamSend {
     if (sessionKey === undefined) return refused('not-watched');
     // What the row is decides what it is handed: a stream an event, a socket a message with none.
     const event = streamSendKind(lifecycle) === 'event-stream' ? (message.event ?? { type: '', id: '' }) : undefined;
-    if (event !== undefined && message.to === 'server') return refused('unavailable');
+    if (event !== undefined && (message.to === 'server' || message.encoding !== undefined))
+      return refused('unavailable');
     if (message.to === 'server' && !confirmed) return refused('needs-asking');
     const outcome = await deps.sockets.act(tabId, sessionKey, requestId, {
       url: streamSendAddress(lifecycle),
       to: message.to,
       text: message.text,
+      ...(message.encoding !== undefined ? { encoding: message.encoding } : {}),
       ...(event !== undefined ? { event } : {}),
     });
     if (outcome !== 'done') return refused(outcome);
-    if (message.to === 'page') deps.listHanded(tabId, requestId, message.text, event);
+    if (message.to === 'page') {
+      deps.listHanded(tabId, requestId, {
+        text: message.text,
+        ...(message.encoding !== undefined ? { encoding: message.encoding } : {}),
+        ...(event !== undefined ? { event } : {}),
+      });
+    }
     return { ok: true };
   };
 }

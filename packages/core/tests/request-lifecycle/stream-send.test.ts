@@ -169,6 +169,23 @@ describe('readStreamSendMessage', () => {
     expect(readStreamSendMessage(value)).toBeNull();
   });
 
+  it.each([[{ to: 'server', text: 'AP8QSm8=', encoding: 'base64' }], [{ to: 'page', text: '', encoding: 'base64' }]])(
+    'takes the bytes of a binary message, spelled in base64: %j',
+    (message) => {
+      expect(readStreamSendMessage(message)).toEqual(message);
+    },
+  );
+
+  it.each([
+    [{ to: 'server', text: 'AP8QSm8=', encoding: 'hex' }],
+    [{ to: 'server', text: 'AP8QSm8', encoding: 'base64' }],
+    [{ to: 'server', text: 'AP8Q Sm8=', encoding: 'base64' }],
+    [{ to: 'server', text: 'not base64!', encoding: 'base64' }],
+    [{ to: 'page', text: 'AP8QSm8=', encoding: 'base64', event: { type: 'order', id: '7' } }],
+  ])('reads %j as no message: it spells no bytes a socket could be given', (value) => {
+    expect(readStreamSendMessage(value)).toBeNull();
+  });
+
   it.each([
     [null],
     ['{"to":"server","text":"x"}'],

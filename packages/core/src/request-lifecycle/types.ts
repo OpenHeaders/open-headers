@@ -121,6 +121,8 @@ export interface StreamMessageCapture {
   readonly eventId?: string;
   readonly original?: string;
   readonly delivered?: string;
+  /** `base64`: `delivered` spells the bytes of a binary message handed to the page by hand; absent where it is text. */
+  readonly deliveredEncoding?: 'base64';
   /** Wall-clock ms at the wrapper (page clock). */
   readonly atMs: number;
 }

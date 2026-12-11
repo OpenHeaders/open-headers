@@ -271,6 +271,8 @@ const SOCKET_BYTES = Buffer.from(Array.from({ length: 200_000 }, (_, at) => (at 
 
 /** Leg 37: the text messages the site's sockets were sent, in the order they arrived. */
 const saidToServer: string[] = [];
+/** Leg 37: the binary messages they were sent, each as its bytes in hex. */
+const bytesToServer: string[] = [];
 
 /** The whole frames in what a socket has been sent so far, unmasked, and what is left over. */
 function clientFrames(buffer: Buffer): { frames: Array<{ opcode: number; payload: Buffer }>; rest: Buffer } {
@@ -474,7 +476,8 @@ test.beforeAll(async () => {
     res.end(SITE_PAGE);
   });
   // A socket of the site's: it is answered, and sent one binary message — but leg 37's, which is sent
-  // nothing. The text messages a socket is sent are written down, and a close is answered with one.
+  // nothing. The text and the binary messages a socket is sent are written down, and a close is answered
+  // with one.
   server.on('upgrade', (req, socket) => {
     const accept = createHash('sha1')
       .update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
@@ -495,6 +498,7 @@ test.beforeAll(async () => {
       kept = read.rest;
       for (const frame of read.frames) {
         if (frame.opcode === 1) saidToServer.push(frame.payload.toString('utf8'));
+        if (frame.opcode === 2) bytesToServer.push(frame.payload.toString('hex'));
         if (frame.opcode === 8) socket.end(Buffer.from([0x88, 0]));
       }
     });
@@ -2849,7 +2853,7 @@ test('under a copy, "Jump to request" stands at the right of the sections and sh
   await expect(windowPage.locator('.dt-headers-pane:visible')).toContainText('oh-case=jump-get');
 });
 
-test('a message written by hand is sent on the page’s socket after its question, and one handed to the page is heard there and listed as handed over', async () => {
+test('a message written by hand is sent on the page’s socket after its question, and one handed to the page is heard there and listed as handed over — as text, and as the bytes of a binary message', async () => {
   test.setTimeout(60_000);
   const held = await hold();
   const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
@@ -2863,15 +2867,28 @@ test('a message written by hand is sent on the page’s socket after its questio
   const rows = view.locator('.dt-ws-row:not(.dt-ws-row-header)');
   const SAID = '{"type":"say","by":"John Doe"}';
   const TICK = '{"type":"tick","for":"John Doe"}';
+  const HEX = '00ff10 4a6f';
+  const BYTES = '00ff104a6f';
+  const format = composer.getByTestId('stream-send-format');
+  const spelling = composer.getByTestId('stream-send-binary-encoding');
+  const why = composer.getByTestId('stream-send-why');
 
-  // The page opens a socket its server says nothing on, and writes down what it hears on it.
+  // The page opens a socket its server says nothing on, and writes down what it hears on it: a text
+  // message as it is, a binary one as what it arrived as and its bytes in hex.
   await expect.poll(debuggedTabs).toEqual([held.tabId]);
   await heldPage.evaluate(
     () =>
       new Promise<void>((resolve) => {
         window.ohHeard = [];
         const socket = new WebSocket(`ws://${location.host}/socket?oh-case=socket-said`);
-        socket.onmessage = (event) => window.ohHeard?.push({ data: String(event.data), trusted: event.isTrusted });
+        const hex = (bytes: ArrayBuffer) =>
+          Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+        socket.onmessage = (event) => {
+          const data: unknown = event.data;
+          const heard = (said: string) => window.ohHeard?.push({ data: said, trusted: event.isTrusted });
+          if (data instanceof Blob) void data.arrayBuffer().then((bytes) => heard(`blob ${hex(bytes)}`));
+          else heard(data instanceof ArrayBuffer ? `buffer ${hex(data)}` : String(data));
+        };
         socket.onopen = () => resolve();
         window.ohSocket = socket;
       }),
@@ -2937,11 +2954,68 @@ test('a message written by hand is sent on the page’s socket after its questio
   await expect.poll(() => saidToServer).toEqual([SAID, TICK]);
   await expect(rows).toHaveCount(3);
 
+  // Read as "Binary", what is typed spells bytes: while it spells none Send is grey and says which
+  // spelling it is not.
+  await expect(spelling).toHaveCount(0);
+  await format.click();
+  await windowPage.getByRole('menuitem', { name: 'Binary' }).click();
+  await expect(spelling).toContainText('Base64');
+  await expect(send).toBeDisabled();
+  await expect(why).toHaveText('Not valid Base64.');
+  await spelling.click();
+  await windowPage.getByRole('menuitem', { name: 'Hexadecimal' }).click();
+  await expect(why).toHaveText('Not valid hexadecimal.');
+  await expect(send).toBeDisabled();
+
+  // Spelled in hex they go to the server as one binary message, after the question, and are listed as
+  // every binary message the page sends.
+  await editor.click();
+  await windowPage.keyboard.press('ControlOrMeta+A');
+  await windowPage.keyboard.press('Backspace');
+  await windowPage.keyboard.insertText(HEX);
+  await expect(why).toHaveCount(0);
+  await send.click();
+  await expect(question).toContainText('Send this message?');
+  await question.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => bytesToServer).toEqual([BYTES]);
+  expect(saidToServer).toEqual([SAID, TICK]);
+  await expect(rows).toHaveCount(4);
+  await expect(rows.last()).toHaveClass(/dt-ws-row--send/);
+  await expect(rows.last()).not.toHaveClass(/dt-ws-row--synthetic/);
+  await expect(rows.last().locator('.dt-ws-data')).toHaveText('Binary Message');
+  await expect(rows.last().locator('.dt-ws-len')).toHaveText('5 B');
+
+  // Handed to the page they arrive as its socket has binary messages: a blob until it is told, then a
+  // buffer. Nothing is asked, and the server reads neither.
+  await composer.getByTestId('stream-send-to').selectOption('page');
+  await send.click();
+  await expect
+    .poll(() => heldPage.evaluate(() => window.ohHeard?.at(-1)))
+    .toEqual({ data: `blob ${BYTES}`, trusted: false });
+  await heldPage.evaluate(() => {
+    if (window.ohSocket) window.ohSocket.binaryType = 'arraybuffer';
+  });
+  await send.click();
+  await expect
+    .poll(() => heldPage.evaluate(() => window.ohHeard?.at(-1)))
+    .toEqual({ data: `buffer ${BYTES}`, trusted: false });
+  await expect(question).toHaveCount(0);
+  // Each is listed as a binary message of its size, handed over from here.
+  await expect(rows).toHaveCount(6);
+  await expect(view.locator('.dt-ws-row--synthetic')).toHaveCount(3);
+  await expect(rows.last()).toHaveClass(/dt-ws-row--synthetic/);
+  await expect(rows.last().locator('.dt-ws-data')).toHaveText('Binary Message');
+  await expect(rows.last().locator('.dt-ws-len')).toHaveText('5 B');
+  await expect(rows.last()).toHaveAttribute('title', 'Handed to the page from here: it never crossed the wire');
+  await windowPage.waitForTimeout(500);
+  expect(bytesToServer).toEqual([BYTES]);
+  expect(await heldPage.evaluate(() => window.ohHeard?.length)).toBe(3);
+
   // Once the socket has closed Send is grey and says so, with what was typed still there.
   await heldPage.evaluate(() => window.ohSocket?.close());
-  await expect(composer.getByTestId('stream-send-why')).toHaveText('This socket has closed.');
+  await expect(why).toHaveText('This socket has closed.');
   await expect(send).toBeDisabled();
-  await expect(editor.locator('.view-line').first()).toHaveText(TICK);
+  await expect(editor.locator('.view-line').first()).toHaveText(HEX);
 });
 
 test('an event written by hand is handed to the page’s event stream with its type and its id, heard there and listed as handed over', async () => {

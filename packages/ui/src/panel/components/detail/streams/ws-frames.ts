@@ -19,6 +19,8 @@
  * annotates that frame (`capture`); one whose frame never crossed the
  * wire at all (receive-inject, send-drop) mints a `synthetic` row so
  * the grid shows what the page actually exchanged, not just the wire.
+ * A binary message handed to the page by hand is such a row, and a
+ * binary one: its capture says its payload spells bytes.
  */
 
 import type { RequestLifecycle, StreamMessageCapture, WsStreamMessage } from '@openheaders/core/request-lifecycle';
@@ -142,7 +144,7 @@ function joinCaptures(frames: WsDisplayFrame[], captures: readonly StreamMessage
         index: WS_SYNTHETIC_INDEX_BASE + ci,
         type: c.direction,
         atMs: c.atMs,
-        opcode: WS_OPCODE_TEXT,
+        opcode: c.op === 'injected' && c.deliveredEncoding === 'base64' ? WS_OPCODE_BINARY : WS_OPCODE_TEXT,
         mask: false,
         data,
         capture: c,

@@ -13,6 +13,11 @@
  * choice would stand. Its type and its id are two fields over its data,
  * named as their columns of the list are.
  *
+ * A socket's message may be bytes: "Binary", under the divider of the
+ * format's list, with the spelling they are written in beside it. What is
+ * typed is then the spelling, what is sent the bytes; while it spells none
+ * Send is grey and the sentence says which spelling it is not.
+ *
  * Send is grey where nothing can be passed on now, and the sentence beside
  * it says why. After a press that passed nothing on, the sentence is the
  * host's answer and Send stays: the next press may pass. What was typed
@@ -26,11 +31,18 @@ import { isMac } from '@openheaders/ui/shared/platform';
 import { EditorSizesProvider } from '@openheaders/ui/workbench/components/editor-sizes/EditorSizesProvider';
 import CodeEditor from '@openheaders/ui/workbench/components/shared/CodeEditor';
 import { EncodingPicker } from '@openheaders/ui/workbench/components/shared/EncodingPicker';
+import { MESSAGE_FORMAT_LANGUAGE } from '@openheaders/ui/workbench/components/websocket-request-editor/compose';
+import {
+  BinaryEncodingSelect,
+  MessageFormatSelect,
+  rawMessagePlaceholder,
+} from '@openheaders/ui/workbench/components/websocket-request-editor/ws-format-parts';
 import { Tooltip } from 'antd';
-import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSendAgainAsking } from '../../../data/send-again-asking';
 import {
   type ComposerFormat,
+  draftMessage,
   type MessageDraft,
   type StreamSendRefusalReason,
   sendStreamMessage,
@@ -41,7 +53,8 @@ import { sseColumnLabel } from './sse-grid';
 
 const SEND_SHORTCUT = isMac ? '⌘↵' : 'Ctrl+Enter';
 
-const FORMATS: readonly ComposerFormat[] = ['text', 'json', 'xml', 'html'];
+/** The formats an event's data is read in: text all four. */
+const TEXT_FORMATS = ['text', 'json', 'xml', 'html'] as const satisfies readonly ComposerFormat[];
 
 export interface MessageComposerProps {
   /** The socket's row. */
@@ -69,26 +82,30 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
 
   const toServer = draft.to === 'server';
   const event = draft.event;
+  const binary = event === undefined && draft.format === 'binary';
+  // What is typed spells the bytes of a binary message: `null` while it spells none.
+  const message = useMemo(() => draftMessage(draft), [draft]);
   const send = useCallback(
     (confirmed: boolean) => {
+      if (message === null) return;
       setSending(true);
       setRefusal(null);
-      const message = { to: draft.to, text: draft.text, ...(event !== undefined ? { event } : {}) };
       void sendStreamMessage(requestId, message, confirmed).then((answer) => {
         setSending(false);
         setRefusal(answer.ok ? null : answer.reason);
       });
     },
-    [requestId, draft.to, draft.text, event],
+    [requestId, message],
   );
 
   // A message to the server goes on the person's yes: given at the question, or once for all by its tick.
   const question = asks && toServer;
+  const blocked = cannot !== null || message === null;
   const press = useCallback(() => {
-    if (sending || cannot !== null) return;
+    if (sending || blocked) return;
     if (question) setAsking(true);
     else send(toServer);
-  }, [sending, cannot, question, send, toServer]);
+  }, [sending, blocked, question, send, toServer]);
 
   // ⌘/Ctrl+Enter sends from anywhere in the composer: captured, so the editor does not take the chord for a new line.
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -98,21 +115,31 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
     press();
   };
 
-  const formatLabel: Record<ComposerFormat, string> = {
+  const formatLabel: Record<(typeof TEXT_FORMATS)[number], string> = {
     text: t('workbench.editors.websocket.message.formatText'),
     json: t('workbench.editors.websocket.message.formatJson'),
     xml: t('workbench.editors.websocket.message.formatXml'),
     html: t('workbench.editors.websocket.message.formatHtml'),
   };
 
-  const why = cannot ?? refusal;
+  // Why Send is grey comes first; then what the last press was answered.
+  const why =
+    cannot !== null
+      ? t(streamSendSentence(cannot, event !== undefined ? 'event-stream' : 'socket'))
+      : message === null
+        ? draft.binaryEncoding === 'hex'
+          ? t('panel.inspector.messages.send.notHex')
+          : t('panel.inspector.messages.send.notBase64')
+        : refusal !== null
+          ? t(streamSendSentence(refusal, event !== undefined ? 'event-stream' : 'socket'))
+          : null;
   const sendLabel = t('workbench.editors.request.send.label');
   const sendButton = (
     <button
       type="button"
       className="dt-btn dt-btn-primary"
       data-testid="stream-send-button"
-      disabled={sending || cannot !== null}
+      disabled={sending || blocked}
       onClick={question ? undefined : press}
     >
       <CaretRightOutlined style={{ fontSize: 10, marginRight: 4 }} />
@@ -154,20 +181,22 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
             <CodeEditor
               value={draft.text}
               onChange={(text) => onDraftChange({ text })}
-              language={draft.format}
+              language={MESSAGE_FORMAT_LANGUAGE[draft.format]}
               fill
               variableAutoComplete={false}
               placeholder={
                 event !== undefined
                   ? t('panel.inspector.sse.send.placeholder')
-                  : t('panel.inspector.messages.send.placeholder')
+                  : binary
+                    ? rawMessagePlaceholder(t, draft.format, draft.binaryEncoding)
+                    : t('panel.inspector.messages.send.placeholder')
               }
               onEditorMount={(mounted) => {
                 editor.current = mounted;
                 if (focusAt > 0) mounted.focus();
               }}
               onLanguageDetected={(language) => {
-                const format = FORMATS.find((known) => known === language);
+                const format = TEXT_FORMATS.find((known) => known === language);
                 if (format !== undefined) onDraftChange({ format });
               }}
             />
@@ -189,25 +218,35 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
             <option value="page">⬇ {t('panel.inspector.messages.send.toPage')}</option>
           </select>
         )}
-        <EncodingPicker<ComposerFormat>
-          value={draft.format}
-          onChange={(format) => onDraftChange({ format })}
-          options={FORMATS.map((format) => ({ value: format, label: formatLabel[format], icon: format }))}
-          testId="stream-send-format"
-        />
+        {event !== undefined ? (
+          <EncodingPicker<ComposerFormat>
+            value={draft.format}
+            onChange={(format) => onDraftChange({ format })}
+            options={TEXT_FORMATS.map((format) => ({ value: format, label: formatLabel[format], icon: format }))}
+            testId="stream-send-format"
+          />
+        ) : (
+          <MessageFormatSelect
+            value={draft.format}
+            onChange={(format) => onDraftChange({ format })}
+            testId="stream-send-format"
+          />
+        )}
+        {binary && (
+          <BinaryEncodingSelect
+            value={draft.binaryEncoding}
+            onChange={(binaryEncoding) => onDraftChange({ binaryEncoding })}
+            testId="stream-send-binary-encoding"
+          />
+        )}
         <span className="dt-stream-send-end">
           {why !== null && (
             <span className="dt-col-muted dt-stream-send-why" data-testid="stream-send-why">
-              {t(streamSendSentence(why, event !== undefined ? 'event-stream' : 'socket'))}
+              {why}
             </span>
           )}
           {question ? (
-            <SendMessageAsk
-              open={asking}
-              onOpenChange={setAsking}
-              onConfirm={() => send(true)}
-              disabled={cannot !== null}
-            >
+            <SendMessageAsk open={asking} onOpenChange={setAsking} onConfirm={() => send(true)} disabled={blocked}>
               {sendButton}
             </SendMessageAsk>
           ) : (

@@ -194,6 +194,19 @@ describe('the section and its button', () => {
     expect(screen.getByTestId('stream-send').textContent).toContain('To the page');
   });
 
+  it('the format’s list has no "Binary", and no spelling of bytes stands beside it: an event’s data is text', async () => {
+    hostAnswers({ ok: true });
+    renderView(openStream());
+    await openComposer();
+    fireEvent.click(screen.getByTestId('stream-send-format'));
+    await screen.findByRole('menuitem', { name: 'HTML' });
+    const rows = [...document.querySelectorAll('.ant-dropdown-menu > li')].map((row) =>
+      row.getAttribute('data-menu-id')?.split('-').at(-1),
+    );
+    expect(rows).toEqual(['text', 'json', 'xml', 'html']);
+    expect(screen.queryByTestId('stream-send-binary-encoding')).toBeNull();
+  });
+
   it('a press on the section’s own row folds it, and what was written is there when it opens again', async () => {
     hostAnswers({ ok: true });
     renderView(openStream());

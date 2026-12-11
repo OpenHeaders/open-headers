@@ -622,7 +622,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
     lifecycleOf: (tabId, requestId) => lifecycleHost.store.get(tabId, requestId),
     debugged: (tabId) => lifecycleHost.router.ownerOf(tabId) === 'cdp',
     sockets: pageSockets,
-    listHanded: (tabId, requestId, text, event) =>
+    listHanded: (tabId, requestId, { text, encoding, event }) =>
       lifecycleHost.store.apply({
         kind: 'message-capture-appended',
         tabId,
@@ -631,6 +631,7 @@ export function startLifecyclePipeline(): LifecyclePipelineHandles {
           direction: 'receive',
           op: 'injected',
           delivered: text,
+          ...(encoding !== undefined ? { deliveredEncoding: encoding } : {}),
           atMs: Date.now(),
           ...(event !== undefined ? { eventName: event.type || 'message' } : {}),
           ...(event?.id ? { eventId: event.id } : {}),

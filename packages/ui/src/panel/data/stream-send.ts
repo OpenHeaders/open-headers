@@ -24,6 +24,8 @@ import {
   type StreamSendKind,
   type StreamSendMessage,
 } from '@openheaders/core/request-lifecycle';
+import type { WebSocketBinaryEncoding, WebSocketMessageFormat } from '@openheaders/core/types';
+import { decodeBinaryText, encodeBase64Bytes } from '@openheaders/core/utils';
 import type { MessageKey } from '@openheaders/i18n';
 import { createStoredPreference } from '@openheaders/ui/shared/hooks/useStoredPreference';
 import type { TabKeeping } from './tab-debug-standing';
@@ -90,24 +92,48 @@ export function streamSendSentence(reason: StreamSendRefusalReason, kind: Stream
   return SENTENCE[kind][reason] ?? NOT_SENT[kind];
 }
 
-/** How a message is read while it is written: a choice of the editor's, the text goes out as typed. */
-export type ComposerFormat = 'text' | 'json' | 'xml' | 'html';
+/**
+ * How a message is read while it is written. The four text formats are a
+ * choice of the editor's: the text goes out as typed. `binary` is not: what
+ * is typed spells bytes, and the bytes go out.
+ */
+export type ComposerFormat = WebSocketMessageFormat;
 
 /**
  * What is being written for a socket: kept by the view, so a fold of the
  * section does not lose it. An event stream's draft carries its event's type
- * and id too, and goes to the page alone.
+ * and id too, goes to the page alone, and is never binary.
  */
 export interface MessageDraft {
   readonly text: string;
   readonly to: StreamSendMessage['to'];
   readonly format: ComposerFormat;
+  /** How a binary message's bytes are spelled while written; read under that format alone. */
+  readonly binaryEncoding: WebSocketBinaryEncoding;
   readonly event?: StreamSendEvent;
 }
 
-export const EMPTY_MESSAGE_DRAFT: MessageDraft = { text: '', to: 'server', format: 'text' };
+export const EMPTY_MESSAGE_DRAFT: MessageDraft = { text: '', to: 'server', format: 'text', binaryEncoding: 'base64' };
 
-export const EMPTY_EVENT_DRAFT: MessageDraft = { text: '', to: 'page', format: 'text', event: { type: '', id: '' } };
+export const EMPTY_EVENT_DRAFT: MessageDraft = {
+  text: '',
+  to: 'page',
+  format: 'text',
+  binaryEncoding: 'base64',
+  event: { type: '', id: '' },
+};
+
+/**
+ * The message a draft sends: its text as typed, or — where it is binary —
+ * the bytes its text spells, in the one spelling the host reads. `null`
+ * where what is typed spells no bytes.
+ */
+export function draftMessage(draft: MessageDraft): StreamSendMessage | null {
+  if (draft.event !== undefined) return { to: draft.to, text: draft.text, event: draft.event };
+  if (draft.format !== 'binary') return { to: draft.to, text: draft.text };
+  const bytes = decodeBinaryText(draft.text, draft.binaryEncoding);
+  return bytes === null ? null : { to: draft.to, text: encodeBase64Bytes(bytes), encoding: 'base64' };
+}
 
 export type ComposerFold = 'folded' | 'open';
 

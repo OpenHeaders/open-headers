@@ -102,6 +102,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': '페이지에 이 주소로 열린 소켓이 둘 이상 있습니다.',
   'panel.inspector.messages.send.pageRefused': '페이지가 이 메시지를 받지 않았습니다.',
   'panel.inspector.messages.send.notSent': '이 메시지는 보내지지 않았습니다.',
+  'panel.inspector.messages.send.notBase64': '유효한 Base64 형식이 아닙니다.',
+  'panel.inspector.messages.send.notHex': '유효한 16진수가 아닙니다.',
   'panel.inspector.messages.send.ask.title': '이 메시지를 보내시겠습니까?',
   'panel.inspector.messages.send.ask.body':
     '페이지가 이 메시지를 자신의 것으로 서버에 보냅니다. 서버가 이 메시지로 하는 일은 여기에서 되돌릴 수 없습니다.',

@@ -103,6 +103,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': 'ページには、このアドレスで開いているソケットが複数あります。',
   'panel.inspector.messages.send.pageRefused': 'ページはこのメッセージを受け付けませんでした。',
   'panel.inspector.messages.send.notSent': 'このメッセージは送信されませんでした。',
+  'panel.inspector.messages.send.notBase64': '有効な Base64 ではありません。',
+  'panel.inspector.messages.send.notHex': '有効な 16 進ではありません。',
   'panel.inspector.messages.send.ask.title': 'このメッセージを送信しますか？',
   'panel.inspector.messages.send.ask.body':
     'ページがこのメッセージを自身のものとしてサーバーへ送信します。サーバーがそれで行うことは、ここからは元に戻せません。',

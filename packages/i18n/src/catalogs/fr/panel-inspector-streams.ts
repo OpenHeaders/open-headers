@@ -101,6 +101,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': "La page a plus d'un socket ouvert à cette adresse.",
   'panel.inspector.messages.send.pageRefused': "La page n'a pas accepté ce message.",
   'panel.inspector.messages.send.notSent': "Ce message n'a pas été envoyé.",
+  'panel.inspector.messages.send.notBase64': 'Base64 invalide.',
+  'panel.inspector.messages.send.notHex': 'Hexadécimal invalide.',
   'panel.inspector.messages.send.ask.title': 'Envoyer ce message ?',
   'panel.inspector.messages.send.ask.body':
     'La page envoie ce message au serveur comme le sien. Ce que le serveur en fait ne peut pas être annulé depuis ici.',

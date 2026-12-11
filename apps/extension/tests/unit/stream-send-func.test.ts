@@ -92,11 +92,11 @@ describe('the sockets that stand open at an address', () => {
 });
 
 describe('the act on one socket', () => {
-  function makeSocket(over: Partial<{ url: string; readyState: number }> = {}) {
+  function makeSocket(over: Partial<{ url: string; readyState: number; binaryType: BinaryType }> = {}) {
     const heard: MessageEvent[] = [];
     const target = new EventTarget();
     target.addEventListener('message', (event) => heard.push(event as MessageEvent));
-    const send = vi.fn<(data: string) => void>();
+    const send = vi.fn<(data: string | Uint8Array) => void>();
     const one = Object.assign(target, { url: ADDRESS, readyState: 1, send, ...over });
     return { one, send, heard };
   }
@@ -142,6 +142,56 @@ describe('the act on one socket', () => {
       throw new Error('the page says no');
     });
     expect(act(one, { url: ADDRESS, to: 'server', text: 'x' })).toEqual({ done: false });
+  });
+
+  describe('given the bytes of a binary message', () => {
+    const SPELLED = { text: 'AP8QSm8=', encoding: 'base64' } as const;
+    const BYTES = [0x00, 0xff, 0x10, 0x4a, 0x6f];
+
+    it('has the socket send them as bytes, and hands the page nothing', () => {
+      const { one, send, heard } = makeSocket();
+      expect(act(one, { url: ADDRESS, to: 'server', ...SPELLED })).toEqual({ done: true });
+      expect(send).toHaveBeenCalledOnce();
+      const sent = send.mock.calls[0]?.[0];
+      expect(sent).toBeInstanceOf(Uint8Array);
+      expect([...(sent as Uint8Array)]).toEqual(BYTES);
+      expect(heard).toEqual([]);
+    });
+
+    it('hands the page a buffer of them where its socket has binary messages as buffers', () => {
+      const { one, send, heard } = makeSocket({ binaryType: 'arraybuffer' });
+      expect(act(one, { url: ADDRESS, to: 'page', ...SPELLED })).toEqual({ done: true });
+      expect(send).not.toHaveBeenCalled();
+      expect(heard[0]?.type).toBe('message');
+      expect(heard[0]?.data).toBeInstanceOf(ArrayBuffer);
+      expect([...new Uint8Array(heard[0]?.data as ArrayBuffer)]).toEqual(BYTES);
+      expect(heard[0]?.origin).toBe('wss://live.openheaders.io');
+    });
+
+    it('hands the page a blob of them otherwise, as a socket has them until it is told', async () => {
+      const { one, heard } = makeSocket({ binaryType: 'blob' });
+      expect(act(one, { url: ADDRESS, to: 'page', ...SPELLED })).toEqual({ done: true });
+      const handed: unknown = heard[0]?.data;
+      expect(handed).toBeInstanceOf(Blob);
+      expect([...new Uint8Array(await (handed as Blob).arrayBuffer())]).toEqual(BYTES);
+    });
+
+    it('no bytes at all are still a binary message', () => {
+      const { one, send } = makeSocket();
+      expect(act(one, { url: ADDRESS, to: 'server', text: '', encoding: 'base64' })).toEqual({ done: true });
+      expect(send.mock.calls[0]?.[0]).toBeInstanceOf(Uint8Array);
+      expect(send.mock.calls[0]?.[0]).toHaveLength(0);
+    });
+
+    it('answers not done for what spells no bytes, and neither sends nor hands over', () => {
+      const { one, send, heard } = makeSocket();
+      expect(act(one, { url: ADDRESS, to: 'server', text: 'not base64!', encoding: 'base64' })).toEqual({
+        done: false,
+      });
+      expect(act(one, { url: ADDRESS, to: 'page', text: 'not base64!', encoding: 'base64' })).toEqual({ done: false });
+      expect(send).not.toHaveBeenCalled();
+      expect(heard).toEqual([]);
+    });
   });
 
   describe('on an event stream', () => {

@@ -112,6 +112,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': 'У страницы больше одного открытого сокета по этому адресу.',
   'panel.inspector.messages.send.pageRefused': 'Страница не приняла это сообщение.',
   'panel.inspector.messages.send.notSent': 'Это сообщение не отправлено.',
+  'panel.inspector.messages.send.notBase64': 'Недопустимый Base64.',
+  'panel.inspector.messages.send.notHex': 'Недопустимая шестнадцатеричная запись.',
   'panel.inspector.messages.send.ask.title': 'Отправить это сообщение?',
   'panel.inspector.messages.send.ask.body':
     'Страница отправит это сообщение серверу как своё. То, что сервер с ним сделает, отсюда отменить нельзя.',

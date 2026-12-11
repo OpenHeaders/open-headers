@@ -2,7 +2,8 @@
  * A message written by hand for one listed socket of the page: sent on it to
  * its server, or handed to the page as if the server had sent it. An event
  * stream of the page is handed an event the same way; nothing goes to its
- * server, which a stream only hears.
+ * server, which a stream only hears. A socket's message is text, or bytes;
+ * an event's data is text.
  *
  * The socket or the stream is the page's own object, reached by the debugger
  * that watched it open. So the row has to be one that debugger saw open and
@@ -10,6 +11,7 @@
  * is still open, the host settles at the press.
  */
 
+import { binaryEncodingError } from '../utils/binary-encoding';
 import { isTerminalPhase } from './invariants';
 import type { RequestLifecycle } from './types';
 
@@ -22,7 +24,10 @@ export interface StreamSendEvent {
 export interface StreamSendMessage {
   /** `server`: the page's socket sends it. `page`: the page is handed it, as if the server had sent it. */
   readonly to: 'server' | 'page';
+  /** The message as text; under `encoding`, the bytes of a binary message spelled in base64. */
   readonly text: string;
+  /** `base64`: the message is the bytes `text` spells, padded and with no space. An event has none. */
+  readonly encoding?: 'base64';
   /** What an event stream's event carries beside its data; absent on a socket's message. */
   readonly event?: StreamSendEvent;
 }
@@ -94,8 +99,14 @@ function oneLine(value: unknown): value is string {
 /** A message as an asker handed it over, read as a stranger's word; `null` where it is none. */
 export function readStreamSendMessage(value: unknown): StreamSendMessage | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { to, text, event } = value as { to?: unknown; text?: unknown; event?: unknown };
+  const { to, text, encoding, event } = value as { to?: unknown; text?: unknown; encoding?: unknown; event?: unknown };
   if ((to !== 'server' && to !== 'page') || typeof text !== 'string') return null;
+  if (encoding !== undefined) {
+    // Bytes are a socket's: an event's data is text.
+    if (encoding !== 'base64' || event !== undefined) return null;
+    if (/\s/.test(text) || binaryEncodingError(text, 'base64') !== null) return null;
+    return { to, text, encoding };
+  }
   if (event === undefined) return { to, text };
   if (typeof event !== 'object' || event === null) return null;
   const { type, id } = event as { type?: unknown; id?: unknown };

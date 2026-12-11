@@ -108,4 +108,19 @@ describe('wsDisplayFrames', () => {
     expect(frames[0].atMs).toBe(1_500);
     expect(frames[0].data).toBe('x');
   });
+
+  it('a message handed to the page as bytes is a binary row of their size; one handed as text stays text', () => {
+    const lc = makeLifecycle({
+      url: 'wss://openheaders.io/live',
+      messageCaptures: [
+        { direction: 'receive', op: 'injected', delivered: 'AP8QSm8=', deliveredEncoding: 'base64', atMs: 1 },
+        { direction: 'receive', op: 'injected', delivered: 'AP8QSm8=', atMs: 2 },
+      ],
+    });
+    const frames = wsDisplayFrames(lc, null);
+    expect(frames.map((f) => [f.opcode, frameDataLabel(f), frameLengthLabel(f), f.synthetic])).toEqual([
+      [2, 'Binary Message', '5 B', true],
+      [1, 'AP8QSm8=', '8', true],
+    ]);
+  });
 });

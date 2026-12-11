@@ -97,6 +97,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': '页面在此地址有多个打开的套接字。',
   'panel.inspector.messages.send.pageRefused': '页面未接受此消息。',
   'panel.inspector.messages.send.notSent': '此消息未发送。',
+  'panel.inspector.messages.send.notBase64': '不是有效的 Base64。',
+  'panel.inspector.messages.send.notHex': '不是有效的十六进制。',
   'panel.inspector.messages.send.ask.title': '发送此消息？',
   'panel.inspector.messages.send.ask.body':
     '页面会将此消息作为自己的消息发送到服务器。服务器对它所做的事无法从这里撤销。',

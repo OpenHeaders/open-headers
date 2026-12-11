@@ -110,6 +110,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': 'Die Seite hält an dieser Adresse mehr als einen offenen Socket.',
   'panel.inspector.messages.send.pageRefused': 'Die Seite hat diese Nachricht nicht angenommen.',
   'panel.inspector.messages.send.notSent': 'Diese Nachricht wurde nicht gesendet.',
+  'panel.inspector.messages.send.notBase64': 'Kein gültiges Base64.',
+  'panel.inspector.messages.send.notHex': 'Kein gültiges Hexadezimal.',
   'panel.inspector.messages.send.ask.title': 'Diese Nachricht senden?',
   'panel.inspector.messages.send.ask.body':
     'Die Seite sendet diese Nachricht als ihre eigene an den Server. Was der Server damit tut, lässt sich von hier aus nicht rückgängig machen.',

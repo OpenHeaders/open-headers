@@ -19,9 +19,11 @@
 
 export interface SocketActConfig {
   url: string;
-  /** `server`: the socket sends the text. `page`: the page is handed it, as a message of the socket or the stream. */
+  /** `server`: the socket sends it. `page`: the page is handed it, as a message of the socket or the stream. */
   to: 'server' | 'page';
   text: string;
+  /** `base64`: the message is the bytes `text` spells, handed to the page as the socket's `binaryType` has them. */
+  encoding?: 'base64';
   /** Present where the object is an event stream: the event's type, `message` where empty, and its id. */
   event?: { type: string; id: string };
 }
@@ -66,12 +68,18 @@ function socketActFunc(this: WebSocket, cfg: SocketActConfig): SocketActOutcome 
   // Where the page hid its real socket this is the page's stand-in: whatever it does, the answer is one of the two.
   try {
     if (this.url !== cfg.url || this.readyState !== 1) return { done: false };
-    if (cfg.to === 'server') this.send(cfg.text);
+    let bytes: Uint8Array<ArrayBuffer> | undefined;
+    if (cfg.encoding === 'base64') {
+      const spelled = atob(cfg.text);
+      bytes = new Uint8Array(spelled.length);
+      for (let at = 0; at < spelled.length; at++) bytes[at] = spelled.charCodeAt(at);
+    }
+    if (cfg.to === 'server') this.send(bytes === undefined ? cfg.text : bytes);
     else {
       const event = cfg.event;
       this.dispatchEvent(
         new MessageEvent(event === undefined || event.type === '' ? 'message' : event.type, {
-          data: cfg.text,
+          data: bytes === undefined ? cfg.text : this.binaryType === 'arraybuffer' ? bytes.buffer : new Blob([bytes]),
           origin: new URL(this.url).origin,
           lastEventId: event === undefined ? '' : event.id,
         }),

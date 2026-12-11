@@ -115,6 +115,8 @@ export const panelInspectorStreams = {
   'panel.inspector.messages.send.severalSockets': 'Pagina are mai mult de un socket deschis la această adresă.',
   'panel.inspector.messages.send.pageRefused': 'Pagina nu a primit acest mesaj.',
   'panel.inspector.messages.send.notSent': 'Acest mesaj nu a fost trimis.',
+  'panel.inspector.messages.send.notBase64': 'Base64 nevalid.',
+  'panel.inspector.messages.send.notHex': 'Hexazecimal nevalid.',
   'panel.inspector.messages.send.ask.title': 'Trimiteți acest mesaj?',
   'panel.inspector.messages.send.ask.body':
     'Pagina trimite acest mesaj serverului ca fiind al ei. Ce face serverul cu el nu poate fi anulat de aici.',

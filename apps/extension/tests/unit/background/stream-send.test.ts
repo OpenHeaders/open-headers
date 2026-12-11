@@ -74,7 +74,7 @@ describe('a message to the page', () => {
       to: 'page',
       text: '{"type":"tick"}',
     });
-    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, '{"type":"tick"}', undefined);
+    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, { text: '{"type":"tick"}' });
   });
 
   it('is not listed where the page was handed nothing', async () => {
@@ -99,14 +99,17 @@ describe('an event for an event stream', () => {
       text: '{"total":129.5}',
       event: { type: 'order', id: '7' },
     });
-    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, '{"total":129.5}', { type: 'order', id: '7' });
+    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, {
+      text: '{"total":129.5}',
+      event: { type: 'order', id: '7' },
+    });
   });
 
   it('written with neither a type nor an id is still an event: the stream is looked for, never a socket', async () => {
     const { send, act, listHanded } = makeRoad({ lifecycleOf: () => makeStream() });
     await expect(send(TAB, ROW, { to: 'page', text: 'tick' }, false)).resolves.toEqual({ ok: true });
     expect(act.mock.calls[0]?.[3]).toEqual({ url: STREAM, to: 'page', text: 'tick', event: { type: '', id: '' } });
-    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, 'tick', { type: '', id: '' });
+    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, { text: 'tick', event: { type: '', id: '' } });
   });
 
   it('never goes to the server, whatever yes the ask carries: a stream only hears', async () => {
@@ -141,7 +144,48 @@ describe('an event for an event stream', () => {
     const { send, act, listHanded } = makeRoad();
     await send(TAB, ROW, { ...TO_PAGE, event: { type: 'order', id: '7' } }, false);
     expect(act.mock.calls[0]?.[3]).toEqual({ url: 'wss://live.openheaders.io/orders', to: 'page', text: TO_PAGE.text });
-    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, TO_PAGE.text, undefined);
+    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, { text: TO_PAGE.text });
+  });
+
+  it('is never bytes: an event’s data is text, and no page is reached', async () => {
+    const { send, act, listHanded } = makeRoad({ lifecycleOf: () => makeStream() });
+    await expect(send(TAB, ROW, { to: 'page', text: 'AP8QSm8=', encoding: 'base64' }, false)).resolves.toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+    expect(act).not.toHaveBeenCalled();
+    expect(listHanded).not.toHaveBeenCalled();
+  });
+});
+
+describe('the bytes of a binary message', () => {
+  const BYTES = { text: 'AP8QSm8=', encoding: 'base64' } as const;
+
+  it('go to the server as spelled, on the person’s yes alone', async () => {
+    const { send, act, listHanded } = makeRoad();
+    await expect(send(TAB, ROW, { to: 'server', ...BYTES }, false)).resolves.toEqual({
+      ok: false,
+      reason: 'needs-asking',
+    });
+    expect(act).not.toHaveBeenCalled();
+    await expect(send(TAB, ROW, { to: 'server', ...BYTES }, true)).resolves.toEqual({ ok: true });
+    expect(act).toHaveBeenCalledExactlyOnceWith(TAB, 'page', ROW, {
+      url: 'wss://live.openheaders.io/orders',
+      to: 'server',
+      ...BYTES,
+    });
+    expect(listHanded).not.toHaveBeenCalled();
+  });
+
+  it('are handed to the page as spelled, and listed as bytes', async () => {
+    const { send, act, listHanded } = makeRoad();
+    await expect(send(TAB, ROW, { to: 'page', ...BYTES }, false)).resolves.toEqual({ ok: true });
+    expect(act).toHaveBeenCalledExactlyOnceWith(TAB, 'page', ROW, {
+      url: 'wss://live.openheaders.io/orders',
+      to: 'page',
+      ...BYTES,
+    });
+    expect(listHanded).toHaveBeenCalledExactlyOnceWith(TAB, ROW, BYTES);
   });
 });
 

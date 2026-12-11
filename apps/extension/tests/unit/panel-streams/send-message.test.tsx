@@ -134,6 +134,13 @@ const sendButton = (): HTMLButtonElement => screen.getByTestId('stream-send-butt
 const sendFree = () => waitFor(() => expect(sendButton().disabled).toBe(false));
 const yes = (): HTMLButtonElement => document.querySelector('.dt-send-again-ask .ant-btn-primary') as HTMLButtonElement;
 const sectionOpen = (key: string): boolean => screen.getByTestId(`stream-section-${key}`).hasAttribute('open');
+/** Pick a row of one of the bar's two lists: the format's, or the bytes' spelling's. */
+const pick = async (testId: string, name: string): Promise<void> => {
+  fireEvent.click(screen.getByTestId(testId));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+};
+const picked = (testId: string): string | null => screen.getByTestId(`${testId}-label`).textContent;
+const why = (): string | null => screen.queryByTestId('stream-send-why')?.textContent ?? null;
 
 beforeEach(async () => {
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
@@ -303,6 +310,113 @@ describe('a message to the server', () => {
   });
 });
 
+describe('the bytes of a binary message', () => {
+  it('"Binary" stands under the divider of the format’s list, and brings the bytes’ spelling beside it', async () => {
+    hostAnswers({ ok: true });
+    renderView(openSocket());
+    const editor = await openComposer();
+    expect(picked('stream-send-format')).toBe('Text');
+    expect(screen.queryByTestId('stream-send-binary-encoding')).toBeNull();
+    fireEvent.click(screen.getByTestId('stream-send-format'));
+    await screen.findByRole('menuitem', { name: 'Binary' });
+    const rows = [...document.querySelectorAll('.ant-dropdown-menu > li')].map((row) =>
+      row.classList.contains('ant-dropdown-menu-item-divider')
+        ? '—'
+        : row.getAttribute('data-menu-id')?.split('-').at(-1),
+    );
+    expect(rows).toEqual(['text', 'json', 'xml', 'html', '—', 'binary']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Binary' }));
+    expect(picked('stream-send-format')).toBe('Binary');
+    expect(picked('stream-send-binary-encoding')).toBe('Base64');
+    expect(editor.placeholder).toBe('Base64 of the binary message, e.g. aGVsbG8=…');
+    await pick('stream-send-binary-encoding', 'Hexadecimal');
+    expect(editor.placeholder).toBe('Hex of the binary message, e.g. 68656c6c6f…');
+    await pick('stream-send-format', 'JSON');
+    expect(screen.queryByTestId('stream-send-binary-encoding')).toBeNull();
+    expect(editor.placeholder).toBe('Message to send');
+  });
+
+  it('is handed to the page as its bytes, whichever way they were spelled, and what was typed stays', async () => {
+    const send = hostAnswers({ ok: true });
+    renderView(openSocket());
+    const editor = await openComposer();
+    fireEvent.change(screen.getByTestId('stream-send-to'), { target: { value: 'page' } });
+    await pick('stream-send-format', 'Binary');
+    fireEvent.change(editor, { target: { value: 'AP8Q\nSm8=' } });
+    fireEvent.click(sendButton());
+    await sendFree();
+    await pick('stream-send-binary-encoding', 'Hexadecimal');
+    fireEvent.change(editor, { target: { value: '00ff10 4A6F' } });
+    fireEvent.click(sendButton());
+    expect(send.mock.calls).toEqual([
+      ['page::41.2', { to: 'page', text: 'AP8QSm8=', encoding: 'base64' }, false],
+      ['page::41.2', { to: 'page', text: 'AP8QSm8=', encoding: 'base64' }, false],
+    ]);
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await sendFree();
+    expect(editor.value).toBe('00ff10 4A6F');
+  });
+
+  it('goes to the server after the question, as a text message does', async () => {
+    const send = hostAnswers({ ok: true });
+    renderView(openSocket());
+    const editor = await openComposer();
+    await pick('stream-send-format', 'Binary');
+    fireEvent.change(editor, { target: { value: 'AP8QSm8=' } });
+    fireEvent.click(sendButton());
+    await screen.findByText(QUESTION);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(yes());
+    expect(send.mock.calls).toEqual([['page::41.2', { to: 'server', text: 'AP8QSm8=', encoding: 'base64' }, true]]);
+  });
+
+  it('what spells no bytes keeps Send grey and says which spelling it is not, and the chord sends nothing', async () => {
+    const send = hostAnswers({ ok: true });
+    renderView(openSocket());
+    const editor = await openComposer();
+    fireEvent.change(screen.getByTestId('stream-send-to'), { target: { value: 'page' } });
+    fireEvent.change(editor, { target: { value: '{"type":"tick"}' } });
+    expect(why()).toBeNull();
+    await pick('stream-send-format', 'Binary');
+    expect(sendButton().disabled).toBe(true);
+    expect(why()).toBe('Not valid Base64.');
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true });
+    await pick('stream-send-binary-encoding', 'Hexadecimal');
+    expect(sendButton().disabled).toBe(true);
+    expect(why()).toBe('Not valid hexadecimal.');
+    fireEvent.click(sendButton());
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(editor, { target: { value: '4a6f' } });
+    expect(sendButton().disabled).toBe(false);
+    expect(why()).toBeNull();
+    // The same text is a message again once it is read as text.
+    fireEvent.change(editor, { target: { value: '{"type":"tick"}' } });
+    await pick('stream-send-format', 'Text');
+    expect(sendButton().disabled).toBe(false);
+  });
+
+  it('a socket that has closed says so before anything of the spelling', async () => {
+    hostAnswers({ ok: true });
+    const view = renderView(openSocket());
+    const editor = await openComposer();
+    await pick('stream-send-format', 'Binary');
+    fireEvent.change(editor, { target: { value: 'not base64!' } });
+    view.rerender(
+      <TabDebugStandingContext.Provider value={standing('debug-mode')}>
+        <MessagesView
+          lifecycle={openSocket({ phase: 'completed', completedAtMs: 2_000 })}
+          har={null}
+          source="cdp"
+          fires={[]}
+          rulesByUid={new Map()}
+        />
+      </TabDebugStandingContext.Provider>,
+    );
+    expect(sendButton().disabled).toBe(true);
+    expect(why()).toBe('This socket has closed.');
+  });
+});
+
 describe('why Send is grey, or passed nothing on', () => {
   it('a socket that has closed keeps what was typed, with Send grey and the reason beside it', async () => {
     hostAnswers({ ok: true });
@@ -393,6 +507,20 @@ describe('a message handed to the page', () => {
     const { container } = renderView(openSocket({ messageCaptures: [handed] }));
     fireEvent.click([...container.querySelectorAll('[role="option"]')].at(-1) as HTMLElement);
     expect(container.querySelector('.dt-msg-preview-synthetic-note')?.textContent).toBe(`${HANDED}.`);
+  });
+
+  it('handed as bytes is listed as a binary message of their size, and drawn as bytes under the same words', () => {
+    const bytes: StreamMessageCapture = { ...handed, delivered: 'AP8QSm8=', deliveredEncoding: 'base64' };
+    const { container } = renderView(openSocket({ messageCaptures: [bytes] }));
+    const row = [...container.querySelectorAll('[role="option"]')].at(-1) as HTMLElement;
+    expect(row.querySelector('.dt-ws-data')?.textContent).toBe('Binary Message');
+    expect(row.querySelector('.dt-ws-len')?.textContent).toBe('5 B');
+    expect(row.className).toContain('dt-ws-row--synthetic');
+    expect(row.title).toBe(HANDED);
+    expect(row.querySelector('.dt-fire-dot')).toBeNull();
+    fireEvent.click(row);
+    expect(container.querySelector('.dt-msg-preview-synthetic-note')?.textContent).toBe(`${HANDED}.`);
+    expect(container.querySelector('.dt-msg-preview-binary')).toBeTruthy();
   });
 
   it('a rule’s injected message keeps its own words and its dot', () => {
