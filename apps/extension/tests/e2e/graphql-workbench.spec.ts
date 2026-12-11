@@ -1611,14 +1611,23 @@ test('E26 — the Spec Preview window shows the card of the part the caret is in
   await expect(panel.getByTestId('spec-card-where')).toHaveText('Paths / Endpoints › /memos › List memos');
   await expect(panel.getByTestId('spec-card-method')).toHaveText('GET');
   await expect(panel.getByTestId('spec-card-url')).toHaveText('/memos');
-  // One response is shown, of what it says one kind, of its body one content type.
+  // One response is shown, and of what it says one kind. Its body's content type is a label, the type of its
+  // schema beside it, with the pick between the schema's two readings at the head's end.
   await expect(panel.getByTestId('spec-card-heading')).toHaveText([
     'Responses',
     '200',
     'Schema',
-    'application/jsonMemo[]',
+    'application/jsonarrayJSONFields',
   ]);
   await expect(panel.getByTestId('spec-card-part-description')).toHaveText('The memos');
+  // The schema reads as its JSON first, whole: the schema it names is written in the name's place.
+  const read = panel.getByTestId('spec-card-code');
+  await expect(read).toBeVisible();
+  await expect(read.locator('.view-lines')).toContainText('"array"');
+  await expect(read.locator('.view-lines')).toContainText('"properties"');
+  // Its fields are the other reading: picked, they stand in the JSON's place.
+  await panel.locator('[data-testid="spec-card-turn"][data-name="Fields"]').click();
+  await expect(read).toBeHidden();
   await expect(panel.getByTestId('spec-card-field')).toHaveText(['itemsMemo']);
 
   // The schema's name in the response is a link: the caret goes to the

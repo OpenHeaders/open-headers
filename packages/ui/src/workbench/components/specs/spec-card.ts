@@ -108,7 +108,9 @@ export function namesAnotherFile(body: SpecCardBody): boolean {
     if (section.kind === 'links') return section.links.some((link) => link.external === true);
     // A scheme is named by its name, never by a reference.
     if (section.kind === 'lines' || section.kind === 'ways') return false;
-    if (section.kind === 'parts' || section.kind === 'alternatives') return section.sections.some(elsewhere);
+    if (section.kind === 'parts' || section.kind === 'alternatives' || section.kind === 'readings') {
+      return section.sections.some(elsewhere);
+    }
     return (
       section.of.some((part) => part.external === true) ||
       section.fields.some((field) => field.ref?.external === true || field.type.some((part) => part.external === true))

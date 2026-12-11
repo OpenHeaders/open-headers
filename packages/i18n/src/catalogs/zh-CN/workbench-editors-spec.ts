@@ -279,6 +279,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': '位于 Cookie',
   'workbench.editors.spec.preview.place.other': '位于 {place}',
   'workbench.editors.spec.preview.key.statusCode': '状态码',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': '字段',
   'workbench.editors.spec.preview.heading.parameters': '参数',
   'workbench.editors.spec.preview.heading.responses': '响应',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

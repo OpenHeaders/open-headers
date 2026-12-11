@@ -184,15 +184,24 @@ describe('SpecPreviewPanel', () => {
       'https://api.openheaders.io/v1',
       '/notes',
     ]);
-    // One response is shown, behind the strip of every status; of what it says one kind, and of its body one
-    // content type, which standing alone is a label and no press.
-    expect(headings()).toEqual(['Parameters', 'Responses', '200default', 'Schema', 'application/jsonNote[]']);
+    // One response is shown, behind the strip of every status, and of what it says one kind. Its body's content
+    // type is a label with the type of its schema beside it, and the pick between the schema's two readings.
+    expect(headings()).toEqual(['Parameters', 'Responses', '200default', 'Schema', 'application/jsonarrayJSONFields']);
     expect(textOf('spec-card-key')).toBe('Status code200');
-    const [statuses, kinds, types] = screen.getAllByTestId('spec-card-strip');
+    expect(textOf('spec-card-typed')).toBe('array');
+    const [statuses, kinds, readings] = screen.getAllByTestId('spec-card-strip');
     expect(turns(statuses)).toEqual(['200*', 'default']);
     expect(turns(kinds)).toEqual(['Schema*']);
-    expect(turns(types)).toEqual(['application/json*']);
-    expect(within(types).getByTestId('spec-card-turn').tagName).toBe('SPAN');
+    expect(turns(readings)).toEqual(['JSON*', 'Fields']);
+    // The schema reads as its JSON first, whole: the schema it names is written in the name's place.
+    const json = within(screen.getByTestId('spec-card-back')).getByTestId('code-editor') as HTMLTextAreaElement;
+    expect([json.readOnly, json.dataset.language]).toEqual([true, 'json']);
+    expect(JSON.parse(json.value)).toMatchObject({ type: 'array', items: { type: 'object' } });
+    const fields = screen.getByTestId('spec-card-fields');
+    expect([json.closest('[hidden]'), fields.hidden]).toEqual([null, true]);
+    // Its fields are the other reading: picked, they stand in the JSON's place.
+    fireEvent.click(within(readings).getAllByTestId('spec-card-turn')[1]);
+    expect([json.closest('[hidden]') !== null, fields.hidden]).toEqual([true, false]);
     // The window changes no text: a content type reads as its words.
     expect(screen.queryByTestId('spec-visual-value')).toBeNull();
     expect(writers()).toEqual([]);
@@ -241,7 +250,7 @@ describe('SpecPreviewPanel', () => {
     expect(root.style.fontSize).toBe('var(--oh-spec-text)');
   });
 
-  it('draws a schema a body names as that schema’s own lines in the code view, read only, under the sentence that says where it is defined', () => {
+  it('draws a schema a body names as that schema’s JSON in the code view, read only, under the sentence that says where it is defined', () => {
     const text = NOTES_API.replace(
       "                type: array\n                items:\n                  $ref: '#/components/schemas/Note'\n",
       "                $ref: '#/components/schemas/Note'\n",
@@ -250,19 +259,23 @@ describe('SpecPreviewPanel', () => {
     sayOutline(false, text);
     publishSpecLiveCaret('spc00001', ['paths', 'path:/notes', 'operation:/notes:get']);
     renderPanel(SPEC_TAB);
-    // The content type alone is the heading: the schema's name stands at the end of the sentence that speaks of it.
-    expect(headings().at(-1)).toBe('application/json');
+    // The content type and its schema's type are the heading: the schema's name stands at the end of the sentence
+    // that speaks of it.
+    expect(headings().at(-1)).toBe('application/jsonobject');
     expect(textOf('spec-card-note')).toBe('Defined by a reference — edit it on the referenced component.');
     expect(textOf('spec-card-said')).toBe('Defined by a reference — edit it on the referenced component.→ Note');
     expect(screen.getByTestId('spec-card-said').lastElementChild?.getAttribute('data-testid')).toBe('spec-card-ref');
     const code = screen.getByTestId('spec-card-code');
-    expect(code.getAttribute('data-syntax')).toBe('yaml');
+    expect(code.getAttribute('data-syntax')).toBe('json');
     const view = within(code).getByTestId('code-editor') as HTMLTextAreaElement;
+    // The text is written in YAML; the schema reads as JSON all the same.
     expect([view.value, view.readOnly, view.getAttribute('data-language')]).toEqual([
-      'type: object\nproperties:\n  id:\n    type: string',
+      '{\n  "type": "object",\n  "properties": {\n    "id": {\n      "type": "string"\n    }\n  }\n}',
       true,
-      'yaml',
+      'json',
     ]);
+    // A schema another part writes has one reading here, and no pick.
+    expect(screen.queryByTestId('spec-card-reading')).toBeNull();
     // Its fields are its own card's: none is drawn here, and the window writes nothing.
     expect(within(screen.getByTestId('spec-card-back')).queryAllByTestId('spec-card-field')).toEqual([]);
     expect(writers()).toEqual([]);

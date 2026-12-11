@@ -8,7 +8,7 @@
  * bodies, examples, responses, links — `openapi-content-card`'s; a
  * parameter and a header `openapi-parameter-card`'s. The cards here are
  * the rest: a server its variables, a tag the operations that name it,
- * a schema its fields, a security scheme its flows, a security
+ * a schema its JSON and its fields, a security scheme its flows, a security
  * requirement the one way to sign in it is (`openapi-security`).
  *
  * The readings every format shares are `spec-reading-card`'s and
@@ -31,12 +31,14 @@ import {
   fieldsSection,
   linksSection,
   plainField,
+  readingsSection,
   type SpecCardBody,
   type SpecCardLink,
   type SpecCardSection,
   waysSection,
 } from './spec-card-shapes';
-import { isRecord, own, text } from './spec-doc-values';
+import { isRecord, own, pointerOf, text } from './spec-doc-values';
+import { specJson, wholeSchema } from './spec-json';
 import { heldBy, placeUnder } from './spec-reading';
 import {
   describedAt,
@@ -101,9 +103,16 @@ const tagCard: OpenApiPartCard = ({ reading }, base, part, read) => {
   };
 };
 
+/**
+ * A reusable schema's card: the schema read two ways — its JSON, whole,
+ * and what its card reads of it, its fields — then what refers to it.
+ * A reference back to the schema itself stays as written in its JSON.
+ */
 const schemaCard: OpenApiPartCard = (reader, base, part, read) => {
   const card = schemaPartCard(reader.reading, reader.dialect, base, part, read);
-  return { ...card, sections: [...card.sections, usedBySection(reader, part)] };
+  const json = specJson(wholeSchema(reader.reading.root, read.value, [pointerOf(part.path)]));
+  const said = json !== undefined ? [readingsSection(null, json, card.sections)] : card.sections;
+  return { ...card, sections: [...said, usedBySection(reader, part)] };
 };
 
 /** A flow a scheme offers, under its name: its own addresses, then each scope it grants with what the scope is for. */

@@ -43,10 +43,12 @@ import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
 import {
+  codeSection,
   factsSection,
   fieldsSection,
   linksSection,
   plainField,
+  readingsSection,
   type SpecCardBody,
   type SpecCardField,
   type SpecCardHeading,
@@ -55,10 +57,10 @@ import {
   type SpecCardTypePart,
   waysSection,
 } from './spec-card-shapes';
-import { isLocalRef, list, own, pointerSegments, refOf, text } from './spec-doc-values';
+import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
+import { schemaTypeWord, specJson, wholeSchema } from './spec-json';
 import { placeUnder } from './spec-reading';
 import { namePart } from './spec-reading-card';
-import { specTextSyntax } from './spec-text-syntax';
 
 export interface OpenApiCardReader {
   reading: OpenApiReading;
@@ -97,13 +99,19 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
   };
 }
 
+/** What a schema's type is said to be beside a heading, where it says one. */
+function typed(schema: unknown): Pick<SpecCardSection, 'typed'> {
+  const word = schemaTypeWord(schema);
+  return word !== undefined ? { typed: word } : {};
+}
+
 /**
  * A schema written as a reference to a schema the text holds: that
- * schema's own lines of the text, as the code they are, under the note
- * that it is defined there, with its name as what the section stands
- * for — which says where the reference is written, where the card's
- * part writes it itself. Null for any other schema, and for a reference
- * that leads to no schema of this text.
+ * schema's JSON, whole, under the note that it is defined there, with
+ * its name as what the section stands for — which says where the
+ * reference is written, where the card's part writes it itself. Null
+ * for any other schema, and for a reference that leads to no schema of
+ * this text.
  */
 function referencedSchema(
   { reading, dialect }: OpenApiCardReader,
@@ -113,36 +121,53 @@ function referencedSchema(
 ): SpecCardSection | null {
   const ref = refOf(schema);
   if (ref === undefined || !isLocalRef(ref)) return null;
-  const place = pointerSegments(ref);
-  if (reading.partAt(place) === undefined) return null;
-  const lines = reading.linesAt(place);
-  if (lines === undefined || lines === '') return null;
+  if (reading.partAt(pointerSegments(ref)) === undefined) return null;
+  const whole = wholeSchema(reading.root, schema);
+  const json = refOf(whole) === undefined ? specJson(whole) : undefined;
+  if (json === undefined) return null;
   const [name] = schemaType(dialect, schema, at);
   return {
-    kind: 'lines',
-    heading,
-    chips: [],
-    text: lines,
-    code: specTextSyntax(lines, 'yaml'),
+    ...codeSection(heading, json, 'json'),
     note: 'definedByReference',
     ...(name !== undefined ? { ref: name } : {}),
+    ...typed(whole),
   };
 }
 
 /**
- * A schema under a heading: its type, or the schema it names, beside
- * the heading and its fields under it. One with no field says itself
- * under the heading instead — its type and what it says beside it, each
- * under its keyword — and the type stands beside the heading only where
- * the schema writes none of its own. `at` is where the schema is
- * written, given where the card's part writes it itself: its plain
- * values then say their places, for a page that writes one anew, and a
- * schema written as a reference says beside the heading where that is
- * written. A name a field of it says again is the field's to write.
- * With no heading it stands under its holder's.
+ * What a card reads of a schema under a heading: its type, or the
+ * schema it names, beside the heading and its fields under it. One with
+ * no field says itself under the heading instead — its type and what it
+ * says beside it, each under its keyword — and the type stands beside
+ * the heading only where the schema writes none of its own.
+ */
+function readSchema(
+  { dialect }: OpenApiCardReader,
+  heading: SpecCardHeading | null,
+  schema: unknown,
+  at: readonly string[] | undefined,
+): SpecCardSection {
+  const type = schemaType(dialect, schema, refOf(schema) !== undefined ? at : undefined);
+  const fields = schemaFields(dialect, schema, at);
+  if (fields.length > 0) return fieldsSection(heading, fields, { of: type });
+  const said = schemaOwnFields(dialect, schema, at);
+  return factsSection(heading, said, { of: said.some((field) => field.name === 'type') ? [] : type });
+}
+
+/**
+ * A schema under a heading. `at` is where the schema is written, given
+ * where the card's part writes it itself: its plain values then say
+ * their places, for a page that writes one anew, and a schema written
+ * as a reference says where that is written. A name a field of it says
+ * again is the field's to write. With no heading it stands under its
+ * holder's.
  *
  * A schema that is a reference to one the text holds is that schema's
- * to say: it reads as that schema's own lines (`referencedSchema`).
+ * to say: it reads as that schema's JSON (`referencedSchema`). One
+ * written where it stands is read two ways: as its JSON, whole, and as
+ * what the card reads of it (`readSchema`), where a page writes it.
+ * What is no schema at all — nothing, or a reference that leads
+ * nowhere in this text — reads as the card reads it alone.
  */
 export function schemaSection(
   reader: OpenApiCardReader,
@@ -152,12 +177,10 @@ export function schemaSection(
 ): SpecCardSection {
   const referenced = referencedSchema(reader, heading, schema, at);
   if (referenced !== null) return referenced;
-  const { dialect } = reader;
-  const type = schemaType(dialect, schema, refOf(schema) !== undefined ? at : undefined);
-  const fields = schemaFields(dialect, schema, at);
-  if (fields.length > 0) return fieldsSection(heading, fields, { of: type });
-  const said = schemaOwnFields(dialect, schema, at);
-  return factsSection(heading, said, { of: said.some((field) => field.name === 'type') ? [] : type });
+  const json =
+    isRecord(schema) && refOf(schema) === undefined ? specJson(wholeSchema(reader.reading.root, schema)) : undefined;
+  if (json === undefined) return readSchema(reader, heading, schema, at);
+  return { ...readingsSection(heading, json, [readSchema(reader, null, schema, at)]), ...typed(schema) };
 }
 
 const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' };

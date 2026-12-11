@@ -177,7 +177,7 @@ describe('which parts a reference of an OpenAPI text can name', () => {
 /** Every name of a section that says where its reference is written, the sections it holds read too. */
 function namesOf(section: SpecCardSection): SpecCardTypePart[] {
   const own = section.ref !== undefined ? [section.ref] : [];
-  if (section.kind === 'parts' || section.kind === 'alternatives')
+  if (section.kind === 'parts' || section.kind === 'alternatives' || section.kind === 'readings')
     return [...own, ...section.sections.flatMap(namesOf)];
   if (section.kind !== 'fields') return own;
   return [

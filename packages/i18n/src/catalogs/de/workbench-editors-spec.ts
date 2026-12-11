@@ -311,6 +311,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'im Cookie',
   'workbench.editors.spec.preview.place.other': 'in {place}',
   'workbench.editors.spec.preview.key.statusCode': 'Statuscode',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'Felder',
   'workbench.editors.spec.preview.heading.parameters': 'Parameter',
   'workbench.editors.spec.preview.heading.responses': 'Antworten',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

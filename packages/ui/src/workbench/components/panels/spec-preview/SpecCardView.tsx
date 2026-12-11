@@ -18,8 +18,13 @@
  * are drawn as text and never as markup; the lines of another part read
  * where that part is named — a schema a body is of — are drawn as code
  * (`SpecCardCode`), under the sentence that says where they are defined,
- * which ends with that part's name: the link to it, and where a host
- * draws one the press that names another in its place. A picture a description names
+ * set in a bar, which ends with that part's name: the link to it, and
+ * where a host draws one the press that names another in its place. A
+ * schema a part writes itself is drawn as its JSON first, with a pick
+ * at the end of its head — or on a line of its own where it has none —
+ * that shows what the card reads of it in the JSON's place: its fields.
+ * A section that is an entry of a list shown whole — a content type —
+ * has its name as a small label, the type of its schema beside it. A picture a description names
  * is drawn as a link to it: the card asks no other place for anything.
  *
  * The card is read only. A host that changes the text says how a plain
@@ -112,8 +117,9 @@ import SpecCardAddress from './SpecCardAddress';
 import SpecCardCode from './SpecCardCode';
 import SpecCardNames from './SpecCardNames';
 import SpecCardStrip from './SpecCardStrip';
+import { SpecCardReadingScope, useSpecCardReading } from './spec-card-reading';
 import { SPEC_SMALL, SPEC_TEXT } from './spec-card-sizes';
-import { factWord, headingText, keyLabelText, noteText, placeText } from './spec-card-words';
+import { factWord, headingText, keyLabelText, noteText, placeText, readingText } from './spec-card-words';
 import './spec-card.css';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
@@ -809,10 +815,25 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
   const { token } = theme.useToken();
   const t = useT();
   const [folded, setFolded] = useState(false);
+  const { reading, onReading } = useSpecCardReading();
   if (section.kind === 'alternatives') {
     return <Alternatives section={section} onReveal={onReveal} flush={flush} {...draws} />;
   }
   const { heading } = section;
+  // An entry of a list shown with the entries beside it goes by a label, with no rule under it.
+  const entry = section.entry === true;
+  // A schema read two ways is shown one way at a time, where the card reads fields of it at all.
+  const twofold = section.kind === 'readings' && section.sections.length > 0;
+  const readings = [readingText('json', t), readingText('fields', t)];
+  const pick = twofold ? (
+    <SpecCardStrip
+      members={readings.map((name) => ({ name }))}
+      shown={reading === 'json' ? 0 : 1}
+      entries={false}
+      named={null}
+      onPick={(name) => onReading(name === readings[0] ? 'json' : 'fields')}
+    />
+  ) : null;
   // A heading the document wrote as an entry's name is the host's to draw where the text takes another for it.
   const named =
     strip === undefined && section.headingAt !== undefined && heading?.kind === 'text'
@@ -846,7 +867,8 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
   const open = !(folds && folded);
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   // What a box or a strip holds starts at its own edge; what stands under a plain heading is set in from it.
-  const set = boxed || strip !== undefined ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
+  const set =
+    boxed || strip !== undefined || entry ? 'oh-spec-card-under oh-spec-card-under-flush' : 'oh-spec-card-under';
   const body = (
     <>
       {listed && section.ref !== undefined && !said && (
@@ -940,6 +962,30 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
       {section.kind === 'lines' && section.code !== undefined && (
         <SpecCardCode text={section.text} syntax={section.code} />
       )}
+      {section.kind === 'readings' && (
+        <>
+          {heading === null && pick !== null && (
+            <div className="oh-spec-card-reading-line" data-testid="spec-card-reading">
+              {pick}
+            </div>
+          )}
+          {/* Both ways stay drawn, one out of sight: what was picked or typed in one is there once it is shown again. */}
+          <div hidden={twofold && reading !== 'json'}>
+            <SpecCardCode text={section.text} syntax="json" />
+          </div>
+          {twofold && (
+            // Out of sight is the wrapper's to say: what it holds sets its own layout.
+            <div hidden={reading !== 'fields'} data-testid="spec-card-fields">
+              <div className="oh-spec-card-under oh-spec-card-under-flush">
+                {section.sections.map((inner, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: what a card reads of a schema is built in one fixed order
+                  <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
       {section.kind === 'lines' && section.code === undefined && (
         <pre
           style={{
@@ -974,16 +1020,16 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
     >
       {heading !== null && !listed && (
         <div
-          className="oh-spec-card-head"
-          // A host's control or a strip in the head is taller than its letters: they are set on one middle.
+          className={entry ? 'oh-spec-card-head oh-spec-card-head-entry' : 'oh-spec-card-head'}
+          // A host's control, a strip or a label in the head is taller than its letters: they are set on one middle.
           style={{
-            alignItems: choice !== null || strip !== undefined ? 'center' : 'baseline',
+            alignItems: choice !== null || strip !== undefined || entry || pick !== null ? 'center' : 'baseline',
             gap: choice !== null ? 10 : 6,
           }}
           data-testid="spec-card-heading"
         >
           {strip ?? (
-            <span style={{ overflowWrap: 'anywhere' }}>
+            <span className={entry ? 'oh-spec-card-label' : undefined} style={{ overflowWrap: 'anywhere' }}>
               {named ??
                 (section.headingKey !== undefined ? (
                   <PartLink outlineKey={section.headingKey} onReveal={onReveal} quiet>
@@ -992,6 +1038,11 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
                 ) : (
                   headingText(heading, t)
                 ))}
+            </span>
+          )}
+          {section.typed !== undefined && (
+            <span className="oh-spec-card-typed" data-testid="spec-card-typed">
+              {section.typed}
             </span>
           )}
           {section.chips.map((chip) => (
@@ -1008,6 +1059,11 @@ const Section: React.FC<SectionProps> = ({ section, onReveal, flush = false, box
             </span>
           )}
           {choice !== null && <span style={{ fontWeight: 400 }}>{choice}</span>}
+          {pick !== null && (
+            <span className="oh-spec-card-head-end" data-testid="spec-card-reading">
+              {pick}
+            </span>
+          )}
           {folds && (
             // The press is all the head's room its words leave, with its caret at the head's end.
             <button
@@ -1113,6 +1169,10 @@ export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?:
  * rest, in two columns, where it has the room for both (`spec-card.css`);
  * where it has not, what comes back stands under the rest.
  *
+ * A card reads its schemas one way, as their JSON or as their fields
+ * (`spec-card-reading`): the way picked on one is the way of the others
+ * until the card is drawn anew.
+ *
  * The address a call goes to leads what the card says, in a box of its
  * own (`SpecCardAddress`) — at the top of what the call sends, where
  * the card stands in two. A host whose own line says the address says
@@ -1125,15 +1185,16 @@ export const SpecCardSections: React.FC<
   const back = card.sections.filter((section) => section.back === true);
   if (back.length === 0) {
     return (
-      <>
+      <SpecCardReadingScope>
         {address !== undefined && <SpecCardAddress address={address} />}
         <SpecCardText card={card} drawText={draws.drawText} />
         <SpecCardParts card={card} onReveal={onReveal} {...draws} />
-      </>
+      </SpecCardReadingScope>
     );
   }
   const sent = card.sections.filter((section) => section.back !== true);
   return (
+    <SpecCardReadingScope>
     <div className="oh-spec-card-room">
       <div className="oh-spec-card-two" data-testid="spec-card-two">
         <div className="oh-spec-card-side" data-testid="spec-card-sent">
@@ -1152,6 +1213,7 @@ export const SpecCardSections: React.FC<
         </div>
       </div>
     </div>
+    </SpecCardReadingScope>
   );
 };
 

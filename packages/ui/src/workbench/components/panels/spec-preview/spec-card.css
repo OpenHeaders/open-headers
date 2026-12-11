@@ -58,7 +58,11 @@
  * the name it speaks of at its end: after its last word, wherever the
  * sentence wraps, the name and its press kept together. */
 .oh-spec-card-said {
-  padding: 3px 0;
+  margin: 2px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ant-color-split);
+  border-radius: 4px;
+  background: var(--ant-color-fill-quaternary);
 }
 
 .oh-spec-card-said > :last-child {
@@ -194,6 +198,43 @@
   margin-bottom: 2px;
   border-bottom: 1px solid var(--ant-color-split);
   font-weight: 600;
+}
+
+/* The head of an entry shown with the entries beside it — a content
+ * type: its name a small label in the letters of code, no rule under. */
+.oh-spec-card-head.oh-spec-card-head-entry {
+  padding-bottom: 0;
+  margin-bottom: 4px;
+  border-bottom: 0;
+  font-weight: 400;
+}
+
+.oh-spec-card-label {
+  padding: 1px 7px;
+  border: 1px solid var(--ant-color-split);
+  border-radius: 4px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: var(--oh-spec-small);
+}
+
+/* The type of the schema a section says, in a quiet word beside its
+ * heading. */
+.oh-spec-card-typed {
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: var(--oh-spec-small);
+  font-weight: 400;
+  color: var(--ant-color-text-tertiary);
+}
+
+/* What stands at a head's end: the pick between the two ways a schema
+ * is read. With no head it has a line of its own, at that line's end. */
+.oh-spec-card-head-end {
+  margin-inline-start: auto;
+}
+
+.oh-spec-card-reading-line {
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* A section that is a box of its own: its head, then what it says. */

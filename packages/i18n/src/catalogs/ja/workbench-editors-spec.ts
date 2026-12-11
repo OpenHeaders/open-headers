@@ -297,6 +297,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'Cookie 内',
   'workbench.editors.spec.preview.place.other': '{place} 内',
   'workbench.editors.spec.preview.key.statusCode': 'ステータスコード',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'フィールド',
   'workbench.editors.spec.preview.heading.parameters': 'パラメーター',
   'workbench.editors.spec.preview.heading.responses': 'レスポンス',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

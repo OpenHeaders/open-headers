@@ -1,8 +1,9 @@
 /**
  * The words a spec's card leaves to its view: a fixed heading, a fixed
  * sentence under one, the word for a keyword of the document a part's
- * own fact is written under, where a call carries a parameter, and what
- * the key an entry is written under is.
+ * own fact is written under, where a call carries a parameter, what
+ * the key an entry is written under is, and the two ways a schema is
+ * read.
  *
  * A fixed heading takes the request editor's own word for that part of
  * a request where it has one; a group's name the sidebar's.
@@ -12,6 +13,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import type { Translate } from '@openheaders/ui/context/LocaleContext';
 import { specOutlineGroupLabel } from '../../sidebar/spec-outline-rows';
 import type { SpecCardHeading, SpecCardHeadingLabel, SpecCardKeyLabel, SpecCardNote } from '../../specs/spec-card';
+import type { SpecCardReading } from './spec-card-reading';
 
 const HEADING_KEYS: Record<SpecCardHeadingLabel, MessageKey> = {
   authorization: 'workbench.editors.request.tab.authorization',
@@ -95,6 +97,11 @@ const KEY_LABEL_KEYS: Record<SpecCardKeyLabel, MessageKey> = {
   statusCode: 'workbench.editors.spec.preview.key.statusCode',
 };
 
+const READING_KEYS: Record<SpecCardReading, MessageKey> = {
+  json: 'workbench.editors.spec.preview.reading.json',
+  fields: 'workbench.editors.spec.preview.reading.fields',
+};
+
 export function headingText(heading: SpecCardHeading, t: Translate): string {
   if (heading.kind === 'label') return t(HEADING_KEYS[heading.label]);
   if (heading.kind === 'group') return specOutlineGroupLabel(heading.outlineKey, t) ?? heading.text;
@@ -119,4 +126,8 @@ export function placeText(place: string, t: Translate): string {
 
 export function keyLabelText(label: SpecCardKeyLabel, t: Translate): string {
   return t(KEY_LABEL_KEYS[label]);
+}
+
+export function readingText(reading: SpecCardReading, t: Translate): string {
+  return t(READING_KEYS[reading]);
 }

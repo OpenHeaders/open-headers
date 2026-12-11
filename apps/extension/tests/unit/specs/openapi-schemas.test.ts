@@ -47,7 +47,12 @@ function sourceOf(text = NOTES_HTTP) {
   return readSpecCardSource(text, 'openapi-3.1', groups);
 }
 
-const fieldsOf = (section: SpecCardSection | undefined) => (section?.kind === 'fields' ? section.fields : []);
+/** What a card reads of a schema it says two ways — the sections its fields stand in; any other section alone. */
+const readOf = (section: SpecCardSection): SpecCardSection[] =>
+  section.kind === 'readings' ? section.sections : [section];
+/** The fields a section lists: those the card reads of a schema it says two ways, where it is one. */
+const fieldsOf = (section: SpecCardSection | undefined) =>
+  section === undefined ? [] : readOf(section).flatMap((read) => (read.kind === 'fields' ? read.fields : []));
 
 describe('a place of an OpenAPI document that holds a schema', () => {
   it('is a reusable schema, and any schema written inside it', () => {
@@ -142,7 +147,10 @@ describe('where a reusable schema of an OpenAPI text says its values are written
   const NOTE = ['components', 'schemas', 'Note'];
 
   it('says its own type first in its row, by where the text writes it', () => {
-    const [own] = buildSpecRowCard(sourceOf(), 'schema:Note')?.sections ?? [];
+    // The row reads its schema two ways: among its fields, what its line says of it leads.
+    const [schema] = buildSpecRowCard(sourceOf(), 'schema:Note')?.sections ?? [];
+    expect(schema?.kind).toBe('readings');
+    const [own] = schema === undefined ? [] : readOf(schema);
     expect(fieldsOf(own).map((field) => [field.name, field.type.map((run) => run.at)])).toEqual([
       ['type', [[...NOTE, 'type']]],
     ]);
@@ -150,7 +158,9 @@ describe('where a reusable schema of an OpenAPI text says its values are written
 
   it('says where a field’s type and what it says beside it are written, and where its schema lists what it requires', () => {
     const card = buildSpecCardOf(sourceOf(), 'schema:Note');
-    const fields = fieldsOf(card?.sections.find((section) => section.kind === 'fields' && section.fields.length > 1));
+    const fields = fieldsOf(
+      (card?.sections ?? []).flatMap(readOf).find((section) => section.kind === 'fields' && section.fields.length > 1),
+    );
     const title = fields.find((field) => field.name === 'title');
     expect(title?.type).toEqual([{ text: 'string', at: [...NOTE, 'properties', 'title', 'type'] }]);
     // What it says beside its type is any keyword a JSON Schema says there: a bound, as a format is.
@@ -286,7 +296,9 @@ components:
 
 /** Every place a section says something of its is written at, the sections it holds read too. */
 function placesOf(section: SpecCardSection): (readonly string[])[] {
-  if (section.kind === 'parts' || section.kind === 'alternatives') return section.sections.flatMap(placesOf);
+  if (section.kind === 'parts' || section.kind === 'alternatives' || section.kind === 'readings') {
+    return section.sections.flatMap(placesOf);
+  }
   if (section.kind === 'links') return section.listAt !== undefined ? [section.listAt] : [];
   if (section.kind !== 'fields') return [];
   return section.fields.flatMap((field) =>
@@ -318,7 +330,8 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
 
   it('says a body’s fields as a reusable schema says its own: a type, a description, the lists of what it requires and allows', () => {
     const SCHEMA = [...CREATE, 'requestBody', 'content', 'application/json', 'schema'];
-    const [json] = turnsOf(aspectOf(labelled('body'), 'schema'));
+    // The content types stand one under another, under the schema.
+    const [json] = partsOf(aspectOf(labelled('body'), 'schema'));
     expect(named(json, 'title')).toMatchObject({
       type: [{ text: 'string', at: [...SCHEMA, 'properties', 'title', 'type'] }],
       required: true,
@@ -352,7 +365,7 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
     const CREATED = [...CREATE, 'responses', '201'];
     const [created] = turnsOf(labelled('responses'));
     const headers = aspectOf(created, 'headerParameters');
-    const [plain] = turnsOf(aspectOf(created, 'schema'));
+    const [plain] = partsOf(aspectOf(created, 'schema'));
     expect(named(headers, 'Location')?.type).toEqual([
       { text: 'string', at: [...CREATED, 'headers', 'Location', 'schema', 'type'] },
     ]);

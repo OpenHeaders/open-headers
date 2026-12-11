@@ -4165,24 +4165,26 @@ describe('an OpenAPI text on the page', () => {
         .getAllByTestId('spec-card-heading')
         .map((heading) => heading.firstElementChild?.textContent);
     expect(side('spec-card-sent')).toEqual(['Authorization', 'Parameters']);
-    // One status of the responses, one kind of what it says and one content type of its body are drawn.
+    // One status of the responses and one kind of what it says are drawn; the content types of its body stand
+    // one under another, each under its name.
     expect(side('spec-card-back')).toEqual([
       'Responses',
       '200401default',
       'SchemaHeaders2Examples1Links1',
-      'application/jsontext/csv',
+      'application/json',
+      'text/csv',
     ]);
+    // A schema the response writes itself has the pick between its two readings, at its head's end.
     expect(strips(LIST_NOTES)).toEqual([
       ['200*', '401', 'default'],
       ['Schema*', 'Headers', 'Examples', 'Links'],
-      ['application/json*', 'text/csv'],
+      ['JSON*', 'Fields'],
     ]);
     // Another status shown draws what that one says, and nothing of the first.
     show(LIST_NOTES, '401');
-    expect(strips(LIST_NOTES)).toEqual([
+    expect(strips(LIST_NOTES).slice(0, 2)).toEqual([
       ['200', '401*', 'default'],
       ['Schema*', 'Headers'],
-      ['application/problem+json*'],
     ]);
     // A box folds at its head's end and shows its head alone; open again, it shows what was picked in it.
     const back = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back'));
@@ -4200,9 +4202,9 @@ describe('an OpenAPI text on the page', () => {
     expect(held.hidden).toBe(false);
     expect(strips(LIST_NOTES)[0]).toEqual(['200', '401*', 'default']);
     // A part that says nothing that comes back has one column, and no strip where nothing stands in for another.
-    sayCaret('components', 'components:schemas', 'schema:Note');
-    expect(within(rowOf('schema:Note')).queryByTestId('spec-card-two')).toBeNull();
-    expect(within(rowOf('schema:Note')).queryByTestId('spec-card-strip')).toBeNull();
+    sayCaret('tags', 'tag:notes');
+    expect(within(rowOf('tag:notes')).queryByTestId('spec-card-two')).toBeNull();
+    expect(within(rowOf('tag:notes')).queryByTestId('spec-card-strip')).toBeNull();
   });
 
   it('says an open operation’s address over what it sends, its parameters in one list with each one’s place, and a response’s status code', () => {
@@ -4242,7 +4244,7 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf('schema:Note')).queryByTestId('spec-card-url')).toBeNull();
   });
 
-  it('lists a content type’s examples by their names down the side, the one picked shown as the code it is', () => {
+  it('lists a content type’s examples by their names down the side, the one picked shown as JSON', () => {
     const one = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
     const text = NOTES_HTTP.replace(
       one,
@@ -4270,20 +4272,54 @@ describe('an OpenAPI text on the page', () => {
     };
     // The first is shown: the reusable example it stands for, then its value, read only.
     expect(names()).toEqual(['firstPage*', 'empty']);
-    expect(shown()).toEqual(['→ notePage', 'items: []\nnextCursor: null', true, 'yaml']);
+    expect(shown()).toEqual(['→ notePage', '{\n  "items": [],\n  "nextCursor": null\n}', true, 'json']);
     // Another picked by its name is the one shown, with the line it says of itself.
     show(LIST_NOTES, 'empty');
     expect(names()).toEqual(['firstPage', 'empty*']);
-    expect(shown()).toEqual([null, 'items: []', true, 'yaml']);
+    expect(shown()).toEqual([null, '{\n  "items": []\n}', true, 'json']);
     expect(back.getByTestId('spec-card-aside').textContent).toContain('Nothing yet');
     // The list says the name: the one shown has no head to say it again.
     expect(within(back.getByTestId('spec-card-aside')).queryByTestId('spec-card-heading')).toBeNull();
-    // The list is no strip: the strips over it are the statuses, the kinds and the content types still.
-    expect(strips(LIST_NOTES).map((strip) => strip.find((name) => name.endsWith('*')))).toEqual([
-      '200*',
-      'Examples*',
-      'application/json*',
+    // The list is no strip: the strips over it are the statuses and the kinds still.
+    expect(strips(LIST_NOTES).map((strip) => strip.find((name) => name.endsWith('*')))).toEqual(['200*', 'Examples*']);
+  });
+
+  it('reads a schema’s own row as its JSON first, whole, with its fields behind the pick at the line’s end', () => {
+    sayNotes();
+    renderFace();
+    sayCaret('components', 'components:schemas', 'schema:NotePage');
+    const row = within(rowOf('schema:NotePage'));
+    // The pick has a line of its own, at its end: the row has no head for it to stand in.
+    const pick = () =>
+      within(row.getByTestId('spec-card-reading'))
+        .getAllByTestId('spec-card-turn')
+        .map((turn) => `${turn.textContent}${turn.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+    expect(pick()).toEqual(['JSON*', 'Fields']);
+    const code = row.getByTestId('code-editor') as HTMLTextAreaElement;
+    const fields = row.getByTestId('spec-card-fields');
+    expect([code.readOnly, code.dataset.language, code.closest('[hidden]'), fields.hidden]).toEqual([
+      true,
+      'json',
+      null,
+      true,
     ]);
+    // The JSON is the schema whole: the schema of its items is written where the text names it.
+    const whole = JSON.parse(code.value);
+    expect(whole.properties.items.items).toMatchObject({ type: 'object', required: ['id', 'title'] });
+    expect(code.value).not.toContain('#/components/schemas/Note"');
+    // Its fields are the other reading: what its line says of it first, then its properties, each a press.
+    show('schema:NotePage', 'Fields');
+    expect(pick()).toEqual(['JSON', 'Fields*']);
+    expect([code.closest('[hidden]') !== null, fields.hidden]).toEqual([true, false]);
+    expect(
+      within(fields)
+        .getAllByTestId('spec-card-field')
+        .map((field) => field.getAttribute('data-field')),
+    ).toEqual(['type', 'items', 'nextCursor']);
+    expect(within(fields).getAllByTestId('spec-visual-value').length).toBeGreaterThan(0);
+    // The way picked is the row's own: another row starts at its JSON.
+    sayCaret('components', 'components:schemas', 'schema:NoteInput');
+    expect(within(rowOf('schema:NoteInput')).getByTestId('spec-card-fields').hidden).toBe(true);
   });
 
   it('strikes the name of an operation the document says is no longer to be used, and no other', () => {
@@ -4627,7 +4663,11 @@ describe('an OpenAPI text on the page', () => {
     expect(within(field('X-RateLimit-Remaining')).queryByTestId('spec-visual-value')).toBeNull();
     expect(within(field('limit')).queryByTestId('spec-visual-value')).toBeNull();
     show(LIST_NOTES, 'Schema');
-    show(LIST_NOTES, 'text/csv');
+    // A body that is one plain type is read as its JSON first; its fields are the other reading, picked.
+    const read = within(rowOf(LIST_NOTES)).getByTestId('spec-card-fields');
+    expect(read.hidden).toBe(true);
+    show(LIST_NOTES, 'Fields');
+    expect(read.hidden).toBe(false);
     expect(within(field('type')).getByTestId('spec-visual-value').textContent).toBe('string');
     show(LIST_NOTES, '401');
     show(LIST_NOTES, 'Headers');
@@ -4677,12 +4717,14 @@ describe('an OpenAPI text on the page', () => {
     show(LIST_NOTES, '200');
     const [body] = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-back')).getAllByTestId('spec-card-ref');
     expect(within(body).getByTestId('spec-card-go').textContent).toBe('NotePage');
-    // The schema it names is read where it is named, as its own lines, and changed on its own row.
-    const code = within(within(rowOf(LIST_NOTES)).getByTestId('spec-card-code')).getByTestId('code-editor');
-    expect([(code as HTMLTextAreaElement).readOnly, (code as HTMLTextAreaElement).value.split('\n')[0]]).toEqual([
-      true,
-      'type: object',
-    ]);
+    // The schema it names is read where it is named, as its JSON, whole, and changed on its own row.
+    const code = within(body.closest('section') as HTMLElement).getByTestId('code-editor') as HTMLTextAreaElement;
+    expect([code.readOnly, code.dataset.language]).toEqual([true, 'json']);
+    const whole = JSON.parse(code.value);
+    expect(Object.keys(whole)).toEqual(['type', 'required', 'properties']);
+    // The schema it names in turn is written in the name's place, down to the last.
+    expect(whole.properties.items.items).toMatchObject({ type: 'object', required: ['id', 'title'] });
+    expect(whole.properties.items.items.properties.id).toMatchObject({ type: 'string' });
     expect(within(rowOf(LIST_NOTES)).getByTestId('spec-card-note').textContent).toBe(
       'Defined by a reference — edit it on the referenced component.',
     );
@@ -5449,15 +5491,21 @@ describe('an OpenAPI text on the page', () => {
       renderFace();
       sayCaret('paths', 'path:/notes', LIST_NOTES);
       const presses = (outlineKey: string) => named(outlineKey).map((press) => press.textContent);
-      // The content type shown is the press; another is its strip's, to be shown first.
-      expect(presses(LIST_NOTES)).toEqual(['application/json']);
-      expect(strips(LIST_NOTES)).toEqual([
-        ['200*', '401', 'default'],
-        ['Schema*', 'Headers', 'Examples', 'Links'],
-        ['application/json*', 'text/csv'],
+      // The content types stand one under another, each a press where it is named.
+      expect(presses(LIST_NOTES)).toEqual(['application/json', 'text/csv']);
+      // A content type is a label, the type of its schema in a word beside it.
+      const labels = within(rowOf(LIST_NOTES))
+        .getAllByTestId('spec-card-heading')
+        .flatMap((heading) => {
+          const label = heading.querySelector('.oh-spec-card-label');
+          return label === null
+            ? []
+            : [[label.textContent, within(heading).queryByTestId('spec-card-typed')?.textContent]];
+        });
+      expect(labels).toEqual([
+        ['application/json', 'object'],
+        ['text/csv', 'string'],
       ]);
-      show(LIST_NOTES, 'text/csv');
-      expect(presses(LIST_NOTES)).toEqual(['text/csv']);
       // Under the examples the content type that gives them is the same entry's name, and the same press.
       show(LIST_NOTES, 'Examples');
       expect(presses(LIST_NOTES)).toEqual(['application/json']);
@@ -5469,12 +5517,11 @@ describe('an OpenAPI text on the page', () => {
       // An operation whose request body stands for a reusable one writes its own response alone.
       sayCaret('paths', 'path:/notes', CREATE_NOTE);
       expect(presses(CREATE_NOTE)).toEqual(['application/json']);
-      expect(headings(CREATE_NOTE).filter((heading) => heading?.startsWith('application/'))).toHaveLength(2);
-      // The reusable body says its own, the one shown.
+      // Its body's two content types and its response's one are all drawn, each under its name.
+      expect(headings(CREATE_NOTE).filter((heading) => heading?.startsWith('application/'))).toHaveLength(3);
+      // The reusable body says its own, each of them.
       sayCaret('components', 'components:requestBodies', INPUT);
-      expect(presses(INPUT)).toEqual(['application/json']);
-      show(INPUT, 'application/xml');
-      expect(presses(INPUT)).toEqual(['application/xml']);
+      expect(presses(INPUT)).toEqual(['application/json', 'application/xml']);
     });
 
     it('becomes a field over the content types known, less those the body is offered in already', () => {
@@ -5537,8 +5584,7 @@ describe('an OpenAPI text on the page', () => {
       fireEvent.change(field(), { target: { value: 'text/csv' } });
       fireEvent.keyDown(field(), ENTER);
       expect(asked.onName).not.toHaveBeenCalled();
-      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/json']);
-      expect(strips(LIST_NOTES)[2]).toEqual(['application/json*', 'text/csv']);
+      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/json', 'text/csv']);
     });
 
     it('reads the text the tab then says, in the same open row', () => {
@@ -5549,26 +5595,28 @@ describe('an OpenAPI text on the page', () => {
       const next = NOTES_HTTP.replace('            application/json:\n', '            application/vnd.api+json:\n');
       act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
       expect(openRows()).toEqual([LIST_NOTES]);
-      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/vnd.api+json']);
+      expect(named(LIST_NOTES).map((press) => press.textContent)).toEqual(['application/vnd.api+json', 'text/csv']);
       // The press is the one it was, named anew: the focus it was handed back stays on it.
       expect(named(LIST_NOTES)[0]).toBe(press);
-      expect(strips(LIST_NOTES)[2]).toEqual(['application/vnd.api+json*', 'text/csv']);
     });
 
-    it('keeps the content type shown where it stands once the tab says another name for it', () => {
+    it('keeps each content type where it stands once the tab says another name for one, and the reading picked', () => {
       sayNotes();
       renderFace();
       sayCaret('paths', 'path:/notes', LIST_NOTES);
-      show(LIST_NOTES, 'text/csv');
+      const names = () => named(LIST_NOTES).map((press) => press.textContent);
+      show(LIST_NOTES, 'Fields');
       const next = NOTES_HTTP.replace('            text/csv:\n', '            text/tab-separated-values:\n');
       expect(next).not.toBe(NOTES_HTTP);
       act(() => sayOutline(next, false, 'yaml', 'openapi-3.1'));
-      expect(strips(LIST_NOTES)[2]).toEqual(['application/json', 'text/tab-separated-values*']);
-      // One taken out of the text leaves the first shown.
+      expect(names()).toEqual(['application/json', 'text/tab-separated-values']);
+      // The way its schema is read is the row's: it holds through a text read anew.
+      expect(strips(LIST_NOTES)[2]).toEqual(['JSON', 'Fields*']);
+      // One taken out of the text leaves the others.
       const gone = NOTES_HTTP.replace(/ {12}text\/csv:\n(?: {14,}.*\n)+/, '');
       expect(gone).not.toBe(NOTES_HTTP);
       act(() => sayOutline(gone, false, 'yaml', 'openapi-3.1'));
-      expect(strips(LIST_NOTES)[2]).toEqual(['application/json*']);
+      expect(names()).toEqual(['application/json']);
     });
 
     it('is text where the text takes no other name for it: a body written in braces', () => {

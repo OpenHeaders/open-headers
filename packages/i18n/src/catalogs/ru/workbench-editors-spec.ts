@@ -323,6 +323,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'в Cookie',
   'workbench.editors.spec.preview.place.other': 'в {place}',
   'workbench.editors.spec.preview.key.statusCode': 'Код состояния',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'Поля',
   'workbench.editors.spec.preview.heading.parameters': 'Параметры',
   'workbench.editors.spec.preview.heading.responses': 'Ответы',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

@@ -4298,6 +4298,16 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await row(LIST_NOTES).click();
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // A schema the operation writes itself reads as its JSON first, whole — the schema it names written in the
+  // name's place — with its fields behind the pick at its head's end.
+  const read = operation.getByTestId('spec-card-back').getByTestId('spec-card-code');
+  await expect(read).toBeVisible();
+  await expect(read.locator('.view-lines')).toContainText('"array"');
+  await expect(read.locator('.view-lines')).toContainText('"properties"');
+  await expect(operation.getByTestId('spec-card-back').getByTestId('spec-card-typed')).toHaveText('array');
+  await operation.locator('[data-testid="spec-card-turn"][data-name="Fields"]').first().click();
+  await expect(read).toBeHidden();
+
   // A name in the open card leads to its part: the schema's row opens and the operation's folds. A
   // reusable part goes by its key, so its row has Rename.
   await operation.locator('[data-testid="spec-card-go"][data-outline-key="schema:Note"]').first().click();
@@ -4305,9 +4315,13 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(openRows).toHaveCount(1);
   await expect(visualRow('schema:Note').getByTestId('spec-visual-row-rename')).toHaveText('Rename');
 
-  // A schema's own values are written from its row: a property its schema does not require is ticked, and
-  // the tick follows the text.
+  // A schema's own row reads as its JSON first too, the pick on a line of its own. Its values are written
+  // from its fields: a property its schema does not require is ticked, and the tick follows the text.
   const note = visualRow('schema:Note');
+  await expect(note.getByTestId('spec-card-code')).toBeVisible();
+  await expect(note.getByTestId('spec-card-code').locator('.view-lines')).toContainText('"required"');
+  await note.getByTestId('spec-card-reading').locator('[data-testid="spec-card-turn"][data-name="Fields"]').click();
+  await expect(note.getByTestId('spec-card-code')).toBeHidden();
   const body = note.locator('[data-testid="spec-card-field"][data-field="body"]').getByTestId('spec-visual-mark');
   await expect(note.getByTestId('spec-visual-mark')).toHaveCount(5);
   await expect(body).not.toBeChecked();

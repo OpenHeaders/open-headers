@@ -295,6 +295,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'Cookie 안에',
   'workbench.editors.spec.preview.place.other': '{place}에',
   'workbench.editors.spec.preview.key.statusCode': '상태 코드',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': '필드',
   'workbench.editors.spec.preview.heading.parameters': '매개변수',
   'workbench.editors.spec.preview.heading.responses': '응답',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

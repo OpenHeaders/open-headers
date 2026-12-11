@@ -288,6 +288,9 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.other': 'in {place}',
   // The key an entry is written under, said again on a line of its own.
   'workbench.editors.spec.preview.key.statusCode': 'Status code',
+  // The two ways a schema is read: the pick between its JSON and its fields.
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'Fields',
   'workbench.editors.spec.preview.heading.parameters': 'Parameters',
   'workbench.editors.spec.preview.heading.responses': 'Responses',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

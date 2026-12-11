@@ -229,6 +229,12 @@ function labelled(card: SpecCard, label: string): SpecCardSection {
   return section;
 }
 
+/** What the card reads of a schema it says two ways: the sections its fields stand in. */
+function partsOfReading(section: SpecCardSection): SpecCardSection[] {
+  if (section.kind !== 'readings') throw new Error('not a schema read two ways');
+  return section.sections;
+}
+
 function fieldsOf(section: SpecCardSection) {
   if (section.kind !== 'fields') throw new Error('not a section of fields');
   return section.fields;
@@ -250,7 +256,7 @@ function alternativesOf(section: SpecCardSection | undefined): SpecCardSection[]
   return section.sections;
 }
 
-/** What a section holds where that is alternatives alone: the content types under a body's schema. */
+/** What a section holds where that is alternatives alone: an operation's responses, a content type's examples. */
 function turnsOf(section: SpecCardSection | undefined): SpecCardSection[] {
   if (section === undefined) throw new Error('no such section');
   const [only, ...more] = partsOf(section);
@@ -265,13 +271,32 @@ const statusesOf = (card: SpecCard) => turnsOf(labelled(card, 'responses'));
 const aspectsIn = (sections: readonly SpecCardSection[]) =>
   alternativesOf(sections.find((section) => section.kind === 'alternatives'));
 
-/** An entry's schema under each content type it is offered in. */
-const schemasIn = (sections: readonly SpecCardSection[]) =>
-  turnsOf(aspectsIn(sections).find((s) => s.heading?.kind === 'label' && s.heading.label === 'schema'));
+/**
+ * What the card reads of a schema a section says two ways — its fields
+ * — under the section's own heading and with what the section says of
+ * itself as an entry; any other section as it is.
+ */
+function readOf(section: SpecCardSection): SpecCardSection {
+  if (section.kind !== 'readings') return section;
+  const [read] = section.sections;
+  const { kind: _kind, text: _text, sections: _sections, ...said } = section;
+  return { ...read, ...said };
+}
 
-/** An entry's examples under each content type that gives one. */
+/** One of the kinds of thing an entry says, by its heading. */
+function aspectIn(sections: readonly SpecCardSection[], said: (section: SpecCardSection) => boolean): SpecCardSection {
+  const aspect = aspectsIn(sections).find(said);
+  if (aspect === undefined) throw new Error('the entry says no such kind of thing');
+  return aspect;
+}
+
+/** An entry's schema under each content type it is offered in, one under another: what the card reads of each. */
+const schemasIn = (sections: readonly SpecCardSection[]) =>
+  partsOf(aspectIn(sections, (s) => s.heading?.kind === 'label' && s.heading.label === 'schema')).map(readOf);
+
+/** An entry's examples under each content type that gives one, one under another. */
 const examplesIn = (sections: readonly SpecCardSection[]) =>
-  turnsOf(aspectsIn(sections).find((s) => s.heading?.kind === 'group' && s.heading.text === 'examples'));
+  partsOf(aspectIn(sections, (s) => s.heading?.kind === 'group' && s.heading.text === 'examples'));
 
 const SCHEMA_HEADING = { kind: 'label', label: 'schema' };
 const HEADERS_HEADING = { kind: 'label', label: 'headerParameters' };
@@ -289,7 +314,7 @@ function everyLead(text: string, groups: readonly SpecOutlineNode[]): string[] {
     } else if (section.kind === 'ways') {
       if (section.documentKey !== undefined) keys.push(section.documentKey);
       keys.push(...section.ways.flatMap((way) => way.schemes.flatMap((scheme) => scheme.outlineKey ?? [])));
-    } else if (section.kind === 'parts' || section.kind === 'alternatives') {
+    } else if (section.kind === 'parts' || section.kind === 'alternatives' || section.kind === 'readings') {
       section.sections.forEach(read);
     } else if (section.kind === 'fields') {
       const runs = section.fields.flatMap((field) => [...field.type, ...(field.ref !== undefined ? [field.ref] : [])]);
@@ -548,31 +573,31 @@ describe('an operation’s card', () => {
     expect(authorization(open, 'get')).toEqual([]);
   });
 
-  it('reads the body of a schema it names as that schema’s own lines, and the schema’s own card every part of an allOf', () => {
+  it('reads the body of a schema it names as that schema’s JSON, whole, and the schema’s own card every part of an allOf', () => {
     const body = labelled(notesCard('paths', 'path:/notes', 'operation:/notes:post'), 'body');
     // A body is what a call sends.
     expect(body.back).toBeUndefined();
     const [json] = schemasIn(partsOf(body));
     expect(json).toMatchObject({
       heading: { kind: 'text', text: 'application/json' },
-      // The schema is the named one's to say: its lines as the file writes them, and that it is defined there.
+      // The schema is the named one's to say: its JSON, whatever the text is written in, and that it is defined there.
       kind: 'lines',
-      code: 'yaml',
+      code: 'json',
       note: 'definedByReference',
       ref: { text: 'NewNote', outlineKey: 'schema:NewNote' },
-      text: [
-        'allOf:',
-        "  - $ref: '#/components/schemas/Draft'",
-        '  - type: object',
-        '    required: [text]',
-        '    properties:',
-        '      text:',
-        '        type: string',
-      ].join('\n'),
+      // It is one entry of the body's content, under its name.
+      entry: true,
+    });
+    // The JSON is the schema whole: the schema it names in turn is written in the name's place.
+    expect(JSON.parse(json.kind === 'lines' ? json.text : 'null')).toEqual({
+      allOf: [
+        { type: 'object', properties: { pinned: { type: 'boolean', default: false } } },
+        { type: 'object', required: ['text'], properties: { text: { type: 'string' } } },
+      ],
     });
     // Its fields are its own card's: through every part of its allOf.
     const own = notesCard('components', 'components:schemas', 'schema:NewNote');
-    const fields = own.sections.flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+    const fields = own.sections.map(readOf).flatMap((section) => (section.kind === 'fields' ? section.fields : []));
     expect(fields.filter((field) => ['pinned', 'text'].includes(field.name))).toMatchObject([
       { name: 'pinned', type: [{ text: 'boolean' }], facts: [{ keyword: 'default', text: 'false' }], required: false },
       { name: 'text', type: [{ text: 'string' }], required: true },
@@ -606,8 +631,16 @@ describe('a schema’s card', () => {
   it('lists its properties, the required ones marked, another file’s named as written', () => {
     const card = notesCard('components', 'components:schemas', 'schema:Note');
     expect(card).toMatchObject({ title: 'Note', chip: 'object', description: 'One note', external: true });
-    expect(card.sections[0].heading).toEqual({ kind: 'text', text: 'properties' });
-    expect(fieldsOf(card.sections[0])).toMatchObject([
+    // The schema is read two ways: its JSON, whole, and what the card reads of it — its properties.
+    const [schema] = card.sections;
+    expect(schema).toMatchObject({ kind: 'readings', heading: null });
+    expect(JSON.parse(schema.kind === 'readings' ? schema.text : 'null')).toMatchObject({
+      type: 'object',
+      properties: { tags: { type: 'array', items: { type: 'string' } }, author: { $ref: './people.yaml#/Person' } },
+    });
+    expect(readOf(schema).heading).toBeNull();
+    expect(partsOfReading(schema)[0].heading).toEqual({ kind: 'text', text: 'properties' });
+    expect(fieldsOf(partsOfReading(schema)[0])).toMatchObject([
       { name: 'id', required: true },
       { name: 'text', required: true },
       { name: 'tags', type: [{ text: 'string' }, { text: '[]' }], required: false },
@@ -632,7 +665,7 @@ describe('a schema’s card', () => {
   it('reads a list as what it is a list of', () => {
     const card = notesCard('components', 'components:schemas', 'schema:NoteList');
     expect(card.chip).toBe('Note[]');
-    expect(fieldsOf(card.sections[0])).toMatchObject([
+    expect(fieldsOf(partsOfReading(card.sections[0])[0])).toMatchObject([
       { name: 'items', type: [{ text: 'Note', outlineKey: 'schema:Note' }] },
     ]);
   });
@@ -750,8 +783,13 @@ describe('the other OpenAPI cards', () => {
     const card = notesCard('components', 'components:parameters', 'component:parameters:Trace');
     expect(card).toMatchObject({ title: 'Trace', chip: 'header' });
     expect(fieldsOf(card.sections[0])).toMatchObject([{ name: 'name', type: [{ text: 'X-Trace' }] }]);
-    expect(card.sections[1]).toMatchObject({ heading: { kind: 'text', text: 'schema' }, of: [] });
-    expect(fieldsOf(card.sections[1])).toMatchObject([{ name: 'type', type: [{ text: 'string' }] }]);
+    expect(card.sections[1]).toMatchObject({
+      kind: 'readings',
+      heading: { kind: 'text', text: 'schema' },
+      text: '{\n  "type": "string"\n}',
+      typed: 'string',
+    });
+    expect(fieldsOf(readOf(card.sections[1]))).toMatchObject([{ name: 'type', type: [{ text: 'string' }] }]);
     expect(linksOf(labelled(card, 'usedBy'))).toEqual([
       { label: '/notes', outlineKey: 'operation:/notes:get', method: 'GET', detail: 'List notes' },
     ]);
@@ -830,7 +868,12 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     // One kind of thing at a time: the schema by content type, the headers, the examples, the links.
     const [schema, headers, examples, links] = aspectsIn(partsOf(ok));
     expect(schema.heading).toEqual(SCHEMA_HEADING);
-    const [json, csv] = turnsOf(schema);
+    // The content types stand one under another, each an entry under its name with its schema's type in a word.
+    expect(partsOf(schema)).toMatchObject([
+      { kind: 'lines', entry: true, typed: 'object' },
+      { kind: 'readings', entry: true, typed: 'string', text: '{\n  "type": "string"\n}' },
+    ]);
+    const [json, csv] = partsOf(schema).map(readOf);
     expect(headers).toMatchObject({ heading: HEADERS_HEADING, count: 2 });
     expect(fieldsOf(headers)).toMatchObject([
       {
@@ -844,19 +887,19 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(json).toMatchObject({
       heading: { kind: 'text', text: 'application/json' },
       kind: 'lines',
-      code: 'yaml',
+      code: 'json',
       note: 'definedByReference',
       ref: { text: 'NotePage', outlineKey: 'schema:NotePage' },
     });
-    // A schema it names reads as that schema's own lines, set against their own margin.
-    expect(json.kind === 'lines' ? json.text.split('\n').slice(0, 2) : null).toEqual([
-      'type: object',
-      'required: [items]',
-    ]);
-    expect(json.kind === 'lines' ? json.text : '').toContain('nextCursor:');
+    // A schema it names reads as that schema's JSON, whole: the schema of its items is written where it is named.
+    const page = JSON.parse(json.kind === 'lines' ? json.text : 'null');
+    expect(Object.keys(page)).toEqual(['type', 'required', 'properties']);
+    expect(page.properties.items.items).toMatchObject({ type: 'object', required: ['id', 'title'] });
+    expect(page.properties.nextCursor).toEqual({ type: ['string', 'null'] });
     // The examples stand under the content type that gives them, and say how many they are.
     expect(examples).toMatchObject({ heading: EXAMPLES_HEADING, count: 1 });
-    const [ofJson] = turnsOf(examples);
+    const [ofJson] = partsOf(examples);
+    expect(ofJson).toMatchObject({ entry: true, typed: 'object' });
     expect(ofJson.heading).toEqual({ kind: 'text', text: 'application/json' });
     // Those of one content type go by their names, one shown at a time beside the list of them.
     expect(partsOf(ofJson)).toMatchObject([{ kind: 'alternatives', entries: true, aside: true }]);
@@ -865,11 +908,11 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       kind: 'lines',
       heading: { kind: 'text', text: 'firstPage' },
       chips: [],
-      // Its value reads as the code it is.
-      code: 'yaml',
+      // Its value reads as JSON, whatever the text is written in.
+      code: 'json',
       ref: { text: 'notePage', outlineKey: 'component:examples:notePage' },
       summary: 'A first page',
-      text: 'items: []\nnextCursor: null',
+      text: '{\n  "items": [],\n  "nextCursor": null\n}',
     });
     // A schema with no field says itself under its content type.
     expect(csv).toMatchObject({ heading: { text: 'text/csv' }, of: [], keywords: true });
@@ -941,14 +984,14 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     });
     const [facts, said] = partsOf(body);
     const [schema, examples] = alternativesOf(said);
-    const [json, xml] = turnsOf(schema);
-    const [example] = turnsOf(turnsOf(examples)[0]);
+    const [json, xml] = partsOf(schema);
+    const [example] = turnsOf(partsOf(examples)[0]);
     expect(fieldsOf(facts)).toMatchObject([{ name: 'required', type: [{ text: 'true' }] }]);
     expect(json).toMatchObject({ heading: { text: 'application/json' }, kind: 'lines', ref: { text: 'NoteInput' } });
     expect(example).toMatchObject({
       kind: 'lines',
       heading: { kind: 'text', text: 'text' },
-      code: 'yaml',
+      code: 'json',
       summary: 'A text note',
     });
     expect(example.ref).toBeUndefined();
@@ -1058,11 +1101,11 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
 
     const remaining = component('headers', 'RateLimitRemaining');
     expect(remaining.chip).toBeUndefined();
-    expect(fieldsOf(remaining.sections[0])).toMatchObject([{ name: 'type', type: [{ text: 'integer' }] }]);
+    expect(fieldsOf(readOf(remaining.sections[0]))).toMatchObject([{ name: 'type', type: [{ text: 'integer' }] }]);
 
     const limit = component('parameters', 'limit');
     expect(limit).toMatchObject({ chip: 'query', description: 'How many notes a page holds' });
-    expect(fieldsOf(limit.sections[1])).toMatchObject([
+    expect(fieldsOf(readOf(limit.sections[1]))).toMatchObject([
       { name: 'type', type: [{ text: 'integer' }] },
       { name: 'default', type: [{ text: '20' }] },
     ]);
@@ -1137,10 +1180,14 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     ]);
   });
 
-  it('gives a reusable example its value as the file writes it, and a link the operation it leads to', () => {
+  it('gives a reusable example its value as JSON, and a link the operation it leads to', () => {
     const page = component('examples', 'notePage');
     expect(fieldsOf(page.sections[0])).toMatchObject([{ name: 'summary', type: [{ text: 'A first page' }] }]);
-    expect(page.sections[1]).toMatchObject({ kind: 'lines', code: 'yaml', text: 'items: []\nnextCursor: null' });
+    expect(page.sections[1]).toMatchObject({
+      kind: 'lines',
+      code: 'json',
+      text: '{\n  "items": [],\n  "nextCursor": null\n}',
+    });
     expect(linksOf(labelled(page, 'usedBy')).map((link) => link.outlineKey)).toEqual(['operation:/notes:get']);
 
     const link = component('links', 'readNote');

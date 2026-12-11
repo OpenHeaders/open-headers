@@ -57,9 +57,17 @@
  * says where that key is said again, on a line of its own (`keyed`): a
  * response's status code.
  *
- * A schema named by a reference is another part's: where it is named
- * the card says that part's own lines of the text (`code`), the name
- * that leads to it, and that it is defined there.
+ * A schema is read as the JSON it is, whole (`spec-json`), whatever
+ * the text is written in. One named by a reference is another part's:
+ * where it is named the card says that part's JSON (`code`), the name
+ * that leads to it, and that it is defined there. One a part writes
+ * itself is read two ways (`readings`): as its JSON, and as what the
+ * card reads of it — its fields, where a page writes it.
+ *
+ * A section that is one entry of a list the document writes, shown
+ * with the entries beside it, says so (`entry`): its heading is the key
+ * it is written under — a content type. A section that says a schema
+ * says the schema's type in a word (`typed`).
  */
 
 import type { AsyncApiOperationAction } from '@openheaders/core/asyncapi';
@@ -270,6 +278,15 @@ interface SpecCardSectionBase {
    * call sends: a view with the room stands it beside the others.
    */
   back?: true;
+  /**
+   * The section is one entry of a list the document writes, shown with
+   * the entries beside it: its heading is the key it is written under,
+   * which a view sets as a label and not as a heading over a rule — a
+   * content type.
+   */
+  entry?: true;
+  /** The type of the schema the section says, in a word a view sets beside the heading. */
+  typed?: string;
 }
 
 export type SpecCardSection =
@@ -344,6 +361,17 @@ export type SpecCardSection =
        * response its status code.
        */
       keyed?: SpecCardKeyLabel;
+      sections: SpecCardSection[];
+    })
+  /**
+   * A schema read two ways: as the JSON it is, whole, and as what the
+   * card reads of it — its fields, where a page writes it. A view shows
+   * one at a time, the JSON first; with no section to read it has the
+   * JSON alone.
+   */
+  | (SpecCardSectionBase & {
+      kind: 'readings';
+      text: string;
       sections: SpecCardSection[];
     })
   /**
@@ -484,6 +512,15 @@ export function linesSection(heading: SpecCardHeading | null, lines: string): Sp
 /** Lines of text to be read as the code they are, in the syntax they are written in. */
 export function codeSection(heading: SpecCardHeading | null, lines: string, code: SpecTextSyntax): SpecCardSection {
   return { kind: 'lines', heading, chips: [], text: lines, code };
+}
+
+/** A schema read two ways: its whole JSON, and the sections the card reads of it. */
+export function readingsSection(
+  heading: SpecCardHeading | null,
+  json: string,
+  sections: SpecCardSection[],
+): SpecCardSection {
+  return { kind: 'readings', heading, chips: [], text: json, sections };
 }
 
 /** What an entry written in place says, under its own heading: its mark, the part it stands for, its own words, then its sections. */

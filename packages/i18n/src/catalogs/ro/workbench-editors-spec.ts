@@ -319,6 +319,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'într-un Cookie',
   'workbench.editors.spec.preview.place.other': 'în {place}',
   'workbench.editors.spec.preview.key.statusCode': 'Cod de stare',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'Câmpuri',
   'workbench.editors.spec.preview.heading.parameters': 'Parametri',
   'workbench.editors.spec.preview.heading.responses': 'Răspunsuri',
   'workbench.editors.spec.preview.heading.schema': 'Schema',

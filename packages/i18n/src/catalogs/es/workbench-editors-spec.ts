@@ -319,6 +319,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.place.cookie': 'en una Cookie',
   'workbench.editors.spec.preview.place.other': 'en {place}',
   'workbench.editors.spec.preview.key.statusCode': 'Código de estado',
+  'workbench.editors.spec.preview.reading.json': 'JSON',
+  'workbench.editors.spec.preview.reading.fields': 'Campos',
   'workbench.editors.spec.preview.heading.parameters': 'Parámetros',
   'workbench.editors.spec.preview.heading.responses': 'Respuestas',
   'workbench.editors.spec.preview.heading.schema': 'Schema',
