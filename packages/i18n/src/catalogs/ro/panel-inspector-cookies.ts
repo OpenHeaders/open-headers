@@ -224,6 +224,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': 'Completat din textul lipit',
   'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie completat în întregime',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name și Value completate',
+  'panel.inspector.cookies.edit.paste.restFromHeld': 'restul, din cookie-ul existent',
   'panel.inspector.cookies.edit.paste.ignored': 'ignorat: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'necitit: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'deja expirat',
@@ -244,6 +245,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': 'Nesalvat',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     'Cookie-urile noi preiau atributele de mai jos. Cele existente le păstrează pe ale lor și își schimbă doar valoarea.',
+  'panel.inspector.cookies.edit.paste.list.wholeNote':
+    'Cookie-urile complete sunt salvate așa cum au fost lipite — unul existent este înlocuit în întregime.',
   'panel.inspector.cookies.edit.paste.list.selected': 'Selectate: {selected} din {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': 'La o dată',

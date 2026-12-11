@@ -151,6 +151,13 @@
  *      typed, one pasted line that names it, a draft tab, and the Add
  *      form of a request’s Cookies tab. A free name says nothing. Each
  *      Save leaves the one cookie, as the form states it.
+ *  34. One pasted name and value does as each of a pasted list does. A
+ *      name the page is already sent — the whole site’s cookie — fills
+ *      the form as that cookie with the new value and says so, and its
+ *      Save leaves the one cookie, HttpOnly still; a name the page is
+ *      not sent fills Name and Value alone. Under a pasted list one
+ *      sentence says what Save does with names and values, another what
+ *      it does with whole cookies — each where the list holds its kind.
  *
  * `OH_E2E_HOLD=1` keeps the window open after the legs, for a look.
  *
@@ -2362,6 +2369,93 @@ test('a new cookie at a place a cookie already holds says before the Save that i
   await workbenchPage.evaluate(
     ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
     { host: APP_HOST, name: NAME },
+  );
+});
+
+test('one pasted name and value fills the form as the cookie the page is already sent, and a pasted list says what Save does with each kind', async () => {
+  const NAME = 'oh_pair_held';
+  const ADOPTED = 'Filled Name and Value · the rest from the existing cookie';
+  const REPLACES = 'A cookie with this name, domain and path already exists — Save replaces it.';
+  const PAIRS_NOTE = 'New cookies take the attributes below. Existing ones keep theirs and only change value.';
+  const WHOLE_NOTE = 'Whole cookies are saved as pasted — an existing one is replaced entirely.';
+  /** The whole site's cookie of the name, HttpOnly — as a sign-in leaves one. */
+  const hold = (): Promise<unknown> =>
+    workbenchPage.evaluate(
+      ({ site, name }: { site: string; name: string }) =>
+        chrome.cookies.set({ url: `http://${site}/`, domain: site, name, value: 'held', httpOnly: true }),
+      { site: SITE, name: NAME },
+    );
+  /** Every cookie whose name starts as the leg's on the page's line of hosts — the browser's own answer. */
+  const kept = (): Promise<string[]> =>
+    workbenchPage.evaluate(
+      async ({ site, name }: { site: string; name: string }) =>
+        (await chrome.cookies.getAll({ domain: site }))
+          .filter((c) => c.name.startsWith(name))
+          .map((c) => `${c.name} at ${c.domain}${c.path} = ${c.value}${c.httpOnly ? ' HttpOnly' : ''}`)
+          .sort(),
+      { site: SITE, name: NAME },
+    );
+  const form = panelPage.locator('.dt-cookie-edit-popover:visible');
+  const add = panelPage.locator('button.dt-storage-add');
+  const paste = (text: string): Promise<void> =>
+    form.getByLabel('Paste a cookie header or code').evaluate((input, pasted) => {
+      const data = new DataTransfer();
+      data.setData('text', pasted);
+      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, text);
+  const domainField = form
+    .locator('.dt-cookie-edit-field')
+    .filter({ has: panelPage.locator('.dt-cookie-edit-label', { hasText: 'Domain' }) })
+    .locator('.oh-template-input-editable');
+
+  await hold();
+  await showToolWindow('storage');
+  await openSection('Cookies');
+  await expect(async () => {
+    await panelPage.getByRole('button', { name: 'Refresh storage' }).click();
+    await expect(storageRows().filter({ has: panelPage.locator(`.dt-storage-key[title="${NAME}"]`) })).toHaveCount(1, {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 15_000 });
+
+  // A name the page is not sent: Name and Value alone, the form's host stands.
+  await add.click();
+  await paste(`${NAME}_free=1`);
+  await expect(form).toContainText('Filled Name and Value');
+  await expect(form).not.toContainText('the rest from the existing cookie');
+  await expect(domainField).toHaveText(APP_HOST);
+
+  // The name the whole site's cookie holds: the form is that cookie with the new value, and says so.
+  await paste(`${NAME}=rotated`);
+  await expect(form).toContainText(ADOPTED);
+  await expect(domainField).toHaveText(`.${SITE}`);
+  await expect(form.getByRole('switch', { name: /HttpOnly/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(form.getByRole('switch', { name: /Host-only/ })).toHaveAttribute('aria-checked', 'false');
+  await expect(form).toContainText(REPLACES);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(kept).toEqual([`${NAME} at .${SITE}/ = rotated HttpOnly`]);
+
+  // A pasted list says what Save does with each kind it holds: whole cookies, then names and values.
+  await add.click();
+  await paste(`Set-Cookie: ${NAME}_a=1; Path=/\nSet-Cookie: ${NAME}_b=1; Path=/`);
+  await expect(form).toContainText('Cookies read: 2');
+  await expect(form).toContainText(WHOLE_NOTE);
+  await expect(form).not.toContainText(PAIRS_NOTE);
+  await paste(`Cookie: ${NAME}=listed; ${NAME}_new=1`);
+  await expect(form.locator('.dt-cookie-paste-row')).toHaveText([/Replaces$/, /New$/]);
+  await expect(form).toContainText(PAIRS_NOTE);
+  await expect(form).not.toContainText(WHOLE_NOTE);
+  await form.getByRole('button', { name: 'Save (2)' }).click();
+  await expect(form).toHaveCount(0);
+  await expect.poll(kept).toEqual([`${NAME} at .${SITE}/ = listed HttpOnly`, `${NAME}_new at ${APP_HOST}/ = 1`]);
+
+  await workbenchPage.evaluate(
+    async ({ site, host, name }: { site: string; host: string; name: string }) => {
+      await chrome.cookies.remove({ url: `http://${site}/`, name });
+      await chrome.cookies.remove({ url: `http://${host}/`, name: `${name}_new` });
+    },
+    { site: SITE, host: APP_HOST, name: NAME },
   );
 });
 

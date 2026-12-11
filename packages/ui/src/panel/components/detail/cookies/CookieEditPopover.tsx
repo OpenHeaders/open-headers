@@ -42,7 +42,9 @@
  * or the code that writes, prints or sends a cookie, pasted there
  * fills the fields (see {@link CookiePasteField}); text holding several
  * cookies turns the form into a checklist saved as one batch, on hosts
- * that pass `batch` (see {@link useCookiePasteBatch}).
+ * that pass `batch` (see {@link useCookiePasteBatch}). One pasted name
+ * and value is held against the jar as each of a batch's is: a name the
+ * page is already sent fills the form as THAT cookie with the new value.
  *
  * A new cookie whose name, domain and path a cookie already holds
  * REPLACES that cookie, as a cookie a page sets does. The form says so
@@ -90,6 +92,7 @@ import {
   fetchSiteJarCookiesOnce,
   type JarCookieEdit,
   type JarCookieKey,
+  type SiteJarCookie,
   subscribeCookieJar,
 } from '../../../data/cookies/cookie-jar-cache';
 import {
@@ -101,11 +104,13 @@ import {
 import {
   type CookiePasteFill,
   fillChangedNothing,
+  fillFromPaste,
   pasteFillState,
   stackPasteFill,
   undoFill,
   undoFillField,
 } from '../../../data/cookies/cookie-paste';
+import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
 import { checkCookieWrite } from '../../../data/cookies/cookie-write-check';
 import { useJoinedSiteJar, useSiteJarOnce } from '../../../data/cookies/use-cookie-jar';
 import { useDocumentSync } from '../../../data/storage/use-document-sync';
@@ -308,6 +313,37 @@ function CookieEditFormBody({
   const [keptFields, setKeptFields] = useState<ReadonlySet<CookieConflictField>>(NO_FIELDS);
   const fillNow = pasteFill !== null && !listing ? pasteFillState(pasteFill, values) : null;
   const activeFill = fillNow?.live ? pasteFill : null;
+  // One pasted cookie fills the form. A name and value alone are held
+  // against the jar the page is sent, read as they are pasted — as a
+  // pasted list's is — so the fill lands after an await, on the form and
+  // the standing fill as they are by then. A later paste overtakes it.
+  const activeFillRef = useRef(activeFill);
+  activeFillRef.current = activeFill;
+  const pasteTokenRef = useRef(0);
+  const fillFromPasted = (pasted: PastedCookie, now: number): void => {
+    const token = ++pasteTokenRef.current;
+    const land = (site: readonly SiteJarCookie[]): void => {
+      const standing = activeFillRef.current;
+      const fill = fillFromPaste(valuesRef.current, pasted, site, now);
+      // The same text pasted again changes nothing — the standing
+      // fill (and its way back) stays as it is.
+      if (fillChangedNothing(fill) && standing !== null) return;
+      setValues(fill.after);
+      setPasteFill(standing !== null ? stackPasteFill(fill, standing) : fill);
+      setKeptFields(NO_FIELDS);
+    };
+    if (pasted.stated !== undefined || scopeUrl === undefined) {
+      land([]);
+      return;
+    }
+    void fetchSiteJarCookiesOnce(scopeUrl).then((site) => {
+      if (token === pasteTokenRef.current) land(site ?? []);
+    });
+  };
+  const listPasted = (cookies: readonly PastedCookie[] | null): void => {
+    pasteTokenRef.current++;
+    pasteBatch.list(cookies);
+  };
   const filledAffixes: Partial<Record<CookieConflictField, ReactNode>> = {};
   if (activeFill !== null && fillNow !== null) {
     const filledLabel = t('panel.inspector.cookies.edit.paste.filledMark');
@@ -453,23 +489,15 @@ function CookieEditFormBody({
       )}
       {mode === 'add' && (
         <CookiePasteField
-          values={values}
           fill={activeFill}
-          onFill={(fill) => {
-            // The same text pasted again changes nothing — the standing
-            // fill (and its way back) stays as it is.
-            if (fillChangedNothing(fill) && activeFill !== null) return;
-            setValues(fill.after);
-            setPasteFill(activeFill !== null ? stackPasteFill(fill, activeFill) : fill);
-            setKeptFields(NO_FIELDS);
-          }}
+          onPasted={fillFromPasted}
           onUndo={() => {
             if (activeFill !== null) setValues(undoFill(values, activeFill));
             setPasteFill(null);
           }}
           disabled={busy}
           listed={pasteBatch.total}
-          onList={batch !== undefined ? pasteBatch.list : undefined}
+          onList={batch !== undefined ? listPasted : undefined}
         />
       )}
       {pasteBatch.node}

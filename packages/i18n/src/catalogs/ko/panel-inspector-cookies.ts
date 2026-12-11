@@ -226,6 +226,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': '붙여넣기로 채움',
   'panel.inspector.cookies.edit.paste.filledWhole': '쿠키 전체를 채웠습니다',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name과 Value를 채웠습니다',
+  'panel.inspector.cookies.edit.paste.restFromHeld': '나머지는 기존 쿠키에서 가져옴',
   'panel.inspector.cookies.edit.paste.ignored': '무시됨: {list}',
   'panel.inspector.cookies.edit.paste.unread': '읽지 못함: {count}',
   'panel.inspector.cookies.edit.paste.expired': '이미 만료됨',
@@ -246,6 +247,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': '저장 안 됨',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     '새 쿠키는 아래 속성을 사용합니다. 기존 쿠키는 속성을 유지하고 값만 바뀝니다.',
+  'panel.inspector.cookies.edit.paste.list.wholeNote':
+    '전체 쿠키는 붙여넣은 그대로 저장됩니다. 기존 쿠키는 통째로 대체됩니다.',
   'panel.inspector.cookies.edit.paste.list.selected': '선택: {selected} / {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': '날짜 지정',

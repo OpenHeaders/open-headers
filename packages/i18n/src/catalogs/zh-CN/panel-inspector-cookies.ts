@@ -219,6 +219,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': '由粘贴内容填充',
   'panel.inspector.cookies.edit.paste.filledWhole': '已填充整个 Cookie',
   'panel.inspector.cookies.edit.paste.filledPair': '已填充 Name 和 Value',
+  'panel.inspector.cookies.edit.paste.restFromHeld': '其余来自已有的 Cookie',
   'panel.inspector.cookies.edit.paste.ignored': '已忽略：{list}',
   'panel.inspector.cookies.edit.paste.unread': '未读取：{count}',
   'panel.inspector.cookies.edit.paste.expired': '已过期',
@@ -239,6 +240,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': '未保存',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     '新 Cookie 使用下方的属性。已有的 Cookie 保留各自的属性，只更改值。',
+  'panel.inspector.cookies.edit.paste.list.wholeNote': '完整的 Cookie 按粘贴的内容保存——已有的 Cookie 会被整体替换。',
   'panel.inspector.cookies.edit.paste.list.selected': '已选择：{selected} / {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': '指定日期',

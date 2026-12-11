@@ -217,6 +217,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': 'Заполнено из вставки',
   'panel.inspector.cookies.edit.paste.filledWhole': 'Заполнен весь cookie',
   'panel.inspector.cookies.edit.paste.filledPair': 'Заполнены Name и Value',
+  'panel.inspector.cookies.edit.paste.restFromHeld': 'остальное — из существующего cookie',
   'panel.inspector.cookies.edit.paste.ignored': 'пропущено: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'не прочитано: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'срок уже истёк',
@@ -237,6 +238,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': 'Не сохранено',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     'Новые cookie получают атрибуты ниже. Существующие сохраняют свои и меняют только значение.',
+  'panel.inspector.cookies.edit.paste.list.wholeNote':
+    'Полные cookie сохраняются как вставлены — существующий заменяется целиком.',
   'panel.inspector.cookies.edit.paste.list.selected': 'Выбрано: {selected} из {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': 'В дату',

@@ -5,8 +5,10 @@
  * and its remaining fields become the attributes NEW cookies take.
  *
  * Every row says what Save does with it — a new cookie, or a write onto
- * one the jar already holds (which keeps its own identity and
- * attributes; see `planPastedCookies`). Still a transform until Save:
+ * one the jar already holds (see `planPastedCookie`): a name and value
+ * leave that cookie its identity and attributes, a cookie pasted whole
+ * is written as it states. The note under the rows says each of the two
+ * where the list holds a row of that kind. Still a transform until Save:
  * the rows are a plan over the live shared fields, so fixing a field a
  * row trips on (a `__Host-` name wanting Secure) frees that row. Save
  * writes the checked rows in order and keeps the form open on any
@@ -176,7 +178,12 @@ export function useCookiePasteBatch({ host, shared, disabled }: CookiePasteBatch
             </div>
           ))}
         </div>
-        <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.sharedNote')}</div>
+        {cookies.some((cookie) => cookie.stated === undefined) && (
+          <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.sharedNote')}</div>
+        )}
+        {cookies.some((cookie) => cookie.stated !== undefined) && (
+          <div className="dt-cookie-edit-note">{t('panel.inspector.cookies.edit.paste.list.wholeNote')}</div>
+        )}
       </div>
     );
 

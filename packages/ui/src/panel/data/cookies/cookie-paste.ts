@@ -1,7 +1,7 @@
 /**
- * What a pasted cookie does to the Add cookie form — pure; the one
- * function that looks at the jar ({@link planPastedCookies}) is handed
- * it. Reading the pasted text is `cookie-paste-read`.
+ * What a pasted cookie does to the Add cookie form — pure; what looks
+ * at the jar ({@link planPastedCookie} and the two built on it) is
+ * handed it. Reading the pasted text is `cookie-paste-read`.
  */
 
 import {
@@ -54,6 +54,44 @@ export function applyPastedCookie(form: CookieEditFormValues, pasted: PastedCook
   return next;
 }
 
+/** The jar cookie a `Cookie` header's value for this name came from —
+ *  the browser sends the most specific first (longest path, then
+ *  host-only), and a repeated name kept its first value. */
+function heldCookie(name: string, jar: readonly SiteJarCookie[]): SiteJarCookie | undefined {
+  return jar
+    .filter((c) => c.sendable && c.name === name)
+    .sort((a, b) => b.path.length - a.path.length || Number(b.hostOnly) - Number(a.hostOnly))[0];
+}
+
+export interface PastedCookiePlan {
+  /** What Save writes for this cookie. */
+  form: CookieEditFormValues;
+  /** The form is a cookie the jar already holds, with the pasted value. */
+  adopted: boolean;
+}
+
+/**
+ * What one pasted cookie asks for, held against the jar its page is
+ * sent — the one rule for a paste of one cookie and for each of many.
+ *
+ * A bare pair carries a name and a value only. A name the jar already
+ * holds keeps that cookie's identity and attributes and takes just the
+ * new value — writing it under `form`'s attributes instead would add a
+ * second cookie of the same name beside the first. A name the jar
+ * doesn't hold is a new cookie under `form`. A paste that states the
+ * whole cookie is written as stated.
+ */
+export function planPastedCookie(
+  form: CookieEditFormValues,
+  pasted: PastedCookie,
+  jar: readonly SiteJarCookie[],
+): PastedCookiePlan {
+  const held = pasted.stated === undefined ? heldCookie(pasted.name, jar) : undefined;
+  return held !== undefined
+    ? { form: { ...jarCookieToEditForm(held), value: pasted.value }, adopted: true }
+    : { form: applyPastedCookie(form, pasted), adopted: false };
+}
+
 /** One paste's fill of the form — everything the form shows about it. */
 export interface CookiePasteFill {
   /** The form as it stood — what Undo restores. */
@@ -62,10 +100,13 @@ export interface CookiePasteFill {
   /** The fields the paste decided, which the form marks as filled: Name
    *  and Value for a bare pair, every field for a paste that states the
    *  whole cookie — bar Domain where it named none (the form's host
-   *  stands). */
+   *  stands) — and for a pair that named a cookie the jar holds. */
   fields: readonly CookieConflictField[];
   /** The paste stated the whole cookie, not a name and a value alone. */
   whole: boolean;
+  /** A pair named a cookie the jar holds: the rest of the form is that
+   *  cookie's. */
+  adopted: boolean;
   ignored: readonly string[];
   /** The filled expiry is already past — the browser drops it on arrival. */
   expired: boolean;
@@ -74,18 +115,22 @@ export interface CookiePasteFill {
 export function fillFromPaste(
   form: CookieEditFormValues,
   pasted: PastedCookie,
+  jar: readonly SiteJarCookie[],
   now: number = Date.now(),
 ): CookiePasteFill {
-  const after = applyPastedCookie(form, pasted);
+  const { form: after, adopted } = planPastedCookie(form, pasted, jar);
   const { stated } = pasted;
   return {
     before: form,
     after,
     fields:
-      stated === undefined
-        ? ['name', 'value']
-        : COOKIE_CONFLICT_FIELDS.filter((field) => field !== 'domain' || statedDomain(stated) !== ''),
+      stated !== undefined
+        ? COOKIE_CONFLICT_FIELDS.filter((field) => field !== 'domain' || statedDomain(stated) !== '')
+        : adopted
+          ? COOKIE_CONFLICT_FIELDS
+          : ['name', 'value'],
     whole: stated !== undefined,
+    adopted,
     ignored: pasted.ignored,
     expired: isEditFormExpired(after, now),
   };
@@ -171,25 +216,11 @@ export interface PastePlanRow {
   replaces: boolean;
 }
 
-/** The jar cookie a `Cookie` header's value for this name came from —
- *  the browser sends the most specific first (longest path, then
- *  host-only), and a repeated name kept its first value. */
-function heldCookie(name: string, jar: readonly SiteJarCookie[]): SiteJarCookie | undefined {
-  return jar
-    .filter((c) => c.sendable && c.name === name)
-    .sort((a, b) => b.path.length - a.path.length || Number(b.hostOnly) - Number(a.hostOnly))[0];
-}
-
 /**
- * What saving a pasted batch writes, one row per cookie.
- *
- * A `Cookie` header carries names and values only. A name the jar
- * already holds keeps that cookie's identity and attributes and takes
- * just the new value — writing it under the shared attributes instead
- * would add a second cookie of the same name beside the first. A name
- * the jar doesn't hold is a new cookie under `shared`. A `Set-Cookie`
- * line states its own attributes and is written as stated. `engine` is
- * the jar's, where the host says it: where a write lands follows it.
+ * What saving a pasted batch writes, one row per cookie — each planned
+ * as one pasted cookie is ({@link planPastedCookie}), a new one under
+ * `shared`. `engine` is the jar's, where the host says it: where a
+ * write lands follows it.
  */
 export function planPastedCookies(
   cookies: readonly PastedCookie[],
@@ -198,9 +229,7 @@ export function planPastedCookies(
   engine?: CookieJarEngine,
 ): PastePlanRow[] {
   return cookies.map((pasted) => {
-    const held = pasted.stated === undefined ? heldCookie(pasted.name, jar) : undefined;
-    const form =
-      held !== undefined ? { ...jarCookieToEditForm(held), value: pasted.value } : applyPastedCookie(shared, pasted);
+    const { form } = planPastedCookie(shared, pasted, jar);
     return { pasted, form, replaces: cookieAtPlace(jar, predictedJarKey(form, engine)) !== undefined };
   });
 }

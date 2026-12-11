@@ -229,6 +229,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': '貼り付けから入力',
   'panel.inspector.cookies.edit.paste.filledWhole': 'Cookie 全体を入力しました',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name と Value を入力しました',
+  'panel.inspector.cookies.edit.paste.restFromHeld': '残りは既存の Cookie から',
   'panel.inspector.cookies.edit.paste.ignored': '無視: {list}',
   'panel.inspector.cookies.edit.paste.unread': '読み取れず: {count}',
   'panel.inspector.cookies.edit.paste.expired': '期限切れ',
@@ -250,6 +251,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': '未保存',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     '新しい Cookie は下の属性を使います。既存の Cookie は属性を保ち、値だけが変わります。',
+  'panel.inspector.cookies.edit.paste.list.wholeNote':
+    '完全な Cookie は貼り付けたとおりに保存されます。既存の Cookie は丸ごと置き換えられます。',
   'panel.inspector.cookies.edit.paste.list.selected': '選択: {selected} / {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': '日付指定',

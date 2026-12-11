@@ -21,6 +21,11 @@
  *
  * A new cookie at a place a cookie already holds says before the Save
  * that it replaces that cookie.
+ *
+ * One pasted name and value is held against the jar as each of a pasted
+ * list is: a name the page is already sent fills the form as that cookie
+ * with the new value. Under a pasted list, one sentence for each kind of
+ * cookie it holds says what Save does with that kind.
  */
 
 import {
@@ -40,7 +45,7 @@ import { jarToRow } from '@openheaders/ui/panel/data/cookies/cookie-model';
 // The popover's save chord reads `keyboard.save` from the settings
 // registry — import the schema barrel for its side effects.
 import '@openheaders/ui/workbench/settings/schema';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -978,8 +983,149 @@ describe('paste checklist (add mode, several cookies)', () => {
     paste('sid=rotated; user=john.doe');
     await screen.findByText('Replaces');
     paste('session=abc123');
-    expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('session');
+    // A name and value alone are held against the jar first: the fill lands once it is read.
+    await waitFor(() => expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('session'));
     expect(screen.queryByText('Cookies read: 2')).toBeNull();
+  });
+
+  it('says under the rows what Save does with each kind of cookie the list holds', async () => {
+    const PAIRS = 'New cookies take the attributes below. Existing ones keep theirs and only change value.';
+    const WHOLE = 'Whole cookies are saved as pasted — an existing one is replaced entirely.';
+    renderBatchPopover();
+    await screen.findByText('Add cookie');
+
+    paste('sid=rotated; user=john.doe');
+    await screen.findByText('Replaces');
+    expect(screen.getByText(PAIRS)).toBeTruthy();
+    expect(screen.queryByText(WHOLE)).toBeNull();
+
+    paste('Set-Cookie: sid=rotated; Path=/; Secure\nSet-Cookie: user=john.doe; Path=/');
+    await screen.findByText('Replaces');
+    expect(screen.getByText(WHOLE)).toBeTruthy();
+    expect(screen.queryByText(PAIRS)).toBeNull();
+
+    paste('Cookie: sid=rotated\nSet-Cookie: user=john.doe; Path=/');
+    await screen.findByText('Replaces');
+    expect(screen.getByText(PAIRS)).toBeTruthy();
+    expect(screen.getByText(WHOLE)).toBeTruthy();
+  });
+});
+
+describe('one pasted name and value whose name the page is already sent', () => {
+  const PASTE_LABEL = 'Paste a cookie header or code';
+  const REPLACES = 'A cookie with this name, domain and path already exists — Save replaces it.';
+  // The whole site's cookie, as a sign-in leaves one.
+  const HELD = makeJarCookie({ domain: '.openheaders.io', hostOnly: false, path: '/account', sameSite: 'strict' });
+
+  function renderAddPopover() {
+    setSiteCookieJarFetcher(vi.fn(() => Promise.resolve<readonly SiteJarCookie[]>([HELD])));
+    const onSubmit = vi.fn().mockResolvedValue({ cookie: HELD });
+    render(
+      <AntApp>
+        <CookieEditPopover
+          mode="add"
+          canonical={emptyEditForm({ domain: 'openheaders.io', secure: true })}
+          batch={{ scopeUrl: SCOPE_URL, onSubmit: vi.fn().mockResolvedValue([]) }}
+          onSubmit={onSubmit}
+        >
+          <button type="button">Add</button>
+        </CookieEditPopover>
+      </AntApp>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    return onSubmit;
+  }
+
+  function paste(text: string): void {
+    fireEvent.paste(screen.getByLabelText(PASTE_LABEL), { clipboardData: { getData: () => text } });
+  }
+
+  function flag(name: RegExp): string | null {
+    return screen.getByRole('switch', { name }).getAttribute('aria-checked');
+  }
+
+  it('fills the form as that cookie with the new value, says so, and Save writes that cookie', async () => {
+    const onSubmit = renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('sid=rotated');
+
+    expect(await screen.findByText('Filled Name and Value · the rest from the existing cookie')).toBeTruthy();
+    expect(valueInput().value).toBe('rotated');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/account');
+    expect(flag(/HttpOnly/)).toBe('true');
+    expect(flag(/Host-only/)).toBe('false');
+    expect(await screen.findByText(REPLACES)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Save$/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      name: 'sid',
+      value: 'rotated',
+      domain: '.openheaders.io',
+      path: '/account',
+      hostOnly: false,
+      httpOnly: true,
+      sameSite: 'strict',
+      storeId: '0',
+    });
+  });
+
+  it('Undo all returns the form to what it held before the paste', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('sid=rotated');
+    await screen.findByText('Filled Name and Value · the rest from the existing cookie');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo all' }));
+
+    expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('/') as HTMLInputElement).value).toBe('/');
+    expect(flag(/HttpOnly/)).toBe('false');
+    expect(flag(/Host-only/)).toBe('true');
+    expect(screen.queryByText(REPLACES)).toBeNull();
+  });
+
+  it('fills Name and Value alone for a name the jar does not hold, and for a cookie pasted whole', async () => {
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+
+    paste('session=abc123');
+    expect(await screen.findByText('Filled Name and Value')).toBeTruthy();
+    expect(flag(/HttpOnly/)).toBe('false');
+    expect(flag(/Host-only/)).toBe('true');
+
+    paste('Set-Cookie: sid=rotated; Path=/');
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
+    expect(flag(/HttpOnly/)).toBe('false');
+    expect(flag(/Host-only/)).toBe('true');
+  });
+
+  it('a later paste overtakes one whose jar is still being read', async () => {
+    // Every read of the jar from here waits to be answered — the paste's among them.
+    const waiting: Array<(jar: readonly SiteJarCookie[]) => void> = [];
+    renderAddPopover();
+    await screen.findByText('Add cookie');
+    setSiteCookieJarFetcher(
+      vi.fn(
+        () =>
+          new Promise<readonly SiteJarCookie[]>((resolve) => {
+            waiting.push(resolve);
+          }),
+      ),
+    );
+
+    paste('sid=rotated');
+    paste('Set-Cookie: theme=dark; Path=/');
+    expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('theme');
+    expect(waiting.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const answer of waiting) answer([HELD]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect((screen.getByLabelText('cookie name') as HTMLInputElement).value).toBe('theme');
+    expect(screen.getByText('Filled the whole cookie')).toBeTruthy();
   });
 });
 

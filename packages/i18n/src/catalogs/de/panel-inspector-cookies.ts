@@ -231,6 +231,7 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.filledMark': 'Aus dem Eingefügten ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledWhole': 'Ganzes Cookie ausgefüllt',
   'panel.inspector.cookies.edit.paste.filledPair': 'Name und Value ausgefüllt',
+  'panel.inspector.cookies.edit.paste.restFromHeld': 'der Rest vom vorhandenen Cookie',
   'panel.inspector.cookies.edit.paste.ignored': 'ignoriert: {list}',
   'panel.inspector.cookies.edit.paste.unread': 'nicht gelesen: {count}',
   'panel.inspector.cookies.edit.paste.expired': 'bereits abgelaufen',
@@ -251,6 +252,8 @@ export const panelInspectorCookies = {
   'panel.inspector.cookies.edit.paste.list.failed': 'Nicht gespeichert',
   'panel.inspector.cookies.edit.paste.list.sharedNote':
     'Neue Cookies übernehmen die Attribute unten. Vorhandene behalten ihre und ändern nur den Wert.',
+  'panel.inspector.cookies.edit.paste.list.wholeNote':
+    'Vollständige Cookies werden wie eingefügt gespeichert — ein vorhandenes wird ganz ersetzt.',
   'panel.inspector.cookies.edit.paste.list.selected': 'Ausgewählt: {selected} von {total}',
   'panel.inspector.cookies.edit.session': 'Session',
   'panel.inspector.cookies.edit.onDate': 'Am Datum',

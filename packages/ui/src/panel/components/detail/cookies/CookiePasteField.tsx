@@ -17,6 +17,10 @@
  * back is per field (the form's label marks) and, here, all at once —
  * for as long as something the paste changed is still in the form.
  *
+ * The row reads the text and hands the one cookie on; the form fills
+ * itself from it. A name and value that named a cookie the jar holds
+ * filled the rest of the form from that cookie, and the caption says so.
+ *
  * Text holding SEVERAL cookies fills nothing: where the host takes a
  * batch (`onList`) it becomes the form's checklist, otherwise the
  * caption says to paste one at a time.
@@ -35,8 +39,7 @@ import { CheckOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Input } from 'antd';
 import { useState } from 'react';
-import type { CookieEditFormValues } from '../../../data/cookies/cookie-edit';
-import { type CookiePasteFill, fillFromPaste } from '../../../data/cookies/cookie-paste';
+import type { CookiePasteFill } from '../../../data/cookies/cookie-paste';
 import type { PastedCookie } from '../../../data/cookies/cookie-paste-model';
 import { editOnOneLine, showOnOneLine, withPlainLineBreaks } from '../../../data/cookies/cookie-paste-one-line';
 import { readCookiePaste } from '../../../data/cookies/cookie-paste-read';
@@ -45,11 +48,11 @@ import { CookiePasteInfo } from './CookieEditFieldInfo';
 type PasteFailure = { kind: 'several'; count: number } | { kind: 'unreadable' };
 
 interface CookiePasteFieldProps {
-  values: CookieEditFormValues;
   /** The fill still standing in the form — `null` once nothing it
    *  changed is left. */
   fill: CookiePasteFill | null;
-  onFill: (fill: CookiePasteFill) => void;
+  /** The one cookie a paste held, and when it was read. */
+  onPasted: (cookie: PastedCookie, now: number) => void;
   onUndo: () => void;
   disabled: boolean;
   /** How many cookies the form's checklist currently holds, `null` when
@@ -60,7 +63,7 @@ interface CookiePasteFieldProps {
   onList?: (cookies: readonly PastedCookie[] | null) => void;
 }
 
-export function CookiePasteField({ values, fill, onFill, onUndo, disabled, listed, onList }: CookiePasteFieldProps) {
+export function CookiePasteField({ fill, onPasted, onUndo, disabled, listed, onList }: CookiePasteFieldProps) {
   const t = useT();
   const [text, setText] = useState('');
   const [failure, setFailure] = useState<PasteFailure | null>(null);
@@ -87,7 +90,7 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
     setFailure(null);
     setUnread(notRead);
     onList?.(null);
-    onFill(fillFromPaste(values, cookies[0], now));
+    onPasted(cookies[0], now);
   };
 
   const placeholder = t('panel.inspector.cookies.edit.paste.placeholder');
@@ -147,6 +150,7 @@ export function CookiePasteField({ values, fill, onFill, onUndo, disabled, liste
               fill.whole
                 ? t('panel.inspector.cookies.edit.paste.filledWhole')
                 : t('panel.inspector.cookies.edit.paste.filledPair'),
+              fill.adopted ? t('panel.inspector.cookies.edit.paste.restFromHeld') : '',
               fill.ignored.length > 0
                 ? t('panel.inspector.cookies.edit.paste.ignored', { list: fill.ignored.join(', ') })
                 : '',
