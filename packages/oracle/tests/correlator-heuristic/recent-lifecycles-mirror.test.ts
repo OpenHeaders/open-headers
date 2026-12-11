@@ -46,6 +46,15 @@ describe('RecentLifecyclesMirror — set / has', () => {
     expect(mirror.size()).toBe(1);
   });
 
+  it('requestIds lists one tab’s entries in the order they were set', () => {
+    const mirror = new RecentLifecyclesMirror();
+    mirror.set(TAB, 'wr-1', lifecycle());
+    mirror.set(TAB + 1, 'wr-9', lifecycle({ tabId: TAB + 1, requestId: 'wr-9' }));
+    mirror.set(TAB, 'wr-2', lifecycle({ requestId: 'wr-2' }));
+    expect(mirror.requestIds(TAB)).toEqual(['wr-1', 'wr-2']);
+    expect(mirror.requestIds(TAB + 2)).toEqual([]);
+  });
+
   it('overwrites the prior lifecycle on re-set (latest emission wins)', () => {
     const mirror = new RecentLifecyclesMirror();
     mirror.set(TAB, 'wr-1', lifecycle({ phase: 'pending' }));

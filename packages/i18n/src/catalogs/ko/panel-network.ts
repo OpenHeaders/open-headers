@@ -49,6 +49,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': '이 프리플라이트를 시작한 요청 선택',
   'panel.network.cell.pendingTitle': '요청이 아직 끝나지 않았습니다',
   'panel.network.cell.pending': '대기 중',
+  'panel.network.cell.unwatchedTitle': '요청이 끝나기 전에 디버그 모드가 이 탭을 더 이상 지켜보지 않게 되었습니다',
   'panel.network.gridAria': '네트워크 요청',
   'panel.network.noMatches': '일치하는 요청이 없습니다.',
   'panel.network.reloadPage': '페이지 새로 고침',
@@ -460,6 +461,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': '끝나지 않음',
   'panel.rowAnnotations.neverFinished.detail':
     '이 요청을 보낸 페이지가 진행 중에 언로드되어 결과가 전혀 기록되지 않았습니다. Status 열과 Time 열이 “(unknown)”으로 표시되는 이유입니다.',
+  'panel.rowAnnotations.unwatched.label': '끝까지 추적되지 않음',
+  'panel.rowAnnotations.unwatched.detail':
+    '이 요청이 진행 중일 때 디버그 모드가 이 탭을 더 이상 지켜보지 않게 되어, 요청이 어떻게 끝났는지 기록되지 않았습니다.',
   'panel.rowAnnotations.fidelityGap.label': '캡처 정확도 공백',
   'panel.rowAnnotations.fidelityGap.detail':
     '끝나지 않은 요청의 전송 바이트와 응답 본문은 기본 캡처 경로에서 보이지 않습니다. CDP 강화 검사는 이를 기록합니다.',

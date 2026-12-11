@@ -31,6 +31,11 @@ export class RecentLifecyclesMirror {
     return this.tabs.get(tabId)?.has(requestId) ?? false;
   }
 
+  /** Every `requestId` emitted on this tab and not yet forgotten. */
+  requestIds(tabId: number): string[] {
+    return [...(this.tabs.get(tabId)?.keys() ?? [])];
+  }
+
   /**
    * Resolve the `requestId` of the lifecycle on this tab whose `(url, method)`
    * match and whose `startedAtMs` is closest to `nearMs` — the join a

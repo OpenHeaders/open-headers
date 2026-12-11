@@ -203,6 +203,14 @@ export class HeuristicCorrelator implements RequestCorrelator {
    * it never lands here; the buffer is uniform regardless.)
    */
   private readonly pendingOverrides = new Map<number, OverrideEvent[]>();
+  /**
+   * Tabs passed to another correlator with requests begun here still in
+   * flight: when the tab passed, and which of those requests have not ended.
+   * webRequest goes on reporting them, so they are followed to their end and
+   * nothing else of the tab is taken. Held until the tab is attached again
+   * or detached.
+   */
+  private readonly handedOver = new Map<number, { readonly atMs: number; readonly open: Set<string> }>();
 
   private readonly harJoinOnly: boolean;
 
@@ -229,10 +237,31 @@ export class HeuristicCorrelator implements RequestCorrelator {
 
   attachTab(tabId: number): void {
     this.attached.add(tabId);
+    this.handedOver.delete(tabId);
   }
 
   detachTab(tabId: number): void {
     this.attached.delete(tabId);
+    this.handedOver.delete(tabId);
+    this.forgetTab(tabId);
+  }
+
+  releaseTab(tabId: number, atMs: number): void {
+    if (!this.attached.delete(tabId)) return;
+    const open = new Set(
+      this.recentLifecycles.requestIds(tabId).filter((requestId) => !this.finalizedRetention.has(tabId, requestId)),
+    );
+    if (open.size === 0) {
+      this.forgetTab(tabId);
+      return;
+    }
+    this.handedOver.set(tabId, { atMs, open });
+    // What waits here for a request that has not begun is the next correlator's.
+    this.harWaiting.forgetTab(tabId);
+    this.pendingOverrides.delete(tabId);
+  }
+
+  private forgetTab(tabId: number): void {
     this.recentLifecycles.forgetTab(tabId);
     this.inFlight.forgetTab(tabId);
     this.bodyJoin.forgetTab(tabId);
@@ -270,13 +299,15 @@ export class HeuristicCorrelator implements RequestCorrelator {
     this.overrideUnsubscribe();
     this.listeners.clear();
     this.attached.clear();
+    this.handedOver.clear();
     this.recentLifecycles.clear();
     // Per-tab maps clear by dropping references — `forgetTab` loops
     // would be redundant since the whole correlator is going away.
   }
 
   private onWebRequestEvent(event: WebRequestEvent): void {
-    if (!this.attached.has(event.tabId)) return;
+    const stillOpen = this.handedOver.get(event.tabId)?.open;
+    if (!this.attached.has(event.tabId) && stillOpen?.has(event.requestId) !== true) return;
     this.gcLateArrival(event.timeStamp);
     // A DNR `redirect`/`query-param` rule rewrites the URL IN PLACE — webRequest
     // fires NO `onBeforeRedirect` for it; the only signal is that `onSendHeaders`
@@ -287,6 +318,9 @@ export class HeuristicCorrelator implements RequestCorrelator {
     const rewrite = this.synthesizeInPlaceRewrite(event);
     if (rewrite !== undefined) this.processWebRequestEvent(rewrite);
     this.processWebRequestEvent(event);
+    if (event.method_kind === 'onCompleted' || event.method_kind === 'onErrorOccurred') {
+      stillOpen?.delete(event.requestId);
+    }
   }
 
   private processWebRequestEvent(event: WebRequestEvent): void {
@@ -526,11 +560,13 @@ export class HeuristicCorrelator implements RequestCorrelator {
   }
 
   private onHarEvent(event: HarEvent): void {
-    if (!this.attached.has(event.tabId)) return;
+    const handedOver = this.handedOver.get(event.tabId);
+    if (!this.attached.has(event.tabId) && handedOver === undefined) return;
     if (event.kind === 'har-entry') {
       const ts = harEntryTimestamp(event.entry);
       if (ts !== null) this.gcLateArrival(ts);
-      this.onHarEntry(event.tabId, event.entry);
+      if (handedOver === undefined) this.onHarEntry(event.tabId, event.entry);
+      else this.joinHandedOverHarEntry(event.tabId, event.entry, handedOver.atMs);
       return;
     }
     if (event.kind === 'har-body') {
@@ -581,6 +617,20 @@ export class HeuristicCorrelator implements RequestCorrelator {
       return;
     }
     this.attachHarEntry(tabId, match, entry, method, url);
+  }
+
+  /**
+   * A finished-request entry on a tab passed to another correlator. Only an
+   * entry of a request begun here is taken: one that began before the tab
+   * passed and joins a slot recorded then. Every other entry is the next
+   * correlator's request — never held, never minted.
+   */
+  private joinHandedOverHarEntry(tabId: number, entry: InspectorHarEntry, handedOverAtMs: number): void {
+    const { url, method } = harEntryJoinFields(entry);
+    const ts = harEntryTimestamp(entry);
+    if (!url || ts === null || ts > handedOverAtMs || isMemoryCacheHarEntry(entry)) return;
+    const match = this.inFlight.popMatching(tabId, url, ts, method, harEntryDurationMs(entry));
+    if (match !== undefined) this.attachHarEntry(tabId, match, entry, method, url);
   }
 
   /**

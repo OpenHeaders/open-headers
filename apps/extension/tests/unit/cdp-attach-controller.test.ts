@@ -73,7 +73,7 @@ describe('CdpAttachController', () => {
     await flush();
 
     expect(h.attach).toHaveBeenCalledWith(5);
-    expect(h.route).toHaveBeenCalledWith(5, 'cdp');
+    expect(h.route).toHaveBeenCalledWith(5, 'cdp', expect.any(Number));
   });
 
   describe('when the debugger was asked onto a tab', () => {
@@ -132,9 +132,9 @@ describe('CdpAttachController', () => {
     await flush();
 
     expect(h.attach.mock.calls.map((c) => c[0]).sort()).toEqual([1, 2, 3]);
-    expect(h.route).toHaveBeenCalledWith(1, 'cdp');
-    expect(h.route).toHaveBeenCalledWith(2, 'cdp');
-    expect(h.route).toHaveBeenCalledWith(3, 'cdp');
+    expect(h.route).toHaveBeenCalledWith(1, 'cdp', expect.any(Number));
+    expect(h.route).toHaveBeenCalledWith(2, 'cdp', expect.any(Number));
+    expect(h.route).toHaveBeenCalledWith(3, 'cdp', expect.any(Number));
   });
 
   it('flag-OFF while N tabs are attached detaches all N back to heuristic', async () => {
@@ -149,9 +149,9 @@ describe('CdpAttachController', () => {
     await flush();
 
     expect(h.detach.mock.calls.map((c) => c[0]).sort()).toEqual([1, 2, 3]);
-    expect(h.route).toHaveBeenCalledWith(1, 'heuristic');
-    expect(h.route).toHaveBeenCalledWith(2, 'heuristic');
-    expect(h.route).toHaveBeenCalledWith(3, 'heuristic');
+    expect(h.route).toHaveBeenCalledWith(1, 'heuristic', expect.any(Number));
+    expect(h.route).toHaveBeenCalledWith(2, 'heuristic', expect.any(Number));
+    expect(h.route).toHaveBeenCalledWith(3, 'heuristic', expect.any(Number));
   });
 
   it('port-disconnect detaches that one tab and leaves the others attached', async () => {
@@ -165,7 +165,7 @@ describe('CdpAttachController', () => {
 
     expect(h.detach).toHaveBeenCalledTimes(1);
     expect(h.detach).toHaveBeenCalledWith(1);
-    expect(h.route).toHaveBeenCalledWith(1, 'heuristic');
+    expect(h.route).toHaveBeenCalledWith(1, 'heuristic', expect.any(Number));
     // Tab 2 untouched — still cdp-owned, never detached.
     expect(h.detach).not.toHaveBeenCalledWith(2);
   });
@@ -182,7 +182,7 @@ describe('CdpAttachController', () => {
       h.fireDetach(5, reason);
       await flush();
 
-      expect(h.route).toHaveBeenCalledWith(5, 'heuristic');
+      expect(h.route).toHaveBeenCalledWith(5, 'heuristic', expect.any(Number));
       // DevTools is still open + flag still ON, yet the tab is NOT re-attached:
       // why it is out is now one of its inputs.
       expect(h.attach).toHaveBeenCalledTimes(1);
@@ -220,7 +220,7 @@ describe('CdpAttachController', () => {
     await flush();
 
     expect(woken.attach).toHaveBeenCalledWith(7);
-    expect(woken.route).toHaveBeenCalledWith(7, 'cdp');
+    expect(woken.route).toHaveBeenCalledWith(7, 'cdp', expect.any(Number));
   });
 
   it('connect→disconnect before attach resolves leaves the tab heuristic-owned, never cdp-attached', async () => {
@@ -244,7 +244,7 @@ describe('CdpAttachController', () => {
     // The post-await re-check saw the port vanish → undo the handshake.
     expect(h.detach).toHaveBeenCalledWith(9);
     // The tab was NEVER routed to cdp — it stays at its heuristic default.
-    expect(h.route).not.toHaveBeenCalledWith(9, 'cdp');
+    expect(h.route).not.toHaveBeenCalledWith(9, 'cdp', expect.any(Number));
   });
 
   it('dispose unsubscribes onDetach', () => {
@@ -278,7 +278,7 @@ describe('CdpAttachController', () => {
 
       expect(h.attach).toHaveBeenCalledWith(6);
       expect(h.attach).not.toHaveBeenCalledWith(5);
-      expect(h.route).toHaveBeenCalledWith(6, 'cdp');
+      expect(h.route).toHaveBeenCalledWith(6, 'cdp', expect.any(Number));
     });
 
     it('active mode follows focus: a new active tab detaches the old one and attaches the new', async () => {
@@ -291,7 +291,7 @@ describe('CdpAttachController', () => {
       h.controller.noteActiveTab(6);
       await flush();
       expect(h.detach).toHaveBeenCalledWith(5);
-      expect(h.route).toHaveBeenCalledWith(5, 'heuristic');
+      expect(h.route).toHaveBeenCalledWith(5, 'heuristic', expect.any(Number));
       expect(h.attach).toHaveBeenCalledWith(6);
     });
 
@@ -355,7 +355,7 @@ describe('CdpAttachController', () => {
       await flush();
 
       expect(h.attach).toHaveBeenCalledWith(5);
-      expect(h.route).toHaveBeenCalledWith(5, 'cdp');
+      expect(h.route).toHaveBeenCalledWith(5, 'cdp', expect.any(Number));
     });
 
     it('pinning while the flag is OFF attaches nothing', async () => {
@@ -391,7 +391,7 @@ describe('CdpAttachController', () => {
       h.controller.noteUnpinned(5);
       await flush();
       expect(h.detach).toHaveBeenCalledWith(5);
-      expect(h.route).toHaveBeenCalledWith(5, 'heuristic');
+      expect(h.route).toHaveBeenCalledWith(5, 'heuristic', expect.any(Number));
     });
 
     it('isPinned tracks the pin overlay; isInScope is true for any desired tab', () => {
@@ -768,7 +768,7 @@ describe('CdpAttachController', () => {
       await flush();
 
       expect(h.detach).toHaveBeenCalledWith(9);
-      expect(h.route).not.toHaveBeenCalledWith(9, 'cdp');
+      expect(h.route).not.toHaveBeenCalledWith(9, 'cdp', expect.any(Number));
       expect(h.attach).toHaveBeenCalledTimes(1);
     });
 
@@ -1028,7 +1028,7 @@ describe('CdpAttachController', () => {
       h.controller.noteDocument(5);
       await flush();
       expect(h.attach).toHaveBeenCalledTimes(2);
-      expect(h.route).toHaveBeenLastCalledWith(5, 'cdp');
+      expect(h.route).toHaveBeenLastCalledWith(5, 'cdp', expect.any(Number));
     });
 
     it('a new page on a tab with nothing remembered changes nothing', async () => {
@@ -1201,7 +1201,7 @@ describe('CdpAttachController', () => {
       await flush();
 
       expect(h.controller.getState()).toMatchObject({ attachedTabs: [5], pausedTabs: [6] });
-      expect(h.route).toHaveBeenLastCalledWith(5, 'cdp');
+      expect(h.route).toHaveBeenLastCalledWith(5, 'cdp', expect.any(Number));
       expect(h.answers.refusedSessions(5)).toEqual([]);
       expect(h.answers.refusedSessions(6)).toEqual(['session-6']);
     });
@@ -1410,7 +1410,7 @@ describe('CdpAttachController', () => {
         lastFault: { kind: 'attach-failed', tabId: 5 },
       });
       // Never marked cdp-owned — stays at its heuristic default.
-      expect(h.route).not.toHaveBeenCalledWith(5, 'cdp');
+      expect(h.route).not.toHaveBeenCalledWith(5, 'cdp', expect.any(Number));
       expect(states.at(-1)?.lastFault).toEqual({ kind: 'attach-failed', tabId: 5 });
     });
 

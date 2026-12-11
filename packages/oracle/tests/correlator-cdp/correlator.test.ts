@@ -79,6 +79,92 @@ describe('CdpCorrelator — attach / subscribe / emit', () => {
   });
 });
 
+describe('CdpCorrelator — releaseTab (the debugger leaves the tab)', () => {
+  const RELEASED_AT = 1_797_000_000_000;
+
+  function attachedWith(...events: CdpNetworkEvent[]) {
+    const source = new InMemoryCdpSource();
+    const correlator = new CdpCorrelator(source);
+    const collected: RequestLifecycleUpdate[] = [];
+    correlator.subscribe((u) => collected.push(u));
+    correlator.attachTab(TAB);
+    for (const event of events) source.emit(event);
+    return { source, correlator, collected };
+  }
+
+  const unwatched = (collected: RequestLifecycleUpdate[]) =>
+    collected.flatMap((u) => (u.kind === 'phase' && u.patch.unwatchedAtMs !== undefined ? [u] : []));
+
+  it('stamps each request still in flight, with or without an answer begun, and no finished one', () => {
+    const { correlator, collected } = attachedWith(
+      startEvent,
+      {
+        method: 'Network.loadingFinished',
+        tabId: TAB,
+        sessionId: 'session-page',
+        requestId: 'r-1',
+        timestamp: 2,
+        encodedDataLength: 10,
+      },
+      { ...startEvent, requestId: 'r-2', timestamp: 3 },
+      { ...startEvent, requestId: 'r-3', timestamp: 4 },
+      {
+        method: 'Network.responseReceived',
+        tabId: TAB,
+        sessionId: 'session-page',
+        requestId: 'r-3',
+        timestamp: 4.5,
+        type: 'XHR',
+        response: { url: 'https://api.openheaders.io/x', status: 200, statusText: 'OK' },
+      },
+    );
+    correlator.releaseTab(TAB, RELEASED_AT);
+    expect(unwatched(collected)).toEqual([
+      { kind: 'phase', tabId: TAB, requestId: 'session-page::r-2', patch: { unwatchedAtMs: RELEASED_AT } },
+      { kind: 'phase', tabId: TAB, requestId: 'session-page::r-3', patch: { unwatchedAtMs: RELEASED_AT } },
+    ]);
+    correlator.dispose();
+  });
+
+  it('a request that failed before the release is not stamped', () => {
+    const { correlator, collected } = attachedWith(startEvent, {
+      method: 'Network.loadingFailed',
+      tabId: TAB,
+      sessionId: 'session-page',
+      requestId: 'r-1',
+      timestamp: 2,
+      type: 'XHR',
+      errorText: 'net::ERR_ABORTED',
+    });
+    correlator.releaseTab(TAB, RELEASED_AT);
+    expect(unwatched(collected)).toEqual([]);
+    correlator.dispose();
+  });
+
+  it('forgets the tab: nothing is taken for it after the release', () => {
+    const { source, correlator, collected } = attachedWith(startEvent);
+    correlator.releaseTab(TAB, RELEASED_AT);
+    const count = collected.length;
+    source.emit({ ...startEvent, requestId: 'r-2', timestamp: 5 });
+    expect(collected).toHaveLength(count);
+    // Attached and released again, the request the first release let go of is not stamped twice.
+    correlator.attachTab(TAB);
+    correlator.releaseTab(TAB, RELEASED_AT + 1);
+    expect(unwatched(collected)).toHaveLength(1);
+    correlator.dispose();
+  });
+
+  it('releasing a tab it is not attached to emits nothing', () => {
+    const source = new InMemoryCdpSource();
+    const correlator = new CdpCorrelator(source);
+    const fn = vi.fn();
+    correlator.subscribe(fn);
+    correlator.releaseTab(TAB, RELEASED_AT);
+    expect(fn).not.toHaveBeenCalled();
+    correlator.dispose();
+  });
+});
+
 describe('CdpCorrelator — requestBody (lazy on-demand body fetch)', () => {
   const STORE_ID = 'session-page::r-1';
 

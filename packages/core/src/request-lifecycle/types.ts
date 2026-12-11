@@ -372,6 +372,14 @@ export interface RequestLifecycle {
    */
   readonly loadingStoppedAtMs?: number;
   /**
+   * Wall-clock ms at which the correlator that began this request let go of
+   * its tab while the request was still in flight, with no way to hear how it
+   * ends: the debugger left the tab. A fact of the row, never taken back — a
+   * terminal that does arrive later (the debugger on the tab again) still
+   * ends it. CDP-only; the heuristic path goes on following what it began.
+   */
+  readonly unwatchedAtMs?: number;
+  /**
    * Milliseconds this hop sat suspended in CDP `Fetch` interception while
    * debug mode decided how to answer it — the latency the control plane
    * itself introduced (answer-land minus pause-receipt), not server or
@@ -614,6 +622,9 @@ export interface RequestLifecyclePatch {
   /** The frame-stopped-loading instant for a still-in-flight request. See
    * the `RequestLifecycle` field of the same name. */
   loadingStoppedAtMs?: number;
+  /** The instant the request's correlator let go of it in flight. See the
+   * `RequestLifecycle` field of the same name. */
+  unwatchedAtMs?: number;
   /** The CDP `Fetch` interception hold for this hop. See the
    * `RequestLifecycle` field of the same name. */
   pausedByDebugMs?: number;

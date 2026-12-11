@@ -7,6 +7,7 @@ import {
   hasObservedResponseData,
   isDimStatusCell,
   isPreservedUnknown,
+  isUnwatchedInFlight,
   PRESERVED_UNKNOWN_LABEL,
   PRESERVED_UNKNOWN_TITLE,
   type SupersessionAnchor,
@@ -36,6 +37,7 @@ export interface CellMessages {
   selectPreflightInitiator: string;
   pendingTitle: string;
   pending: string;
+  unwatchedTitle: string;
 }
 
 export function buildCellMessages(t: Translate): CellMessages {
@@ -45,6 +47,7 @@ export function buildCellMessages(t: Translate): CellMessages {
     selectPreflightInitiator: t('panel.network.cell.selectPreflightInitiator'),
     pendingTitle: t('panel.network.cell.pendingTitle'),
     pending: t('panel.network.cell.pending'),
+    unwatchedTitle: t('panel.network.cell.unwatchedTitle'),
   };
 }
 
@@ -148,12 +151,18 @@ export function renderCell(col: ColumnDef, row: InspectorRowWithFires, sizeInfo:
     // confirmed, exactly as the host keeps a navigated-away download's status.
     const preserved = isPreservedUnknown(lc, ctx.superseded);
     const preservedUnknown = preserved && !hasObservedResponseData(lc);
+    // A row its correlator let go of in flight, with no answer seen: how it ended is not known either.
+    const unwatchedUnknown = isUnwatchedInFlight(lc) && classifyRequestState(lc).kind === 'pending';
     // The status shows the moment it is known — never held back by the Time
     // column. The browser's own cell decides purely from the response signals
     // (a held-open WebSocket reads 101 while its Time stays Pending);
     // "(pending)" is only the cascade's last resort when no status exists.
-    const label = preservedUnknown ? PRESERVED_UNKNOWN_LABEL : statusCellText(lc);
-    const title = preservedUnknown ? PRESERVED_UNKNOWN_TITLE : statusCellTitle(lc);
+    const label = preservedUnknown || unwatchedUnknown ? PRESERVED_UNKNOWN_LABEL : statusCellText(lc);
+    const title = preservedUnknown
+      ? PRESERVED_UNKNOWN_TITLE
+      : unwatchedUnknown
+        ? ctx.cellMessages.unwatchedTitle
+        : statusCellTitle(lc);
     // Grey the cell for an unknown row, a cache hit, or any no-status row
     // (pending / opaque) — browser parity is a dimmed cell, not a coloured
     // one. Everything else is plain: the browser tints no status range.
@@ -246,7 +255,8 @@ export function renderCell(col: ColumnDef, row: InspectorRowWithFires, sizeInfo:
   }
   if (col.key === 'time') {
     const dur = durationMs(lc);
-    if (isPreservedUnknown(lc, ctx.superseded) && (dur < 0 || !hasObservedResponseData(lc))) {
+    const preservedUnknown = isPreservedUnknown(lc, ctx.superseded) && (dur < 0 || !hasObservedResponseData(lc));
+    if (preservedUnknown || (dur < 0 && isUnwatchedInFlight(lc))) {
       // Host precedence (renderTimeCell): a positive, data-backed duration wins.
       // A preserved row that received data has an advancing endTime (our
       // `lastActivityAtMs`), so it keeps reading its elapsed time, frozen at last
@@ -254,8 +264,12 @@ export function renderCell(col: ColumnDef, row: InspectorRowWithFires, sizeInfo:
       // it reads "(unknown)": no streamed data (so any terminal timestamp it
       // carries — e.g. a navigation-abort instant — is not a real duration), or
       // no measurable positive duration at all. The host recorded none either.
+      // A row let go of in flight reads the same where it has no duration.
       return (
-        <span className="dt-col-cache" title={PRESERVED_UNKNOWN_TITLE}>
+        <span
+          className="dt-col-cache"
+          title={preservedUnknown ? PRESERVED_UNKNOWN_TITLE : ctx.cellMessages.unwatchedTitle}
+        >
           {PRESERVED_UNKNOWN_LABEL}
         </span>
       );

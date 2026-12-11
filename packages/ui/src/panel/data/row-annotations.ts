@@ -38,12 +38,14 @@ import {
   hasObservedResponseData,
   isCancellationShapedTerminal,
   isPreservedUnknown,
+  isUnwatchedInFlight,
   type SupersessionAnchor,
 } from './request-state';
 
 export type RowAnnotationKind =
   | 'interrupted'
   | 'never-finished'
+  | 'unwatched'
   | 'fidelity-gap'
   | 'synthetic'
   | 'debug-paused'
@@ -55,6 +57,7 @@ export type RowAnnotationKind =
 export type RowAnnotationMessage =
   | 'interrupted'
   | 'never-finished'
+  | 'unwatched'
   | 'fidelity-gap'
   | 'synthetic-har'
   | 'synthetic-memory'
@@ -98,6 +101,7 @@ export interface RowAnnotationContext {
 const LABEL_KEY: Record<RowAnnotationMessage, MessageKey> = {
   interrupted: 'panel.rowAnnotations.interrupted.label',
   'never-finished': 'panel.rowAnnotations.neverFinished.label',
+  unwatched: 'panel.rowAnnotations.unwatched.label',
   'fidelity-gap': 'panel.rowAnnotations.fidelityGap.label',
   'synthetic-har': 'panel.rowAnnotations.syntheticHar.label',
   'synthetic-memory': 'panel.rowAnnotations.syntheticMemory.label',
@@ -111,6 +115,7 @@ const LABEL_KEY: Record<RowAnnotationMessage, MessageKey> = {
 const DETAIL_KEY: Record<RowAnnotationMessage, MessageKey> = {
   interrupted: 'panel.rowAnnotations.interrupted.detail',
   'never-finished': 'panel.rowAnnotations.neverFinished.detail',
+  unwatched: 'panel.rowAnnotations.unwatched.detail',
   'fidelity-gap': 'panel.rowAnnotations.fidelityGap.detail',
   'synthetic-har': 'panel.rowAnnotations.syntheticHar.detail',
   'synthetic-memory': 'panel.rowAnnotations.syntheticMemory.detail',
@@ -167,6 +172,13 @@ const NEVER_FINISHED: RowAnnotation = {
   kind: 'never-finished',
   severity: 'info',
   message: 'never-finished',
+  section: 'headers',
+};
+
+const UNWATCHED: RowAnnotation = {
+  kind: 'unwatched',
+  severity: 'info',
+  message: 'unwatched',
   section: 'headers',
 };
 
@@ -239,6 +251,10 @@ function wireSeenAnnotation(tabLabel: string | null): RowAnnotation {
  *     no confirmed response data, "(unknown)" in the parity cells.
  *     Mutually exclusive with `interrupted` (a confirmed response keeps
  *     its status and annotates as interrupted instead).
+ *   - `unwatched` — the correlator that began the request let go of its
+ *     tab while it was in flight (`unwatchedAtMs`): the debugger left, and
+ *     nothing else hears how the request ends. Not on a row whose page is
+ *     gone as well — that one already reads as never finished.
  *   - `fidelity-gap` — heuristic capture of an interrupted/never-finished
  *     row whose bytes and body are structurally absent (probe-proven hard
  *     limits of the default path; CDP-enhanced records them).
@@ -272,6 +288,7 @@ export function classifyRowAnnotations(
 
   if (interrupted) annotations.push(INTERRUPTED);
   if (neverFinished) annotations.push(NEVER_FINISHED);
+  else if (!preserved && isUnwatchedInFlight(lifecycle)) annotations.push(UNWATCHED);
 
   if (
     ctx.source === 'heuristic' &&

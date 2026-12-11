@@ -162,6 +162,12 @@
  *      variable in a header, a vault entry in the body — and one nothing
  *      answers goes out as written. A send that is refused makes no request,
  *      and says why under the copy.
+ *  34. A request in flight when Debug mode is turned on ends in the list
+ *      with its real status once it is answered. One in flight when Debug
+ *      mode is turned off does not stay pending: with no answer yet it reads
+ *      "(unknown)" in Status and Time, with an answer begun it keeps its
+ *      status, and both carry the mark that says Debug mode stopped
+ *      watching the tab, with the sentence on the request's Headers.
  *
  * Run headless, the browser names the active tab of the window made last
  * as the one in front, so leg 5 brings its pages in front in a browser
@@ -2435,4 +2441,93 @@ test('a reference typed into a request’s copy is filled in at the send, and a 
   await windowPage.waitForTimeout(500);
   expect(arrivedAs.get('ref-refused')).toBeUndefined();
   expect(carried.get('ref-post')).toHaveLength(2);
+});
+
+test('a request in flight when Debug mode is turned on ends with its status, and one in flight when it is turned off says its end is not known', async () => {
+  test.setTimeout(60_000);
+  const held = await hold();
+  const heldPage = context.pages().find((page) => page.url() === `${origin}/typed`);
+  if (!heldPage || held?.tabId == null) throw new Error('the tab the window is on has no page');
+  const tabId = held.tabId;
+  const setDebugMode = (on: boolean): Promise<void> =>
+    workbenchPage.evaluate(async (enabled) => {
+      const kept = await chrome.storage.local.get('oh.settings.user');
+      await chrome.storage.local.set({
+        'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': enabled },
+      });
+    }, on);
+  /** A request made by the page and left to wait: the server holds it, by its marker. */
+  const make = (marker: string) =>
+    heldPage.evaluate((name) => {
+      void fetch(`/api/user?oh-case=${name}`)
+        .then((answer) => answer.text())
+        .catch(() => undefined);
+    }, marker);
+  const answerAll = () => {
+    for (const waiting of unanswered.splice(0)) {
+      waiting.writeHead(200, { 'content-type': 'application/json' }).end('{"name":"John Doe"}');
+    }
+    for (const answering of begun.splice(0)) answering.end('"}');
+  };
+  const letGo = /Debug mode stopped watching this tab/;
+  const mark = (marker: string) => rowsOf(marker).getByRole('button', { name: 'Not followed to its end' });
+
+  // Debug mode off, and a request the server does not answer: listed, pending.
+  await setDebugMode(false);
+  await expect.poll(debuggedTabs).toEqual([]);
+  await make('unanswered-into-debug');
+  await expect(rowsOf('unanswered-into-debug')).toHaveCount(1);
+  await expect(rowsOf('unanswered-into-debug')).toContainText('(pending)');
+  await expect.poll(() => unanswered.length).toBe(1);
+
+  // Turned on with the request in flight, and answered after: its row ends with the status, as any other.
+  await setDebugMode(true);
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await windowPage.waitForTimeout(300);
+  await expect(rowsOf('unanswered-into-debug')).toContainText('(pending)');
+  answerAll();
+  await expect(rowsOf('unanswered-into-debug')).toContainText('200');
+  await expect(rowsOf('unanswered-into-debug')).not.toContainText(/pending/i);
+  await expect(mark('unanswered-into-debug')).toHaveCount(0);
+
+  // Made with Debug mode on: one with no answer, one whose answer has begun.
+  await make('unanswered-out-of-debug');
+  await make('begun-out-of-debug');
+  await expect(rowsOf('unanswered-out-of-debug')).toContainText('(pending)');
+  await expect(rowsOf('begun-out-of-debug')).toContainText('200');
+  await expect.poll(() => unanswered.length).toBe(1);
+  await expect.poll(() => begun.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+
+  // Turned off with both in flight: nothing hears how they end, and neither stays pending.
+  await setDebugMode(false);
+  await expect.poll(debuggedTabs).toEqual([]);
+  const silent = rowsOf('unanswered-out-of-debug');
+  await expect(silent.getByTitle(letGo)).toHaveText(['(unknown)', '(unknown)']);
+  await expect(silent).not.toContainText(/pending/i);
+  await expect(mark('unanswered-out-of-debug')).toHaveCount(1);
+  const answering = rowsOf('begun-out-of-debug');
+  await expect(answering).toContainText('200');
+  await expect(answering).not.toContainText(/pending/i);
+  await expect(mark('begun-out-of-debug')).toHaveCount(1);
+
+  // Answered now, they read the same: the answer came with nobody watching.
+  answerAll();
+  await windowPage.waitForTimeout(1_000);
+  await expect(silent.getByTitle(letGo)).toHaveText(['(unknown)', '(unknown)']);
+  await expect(mark('begun-out-of-debug')).toHaveCount(1);
+
+  // The request's Headers say why, in a sentence.
+  await openRow('unanswered-out-of-debug');
+  await openSection('Headers');
+  await expect(
+    windowPage.locator('.dt-header-insights:visible').filter({ hasText: 'Not followed to its end' }),
+  ).toContainText(
+    'Debug mode stopped watching this tab while this request was still in flight, so how it ended was never recorded.',
+  );
+
+  // Debug mode back on, as the leg found it: a row let go of stays as it read.
+  await setDebugMode(true);
+  await expect.poll(debuggedTabs).toEqual([tabId]);
+  await expect(silent.getByTitle(letGo)).toHaveText(['(unknown)', '(unknown)']);
 });

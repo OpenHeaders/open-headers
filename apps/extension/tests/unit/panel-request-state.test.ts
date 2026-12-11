@@ -7,6 +7,7 @@ import {
   isFailedNetworkRequest,
   isPreservedUnknown,
   isRequestFailed,
+  isUnwatchedInFlight,
   statusCellText,
   supersessionAnchorFromPages,
 } from '@openheaders/ui/panel/data/request-state';
@@ -889,6 +890,29 @@ describe('hasObservedResponseData', () => {
       hasObservedResponseData(
         makeLifecycle({ phase: 'headers-received', lastActivityAtMs: undefined, bytesReceivedSoFar: undefined }),
       ),
+    ).toBe(false);
+  });
+});
+
+describe('isUnwatchedInFlight', () => {
+  it('is true for a row let go of with no terminal, with or without an answer begun', () => {
+    expect(isUnwatchedInFlight(makeLifecycle({ phase: 'pending', statusCode: undefined, unwatchedAtMs: 500 }))).toBe(
+      true,
+    );
+    expect(isUnwatchedInFlight(makeLifecycle({ phase: 'headers-received', unwatchedAtMs: 500 }))).toBe(true);
+  });
+
+  it('is false for a row nobody let go of', () => {
+    expect(isUnwatchedInFlight(makeLifecycle({ phase: 'pending', statusCode: undefined }))).toBe(false);
+  });
+
+  it('is false once a terminal arrived after all', () => {
+    expect(isUnwatchedInFlight(makeLifecycle({ unwatchedAtMs: 500, completedAtMs: 900 }))).toBe(false);
+  });
+
+  it('is false where the frame-stop already recorded the end', () => {
+    expect(
+      isUnwatchedInFlight(makeLifecycle({ phase: 'headers-received', loadingStoppedAtMs: 400, unwatchedAtMs: 500 })),
     ).toBe(false);
   });
 });

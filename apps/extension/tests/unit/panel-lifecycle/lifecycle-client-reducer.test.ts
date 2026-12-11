@@ -214,6 +214,21 @@ describe('reduceClientUpdate — in-flight progress mirror (twin of the engine r
   });
 });
 
+describe('reduceClientUpdate — unwatchedAtMs mirror (twin of the engine reducer)', () => {
+  it('carries the instant the request\u2019s correlator let go of it', () => {
+    const prev = makeLifecycle({ phase: 'headers-received' });
+    const result = reduceClientUpdate(prev, {
+      kind: 'phase',
+      tabId: 1,
+      requestId: 'r1',
+      patch: { unwatchedAtMs: 1_500 },
+    });
+    const next = result as RequestLifecycle;
+    expect(next.unwatchedAtMs).toBe(1_500);
+    expect(next.phase).toBe('headers-received');
+  });
+});
+
 describe('reduceClientUpdate — pausedByDebugMs mirror (twin of the engine reducer)', () => {
   it('carries the CDP Fetch interception hold stamped on a phase patch', () => {
     const prev = makeLifecycle({ phase: 'headers-received' });

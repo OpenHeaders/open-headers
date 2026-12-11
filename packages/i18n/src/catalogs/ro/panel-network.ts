@@ -49,6 +49,8 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Selectare cerere care a inițiat acest preflight',
   'panel.network.cell.pendingTitle': 'Cererea nu s-a terminat încă',
   'panel.network.cell.pending': 'În așteptare',
+  'panel.network.cell.unwatchedTitle':
+    'Modul Depanare a încetat să urmărească această filă înainte ca cererea să se termine',
   'panel.network.gridAria': 'Cereri de rețea',
   'panel.network.noMatches': 'Nicio cerere potrivită.',
   'panel.network.reloadPage': 'Reîncărcare pagină',
@@ -471,6 +473,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': 'Neterminată',
   'panel.rowAnnotations.neverFinished.detail':
     'Pagina care a emis această cerere s-a descărcat cât timp cererea era încă în zbor, așa că niciun rezultat nu a fost înregistrat — de aceea Status și Time afișează „(unknown)”.',
+  'panel.rowAnnotations.unwatched.label': 'Neurmărită până la capăt',
+  'panel.rowAnnotations.unwatched.detail':
+    'Modul Depanare a încetat să urmărească această filă cât timp cererea era încă în zbor, așa că felul în care s-a încheiat nu a fost înregistrat.',
   'panel.rowAnnotations.fidelityGap.label': 'Lacună de fidelitate a capturii',
   'panel.rowAnnotations.fidelityGap.detail':
     'Octeții transferați și corpul răspunsului nu sunt vizibile pentru calea de captură implicită la cererile care nu s-au terminat niciodată — inspecția îmbunătățită prin CDP le înregistrează.',

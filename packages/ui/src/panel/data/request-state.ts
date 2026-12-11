@@ -397,6 +397,17 @@ export function isPreservedUnknown(lifecycle: RequestLifecycle, anchor: Superses
 }
 
 /**
+ * Whether the request was let go of in flight by the correlator that began
+ * it, with nothing left to hear how it ends ({@link RequestLifecycle.unwatchedAtMs}).
+ * Such a row keeps what was seen — its status once an answer had begun, its
+ * time up to the last data — and reads "(unknown)" where nothing was. Not a
+ * row with a terminal, nor one whose frame-stop already recorded its end.
+ */
+export function isUnwatchedInFlight(lifecycle: RequestLifecycle): boolean {
+  return lifecycle.unwatchedAtMs != null && lifecycle.completedAtMs == null && lifecycle.loadingStoppedAtMs == null;
+}
+
+/**
  * Whether genuine response data was observed on the current hop — a streamed
  * body byte (`lastActivityAtMs` / `bytesReceivedSoFar`, the per-chunk signals).
  * This is what confirms a preserved row's response: a preserved row that

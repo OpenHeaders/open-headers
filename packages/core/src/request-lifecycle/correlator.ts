@@ -45,6 +45,15 @@ export interface RequestCorrelator {
   detachTab(tabId: number): void;
 
   /**
+   * The tab passes to another correlator at `atMs` (wall-clock ms). From
+   * here this one begins nothing for the tab. A request it had begun it
+   * follows to its end where its source still reports that end; where it
+   * cannot, it stamps each request still in flight `unwatchedAtMs` and
+   * forgets the tab. A no-op for a tab it is not attached to.
+   */
+  releaseTab(tabId: number, atMs: number): void;
+
+  /**
    * Subscribe to ordered lifecycle updates across all attached tabs.
    * Multiple subscribers receive every update; in production the
    * lifecycle host attaches the store as the sole consumer here, and

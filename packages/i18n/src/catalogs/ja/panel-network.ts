@@ -49,6 +49,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'このプリフライトを開始したリクエストを選択',
   'panel.network.cell.pendingTitle': 'リクエストはまだ完了していません',
   'panel.network.cell.pending': '保留中',
+  'panel.network.cell.unwatchedTitle': 'リクエストが完了する前に、デバッグモードがこのタブの監視をやめました',
   'panel.network.gridAria': 'ネットワークリクエスト',
   'panel.network.noMatches': '一致するリクエストはありません。',
   'panel.network.reloadPage': 'ページを再読み込み',
@@ -458,6 +459,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': '未完了',
   'panel.rowAnnotations.neverFinished.detail':
     'このリクエストを発行したページが処理中にアンロードされたため、結果は一切記録されませんでした。Status と Time が「(unknown)」と表示されるのはそのためです。',
+  'panel.rowAnnotations.unwatched.label': '最後まで追跡されていません',
+  'panel.rowAnnotations.unwatched.detail':
+    'このリクエストの処理中にデバッグモードがこのタブの監視をやめたため、どのように終わったかは記録されませんでした。',
   'panel.rowAnnotations.fidelityGap.label': 'キャプチャ忠実度ギャップ',
   'panel.rowAnnotations.fidelityGap.detail':
     '完了しなかったリクエストについては、転送バイト数とレスポンスボディはデフォルトのキャプチャ経路からは見えません。CDP 拡張の検査ならそれらを記録します。',

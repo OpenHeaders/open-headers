@@ -71,6 +71,19 @@ export class CdpCorrelator implements RequestCorrelator {
     this.frameLoadTracker.forgetTab(tabId);
   }
 
+  /**
+   * The debugger is leaving the tab, and with it the only source of how a
+   * request in flight ends: each is stamped as let go of, then the tab is
+   * forgotten.
+   */
+  releaseTab(tabId: number, atMs: number): void {
+    if (!this.attached.has(tabId)) return;
+    for (const requestId of this.harBuilder.inFlightRequestIds(tabId)) {
+      this.emit({ kind: 'phase', tabId, requestId, patch: { unwatchedAtMs: atMs } });
+    }
+    this.detachTab(tabId);
+  }
+
   subscribe(listener: RequestLifecycleListener): Unsubscribe {
     this.listeners.add(listener);
     return () => {

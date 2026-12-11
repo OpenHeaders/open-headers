@@ -102,6 +102,8 @@ export interface LifecycleOverrides {
   lastActivityAtMs?: number;
   bytesReceivedSoFar?: number;
   bytesTransferredSoFar?: number;
+  /** When the correlator that began the request let go of it in flight. */
+  unwatchedAtMs?: number;
   statusCode?: number;
   statusText?: string;
   fromCache?: boolean;
@@ -157,6 +159,7 @@ export function makeLifecycle(over: LifecycleOverrides = {}): RequestLifecycle {
     ...(over.lastActivityAtMs != null ? { lastActivityAtMs: over.lastActivityAtMs } : {}),
     ...(over.bytesReceivedSoFar != null ? { bytesReceivedSoFar: over.bytesReceivedSoFar } : {}),
     ...(over.bytesTransferredSoFar != null ? { bytesTransferredSoFar: over.bytesTransferredSoFar } : {}),
+    ...(over.unwatchedAtMs != null ? { unwatchedAtMs: over.unwatchedAtMs } : {}),
     ...(over.statusCode != null ? { statusCode: over.statusCode } : {}),
     ...(over.statusText != null ? { statusText: over.statusText } : {}),
     ...(over.fromCache != null ? { fromCache: over.fromCache } : {}),

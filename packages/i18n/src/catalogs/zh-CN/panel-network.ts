@@ -47,6 +47,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': '选择发起此预检的请求',
   'panel.network.cell.pendingTitle': '请求尚未完成',
   'panel.network.cell.pending': '待处理',
+  'panel.network.cell.unwatchedTitle': '调试模式在请求完成之前已停止监视此标签页',
   'panel.network.gridAria': '网络请求',
   'panel.network.noMatches': '没有匹配的请求。',
   'panel.network.reloadPage': '重新加载页面',
@@ -418,6 +419,8 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': '从未完成',
   'panel.rowAnnotations.neverFinished.detail':
     '发出此请求的页面在其仍在途时卸载了，因此从未记录任何结果——这就是 Status 和 Time 读作 “(unknown)” 的原因。',
+  'panel.rowAnnotations.unwatched.label': '未跟踪到结束',
+  'panel.rowAnnotations.unwatched.detail': '此请求仍在途时，调试模式已停止监视此标签页，因此从未记录它是如何结束的。',
   'panel.rowAnnotations.fidelityGap.label': '捕获保真度间隙',
   'panel.rowAnnotations.fidelityGap.detail':
     '对于从未完成的请求，默认捕获路径看不到已传输字节和响应体——CDP 增强检查会记录它们。',

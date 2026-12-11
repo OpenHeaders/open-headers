@@ -77,6 +77,7 @@ function applyPatch(prev: RequestLifecycle, patch: RequestLifecyclePatch): Reque
     ...(patch.bytesReceivedSoFar !== undefined ? { bytesReceivedSoFar: patch.bytesReceivedSoFar } : {}),
     ...(patch.bytesTransferredSoFar !== undefined ? { bytesTransferredSoFar: patch.bytesTransferredSoFar } : {}),
     ...(patch.loadingStoppedAtMs !== undefined ? { loadingStoppedAtMs: patch.loadingStoppedAtMs } : {}),
+    ...(patch.unwatchedAtMs !== undefined ? { unwatchedAtMs: patch.unwatchedAtMs } : {}),
     ...(patch.pausedByDebugMs !== undefined ? { pausedByDebugMs: patch.pausedByDebugMs } : {}),
     ...(patch.requestHeaders !== undefined ? { requestHeaders: patch.requestHeaders } : {}),
     ...(patch.requestHeadersProvisional !== undefined

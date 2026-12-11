@@ -33,6 +33,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Sélectionner la requête qui a déclenché ce preflight',
   'panel.network.cell.pendingTitle': 'Requête pas encore terminée',
   'panel.network.cell.pending': 'En attente',
+  'panel.network.cell.unwatchedTitle': "Le mode débogage a cessé d'observer cet onglet avant la fin de la requête",
   'panel.network.gridAria': 'Requêtes réseau',
   'panel.network.noMatches': 'Aucune requête correspondante.',
   'panel.network.reloadPage': 'Recharger la page',
@@ -509,6 +510,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.detail':
     "La page qui a émis cette requête s'est déchargée pendant qu'elle était en vol, si bien qu'aucune issue " +
     "n'a jamais été enregistrée — c'est pourquoi Status et Time affichent « (unknown) ».",
+  'panel.rowAnnotations.unwatched.label': "Non suivie jusqu'au bout",
+  'panel.rowAnnotations.unwatched.detail':
+    "Le mode débogage a cessé d'observer cet onglet pendant que cette requête était en vol, si bien que son issue n'a jamais été enregistrée.",
   'panel.rowAnnotations.fidelityGap.label': 'Lacune de fidélité de capture',
   'panel.rowAnnotations.fidelityGap.detail':
     'Les octets transférés et le corps de la réponse ne sont pas visibles par le chemin de capture par défaut ' +

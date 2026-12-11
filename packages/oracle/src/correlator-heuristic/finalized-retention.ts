@@ -40,6 +40,11 @@ export class FinalizedRetention {
     this.entries.set(key, { tabId, requestId, finalizedAtMs });
   }
 
+  /** Whether this `(tabId, requestId)` reached a terminal phase and is still retained. */
+  has(tabId: number, requestId: string): boolean {
+    return this.entries.has(lifecycleKey(tabId, requestId));
+  }
+
   /**
    * Return — and remove — every entry whose `finalizedAtMs` is more
    * than `FINALIZED_RETENTION_MS` behind `nowMs`. Callers iterate the

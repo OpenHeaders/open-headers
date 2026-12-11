@@ -133,6 +133,9 @@ export function patchRefines(prev: RequestLifecycle, patch: RequestLifecyclePatc
   ) {
     return false;
   }
+  if ('unwatchedAtMs' in patch && patch.unwatchedAtMs === undefined && prev.unwatchedAtMs !== undefined) {
+    return false;
+  }
   if ('pausedByDebugMs' in patch && patch.pausedByDebugMs === undefined && prev.pausedByDebugMs !== undefined) {
     return false;
   }

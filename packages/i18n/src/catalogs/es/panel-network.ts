@@ -38,6 +38,8 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Seleccionar la solicitud que inició este preflight',
   'panel.network.cell.pendingTitle': 'La solicitud aún no ha terminado',
   'panel.network.cell.pending': 'Pendiente',
+  'panel.network.cell.unwatchedTitle':
+    'El modo de depuración dejó de observar esta pestaña antes de que terminara la solicitud',
   'panel.network.gridAria': 'Solicitudes de red',
   'panel.network.noMatches': 'No hay solicitudes que coincidan.',
   'panel.network.reloadPage': 'Recargar la página',
@@ -515,6 +517,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.detail':
     'La página que emitió esta solicitud se descargó de memoria mientras seguía en vuelo, así que nunca se ' +
     'registró un desenlace — por eso Status y Time muestran «(unknown)».',
+  'panel.rowAnnotations.unwatched.label': 'No seguida hasta el final',
+  'panel.rowAnnotations.unwatched.detail':
+    'El modo de depuración dejó de observar esta pestaña mientras esta solicitud seguía en vuelo, así que nunca se registró cómo terminó.',
   'panel.rowAnnotations.fidelityGap.label': 'Laguna de fidelidad de captura',
   'panel.rowAnnotations.fidelityGap.detail':
     'Los bytes transferidos y el cuerpo de la respuesta no son visibles para la vía de captura ' +

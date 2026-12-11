@@ -275,6 +275,90 @@ describe('renderCell — Status/Time independence', () => {
   });
 });
 
+// A row the debugger let go of in flight (`unwatchedAtMs`): nothing hears how it
+// ends. What was seen stays — a status once an answer had begun, a time up to
+// the last data — and the rest reads "(unknown)" with the sentence that says why.
+// Every row here is on the current page, so none is a preserved one.
+describe('renderCell — a row let go of in flight', () => {
+  const LET_GO = 'Debug mode stopped watching this tab';
+
+  it('with no answer yet reads "(unknown)" in both cells, with its own sentence', () => {
+    const noAnswer: RowOverrides = {
+      phase: 'pending',
+      statusCode: undefined,
+      statusText: undefined,
+      startedAtMs: 1_500,
+      unwatchedAtMs: 1_900,
+      har: [null],
+    };
+    const status = cell('status', noAnswer).container.querySelector('span');
+    expect(status?.textContent).toBe('(unknown)');
+    expect(status?.getAttribute('title')).toContain(LET_GO);
+    expect(status?.className).toBe('dt-col-status--dim');
+    const time = cell('time', noAnswer).container.querySelector('span');
+    expect(time?.textContent).toBe('(unknown)');
+    expect(time?.getAttribute('title')).toContain(LET_GO);
+  });
+
+  it('with an answer begun and no data keeps its status; only the time is unknown', () => {
+    const answered: RowOverrides = {
+      phase: 'headers-received',
+      statusCode: 200,
+      statusText: 'OK',
+      startedAtMs: 1_500,
+      unwatchedAtMs: 1_900,
+      har: [null],
+    };
+    expect(cell('status', answered).container.querySelector('span')?.textContent).toBe('200');
+    expect(cell('time', answered).container.querySelector('span')?.textContent).toBe('(unknown)');
+  });
+
+  it('an open socket keeps its 101 beside an unknown time', () => {
+    const socket: RowOverrides = {
+      phase: 'headers-received',
+      statusCode: 101,
+      statusText: 'Switching Protocols',
+      startedAtMs: 1_500,
+      unwatchedAtMs: 1_900,
+      har: [null],
+    };
+    expect(cell('status', socket).container.querySelector('span')?.textContent).toBe('101');
+    expect(cell('time', socket).container.querySelector('span')?.textContent).toBe('(unknown)');
+  });
+
+  it('with data received keeps its status and its time up to the last data', () => {
+    const streaming: RowOverrides = {
+      phase: 'headers-received',
+      statusCode: 200,
+      statusText: 'OK',
+      startedAtMs: 1_500,
+      lastActivityAtMs: 1_800,
+      unwatchedAtMs: 1_900,
+      harOverrides: { status: 200, statusText: 'OK' },
+    };
+    expect(cell('status', streaming).container.querySelector('span')?.textContent).toBe('200');
+    const time = cell('time', streaming).container.querySelector('span')?.textContent;
+    expect(time).not.toBe('(unknown)');
+    expect(time).not.toBe('Pending');
+    expect(time).toBeTruthy();
+  });
+
+  it('ended later after all, reads its real status and time', () => {
+    const ended: RowOverrides = {
+      phase: 'completed',
+      statusCode: 200,
+      statusText: 'OK',
+      startedAtMs: 1_500,
+      unwatchedAtMs: 1_900,
+      completedAtMs: 2_400,
+    };
+    expect(cell('status', ended).container.querySelector('span')?.textContent).toBe('200');
+    const time = cell('time', ended).container.querySelector('span')?.textContent;
+    expect(time).not.toBe('(unknown)');
+    expect(time).toBeTruthy();
+  });
+});
+
 // Navigation-abandoned rows: a request torn down by its page unloading surfaces
 // as `chrome.webRequest.onErrorOccurred` (net::ERR_ABORTED), which sets a
 // terminal `completedAtMs` + a wire-level status the page never confirmed. When
@@ -375,6 +459,18 @@ describe('renderCell — waterfall inline state', () => {
   it('a superseded no-timing row reads "(unknown)" on the bar', () => {
     const { container } = waterfallCell(preservedNoStatus);
     expect(container.querySelector('.dt-wf-vallabel')?.textContent).toBe('(unknown)');
+  });
+
+  it('a row let go of in flight with no timing reads "(unknown)" on the bar', () => {
+    const letGo: RowOverrides = {
+      phase: 'pending',
+      statusCode: undefined,
+      statusText: undefined,
+      startedAtMs: 1_500,
+      unwatchedAtMs: 1_900,
+      har: [null],
+    };
+    expect(waterfallCell(letGo).container.querySelector('.dt-wf-vallabel')?.textContent).toBe('(unknown)');
   });
 
   it('a current-page no-timing row reads "Pending" on the bar', () => {

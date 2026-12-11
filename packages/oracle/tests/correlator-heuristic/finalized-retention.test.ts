@@ -78,4 +78,14 @@ describe('FinalizedRetention — tab scope', () => {
     ret.forget(TAB, 'wr-1');
     expect(ret.size()).toBe(1);
   });
+
+  it('has reports a retained entry of that tab only, until it expires', () => {
+    const ret = new FinalizedRetention();
+    ret.markFinalized(TAB, 'wr-1', T0);
+    expect(ret.has(TAB, 'wr-1')).toBe(true);
+    expect(ret.has(TAB, 'wr-2')).toBe(false);
+    expect(ret.has(TAB + 1, 'wr-1')).toBe(false);
+    ret.gcExpired(T0 + FINALIZED_RETENTION_MS + 1);
+    expect(ret.has(TAB, 'wr-1')).toBe(false);
+  });
 });

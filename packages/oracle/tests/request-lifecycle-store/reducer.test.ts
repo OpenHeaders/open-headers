@@ -296,6 +296,31 @@ describe('reducer — in-flight progress (lastActivityAtMs / running byte counts
   });
 });
 
+describe('reducer — unwatchedAtMs (the request\u2019s correlator let go of it in flight)', () => {
+  it('stamps the instant on a row still in flight and leaves its phase alone', () => {
+    const state = makeLifecycle({ phase: 'headers-received' });
+    const r = reduce(state, { kind: 'phase', tabId: 1, requestId: 'req-1', patch: { unwatchedAtMs: 1_500 } });
+    expect(r.kind).toBe('update');
+    if (r.kind !== 'update') return;
+    expect(r.next.unwatchedAtMs).toBe(1_500);
+    expect(r.next.phase).toBe('headers-received');
+  });
+
+  it('a terminal that arrives later still ends the row, and the instant stays', () => {
+    const state = makeLifecycle({ phase: 'pending', unwatchedAtMs: 1_500 });
+    const r = reduce(state, {
+      kind: 'phase',
+      tabId: 1,
+      requestId: 'req-1',
+      patch: { phase: 'completed', statusCode: 200, completedAtMs: 2_000 },
+    });
+    expect(r.kind).toBe('update');
+    if (r.kind !== 'update') return;
+    expect(r.next.phase).toBe('completed');
+    expect(r.next.unwatchedAtMs).toBe(1_500);
+  });
+});
+
 describe('reducer — responseHeaders (headers-received carriage)', () => {
   it('applies the response headers carried on a phase patch', () => {
     const state = makeLifecycle({ phase: 'pending' });

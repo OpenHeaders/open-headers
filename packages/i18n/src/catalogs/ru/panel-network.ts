@@ -47,6 +47,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Выбрать запрос, который инициировал этот preflight',
   'panel.network.cell.pendingTitle': 'Запрос ещё не завершён',
   'panel.network.cell.pending': 'Ожидание',
+  'panel.network.cell.unwatchedTitle': 'Режим отладки перестал наблюдать за этой вкладкой до завершения запроса',
   'panel.network.gridAria': 'Сетевые запросы',
   'panel.network.noMatches': 'Нет подходящих запросов.',
   'panel.network.reloadPage': 'Перезагрузить страницу',
@@ -459,6 +460,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': 'Не завершён',
   'panel.rowAnnotations.neverFinished.detail':
     'Страница, выполнившая этот запрос, выгрузилась, пока он был в полёте, поэтому исход не был записан — вот почему Status и Time показывают «(unknown)».',
+  'panel.rowAnnotations.unwatched.label': 'Не отслежен до конца',
+  'panel.rowAnnotations.unwatched.detail':
+    'Режим отладки перестал наблюдать за этой вкладкой, пока этот запрос был в полёте, поэтому то, чем он закончился, не было записано.',
   'panel.rowAnnotations.fidelityGap.label': 'Пробел точности захвата',
   'panel.rowAnnotations.fidelityGap.detail':
     'Переданные байты и тело ответа не видны обычному пути захвата для запросов, которые не завершились — их записывает расширенная инспекция через CDP.',

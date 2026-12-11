@@ -175,6 +175,50 @@ describe('classifyRowAnnotations — never finished (preserved unknown)', () => 
   });
 });
 
+describe('classifyRowAnnotations — let go of in flight (the debugger left the tab)', () => {
+  it('a row with no answer yet → unwatched (info), with the sentence that says why', () => {
+    const lc = makeLifecycle({
+      phase: 'pending',
+      statusCode: undefined,
+      statusText: undefined,
+      unwatchedAtMs: 1_500,
+      har: null,
+    });
+    const annotations = classifyRowAnnotations(lc, ctx({ source: 'cdp' }));
+    expect(annotations.map((a) => a.kind)).toEqual(['unwatched']);
+    expect(annotations[0].severity).toBe('info');
+    expect(annotations[0].section).toBe('headers');
+    expect(messages.label(annotations[0])).toBe('Not followed to its end');
+    expect(messages.detail(annotations[0])).toContain('Debug mode stopped watching this tab');
+  });
+
+  it('a row whose answer had begun is marked too: it reads as finished and is not', () => {
+    const lc = makeLifecycle({ phase: 'headers-received', lastActivityAtMs: 1_400, unwatchedAtMs: 1_500 });
+    expect(kinds(lc, ctx({ source: 'cdp' }))).toEqual(['unwatched']);
+  });
+
+  it('a row that ended later after all carries no mark', () => {
+    const lc = makeLifecycle({ unwatchedAtMs: 1_500, completedAtMs: 2_000 });
+    expect(kinds(lc, ctx({ source: 'cdp' }))).toEqual([]);
+  });
+
+  it('a row whose page is gone as well reads as never finished, once', () => {
+    const anchor: SupersessionAnchor = {
+      latestNavStartedAtMs: 5_000,
+      latestPageLoaderId: 'L-new',
+      navStartsMs: [5_000],
+      pageLoaderIds: ['L-old', 'L-new'],
+    };
+    const lc = makeLifecycle({ phase: 'headers-received', loaderId: 'L-old', unwatchedAtMs: 5_500, har: null });
+    expect(kinds(lc, ctx({ anchor, source: 'cdp' }))).toEqual(['never-finished']);
+  });
+
+  it('a document whose frame stopped keeps its interrupted mark alone', () => {
+    const lc = makeLifecycle({ phase: 'headers-received', loadingStoppedAtMs: 1_400, unwatchedAtMs: 1_500 });
+    expect(kinds(lc, ctx({ source: 'cdp' }))).toEqual(['interrupted']);
+  });
+});
+
 describe('classifyRowAnnotations — debug-mode interception hold', () => {
   it('material hold on a clean 200 → debug-paused (info); detail names the ms, click lands on timing', () => {
     const lc = makeLifecycle({ completedAtMs: 2_000, pausedByDebugMs: 42 });

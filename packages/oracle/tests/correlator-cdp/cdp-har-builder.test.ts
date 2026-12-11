@@ -1136,6 +1136,29 @@ describe('CdpHarBuilder — lifecycle bookkeeping', () => {
     expect(builder.size()).toBe(0);
   });
 
+  it('inFlightRequestIds lists the tab’s begun requests that have no terminal', () => {
+    const builder = new CdpHarBuilder();
+    const done: TraceCtx = { tabId: TAB, requestId: 'done' };
+    const failed: TraceCtx = { tabId: TAB, requestId: 'failed' };
+    const answering: TraceCtx = { tabId: TAB, requestId: 'answering' };
+    builder.observe(cdpStart(done, { timestamp: 100 }));
+    builder.observe(cdpResponse(done, { timestamp: 100.5 }));
+    builder.observe(cdpFinished(done, { timestamp: 101 }));
+    builder.observe(cdpStart(failed, { timestamp: 101 }));
+    builder.observe(cdpFailed(failed, { timestamp: 101.5 }));
+    builder.observe(cdpStart({ tabId: TAB, requestId: 'waiting' }, { timestamp: 102 }));
+    builder.observe(cdpStart(answering, { timestamp: 102 }));
+    builder.observe(cdpResponse(answering, { timestamp: 102.5 }));
+    builder.observe(cdpStart({ tabId: TAB + 1, requestId: 'elsewhere' }, { timestamp: 102 }));
+    // Header lines that came before their request: no request has begun under this id yet.
+    builder.observe(cdpRequestExtra({ tabId: TAB, requestId: 'early' }, { accept: '*/*' }));
+    expect(builder.inFlightRequestIds(TAB)).toEqual([
+      cdpStoreRequestId(PAGE_SESSION, 'waiting'),
+      cdpStoreRequestId(PAGE_SESSION, 'answering'),
+    ]);
+    expect(builder.inFlightRequestIds(TAB + 2)).toEqual([]);
+  });
+
   it('retains finalized state briefly, then gc-sweeps it on a later tick', () => {
     const builder = new CdpHarBuilder();
     const ctx: TraceCtx = { tabId: TAB, requestId: 'gc' };

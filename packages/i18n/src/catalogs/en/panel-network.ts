@@ -43,6 +43,7 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Select the request that initiated this preflight',
   'panel.network.cell.pendingTitle': 'Request not finished yet',
   'panel.network.cell.pending': 'Pending',
+  'panel.network.cell.unwatchedTitle': 'Debug mode stopped watching this tab before the request finished',
   'panel.network.gridAria': 'Network requests',
   'panel.network.noMatches': 'No matching requests.',
   'panel.network.reloadPage': 'Reload page',
@@ -460,6 +461,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.label': 'Never finished',
   'panel.rowAnnotations.neverFinished.detail':
     'The page that issued this request unloaded while it was still in flight, so no outcome was ever recorded — that is why Status and Time read "(unknown)".',
+  'panel.rowAnnotations.unwatched.label': 'Not followed to its end',
+  'panel.rowAnnotations.unwatched.detail':
+    'Debug mode stopped watching this tab while this request was still in flight, so how it ended was never recorded.',
   'panel.rowAnnotations.fidelityGap.label': 'Capture-fidelity gap',
   'panel.rowAnnotations.fidelityGap.detail':
     'Transferred bytes and the response body are not visible to the default capture path for requests that never finished — CDP-enhanced inspection records them.',

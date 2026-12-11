@@ -121,6 +121,15 @@ export class CdpHarBuilder {
     };
   }
 
+  /** The store ids of the tab's requests that have begun and not reached a terminal. */
+  inFlightRequestIds(tabId: number): string[] {
+    const inFlight: string[] = [];
+    for (const [requestId, state] of this.perTab.get(tabId) ?? []) {
+      if (state.finalizedAtMs === undefined && state.hops.length > 0) inFlight.push(requestId);
+    }
+    return inFlight;
+  }
+
   /** Drop all HAR state for a tab — invariant 2 (lifecycles die with the tab). */
   forgetTab(tabId: number): void {
     this.perTab.delete(tabId);

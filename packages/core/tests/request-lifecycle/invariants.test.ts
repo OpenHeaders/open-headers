@@ -190,6 +190,12 @@ describe('invariant 5 — monotonic information content (fields refine, never di
     expect(patchRefines(prev, { pausedByDebugMs: undefined } as unknown as RequestLifecyclePatch)).toBe(false);
   });
 
+  it('patchRefines: the let-go instant refines on first set and rejects a later clear', () => {
+    expect(patchRefines(makeLifecycle(), { unwatchedAtMs: 1_500 })).toBe(true);
+    const prev = makeLifecycle({ unwatchedAtMs: 1_500 });
+    expect(patchRefines(prev, { unwatchedAtMs: undefined } as unknown as RequestLifecyclePatch)).toBe(false);
+  });
+
   it('patchRefines: response headers refine on first set and reject a later clear', () => {
     const headers = [{ name: 'X-OH-Echo', value: 'true' }];
     expect(patchRefines(makeLifecycle(), { responseHeaders: headers })).toBe(true);

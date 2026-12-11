@@ -22,7 +22,12 @@ import { type ConnectionOpener, connectionOpenerFor } from '../../data/connectio
 import { type WaterfallMetric, waterfallStartMs } from '../../data/network-columns';
 import type { InspectorRowWithFires } from '../../data/inspector-row-projection';
 import { extractName } from './formatters';
-import { isPreservedUnknown, PRESERVED_UNKNOWN_LABEL, type SupersessionAnchor } from '../../data/request-state';
+import {
+  isPreservedUnknown,
+  isUnwatchedInFlight,
+  PRESERVED_UNKNOWN_LABEL,
+  type SupersessionAnchor,
+} from '../../data/request-state';
 import { noResponseTerminal, rowTimingLadder } from '../../data/timing/row-timing-ladder';
 import type { TimingLadder } from '../../data/timing/timing-ladder';
 import { barColors } from '../../data/timing/waterfall-colors';
@@ -240,7 +245,7 @@ export function WaterfallBar({ row, scale, cdpEnhanced, superseded, connectionOp
   // the bar reads its state instead — the same word the Time column shows.
   const inFlightNoTiming = ladder == null && row.lifecycle.completedAtMs == null;
   const stateLabel = inFlightNoTiming
-    ? isPreservedUnknown(row.lifecycle, superseded)
+    ? isPreservedUnknown(row.lifecycle, superseded) || isUnwatchedInFlight(row.lifecycle)
       ? PRESERVED_UNKNOWN_LABEL
       : PENDING_LABEL
     : null;

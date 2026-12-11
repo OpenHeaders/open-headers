@@ -537,7 +537,7 @@ export class CdpAttachController implements CdpAttachObservable {
         return;
       }
       this.attached.set(tabId, askedAt);
-      this.router.route(tabId, 'cdp');
+      this.router.route(tabId, 'cdp', Date.now());
       // Replay the tab's derived standing CDP control state onto the fresh
       // attachment (§4.6) — recomputed from canonical rules + scope, never
       // restored from cached imperative state.
@@ -551,7 +551,7 @@ export class CdpAttachController implements CdpAttachObservable {
     if (!wantAttached && isAttached) {
       this.attached.delete(tabId);
       await this.source.detach(tabId);
-      this.router.route(tabId, 'heuristic');
+      this.router.route(tabId, 'heuristic', Date.now());
       this.replay?.release(tabId);
       // A flag-OFF teardown already emitted "Off" in `setEnabled`; only a
       // per-tab release while still ON moves the rendered roster.
@@ -579,7 +579,7 @@ export class CdpAttachController implements CdpAttachObservable {
       return;
     }
     if (!byUser) this.settled.add(tabId);
-    this.router.route(tabId, 'heuristic');
+    this.router.route(tabId, 'heuristic', Date.now());
     // The attachment died underneath us — drop the control-plane state so a
     // later re-attach replays cleanly from empty (never restores stale).
     this.replay?.release(tabId);

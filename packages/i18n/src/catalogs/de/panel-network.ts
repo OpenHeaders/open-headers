@@ -48,6 +48,8 @@ export const panelNetwork = {
   'panel.network.cell.selectPreflightInitiator': 'Die Anfrage auswählen, die diesen Preflight ausgelöst hat',
   'panel.network.cell.pendingTitle': 'Anfrage noch nicht abgeschlossen',
   'panel.network.cell.pending': 'Ausstehend',
+  'panel.network.cell.unwatchedTitle':
+    'Der Debug-Modus hat die Beobachtung dieses Tabs beendet, bevor die Anfrage abgeschlossen war',
   'panel.network.gridAria': 'Netzwerkanfragen',
   'panel.network.noMatches': 'Keine passenden Anfragen.',
   'panel.network.reloadPage': 'Seite neu laden',
@@ -534,6 +536,9 @@ export const panelNetwork = {
   'panel.rowAnnotations.neverFinished.detail':
     'Die Seite, die diese Anfrage stellte, wurde entladen, während sie noch unterwegs war — es wurde nie ein ' +
     'Ausgang aufgezeichnet. Deshalb zeigen Status und Time „(unknown)“.',
+  'panel.rowAnnotations.unwatched.label': 'Nicht bis zum Ende verfolgt',
+  'panel.rowAnnotations.unwatched.detail':
+    'Der Debug-Modus hat die Beobachtung dieses Tabs beendet, während diese Anfrage noch unterwegs war — ihr Ausgang wurde daher nie aufgezeichnet.',
   'panel.rowAnnotations.fidelityGap.label': 'Erfassungslücke',
   'panel.rowAnnotations.fidelityGap.detail':
     'Übertragene Bytes und der Antwort-Body sind für nie abgeschlossene Anfragen im Standard-Erfassungspfad ' +
