@@ -8,6 +8,10 @@
  * aedes probe broker: a reboot is commanded over HTTP and the device
  * answers on its status topic with the command's id).
  *
+ *   W0  Before John trusts the workspace on this device, the listen
+ *       that runs its request's scripts fails by what it went without:
+ *       nothing is commanded, and the same press passes after the trust
+ *       (W3).
  *   W1  A workflow of one call runs on a press: the tab's first run of
  *       any workflow, its row and its verdict in the Run view.
  *   W2  A reboot commanded over HTTP, acknowledged over MQTT on the
@@ -277,6 +281,12 @@ async function runWorkflow(uid: string): Promise<void> {
   await page.getByTestId('wf-run').filter({ visible: true }).first().click();
 }
 
+/** Press Run on a workflow this spec ran before: its panel holds that run. */
+async function runWorkflowAgain(uid: string): Promise<void> {
+  await page.locator(`[data-item-id="workflow-${uid}"]`).click();
+  await page.getByTestId('wf-run').filter({ visible: true }).first().click();
+}
+
 async function expectVerdict(verdict: 'passed' | 'failed' | 'cannot-run'): Promise<void> {
   await expect(workflowView()).toHaveAttribute('data-run-verdict', verdict, { timeout: 10_000 });
 }
@@ -388,8 +398,6 @@ test.beforeAll(async () => {
   await page.fill(EMAIL_INPUT, USER_EMAIL);
   await page.press(EMAIL_INPUT, 'Enter');
   await page.waitForSelector('[aria-label="Settings menu"]', { timeout: 10_000 });
-  // The server's workspace arrived on this device: a listen runs no script of it here until John trusts it.
-  await trustWorkspacesJoined(page, [workspaceId]);
 
   await showWorkflowsView();
   await collapseRightSidebar();
@@ -403,6 +411,19 @@ test.afterAll(async () => {
   if (test.info().status !== test.info().expectedStatus) {
     console.log(`daemon log:\n${daemonLog.join('')}`);
   }
+});
+
+test('W0 — held, a listen that runs its request’s scripts fails by what it went without, and nothing is commanded', async () => {
+  // The server's workspace arrived on this device: a listen runs no script of it here until John trusts it.
+  await runWorkflow('e2ewwwf3');
+  await expectVerdict('failed');
+  await expect(runRow('probe')).toContainText(
+    'This device has not trusted this request yet: 2 scripts not run. Trust it in the app, then run again.',
+  );
+  await expect(runRow('reboot')).not.toContainText('202');
+  await expect(runRow('status')).not.toContainText('Matched after');
+
+  await trustWorkspacesJoined(page, [workspaceId]);
 });
 
 test('W1 — a workflow of one call runs in the tab on a press: its row and its verdict are in the workflow’s view', async () => {
@@ -449,7 +470,8 @@ test('W2b — the tab’s one place is its server: the place button names it, an
 });
 
 test('W3 — a listen that runs its request’s scripts passes, and its row says what the hooks left', async () => {
-  await runWorkflow('e2ewwwf3');
+  // W0 pressed it held: the same press, trusted.
+  await runWorkflowAgain('e2ewwwf3');
   await expectVerdict('passed');
   await expect(runRow('status')).toContainText('Matched after');
   // The failed test is a note; the refused oh.sendRequest is that one On message run erroring.

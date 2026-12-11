@@ -786,6 +786,7 @@ export async function executeMqttSession(
       if (openSubscribes === null || openSubscribes.waiting.size > 0 || connack === null) return;
       const { grants, unsent } = openSubscribes;
       openSubscribes = null;
+      const held = heldWhileOpen(hold, heldBack, sentAsWrittenAttribution(unresolved, hold?.took));
       observer?.ready({
         sessionPresent: connack.sessionPresent,
         clientId,
@@ -793,6 +794,7 @@ export async function executeMqttSession(
         ...(settings.cleanStart === false ? { keptSession: true } : {}),
         grants,
         unsent,
+        ...(held !== undefined ? { held } : {}),
       });
     };
 

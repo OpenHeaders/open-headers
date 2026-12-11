@@ -57,8 +57,9 @@ export type AttemptRetryCause =
 export type StepHoldCause = { kind: 'server'; waitMs: number } | { kind: 'pace'; waitMs: number };
 
 /**
- * The phase of a call this device held back (trust at arrival) whose send
- * went without a script or a secret: the answer has no verdict to take.
+ * The phase of a step this device held back (trust at arrival) — a call,
+ * a `listen`'s session, a `send` on one — that went without a script or a
+ * secret: what came of it has no verdict to take.
  */
 export const HELD_STEP_PHASE = 'held';
 

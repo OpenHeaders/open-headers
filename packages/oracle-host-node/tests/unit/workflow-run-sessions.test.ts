@@ -25,6 +25,7 @@ import { buildAddLiveWorkflowBatch } from '@openheaders/core/sync-builders/mutat
 import { buildMqttAddBatch } from '@openheaders/core/sync-builders/mutations/mqtt-request-mutations';
 import type { LiveWorkflow, MqttRequest, WorkflowStep } from '@openheaders/core/types';
 import { logger as consoleLogger } from '@openheaders/core/utils';
+import { holdWorkspace, trustWorkspace } from '@openheaders/oracle/entity/arrival-trust-store';
 import { getWorkflowRunCache } from '@openheaders/oracle/live/live-cache-store';
 import {
   __configureRateLimiterForTests,
@@ -509,5 +510,151 @@ describe('an expect that passes over stored messages, on a row that keeps the re
         'Step "status" passes over stored messages, but "Probe MQTT" subscribes to devices/dev-1/# with Retain As Published on, so a live message can look stored.',
     });
     expect(seen).toEqual([]);
+  });
+});
+
+describe('a session of a workflow on a workspace this device holds back', () => {
+  const calls: HostScriptRunOptions[] = [];
+  const line = (went: string): string =>
+    `This device has not trusted this request yet: ${went}. Trust it in the app, then run again.`;
+
+  /** A Safe runtime whose Before connect errors: a listen that ran it would fail by it. */
+  function installRuntime(): void {
+    setHostScriptCapabilities({
+      safe: {
+        mode: 'safe',
+        runScript: async (options) => {
+          calls.push(options);
+          const base = { executionId: 'e', assertions: [], consoleLog: [], durationMs: 1 };
+          return options.kind === 'mqtt-before-connect'
+            ? { ...base, succeeded: false, error: { name: 'Error', message: 'no key' } }
+            : { ...base, succeeded: true };
+        },
+        endSession: () => {},
+      },
+    });
+  }
+
+  async function setSecret(): Promise<void> {
+    const tool = tools.get('variables_set');
+    if (!tool) throw new Error('missing tool variables_set');
+    await tool.handler({ workspaceId: wsId, name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' }, CTX);
+  }
+
+  const RENAME: WorkflowStep = {
+    uid: 'stpsend0',
+    id: 'rename',
+    action: 'send',
+    on: 'probe',
+    messageUid: 'msgname1',
+    captures: [{ uid: 'capname0', name: 'name', extractor: { kind: 'json-path', path: '$.name' } }],
+  };
+  const KEYED_NAME = [
+    {
+      uid: 'msgname1',
+      name: 'Set name',
+      topic: 'devices/dev-1/name',
+      payload: '{"name":"{{API_TOKEN}}"}',
+      format: 'json' as const,
+      qos: 1 as const,
+    },
+  ];
+  /** The status by its state alone: no template outside a request. */
+  const plainStatus = (): WorkflowStep =>
+    statusStep({
+      match: [
+        { kind: 'equals', uid: 'crtstate', extractor: { kind: 'json-path', path: '$.state' }, value: 'rebooting' },
+      ],
+    });
+
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  afterEach(() => setHostScriptCapabilities(null));
+
+  it('fails the listen by the scripts it went without, though the broker granted it: nothing commanded, nothing written', async () => {
+    installRuntime();
+    await saveProbe({ scripts: { 'mqtt-before-connect': 'sign();', 'mqtt-on-message': 'check();' } });
+    const workflow = await seedWorkflow([{ ...LISTEN, runScripts: true }, await rebootStep(), plainStatus()]);
+    await holdWorkspace(wsId);
+
+    expect(await run(workflow)).toEqual({
+      ok: false,
+      failedStepId: 'probe',
+      failedPhase: 'held',
+      message: line('2 scripts not run'),
+    });
+
+    expect(calls).toEqual([]);
+    expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepCaptures ?? {}).toEqual({});
+    expect(cache?.lastErrorStepId).toBe('probe');
+    expect(cache?.lastErrorMessage).toBe(line('2 scripts not run'));
+    expect(cache?.refreshHealth).toBeUndefined();
+  });
+
+  it('fails the listen by the secret its connection went without', async () => {
+    await setSecret();
+    await saveProbe({ auth: { type: 'basic', username: 'probe', password: '{{API_TOKEN}}' } });
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), plainStatus()]);
+    await holdWorkspace(wsId);
+
+    expect(await run(workflow)).toEqual({
+      ok: false,
+      failedStepId: 'probe',
+      failedPhase: 'held',
+      message: line("1 of this device's secrets not read"),
+    });
+    expect(seen).toEqual(['connect', 'subscribe devices/dev-1/#', 'disconnect']);
+  });
+
+  it('fails a send by the secret its message went without: sent once as written, no capture written', async () => {
+    await setSecret();
+    await saveProbe({ savedMessages: KEYED_NAME });
+    const workflow = await seedWorkflow([LISTEN, RENAME]);
+    await holdWorkspace(wsId);
+
+    expect(await run(workflow)).toEqual({
+      ok: false,
+      failedStepId: 'rename',
+      failedPhase: 'held',
+      message: line("1 of this device's secrets not read"),
+    });
+    expect(seen).toEqual([
+      'connect',
+      'subscribe devices/dev-1/#',
+      'publish devices/dev-1/name {"name":"{{API_TOKEN}}"}',
+      'disconnect',
+    ]);
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepCaptures ?? {}).toEqual({});
+  });
+
+  it('passes a held session that went without nothing', async () => {
+    await saveProbe({ scripts: { 'mqtt-before-connect': 'sign();' } });
+    const workflow = await seedWorkflow([LISTEN, await rebootStep(), plainStatus()]);
+    await holdWorkspace(wsId);
+
+    expect(await run(workflow)).toEqual({ ok: true, skippedStepIds: [] });
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepCaptures).toEqual({ probe: {}, reboot: { command: 'reboot' }, status: { state: 'rebooting' } });
+  });
+
+  it('runs the same send whole once the workspace is trusted, and writes its capture', async () => {
+    await setSecret();
+    await saveProbe({ savedMessages: KEYED_NAME });
+    const workflow = await seedWorkflow([LISTEN, RENAME]);
+    await holdWorkspace(wsId);
+    expect(await run(workflow)).toMatchObject({ ok: false, failedPhase: 'held' });
+
+    await trustWorkspace(wsId);
+    seen = [];
+
+    expect(await run(workflow)).toEqual({ ok: true, skippedStepIds: [] });
+    expect(seen).toContain('publish devices/dev-1/name {"name":"ws-john-doe"}');
+    const cache = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(cache?.stepCaptures).toEqual({ probe: {}, rename: { name: 'ws-john-doe' } });
   });
 });

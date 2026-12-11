@@ -192,6 +192,8 @@ export interface MqttSessionObserver {
     keptSession?: true;
     grants: ExecutedMqttGrant[];
     unsent: Array<{ topicFilters: string[]; error: string }>;
+    /** What a session this device holds back went without, as the frame that opens it says it. */
+    held?: LiveHeldBack;
   }): void;
   message(message: MqttObservedMessage): void;
   /** The session is over, before its After close hook runs. `error` is the transport's own word for it. */

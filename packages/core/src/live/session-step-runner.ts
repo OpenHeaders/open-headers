@@ -16,8 +16,16 @@
  *     need it fail, naming the end.
  *   - A stop ends the wait a step is in: a `listen` still becoming ready
  *     is given up, an `expect` keeps what its window held.
+ *   - Trust at arrival: a session this device held back that went
+ *     without a script or a secret has no verdict to take. Its `listen`
+ *     fails by what it went without, ready or not, and the session is
+ *     ended; a `send` whose message went without a secret fails the same
+ *     way, its captures unread. One that went without nothing runs as
+ *     any other.
  */
 
+import { heldSendLine } from '../arrival-trust';
+import type { LiveHeldBack } from '../types';
 import type {
   ChainWorkflow,
   Criterion,
@@ -30,13 +38,14 @@ import type {
 import type { ChainExecutionContext } from './chain-runner';
 import { judgeCriteria, resolveCriteria } from './criteria';
 import { applyExtractor } from './extractor';
-import type {
-  SessionClose,
-  StepAwaiting,
-  StepFailurePhase,
-  StepProduct,
-  StepSettlement,
-  WindowEntry,
+import {
+  HELD_STEP_PHASE,
+  type SessionClose,
+  type StepAwaiting,
+  type StepFailurePhase,
+  type StepProduct,
+  type StepSettlement,
+  type WindowEntry,
 } from './run-events';
 import { untilStopped } from './run-stop';
 import {
@@ -176,6 +185,17 @@ export function createSessionStepRunner(deps: {
         timedOut: true,
       };
     }
+    const wentWithout = heldReason(opened.value.held);
+    if (wentWithout !== null) {
+      // A session this device held back is nobody's: it is ended before the step says so.
+      if (opened.value.ok) {
+        await within(
+          SESSION_CLOSE_DEADLINE_MS,
+          opened.value.session.end().catch(() => undefined),
+        );
+      }
+      return { ok: false, phase: HELD_STEP_PHASE, reason: wentWithout };
+    }
     if (!opened.value.ok) return { ok: false, phase: 'listen', reason: opened.value.reason };
     const { session, facts, executedOn } = opened.value;
     hold.setMatcher((address, message) => session.matchesAddress(address, message));
@@ -216,6 +236,15 @@ export function createSessionStepRunner(deps: {
         const sent = sending.value;
         if (!sent.ok) return { ok: false, phase: 'send', reason: sent.reason };
         ({ message, reply, ackMs } = sent);
+        const wentWithout = heldReason(sent.held);
+        if (wentWithout !== null) {
+          return {
+            ok: false,
+            phase: HELD_STEP_PHASE,
+            reason: wentWithout,
+            product: { kind: 'message', message, ...(reply !== undefined ? { reply } : {}) },
+          };
+        }
       }
       if (step.endInput === true && (await untilStopped(stop, target.session.endInput())).stopped) {
         return { ok: false, stopped: true };
@@ -399,6 +428,14 @@ function capture(
     captures.set(each.name, result.value);
   }
   return { ok: true, captures };
+}
+
+/**
+ * Why a step on a session this device held back has no verdict to take —
+ * the line a held call fails by; `null` where it went without nothing.
+ */
+function heldReason(held: LiveHeldBack | undefined): string | null {
+  return held === undefined ? null : heldSendLine(held);
 }
 
 function messageOf(error: unknown): string {

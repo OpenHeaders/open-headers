@@ -90,7 +90,20 @@ export function heldWhileOpen(
   heldBack: ExecutedHeldBack | undefined,
   sentAsWritten: readonly SentAsWrittenReference[] | undefined,
 ): LiveHeldBack | undefined {
-  if (hold === null) return undefined;
+  return hold === null ? undefined : wentWithout(heldBack, sentAsWritten);
+}
+
+/**
+ * The same word off what a session or one of its riders recorded, for a
+ * reader that holds no `SessionHold` — a workflow run's session port. Only
+ * a hold marks a reference `held`, so a record with neither a `heldBack`
+ * nor such a reference is a session that is not held, or went without
+ * nothing.
+ */
+export function wentWithout(
+  heldBack: ExecutedHeldBack | undefined,
+  sentAsWritten: readonly SentAsWrittenReference[] | undefined,
+): LiveHeldBack | undefined {
   const taken = (sentAsWritten ?? []).filter((note) => note.kind === 'held');
   if (heldBack === undefined && taken.length === 0) return undefined;
   return {

@@ -9,7 +9,7 @@
  * message, in order, as it is recorded — never the pooled display feed.
  */
 
-import type { ExecutedRequestSnapshot } from '../types';
+import type { ExecutedRequestSnapshot, LiveHeldBack } from '../types';
 import type { ListenWorkflowStep, SendWorkflowStep } from '../types/live';
 import type { ChainExecutionContext } from './chain-runner';
 import type { ExtractorSubject, StepResponseHeader } from './extractor';
@@ -54,6 +54,8 @@ export type SessionSendResult =
       reply?: SessionMessage;
       /** How long the other side took to acknowledge it, where the kind acknowledges. */
       ackMs?: number;
+      /** What the message went without on a session this device holds back. Absent where that is nothing. */
+      held?: LiveHeldBack;
     }
   /** Refused, in words that state the condition. */
   | { ok: false; reason: string };
@@ -104,8 +106,11 @@ export type SessionOpenResult =
       facts?: SessionOpenFacts;
       /** The host that opened the session's connection. Absent where this device opened it. */
       executedOn?: RunExecutedOn;
+      /** What the session went without where this device holds it back (trust at arrival). Absent where that is nothing. */
+      held?: LiveHeldBack;
     }
-  | { ok: false; reason: string };
+  /** `held`: the same, of a held session that did not open. */
+  | { ok: false; reason: string; held?: LiveHeldBack };
 
 export interface SessionHost {
   /** Open a `listen` step's session. Answers when it is ready to receive, or with a refusal in words. */

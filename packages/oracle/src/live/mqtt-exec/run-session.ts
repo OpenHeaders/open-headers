@@ -18,6 +18,10 @@
  *     the run's tier. A Before connect that errors fails the `listen`;
  *     what the other hooks did not do cleanly is the close's warning,
  *     and never a verdict.
+ *   - What a session this device holds back went without (trust at
+ *     arrival) rides its answer — ready, never ready, and each `send` —
+ *     as the executor recorded it; what a run does with it is the
+ *     runner's.
  */
 
 import {
@@ -34,6 +38,7 @@ import type { ExecutedMqttEnd, ExecutedMqttSnapshot, MqttRequest } from '@openhe
 import { encodeBase64Bytes, generateUid } from '@openheaders/core/utils';
 import type { SessionScriptHost } from '../request-exec/script-hooks';
 import { stopActiveSend } from '../request-exec/send-stream';
+import { wentWithout } from '../request-exec/session-hold';
 import { decodeUtf8Text, type ExecuteMqttSessionOptions, executeMqttSession } from './execute';
 import {
   activeMqttSessionPosition,
@@ -137,10 +142,12 @@ export function createMqttRunSessionHost(options: MqttRunSessionHostOptions): Se
           if (!result.success || result.sent === undefined) {
             return { ok: false, reason: result.error ?? 'The publish was not sent.' };
           }
+          const held = wentWithout(undefined, result.sentAsWritten);
           return {
             ok: true,
             message: sessionMessageOf(result.sent, false),
             ...(result.ackMs !== undefined ? { ackMs: result.ackMs } : {}),
+            ...(held !== undefined ? { held } : {}),
           };
         },
         async endInput() {
@@ -179,6 +186,7 @@ export function createMqttRunSessionHost(options: MqttRunSessionHostOptions): Se
                 granted: facts.grants.length,
               },
               ...(answeredBy !== null ? { executedOn: answeredBy } : {}),
+              ...(facts.held !== undefined ? { held: facts.held } : {}),
             });
           },
           message(observed) {
@@ -202,10 +210,15 @@ export function createMqttRunSessionHost(options: MqttRunSessionHostOptions): Se
             ...(scriptHost !== null ? { scriptHost, strictBeforeConnect: true } : {}),
           },
         );
-        // A session that settles before it was ready answers with why it never was.
-        void running.then((snapshot) =>
-          answer({ ok: false, reason: refusal ?? notReadyReason(snapshot, namesReasons) }),
-        );
+        // A session that settles before it was ready answers with why it never was, and what it went without.
+        void running.then((snapshot) => {
+          const held = wentWithout(snapshot.heldBack, snapshot.sentAsWritten);
+          answer({
+            ok: false,
+            reason: refusal ?? notReadyReason(snapshot, namesReasons),
+            ...(held !== undefined ? { held } : {}),
+          });
+        });
         opening.signal.addEventListener(
           'abort',
           () => {
