@@ -256,13 +256,16 @@ describe('the answer of a write', () => {
   });
 
   it('is the one cookie at the place where the browser kept it host-only whatever the write said', async () => {
+    const deeper = jarCookie({ domain: '127.0.0.1', path: '/account' });
     const kept = jarCookie({ domain: '127.0.0.1', value: 'next' });
-    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) => callback?.(kept));
-    listInJar([kept]);
+    setSpy().mockImplementationOnce((_details: chrome.cookies.SetDetails, callback?: SetCallback) =>
+      callback?.(deeper),
+    );
+    listInJar([deeper, kept]);
 
     const res = await setCookieForUrl({ ...domainEdit, domain: '127.0.0.1' });
 
-    expect(res.cookie).toMatchObject({ domain: '127.0.0.1', hostOnly: true, value: 'next' });
+    expect(res.cookie).toMatchObject({ domain: '127.0.0.1', path: '/', hostOnly: true, value: 'next' });
   });
 
   it('stays the browser’s own when the jar lists no cookie at the written place', async () => {

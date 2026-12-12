@@ -284,22 +284,29 @@ describe('createStoreFrame — a catch-up', () => {
 
   it('two reloads in a row: an answer between the two lets the second ask the page at once', async () => {
     const frame = createStoreFrame(STORE, 5);
-    const page = { frame: 9 };
+    const page: { frame: number | null } = { frame: null };
     const listScopes = vi.fn<StorageInspectorHost['listScopes']>(() =>
-      Promise.resolve([scope({ frameId: page.frame, origin: STORE })]),
+      Promise.resolve(page.frame === null ? [] : [scope({ frameId: page.frame, origin: STORE })]),
     );
     const through = vi.fn((frameId: number, _origin: string) =>
       Promise.resolve(frameId === page.frame ? found('auth-token') : UNREACHED),
     );
 
+    for (let tick = 0; tick < 3; tick++) {
+      vi.setSystemTime(T0 + tick * 2_000);
+      expect(await frame.catchUp({ listScopes }, 42, through)).toEqual(UNREACHED);
+    }
+    page.frame = 9;
+    vi.setSystemTime(T0 + 14_000);
     expect(await frame.catchUp({ listScopes }, 42, through)).toEqual(found('auth-token'));
     expect(frame.current()).toBe(9);
 
+    // A second after the page was last asked: the pace would hold a count that was not cleared.
     page.frame = 13;
-    vi.setSystemTime(T0 + 3_000);
+    vi.setSystemTime(T0 + 15_000);
     expect(await frame.catchUp({ listScopes }, 42, through)).toEqual(found('auth-token'));
     expect(frame.current()).toBe(13);
-    expect(listScopes).toHaveBeenCalledTimes(2);
+    expect(listScopes).toHaveBeenCalledTimes(5);
   });
 
   it('a frame the tab hands lets the next catch-up ask the page at once again', async () => {

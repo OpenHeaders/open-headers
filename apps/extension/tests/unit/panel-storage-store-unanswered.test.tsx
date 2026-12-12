@@ -219,14 +219,15 @@ describe('a store’s silence asks the page for its stores', () => {
     const [pageStore] = result.current.stores.roster;
     host.listScopes.mockClear();
 
-    host.goTo(ON_OTHER);
+    // The write alone goes nowhere: the read that follows it is answered.
+    host.writeDomStorage.mockResolvedValueOnce(false);
     let ok = true;
     await act(async () => {
       ok = await result.current.local.applyEdit(pageStore, null, 'token', 'stray');
     });
     expect(ok).toBe(false);
     expect(host.writeDomStorage).toHaveBeenLastCalledWith(42, 0, 'local', 'token', 'stray', APP);
-    expect(notes).toBeGreaterThanOrEqual(1);
+    expect(notes).toBe(1);
     expect(host.listScopes).toHaveBeenCalled();
   });
 
