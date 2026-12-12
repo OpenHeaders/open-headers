@@ -244,6 +244,14 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': 'Conservées sur cet appareil pendant 30 jours.',
   'workbench.activityFeed.notAccepted.readOnly': 'Vous pouvez seulement lire cet espace de travail.',
   'workbench.activityFeed.notAccepted.canEditAgain': 'Vous pouvez de nouveau modifier cet espace de travail.',
+  'workbench.activityFeed.notAccepted.open': 'Ouvrir',
+  'workbench.activityFeed.notAccepted.openDeletedSince':
+    'Non ouverte : l’élément a été supprimé sur le serveur entre-temps.',
+  'workbench.activityFeed.notAccepted.openNothingToShow':
+    'Élément ouvert tel qu’enregistré : l’éditeur n’affiche rien de cette modification.',
+  'workbench.activityFeed.notAccepted.openTypingKept':
+    'Non affichée : cet onglet contient des modifications non enregistrées, qui ont été conservées.',
+  'workbench.activityFeed.notAccepted.openFailed': 'Impossible d’ouvrir cette modification.',
   'workbench.activityFeed.notAccepted.copied': 'Copié en JSON',
   'workbench.activityFeed.notAccepted.copyFailed': 'Impossible de copier cette modification.',
   'workbench.activityFeed.notAccepted.applyAgain': 'Appliquer à nouveau',

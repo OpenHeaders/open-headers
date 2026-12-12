@@ -14,10 +14,13 @@ import {
   ENVIRONMENT_ENTITY_TYPE,
   FILES_ENTITY_TYPE,
   FOLDER_ENTITY_TYPE,
+  GRAPHQL_REQUEST_ENTITY_TYPE,
+  GRPC_REQUEST_ENTITY_TYPE,
   LAYOUT_STATE_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
   MOCK_ENTITY_TYPE,
+  MQTT_REQUEST_ENTITY_TYPE,
   OAUTH_BUNDLE_ENTITY_TYPE,
   PAUSE_MARKERS_ENTITY_TYPE,
   REQUEST_COLLECTION_ENTITY_TYPE,
@@ -29,6 +32,7 @@ import {
   TEMPLATE_ENTITY_TYPE,
   TEMPLATE_FOLDER_ENTITY_TYPE,
   VAULT_ENTITY_TYPE,
+  WEBSOCKET_REQUEST_ENTITY_TYPE,
   WORKSPACE_VARIABLES_ENTITY_TYPE,
 } from '@openheaders/core/sync';
 import {
@@ -51,6 +55,10 @@ function makeRoutes(): ActivityViewRoutes & {
     openSpecEdit: record('openSpecEdit'),
     openMockEdit: record('openMockEdit'),
     openRequestEditTab: record('openRequestEditTab'),
+    openGrpcRequestEditTab: record('openGrpcRequestEditTab'),
+    openWebSocketRequestEditTab: record('openWebSocketRequestEditTab'),
+    openMqttRequestEditTab: record('openMqttRequestEditTab'),
+    openGraphqlRequestEditTab: record('openGraphqlRequestEditTab'),
     openTemplateEditTab: record('openTemplateEditTab'),
     openLiveVariableEdit: record('openLiveVariableEdit'),
     openLiveWorkflowEdit: record('openLiveWorkflowEdit'),
@@ -95,6 +103,19 @@ describe('viewActivityEntity', () => {
     const routes = makeRoutes();
     expect(viewActivityEntity(REQUEST_ENTITY_TYPE, 'req-9', routes)).toBe(true);
     expect(routes.__calls.openRequestEditTab).toEqual(['req-9', 'Request']);
+  });
+
+  it('routes a gRPC, a WebSocket, an MQTT and a GraphQL request each to its own opener', () => {
+    const routes = makeRoutes();
+    expect(viewActivityEntity(GRPC_REQUEST_ENTITY_TYPE, 'grpc-1', routes)).toBe(true);
+    expect(viewActivityEntity(WEBSOCKET_REQUEST_ENTITY_TYPE, 'ws-1', routes)).toBe(true);
+    expect(viewActivityEntity(MQTT_REQUEST_ENTITY_TYPE, 'mqtt-1', routes)).toBe(true);
+    expect(viewActivityEntity(GRAPHQL_REQUEST_ENTITY_TYPE, 'gql-1', routes)).toBe(true);
+    expect(routes.__calls.openGrpcRequestEditTab).toEqual(['grpc-1', 'Request']);
+    expect(routes.__calls.openWebSocketRequestEditTab).toEqual(['ws-1', 'Request']);
+    expect(routes.__calls.openMqttRequestEditTab).toEqual(['mqtt-1', 'Request']);
+    expect(routes.__calls.openGraphqlRequestEditTab).toEqual(['gql-1', 'Request']);
+    expect(routes.__calls.openRequestEditTab).toBeUndefined();
   });
 
   it('routes template entries to openTemplateEditTab(uid)', () => {
@@ -166,6 +187,10 @@ describe('isViewableEntityType', () => {
       RULE_ENTITY_TYPE,
       ENVIRONMENT_ENTITY_TYPE,
       REQUEST_ENTITY_TYPE,
+      GRPC_REQUEST_ENTITY_TYPE,
+      WEBSOCKET_REQUEST_ENTITY_TYPE,
+      MQTT_REQUEST_ENTITY_TYPE,
+      GRAPHQL_REQUEST_ENTITY_TYPE,
       TEMPLATE_ENTITY_TYPE,
       LIVE_VARIABLE_ENTITY_TYPE,
       LIVE_WORKFLOW_ENTITY_TYPE,

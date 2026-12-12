@@ -236,6 +236,13 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': 'このデバイスに30日間保持されます。',
   'workbench.activityFeed.notAccepted.readOnly': 'このワークスペースは閲覧のみ可能です。',
   'workbench.activityFeed.notAccepted.canEditAgain': 'このワークスペースを再び編集できます。',
+  'workbench.activityFeed.notAccepted.open': '開く',
+  'workbench.activityFeed.notAccepted.openDeletedSince': '開けませんでした。その後サーバーで削除されています。',
+  'workbench.activityFeed.notAccepted.openNothingToShow':
+    '保存済みの内容で開きました。この変更はエディターに表示される箇所がありません。',
+  'workbench.activityFeed.notAccepted.openTypingKept':
+    '表示されませんでした。このタブには未保存の編集があり、そのまま残しています。',
+  'workbench.activityFeed.notAccepted.openFailed': 'この変更を開けませんでした。',
   'workbench.activityFeed.notAccepted.copied': 'JSON としてコピーしました',
   'workbench.activityFeed.notAccepted.copyFailed': 'この変更をコピーできませんでした。',
   'workbench.activityFeed.notAccepted.applyAgain': '再適用',

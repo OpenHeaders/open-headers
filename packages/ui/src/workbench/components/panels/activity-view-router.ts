@@ -17,9 +17,12 @@ import {
   COLLECTION_ENTITY_TYPE,
   ENVIRONMENT_ENTITY_TYPE,
   FOLDER_ENTITY_TYPE,
+  GRAPHQL_REQUEST_ENTITY_TYPE,
+  GRPC_REQUEST_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
   MOCK_ENTITY_TYPE,
+  MQTT_REQUEST_ENTITY_TYPE,
   REQUEST_COLLECTION_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
   REQUEST_FOLDER_ENTITY_TYPE,
@@ -29,6 +32,7 @@ import {
   TEMPLATE_ENTITY_TYPE,
   TEMPLATE_FOLDER_ENTITY_TYPE,
   VAULT_ENTITY_TYPE,
+  WEBSOCKET_REQUEST_ENTITY_TYPE,
   WORKSPACE_VARIABLES_ENTITY_TYPE,
 } from '@openheaders/core/sync';
 
@@ -43,6 +47,10 @@ export interface ActivityViewRoutes {
   openSpecEdit: (uid: string, name: string) => void;
   openMockEdit: (uid: string, name: string) => void;
   openRequestEditTab: (uid: string, name: string) => void;
+  openGrpcRequestEditTab: (uid: string, name: string) => void;
+  openWebSocketRequestEditTab: (uid: string, name: string) => void;
+  openMqttRequestEditTab: (uid: string, name: string) => void;
+  openGraphqlRequestEditTab: (uid: string, name: string) => void;
   openTemplateEditTab: (uid: string) => void;
   openLiveVariableEdit: (uid: string, name: string) => void;
   openLiveWorkflowEdit: (uid: string, name: string) => void;
@@ -67,6 +75,10 @@ const PLACEHOLDER_LABELS: Readonly<Record<string, string>> = {
   [SPEC_ENTITY_TYPE]: 'Spec',
   [MOCK_ENTITY_TYPE]: 'Mock',
   [REQUEST_ENTITY_TYPE]: 'Request',
+  [GRPC_REQUEST_ENTITY_TYPE]: 'Request',
+  [WEBSOCKET_REQUEST_ENTITY_TYPE]: 'Request',
+  [MQTT_REQUEST_ENTITY_TYPE]: 'Request',
+  [GRAPHQL_REQUEST_ENTITY_TYPE]: 'Request',
   [LIVE_VARIABLE_ENTITY_TYPE]: 'Live Variable',
   [LIVE_WORKFLOW_ENTITY_TYPE]: 'Workflow',
   [COLLECTION_ENTITY_TYPE]: 'Collection',
@@ -93,6 +105,10 @@ const VIEWABLE_ENTITY_TYPES = new Set<string>([
   SPEC_ENTITY_TYPE,
   MOCK_ENTITY_TYPE,
   REQUEST_ENTITY_TYPE,
+  GRPC_REQUEST_ENTITY_TYPE,
+  WEBSOCKET_REQUEST_ENTITY_TYPE,
+  MQTT_REQUEST_ENTITY_TYPE,
+  GRAPHQL_REQUEST_ENTITY_TYPE,
   TEMPLATE_ENTITY_TYPE,
   LIVE_VARIABLE_ENTITY_TYPE,
   LIVE_WORKFLOW_ENTITY_TYPE,
@@ -136,6 +152,18 @@ export function viewActivityEntity(
       return true;
     case REQUEST_ENTITY_TYPE:
       routes.openRequestEditTab(entityId, label);
+      return true;
+    case GRPC_REQUEST_ENTITY_TYPE:
+      routes.openGrpcRequestEditTab(entityId, label);
+      return true;
+    case WEBSOCKET_REQUEST_ENTITY_TYPE:
+      routes.openWebSocketRequestEditTab(entityId, label);
+      return true;
+    case MQTT_REQUEST_ENTITY_TYPE:
+      routes.openMqttRequestEditTab(entityId, label);
+      return true;
+    case GRAPHQL_REQUEST_ENTITY_TYPE:
+      routes.openGraphqlRequestEditTab(entityId, label);
       return true;
     case TEMPLATE_ENTITY_TYPE:
       routes.openTemplateEditTab(entityId);

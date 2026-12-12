@@ -44,6 +44,7 @@ import NotAcceptedList from './not-accepted/NotAcceptedList';
 import { useNotAcceptedApplyAgain } from './not-accepted/useNotAcceptedApplyAgain';
 import { useNotAcceptedCopy } from './not-accepted/useNotAcceptedCopy';
 import { useNotAcceptedDiscard } from './not-accepted/useNotAcceptedDiscard';
+import { useNotAcceptedOpen } from './not-accepted/useNotAcceptedOpen';
 
 interface ActivityFeedPanelProps {
   /** Title-bar `(i)` popover copy. */
@@ -53,7 +54,8 @@ interface ActivityFeedPanelProps {
    * Open the entity in its editor tab. Wired by the workbench shell
    * (App.tsx) via `viewActivityEntity` from `activity-view-router.ts`.
    * Optional so the panel can render in isolation (storybook /
-   * standalone hosts) without a viewer.
+   * standalone hosts) without a viewer; a "Not accepted" row has Open
+   * only with it.
    */
   onViewEntity?: (entityType: string, entityId: string) => void;
 }
@@ -64,6 +66,7 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
   const workspaceId = useActiveWorkspaceId();
   const notAccepted = useNotAcceptedEntries(workspaceId);
   const discardNotAccepted = useNotAcceptedDiscard(workspaceId);
+  const openNotAccepted = useNotAcceptedOpen(workspaceId, onViewEntity);
   const copyNotAccepted = useNotAcceptedCopy(workspaceId);
   const applyNotAccepted = useNotAcceptedApplyAgain(workspaceId, notAccepted);
   // The workspace whose "Not accepted" list the person chose: another
@@ -119,6 +122,7 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
           <NotAcceptedList
             entries={notAccepted}
             applyAgainStandings={applyNotAccepted.standings}
+            onOpen={openNotAccepted}
             onCopy={copyNotAccepted}
             onApplyAgain={applyNotAccepted.applyAgain}
             onDiscard={discardNotAccepted}

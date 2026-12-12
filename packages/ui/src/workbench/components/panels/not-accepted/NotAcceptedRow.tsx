@@ -1,8 +1,8 @@
 /**
  * NotAcceptedRow — one entry of the "Not accepted" list: the item as
  * its name (its kind and a short id where it had none), when its change
- * was refused, what the change did, and the entry's links: Copy, Apply
- * again, Discard.
+ * was refused, what the change did, and the entry's links: Open, Copy,
+ * Apply again, Discard.
  */
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
@@ -18,6 +18,8 @@ const { Text } = Typography;
 
 interface NotAcceptedRowProps {
   entry: NotAcceptedEntry;
+  /** Handed in where the entry's item opens with the person's version as its draft; the link is absent without it. */
+  onOpen?: (entry: NotAcceptedEntry) => void;
   /** Handed in where the entry's item has a version to copy; the link is absent without it. */
   onCopy?: (entry: NotAcceptedEntry) => void;
   /** Handed in where the person may apply the entry again; the link is absent without it. */
@@ -27,7 +29,7 @@ interface NotAcceptedRowProps {
 
 const LINK_STYLE: React.CSSProperties = { padding: 0, height: 'auto', fontSize: 12 };
 
-const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onCopy, onApplyAgain, onDiscard }) => {
+const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onOpen, onCopy, onApplyAgain, onDiscard }) => {
   const t = useT();
   const { token } = theme.useToken();
   const label = entry.name ?? entityLabel(entry.itemType, entry.itemId);
@@ -63,6 +65,17 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onCopy, onApplyA
         </Tag>
       </div>
       <Space size={8} style={{ marginTop: 2 }}>
+        {onOpen && (
+          <Button
+            size="small"
+            type="link"
+            style={LINK_STYLE}
+            onClick={() => onOpen(entry)}
+            data-testid="not-accepted-open"
+          >
+            {t('workbench.activityFeed.notAccepted.open')}
+          </Button>
+        )}
         {onCopy && (
           <Button
             size="small"

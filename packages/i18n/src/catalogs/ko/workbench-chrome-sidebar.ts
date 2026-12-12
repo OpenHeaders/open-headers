@@ -234,6 +234,13 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.kept': '이 기기에 30일 동안 보관됩니다.',
   'workbench.activityFeed.notAccepted.readOnly': '이 워크스페이스는 읽기만 할 수 있습니다.',
   'workbench.activityFeed.notAccepted.canEditAgain': '이 워크스페이스를 다시 편집할 수 있습니다.',
+  'workbench.activityFeed.notAccepted.open': '열기',
+  'workbench.activityFeed.notAccepted.openDeletedSince': '열리지 않았습니다. 그 사이 서버에서 삭제되었습니다.',
+  'workbench.activityFeed.notAccepted.openNothingToShow':
+    '저장된 상태로 열었습니다. 편집기에는 이 변경이 보이는 곳이 없습니다.',
+  'workbench.activityFeed.notAccepted.openTypingKept':
+    '표시되지 않았습니다. 이 탭에 저장하지 않은 편집이 있어 그대로 두었습니다.',
+  'workbench.activityFeed.notAccepted.openFailed': '이 변경을 열지 못했습니다.',
   'workbench.activityFeed.notAccepted.copied': 'JSON 형식으로 복사됨',
   'workbench.activityFeed.notAccepted.copyFailed': '이 변경을 복사하지 못했습니다.',
   'workbench.activityFeed.notAccepted.applyAgain': '다시 적용',

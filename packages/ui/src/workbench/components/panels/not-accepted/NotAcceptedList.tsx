@@ -5,7 +5,8 @@
  *
  * Apply again is on a row, and Apply all on the head, only where the
  * person holds what the row's change asks. Copy is on a row whose item
- * has a version to read.
+ * has a version to read, and Open on one whose editor shows that version
+ * as a draft.
  */
 
 import { type NotAcceptedEntry, notAcceptedEntryKey } from '@openheaders/core/sync';
@@ -17,11 +18,14 @@ import ActivityFeedEmpty from '../ActivityFeedEmpty';
 import { type ApplyAgainStanding, type WorkspaceStandingSaid, workspaceStandingSaid } from './apply-again-standing';
 import { notAcceptedCopyOffered } from './copy-offered';
 import NotAcceptedRow from './NotAcceptedRow';
+import { notAcceptedOpenOffered } from './open-offered';
 
 interface NotAcceptedListProps {
   entries: readonly NotAcceptedEntry[];
   /** Each entry's standing by its key; an entry with none is offered no Apply again. */
   applyAgainStandings: ReadonlyMap<string, ApplyAgainStanding>;
+  /** Open the entry's item with the person's version as its unsaved draft; no row has Open without it. */
+  onOpen?: (entry: NotAcceptedEntry) => void;
   /** Put the entry's item, as the person left it, on the clipboard. */
   onCopy: (entry: NotAcceptedEntry) => void;
   /** Hand the named entries to the host to apply again. */
@@ -40,6 +44,7 @@ const HEAD_LINK_STYLE: React.CSSProperties = { fontSize: 12, padding: 0, height:
 const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
   entries,
   applyAgainStandings,
+  onOpen,
   onCopy,
   onApplyAgain,
   onDiscard,
@@ -102,6 +107,7 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
           <div key={notAcceptedEntryKey(entry)} style={{ padding: '6px 10px' }}>
             <NotAcceptedRow
               entry={entry}
+              onOpen={notAcceptedOpenOffered(entry) ? onOpen : undefined}
               onCopy={notAcceptedCopyOffered(entry) ? onCopy : undefined}
               onApplyAgain={mayApplyAgain(entry) ? (one) => onApplyAgain([one]) : undefined}
               onDiscard={(one) => onDiscard([one])}
