@@ -582,6 +582,19 @@ describe('an expect’s window', () => {
     expect(outcome.ok).toBe(true);
   });
 
+  it('names no address for a kind with one stream, as it waits and as it fails', async () => {
+    const { address: _address, ...oneStream } = EXPECT;
+    const { clock, start, events } = rig([LISTEN, CALL, oneStream]);
+    const run = start();
+    await settle();
+    expect(
+      events.flatMap((event) => (event.type === 'step-start' && event.stepId === 'status' ? [event.awaiting] : [])),
+    ).toEqual([{ address: null, since: 1_000, timeoutMs: 10_000 }]);
+    clock.advance(10_000);
+
+    expect(await run).toMatchObject({ failedReason: 'No message matched within 10 s of "reboot" starting.' });
+  });
+
   it('is not consumed by a match: a second expect reads the same message', async () => {
     const again = { ...EXPECT, uid: 'stpexpc2', id: 'again', captures: [], dependsOn: ['status'] };
     const { session, start, lines } = rig([LISTEN, CALL, EXPECT, again]);
