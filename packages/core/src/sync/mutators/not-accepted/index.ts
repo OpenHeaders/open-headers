@@ -6,6 +6,7 @@ export {
   type NotAcceptedItem,
   type NotAcceptedNotAppliedReason,
   notAcceptedEntryAppliesAgain,
+  notAcceptedWorkspaceRemoval,
 } from './again';
 export { isNotAcceptedEntry, type NotAcceptedEntry, notAcceptedEntryKey } from './entry';
 export { NOT_ACCEPTED_MUTATOR_VERSION } from './envelope';

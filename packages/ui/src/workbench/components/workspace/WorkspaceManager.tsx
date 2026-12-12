@@ -47,6 +47,7 @@ import DuplicateWorkspaceModal from './DuplicateWorkspaceModal';
 import HomeOrgIdentityCard from './HomeOrgIdentityCard';
 import OrgGroupHeader from './OrgGroupHeader';
 import PublishWorkspaceModal from './PublishWorkspaceModal';
+import { useConfirmWorkspaceDelete } from './useConfirmWorkspaceDelete';
 import WorkspaceFormModal from './WorkspaceFormModal';
 import WorkspaceMembersModal from './WorkspaceMembersModal';
 import WorkspaceRow from './WorkspaceRow';
@@ -149,21 +150,16 @@ const WorkspaceManager: React.FC<WorkspaceManagerProps> = ({ api, activeWorkspac
     [api, drawnIds],
   );
 
+  const confirmDelete = useConfirmWorkspaceDelete();
   const handleDelete = useCallback(
     (workspace: ExtensionWorkspace) => {
-      modal.confirm({
-        title: t('workbench.workspace.deleteTitle', { name: workspace.name }),
-        content: t('workbench.workspace.deleteBody'),
-        okText: t('workbench.workspace.deleteOk'),
-        okButtonProps: { danger: true },
-        onOk: async () => {
-          const result = await api.deleteWorkspace(workspace.id);
-          if (!result.success) message.error(result.error ?? t('workbench.workspace.deleteFailed'));
-          else message.success(t('workbench.workspace.deletedToast', { name: workspace.name }));
-        },
+      confirmDelete(workspace.name, async () => {
+        const result = await api.deleteWorkspace(workspace.id);
+        if (!result.success) message.error(result.error ?? t('workbench.workspace.deleteFailed'));
+        else message.success(t('workbench.workspace.deletedToast', { name: workspace.name }));
       });
     },
-    [api, modal, message, t],
+    [api, confirmDelete, message, t],
   );
 
   const handleDuplicate = useCallback((workspace: ExtensionWorkspace) => {

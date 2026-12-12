@@ -18,6 +18,7 @@ import {
   PRE_BOOTSTRAP_ORG_ID,
 } from '../../envelope';
 import { tickHlc } from '../../hlc';
+import { extensionWorkspaceRemovedBy } from '../extension-workspace/removal';
 import { EXTENSION_WORKSPACE_ENTITY_TYPE } from '../extension-workspace/types';
 import type { MutatorContext, MutatorIntent } from '../types';
 import type { NotAcceptedEntry } from './entry';
@@ -30,13 +31,16 @@ export type NotAcceptedItem = Pick<NotAcceptedEntry, 'itemType' | 'itemId'>;
  * Why a named entry was not applied again. `not-listed`: the record
  * holds no entry of the item. `no-apply-again`: the entry is one that is
  * not applied again. `deleted-since`: the item was deleted after the
- * refusal. `permission-denied`: the door refused the fresh writes.
- * `not-applied`: the engine did not take them.
+ * refusal. `last-workspace`: the entry is a workspace's removal, and the
+ * workspace is the last one of its place on this host.
+ * `permission-denied`: the door refused the fresh writes. `not-applied`:
+ * the engine did not take them.
  */
 export type NotAcceptedNotAppliedReason =
   | 'not-listed'
   | 'no-apply-again'
   | 'deleted-since'
+  | 'last-workspace'
   | 'permission-denied'
   | 'not-applied';
 
@@ -45,12 +49,23 @@ export type NotAcceptedApplyOutcome = NotAcceptedItem &
   ({ applied: true } | { applied: false; reason: NotAcceptedNotAppliedReason });
 
 /**
- * Whether an entry is one that is applied again. The workspace list's
- * are not: their writes are of the list's own scope while the entry is
- * kept in a workspace's record, so no one batch holds both.
+ * The workspace an entry applied again deletes: the one its last write
+ * takes off the workspace list. `undefined` for every other entry.
  */
-export function notAcceptedEntryAppliesAgain(entry: Pick<NotAcceptedEntry, 'itemType'>): boolean {
-  return entry.itemType !== EXTENSION_WORKSPACE_ENTITY_TYPE;
+export function notAcceptedWorkspaceRemoval(entry: Pick<NotAcceptedEntry, 'writes'>): string | undefined {
+  const last = entry.writes[entry.writes.length - 1];
+  return last === undefined ? undefined : extensionWorkspaceRemovedBy(last.body);
+}
+
+/**
+ * Whether an entry is one that is applied again. Of the workspace
+ * list's, only a workspace's removal is: the list's writes are of its
+ * own scope while the entry is kept in a workspace's record, so no one
+ * batch holds both, and a removal alone has a road of its own — the
+ * host's delete of the workspace, then the entry's discard.
+ */
+export function notAcceptedEntryAppliesAgain(entry: Pick<NotAcceptedEntry, 'itemType' | 'writes'>): boolean {
+  return entry.itemType !== EXTENSION_WORKSPACE_ENTITY_TYPE || notAcceptedWorkspaceRemoval(entry) !== undefined;
 }
 
 export interface ApplyNotAcceptedAgainArgs {

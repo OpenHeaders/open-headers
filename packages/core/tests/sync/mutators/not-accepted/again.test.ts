@@ -4,6 +4,8 @@ import {
   compareHlc,
   type EntitySchemaRegistry,
   EXTENSION_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_ID,
+  EXTENSION_WORKSPACES_SET_PATH,
   freshNotAcceptedWrites,
   InMemoryDocumentStore,
   keepNotAccepted,
@@ -18,6 +20,7 @@ import {
   notAcceptedEntriesOf,
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
+  notAcceptedWorkspaceRemoval,
   REQUEST_ENTITY_TYPE,
 } from '../../../../src/sync';
 import { deriveSideEffectsForEnvelope } from '../../../../src/sync/mutators/derive-side-effects';
@@ -168,9 +171,51 @@ describe('applyNotAcceptedAgain', () => {
   });
 });
 
+const BILLING = 'ws-billing';
+const WORKSPACE_RENAMED: MutationBody = {
+  kind: 'addToSet',
+  type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  id: EXTENSION_WORKSPACE_ID,
+  path: EXTENSION_WORKSPACES_SET_PATH,
+  itemId: BILLING,
+  item: { id: BILLING, name: 'Billing' },
+};
+const WORKSPACE_REMOVED: MutationBody = {
+  kind: 'removeFromSet',
+  type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  id: EXTENSION_WORKSPACE_ID,
+  path: EXTENSION_WORKSPACES_SET_PATH,
+  itemId: BILLING,
+};
+
+const ofTheWorkspaceList = (...bodies: MutationBody[]): NotAcceptedEntry => ({
+  itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  itemId: BILLING,
+  name: 'Billing',
+  writes: bodies.map((body) => write(body)),
+  refusedAt: REFUSED_AT,
+});
+
+describe('the workspace an entry applied again deletes', () => {
+  it("is the one the entry's last write takes off the workspace list", () => {
+    expect(notAcceptedWorkspaceRemoval(ofTheWorkspaceList(WORKSPACE_REMOVED))).toBe(BILLING);
+    expect(notAcceptedWorkspaceRemoval(ofTheWorkspaceList(WORKSPACE_RENAMED, WORKSPACE_REMOVED))).toBe(BILLING);
+  });
+
+  it('is none where the last write removes no workspace, and for an entry with no write', () => {
+    expect(notAcceptedWorkspaceRemoval(ofTheWorkspaceList(WORKSPACE_RENAMED))).toBeUndefined();
+    expect(notAcceptedWorkspaceRemoval(ofTheWorkspaceList(WORKSPACE_REMOVED, WORKSPACE_RENAMED))).toBeUndefined();
+    expect(notAcceptedWorkspaceRemoval(editedTwice())).toBeUndefined();
+    expect(notAcceptedWorkspaceRemoval(ofTheWorkspaceList())).toBeUndefined();
+  });
+});
+
 describe('an entry that is applied again', () => {
-  it("is every entry but the workspace list's", () => {
+  it("is every entry but the workspace list's, of which a workspace's removal alone is", () => {
     expect(notAcceptedEntryAppliesAgain(editedTwice())).toBe(true);
-    expect(notAcceptedEntryAppliesAgain({ itemType: EXTENSION_WORKSPACE_ENTITY_TYPE })).toBe(false);
+    expect(notAcceptedEntryAppliesAgain(ofTheWorkspaceList(WORKSPACE_RENAMED))).toBe(false);
+    expect(notAcceptedEntryAppliesAgain(ofTheWorkspaceList(WORKSPACE_REMOVED, WORKSPACE_RENAMED))).toBe(false);
+    expect(notAcceptedEntryAppliesAgain(ofTheWorkspaceList(WORKSPACE_REMOVED))).toBe(true);
+    expect(notAcceptedEntryAppliesAgain(ofTheWorkspaceList(WORKSPACE_RENAMED, WORKSPACE_REMOVED))).toBe(true);
   });
 });

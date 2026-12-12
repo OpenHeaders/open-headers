@@ -15,7 +15,11 @@
  *   - an item deleted since is said, and what stayed after Apply all is
  *     counted, each in one toast;
  *   - the workspace list's row is never offered Apply again and is not
- *     counted by the head.
+ *     counted by the head;
+ *   - but a workspace's removal: its row is offered Apply again to who
+ *     holds the delete, Apply all leaves it out, and its press asks as
+ *     the Workspace Manager's Delete does, names the entry to the host
+ *     only on Delete, and answers in the Workspace Manager's words.
  */
 
 // The panel's switch measures itself.
@@ -160,6 +164,21 @@ function theWorkspaceMoved(): NotAcceptedEntry {
     EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   );
   return kept({ ...BILLING, name: 'Billing' }, [moved], 4);
+}
+
+/** The workspace's own removal John Doe made and the server refused. */
+function theWorkspaceDeleted(): NotAcceptedEntry {
+  const removed = write(
+    {
+      kind: 'removeFromSet',
+      type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      id: EXTENSION_WORKSPACE_ID,
+      path: EXTENSION_WORKSPACES_SET_PATH,
+      itemId: 'ws-1',
+    },
+    EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+  );
+  return kept({ ...BILLING, name: 'Billing' }, [removed], 4);
 }
 
 let record: NotAcceptedEntry[];
@@ -322,6 +341,120 @@ describe('a press of Apply again', () => {
     fireEvent.click(within(rowOf(LOGIN)).getByTestId('not-accepted-apply-again'));
 
     expect(await screen.findByText('1 change was not applied and stays here.')).toBeTruthy();
+  });
+});
+
+describe("Apply again on a workspace's removal", () => {
+  const theQuestion = () => screen.queryByRole('dialog');
+  /** The question once it is drawn, read as the Workspace Manager asks it. */
+  const asked = async (): Promise<HTMLElement> => {
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Delete "Billing"?');
+    expect(dialog.textContent).toContain('This permanently deletes the workspace');
+    return dialog;
+  };
+  const say = async (answer: 'Delete' | 'Cancel'): Promise<void> => {
+    fireEvent.click(within(await asked()).getByRole('button', { name: answer }));
+  };
+  const pressApplyAgain = (): void => {
+    fireEvent.click(within(rowOf(BILLING)).getByTestId('not-accepted-apply-again'));
+  };
+
+  beforeEach(() => {
+    record = [...threeKept(), theWorkspaceDeleted()];
+  });
+
+  it('is on the row for a person who holds the delete, and on none for a person who only reads', async () => {
+    await openTheListAs(aPersonWhoHolds(['workspace:read', 'workspace:delete']));
+
+    expect(within(rowOf(BILLING)).getByTestId('not-accepted-chip').textContent).toBe('Deleted');
+    expect(applyAgainOn(BILLING)?.textContent).toBe('Apply again');
+    for (const item of [LOGIN, INVITE, TEAM_HEADER]) expect(applyAgainOn(item)).toBeNull();
+    cleanup();
+
+    await openTheListAs(A_PERSON_WHO_ONLY_READS);
+
+    expect(applyAgainOn(BILLING)).toBeNull();
+    expect(within(rowOf(BILLING)).getByTestId('not-accepted-discard')).toBeTruthy();
+  });
+
+  it('is left out of Apply all, which is not drawn where no other row may be applied', async () => {
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    expect(applyAgainOn(BILLING)).not.toBeNull();
+    fireEvent.click(screen.getByTestId('not-accepted-apply-all'));
+
+    await waitFor(() => expect(askedOfTheHost()).toHaveLength(1));
+    expect(askedOfTheHost()[0].items).toEqual([LOGIN, INVITE, TEAM_HEADER]);
+    expect(theQuestion()).toBeNull();
+    cleanup();
+
+    await openTheListAs(aPersonWhoHolds(['workspace:read', 'workspace:delete']));
+
+    expect(applyAgainOn(BILLING)).not.toBeNull();
+    expect(applyAll()).toBeNull();
+  });
+
+  it("asks as the Workspace Manager's Delete does, and names the entry to the host only on Delete", async () => {
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    pressApplyAgain();
+
+    await asked();
+    expect(askedOfTheHost()).toEqual([]);
+
+    await say('Delete');
+
+    await waitFor(() => expect(askedOfTheHost()).toHaveLength(1));
+    expect(askedOfTheHost()[0]).toEqual({ workspaceId: 'ws-1', items: [BILLING] });
+    expect(await screen.findByText('Deleted "Billing"')).toBeTruthy();
+  });
+
+  it('asks the host nothing where the person does not say Delete', async () => {
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    pressApplyAgain();
+    await say('Cancel');
+
+    await waitFor(() => expect(theQuestion()).toBeNull());
+    expect(askedOfTheHost()).toEqual([]);
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('says the last workspace of its place, and keeps the row', async () => {
+    hostApplies = async (items) => ({
+      outcomes: items.map((item) => ({ ...item, applied: false, reason: 'last-workspace' })),
+    });
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    pressApplyAgain();
+    await say('Delete');
+
+    expect(await screen.findByText('The last workspace of its place cannot be deleted')).toBeTruthy();
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('says a delete the host did not apply', async () => {
+    hostApplies = async (items) => ({
+      outcomes: items.map((item) => ({ ...item, applied: false, reason: 'permission-denied' })),
+    });
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    pressApplyAgain();
+    await say('Delete');
+
+    expect(await screen.findByText('Failed to delete workspace')).toBeTruthy();
+    expect(rows()).toHaveLength(4);
+  });
+
+  it('says a delete the host did not answer', async () => {
+    hostApplies = async () => ({ outcomes: [] });
+    await openTheListAs(A_PERSON_WHO_HOLDS_EVERYTHING);
+
+    pressApplyAgain();
+    await say('Delete');
+
+    expect(await screen.findByText('Failed to delete workspace')).toBeTruthy();
   });
 });
 

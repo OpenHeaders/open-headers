@@ -7,7 +7,10 @@
  *   - a file a write names is read as new, so an upload asks the create;
  *   - a write no role is asked for is held by everyone, and one that is
  *     the server's alone by no one;
- *   - the workspace list's entry is never applied again;
+ *   - the workspace list's entry is never applied again, but a
+ *     workspace's removal: held by who holds the delete of that
+ *     workspace, whatever the list's writes kept before it ask, and left
+ *     out of Apply all;
  *   - the head says read-only where no row may be applied, editable
  *     again where each may, and nothing in between.
  */
@@ -30,6 +33,7 @@ import {
 } from '@openheaders/core/sync';
 import {
   applyAgainStanding,
+  applyAllTakes,
   workspaceStandingSaid,
 } from '@openheaders/ui/workbench/components/panels/not-accepted/apply-again-standing';
 import { describe, expect, it } from 'vitest';
@@ -75,21 +79,27 @@ const LAYOUT = kept(LAYOUT_STATE_ENTITY_TYPE, 'layout', [
 const PEOPLE = kept(PEOPLE_ENTITY_TYPE, PEOPLE_ID, [
   { kind: 'setField', type: PEOPLE_ENTITY_TYPE, id: PEOPLE_ID, path: 'rows', value: [] },
 ]);
-const WORKSPACE_MOVED = kept(
-  EXTENSION_WORKSPACE_ENTITY_TYPE,
-  WS,
-  [
-    {
-      kind: 'moveBefore',
-      type: EXTENSION_WORKSPACE_ENTITY_TYPE,
-      id: EXTENSION_WORKSPACE_ID,
-      path: EXTENSION_WORKSPACES_SET_PATH,
-      itemId: WS,
-      orderKey: 'a1',
-    },
-  ],
-  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
-);
+const MOVED_IN_THE_LIST: MutationBody = {
+  kind: 'moveBefore',
+  type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  id: EXTENSION_WORKSPACE_ID,
+  path: EXTENSION_WORKSPACES_SET_PATH,
+  itemId: WS,
+  orderKey: 'a1',
+};
+const TAKEN_OFF_THE_LIST: MutationBody = {
+  kind: 'removeFromSet',
+  type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  id: EXTENSION_WORKSPACE_ID,
+  path: EXTENSION_WORKSPACES_SET_PATH,
+  itemId: WS,
+};
+const ofTheWorkspaceList = (...bodies: MutationBody[]): NotAcceptedEntry =>
+  kept(EXTENSION_WORKSPACE_ENTITY_TYPE, WS, bodies, EXTENSION_WORKSPACE_GLOBAL_SCOPE);
+
+const WORKSPACE_MOVED = ofTheWorkspaceList(MOVED_IN_THE_LIST);
+const WORKSPACE_REMOVED = ofTheWorkspaceList(TAKEN_OFF_THE_LIST);
+const WORKSPACE_MOVED_THEN_REMOVED = ofTheWorkspaceList(MOVED_IN_THE_LIST, TAKEN_OFF_THE_LIST);
 
 describe("an entry's standing", () => {
   it('is held by a person who holds every act its writes ask, and by no one who holds fewer', () => {
@@ -126,6 +136,27 @@ describe("an entry's standing", () => {
   it("is none for the workspace list's entry, whoever the person is", () => {
     expect(applyAgainStanding(A_PERSON_WHO_HOLDS_EVERYTHING, WORKSPACE_MOVED)).toBe('none');
     expect(applyAgainStanding(A_PERSON_WHO_ONLY_READS, WORKSPACE_MOVED)).toBe('none');
+  });
+
+  it("is held, for a workspace's removal, by a person who holds the delete of that workspace", () => {
+    expect(applyAgainStanding(aPersonWhoHolds(['workspace:delete']), WORKSPACE_REMOVED)).toBe('held');
+    expect(applyAgainStanding(aPersonWhoHolds(['workspace:update']), WORKSPACE_REMOVED)).toBe('not-held');
+    expect(applyAgainStanding(A_PERSON_WHO_ONLY_READS, WORKSPACE_REMOVED)).toBe('not-held');
+  });
+
+  it("asks the removal's act alone where the list's writes kept before it ask others", () => {
+    expect(applyAgainStanding(aPersonWhoHolds(['workspace:delete']), WORKSPACE_MOVED_THEN_REMOVED)).toBe('held');
+    expect(applyAgainStanding(aPersonWhoHolds(['workspace:update']), WORKSPACE_MOVED_THEN_REMOVED)).toBe('not-held');
+  });
+});
+
+describe('what Apply all takes', () => {
+  it("is every entry but a workspace's removal, whose press asks first", () => {
+    for (const entry of [RENAMED, MADE, SWITCHED_OFF_THEN_DELETED, UPLOADED, WORKSPACE_MOVED]) {
+      expect(applyAllTakes(entry), entry.itemId).toBe(true);
+    }
+    expect(applyAllTakes(WORKSPACE_REMOVED)).toBe(false);
+    expect(applyAllTakes(WORKSPACE_MOVED_THEN_REMOVED)).toBe(false);
   });
 });
 

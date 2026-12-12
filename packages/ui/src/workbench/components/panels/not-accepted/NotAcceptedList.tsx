@@ -4,7 +4,8 @@
  * person may do in the workspace now and how long the host keeps them.
  *
  * Apply again is on a row, and Apply all on the head, only where the
- * person holds what the row's change asks. Copy is on a row whose item
+ * person holds what the row's change asks. Apply all asks nothing, so it
+ * leaves out a row whose press asks first. Copy is on a row whose item
  * has a version to read, and Open on one whose editor shows that version
  * as a draft.
  */
@@ -15,7 +16,12 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Button, Popconfirm, theme } from 'antd';
 import type React from 'react';
 import ActivityFeedEmpty from '../ActivityFeedEmpty';
-import { type ApplyAgainStanding, type WorkspaceStandingSaid, workspaceStandingSaid } from './apply-again-standing';
+import {
+  type ApplyAgainStanding,
+  applyAllTakes,
+  type WorkspaceStandingSaid,
+  workspaceStandingSaid,
+} from './apply-again-standing';
 import { notAcceptedCopyOffered } from './copy-offered';
 import NotAcceptedRow from './NotAcceptedRow';
 import { notAcceptedOpenOffered } from './open-offered';
@@ -63,7 +69,7 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
 
   const mayApplyAgain = (entry: NotAcceptedEntry): boolean =>
     applyAgainStandings.get(notAcceptedEntryKey(entry)) === 'held';
-  const offered = entries.filter(mayApplyAgain);
+  const takenByApplyAll = entries.filter((entry) => mayApplyAgain(entry) && applyAllTakes(entry));
   const said = workspaceStandingSaid(applyAgainStandings.values());
 
   return (
@@ -80,12 +86,12 @@ const NotAcceptedList: React.FC<NotAcceptedListProps> = ({
           )}
           {t('workbench.activityFeed.notAccepted.kept')}
         </span>
-        {offered.length > 0 && (
+        {takenByApplyAll.length > 0 && (
           <Button
             size="small"
             type="link"
             style={HEAD_LINK_STYLE}
-            onClick={() => onApplyAgain(offered)}
+            onClick={() => onApplyAgain(takenByApplyAll)}
             data-testid="not-accepted-apply-all"
           >
             {t('workbench.activityFeed.notAccepted.applyAll')}

@@ -6,9 +6,10 @@
  * A named entry is read from the workspace's own record, never from the
  * caller: a page names an item and the host holds its writes. An entry
  * is one batch — its writes minted fresh, then its own discard — applied
- * as the person's, so the door judges it by what each write asks. The
- * oldest change goes first. An entry that is not applied stays in the
- * record, and its outcome says why.
+ * as the person's, so the door judges it by what each write asks. A
+ * workspace's removal has a road of its own (`./apply-removal-again`).
+ * The oldest change goes first. An entry that is not applied stays in
+ * the record, and its outcome says why.
  */
 
 import {
@@ -20,10 +21,12 @@ import {
   type NotAcceptedNotAppliedReason,
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
+  notAcceptedWorkspaceRemoval,
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
 import { acquireScopeEngine, type ScopeEngineHandle } from '../../scope-engine-accessor';
 import type { PersonWriteSource } from '../../write-source';
+import { applyWorkspaceRemovalAgain } from './apply-removal-again';
 import { notAcceptedEntriesHeld } from './held';
 
 const TAG = 'NotAcceptedApplyAgain';
@@ -67,6 +70,8 @@ async function applyAgain(
   by: PersonWriteSource,
 ): Promise<NotAcceptedNotAppliedReason | null> {
   if (!notAcceptedEntryAppliesAgain(entry)) return 'no-apply-again';
+  const removed = notAcceptedWorkspaceRemoval(entry);
+  if (removed !== undefined) return applyWorkspaceRemovalAgain(scope, entry, removed, by);
   if (scope.oracle.isTombstoned(entry.itemType, entry.itemId)) return 'deleted-since';
 
   const { batch } = applyNotAcceptedAgain(scope.mintContext(), { entry });

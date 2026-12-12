@@ -280,6 +280,7 @@ export {
   notAcceptedEntriesShown,
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
+  notAcceptedWorkspaceRemoval,
 } from './not-accepted';
 export {
   type DeleteOAuthTokenArgs,

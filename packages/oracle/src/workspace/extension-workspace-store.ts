@@ -80,7 +80,8 @@ import {
 } from '../sync/caches/extension-workspace-cache';
 import { getGlobalOracle, nextGlobalSwContext, whenGlobalHydrated } from '../sync/global-service';
 import { driftRecorder } from '../sync/storage-drift';
-import type { WriteSource } from '../sync/write-source';
+import type { PersonWriteSource, WriteSource } from '../sync/write-source';
+import { WorkspaceWriteRejected } from './workspace-write-rejected';
 
 // Exported for the web host's mount-time seed (the A8 offline-first
 // mount creates the same default workspace through the ordinary
@@ -329,11 +330,13 @@ export interface DeleteWorkspaceResult {
  * can complete.
  *
  * Resolves to `{ ok: false, activeWorkspaceId }` when the workspace is
- * not in the in-memory list. Rejects when the oracle rejects the batch
- * — the caller (M5 orchestrator) should report `delete-failed` and
- * preserve the already-written backup.
+ * not in the in-memory list. Rejects with a {@link WorkspaceWriteRejected}
+ * when the oracle rejects the batch — the caller (M5 orchestrator) should
+ * report `delete-failed` and preserve the already-written backup.
+ *
+ * The delete is a person's: the host's own unless `by` names another.
  */
-export async function deleteWorkspace(id: string): Promise<DeleteWorkspaceResult> {
+export async function deleteWorkspace(id: string, by: PersonWriteSource = 'person'): Promise<DeleteWorkspaceResult> {
   const target = workspaces.find((w) => w.id === id);
   if (!target) {
     return { ok: false, activeWorkspaceId };
@@ -366,7 +369,7 @@ export async function deleteWorkspace(id: string): Promise<DeleteWorkspaceResult
       return { batch: merged };
     },
     'deleteWorkspace',
-    'person',
+    by,
   );
 
   logger.info('WorkspaceStore', `Deleted workspace ${id} "${target.name}"`);
@@ -419,11 +422,7 @@ async function applyExtensionWorkspaceMutationOrThrow(
   const { batch } = factory(ctx);
   if (batch.mutations.length === 0) return;
   const result = await oracle.apply(batch, source);
-  if (!result.ok) {
-    throw new Error(
-      `WorkspaceStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
-    );
-  }
+  if (!result.ok) throw new WorkspaceWriteRejected(op, result.failure?.status, result.failure?.detail);
 }
 
 function nextOrderKey(): string {
