@@ -54,6 +54,7 @@ import { createPanelHeaderWiring, type DockSlot, LayoutMenuIcon, PanelHeader } f
 import { HoverNames } from '@openheaders/ui/shared/hover-name';
 import { InfoTrigger, type InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
 import { ConsoleView, type RemoteConsoleCapture } from '../../../panel/components/ConsoleView';
+import { ColumnWidthsProvider } from '../../../panel/components/held-column-widths';
 import { NetworkCaptureView, type WireJoinSeam } from '../../../panel/components/NetworkCaptureView';
 import { useLifelineClient } from '../../../panel/data/use-lifeline-client';
 import { getWireSeen } from '../../../panel/data/wire-seen-store';
@@ -1474,18 +1475,21 @@ const TrafficMonitorPanel: React.FC<TrafficMonitorPanelProps> = ({
                     >
                       <InspectedTabContext.Provider value={storageHandle}>
                         <div className="dt-capture-surface">
-                          <StoragePanel
-                            onHide={() => setStorageCollapsed(true)}
-                            collapseToggle={() => setStorageCollapsed(true)}
-                            onOpenIdbRecord={openIdbRecord}
-                            onOpenDomEntry={openDomEntry}
-                            onOpenCookie={openCookie}
-                            onOpenCacheEntry={openCacheEntry}
-                            reveal={storageReveal}
-                            onRevealConsumed={() => setStorageReveal(null)}
-                            activeStorageTabId={activeStorageTabId}
-                            requestOrigins={tabRequestOrigins}
-                          />
+                          {/* The grids' dragged widths, kept while this tab's Storage is shown. */}
+                          <ColumnWidthsProvider>
+                            <StoragePanel
+                              onHide={() => setStorageCollapsed(true)}
+                              collapseToggle={() => setStorageCollapsed(true)}
+                              onOpenIdbRecord={openIdbRecord}
+                              onOpenDomEntry={openDomEntry}
+                              onOpenCookie={openCookie}
+                              onOpenCacheEntry={openCacheEntry}
+                              reveal={storageReveal}
+                              onRevealConsumed={() => setStorageReveal(null)}
+                              activeStorageTabId={activeStorageTabId}
+                              requestOrigins={tabRequestOrigins}
+                            />
+                          </ColumnWidthsProvider>
                         </div>
                       </InspectedTabContext.Provider>
                     </div>

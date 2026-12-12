@@ -32,6 +32,7 @@ import type { SortableColumnKey } from './network-columns';
 import type { SearchSourceKind } from './search/search-doc';
 import type { StorageSection } from './storage/storage-section';
 import type { TextMatchConfig } from './text-match';
+import type { RecordingWindow } from './use-recording-windows';
 
 /** The window's choices, by name. */
 export interface WindowViewChoices {
@@ -47,6 +48,8 @@ export interface WindowViewChoices {
   networkColumns: ReadonlySet<SortableColumnKey>;
   /** Whether the Network list keeps its rows across a navigation. */
   networkPreserveLog: boolean;
+  /** The spans of the wall clock the Network recorder was on; it is on while one is open. */
+  networkRecording: readonly RecordingWindow[];
   /** The Console's filter line, as typed, and its switches. */
   consoleTextFilter: string;
   consoleFilterConfig: TextMatchConfig;

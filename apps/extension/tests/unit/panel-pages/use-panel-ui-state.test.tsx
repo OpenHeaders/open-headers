@@ -26,6 +26,28 @@ describe('usePanelUiState', () => {
     expect(result.current.recording).toBe(false);
   });
 
+  it('hands out the windows the record switch leaves, read at now()', () => {
+    let t = 5000;
+    const { result } = renderHook(() => usePanelUiState({ resettables: [], now: () => t }));
+    expect(result.current.recordingWindows).toEqual([{ startMs: 0, endMs: null }]);
+
+    act(() => result.current.setRecording(false));
+    expect(result.current.recordingWindows).toEqual([{ startMs: 0, endMs: 5000 }]);
+
+    t = 9000;
+    act(() => result.current.setRecording(true));
+    expect(result.current.recording).toBe(true);
+    expect(result.current.recordingWindows).toEqual([
+      { startMs: 0, endMs: 5000 },
+      { startMs: 9000, endMs: null },
+    ]);
+  });
+
+  it('starts with no window where recording defaults off', () => {
+    const { result } = renderHook(() => usePanelUiState({ resettables: [], defaultRecording: false }));
+    expect(result.current.recordingWindows).toEqual([]);
+  });
+
   it('clear() invokes every registered resettable in order', () => {
     const seen: string[] = [];
     const a = { clear: () => seen.push('a') };

@@ -69,7 +69,6 @@ import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { formatSize } from '../traffic/formatters';
 import { type FilterHiddenHint, FilterHiddenNote } from '../FilterHiddenNote';
 import { FilterInput } from '../FilterInput';
-import { ColumnWidthsProvider } from '../held-column-widths';
 import { CacheStorageSection } from './CacheStorageSection';
 import { CookiesSection } from './CookiesSection';
 import { IndexedDbSection, type OpenIdbRecordRequest } from './IndexedDbSection';
@@ -191,17 +190,10 @@ function areaName(section: StorageSection): string {
   return section === 'session' ? 'sessionStorage' : 'localStorage';
 }
 
-/** The Storage tool window. The grids' dragged column widths are held
- *  here, above the sections — a section unmounts when another is shown. */
-export function StoragePanel(props: StoragePanelProps) {
-  return (
-    <ColumnWidthsProvider>
-      <StoragePanelWindow {...props} />
-    </ColumnWidthsProvider>
-  );
-}
-
-function StoragePanelWindow({
+/** The Storage tool window. The grids' dragged column widths are held by
+ *  its host (`held-column-widths`), above the sections — a section
+ *  unmounts when another is shown — and for as long as the host keeps them. */
+export function StoragePanel({
   onHide,
   collapseToggle,
   onOpenIdbRecord,

@@ -142,6 +142,48 @@ describe('under the holder', () => {
     expect(screen.getByRole('button').textContent).toBe('cleared');
   });
 
+  it('keeps the recorder as it was left, with the windows it recorded, for the tab the panel moves to', () => {
+    let t = 1000;
+    const now = () => t;
+    const Toolbar = () => {
+      const ui = usePanelUiState({ resettables: [], now });
+      return (
+        <button
+          type="button"
+          title={JSON.stringify(ui.recordingWindows)}
+          onClick={() => ui.setRecording(!ui.recording)}
+        >
+          {ui.recording ? 'recording' : 'stopped'}
+        </button>
+      );
+    };
+    const on = (tab: string) => (
+      <WindowViewChoicesProvider>
+        <Toolbar key={tab} />
+      </WindowViewChoicesProvider>
+    );
+    const windows = (): unknown => JSON.parse(screen.getByRole('button').title);
+    const view = render(on('first'));
+    expect(screen.getByRole('button').textContent).toBe('recording');
+    fireEvent.click(screen.getByRole('button'));
+    expect(windows()).toEqual([{ startMs: 0, endMs: 1000 }]);
+
+    // Stopped on the next tab, and what the first tab recorded is still inside a window.
+    view.rerender(on('second'));
+    expect(screen.getByRole('button').textContent).toBe('stopped');
+    expect(windows()).toEqual([{ startMs: 0, endMs: 1000 }]);
+
+    // Started there, it records from then on — on the first tab too.
+    t = 2000;
+    fireEvent.click(screen.getByRole('button'));
+    view.rerender(on('first'));
+    expect(screen.getByRole('button').textContent).toBe('recording');
+    expect(windows()).toEqual([
+      { startMs: 0, endMs: 1000 },
+      { startMs: 2000, endMs: null },
+    ]);
+  });
+
   it('keeps the Search tool’s line, switches and sources for the tab the panel moves to', () => {
     const NO_ROWS = [] as const;
     const Search = () => {

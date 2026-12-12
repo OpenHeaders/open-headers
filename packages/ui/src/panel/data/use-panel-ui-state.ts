@@ -11,8 +11,9 @@
  *     (`window-view-choices`): kept on every tab the panel inspects.
  *   - `recording` — when false, new request/page updates are ignored
  *     visually. The current implementation does not silence engine
- *     emission; it's a render-time filter the caller honors. Default
- *     `true`.
+ *     emission; it's a render-time filter the caller honors, by the
+ *     `recordingWindows` the switch leaves (`use-recording-windows`).
+ *     Default `true`. The window's own choice too, with its windows.
  *   - `clear()` — explicitly drop everything in the registered
  *     resettable stores. The hook does NOT own the stores; the caller
  *     registers them via `resettables` so the hook stays decoupled
@@ -24,6 +25,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { type RecordingWindow, useRecordingWindows } from './use-recording-windows';
 import { useWindowViewChoice } from './window-view-choices';
 
 export interface Resettable {
@@ -59,6 +61,8 @@ export interface UsePanelUiStateResult {
   setPreserveLog(value: boolean): void;
   readonly recording: boolean;
   setRecording(value: boolean): void;
+  /** The spans the recorder was on: a request that started outside them is not shown. */
+  readonly recordingWindows: readonly RecordingWindow[];
   /** Run `clear()` on every registered resettable. */
   clear(): void;
   /**
@@ -72,7 +76,7 @@ export interface UsePanelUiStateResult {
 
 export function usePanelUiState(options: UsePanelUiStateOptions): UsePanelUiStateResult {
   const [preserveLog, setPreserveLog] = useWindowViewChoice('networkPreserveLog', options.defaultPreserveLog ?? true);
-  const [recording, setRecording] = useState(options.defaultRecording ?? true);
+  const { recording, setRecording, windows: recordingWindows } = useRecordingWindows(options);
   const [clearFloorMs, setClearFloorMs] = useState(-1);
 
   const resettablesRef = useRef(options.resettables);
@@ -96,7 +100,7 @@ export function usePanelUiState(options: UsePanelUiStateOptions): UsePanelUiStat
   // Identity-stable API object — consumers key render callbacks and effects
   // on it, so a fresh literal per render would cascade re-renders.
   return useMemo(
-    () => ({ preserveLog, setPreserveLog, recording, setRecording, clear, clearFloorMs }),
-    [preserveLog, setPreserveLog, recording, clear, clearFloorMs],
+    () => ({ preserveLog, setPreserveLog, recording, setRecording, recordingWindows, clear, clearFloorMs }),
+    [preserveLog, setPreserveLog, recording, setRecording, recordingWindows, clear, clearFloorMs],
   );
 }

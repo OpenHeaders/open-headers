@@ -13,6 +13,11 @@
  *      again.
  *   3. The Storage tool's section and filter line, and the Console's filter
  *      line, are as set on the tab the window moves to.
+ *   4. The recorder stopped on one tab is stopped on the tab the window
+ *      moves to: what that tab recorded before is listed, a request made
+ *      while it is stopped is not, and started again it records.
+ *   5. A column dragged in the Storage tool is as wide on the tab the
+ *      window moves to.
  */
 
 import http from 'node:http';
@@ -29,6 +34,7 @@ const SITE_PAGE = `<!doctype html><html><head><title>View carries site</title>
 <link rel="icon" href="data:,"></head><body>
 <script>
   document.title = 'Site ' + location.pathname;
+  localStorage.setItem('theme', 'dark');
   window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
 </script></body></html>`;
 
@@ -64,11 +70,16 @@ const networkHeader = (): Locator => windowPage.locator('.dt-header-filter-row:h
 const filterLine = (): Locator => networkHeader().getByPlaceholder('Filter');
 const typePill = (name: string): Locator => networkHeader().locator('.dt-filter-pill').filter({ hasText: name });
 const preserveLog = (): Locator => windowPage.locator('.dt-toolbar').getByRole('checkbox', { name: 'Preserve log' });
+const recordSwitch = (): Locator => windowPage.locator('.dt-toolbar .dt-toolbar-icon--record');
 /** The Storage tool: the one that holds the sections' list. */
 const storageTool = (): Locator => windowPage.locator('.dt-panel:has(.dt-storage-nav)');
 const storageSection = (name: string): Locator => storageTool().locator(`.dt-storage-nav-item[title="${name}"]`);
 const storageLine = (): Locator => storageTool().locator('.dt-header-filter-row').getByPlaceholder('Filter');
 const consoleLine = (): Locator => windowPage.getByRole('textbox', { name: 'Filter console messages' });
+const storageGrid = (): Locator => storageTool().getByRole('grid', { name: 'Storage entries' });
+/** The template the Storage grid hands its header and rows: its columns' widths. */
+const storageColumns = (): Promise<string> =>
+  storageGrid().evaluate((grid: HTMLElement) => grid.style.getPropertyValue('--dt-storage-cols'));
 
 /** The window is on the tab, the same document as before. */
 async function expectOn(tab: { id: number }, pathname: string): Promise<void> {
@@ -207,4 +218,52 @@ test('the Storage tool’s section and filter line, and the Console’s filter l
   await expect(storageSection('Cookies')).toHaveAttribute('data-active', 'true');
   await expect(storageSection('Local storage')).toHaveAttribute('data-active', 'false');
   await expect(storageLine()).toHaveValue('session');
+});
+
+test('the recorder stopped on one tab is stopped on the tab the window moves to, and what it recorded is still listed', async () => {
+  await filterLine().fill('');
+  await expect(recordSwitch()).toHaveAttribute('data-active', 'true');
+  await expect(rowsOf('kept-b')).toHaveCount(1);
+  await recordSwitch().click();
+  await expect(recordSwitch()).toHaveAttribute('data-active', 'false');
+  await expect(rowsOf('kept-b')).toHaveCount(1);
+
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  await expectOn(first, '/first');
+  await expect(recordSwitch()).toHaveAttribute('data-active', 'false');
+  // What this tab's requests were before the stop is listed; one made while the recorder is stopped is not.
+  await expect(rowsOf('kept-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('other-a')).toHaveCount(1);
+  await first.page.evaluate(() => window.ohRequest('stopped-a'));
+
+  await recordSwitch().click();
+  await expect(recordSwitch()).toHaveAttribute('data-active', 'true');
+  await first.page.evaluate(() => window.ohRequest('started-a'));
+  await expect(rowsOf('started-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('stopped-a')).toHaveCount(0);
+});
+
+test('a column dragged in the Storage tool is as wide on the tab the window moves to', async () => {
+  await showTool('storage');
+  await storageSection('Local storage').click();
+  await storageLine().fill('');
+  await expect(storageGrid()).toBeVisible({ timeout: 10_000 });
+  const asDrawn = await storageColumns();
+
+  const grip = storageTool().getByRole('button', { name: 'Resize Key column' });
+  const box = await grip.boundingBox();
+  if (box === null) throw new Error('the Key column draws no grip');
+  const y = box.y + box.height / 2;
+  await windowPage.mouse.move(box.x + box.width / 2, y);
+  await windowPage.mouse.down();
+  await windowPage.mouse.move(box.x + box.width / 2 + 60, y, { steps: 4 });
+  await windowPage.mouse.up();
+  const dragged = await storageColumns();
+  expect(dragged).not.toBe(asDrawn);
+
+  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
+  await expectOn(second, '/second');
+  await expect(storageSection('Local storage')).toHaveAttribute('data-active', 'true');
+  await expect(storageGrid()).toBeVisible({ timeout: 10_000 });
+  await expect.poll(storageColumns).toBe(dragged);
 });

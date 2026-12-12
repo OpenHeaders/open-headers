@@ -165,7 +165,6 @@ import { useInspectorEditorGroups } from './data/use-inspector-editor-groups';
 import { type TabSaveRefMap, useTabCloseGuard } from './data/use-tab-close-guard';
 import { useLifecycleClient } from './data/stores/use-lifecycle-client';
 import { useNavClearFloor } from './data/use-nav-clear-floor';
-import { useRecordingWindows } from './data/use-recording-windows';
 import { usePageClient } from './data/stores/use-page-client';
 import { usePanelData } from './data/use-panel-data';
 import { useRequestOrigins } from './data/cookies/use-request-origins';
@@ -327,8 +326,10 @@ export default function App({ resolveIdentity, ownWindow, inspectedTabId }: AppP
                                                 <RuleEditorDocumentIntentProvider>
                                                   <StorageRevealIntentProvider>
                                                     <RulePopoverProvider>
-                                                      {/* Above the request tabs: a column dragged in one
-                                                          request's tab is as wide in every other's. */}
+                                                      {/* Above the request tabs and the part mounted again
+                                                          for each tab: a column dragged in one request's
+                                                          tab is as wide in every other's, and one dragged
+                                                          in the Storage tool on every tab it inspects. */}
                                                       <ColumnWidthsProvider>
                                                         {/* Above the part mounted again for each tab: a
                                                             filter or a column the person set is the
@@ -467,9 +468,6 @@ function PanelContentReady({
   // navigation while the toggle is off and freezes when on, so re-enabling
   // never resurrects the past (browser-parity).
   const navClearFloorMs = useNavClearFloor(lifecycleClient.snapshot.ordered, pageClient.snapshot.pages, ui.preserveLog);
-  // Stop recording → requests that start while stopped are dropped from the
-  // view (browser-parity); resuming records from that point forward.
-  const recordingWindows = useRecordingWindows(ui.recording);
   const data = usePanelData({
     lifecycle: lifecycleClient.snapshot,
     page: pageClient.snapshot,
@@ -479,7 +477,9 @@ function PanelContentReady({
     // Preserve-log toggle.
     opts: useMemo(() => ({ consolidateRetries: false }), []),
     navClearFloorMs,
-    recordingWindows,
+    // Stop recording → requests that start while stopped are dropped from the
+    // view (browser-parity); resuming records from that point forward.
+    recordingWindows: ui.recordingWindows,
     // Renderer memory-cache hits, reconciled panel-local against real rows.
     resourceTiming: resourceTimingClient.snapshot,
     // Manual-Clear floor for the RT feed — the panel-local analog of the
