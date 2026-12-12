@@ -59,13 +59,18 @@ import type { ExecutedRequestSnapshot } from '../types';
 import type {
   CallWorkflowStep,
   ChainWorkflow,
-  Criterion,
   KnownWorkflowStep,
   LiveWorkflow,
   StepRetryPolicy,
   WorkflowStep,
 } from '../types/live';
-import { type CriteriaVerdict, judgeCriteria, resolveCriteria } from './criteria';
+import {
+  type CriteriaVerdict,
+  judgeCriteria,
+  type ResolvedCriterion,
+  type ResolvedTemplate,
+  resolveCriteria,
+} from './criteria';
 import { applyExtractor, type StepResponse } from './extractor';
 import { matchStatus, unmetGateClauses } from './gate-evaluator';
 import { templateFailurePhase } from './held-template';
@@ -254,13 +259,14 @@ export function effectiveDependsOn(step: WorkflowStep, declaredIndex: number, wo
 
 /**
  * Resolve a template that sits outside a request — an `expect`'s
- * address, a criterion's value — with the run's captures in reach.
+ * address, a criterion's value — with the run's captures in reach. The
+ * answer says whether a value the resolver marks sensitive went into it.
  */
 export type TemplateResolver = (
   template: string,
   stepCaptures: ReadonlyMap<string, ReadonlyMap<string, string>>,
   context: ChainExecutionContext,
-) => Promise<string>;
+) => Promise<ResolvedTemplate>;
 
 export interface RunChainArgs {
   workflow: ChainWorkflow;
@@ -306,9 +312,9 @@ export async function runChain(
 ): Promise<ChainRunOutcome | ChainRunStopped> {
   const { workflow, context, resolveTemplate, now = () => Date.now(), timer = deadlineTimer } = args;
   const stepCaptures = new Map<string, Map<string, string>>();
-  const resolveText = async (template: string): Promise<string> =>
+  const resolveText = async (template: string): Promise<ResolvedTemplate> =>
     resolveTemplate === undefined || !template.includes('{{')
-      ? template
+      ? { value: template, sensitive: false }
       : resolveTemplate(template, stepCaptures, context);
   const sessionSteps = createSessionStepRunner({
     workflow,
@@ -337,7 +343,7 @@ function deadlineTimer(ms: number, signal: AbortSignal): Promise<void> {
 async function walkChain(
   args: RunChainArgs & { now: () => number; stop?: AbortSignal },
   stepCaptures: Map<string, Map<string, string>>,
-  resolveText: (template: string) => Promise<string>,
+  resolveText: (template: string) => Promise<ResolvedTemplate>,
   sessionSteps: SessionStepRunner,
 ): Promise<ChainRunOutcome | ChainRunStopped> {
   const {
@@ -612,7 +618,7 @@ async function walkChain(
         onEvent?.({ type: 'step-hold', at: now(), stepId, held: false });
       }
     }
-    let criteria: Criterion[];
+    let criteria: ResolvedCriterion[];
     try {
       criteria = await resolveCriteria(step.successCriteria ?? [], resolveText);
     } catch (err) {

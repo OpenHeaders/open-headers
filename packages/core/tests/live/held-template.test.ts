@@ -80,7 +80,7 @@ const resolveTemplate: TemplateResolver = async (template) => {
   const taken = template.split('{{vault.api_key}}').length - 1;
   if (taken > 0) throw new HeldTemplateError(taken);
   if (template.includes('{{MISSING}}')) throw new Error('{{MISSING}}: Not found.');
-  return template;
+  return { value: template, sensitive: false };
 };
 
 function rig() {

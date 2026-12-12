@@ -284,7 +284,7 @@ export function createWorkflowRunBridge(host: WorkflowPageRunHost): {
       if (resolved.heldBack > 0) throw new HeldTemplateError(resolved.heldBack);
       // A reference no scope answers fails the step: a value compared as written would be a verdict on the wrong thing.
       if (resolved.errors.length > 0) throw new Error(unresolvedReferenceLines(resolved.errors).join(' '));
-      return resolved.result;
+      return { value: resolved.result, sensitive: resolved.sensitive };
     };
 
     const inner = host.sessionsFor(scope, environmentId, place.target);

@@ -12,6 +12,9 @@
  * A reference no scope answers fails the step: a value compared as
  * written would be a verdict on the wrong thing.
  *
+ * The answer says whether a value the scopes mark sensitive went into
+ * it, so a failed criterion names its template and never the value.
+ *
  * Trust at arrival: a workflow is held with its workspace — the word is
  * read once, as the resolver is built (`leaf-hold.ts`). Held, a template
  * resolves through the held lookups, and one that names what they took
@@ -20,7 +23,7 @@
 
 import { holdLookups, type TemplateLookups } from '@openheaders/core/arrival-trust';
 import { HeldTemplateError, type TemplateResolver } from '@openheaders/core/live';
-import { type ResolutionError, resolveTemplate } from '@openheaders/core/variables';
+import { type ResolutionError, resolveTemplate, tookSensitiveValue } from '@openheaders/core/variables';
 import { readLeafHeld } from './leaf-hold';
 import { buildResolver } from './resolver-scope';
 import { lookupsOf } from './script-scope';
@@ -46,7 +49,9 @@ export function createChainTemplateResolver(): TemplateResolver {
       // The hint names the run's environment, not the workbench's active one.
       { activeEnvironmentId: context.environmentId, defaultEnvironmentId: null },
     );
-    if (resolved.errors.length === 0) return resolved.result;
+    if (resolved.errors.length === 0) {
+      return { value: resolved.result, sensitive: tookSensitiveValue(resolved.variables) };
+    }
     const taken = resolved.errors.filter(took).length;
     if (taken > 0) throw new HeldTemplateError(taken);
     throw new Error(unresolvedReferenceLines(resolved.errors).join(' '));

@@ -6,11 +6,14 @@
  * server, beside the golden pins: a criterion whose value is a template
  * is resolved by this host — an earlier step's capture among its scopes
  * — and a reference nothing answers fails the step before it is sent.
+ * A criterion that fails on a value the device keeps secret names its
+ * template as written: in the answer, the cached row, the log and the
+ * run tool's report.
  */
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { setHostLogger } from '@openheaders/core/logger';
+import { type HostLogger, setHostLogger } from '@openheaders/core/logger';
 import { setHostStorage } from '@openheaders/core/storage';
 import { buildAddLiveWorkflowBatch } from '@openheaders/core/sync-builders/mutations/live-workflow-mutations';
 import type { Criterion, LiveWorkflow, WorkflowStep } from '@openheaders/core/types';
@@ -22,9 +25,11 @@ import {
 } from '@openheaders/oracle/live/request-exec/rate-limiter';
 import { __initSyncServiceForTests, dispose as disposeSyncService } from '@openheaders/oracle/sync/service';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { runWorkflowRefresh } from '../../src/daemon/live/chain-runner';
+import { runRegisteredWorkflowRefresh, runWorkflowRefresh } from '../../src/daemon/live/chain-runner';
+import { runRequestSuite } from '../../src/daemon/live/suite-runner';
 import type { McpToolDefinition } from '../../src/mcp/registry';
 import { applyMcpMutation, mintMcpContext } from '../../src/mcp/tools/common';
+import { createRunToolDefinitions } from '../../src/mcp/tools/run-tools';
 import { createWriteToolDefinitions } from '../../src/mcp/tools/write-tools';
 import { createHostStorageFake } from './_host-storage-fake';
 import { type AgentsToken, anAgentOfTheOperator } from './_operators-token';
@@ -51,12 +56,21 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-const tools = new Map<string, McpToolDefinition>(createWriteToolDefinitions().map((tool) => [tool.name, tool]));
+const tools = new Map<string, McpToolDefinition>(
+  [
+    ...createWriteToolDefinitions(),
+    ...createRunToolDefinitions({ runSuite: runRequestSuite, runWorkflow: runRegisteredWorkflowRefresh }),
+  ].map((tool) => [tool.name, tool]),
+);
+
+function call(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const tool = tools.get(name);
+  if (!tool) throw new Error(`missing tool ${name}`);
+  return tool.handler({ workspaceId: wsId, ...args }, CTX) as Promise<Record<string, unknown>>;
+}
 
 async function saveRequest(request: Record<string, unknown>): Promise<string> {
-  const tool = tools.get('requests_save');
-  if (!tool) throw new Error('missing tool requests_save');
-  const result = (await tool.handler({ workspaceId: wsId, request }, CTX)) as { request: { uid: string } };
+  const result = (await call('requests_save', { request })) as { request: { uid: string } };
   return result.request.uid;
 }
 
@@ -122,7 +136,7 @@ describe('a call’s success criteria on a node host', () => {
     expect(run?.stepCaptures).toEqual({ session: { owner: 'John Doe' }, profile: {} });
   });
 
-  it('fails the step with the criterion when the resolved value does not hold', async () => {
+  it('fails the step with the criterion as written when a value from a capture does not hold', async () => {
     const workflow = await seedWorkflow(nameEquals('{{step.session.owner}} Jr.'));
 
     const result = await runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
@@ -131,7 +145,7 @@ describe('a call’s success criteria on a node host', () => {
       ok: false,
       failedStepId: 'profile',
       failedPhase: 'criteria',
-      message: 'Expected $.name to equal "John Doe Jr."; got "John Doe".',
+      message: 'Expected $.name to equal "{{step.session.owner}} Jr."; got another value.',
     });
     expect(hits).toEqual(['POST /session', 'GET /profile']);
   });
@@ -152,5 +166,64 @@ describe('a call’s success criteria on a node host', () => {
     const run = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
     expect(run?.stepCaptures ?? {}).toEqual({});
     expect(run?.lastErrorStepId).toBe('profile');
+  });
+});
+
+describe('a criterion that fails on a value this device keeps secret', () => {
+  const KEPT_LINE = 'Expected $.name to equal "{{API_TOKEN}}"; got another value.';
+  let logged: string[];
+
+  beforeEach(() => {
+    logged = [];
+    const record = (...args: unknown[]): void => {
+      logged.push(args.map(String).join(' '));
+    };
+    const recorder: HostLogger = { error: record, warn: record, info: record, debug: record };
+    setHostLogger(recorder);
+  });
+
+  it('names the template as written in the answer, the cached row and the log', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'tk-john-doe', type: 'secret' });
+    const workflow = await seedWorkflow(nameEquals('{{API_TOKEN}}'));
+
+    const result = await runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
+
+    expect(result).toEqual({ ok: false, failedStepId: 'profile', failedPhase: 'criteria', message: KEPT_LINE });
+    expect(hits).toEqual(['POST /session', 'GET /profile']);
+    const run = await getWorkflowRunCache(WORKFLOW_UID, null, wsId);
+    expect(run?.lastErrorMessage).toBe(KEPT_LINE);
+    expect(logged.some((entry) => entry.includes(KEPT_LINE))).toBe(true);
+    const written = [JSON.stringify(result), JSON.stringify(run), ...logged].join('\n');
+    expect(written).not.toContain('tk-john-doe');
+    expect(written).not.toContain('John Doe');
+  });
+
+  it('names it in the run tool’s report', async () => {
+    await call('variables_set', { name: 'API_TOKEN', value: 'tk-john-doe', type: 'secret' });
+    await seedWorkflow(nameEquals('{{API_TOKEN}}'));
+
+    const report = await call('runs_execute', { kind: 'workflow', ref: WORKFLOW_UID });
+
+    expect(report).toMatchObject({
+      ok: false,
+      items: [
+        { kind: 'step', name: 'session', status: 'skipped' },
+        { kind: 'step', name: 'profile', status: 'failed', error: `criteria: ${KEPT_LINE}` },
+      ],
+    });
+    expect(JSON.stringify(report)).not.toContain('tk-john-doe');
+  });
+
+  it('still says both values where the variable is not marked secret', async () => {
+    await call('variables_set', { name: 'OWNER', value: 'Jane Doe', type: 'default' });
+    const workflow = await seedWorkflow(nameEquals('{{OWNER}}'));
+
+    const result = await runWorkflowRefresh({ workspaceId: wsId, workflow, environmentId: null });
+
+    expect(result).toMatchObject({
+      ok: false,
+      failedPhase: 'criteria',
+      message: 'Expected $.name to equal "Jane Doe"; got "John Doe".',
+    });
   });
 });

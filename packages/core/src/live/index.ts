@@ -42,7 +42,7 @@ export {
   TIMEOUT_JITTER,
   transitionOpenToHalfOpen,
 } from './circuit-breaker';
-export type { CriteriaVerdict } from './criteria';
+export type { CriteriaVerdict, ResolvedTemplate } from './criteria';
 export { judgeCriteria, resolveCriteria } from './criteria';
 export type { CycleEdge, CycleReport, RequestTemplateProvider as CycleRequestTemplateProvider } from './cycle-detect';
 export { detectCycles } from './cycle-detect';

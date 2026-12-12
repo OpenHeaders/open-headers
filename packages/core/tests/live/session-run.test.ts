@@ -12,6 +12,7 @@ import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import type { FetchAdapter } from '../../src/live/chain-runner';
 import { runChain } from '../../src/live/chain-runner';
+import type { ResolvedTemplate } from '../../src/live/criteria';
 import type { StepResponse } from '../../src/live/extractor';
 import type { StepProduct, WorkflowRunEvent, WorkflowRunFact } from '../../src/live/run-events';
 import { runFactOf } from '../../src/live/run-events';
@@ -213,12 +214,13 @@ function adapterOf(answer: () => StepResponse | Promise<StepResponse>): FetchAda
 async function resolveTemplate(
   template: string,
   stepCaptures: ReadonlyMap<string, ReadonlyMap<string, string>>,
-): Promise<string> {
-  return template.replace(/\{\{step\.([\w-]+)\.([\w-]+)\}\}/g, (_, stepId: string, name: string) => {
-    const value = stepCaptures.get(stepId)?.get(name);
-    if (value === undefined) throw new Error(`Variable step.${stepId}.${name} is not set.`);
-    return value;
+): Promise<ResolvedTemplate> {
+  const value = template.replace(/\{\{step\.([\w-]+)\.([\w-]+)\}\}/g, (_, stepId: string, name: string) => {
+    const captured = stepCaptures.get(stepId)?.get(name);
+    if (captured === undefined) throw new Error(`Variable step.${stepId}.${name} is not set.`);
+    return captured;
   });
+  return { value, sensitive: false };
 }
 
 function rig(steps?: unknown[]) {
@@ -969,6 +971,40 @@ describe('a call’s success criteria', () => {
       attemptsMade: 3,
     });
     expect(answered.sent).toBe(3);
+  });
+
+  describe('held to a value their resolver marks sensitive', () => {
+    const KEPT = { ...GET, successCriteria: [{ ...NAME, value: '{{vault.name}}' }] };
+    const LINE = 'Expected $.name to equal "{{vault.name}}"; got another value.';
+    const marked = async (): Promise<ResolvedTemplate> => ({ value: 'n-1', sensitive: true });
+    const old = () => adapterOf(() => response('{"name":"old"}'));
+
+    it('fail the step by the template as written, in the outcome and on the step', async () => {
+      const { start, settlementOf } = rig([KEPT]);
+      const outcome = await start({ adapter: old(), resolveTemplate: marked });
+
+      expect(outcome).toMatchObject({ ok: false, failedPhase: 'criteria', failedReason: LINE });
+      expect(settlementOf('device').settlement).toMatchObject({ state: 'failed', phase: 'criteria', reason: LINE });
+    });
+
+    it('say the same after each send of a poll', async () => {
+      const { start, events } = rig([{ ...KEPT, poll: { maxAttempts: 2, delayMs: 200 } }]);
+      const outcome = await start({ adapter: old(), resolveTemplate: marked });
+
+      expect(events.flatMap((event) => (event.type === 'attempt-end' ? [event.cause] : []))).toEqual([
+        { kind: 'criteria', message: LINE },
+      ]);
+      expect(outcome).toMatchObject({ ok: false, failedReason: `${LINE} (after 2 attempts)` });
+    });
+
+    it('pass as any other where the value holds', async () => {
+      const { start } = rig([KEPT]);
+      const outcome = await start({
+        adapter: adapterOf(() => response('{"name":"n-1"}')),
+        resolveTemplate: marked,
+      });
+      expect(outcome.ok).toBe(true);
+    });
   });
 
   it('stop a poll that would outlast its limit', async () => {

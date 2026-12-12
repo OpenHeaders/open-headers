@@ -328,6 +328,7 @@ function makeScope(over: Partial<WorkflowRunScope> = {}, device: DevicePlace = {
         : template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
       errors: [],
       heldBack: held && template.includes('{{step.reboot.commandId}}') ? 1 : 0,
+      sensitive: false,
     }),
     ...over,
   };
@@ -517,7 +518,9 @@ describe('a run that holds a session, in the page', () => {
   it('says how many references the scope held back in the template', async () => {
     const sessions = fakeSessions();
     const worker = fakeWorker({ onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY) });
-    const scope = makeScope({ templates: () => (template) => ({ result: template, errors: [], heldBack: 2 }) });
+    const scope = makeScope({
+      templates: () => (template) => ({ result: template, errors: [], heldBack: 2, sensitive: false }),
+    });
     const page = pageOver(worker, sessions.host, scope, async () => true);
 
     await page.press('wfdevice');
@@ -550,6 +553,7 @@ describe('a run that holds a session, in the page', () => {
           result: template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
           errors: [],
           heldBack: 0,
+          sensitive: false,
         };
       },
     });
@@ -561,6 +565,38 @@ describe('a run that holds a session, in the page', () => {
     expect(page.frames.at(-1)).toMatchObject({ fact: { ok: true } });
     expect(read).toEqual(['{{step.reboot.commandId}}', '{{step.reboot.commandId}}']);
     expect(leafHeld).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails a criterion on a value the scope marks sensitive by its template as written', async () => {
+    const keyed = makeWorkflow([
+      listenStep,
+      {
+        ...rebootStep,
+        successCriteria: [
+          {
+            kind: 'equals',
+            uid: 'critkey0',
+            extractor: { kind: 'json-path', path: '$.commandId' },
+            value: '{{vault.api_key}}',
+          },
+        ],
+      },
+    ]);
+    const worker = fakeWorker({ begin: { success: true, workflow: keyed, bypass: false } });
+    const scope = makeScope({
+      workflows: [keyed],
+      templates: () => () => ({ result: 'k-john-doe', errors: [], heldBack: 0, sensitive: true }),
+    });
+    const page = pageOver(worker, fakeSessions().host, scope, async () => false);
+
+    await page.press('wfdevice');
+
+    expect(worker.commits[0].outcome).toEqual({
+      kind: 'failed',
+      failedStepId: 'reboot',
+      failedPhase: 'criteria',
+      failedReason: 'Expected $.commandId to equal "{{vault.api_key}}"; got another value.',
+    });
   });
 
   it('ends the session it holds open when the page goes', async () => {

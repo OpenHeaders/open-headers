@@ -34,7 +34,7 @@ vi.mock('@openheaders/oracle/live/request-exec/chain-adapter', () => ({
   buildChainFetchAdapter: vi.fn(() => ({ executeStep: vi.fn() })),
 }));
 vi.mock('@openheaders/oracle/live/request-exec/chain-template-resolver', () => ({
-  createChainTemplateResolver: vi.fn(() => async (template: string) => template),
+  createChainTemplateResolver: vi.fn(() => async (template: string) => ({ value: template, sensitive: false })),
 }));
 vi.mock('@openheaders/oracle/live/mqtt-exec/run-session', () => ({
   createMqttRunSessionHost: vi.fn(() => ({ open: vi.fn() })),

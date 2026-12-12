@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { criteriaHoldTemplate, judgeCriteria, resolveCriteria } from '../../src/live/criteria';
+import { criteriaHoldTemplate, judgeCriteria, type ResolvedCriterion, resolveCriteria } from '../../src/live/criteria';
 import type { ExtractorSubject } from '../../src/live/extractor';
 import { subjectOfMessage } from '../../src/live/session-port';
 import type { Criterion } from '../../src/types/live';
@@ -32,7 +32,7 @@ const STATE: Criterion = {
   value: 'rebooting',
 };
 
-function reasonOf(criterion: Criterion, subject: ExtractorSubject = RESPONSE): string | null {
+function reasonOf(criterion: ResolvedCriterion, subject: ExtractorSubject = RESPONSE): string | null {
   const verdict = judgeCriteria([criterion], subject);
   return verdict.ok ? null : verdict.reason;
 }
@@ -96,6 +96,30 @@ describe('judging', () => {
     expect(reason).toBe(`Expected the body to equal "rebooting"; got "${'x'.repeat(120)}…".`);
   });
 
+  describe('a value that is not to be said', () => {
+    const KEPT: ResolvedCriterion = { ...STATE, value: 'k-john-doe', written: 'Bearer {{vault.api_key}}' };
+
+    it('names the template as written, and neither the value nor what was read against it', () => {
+      const reason = reasonOf(KEPT);
+      expect(reason).toBe('Expected $.state to equal "Bearer {{vault.api_key}}"; got another value.');
+      expect(reason).not.toContain('k-john-doe');
+      expect(reason).not.toContain('rebooting');
+    });
+
+    it('names the template where nothing could be read', () => {
+      expect(reasonOf({ ...KEPT, extractor: { kind: 'json-path', path: '$.since' } })).toBe(
+        'Expected $.since to equal "Bearer {{vault.api_key}}": Path "$.since" resolved to undefined.',
+      );
+    });
+
+    it('is judged by the value, not by the template', () => {
+      expect(reasonOf(KEPT, { ...RESPONSE, body: '{"state":"k-john-doe"}' })).toBeNull();
+      expect(reasonOf(KEPT, { ...RESPONSE, body: '{"state":"Bearer {{vault.api_key}}"}' })).toBe(
+        'Expected $.state to equal "Bearer {{vault.api_key}}"; got another value.',
+      );
+    });
+  });
+
   it('reads a session message as a response: its payload the body, its named fields the headers', () => {
     const topic: Criterion = {
       kind: 'equals',
@@ -129,11 +153,25 @@ describe('resolving', () => {
       [{ ...STATE, value: '{{step.reboot.state}}' }, pattern],
       async (template) => {
         asked.push(template);
-        return 'rebooting';
+        return { value: 'rebooting', sensitive: false };
       },
     );
     expect(asked).toEqual(['{{step.reboot.state}}']);
     expect(resolved).toEqual([STATE, pattern]);
+  });
+
+  it('keeps the template as written beside a value marked sensitive, and beside no other', async () => {
+    const resolved = await resolveCriteria(
+      [
+        { ...STATE, value: '{{vault.state}}' },
+        { ...STATE, uid: 'crtplain', value: '{{env.state}}' },
+      ],
+      async (template) => ({ value: 'rebooting', sensitive: template === '{{vault.state}}' }),
+    );
+    expect(resolved).toEqual([
+      { ...STATE, written: '{{vault.state}}' },
+      { ...STATE, uid: 'crtplain' },
+    ]);
   });
 
   it('says whether any value needs a host to resolve it', () => {

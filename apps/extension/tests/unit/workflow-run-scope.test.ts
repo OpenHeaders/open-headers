@@ -119,6 +119,40 @@ describe('a run’s scopes in the page', () => {
       result: 'devices/dev-1/status/cmd-7',
       errors: [],
       heldBack: 0,
+      sensitive: true,
+    });
+  });
+
+  it('says whether a value the scopes mark sensitive went into the result', () => {
+    const stepCaptures = new Map([['reboot', new Map([['commandId', 'cmd-7']])]]);
+    const resolve = makeScope(
+      {},
+      {
+        vault: {
+          schemaVersion: 5,
+          secrets: [{ uid: 'sec00001', kind: 'string', name: 'api_key', value: 'k-john-doe' }],
+        },
+        workspaceVariables: {
+          schemaVersion: 5,
+          variables: [{ uid: 'var00009', name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' }],
+        },
+        liveRegistry: new Map([
+          ['session', { value: 'live-john-doe', workflowUid: 'wfdevice' }],
+          ['region', { value: 'eu-west', workflowUid: 'wfdevice', isSensitive: false }],
+        ]),
+      },
+    ).templates({ environmentId: 'envstage', stepCaptures }, false);
+
+    expect(resolve('{{vault.api_key}}').sensitive).toBe(true);
+    expect(resolve('{{API_TOKEN}}').sensitive).toBe(true);
+    expect(resolve('{{live.session}}').sensitive).toBe(true);
+    expect(resolve('{{step.reboot.commandId}}').sensitive).toBe(true);
+    expect(resolve('{{env.DEVICE}}:{{vault.api_key}}').sensitive).toBe(true);
+    expect(resolve('devices/{{env.DEVICE}}/status in {{live.region}}')).toEqual({
+      result: 'devices/dev-1/status in eu-west',
+      errors: [],
+      heldBack: 0,
+      sensitive: false,
     });
   });
 
@@ -158,6 +192,7 @@ describe('a run’s scopes in the page', () => {
         result: 'devices/dev-1/status',
         errors: [],
         heldBack: 0,
+        sensitive: false,
       });
       const missed = resolve('{{env.MISSING}}');
       expect(missed.errors.map((error) => error.reference)).toEqual(['env.MISSING']);
@@ -171,6 +206,7 @@ describe('a run’s scopes in the page', () => {
         result: 'k-john-doe ws-john-doe cmd-7',
         errors: [],
         heldBack: 0,
+        sensitive: true,
       });
     });
   });

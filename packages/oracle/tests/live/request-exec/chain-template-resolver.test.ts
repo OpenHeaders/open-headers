@@ -11,6 +11,7 @@
 import type { ArrivalTrustRecord } from '@openheaders/core/arrival-trust';
 import { HeldTemplateError } from '@openheaders/core/live';
 import type { Collection, Environment, Vault, WorkspaceVariables } from '@openheaders/core/types';
+import type { LiveRegistry } from '@openheaders/core/variables';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOTHING: ArrivalTrustRecord = { workspaceHeld: false, heldCollections: [] };
@@ -52,9 +53,10 @@ vi.mock('../../../src/entity/files-store', () => ({
   getFileBlob: async () => null,
   listFiles: async () => [],
 }));
+const liveValues = vi.fn<() => LiveRegistry>(() => new Map());
 vi.mock('../../../src/rule-engine/variables-resolver', () => ({
-  getLiveRegistrySnapshot: () => new Map(),
-  getLiveRegistrySnapshotForWorkspace: () => new Map(),
+  getLiveRegistrySnapshot: () => liveValues(),
+  getLiveRegistrySnapshotForWorkspace: () => liveValues(),
 }));
 
 import { createChainTemplateResolver } from '../../../src/live/request-exec/chain-template-resolver';
@@ -78,6 +80,55 @@ beforeEach(() => {
     },
   ]);
   requestCollections.mockReturnValue([]);
+  liveValues.mockReturnValue(new Map());
+});
+
+describe('what the resolver says of a value the scopes mark sensitive', () => {
+  beforeEach(() => {
+    vault.mockReturnValue({
+      schemaVersion: 5,
+      secrets: [{ uid: 'sec00001', kind: 'string', name: 'api_key', value: 'k-john-doe' }],
+    });
+    wsVars.mockReturnValue({
+      schemaVersion: 5,
+      variables: [
+        { uid: 'var00001', name: 'DEVICE', value: 'dev-1', type: 'default' },
+        { uid: 'var00004', name: 'API_TOKEN', value: 'ws-john-doe', type: 'secret' },
+      ],
+    });
+    liveValues.mockReturnValue(
+      new Map([
+        ['session', { value: 'live-john-doe', workflowUid: 'wfdevice' }],
+        ['region', { value: 'eu-west', workflowUid: 'wfdevice', isSensitive: false }],
+      ]),
+    );
+  });
+
+  it('says so for a vault entry, a variable marked secret, a live value and a capture of the run', async () => {
+    const resolve = createChainTemplateResolver();
+    const captures = new Map([['reboot', new Map([['command', 'reboot']])]]);
+
+    expect(await resolve('{{vault.api_key}}', captures, CONTEXT)).toEqual({ value: 'k-john-doe', sensitive: true });
+    expect(await resolve('{{API_TOKEN}}', captures, CONTEXT)).toEqual({ value: 'ws-john-doe', sensitive: true });
+    expect(await resolve('{{live.session}}', captures, CONTEXT)).toEqual({ value: 'live-john-doe', sensitive: true });
+    expect(await resolve('{{step.reboot.command}}', captures, CONTEXT)).toEqual({ value: 'reboot', sensitive: true });
+  });
+
+  it('says so where one reference among several is marked', async () => {
+    const resolve = createChainTemplateResolver();
+    expect(await resolve('{{DEVICE}}:{{vault.api_key}}', new Map(), CONTEXT)).toEqual({
+      value: 'dev-1:k-john-doe',
+      sensitive: true,
+    });
+  });
+
+  it('says no for a plain variable and a live value marked plain', async () => {
+    const resolve = createChainTemplateResolver();
+    expect(await resolve('{{DEVICE}} of {{env.OWNER}} in {{live.region}}', new Map(), CONTEXT)).toEqual({
+      value: 'dev-1 of John Doe in eu-west',
+      sensitive: false,
+    });
+  });
 });
 
 describe('a run’s resolver for a template outside a request', () => {
@@ -85,8 +136,10 @@ describe('a run’s resolver for a template outside a request', () => {
     const resolve = createChainTemplateResolver();
     const captures = new Map([['reboot', new Map([['command', 'reboot']])]]);
 
-    expect(await resolve('devices/{{DEVICE}}/status', captures, CONTEXT)).toBe('devices/dev-1/status');
-    expect(await resolve('{{env.OWNER}} sent {{step.reboot.command}}', captures, CONTEXT)).toBe('John Doe sent reboot');
+    expect((await resolve('devices/{{DEVICE}}/status', captures, CONTEXT)).value).toBe('devices/dev-1/status');
+    expect((await resolve('{{env.OWNER}} sent {{step.reboot.command}}', captures, CONTEXT)).value).toBe(
+      'John Doe sent reboot',
+    );
   });
 
   it('reads a capture made after its first template', async () => {
@@ -96,7 +149,7 @@ describe('a run’s resolver for a template outside a request', () => {
 
     captures.set('rename', new Map([['name', 'n-1']]));
 
-    expect(await resolve('{{step.rename.name}}', captures, CONTEXT)).toBe('n-1');
+    expect((await resolve('{{step.rename.name}}', captures, CONTEXT)).value).toBe('n-1');
   });
 
   it('has no collection in reach', async () => {
@@ -165,9 +218,10 @@ describe('the same resolver on a workspace this device holds back', () => {
 
   it('still resolves what the device does not keep secret', async () => {
     const resolve = createChainTemplateResolver();
-    expect(await resolve('devices/{{DEVICE}}/status for {{env.OWNER}}', new Map(), CONTEXT)).toBe(
-      'devices/dev-1/status for John Doe',
-    );
+    expect(await resolve('devices/{{DEVICE}}/status for {{env.OWNER}}', new Map(), CONTEXT)).toEqual({
+      value: 'devices/dev-1/status for John Doe',
+      sensitive: false,
+    });
   });
 
   it('leaves a reference nothing answers a plain miss, by its own line', async () => {
@@ -192,6 +246,6 @@ describe('the same resolver on a workspace this device holds back', () => {
 
     expect(
       await createChainTemplateResolver()('{{vault.api_key}} {{API_TOKEN}} {{step.reboot.command}}', captures, CONTEXT),
-    ).toBe('k-john-doe ws-john-doe reboot');
+    ).toEqual({ value: 'k-john-doe ws-john-doe reboot', sensitive: true });
   });
 });

@@ -30,7 +30,6 @@ import { heldSendLine } from '../arrival-trust';
 import type { LiveHeldBack } from '../types';
 import type {
   ChainWorkflow,
-  Criterion,
   ExpectWorkflowStep,
   KnownWorkflowStep,
   ListenWorkflowStep,
@@ -38,7 +37,7 @@ import type {
   SessionWorkflowStep,
 } from '../types/live';
 import type { ChainExecutionContext } from './chain-runner';
-import { judgeCriteria, resolveCriteria } from './criteria';
+import { judgeCriteria, type ResolvedCriterion, type ResolvedTemplate, resolveCriteria } from './criteria';
 import { applyExtractor } from './extractor';
 import { templateFailurePhase } from './held-template';
 import {
@@ -118,7 +117,7 @@ export function createSessionStepRunner(deps: {
   /** The run's one capture map, handed to each session by reference. */
   stepCaptures: ReadonlyMap<string, ReadonlyMap<string, string>>;
   context: ChainExecutionContext;
-  resolveText: (template: string) => Promise<string>;
+  resolveText: (template: string) => Promise<ResolvedTemplate>;
   now: () => number;
   timer: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Aborted when a person stops the run. Absent for a run nothing can stop. */
@@ -285,7 +284,7 @@ export function createSessionStepRunner(deps: {
         : { ...fail(why.reason), phase: why.phase };
     }
     const hold = holdOf(step.on);
-    let criteria: Criterion[];
+    let criteria: ResolvedCriterion[];
     try {
       criteria = await resolveCriteria(step.match, resolveText);
     } catch (error) {
@@ -359,7 +358,7 @@ export function createSessionStepRunner(deps: {
         if (listening === undefined && step.on !== trigger.id) continue;
         let address: string | null = null;
         try {
-          if (step.address !== undefined) address = await resolveText(step.address);
+          if (step.address !== undefined) address = (await resolveText(step.address)).value;
         } catch (error) {
           unarmed.set(step.id, { reason: messageOf(error), phase: templateFailurePhase(error, 'expect') });
           continue;

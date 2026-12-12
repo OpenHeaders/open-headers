@@ -47,6 +47,7 @@ export {
   refusesSend,
   resolveTemplate,
   resolveVariable,
+  tookSensitiveValue,
   VariableResolver,
 } from './resolver';
 export type { RuleResolution } from './rule-resolver';

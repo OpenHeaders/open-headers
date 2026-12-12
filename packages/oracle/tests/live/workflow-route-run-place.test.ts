@@ -35,7 +35,7 @@ vi.mock('../../src/live/request-exec/chain-adapter', () => ({
   buildChainFetchAdapter: h.buildChainFetchAdapter,
 }));
 vi.mock('../../src/live/request-exec/chain-template-resolver', () => ({
-  createChainTemplateResolver: () => async (template: string) => template,
+  createChainTemplateResolver: () => async (template: string) => ({ value: template, sensitive: false }),
 }));
 vi.mock('../../src/live/request-exec/oauth-refresh', () => ({
   buildRefreshOAuthHook: h.buildRefreshOAuthHook,

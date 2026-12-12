@@ -36,7 +36,7 @@ vi.mock('@openheaders/oracle/live/live-variable-store', () => ({
 
 // The run's template resolver loads the variables resolver, which reads the cache store stubbed above.
 vi.mock('@openheaders/oracle/live/request-exec/chain-template-resolver', () => ({
-  createChainTemplateResolver: () => async (template: string) => template,
+  createChainTemplateResolver: () => async (template: string) => ({ value: template, sensitive: false }),
 }));
 
 vi.mock('@openheaders/oracle/live/execution-policy-resolver', () => ({

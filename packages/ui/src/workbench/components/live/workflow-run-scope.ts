@@ -25,7 +25,7 @@ import {
 } from '@openheaders/core/execution-place';
 import type { ScriptPackageModule } from '@openheaders/core/scripts';
 import type { ExecutionPlaceRole, LiveWorkflow, MqttRequest } from '@openheaders/core/types';
-import { type ResolutionError, resolveTemplate } from '@openheaders/core/variables';
+import { type ResolutionError, resolveTemplate, tookSensitiveValue } from '@openheaders/core/variables';
 import {
   buildRendererResolver,
   type RendererResolverInputs,
@@ -67,6 +67,8 @@ export interface ResolvedRunTemplate {
   errors: ResolutionError[];
   /** How many of its references this device held back; 0 where the workspace is not held. */
   heldBack: number;
+  /** Whether a value the scopes mark sensitive went into the result. */
+  sensitive: boolean;
 }
 
 export interface WorkflowRunScopeInputs {
@@ -106,8 +108,8 @@ export function makeWorkflowRunScope(inputs: WorkflowRunScopeInputs): WorkflowRu
       resolver.setStepCaptures(run.stepCaptures);
       if (!held) {
         return (template) => {
-          const { result, errors } = resolver.resolveTemplate(template);
-          return { result, errors, heldBack: 0 };
+          const { result, errors, variables } = resolver.resolveTemplate(template);
+          return { result, errors, heldBack: 0, sensitive: tookSensitiveValue(variables) };
         };
       }
       const hold = holdLookups({
@@ -119,9 +121,9 @@ export function makeWorkflowRunScope(inputs: WorkflowRunScopeInputs): WorkflowRu
         defaultEnvironmentId: inputs.resolver.defaultEnvironmentId,
       };
       return (template) => {
-        const { result, errors } = resolveTemplate(template, hold.flat, hold.scoped, environments);
+        const { result, errors, variables } = resolveTemplate(template, hold.flat, hold.scoped, environments);
         const heldBack = errors.filter((error) => hold.took(error.namespace, error.variableName)).length;
-        return { result, errors, heldBack };
+        return { result, errors, heldBack, sensitive: tookSensitiveValue(variables) };
       };
     },
   };

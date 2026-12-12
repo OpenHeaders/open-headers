@@ -21,6 +21,11 @@ export interface TemplateVariable {
   isSensitive?: boolean;
 }
 
+/** Whether a value its source marked sensitive went into a template's result. */
+export function tookSensitiveValue(variables: readonly TemplateVariable[]): boolean {
+  return variables.some((variable) => variable.isSensitive === true);
+}
+
 /**
  * Resolve a single variable using a lookup function.
  * Standalone version for cases where you don't need the full VariableResolver.

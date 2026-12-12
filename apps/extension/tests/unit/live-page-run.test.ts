@@ -547,7 +547,7 @@ describe('the one commit of a run that lived in the page', () => {
 describe('a run in the worker', () => {
   it('resolves a criterion that reads a capture, where it was refused before its first step', async () => {
     executeForLiveChainMock.mockResolvedValue(answer(REBOOT_BODY));
-    resolveTemplateMock.mockResolvedValue('cmd-7');
+    resolveTemplateMock.mockResolvedValue({ value: 'cmd-7', sensitive: true });
     const checked: WorkflowStep = {
       uid: 'stpcheck',
       id: 'check',

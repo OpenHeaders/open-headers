@@ -7,6 +7,10 @@
  * `equals` value is a template, resolved once before anything is judged;
  * judging is then pure and synchronous, so every candidate message is
  * held to the same values.
+ *
+ * A value that took something its resolver marks sensitive is judged as
+ * any other and never said: the sentence names the template as written,
+ * and not what was read against it.
  */
 
 import type { Criterion, Extractor, StatusMatch } from '../types/live';
@@ -14,6 +18,17 @@ import { applyExtractor, type ExtractorSubject } from './extractor';
 import { matchStatus } from './gate-evaluator';
 
 export type CriteriaVerdict = { ok: true } | { ok: false; reason: string };
+
+/** A template as resolved, and whether a value its resolver marks sensitive went into it. */
+export interface ResolvedTemplate {
+  value: string;
+  sensitive: boolean;
+}
+
+type EqualsCriterion = Extract<Criterion, { kind: 'equals' }>;
+
+/** A criterion ready to judge. `written`: the template of an `equals` whose value is not to be said. */
+export type ResolvedCriterion = Exclude<Criterion, EqualsCriterion> | (EqualsCriterion & { written?: string });
 
 /** Whether any criterion's value holds a template for the host to resolve. */
 export function criteriaHoldTemplate(criteria: readonly Criterion[]): boolean {
@@ -23,17 +38,22 @@ export function criteriaHoldTemplate(criteria: readonly Criterion[]): boolean {
 /** The criteria with every `equals` value resolved. */
 export async function resolveCriteria(
   criteria: readonly Criterion[],
-  resolve: (template: string) => Promise<string>,
-): Promise<Criterion[]> {
-  const resolved: Criterion[] = [];
+  resolve: (template: string) => Promise<ResolvedTemplate>,
+): Promise<ResolvedCriterion[]> {
+  const resolved: ResolvedCriterion[] = [];
   for (const criterion of criteria) {
-    resolved.push(criterion.kind === 'equals' ? { ...criterion, value: await resolve(criterion.value) } : criterion);
+    if (criterion.kind !== 'equals') {
+      resolved.push(criterion);
+      continue;
+    }
+    const { value, sensitive } = await resolve(criterion.value);
+    resolved.push(sensitive ? { ...criterion, value, written: criterion.value } : { ...criterion, value });
   }
   return resolved;
 }
 
 /** Hold a subject to resolved criteria: every one must hold; the first that does not is the reason. */
-export function judgeCriteria(criteria: readonly Criterion[], subject: ExtractorSubject): CriteriaVerdict {
+export function judgeCriteria(criteria: readonly ResolvedCriterion[], subject: ExtractorSubject): CriteriaVerdict {
   for (const criterion of criteria) {
     const reason = unmetReason(criterion, subject);
     if (reason !== null) return { ok: false, reason };
@@ -43,7 +63,7 @@ export function judgeCriteria(criteria: readonly Criterion[], subject: Extractor
 
 const SEEN_VALUE_LIMIT = 120;
 
-function unmetReason(criterion: Criterion, subject: ExtractorSubject): string | null {
+function unmetReason(criterion: ResolvedCriterion, subject: ExtractorSubject): string | null {
   if (criterion.kind === 'status') {
     if (subject.status === undefined) return 'A session message has no status.';
     if (matchStatus(subject.status, criterion.match)) return null;
@@ -56,9 +76,12 @@ function unmetReason(criterion: Criterion, subject: ExtractorSubject): string | 
     case 'exists':
       return extracted.ok ? null : `Expected ${what} to exist: ${extracted.message}`;
     case 'equals': {
-      const expected = `Expected ${what} to equal "${criterion.value}"`;
+      const expected = `Expected ${what} to equal "${criterion.written ?? criterion.value}"`;
       if (!extracted.ok) return `${expected}: ${extracted.message}`;
-      return extracted.value === criterion.value ? null : `${expected}; got "${seen(extracted.value)}".`;
+      if (extracted.value === criterion.value) return null;
+      return criterion.written === undefined
+        ? `${expected}; got "${seen(extracted.value)}".`
+        : `${expected}; got another value.`;
     }
     case 'matches': {
       const expected = `Expected ${what} to match /${criterion.pattern}/`;
