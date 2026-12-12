@@ -83,18 +83,20 @@ interface OnNone {
 
 /**
  * Whether the window follows the tab in front (`follow`) — the window's own
- * choice: off in every new window, and gone with it — and the turn-on of
- * following its tab is asked for Debug mode under (`followId`): one ask for
- * every tab the window moves to. Turned off, the tab the window is left on
- * stays under that ask until a press holds a tab anew.
+ * choice, on in a new window unless the person last turned it off — and the
+ * turn-on of following its tab is asked for Debug mode under (`followId`):
+ * one ask for every tab the window moves to, made when the window opens
+ * following or when its switch is turned on. Turned off, the tab the window
+ * is left on stays under that ask until a press holds a tab anew.
  */
 type Following =
   | { readonly follow: true; readonly followId: string }
   | { readonly follow: false; readonly followId: string | null };
 
 /**
- * The session the window had when following was last turned on (`null`
- * when it held no tab, and until a first turn-on). That tab keeps it for the
+ * The session the window had when following was last turned on — at its
+ * opening, for a window that opened following (`null` when it held no tab,
+ * and until a first turn-on). That tab keeps it for the
  * turn-on; every other tab's session is named by the turn-on itself.
  */
 interface TurnedOnAt {

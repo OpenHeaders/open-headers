@@ -14,8 +14,10 @@
  *      request the second tab makes is listed, one the first tab makes
  *      is not.
  *   3. The ask for the first tab again moves it back the same way.
- *   4. Following the tab in front is off in a new window and is the
- *      window's own choice: the switch on its page turns it on, another
+ *   4. Following the tab in front is the window's own choice — off in a
+ *      new window of a person who last turned it off, as here; the default
+ *      is `inspector-window-follow-choice.spec.ts`'s: the switch on its
+ *      page turns it on, another
  *      extension page and a panel address typed by hand — which shows no
  *      such switch — do not, and a move to another tab keeps it as chosen.
  *   5. With following on the window moves, in place, to a web page that
@@ -515,8 +517,11 @@ test.beforeAll(async () => {
   const extensionId = sw.url().split('/')[2]!;
   workbenchPage = await context.newPage();
   workbench = await WorkbenchPage.open(workbenchPage, extensionId);
-  // The panel's tour would lie over the list on a fresh profile.
-  await workbenchPage.evaluate(() => chrome.storage.local.set({ panelOnboardingCompleted: true }));
+  // The panel's tour would lie over the list on a fresh profile. The person of these legs last turned
+  // following off: their window opens on its tab and stays there until its switch is turned on.
+  await workbenchPage.evaluate(() =>
+    chrome.storage.local.set({ panelOnboardingCompleted: true, 'oh.inspectorWindow.followChoice': false }),
+  );
   // The ask waits for the background's start; the start has its own budget here.
   await expect(async () => {
     const res = await workbench.rpc<{ snapshot?: { cdp?: object } }>('getStatusSnapshot');
@@ -596,7 +601,7 @@ function askFollow(page: Page, follow: boolean): Promise<{ ok: boolean }> {
   return page.evaluate((on) => chrome.runtime.sendMessage({ type: 'setInspectorWindowFollow', follow: on }), follow);
 }
 
-test('following is the window’s own choice, off until its own page turns it on', async () => {
+test('following is the window’s own choice: off, as last left, until its own page turns it on', async () => {
   expect(await hold()).toMatchObject({ tabId: first.id, follow: false });
 
   // Another extension page, and a panel address typed by hand, are not the window.

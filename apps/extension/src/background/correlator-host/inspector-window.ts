@@ -23,9 +23,13 @@
  * there.
  *
  * Following the tab in front is the window's own choice, kept with the
- * hold: off in every new window, taken only from the tab that shows the
- * window, and gone with it. It is no setting — nothing synced and nothing
- * remote turns it on. While it is on, the hold moves to a tab that stays in
+ * hold and taken only from the tab that shows the window. A new window
+ * follows unless the person last turned following off: each turn of the
+ * switch is kept on this device (`inspector-window-follow-choice`), and the
+ * next window opens as they left it. It is no setting — nothing synced and
+ * nothing remote turns it on. A window that opens following is under an ask
+ * of its own from its first tab, as one whose switch was turned on there.
+ * While it is on, the hold moves to a tab that stays in
  * front (`inspector-window-follow` names it) as a press moves it, without
  * bringing the window forward; and the window outlives its tab — it holds
  * none until one comes in front. A tab it comes back to under the same
@@ -72,6 +76,7 @@ import { getBrowserAPI } from '@/types/browser';
 import { isTrackableUrl } from '../modules/url-utils';
 import type { FollowedTab } from './cdp-asks';
 import { focusedWindow, followedSession, heldByEdit, tabToFollow, whyStays } from './inspector-window-follow';
+import { keepFollowChoice, readFollowChoice } from './inspector-window-follow-choice';
 import type { TabInFront } from './tab-in-front';
 
 const PANEL_PAGE = 'panel.html';
@@ -328,21 +333,19 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         await focus(windowId);
         return { ok: true };
       }
+      const follows = await readFollowChoice();
       try {
         const created = await api.windows.create({ url: panelUrlFor(tabId), type: 'popup', ...WINDOW_SIZE });
         const windowTabId = created?.tabs?.[0]?.id;
         if (created?.id === undefined || windowTabId === undefined) return { ok: false, reason: 'failed' };
-        begin({
-          windowId: created.id,
-          windowTabId,
-          tabId,
-          token: crypto.randomUUID(),
-          follow: false,
-          followId: null,
-          followFrom: null,
-          incognito,
-          unsaved: false,
-        });
+        const token = crypto.randomUUID();
+        const onTab = { windowId: created.id, windowTabId, tabId, token, incognito, unsaved: false };
+        // A window that follows opens under its own ask, made on the tab it opens on.
+        begin(
+          follows
+            ? { ...onTab, follow: true, followId: crypto.randomUUID(), followFrom: { tabId, token } }
+            : { ...onTab, follow: false, followId: null, followFrom: null },
+        );
         // Until the person is in a browser window again, the one the press came from is where they were last.
         if (focused === null) keepFocused(tab.windowId);
         return { ok: true };
@@ -361,6 +364,8 @@ export function startInspectorWindow(options: InspectorWindowOptions): Inspector
         setHold(
           follow ? { ...hold, follow: true, followId: crypto.randomUUID(), followFrom } : { ...hold, follow: false },
         );
+        // The next window opens as the person left this one.
+        await keepFollowChoice(follow);
       }
       return true;
     },

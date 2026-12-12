@@ -4,7 +4,8 @@
  * window whose hold a press elsewhere moves to another tab — its page is
  * not loaded again — a hold that is a session of its tab and ends with
  * either tab. Following the tab in front is the window's own choice, kept
- * with the hold and taken only from the tab that shows the window; while it
+ * with the hold and taken only from the tab that shows the window: a new
+ * window follows unless the person last turned following off; while it
  * is on the hold moves to a tab that stays in front, and the window outlives
  * its tab, holding none until one comes in front. A tab it comes back to
  * under the same turn-on is the session it left. Beside the hold it says
@@ -24,6 +25,7 @@ import type { TabInFront } from '@/background/correlator-host/tab-in-front';
 const KEY = 'oh.inspectorWindow';
 const STAYS_KEY = 'oh.inspectorWindow.stays';
 const FOCUSED_KEY = 'oh.inspectorWindow.focused';
+const CHOICE_KEY = 'oh.inspectorWindow.followChoice';
 const PANEL = 'chrome-extension://test-id/panel.html?ohInspectTabId=';
 const PAGE = 'https://app.openheaders.io/dashboard';
 /** How long a tab stays in front before a following window moves to it. */
@@ -35,6 +37,8 @@ interface Browser {
   /** The tabs that are really there, by id. */
   tabs: Map<number, { id: number; url: string; incognito: boolean; windowId?: number }>;
   stored: Record<string, unknown>;
+  /** What the extension keeps on this device, across browser sessions. */
+  local: Record<string, unknown>;
   nextWindow: number;
   updated: Set<UpdatedListener>;
   create: ReturnType<typeof vi.fn>;
@@ -59,6 +63,8 @@ function installBrowser(): void {
       [9, { id: 9, url: 'chrome://extensions/', incognito: false }],
     ]),
     stored: {},
+    // The person last turned following off: a window opens on its tab and stays there.
+    local: { [CHOICE_KEY]: false },
     nextWindow: 100,
     updated: new Set(),
     create: vi.fn(async ({ url }: { url: string }) => {
@@ -82,7 +88,7 @@ function installBrowser(): void {
   const api = chrome as unknown as {
     tabs: Record<string, unknown>;
     windows: Record<string, unknown>;
-    storage: { session: Record<string, unknown> };
+    storage: { session: Record<string, unknown>; local: Record<string, unknown> };
   };
   api.tabs.get = vi.fn(async (tabId: number) => {
     const tab = browser.tabs.get(tabId);
@@ -103,6 +109,10 @@ function installBrowser(): void {
   });
   api.storage.session.remove = vi.fn(async (key: string) => {
     delete browser.stored[key];
+  });
+  api.storage.local.get = vi.fn(async (key: string) => (key in browser.local ? { [key]: browser.local[key] } : {}));
+  api.storage.local.set = vi.fn(async (items: Record<string, unknown>) => {
+    Object.assign(browser.local, items);
   });
 }
 
@@ -365,8 +375,145 @@ describe('the end of the hold', () => {
   });
 });
 
+describe('a new window, by the person’s last choice', () => {
+  /** A device where the switch was never turned. */
+  beforeEach(() => {
+    browser.local = {};
+  });
+
+  it('follows where no choice was kept: under an ask of its own from the tab it opens on, no session of the tab', async () => {
+    expect(await start().open(5)).toEqual({ ok: true });
+
+    const token = heldToken();
+    const turnOn = heldFollowId();
+    expect(turnOn).toEqual(expect.any(String));
+    expect(turnOn).not.toBe(token);
+    expect(browser.stored[KEY]).toEqual(
+      kept({ token, follow: true, followId: turnOn, followFrom: { tabId: 5, token } }),
+    );
+    expect(onSessions).not.toHaveBeenCalled();
+    expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 5, turnOn });
+    expect(onSessionStart.mock.calls).toEqual([[5, token, expect.any(Number)]]);
+  });
+
+  it.each([
+    ['an on', true, true],
+    ['an off', false, false],
+    ['a word that is no choice', 'off', true],
+  ])('opens by %s kept on the device', async (_what, choice, follows) => {
+    browser.local = { [CHOICE_KEY]: choice };
+
+    await start().open(5);
+    expect(heldFollow()).toBe(follows);
+  });
+
+  it('follows where the device’s record cannot be read', async () => {
+    (chrome.storage.local.get as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('no storage'));
+
+    await start().open(5);
+    expect(heldFollow()).toBe(true);
+  });
+
+  it('keeps each turn of the window’s switch, and nothing at the opening', async () => {
+    const window = start();
+    await window.open(5);
+    expect(browser.local).toEqual({});
+
+    await window.setFollow(1100, false);
+    expect(browser.local).toEqual({ [CHOICE_KEY]: false });
+
+    await window.setFollow(1100, true);
+    expect(browser.local).toEqual({ [CHOICE_KEY]: true });
+  });
+
+  it('keeps nothing of a switch that was not turned, nor of a turn another tab asks for', async () => {
+    const window = start();
+    await window.open(5);
+
+    expect(await window.setFollow(1100, true)).toBe(true);
+    expect(await window.setFollow(5, false)).toBe(false);
+    expect(await window.setFollow(undefined, false)).toBe(false);
+    expect(browser.local).toEqual({});
+    expect(heldFollow()).toBe(true);
+  });
+
+  it('takes a turn of the switch where the device’s record cannot be written', async () => {
+    (chrome.storage.local.set as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('no storage'));
+    const window = start();
+    await window.open(5);
+
+    expect(await window.setFollow(1100, false)).toBe(true);
+    expect(heldFollow()).toBe(false);
+    expect(browser.local).toEqual({});
+  });
+
+  it('opens the next window as the person left the last one', async () => {
+    const window = start();
+    await window.open(5);
+    await window.setFollow(1100, false);
+    closeTab(1100);
+    expect(browser.stored[KEY]).toBeUndefined();
+
+    await window.open(6);
+    expect(browser.stored[KEY]).toEqual(kept({ windowId: 101, windowTabId: 1101, tabId: 6, token: heldToken() }));
+
+    await window.setFollow(1101, true);
+    closeTab(1101);
+    await window.open(5);
+    expect(heldFollow()).toBe(true);
+    expect(heldFollowId()).toEqual(expect.any(String));
+  });
+
+  describe('once it has opened following', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('moves to a tab that stays in front, and comes back to the session it opened with', async () => {
+      const window = start();
+      await window.open(5);
+      const opened = heldToken();
+      const turnOn = heldFollowId();
+
+      window.noteTabInFront(inFront(6));
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(browser.stored[KEY]).toEqual(
+        kept({
+          tabId: 6,
+          token: `${turnOn}:6`,
+          follow: true,
+          followId: turnOn,
+          followFrom: { tabId: 5, token: opened },
+        }),
+      );
+      expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 6, turnOn });
+
+      window.noteTabInFront(inFront(5));
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(heldToken()).toBe(opened);
+      expect(onSessions).not.toHaveBeenCalled();
+    });
+
+    it('turned off, leaves its tab under the ask it opened with', async () => {
+      const window = start();
+      await window.open(5);
+      const turnOn = heldFollowId();
+
+      await window.setFollow(1100, false);
+      expect(heldFollow()).toBe(false);
+      expect(heldFollowId()).toBe(turnOn);
+      expect(onFollowed).toHaveBeenLastCalledWith({ tabId: 5, turnOn });
+      expect(onSessions).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe('following the tab in front', () => {
-  it('is off in a new window', async () => {
+  it('is off in a new window of a person who last turned it off', async () => {
     await start().open(5);
 
     expect(heldFollow()).toBe(false);
@@ -428,17 +575,19 @@ describe('following the tab in front', () => {
     expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1100, tabId: 6, follow: true });
   });
 
-  it('ends with the window: a new window starts with it off', async () => {
+  it('outlives the window as the person’s choice: a new window opens with it on, under a new ask', async () => {
     const window = start();
     await window.open(5);
     await window.setFollow(1100, true);
+    const turnOn = heldFollowId();
     closeTab(1100);
 
     await window.open(5);
-    expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1101, follow: false });
+    expect(browser.stored[KEY]).toMatchObject({ windowTabId: 1101, follow: true });
+    expect(heldFollowId()).not.toBe(turnOn);
     // The tab that showed the window that is gone is no longer the one that may ask.
-    expect(await window.setFollow(1100, true)).toBe(false);
-    expect(heldFollow()).toBe(false);
+    expect(await window.setFollow(1100, false)).toBe(false);
+    expect(heldFollow()).toBe(true);
   });
 });
 
