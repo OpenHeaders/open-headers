@@ -268,6 +268,21 @@ describe('the Headers section’s "Send again ▾"', () => {
     expect(send.mock.calls).toEqual([['r1', true]]);
   });
 
+  it('says "Send again" on the question’s yes, and takes the question away once Cancel closed it', async () => {
+    hostAnswers({ ok: true, status: 200 });
+    draw({ requestId: 'r1', ask: { method: 'POST' } });
+
+    fireEvent.click(button());
+    fireEvent.click(screen.getByTestId('send-again-menu-only'));
+    await vi.waitFor(() => expect(yes()).toBeTruthy());
+    expect(yes().textContent).toBe('Send again');
+    // The button that asked says its question is open, and no longer once it closed.
+    expect(button().className).toContain('ant-popover-open');
+
+    fireEvent.click(screen.getByText('Cancel'));
+    await vi.waitFor(() => expect(button().className).not.toContain('ant-popover-open'));
+  });
+
   it('stays, grey, for a request that cannot be sent again: a press opens the card that says why', () => {
     const send = hostAnswers({ ok: true, status: 200 });
     draw({ requestId: 'r1', cannot: 'page-gone' });

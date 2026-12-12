@@ -31,7 +31,7 @@ import {
   type TabKeeping,
 } from '@openheaders/ui/panel/data/tab-debug-standing';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { App } from 'antd';
+import { App, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePage, makeRow, type RowOverrides } from '../__factories__/lifecycle';
@@ -526,6 +526,18 @@ describe('the ways to have a request made again', () => {
     expect((screen.getByTestId('send-again') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('starts over for another request: what a press on the last one came to is not said of it', async () => {
+    hostAnswers({ ok: false, reason: 'page-gone' });
+    const view = render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+    fireEvent.click(screen.getByTestId('send-again'));
+    await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(PAGE_GONE));
+    expect(screen.queryByTestId('send-again')).toBeNull();
+
+    view.rerender(<RequestAgainActions sendAgain={{ requestId: 'r2' }} reload={reload} />);
+    expect(screen.queryByTestId('send-again-cannot')).toBeNull();
+    expect((screen.getByTestId('send-again') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('takes the reason of a press that sent nothing away at the next press', async () => {
     let settle: (answer: SendAgainAnswer) => void = () => {};
     const send = vi
@@ -786,6 +798,54 @@ describe('the row menu’s "Send again"', () => {
     expect(screen.getByTestId('send-again-why').textContent).toBe(NOT_SENT);
   });
 
+  it('says nothing after a send that went', async () => {
+    const send = hostAnswers({ ok: true, status: 200 });
+    openMenu(finished({ documentId: 'D1' }), shown({ documentId: 'D1' }));
+
+    fireEvent.click(first());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    // Long enough for a message to be drawn, as a refusal's is.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(screen.queryByText(NOT_SENT)).toBeNull();
+    expect(document.querySelector('.ant-message-notice')).toBeNull();
+  });
+
+  it('keeps the card as the pointer leaves while something in it holds the focus, and not after', () => {
+    hostAnswers({ ok: true, status: 200 });
+    const row = withNoFeed(finished({ documentId: 'D1', method: 'POST' }));
+    openMenu(row, shown({ documentId: 'D1' }), 'nothing');
+
+    fireEvent.mouseEnter(greyItem());
+    const way = screen.getByRole('button', { name: 'way: nothing' });
+    way.focus();
+    fireEvent.mouseLeave(greyItem());
+    expect(screen.getByTestId('send-again-why')).toBeTruthy();
+
+    way.blur();
+    fireEvent.mouseLeave(greyItem());
+    expect(screen.queryByTestId('send-again-why')).toBeNull();
+  });
+
+  it('opens a popup of the card’s own control inside the card, so a press on it is a press in the menu', async () => {
+    const control = (
+      <Popover content="Turn Debug mode on for this tab?" trigger="click">
+        <button type="button">way</button>
+      </Popover>
+    );
+    render(
+      <TabDebugStandingContext.Provider value={{ keeping: 'nothing', control }}>
+        <RowSendAgainWhy reason="debugger-off" />
+      </TabDebugStandingContext.Provider>,
+    );
+
+    fireEvent.mouseEnter(greyItem());
+    fireEvent.click(screen.getByRole('button', { name: 'way' }));
+    const popup = await screen.findByText('Turn Debug mode on for this tab?');
+    expect(screen.getByTestId('send-again-why').contains(popup)).toBe(true);
+  });
+
   it('is not listed on a host that cannot have a request made again', () => {
     openMenu(finished({ documentId: 'D1' }), shown({ documentId: 'D1' }));
 
@@ -829,6 +889,20 @@ describe('the question a row’s menu leaves in its place', () => {
     expect(send).toHaveBeenCalledWith('r1', true);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(PAGE_GONE)).toBeTruthy();
+  });
+
+  it('stands where the menu stood', async () => {
+    hostAnswers({ ok: true, status: 200 });
+    render(
+      <App>
+        <RowSendAgainAsk state={{ ...state, x: 120, y: 80 }} onClose={() => {}} />
+      </App>,
+    );
+
+    await screen.findByText(QUESTION);
+    const anchor = document.querySelector('.dt-point-anchor') as HTMLElement;
+    expect(anchor.style.left).toBe('120px');
+    expect(anchor.style.top).toBe('80px');
   });
 });
 

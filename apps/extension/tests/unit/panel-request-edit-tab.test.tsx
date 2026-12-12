@@ -16,6 +16,7 @@ import { registerCapability, unregisterCapability } from '@openheaders/core/capa
 import type {
   EditedRequest,
   RequestToEditAnswer,
+  SendAgainAnswer,
   SendAgainRequest,
   SendEditedAnswer,
 } from '@openheaders/core/request-lifecycle';
@@ -23,6 +24,11 @@ import type { DrawRequestDetails } from '@openheaders/ui/panel/components/reques
 import { RequestEditTab } from '@openheaders/ui/panel/components/request-edit/RequestEditTab';
 import { hostEditsAndSends, type SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
 import type { RequestEditInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
+import {
+  type TabDebugStanding,
+  TabDebugStandingContext,
+  type TabKeeping,
+} from '@openheaders/ui/panel/data/tab-debug-standing';
 import type { UseInspectorEditorGroupsApi } from '@openheaders/ui/panel/data/use-inspector-editor-groups';
 import { type TabSaveRefMap, useTabCloseGuard } from '@openheaders/ui/panel/data/use-tab-close-guard';
 import { AwarenessIdentityProvider } from '@openheaders/ui/shared/awareness';
@@ -31,8 +37,9 @@ import {
   __resetStoreForTests,
   configureSettingsStorage,
   initSettingsStore,
+  set,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -107,26 +114,44 @@ const drawRequestDetails: DrawRequestDetails = (requestId, section, onSectionCha
   </div>
 );
 
-function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | null } = {}) {
+/** How Debug mode stands on the tab, with its way drawn as a button that says what keeps the requests. */
+function standing(keeping: TabKeeping): TabDebugStanding {
+  return { keeping, control: <button type="button">way: {keeping}</button> };
+}
+
+function renderTab(over: { findSentRequest?: (sent: SentRequest) => string | null; keeping?: TabKeeping } = {}) {
   const onDirtyChange = vi.fn();
-  render(
+  const drawn = (keeping: TabKeeping | null) => (
     <App>
       <AwarenessIdentityProvider value={identity}>
-        <RequestEditTab
-          tab={TAB}
-          onDirtyChange={onDirtyChange}
-          findSentRequest={over.findSentRequest ?? (() => null)}
-          drawRequestDetails={drawRequestDetails}
-        />
+        <TabDebugStandingContext.Provider value={keeping === null ? null : standing(keeping)}>
+          <RequestEditTab
+            tab={TAB}
+            onDirtyChange={onDirtyChange}
+            findSentRequest={over.findSentRequest ?? (() => null)}
+            drawRequestDetails={drawRequestDetails}
+          />
+        </TabDebugStandingContext.Provider>
       </AwarenessIdentityProvider>
-    </App>,
+    </App>
   );
-  return { onDirtyChange };
+  const view = render(drawn(over.keeping ?? null));
+  /** What keeps the tab's requests changes. */
+  const keptBy = (keeping: TabKeeping): void => view.rerender(drawn(keeping));
+  return { onDirtyChange, keptBy };
 }
 
 const sendButton = (): Promise<HTMLElement> => screen.findByTestId('oh-request-edit-send', {}, { timeout: 5000 });
 /** The question's own confirming button. */
 const yes = (): HTMLButtonElement => document.querySelector('.dt-send-again-ask .ant-btn-primary') as HTMLButtonElement;
+/** What the question says. */
+const asked = (): string => document.querySelector('.dt-send-again-ask')?.textContent ?? '';
+const copyRoot = (): HTMLElement => screen.getByTestId('oh-request-edit');
+/** ⌘ or Ctrl with Enter, pressed on a part of the copy; `false` once the copy took the key for itself. */
+const chord = (on: Element, held: 'metaKey' | 'ctrlKey' = 'metaKey'): boolean =>
+  fireEvent.keyDown(on, { key: 'Enter', [held]: true });
+const sendWaits = (): boolean => screen.getByTestId('oh-request-edit-send').classList.contains('ant-btn-loading');
+const settled = (): Promise<void> => act(async () => {});
 
 beforeEach(async () => {
   __resetStoreForTests();
@@ -138,6 +163,7 @@ afterEach(() => {
   cleanup();
   unregisterCapability('readRequestToEdit');
   unregisterCapability('sendEditedRequest');
+  unregisterCapability('sendRequestAgain');
   __resetStoreForTests();
 });
 
@@ -330,6 +356,124 @@ describe('a request that can be sent again', () => {
   });
 });
 
+describe('the copy’s Send', () => {
+  const posted = (): SendAgainRequest =>
+    asRead({ method: 'POST', headers: [['content-type', 'application/json']], body: { content: '{}', encoding: '' } });
+
+  it('sends a HEAD at the press, with no question', async () => {
+    const { send } = hostHands({ ok: true, request: asRead({ method: 'HEAD' }) });
+    renderTab();
+    fireEvent.click(await sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[2]).toBe(false);
+    expect(yes()).toBeNull();
+  });
+
+  it('reads a method written small as the method it is: the question names it, and the row is looked for under it, from the press on', async () => {
+    const before = Date.now();
+    hostHands({ ok: true, request: { ...posted(), method: 'patch' } });
+    const findSentRequest = vi.fn((_sent: SentRequest): string | null => null);
+    renderTab({ findSentRequest });
+    fireEvent.click(await sendButton());
+    await waitFor(() => expect(yes()).toBeTruthy());
+    expect(asked()).toContain('The page makes this PATCH request again.');
+    fireEvent.click(yes());
+    await waitFor(() => expect(findSentRequest).toHaveBeenCalled());
+    const sent = findSentRequest.mock.lastCall?.[0];
+    expect(sent?.method).toBe('PATCH');
+    expect(sent?.sinceMs).toBeGreaterThanOrEqual(before);
+    expect(sent?.sinceMs).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('with the asking stopped by its tick, sends one that may change something at the press, on the standing yes', async () => {
+    // The tick is kept on a host that sends again, as the one that hands a request over for an edit is.
+    registerCapability('sendRequestAgain', async (): Promise<SendAgainAnswer> => ({ ok: true, status: 200 }));
+    set('devpanelNetwork.askBeforeSendAgain', false);
+    const { send } = hostHands({ ok: true, request: posted() });
+    renderTab();
+    fireEvent.click(await sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[2]).toBe(true);
+    expect(yes()).toBeNull();
+  });
+
+  it('sends on ⌘ or Ctrl with Enter from any part of the copy, and that part never hears the key', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    renderTab();
+    await sendButton();
+    const part = screen.getByRole('tab', { name: /Headers/ });
+    const heard = vi.fn();
+    part.addEventListener('keydown', heard);
+
+    expect(chord(part)).toBe(false);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sendWaits()).toBe(false));
+    expect(chord(part, 'ctrlKey')).toBe(false);
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing on Enter alone, nor on ⌘ or Ctrl with another key', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    renderTab();
+    await sendButton();
+    const part = screen.getByRole('tab', { name: /Headers/ });
+    fireEvent.keyDown(part, { key: 'Enter' });
+    fireEvent.keyDown(part, { key: 'k', metaKey: true });
+    fireEvent.keyDown(part, { key: 'k', ctrlKey: true });
+    await settled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('asks on the chord before one that may change something, and sends it on the yes', async () => {
+    const { send } = hostHands({ ok: true, request: posted() });
+    renderTab();
+    await sendButton();
+    chord(copyRoot());
+    await waitFor(() => expect(yes()).toBeTruthy());
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(yes());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[2]).toBe(true);
+  });
+
+  it('sends on Enter in the address field', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    renderTab();
+    await sendButton();
+    const address = copyRoot().querySelector<HTMLElement>('[role="combobox"][contenteditable="true"]');
+    if (address === null) throw new Error('the copy draws no address field');
+    fireEvent.keyDown(address, { key: 'Enter' });
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  });
+
+  it('while a send is on its way the Send waits, another press sends nothing more, and nothing stands where the answer shows', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    let answer: (sent: SendEditedAnswer) => void = () => {};
+    send.mockImplementationOnce(
+      () =>
+        new Promise<SendEditedAnswer>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderTab({ findSentRequest: () => 'r2' });
+    fireEvent.click(await sendButton());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(sendWaits()).toBe(true);
+    expect(screen.queryByTestId('oh-request-edit-answer-empty')).toBeNull();
+    expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
+
+    chord(copyRoot());
+    fireEvent.click(screen.getByTestId('oh-request-edit-send'));
+    await settled();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer({ ok: true, status: 200, url: ADDRESS }));
+    expect((await screen.findByTestId('oh-request-edit-answer')).textContent).toContain('details of r2');
+    await waitFor(() => expect(sendWaits()).toBe(false));
+  });
+});
+
 describe('a request that cannot be sent again', () => {
   it('is not opened: the tab says why, and offers no Send', async () => {
     hostHands({ ok: false, reason: 'in-flight' });
@@ -351,6 +495,72 @@ describe('a request that cannot be sent again', () => {
     renderTab();
     const says = await screen.findByTestId('oh-request-edit-cannot-open');
     expect(says.textContent).toBe('This request could not be sent again.');
+  });
+});
+
+describe('what keeps the tab’s requests, and the copy', () => {
+  const MADE_UNDER_DEBUG_MODE = 'This request was made with Debug mode on: turn it on to send it again.';
+
+  it('keeps a copy once read: it is not read again when what keeps the requests changes', async () => {
+    const { read } = hostHands({ ok: true, request: asRead() });
+    const { keptBy } = renderTab({ keeping: 'nothing' });
+    await sendButton();
+    keptBy('debug-mode');
+    await settled();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('oh-request-edit-send')).toBeTruthy();
+  });
+
+  it('reads a request that could not be opened again when what keeps the requests changes, and opens it once it can be sent', async () => {
+    const read = vi
+      .fn<(requestId: string) => Promise<RequestToEditAnswer>>()
+      .mockResolvedValueOnce({ ok: false, reason: 'debugger-off' })
+      .mockResolvedValue({ ok: true, request: asRead() });
+    registerCapability('readRequestToEdit', read);
+    const { keptBy } = renderTab({ keeping: 'nothing' });
+    await screen.findByTestId('oh-request-edit-cannot-open');
+    keptBy('debug-mode');
+    await sendButton();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('oh-request-edit-cannot-open')).toBeNull();
+  });
+
+  it('takes no answer of a read that a newer one came after', async () => {
+    let late: (answer: RequestToEditAnswer) => void = () => {};
+    const read = vi
+      .fn<(requestId: string) => Promise<RequestToEditAnswer>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<RequestToEditAnswer>((resolve) => {
+            late = resolve;
+          }),
+      )
+      .mockResolvedValue({ ok: true, request: asRead() });
+    registerCapability('readRequestToEdit', read);
+    const { keptBy } = renderTab({ keeping: 'nothing' });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    keptBy('debug-mode');
+    await sendButton();
+    await act(async () => late({ ok: false, reason: 'in-flight' }));
+    expect(screen.queryByTestId('oh-request-edit-cannot-open')).toBeNull();
+    expect(screen.getByTestId('oh-request-edit-send')).toBeTruthy();
+  });
+
+  it('says why a request cannot be opened with the way to Debug mode, where Debug mode is the way', async () => {
+    hostHands({ ok: false, reason: 'debugger-off' });
+    renderTab({ keeping: 'nothing' });
+    const says = await screen.findByTestId('oh-request-edit-cannot-open');
+    expect(says.textContent).toContain(MADE_UNDER_DEBUG_MODE);
+    expect(within(says).getByRole('button', { name: 'way: nothing' })).toBeTruthy();
+  });
+
+  it('says why a send was refused with the way to Debug mode, where Debug mode is the way', async () => {
+    hostHands({ ok: true, request: asRead() }, { ok: false, reason: 'debugger-off' });
+    renderTab({ keeping: 'nothing' });
+    fireEvent.click(await sendButton());
+    const says = await screen.findByTestId('oh-request-edit-cannot');
+    expect(says.textContent).toContain(MADE_UNDER_DEBUG_MODE);
+    expect(within(says).getByRole('button', { name: 'way: nothing' })).toBeTruthy();
   });
 });
 
