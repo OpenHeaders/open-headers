@@ -19,7 +19,8 @@
  * the fact or the field that reads it, for a page that adds one and
  * takes one. A field its schema can
  * require says where that schema lists the names it requires
- * (`requiredAt`), for a page that marks it; a field its part writes
+ * (`requiredAt`), for a page that marks it, and one that says so itself
+ * where it says it (`requiredSaidAt`): a parameter; a field its part writes
  * itself says where (`at`), for a page that writes under it what it
  * does not say yet. A field that says more than its line holds says it
  * by sections of its own (`sections`), which stand under the line: the
@@ -193,6 +194,14 @@ export interface SpecCardField {
    * text's root down to the list's key, which may not be written yet.
    */
   requiredAt?: readonly string[];
+  /**
+   * Where the text writes that the field is required as a word of the
+   * field's own — a parameter's, a header's — when the part writes the
+   * field itself and a page can say it and say it no longer: the names
+   * from the text's root down to the keyword, which may not be written
+   * yet.
+   */
+  requiredSaidAt?: readonly string[];
   /**
    * What the field says by sections of its own, which stand under its
    * line and its description: the examples a parameter and a header

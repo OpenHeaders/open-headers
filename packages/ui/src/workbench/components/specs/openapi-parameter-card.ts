@@ -4,9 +4,14 @@
  * a call must carry it and its description. One written as a reference
  * is read through it and says the reusable part it stands for, with
  * where the reference is written where its holder writes it itself. One
- * its holder writes in place says where its schema's values are written;
- * one read through a reference, and one an operation takes from its
- * path item, is another part's to change and says no place.
+ * its holder writes in place says where its schema's values are written,
+ * where its description is, and where it says a call must carry it, for
+ * a page that ticks it (`openapi-flags`) — which a parameter carried in
+ * the path does not say, the format asking every one of those to be
+ * required. How its value is written out it says beside its type, each
+ * after its keyword. One read through a reference, and one an operation
+ * takes from its path item, is another part's to change and says no
+ * place.
  *
  * The examples a parameter and a header give stand under its line, by
  * their names (`openapi-example-card`); one written in place says where
@@ -36,13 +41,15 @@
 import { type OpenApiCardReader, type OpenApiPartCard, schemaSection, usedBySection } from './openapi-card-readings';
 import { EXAMPLES_HEADING, examplesByName, givenExamples } from './openapi-example-card';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
-import { OPENAPI_HEADER_PLACE } from './openapi-parameters';
+import { OPENAPI_REQUIRED } from './openapi-flags';
+import { OPENAPI_HEADER_PLACE, OPENAPI_PATH_PLACE } from './openapi-parameters';
 import type { OpenApiFollowed } from './openapi-reading';
 import { schemaFacts, schemaType } from './schema-fields';
 import {
   fieldsSection,
   partsSection,
   plainField,
+  type SpecCardFact,
   type SpecCardField,
   type SpecCardHeading,
   type SpecCardNote,
@@ -50,7 +57,7 @@ import {
 } from './spec-card-shapes';
 import { isRecord, list, own, text } from './spec-doc-values';
 import { heldBy, placeUnder, takesItemAt } from './spec-reading';
-import { described, describedAt, fieldsIfAny, lineFields, standsFor, unread } from './spec-reading-card';
+import { describedAt, fieldsIfAny, lineFields, standsFor, unread, writtenAt } from './spec-reading-card';
 
 const PARAMETERS_HEADING: SpecCardHeading = { kind: 'label', label: 'parameters' };
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
@@ -68,6 +75,9 @@ const ENTRY_READ: ReadonlySet<string> = new Set([
   OPENAPI_EXAMPLE,
   OPENAPI_EXAMPLES,
 ]);
+
+/** The keywords a parameter says how its value is written out under. */
+const WRITTEN_OUT: readonly string[] = ['style', 'explode'];
 
 /** The schema a parameter or a header is of, and the names it is written under where the entry writes one. */
 interface SaidSchema {
@@ -96,27 +106,50 @@ function exampleSections(reader: OpenApiCardReader, entry: OpenApiFollowed): Spe
   return given.examples.length > 0 ? [examplesByName(given)] : [];
 }
 
+/** How an entry says its value is written out, each after its keyword, saying where the entry writes it itself. */
+function writtenOutFacts({ reading }: OpenApiCardReader, entry: OpenApiFollowed): SpecCardFact[] {
+  return WRITTEN_OUT.flatMap((keyword) => {
+    const said = text(own(entry.value, keyword));
+    if (said === undefined) return [];
+    const at = writtenAt(reading, entry, keyword);
+    return [{ keyword, text: said, ...(at !== undefined ? { at } : {}) }];
+  });
+}
+
+/**
+ * Where an entry written in place says a call must carry it, where the
+ * text takes the word there and takes it out. None for a parameter
+ * carried in the path: the format asks it to be required.
+ */
+function requiredSaidAt({ reading }: OpenApiCardReader, entry: OpenApiFollowed): readonly string[] | undefined {
+  if (text(own(entry.value, 'in')) === OPENAPI_PATH_PLACE) return undefined;
+  const at = placeUnder(entry, OPENAPI_REQUIRED);
+  return at !== undefined && reading.takesEntryAt(at) ? at : undefined;
+}
+
 /**
  * A parameter or a header as a field. One written in place says where
  * its schema's type and what the schema says beside it are written, for
- * a page that writes one anew, and where it is written itself, where
- * the text takes a field under it. The examples it gives stand under
- * it.
+ * a page that writes one anew, where its description is, where it says
+ * a call must carry it, and where it is written itself, where the text
+ * takes a field under it. The examples it gives stand under it.
  */
 function entryField(reader: OpenApiCardReader, name: string, entry: OpenApiFollowed): SpecCardField {
   const { reading, dialect, namesAt } = reader;
   const { schema, under } = saidSchema(entry.value);
   const at = under !== undefined ? placeUnder(entry, ...under) : undefined;
   const written = placeUnder(entry);
+  const required = requiredSaidAt(reader, entry);
   const examples = exampleSections(reader, entry);
   return {
     name,
     type: schemaType(dialect, schema, at),
-    facts: schemaFacts(dialect, schema, at),
-    required: own(entry.value, 'required') === true,
+    facts: [...schemaFacts(dialect, schema, at), ...writtenOutFacts(reader, entry)],
+    required: own(entry.value, OPENAPI_REQUIRED) === true,
     deprecated: own(entry.value, 'deprecated') === true,
     ...standsFor(reading, entry, namesAt),
-    ...described(entry.value),
+    ...describedAt(reading, entry),
+    ...(required !== undefined ? { requiredSaidAt: required } : {}),
     ...(written !== undefined && reading.takesFieldsAt(written) ? { at: written } : {}),
     ...(examples.length > 0 ? { sections: examples } : {}),
   };

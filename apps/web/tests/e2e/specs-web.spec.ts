@@ -4397,7 +4397,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
 
   // A parameter the operation writes itself gives an example as a content type does. With none, its line
   // ends with the fold that holds its one example: pressed, the example is written as the parameter's last
-  // line and stands under it, in the list a content type's have, the fold gone. "Add" under its name writes
+  // line and stands under it, in the list a content type's have, its fold a field shorter. "Add" under its name writes
   // one more under a name typed, the first then under the format's word for it; the shown one's name is a
   // press, though a parameter stands in a list. The page's undo key takes each back, a step each.
   const tagFold = parameter('tag').getByTestId('spec-visual-field-more-press');
@@ -4408,7 +4408,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await tagFold.click();
   await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="example"]').click();
   await expect(tagNames).toHaveText(['Example']);
-  await expect(tagFold).toHaveCount(0);
+  await expect(tagFold).toHaveText('More fields3');
   await expect(tagUnder.getByTestId('spec-visual-data').locator('.view-lines')).toHaveText('"value"');
   await tagUnder.getByTestId('spec-visual-entry-add').click();
   await tagUnder.getByTestId('spec-visual-entry-input').fill('archived');
@@ -4426,7 +4426,33 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(tagNames).toHaveText(['Example']);
   await page.keyboard.press(undo);
   await expect(tagUnder).toHaveCount(0);
-  await expect(tagFold).toContainText('More fields');
+  await expect(tagFold).toHaveText('More fields4');
+
+  // Its line ends with the tick that says a call must carry it: a press writes the word as the parameter's
+  // last line, a second takes the line out, and the operation stays the open one. The fold writes how its
+  // value is written out too â€” the style its place reads where none is said, beside its type â€” and the
+  // page's undo key takes it back.
+  const tagTick = parameter('tag').getByTestId('spec-visual-mark');
+  await expect(tagTick).not.toBeChecked();
+  await tagTick.click();
+  await expect(tagTick).toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await tagTick.click();
+  await expect(tagTick).not.toBeChecked();
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  const tagFacts = parameter('tag').locator('.oh-spec-card-prop-facts');
+  // The fold stands open from the press above.
+  await expect(parameter('tag').getByTestId('spec-visual-field-more')).toHaveAttribute('data-open', 'true');
+  await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="style"]').click();
+  await expect(tagFacts).toHaveText('style: form');
+  await expect(tagFold).toHaveText('More fields3');
+  await page.keyboard.press(undo);
+  await expect(tagFacts).toHaveCount(0);
+  await expect(tagFold).toHaveText('More fields4');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  // It holds fields still, so it stays open until its own press closes it.
+  await tagFold.click();
+  await expect(parameter('tag').getByTestId('spec-visual-field-more')).toHaveAttribute('data-open', 'false');
 
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
   // is the name its line reads.

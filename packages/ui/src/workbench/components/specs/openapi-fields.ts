@@ -9,9 +9,11 @@
  * (`openapi-insert`).
  *
  * A field the format takes one of a set under says the set: the place a
- * parameter is carried in, a security scheme's type, and where a key a
- * scheme asks for is carried. True or false is the text's syntax's to
- * say, wherever it is written.
+ * parameter is carried in, a security scheme's type, where a key a
+ * scheme asks for is carried, and the way a parameter's value is
+ * written out, which goes by the place the parameter says it is carried
+ * in. True or false is the text's syntax's to say, wherever it is
+ * written.
  *
  * A field that names or lists other parts — an operation's tags, its
  * parameters, the schemes it asks for, a response's links — is not
@@ -28,8 +30,11 @@
  * (`openapi-examples`): where it is written in place it takes its
  * summary, the one line read over its value. Nor is a parameter an
  * operation or a path lists, or a header a response says: written in
- * place, each takes its one example with no name — and no more yet. A
- * part gives its examples one way and never both, so a field the part
+ * place, each takes its description, that it is deprecated and its one
+ * example with no name, and a parameter how its value is written out.
+ * That a call must carry one is its row's to tick and no field here
+ * (`openapi-flags`); its name and its place are what it is listed by.
+ * A part gives its examples one way and never both, so a field the part
  * says another way is none it lacks (`unless`).
  *
  * Any other part is known by where it is written: an item of `servers`
@@ -79,6 +84,16 @@ const DOCS_URL = 'https://openheaders.com/docs';
 const PARAMETER_PLACES = ['path', 'query', 'header', 'cookie'] as const;
 const KEY_PLACES = ['query', 'header', 'cookie'] as const;
 const SCHEME_TYPES = ['apiKey', 'http', 'mutualTLS', 'oauth2', 'openIdConnect'] as const;
+/**
+ * The ways a parameter's value is written out, by the place a call
+ * carries it in, the format's own for the place first. A place that
+ * takes one way alone has none to pick and is not named: a header, a
+ * cookie.
+ */
+const STYLES: Readonly<Record<string, readonly string[]>> = {
+  path: ['simple', 'label', 'matrix'],
+  query: ['form', 'spaceDelimited', 'pipeDelimited', 'deepObject'],
+};
 
 const summary = (part: string) => plain('summary', `${part} summary`);
 const description = (part: string) => plain('description', `${part} description`);
@@ -89,8 +104,37 @@ const SCHEMA = under('schema', 'string', ['type: string']);
 const CONTENT = under('content', 'application/json', ['application/json:', '  schema:', '    type: object']);
 /** The one example a parameter and a header give with no name, where they name none. */
 const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: OPENAPI_EXAMPLES };
+const EXPLODE = plain('explode', 'true');
 
-/** What a part of each kind can say, in the order its object lists them; a kind not named here says none yet. */
+/**
+ * How a parameter's value is written out: its style, where the place it
+ * is carried in takes more than one, and whether the values of a list
+ * or an object are each written apart.
+ */
+function writtenOut(place: string | undefined): readonly Field[] {
+  const styles = place !== undefined && Object.hasOwn(STYLES, place) ? STYLES[place] : undefined;
+  return styles === undefined ? [EXPLODE] : [plain('style', styles[0], styles), EXPLODE];
+}
+
+/** What a reusable parameter can say, in the order its object lists them. */
+function parameterFields(place: string | undefined): readonly Field[] {
+  return [
+    plain('name', 'newParameter'),
+    plain('in', 'query', PARAMETER_PLACES),
+    description('Parameter'),
+    REQUIRED,
+    DEPRECATED,
+    ...writtenOut(place),
+    SCHEMA,
+    EXAMPLE,
+  ];
+}
+
+/**
+ * What a part of each kind can say, in the order its object lists them;
+ * a kind not named here says none yet. A parameter's go by its place
+ * (`parameterFields`).
+ */
 const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
   servers: [
     plain('url', 'https://api.openheaders.com'),
@@ -109,15 +153,6 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
   ],
   pathItems: [summary('Path'), description('Path')],
   securitySchemes: [plain('type', 'http', SCHEME_TYPES), description('Security scheme')],
-  parameters: [
-    plain('name', 'newParameter'),
-    plain('in', 'query', PARAMETER_PLACES),
-    description('Parameter'),
-    REQUIRED,
-    DEPRECATED,
-    SCHEMA,
-    EXAMPLE,
-  ],
   headers: [description('Header'), REQUIRED, DEPRECATED, SCHEMA, EXAMPLE],
   responses: [description('Response'), CONTENT],
   requestBodies: [description('Request body'), CONTENT, REQUIRED],
@@ -128,13 +163,19 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
 /** What an example given by name says over its value, where it is read. */
 const NAMED_EXAMPLE: readonly Field[] = [summary('Example')];
 
-/** What a parameter and a header written in place, with no row of their own, take from a page. */
-const ENTRY: readonly Field[] = [EXAMPLE];
+type Entry = 'parameter' | 'header';
 
-/** Whether a place is a parameter's or a header's, wherever the document writes one. */
-function isEntry(path: readonly string[]): boolean {
+/** What a parameter and a header written in place, with no row of their own, take from a page. */
+function entryFields(entry: Entry, place: string | undefined): readonly Field[] {
+  return entry === 'parameter'
+    ? [description('Parameter'), DEPRECATED, ...writtenOut(place), EXAMPLE]
+    : [description('Header'), DEPRECATED, EXAMPLE];
+}
+
+/** Which of the two a place is, wherever the document writes one; null for any other place. */
+function entryAt(path: readonly string[]): Entry | null {
   const held = openApiHeldAt(path);
-  return held === 'parameter' || held === 'header';
+  return held === 'parameter' || held === 'header' ? held : null;
 }
 
 /** What a security scheme can say beside its type and description, by the type it says it is. */
@@ -168,15 +209,29 @@ function kindAt(path: readonly string[]): OpenApiPartKind | null {
   return verb !== undefined && isOpenApiOperationVerb(verb) && isPathItem(path.slice(0, -1)) ? 'operations' : null;
 }
 
-function fieldsOf(kind: OpenApiPartKind, type: string | undefined): readonly Field[] {
+/** What the value written at a place says that its fields go by, and the version its text says it is of. */
+interface Written extends SchemaSaid {
+  version: string | undefined;
+  /** Where a call carries it, as a parameter says. */
+  place: string | undefined;
+}
+
+function fieldsOf(kind: OpenApiPartKind, { type, place }: Pick<Written, 'type' | 'place'>): readonly Field[] {
+  if (kind === 'parameters') return parameterFields(place);
   const fields = FIELDS[kind] ?? [];
   if (kind !== 'securitySchemes' || type === undefined || !Object.hasOwn(SCHEME_FIELDS, type)) return fields;
   return [...fields, ...SCHEME_FIELDS[type]];
 }
 
-/** What the value written at a place says that its fields go by, and the version its text says it is of. */
-interface Written extends SchemaSaid {
-  version: string | undefined;
+/**
+ * What a part that is no schema is listed with: one of a kind what its
+ * kind does, a parameter and a header written in place their own.
+ */
+function partFieldsAt(path: readonly string[], said: Pick<Written, 'type' | 'place'>): readonly Field[] {
+  const kind = kindAt(path);
+  if (kind !== null) return fieldsOf(kind, said);
+  const entry = entryAt(path);
+  return entry !== null ? entryFields(entry, said.place) : [];
 }
 
 /**
@@ -187,9 +242,7 @@ interface Written extends SchemaSaid {
 function listedAt(path: readonly string[], said: Written): readonly Field[] {
   if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.version, said);
   if (openApiExampleAt(path) === 'named') return NAMED_EXAMPLE;
-  const kind = kindAt(path);
-  if (kind !== null) return fieldsOf(kind, said.type);
-  return isEntry(path) ? ENTRY : [];
+  return partFieldsAt(path, said);
 }
 
 /** What the value written at a place can say: what it is listed with, less what it says another way already. */
@@ -207,7 +260,12 @@ export function openApiLackedFields(reading: OpenApiReading, at: readonly string
   const written = valueAt(reading.root, at);
   if (!isRecord(written) || refOf(written) !== undefined || !reading.takesFieldsAt(at)) return [];
   const says = (keyword: string) => Object.hasOwn(written, keyword);
-  const said: Written = { type: text(own(written, 'type')), says, version: text(reading.root.openapi) };
+  const said: Written = {
+    type: text(own(written, 'type')),
+    says,
+    version: text(reading.root.openapi),
+    place: text(own(written, 'in')),
+  };
   return fieldsAt(at, said)
     .filter((field) => !says(field.keyword))
     .map((field) => ({ path: at, keyword: field.keyword }));
@@ -215,22 +273,21 @@ export function openApiLackedFields(reading: OpenApiReading, at: readonly string
 
 /**
  * The values the format takes at a place, where the place is a field of
- * a part that takes one of a set and no other; null for any other
- * place.
+ * a part, or of a parameter written in place, that takes one of a set
+ * and no other; null for any other place.
  */
 export function openApiFieldValues(reading: OpenApiReading, at: readonly string[]): readonly string[] | null {
   const path = at.slice(0, -1);
-  const kind = kindAt(path);
   const written = valueAt(reading.root, path);
-  if (kind === null || !isRecord(written)) return null;
-  const field = fieldsOf(kind, text(own(written, 'type'))).find((known) => known.keyword === at[at.length - 1]);
-  return field?.oneOf ?? null;
+  if (!isRecord(written)) return null;
+  const said = { type: text(own(written, 'type')), place: text(own(written, 'in')) };
+  return partFieldsAt(path, said).find((known) => known.keyword === at[at.length - 1])?.oneOf ?? null;
 }
 
-/** The type a part says it is of, as the text's syntax reads it. */
-function typeWritten(part: YAMLMap): string | undefined {
-  const type = findPair(part, 'type')?.value;
-  return isScalar(type) && typeof type.value === 'string' ? type.value : undefined;
+/** The word a part says under a keyword, as the text's syntax reads it: its type, the place a call carries it in. */
+function wordWritten(part: YAMLMap, keyword: string): string | undefined {
+  const word = findPair(part, keyword)?.value;
+  return isScalar(word) && typeof word.value === 'string' ? word.value : undefined;
 }
 
 /** The version a text says it is of, as the text's syntax reads it: a text, or the number it reads as. */
@@ -250,9 +307,10 @@ export function openApiFieldSnippet(root: YAMLMap, { path, keyword }: SpecPartFi
   const written = yamlMappingAt(root, path);
   if (written === null || findPair(written, '$ref') !== null || findPair(written, keyword) !== null) return null;
   const said: Written = {
-    type: typeWritten(written),
+    type: wordWritten(written, 'type'),
     says: (known) => findPair(written, known) !== null,
     version: versionWritten(root),
+    place: wordWritten(written, 'in'),
   };
   return fieldsAt(path, said).find((known) => known.keyword === keyword)?.snippet ?? null;
 }

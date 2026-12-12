@@ -73,7 +73,12 @@
  * line with a tick and the word that says its schema requires it
  * (`SpecVisualMark`), ticked where the schema's list names it: a tick
  * asks the tab for the property's name written into that list, or
- * taken out of it, and the row stays open the same way.
+ * taken out of it, and the row stays open the same way. A parameter
+ * and a header an open row's part writes in place end their line with
+ * the same tick, ticked where the entry says a call must carry it: a
+ * tick asks the tab for that word written under the entry, or taken
+ * out of it — but not on a parameter carried in the path, which says
+ * the word alone.
  *
  * The values such a schema allows are chips where the card reads them
  * (`SpecVisualMembers`): the page asks by where the list is written
@@ -205,6 +210,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type DrawData,
   type DrawEntries,
+  type DrawFlag,
   type DrawList,
   type DrawMark,
   type DrawMore,
@@ -440,6 +446,15 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, onMember],
+  );
+  const drawFlag = useMemo<DrawFlag | undefined>(
+    () =>
+      takesParts
+        ? (at, said, word) => (
+            <SpecVisualMark word={word} marked={said} onMarked={(held) => onEntry({ path: at, held })} />
+          )
+        : undefined,
+    [takesParts, onEntry],
   );
   /** A value of the head's own line: a press where the text writes it and takes an edit, text otherwise. */
   const headValue = (at: readonly string[] | undefined, text: string) =>
@@ -805,6 +820,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawList={drawList}
         drawText={drawText}
         drawMark={drawMark}
+        drawFlag={drawFlag}
         drawMore={drawMore}
         drawWays={drawWays}
         drawName={drawName}

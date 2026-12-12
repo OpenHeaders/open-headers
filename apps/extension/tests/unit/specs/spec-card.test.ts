@@ -408,6 +408,9 @@ describe('an operation’s card', () => {
         required: false,
         deprecated: false,
         description: 'Only the notes carrying this tag',
+        // Its description says where it is written, and so does the word that a call must carry it.
+        descriptionAt: ['paths', '/notes', 'get', 'parameters', '0', 'description'],
+        requiredSaidAt: ['paths', '/notes', 'get', 'parameters', '0', 'required'],
         place: 'query',
         // And where it is written itself, where the text takes what it does not say yet.
         at: ['paths', '/notes', 'get', 'parameters', '0'],
@@ -421,6 +424,7 @@ describe('an operation’s card', () => {
         ],
         required: false,
         deprecated: false,
+        requiredSaidAt: ['paths', '/notes', 'get', 'parameters', '1', 'required'],
         place: 'query',
         at: ['paths', '/notes', 'get', 'parameters', '1'],
       },
@@ -628,6 +632,8 @@ describe('an operation’s card', () => {
         required: true,
         deprecated: false,
         description: 'The id of the note to read',
+        descriptionAt: ['paths', '/notes/{noteId}', 'get', 'parameters', '0', 'description'],
+        // One carried in the path says no place for the word that it is required: the format asks it to be.
         place: 'path',
         at: ['paths', '/notes/{noteId}', 'get', 'parameters', '0'],
       },
@@ -1227,6 +1233,32 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const [through] = turnsOf(named);
     expect(through.writtenAt).toBeUndefined();
     expect(through.kind === 'lines' ? through.at : null).toBeUndefined();
+  });
+
+  it('says how a parameter written in place writes its value out beside its type, and where it says a call must carry it; one named by a reference says no place', () => {
+    const SAID = '          description: Only the notes carrying this tag\n';
+    const tag = ['paths', '/notes', 'get', 'parameters', '1'];
+    const styled = NOTES_HTTP.replace(
+      SAID,
+      `${SAID}          style: pipeDelimited\n          explode: false\n          required: true\n`,
+    );
+    if (styled === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    const list = cardAt(styled, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:get']);
+    const [limit, said] = fieldsOf(labelled(list, 'parameters'));
+    expect(said).toMatchObject({
+      name: 'tag',
+      required: true,
+      requiredSaidAt: [...tag, 'required'],
+      descriptionAt: [...tag, 'description'],
+      facts: [
+        { keyword: 'style', text: 'pipeDelimited', at: [...tag, 'style'] },
+        { keyword: 'explode', text: 'false', at: [...tag, 'explode'] },
+      ],
+    });
+    // The reusable part's own to change.
+    expect(limit.name).toBe('limit');
+    expect(limit).not.toHaveProperty('requiredSaidAt');
+    expect(limit).not.toHaveProperty('descriptionAt');
   });
 
   it('says the examples a parameter and a header give under their rows, as a content type’s, and where each takes a first', () => {

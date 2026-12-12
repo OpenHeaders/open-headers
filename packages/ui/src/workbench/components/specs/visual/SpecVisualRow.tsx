@@ -37,7 +37,7 @@
  * text, the card's view's own way, where it takes none. A list of
  * names the card lists is drawn as the page says too (`drawList`), and
  * so are the part's description and a field's own (`drawText`), a
- * mark a field of its has or lacks (`drawMark`), and what a field of
+ * mark a field of its has or lacks (`drawMark`, `drawFlag`), and what a field of
  * its can say and does not yet, at the end of the field's line
  * (`drawMore`), and what its ways to sign in take anew (`drawWays`):
  * what says whose they are, beside their heading, a way's chips and
@@ -61,6 +61,7 @@ import {
   type DrawData,
   type DrawEntries,
   type DrawList,
+  type DrawFlag,
   type DrawMark,
   type DrawMore,
   type DrawName,
@@ -149,6 +150,8 @@ interface SpecVisualRowProps {
   drawText: DrawText | undefined;
   /** How a mark a field of the part has or lacks is drawn; undefined where the text takes no edit from the page. */
   drawMark: DrawMark | undefined;
+  /** How a mark a field says by a word of its own is drawn; undefined where the text takes no edit from the page. */
+  drawFlag: DrawFlag | undefined;
   /** What stands for what a field of the part can also say; undefined where the text takes no edit from the page. */
   drawMore: DrawMore | undefined;
   /** What says anew whose the part's ways to sign in are; undefined where the text takes no edit from the page. */
@@ -178,6 +181,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawList,
   drawText,
   drawMark,
+  drawFlag,
   drawMore,
   drawWays,
   drawName,
@@ -336,6 +340,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawList={drawList}
             drawText={drawText}
             drawMark={drawMark}
+            drawFlag={drawFlag}
             drawMore={drawMore}
             drawWays={drawWays}
             drawName={drawName}

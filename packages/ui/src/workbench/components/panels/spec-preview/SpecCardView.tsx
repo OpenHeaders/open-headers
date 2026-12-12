@@ -38,7 +38,8 @@
  * the names the card lists, or of plain values, in place of the fact
  * that reads them — how a description is (`DrawText`), a part's and a
  * field's own, how
- * a mark a field has or lacks is (`DrawMark`), what stands at the
+ * a mark a field has or lacks is (`DrawMark`, and `DrawFlag` for one
+ * the field says by a word of its own), what stands at the
  * end of a field's line for what the field does not say yet
  * (`DrawMore`), and what a part's ways to sign in take anew
  * (`DrawWays`): what stands beside their heading to say whose they are,
@@ -186,6 +187,14 @@ export type DrawText = (at: readonly string[], text: string, drawn: React.ReactN
  * mark, and the mark's word as the card words it.
  */
 export type DrawMark = (at: readonly string[], name: string, marked: boolean, word: string) => React.ReactNode;
+
+/**
+ * How a host draws a mark a field says by a word of its own, where the
+ * text takes the word and takes it out — that a call must carry a
+ * parameter: the word by where it is written, whether the field says
+ * it, and the mark's word as the card words it.
+ */
+export type DrawFlag = (at: readonly string[], said: boolean, word: string) => React.ReactNode;
 
 /**
  * How a host draws what a field can say and does not yet, at the end of
@@ -526,13 +535,20 @@ const FactsRun: React.FC<Pick<FieldRowProps, 'field' | 'drawValue' | 'drawList'>
   </>
 );
 
-/** The mark of a field its schema requires: the host's where the text takes it anew, the word alone otherwise. */
-function useFieldMark({ field, drawMark }: Pick<FieldRowProps, 'field' | 'drawMark'>): React.ReactNode {
+/** The mark of a required field: the host's where the text takes it anew, the word alone otherwise. */
+function useFieldMark({
+  field,
+  drawMark,
+  drawFlag,
+}: Pick<FieldRowProps, 'field' | 'drawMark' | 'drawFlag'>): React.ReactNode {
   const { token } = theme.useToken();
   const t = useT();
   const required = t('workbench.editors.spec.preview.required');
   if (field.requiredAt !== undefined && drawMark !== undefined) {
     return drawMark(field.requiredAt, field.name, field.required, required);
+  }
+  if (field.requiredSaidAt !== undefined && drawFlag !== undefined) {
+    return drawFlag(field.requiredSaidAt, field.required, required);
   }
   return field.required ? <span style={{ color: token.colorError, fontSize: SPEC_SMALL }}>{required}</span> : null;
 }
@@ -549,9 +565,9 @@ function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'dr
  * says by sections of its own stands under its line and its description, the row's whole width.
  */
 const FieldRow: React.FC<FieldRowProps> = ({ field, ticks, onReveal, ...draws }) => {
-  const { drawValue, drawList, drawText, drawMark, drawMore } = draws;
+  const { drawValue, drawList, drawText, drawMark, drawFlag, drawMore } = draws;
   const t = useT();
-  const mark = useFieldMark({ field, drawMark });
+  const mark = useFieldMark({ field, drawMark, drawFlag });
   const description = fieldDescription({ field, drawText });
   return (
     <div className="oh-spec-card-prop" data-testid="spec-card-field" data-field={field.name}>
@@ -615,11 +631,12 @@ const FactRow: React.FC<FieldRowProps> = ({
   drawList,
   drawText,
   drawMark,
+  drawFlag,
   drawMore,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
-  const mark = useFieldMark({ field, drawMark });
+  const mark = useFieldMark({ field, drawMark, drawFlag });
   const description = fieldDescription({ field, drawText });
   const word = factWord(field.name, t);
   return (
@@ -852,6 +869,7 @@ interface SpecCardDraws {
   drawList?: DrawList;
   drawText?: DrawText;
   drawMark?: DrawMark;
+  drawFlag?: DrawFlag;
   drawMore?: DrawMore;
   drawWays?: DrawWays;
   drawName?: DrawName;

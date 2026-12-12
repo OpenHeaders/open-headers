@@ -31,7 +31,10 @@
  * with no name, that one written under a name beside the new one
  * (`openapi-examples`). A parameter stands in a list, so what gives an
  * example is found by the names and a list's places that lead to it
- * (`yaml-mapping`).
+ * (`yaml-mapping`). And it answers for a word an entry says by reading
+ * true — that a call must carry a parameter or a header: its line
+ * written as the entry's last, over what the entry said there, or taken
+ * out (`openapi-flags`).
  * `planSpecData` answers which lines a value of data is written over
  * to say another whole — an example's, typed as JSON: which places hold
  * data is its format's to say, how a value reads as the text's own
@@ -101,6 +104,7 @@ import {
   openApiExampleSnippet,
   openApiExamplesNamed,
 } from './openapi-examples';
+import { openApiFlagAt, openApiFlagSnippet } from './openapi-flags';
 import {
   openApiEntrySnippet,
   openApiFieldPlan,
@@ -277,7 +281,8 @@ export function planSpecName(
  * the plan is of the text as it stands. The caret of lines taken is
  * left on the key of the map that held them, in the operation. An
  * example goes by a name of no set, or by none, and is written and
- * taken out by rules of its own (`exampleEntry`).
+ * taken out by rules of its own (`exampleEntry`). A word an entry says
+ * by reading true is its one line, said or gone (`openapi-flags`).
  *
  * No plan for a place whose names are of no set, a text that is no
  * name of the set there, a name an entry beside it goes by already, a
@@ -301,6 +306,10 @@ export function planSpecEntry(
   if (example !== null) {
     const text = parseYamlRoot(content);
     return text === null ? null : exampleEntry(text, content, entry, example);
+  }
+  if (name !== undefined && openApiFlagAt(path)) {
+    const text = parseYamlRoot(content);
+    return text === null ? null : planYamlEntryLines(text, content, path, held ? openApiFlagSnippet(name) : null);
   }
   const set = openApiNameSetAt(path);
   if (name === undefined || key === undefined || set === null || !openApiNameFits(set, name)) return null;

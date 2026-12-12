@@ -6619,8 +6619,10 @@ describe('an OpenAPI text on the page', () => {
       expect(boxIn(under).value).toBe('"release"');
       expect(within(under).getByTestId('spec-visual-entry-add').textContent).toBe('Add');
       expect(within(under).queryByTestId('spec-visual-entry-delete')).not.toBeNull();
-      // One that gives an example lacks none: its line ends with no fold.
-      expect(within(fieldOf(LIST_NOTES, 'tag')).queryByTestId('spec-visual-field-more')).toBeNull();
+      // One that gives examples lacks its one example no more: the fold holds the rest.
+      expect(within(fieldOf(LIST_NOTES, 'tag')).getByTestId('spec-visual-field-more-press').textContent).toBe(
+        'More fields3',
+      );
       // A press on another name shows its example.
       fireEvent.click(within(under).getAllByTestId('spec-card-turn')[1]);
       expect(namesIn(underOf(LIST_NOTES, 'tag'))).toEqual(['oneWord', 'phrase*']);
@@ -6658,7 +6660,37 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual([LIST_NOTES]);
     });
 
-    it('ends the line of a parameter and of a header that give none with the fold, which holds their one example', () => {
+    it('ends the line of a parameter and of a header written in place with the tick that says a call must carry it, and asks the tab for the word', () => {
+      const REQUIRED = NOTES_HTTP.replace(TAG, `${TAG}          required: true\n`);
+      expect(REQUIRED).not.toBe(NOTES_HTTP);
+      say(REQUIRED);
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const tickOf = (name: string) =>
+        within(fieldOf(LIST_NOTES, name)).queryByTestId('spec-visual-mark') as HTMLInputElement | null;
+      const tick = (name: string): HTMLInputElement => {
+        const drawn = tickOf(name);
+        if (drawn === null) throw new Error(`${name} has no tick`);
+        return drawn;
+      };
+      // Ticked where the text says the word: a press takes it out.
+      expect(tick('tag').checked).toBe(true);
+      fireEvent.click(tick('tag'));
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...TAG_AT, 'required'], held: false }]]);
+      // Quiet where it does not: a press writes it.
+      expect(tick('session').checked).toBe(false);
+      fireEvent.click(tick('session'));
+      expect(asked.onEntry.mock.calls[1]).toEqual([{ path: [...TAG_AT.slice(0, -1), '2', 'required'], held: true }]);
+      // One named by a reference is another part's to change: no tick.
+      expect(tickOf('limit')).toBeNull();
+      show(LIST_NOTES, 'Headers');
+      expect(tick('Link').checked).toBe(false);
+      expect(tickOf('X-RateLimit-Remaining')).toBeNull();
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('ends the line of a parameter and of a header written in place with the fold, which holds what each does not say yet', () => {
       sayNotes();
       const asked = asks();
       render(<Face {...asked} />);
@@ -6666,18 +6698,18 @@ describe('an OpenAPI text on the page', () => {
       const tag = fieldOf(LIST_NOTES, 'tag');
       expect(within(tag).queryByTestId('spec-card-field-under')).toBeNull();
       const fold = within(tag).getByTestId('spec-visual-field-more-press');
-      expect(fold.textContent).toBe('More fields1');
+      expect(fold.textContent).toBe('More fields4');
       fireEvent.click(fold);
       const adds = within(fieldOf(LIST_NOTES, 'tag')).getAllByTestId('spec-visual-field-add');
-      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['example']);
-      fireEvent.click(adds[0]);
+      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['deprecated', 'style', 'explode', 'example']);
+      fireEvent.click(adds[3]);
       expect(asked.onField.mock.calls).toEqual([[{ path: TAG_AT, keyword: 'example' }]]);
       // One named by a reference is another part's to change: no fold.
       expect(within(fieldOf(LIST_NOTES, 'limit')).queryByTestId('spec-visual-field-more')).toBeNull();
       // A response's header written in place has the fold too, and one it names has none.
       show(LIST_NOTES, 'Headers');
       expect(within(fieldOf(LIST_NOTES, 'Link')).getByTestId('spec-visual-field-more-press').textContent).toBe(
-        'More fields1',
+        'More fields2',
       );
       expect(within(fieldOf(LIST_NOTES, 'X-RateLimit-Remaining')).queryByTestId('spec-visual-field-more')).toBeNull();
     });
