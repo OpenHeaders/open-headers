@@ -10,44 +10,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { elementsOf } from '../helpers/stood-elements';
 
 const PANEL_APP = path.resolve(__dirname, '../../../../packages/ui/src/panel/App.tsx');
 const PANEL_ENTRY = path.resolve(__dirname, '../../src/panel/index.tsx');
-
-interface StoodElement {
-  tag: string;
-  /** The tags of the elements it stands inside, outermost first. */
-  inside: string[];
-  attributes: string;
-}
-
-/** Every element of a source file, with the tags it stands inside. */
-function elementsOf(file: string): StoodElement[] {
-  const source = ts.createSourceFile(
-    file,
-    fs.readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const found: StoodElement[] = [];
-  const visit = (node: ts.Node, inside: string[]): void => {
-    if (ts.isJsxElement(node)) {
-      const tag = node.openingElement.tagName.getText();
-      found.push({ tag, inside, attributes: node.openingElement.attributes.getText() });
-      ts.forEachChild(node, (child) => visit(child, [...inside, tag]));
-      return;
-    }
-    if (ts.isJsxSelfClosingElement(node)) {
-      found.push({ tag: node.tagName.getText(), inside, attributes: node.attributes.getText() });
-    }
-    ts.forEachChild(node, (child) => visit(child, inside));
-  };
-  visit(source, []);
-  return found;
-}
 
 const KEYED = 'PanelContentReady';
 
@@ -84,6 +51,7 @@ describe("where the panel's app stands what is bound to the inspected tab", () =
     'PanelOffersProviders',
     'RulePopoverProvider',
     'ColumnWidthsProvider',
+    'WindowViewChoicesProvider',
   ])("keeps %s above the content's owner", (tag) => {
     const above = elements.filter((element) => element.tag === tag);
     expect(above).toHaveLength(1);

@@ -11,11 +11,13 @@
 
 import { DEFAULT_FILTER_CONFIG } from '@openheaders/ui/panel/data/filter-engine';
 import { useSearchSession } from '@openheaders/ui/panel/data/search/use-search-session';
+import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
 import { usePanelUiState } from '@openheaders/ui/panel/data/use-panel-ui-state';
 import { useWindowViewChoice, WindowViewChoicesProvider } from '@openheaders/ui/panel/data/window-view-choices';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HeldChoicesByName, heldChoices, NOTHING_SET } from '../helpers/held-window-choices';
 
 afterEach(cleanup);
 
@@ -131,12 +133,15 @@ describe('under the holder', () => {
     };
     const on = (tab: string) => (
       <WindowViewChoicesProvider>
+        <HeldChoicesByName />
         <Toolbar key={tab} />
       </WindowViewChoicesProvider>
     );
     const view = render(on('first'));
     expect(screen.getByRole('button').textContent).toBe('kept');
     fireEvent.click(screen.getByRole('button'));
+    // Kept under its own name: no other tick of the window is turned with it.
+    expect(heldChoices()).toEqual({ ...NOTHING_SET, ticks: { ...NOTHING_SET.ticks, preserveLog: false } });
 
     view.rerender(on('second'));
     expect(screen.getByRole('button').textContent).toBe('cleared');
@@ -206,6 +211,7 @@ describe('under the holder', () => {
     };
     const on = (tab: string) => (
       <WindowViewChoicesProvider>
+        <HeldChoicesByName />
         <Search key={tab} />
       </WindowViewChoicesProvider>
     );
@@ -213,6 +219,12 @@ describe('under the holder', () => {
     fireEvent.change(screen.getByLabelText('search line'), { target: { value: 'John Doe' } });
     fireEvent.click(screen.getByText('network storage console'));
     fireEvent.click(screen.getByText('any case'));
+    // Kept under the Search tool's own names: no other tool's line or switches read them.
+    expect(heldChoices()).toEqual({
+      ...NOTHING_SET,
+      lines: { ...NOTHING_SET.lines, search: 'John Doe' },
+      switches: { ...NOTHING_SET.switches, search: { ...DEFAULT_TEXT_MATCH_CONFIG, matchCase: true } },
+    });
 
     view.rerender(on('second'));
     expect((screen.getByLabelText('search line') as HTMLInputElement).value).toBe('John Doe');

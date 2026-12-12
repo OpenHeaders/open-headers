@@ -98,20 +98,25 @@ describe('the throttle’s Custom form', () => {
     const view = render(onTab('first', NOT_THROTTLED));
     await openForm();
     expect(typed()).toEqual(['1000', '1000', '0']);
-    fireEvent.change(field('Download'), { target: { value: '500' } });
+    fireEvent.change(field('Upload'), { target: { value: '250' } });
     fireEvent.change(field('Latency'), { target: { value: '120' } });
+    fireEvent.change(field('Download'), { target: { value: '500' } });
+    expect(typed()).toEqual(['500', '250', '120']);
     expect(setConditions).not.toHaveBeenCalled();
 
     view.rerender(onTab('second', NOT_THROTTLED));
     await openForm();
-    expect(typed()).toEqual(['500', '1000', '120']);
+    expect(typed()).toEqual(['500', '250', '120']);
+    // A number typed there changes that number alone.
+    fireEvent.change(field('Upload'), { target: { value: '300' } });
+    expect(typed()).toEqual(['500', '300', '120']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(setConditions).toHaveBeenCalledExactlyOnceWith({
       offline: false,
       latencyMs: 120,
       downloadThroughputBps: 62_500,
-      uploadThroughputBps: 125_000,
+      uploadThroughputBps: 37_500,
     });
   });
 

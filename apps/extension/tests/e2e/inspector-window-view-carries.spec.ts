@@ -6,9 +6,10 @@
  * popup's "Inspect this tab" button does, on a fresh profile — so the
  * window follows the focused tab:
  *
- *   1. A filter line, a resource type and Preserve log set on the first
- *      tab are as they were set once the window has moved to a second tab,
- *      and the second tab's list is narrowed by them.
+ *   1. A filter line with a switch of it, a resource type, a column shown,
+ *      Preserve log and the filter bar hidden, set on the first tab, are as
+ *      they were set once the window has moved to a second tab, and the
+ *      second tab's list is narrowed by them.
  *   2. Changed on the second tab, they are as changed on the first tab
  *      again.
  *   3. The Storage tool's section and filter line, and the Console's filter
@@ -71,6 +72,12 @@ const filterLine = (): Locator => networkHeader().getByPlaceholder('Filter');
 const typePill = (name: string): Locator => networkHeader().locator('.dt-filter-pill').filter({ hasText: name });
 const preserveLog = (): Locator => windowPage.locator('.dt-toolbar').getByRole('checkbox', { name: 'Preserve log' });
 const recordSwitch = (): Locator => windowPage.locator('.dt-toolbar .dt-toolbar-icon--record');
+/** The Network filter line's Match Case switch. */
+const matchCase = (): Locator => networkHeader().getByRole('button', { name: /^Match Case/ });
+/** The toolbar's switch that shows and hides the Network filter bar. */
+const filterBar = (): Locator => windowPage.locator('.dt-toolbar').getByRole('button', { name: 'Filter', exact: true });
+/** The Network list's Method column, by its header: a new list does not show it. */
+const methodColumn = (): Locator => windowPage.locator('.dt-table-header').getByRole('button', { name: /^Method/ });
 /** The Storage tool: the one that holds the sections' list. */
 const storageTool = (): Locator => windowPage.locator('.dt-panel:has(.dt-storage-nav)');
 const storageSection = (name: string): Locator => storageTool().locator(`.dt-storage-nav-item[title="${name}"]`);
@@ -85,6 +92,18 @@ const storageColumns = (): Promise<string> =>
 async function expectOn(tab: { id: number }, pathname: string): Promise<void> {
   await expect.poll(heldTab).toBe(tab.id);
   await expect(windowPage.getByTestId('held-window-tab')).toContainText(`Site ${pathname}`);
+}
+
+/** Ticks a column, or takes its tick away, in the menu of the Network list's header. */
+async function tickColumn(name: string): Promise<void> {
+  await windowPage.locator('.dt-table-header').click({ button: 'right' });
+  const menu = windowPage.locator('.dt-ctx-menu').first();
+  await menu
+    .locator('.dt-ctx-check')
+    .filter({ hasText: new RegExp(`^✓?${name}$`) })
+    .click();
+  await windowPage.keyboard.press('Escape');
+  await expect(windowPage.locator('.dt-ctx-menu')).toHaveCount(0);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -139,16 +158,26 @@ test('a filter line, a resource type and Preserve log set on one tab are as set 
   await expect(rowsOf('kept-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('other-a')).toHaveCount(1);
 
-  // As a new window has them: no line, every type, Preserve log on.
+  // As a new window has them: no line, no switch of it on, every type, Preserve log on, no Method column,
+  // the filter bar shown.
   await expect(filterLine()).toHaveValue('');
+  await expect(matchCase()).toHaveAttribute('aria-pressed', 'false');
   await expect(typePill('All')).toHaveAttribute('data-active', 'true');
   await expect(preserveLog()).toBeChecked();
+  await expect(methodColumn()).toHaveCount(0);
+  await expect(filterBar()).toHaveAttribute('data-active', 'true');
 
   await filterLine().fill('kept');
+  await matchCase().click();
   await typePill('Fetch/XHR').click();
   await preserveLog().uncheck();
+  await tickColumn('Method');
+  await expect(methodColumn()).toBeVisible();
   await expect(rowsOf('kept-a')).toHaveCount(1);
   await expect(rowsOf('other-a')).toHaveCount(0);
+  // The filter bar is hidden last: what was set on it stands under it.
+  await filterBar().click();
+  await expect(networkHeader()).toHaveCount(0);
 
   // A web page in a browser window made now is the tab in front: the window moves to it.
   const arriving = context.waitForEvent('page');
@@ -160,10 +189,16 @@ test('a filter line, a resource type and Preserve log set on one tab are as set 
   await expectOn(second, '/second');
   await second.page.waitForLoadState('load');
 
+  // The filter bar is hidden here too; shown again, what was set on it is as it was set.
+  await expect(filterBar()).toHaveAttribute('data-active', 'false');
+  await expect(networkHeader()).toHaveCount(0);
+  await filterBar().click();
   await expect(filterLine()).toHaveValue('kept');
+  await expect(matchCase()).toHaveAttribute('aria-pressed', 'true');
   await expect(typePill('Fetch/XHR')).toHaveAttribute('data-active', 'true');
   await expect(typePill('All')).toHaveAttribute('data-active', 'false');
   await expect(preserveLog()).not.toBeChecked();
+  await expect(methodColumn()).toBeVisible();
 
   // The second tab's list is narrowed by them: its document is no fetch, and one request has no "kept".
   await second.page.evaluate(() => window.ohRequest('kept-b'));

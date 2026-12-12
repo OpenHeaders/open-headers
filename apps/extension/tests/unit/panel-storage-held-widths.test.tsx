@@ -5,8 +5,13 @@
  * host that holds them above the tool has them through the tool's own
  * unmount — the panel mounts the tool again for each tab it inspects —
  * and a tool drawn under no holder loses them with the section's mount.
+ *
+ * Its section, filter line and switches are the window's own choices
+ * (`window-view-choices`): the window's holder has them the same way,
+ * under the tool's own names.
  */
 
+import path from 'node:path';
 import type { HostNavigation } from '@openheaders/core/navigation';
 import { setHostNavigation } from '@openheaders/core/navigation';
 import { ColumnWidthsProvider } from '@openheaders/ui/panel/components/held-column-widths';
@@ -14,12 +19,16 @@ import { paneGridTemplate } from '@openheaders/ui/panel/components/pane-grid-col
 import { StoragePanel } from '@openheaders/ui/panel/components/storage/StoragePanel';
 import { DOM_GRID } from '@openheaders/ui/panel/components/storage/storage-grid-columns';
 import { __resetCookieJarCacheForTests } from '@openheaders/ui/panel/data/cookies/cookie-jar-cache';
+import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
+import { WindowViewChoicesProvider } from '@openheaders/ui/panel/data/window-view-choices';
 import type { StorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import { setStorageInspectorHost } from '@openheaders/ui/panel/host-storage-inspector';
 import '@openheaders/ui/workbench/settings/schema';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HeldChoicesByName, heldChoices, NOTHING_SET } from '../helpers/held-window-choices';
+import { elementsOf } from '../helpers/stood-elements';
 
 /** No frame answered for the store: nothing is said of the entry. */
 const UNREACHED: { reached: false } = { reached: false };
@@ -142,34 +151,34 @@ async function openSection(name: string): Promise<void> {
   await flush();
 }
 
+beforeEach(() => {
+  vi.useFakeTimers();
+  setHostNavigation(NAV);
+  __resetCookieJarCacheForTests();
+  installHost();
+  // jsdom lays nothing out: every header cell starts 100px wide.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width: 100,
+    height: 22,
+    top: 0,
+    left: 0,
+    right: 100,
+    bottom: 22,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  __resetCookieJarCacheForTests();
+  document.body.classList.remove('dt-resizing-col');
+});
+
 describe('where the Storage tool window’s dragged column widths are kept', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    setHostNavigation(NAV);
-    __resetCookieJarCacheForTests();
-    installHost();
-    // jsdom lays nothing out: every header cell starts 100px wide.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      width: 100,
-      height: 22,
-      top: 0,
-      left: 0,
-      right: 100,
-      bottom: 22,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    __resetCookieJarCacheForTests();
-    document.body.classList.remove('dt-resizing-col');
-  });
-
   it('a holder above the tool has them through the tool’s own mount for another tab', async () => {
     const view = render(<ColumnWidthsProvider>{toolOn('first')}</ColumnWidthsProvider>);
     await flush();
@@ -204,5 +213,58 @@ describe('where the Storage tool window’s dragged column widths are kept', () 
     await openSection('Usage');
     await openSection('Local storage');
     expect(template()).toBe(paneGridTemplate(DOM_GRID, {}));
+  });
+});
+
+describe('where the Storage tool window’s section, filter line and switches are kept', () => {
+  const shown = (name: string): string | null =>
+    document.querySelector(`.dt-storage-nav-item[title="${name}"]`)?.getAttribute('data-active') ?? null;
+  const line = (): HTMLInputElement =>
+    screen.getByRole('textbox', { name: 'Filter storage entries' }) as HTMLInputElement;
+  const matchCase = (): HTMLElement => screen.getByRole('button', { name: /^Match Case/ });
+  /** The tool as the panel mounts it for one tab, under the window's holder. */
+  const underHolder = (tab: string): ReactElement => (
+    <WindowViewChoicesProvider>
+      <HeldChoicesByName />
+      {toolOn(tab)}
+    </WindowViewChoicesProvider>
+  );
+
+  it('the window’s holder has them through the tool’s own mount for another tab, under the tool’s own names', async () => {
+    const view = render(underHolder('first'));
+    await flush();
+    expect(shown('Local storage')).toBe('true');
+    await openSection('Session storage');
+    fireEvent.change(line(), { target: { value: 'theme' } });
+    fireEvent.click(matchCase());
+    await flush();
+    const first = line();
+
+    view.rerender(underHolder('second'));
+    await flush();
+    expect(first.isConnected).toBe(false);
+    expect(shown('Session storage')).toBe('true');
+    expect(shown('Local storage')).toBe('false');
+    expect(line().value).toBe('theme');
+    expect(matchCase().getAttribute('aria-pressed')).toBe('true');
+    // No other tool's line or switches read what the Storage tool's were set to.
+    expect(heldChoices()).toEqual({
+      ...NOTHING_SET,
+      lines: { ...NOTHING_SET.lines, storage: 'theme' },
+      switches: { ...NOTHING_SET.switches, storage: { ...DEFAULT_TEXT_MATCH_CONFIG, matchCase: true } },
+    });
+  });
+});
+
+describe('the Workbench’s traffic panel, a host of the Storage tool window', () => {
+  const TRAFFIC_PANEL = path.resolve(
+    __dirname,
+    '../../../../packages/ui/src/workbench/components/panels/TrafficMonitorPanel.tsx',
+  );
+
+  it('stands the tool inside a width holder of its own', () => {
+    const tool = elementsOf(TRAFFIC_PANEL).filter(({ tag }) => tag === 'StoragePanel');
+    expect(tool).toHaveLength(1);
+    expect(tool[0].inside).toContain('ColumnWidthsProvider');
   });
 });

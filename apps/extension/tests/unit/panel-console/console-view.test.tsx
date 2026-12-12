@@ -79,7 +79,10 @@ import { type ConsoleRevealRequest, ConsoleView } from '@openheaders/ui/panel/co
 import { resetConsolePrefs, setConsolePrefs } from '@openheaders/ui/panel/data/console-prefs';
 import type { ConsoleRequestJoin } from '@openheaders/ui/panel/data/console-request-join';
 import type { XhrLogConsoleEntry } from '@openheaders/ui/panel/data/console-xhr-log';
+import { DEFAULT_TEXT_MATCH_CONFIG } from '@openheaders/ui/panel/data/text-match';
+import { WindowViewChoicesProvider } from '@openheaders/ui/panel/data/window-view-choices';
 import { askCardShown, findAskCard } from '../../helpers/debug-mode-ask';
+import { HeldChoicesByName, heldChoices, NOTHING_SET } from '../../helpers/held-window-choices';
 
 function installNavigation(
   openResource: HostNavigation['openResource'],
@@ -1201,5 +1204,40 @@ describe('ConsoleView settings pane (i) info popovers', () => {
     expect(checkbox.checked).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'About Hide network' }));
     expect(checkbox.checked).toBe(false);
+  });
+});
+
+describe('ConsoleView filter line and switches (the window’s own choices)', () => {
+  const entries = [entry('Boom at openheaders.io'), entry('boom again')];
+  const line = (): HTMLInputElement =>
+    screen.getByRole('textbox', { name: 'Filter console messages' }) as HTMLInputElement;
+  const matchCase = (): HTMLElement => screen.getByRole('button', { name: /^Match Case/ });
+  const rows = (): number => document.querySelectorAll('.dt-console-row').length;
+  /** The view as the panel mounts it for one tab, under the window's holder. */
+  const onTab = (tab: string) => (
+    <WindowViewChoicesProvider>
+      <HeldChoicesByName />
+      <div key={tab}>{viewElement(entries)}</div>
+    </WindowViewChoicesProvider>
+  );
+
+  it('are as left on the tab the panel moves to, kept under the Console’s own names', () => {
+    const view = render(onTab('first'));
+    fireEvent.change(line(), { target: { value: 'Boom' } });
+    fireEvent.click(matchCase());
+    expect(rows()).toBe(1);
+    const first = line();
+
+    view.rerender(onTab('second'));
+    expect(first.isConnected).toBe(false);
+    expect(line().value).toBe('Boom');
+    expect(matchCase().getAttribute('aria-pressed')).toBe('true');
+    expect(rows()).toBe(1);
+    // No other tool's line or switches read what the Console's were set to.
+    expect(heldChoices()).toEqual({
+      ...NOTHING_SET,
+      lines: { ...NOTHING_SET.lines, console: 'Boom' },
+      switches: { ...NOTHING_SET.switches, console: { ...DEFAULT_TEXT_MATCH_CONFIG, matchCase: true } },
+    });
   });
 });
