@@ -22,7 +22,9 @@
  * (`requiredAt`), for a page that marks it, and one that says so itself
  * where it says it (`requiredSaidAt`): a parameter; a field its part writes
  * itself says where (`at`), for a page that writes under it what it
- * does not say yet. A field that says more than its line holds says it
+ * does not say yet. A field, and a part by its card, says where it says
+ * that it is no longer to be used (`deprecatedSaidAt`), for a page that
+ * ticks that too. A field that says more than its line holds says it
  * by sections of its own (`sections`), which stand under the line: the
  * examples a parameter gives. The card
  * holds no sentence of its own: a fixed heading or note is a label the
@@ -202,6 +204,13 @@ export interface SpecCardField {
    * yet.
    */
   requiredSaidAt?: readonly string[];
+  /**
+   * Where the text writes that the field is no longer to be used, as a
+   * word of the field's own, when the part writes the field itself and
+   * a page can say it and say it no longer: the names from the text's
+   * root down to the keyword, which may not be written yet.
+   */
+  deprecatedSaidAt?: readonly string[];
   /**
    * What the field says by sections of its own, which stand under its
    * line and its description: the examples a parameter and a header
@@ -538,6 +547,13 @@ export interface SpecCard {
   /** The reusable part this one stands for, where the document wrote a reference. */
   ref?: SpecCardTypePart;
   deprecated: boolean;
+  /**
+   * Where the text writes that the part is no longer to be used, when
+   * the part writes itself and a page can say it and say it no longer:
+   * the names from the text's root down to the keyword, which may not
+   * be written yet.
+   */
+  deprecatedSaidAt?: readonly string[];
   /** One quiet line under the title: a version, an operation's id, a schema's own facts. */
   subtitle?: string;
   /** Where the text writes the quiet line, when it is one plain value a page can write anew: the document's version. */

@@ -28,7 +28,9 @@
  * At the end of an open row's line stands what is done with its part:
  * "Show in code", Rename and Delete (`SpecVisualRowTools`), in the
  * colour of the line's quiet words; the name keeps its room, and the
- * box gives up what they take. What else refers to the part is read
+ * box gives up what they take. Before them stands the tick that says
+ * the part is no longer to be used, where its card says the text takes
+ * the word (`drawFlag`). What else refers to the part is read
  * when the row opens, as its card is. At the card's foot stands what
  * the part can say and does not yet, behind one closed fold
  * (`SpecVisualFields`), read when the row opens too. A plain value the
@@ -318,6 +320,11 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           <Tag style={MARK_STYLE} data-testid="spec-visual-row-chip">
             {row.chip}
           </Tag>
+        )}
+        {card?.deprecatedSaidAt !== undefined && drawFlag !== undefined && (
+          <span style={{ whiteSpace: 'nowrap' }} data-testid="spec-visual-row-flag">
+            {drawFlag(card.deprecatedSaidAt, card.deprecated, t('workbench.editors.spec.preview.deprecated'), true)}
+          </span>
         )}
         {open && (
           <SpecVisualRowTools

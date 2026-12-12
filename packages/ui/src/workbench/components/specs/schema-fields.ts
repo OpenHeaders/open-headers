@@ -27,8 +27,12 @@
  * (`takesAt`), and one written as a reference says none. A schema a
  * type names says where the reference to it is written, for a page that
  * names another schema in its place: whether the text takes one there
- * is the reader's to say (`namesAt`). A schema read through a reference
- * is another part's to change, and nothing under it says a place.
+ * is the reader's to say (`namesAt`). A schema says where it says that
+ * it is no longer to be used, for a page that ticks it: whether the
+ * text takes the word there is the reader's to say (`deprecatesAt`),
+ * and one written as a reference says none. A schema read through a
+ * reference is another part's to change, and nothing under it says a
+ * place.
  */
 
 import { plainField, type SpecCardFact, type SpecCardField, type SpecCardTypePart } from './spec-card-shapes';
@@ -72,6 +76,12 @@ export interface SchemaDialect {
    * anew by itself, to name another part of the text in its place.
    */
   namesAt?: (at: readonly string[]) => boolean;
+  /**
+   * Whether a place is where a schema says it is no longer to be used,
+   * by a word a page can say there and take out by itself — the word
+   * may not be written yet.
+   */
+  deprecatesAt?: (at: readonly string[]) => boolean;
 }
 
 /** Where a schema is written, when what reads it writes it itself. */
@@ -96,6 +106,20 @@ function under(at: Place, ...names: string[]): Place {
 function writtenAt(dialect: SchemaDialect, at: Place, keyword: string): { at?: readonly string[] } {
   const place = under(at, keyword);
   return place !== undefined && dialect.writesAt?.(place) === true ? { at: place } : {};
+}
+
+/**
+ * Where a schema written at `at` says that it is no longer to be used,
+ * where the text takes the word there and takes it out. None for one
+ * written as a reference, which says what another says.
+ */
+export function schemaDeprecatedAt(
+  dialect: SchemaDialect,
+  schema: unknown,
+  at: Place,
+): { deprecatedSaidAt?: readonly string[] } {
+  const place = refOf(schema) === undefined ? under(at, 'deprecated') : undefined;
+  return place !== undefined && dialect.deprecatesAt?.(place) === true ? { deprecatedSaidAt: place } : {};
 }
 
 /** Runs of a type put side by side, a joiner between each two. */
@@ -223,6 +247,7 @@ function schemaField(
     ...(description !== undefined ? { description } : {}),
     ...(described !== undefined && dialect.describesAt?.(described) === true ? { descriptionAt: described } : {}),
     ...(requiredAt !== undefined ? { requiredAt } : {}),
+    ...schemaDeprecatedAt(dialect, schema, at),
   };
 }
 

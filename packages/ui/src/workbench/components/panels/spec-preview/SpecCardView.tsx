@@ -39,7 +39,8 @@
  * that reads them — how a description is (`DrawText`), a part's and a
  * field's own, how
  * a mark a field has or lacks is (`DrawMark`, and `DrawFlag` for one
- * the field says by a word of its own), what stands at the
+ * the field says by a word of its own: that a call must carry it, and
+ * that it is no longer to be used, a tick in a column of its own), what stands at the
  * end of a field's line for what the field does not say yet
  * (`DrawMore`), and what a part's ways to sign in take anew
  * (`DrawWays`): what stands beside their heading to say whose they are,
@@ -189,12 +190,15 @@ export type DrawText = (at: readonly string[], text: string, drawn: React.ReactN
 export type DrawMark = (at: readonly string[], name: string, marked: boolean, word: string) => React.ReactNode;
 
 /**
- * How a host draws a mark a field says by a word of its own, where the
- * text takes the word and takes it out — that a call must carry a
- * parameter: the word by where it is written, whether the field says
- * it, and the mark's word as the card words it.
+ * How a host draws a mark said by a word of its own, where the text
+ * takes the word and takes it out — that a call must carry a parameter,
+ * that a field or a part is no longer to be used: the word by where it
+ * is written, whether it is said, and the mark's word as the card words
+ * it. `plain` for a mark the card says in no colour of its own — it
+ * strikes the name of what is no longer to be used: its word then reads
+ * in none either.
  */
-export type DrawFlag = (at: readonly string[], said: boolean, word: string) => React.ReactNode;
+export type DrawFlag = (at: readonly string[], said: boolean, word: string, plain?: true) => React.ReactNode;
 
 /**
  * How a host draws what a field can say and does not yet, at the end of
@@ -553,6 +557,13 @@ function useFieldMark({
   return field.required ? <span style={{ color: token.colorError, fontSize: SPEC_SMALL }}>{required}</span> : null;
 }
 
+/** The tick of a field that is no longer to be used, where a host draws one: the card says it by striking the name. */
+function useFieldFlag({ field, drawFlag }: Pick<FieldRowProps, 'field' | 'drawFlag'>): React.ReactNode {
+  const t = useT();
+  if (field.deprecatedSaidAt === undefined || drawFlag === undefined) return null;
+  return drawFlag(field.deprecatedSaidAt, field.deprecated, t('workbench.editors.spec.preview.deprecated'), true);
+}
+
 function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'drawText'>): React.ReactNode {
   const { description, descriptionAt } = field;
   if (description === undefined) return null;
@@ -568,6 +579,7 @@ const FieldRow: React.FC<FieldRowProps> = ({ field, ticks, onReveal, ...draws })
   const { drawValue, drawList, drawText, drawMark, drawFlag, drawMore } = draws;
   const t = useT();
   const mark = useFieldMark({ field, drawMark, drawFlag });
+  const flag = useFieldFlag({ field, drawFlag });
   const description = fieldDescription({ field, drawText });
   return (
     <div className="oh-spec-card-prop" data-testid="spec-card-field" data-field={field.name}>
@@ -595,6 +607,7 @@ const FieldRow: React.FC<FieldRowProps> = ({ field, ticks, onReveal, ...draws })
         </span>
       )}
       {mark !== null && <span className="oh-spec-card-prop-mark">{mark}</span>}
+      {flag !== null && <span className="oh-spec-card-prop-flag">{flag}</span>}
       {field.place !== undefined && (
         <span className="oh-spec-card-prop-place" data-testid="spec-card-field-place" data-place={field.place}>
           {placeText(field.place, t)}
@@ -637,6 +650,7 @@ const FactRow: React.FC<FieldRowProps> = ({
   const { token } = theme.useToken();
   const t = useT();
   const mark = useFieldMark({ field, drawMark, drawFlag });
+  const flag = useFieldFlag({ field, drawFlag });
   const description = fieldDescription({ field, drawText });
   const word = factWord(field.name, t);
   return (
@@ -668,6 +682,7 @@ const FactRow: React.FC<FieldRowProps> = ({
           </span>
         )}
         {mark}
+        {flag}
         {field.at !== undefined && drawMore?.(field.at)}
       </span>
       {description !== null && (

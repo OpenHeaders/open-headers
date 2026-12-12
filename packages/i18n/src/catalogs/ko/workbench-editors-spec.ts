@@ -254,6 +254,7 @@ export const workbenchEditorsSpec = {
     '이 텍스트는 구문 분석할 수 없습니다. 카드는 마지막으로 구문 분석된 텍스트의 것입니다.',
   'workbench.editors.spec.preview.external': '다른 파일에 대한 참조는 적힌 그대로 표시되며 읽지 않습니다.',
   'workbench.editors.spec.preview.required': '필수',
+  'workbench.editors.spec.preview.deprecated': '지원 중단',
   'workbench.editors.spec.preview.fact.termsOfService': '서비스 약관',
   'workbench.editors.spec.preview.fact.contact': '연락처',
   'workbench.editors.spec.preview.fact.license': '라이선스',

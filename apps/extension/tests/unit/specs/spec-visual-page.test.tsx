@@ -4618,15 +4618,15 @@ describe('an OpenAPI text on the page', () => {
     render(<Face {...asked} />);
     sayCaret('paths', 'path:/notes', LIST_NOTES);
     const row = within(rowOf(LIST_NOTES));
-    expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields3');
+    // That it is no longer to be used is no field of the fold: its row's line ticks it.
+    expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields2');
     fireEvent.click(row.getByTestId('spec-visual-fields-press'));
     expect(row.getAllByTestId('spec-visual-field-add').map((field) => field.textContent)).toEqual([
       'requestBody',
-      'deprecated',
       'externalDocs',
     ]);
     fireEvent.click(row.getAllByTestId('spec-visual-field-add')[1]);
-    expect(asked.onField.mock.calls).toEqual([[{ path: ['paths', '/notes', 'get'], keyword: 'deprecated' }]]);
+    expect(asked.onField.mock.calls).toEqual([[{ path: ['paths', '/notes', 'get'], keyword: 'externalDocs' }]]);
     // A part that says all its kind can has no fold.
     sayCaret('components', 'components:responses', 'component:responses:NotFound');
     expect(within(rowOf('component:responses:NotFound')).queryByTestId('spec-visual-fields')).toBeNull();
@@ -4659,10 +4659,32 @@ describe('an OpenAPI text on the page', () => {
     ).toEqual(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
     // A tick a property, ticked where the schema's list names it; a press asks the tab for the name written there.
-    const ticks = within(rowOf('schema:Note')).getAllByTestId('spec-visual-mark') as HTMLInputElement[];
+    const marks = within(rowOf('schema:Note')).getAllByTestId('spec-visual-mark') as HTMLInputElement[];
+    const ticks = marks.filter((mark) => mark.getAttribute('data-keyword') === 'required');
     expect(ticks.map((tick) => tick.checked)).toEqual([true, true, false, false]);
     fireEvent.click(ticks[2]);
     expect(asked.onMember.mock.calls).toEqual([[{ path: [...NOTE, 'required'], text: 'tags', held: true }]]);
+    // A second tick a property the schema writes itself, for one no longer to be used: a press asks the tab for
+    // the word under the property. One written as a reference has the first alone.
+    const property = (name: string) =>
+      within(rowOf('schema:Note'))
+        .getAllByTestId('spec-card-field')
+        .find((field) => field.getAttribute('data-field') === name) as HTMLElement;
+    const said = (name: string) =>
+      (within(property(name)).getAllByTestId('spec-visual-mark') as HTMLInputElement[]).map(
+        (mark) => `${mark.getAttribute('data-keyword')}${mark.checked ? '*' : ''}`,
+      );
+    expect(said('title')).toEqual(['required*', 'deprecated']);
+    expect(said('id')).toEqual(['required*']);
+    fireEvent.click(within(property('title')).getAllByTestId('spec-visual-mark')[1]);
+    expect(asked.onEntry.mock.calls).toEqual([[{ path: [...NOTE, 'properties', 'title', 'deprecated'], held: true }]]);
+    // The schema's own stands at the end of its row's line.
+    const own = within(within(rowOf('schema:Note')).getByTestId('spec-visual-row-flag')).getByTestId(
+      'spec-visual-mark',
+    ) as HTMLInputElement;
+    expect(own.checked).toBe(false);
+    fireEvent.click(own);
+    expect(asked.onEntry.mock.calls[1]).toEqual([{ path: [...NOTE, 'deprecated'], held: true }]);
     // A property's own type is a press, by where the property's schema writes it.
     const title = within(rowOf('schema:Note'))
       .getAllByTestId('spec-card-field')
@@ -4821,7 +4843,6 @@ describe('an OpenAPI text on the page', () => {
       'minLength',
       'pattern',
       'examples',
-      'deprecated',
     ]);
     fireEvent.click(keywords[1]);
     expect(asked.onField.mock.calls).toEqual([
@@ -4829,8 +4850,10 @@ describe('an OpenAPI text on the page', () => {
     ]);
     // A property written as a reference is the named schema's to say more of.
     expect(within(property('id')).queryByTestId('spec-visual-field-more')).toBeNull();
-    // What the schema itself can also say stands at its row's foot.
-    expect(row.getByTestId('spec-visual-fields-press').textContent).toBe('More fields1');
+    // What a schema itself can also say stands at its row's foot; one that says all it can has no fold.
+    expect(row.queryByTestId('spec-visual-fields')).toBeNull();
+    sayCaret('components', 'components:schemas', 'schema:Unused');
+    expect(within(rowOf('schema:Unused')).getByTestId('spec-visual-fields-press').textContent).toBe('More fields1');
   });
 
   it('types a schema’s format over the formats known for its type, and asks the tab for the one pressed', () => {
@@ -6621,7 +6644,7 @@ describe('an OpenAPI text on the page', () => {
       expect(within(under).queryByTestId('spec-visual-entry-delete')).not.toBeNull();
       // One that gives examples lacks its one example no more: the fold holds the rest.
       expect(within(fieldOf(LIST_NOTES, 'tag')).getByTestId('spec-visual-field-more-press').textContent).toBe(
-        'More fields3',
+        'More fields2',
       );
       // A press on another name shows its example.
       fireEvent.click(within(under).getAllByTestId('spec-card-turn')[1]);
@@ -6668,7 +6691,9 @@ describe('an OpenAPI text on the page', () => {
       render(<Face {...asked} />);
       open();
       const tickOf = (name: string) =>
-        within(fieldOf(LIST_NOTES, name)).queryByTestId('spec-visual-mark') as HTMLInputElement | null;
+        (within(fieldOf(LIST_NOTES, name)).queryAllByTestId('spec-visual-mark') as HTMLInputElement[]).find(
+          (mark) => mark.getAttribute('data-keyword') === 'required',
+        ) ?? null;
       const tick = (name: string): HTMLInputElement => {
         const drawn = tickOf(name);
         if (drawn === null) throw new Error(`${name} has no tick`);
@@ -6690,6 +6715,43 @@ describe('an OpenAPI text on the page', () => {
       expect(openRows()).toEqual([LIST_NOTES]);
     });
 
+    it('ends those lines with a second tick, which says one is no longer to be used, and the open row’s own line with its operation’s; each asks the tab for the word', () => {
+      const GONE = NOTES_HTTP.replace(TAG, `${TAG}          deprecated: true\n`);
+      expect(GONE).not.toBe(NOTES_HTTP);
+      say(GONE);
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const marksOf = (name: string) =>
+        (within(fieldOf(LIST_NOTES, name)).queryAllByTestId('spec-visual-mark') as HTMLInputElement[]).map(
+          (mark) => `${mark.getAttribute('data-keyword')}${mark.checked ? '*' : ''}`,
+        );
+      const flag = (name: string) =>
+        within(fieldOf(LIST_NOTES, name)).getAllByTestId('spec-visual-mark')[1] as HTMLInputElement;
+      // The word that a call must carry it first, then this one: ticked where the text says it.
+      expect(marksOf('tag')).toEqual(['required', 'deprecated*']);
+      fireEvent.click(flag('tag'));
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...TAG_AT, 'deprecated'], held: false }]]);
+      // Quiet where it does not: a press writes it.
+      expect(marksOf('session')).toEqual(['required', 'deprecated']);
+      fireEvent.click(flag('session'));
+      expect(asked.onEntry.mock.calls[1]).toEqual([{ path: [...TAG_AT.slice(0, -1), '2', 'deprecated'], held: true }]);
+      // One named by a reference is another part's to change: no tick.
+      expect(marksOf('limit')).toEqual([]);
+      // The operation's own stands at the end of its row's line, before what is done with the part.
+      const own = within(within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-flag')).getByTestId(
+        'spec-visual-mark',
+      ) as HTMLInputElement;
+      expect(own.getAttribute('data-keyword')).toBe('deprecated');
+      expect(own.checked).toBe(false);
+      fireEvent.click(own);
+      expect(asked.onEntry.mock.calls[2]).toEqual([{ path: ['paths', '/notes', 'get', 'deprecated'], held: true }]);
+      show(LIST_NOTES, 'Headers');
+      expect(marksOf('Link')).toEqual(['required', 'deprecated']);
+      expect(marksOf('X-RateLimit-Remaining')).toEqual([]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
     it('ends the line of a parameter and of a header written in place with the fold, which holds what each does not say yet', () => {
       sayNotes();
       const asked = asks();
@@ -6698,18 +6760,18 @@ describe('an OpenAPI text on the page', () => {
       const tag = fieldOf(LIST_NOTES, 'tag');
       expect(within(tag).queryByTestId('spec-card-field-under')).toBeNull();
       const fold = within(tag).getByTestId('spec-visual-field-more-press');
-      expect(fold.textContent).toBe('More fields4');
+      expect(fold.textContent).toBe('More fields3');
       fireEvent.click(fold);
       const adds = within(fieldOf(LIST_NOTES, 'tag')).getAllByTestId('spec-visual-field-add');
-      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['deprecated', 'style', 'explode', 'example']);
-      fireEvent.click(adds[3]);
+      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['style', 'explode', 'example']);
+      fireEvent.click(adds[2]);
       expect(asked.onField.mock.calls).toEqual([[{ path: TAG_AT, keyword: 'example' }]]);
       // One named by a reference is another part's to change: no fold.
       expect(within(fieldOf(LIST_NOTES, 'limit')).queryByTestId('spec-visual-field-more')).toBeNull();
       // A response's header written in place has the fold too, and one it names has none.
       show(LIST_NOTES, 'Headers');
       expect(within(fieldOf(LIST_NOTES, 'Link')).getByTestId('spec-visual-field-more-press').textContent).toBe(
-        'More fields2',
+        'More fields1',
       );
       expect(within(fieldOf(LIST_NOTES, 'X-RateLimit-Remaining')).queryByTestId('spec-visual-field-more')).toBeNull();
     });

@@ -408,9 +408,11 @@ describe('an operation’s card', () => {
         required: false,
         deprecated: false,
         description: 'Only the notes carrying this tag',
-        // Its description says where it is written, and so does the word that a call must carry it.
+        // Its description says where it is written, and so do the words that a call must carry it and that
+        // it is no longer to be used.
         descriptionAt: ['paths', '/notes', 'get', 'parameters', '0', 'description'],
         requiredSaidAt: ['paths', '/notes', 'get', 'parameters', '0', 'required'],
+        deprecatedSaidAt: ['paths', '/notes', 'get', 'parameters', '0', 'deprecated'],
         place: 'query',
         // And where it is written itself, where the text takes what it does not say yet.
         at: ['paths', '/notes', 'get', 'parameters', '0'],
@@ -425,6 +427,7 @@ describe('an operation’s card', () => {
         required: false,
         deprecated: false,
         requiredSaidAt: ['paths', '/notes', 'get', 'parameters', '1', 'required'],
+        deprecatedSaidAt: ['paths', '/notes', 'get', 'parameters', '1', 'deprecated'],
         place: 'query',
         at: ['paths', '/notes', 'get', 'parameters', '1'],
       },
@@ -634,6 +637,8 @@ describe('an operation’s card', () => {
         description: 'The id of the note to read',
         descriptionAt: ['paths', '/notes/{noteId}', 'get', 'parameters', '0', 'description'],
         // One carried in the path says no place for the word that it is required: the format asks it to be.
+        // That it is no longer to be used it says as any other.
+        deprecatedSaidAt: ['paths', '/notes/{noteId}', 'get', 'parameters', '0', 'deprecated'],
         place: 'path',
         at: ['paths', '/notes/{noteId}', 'get', 'parameters', '0'],
       },
@@ -1249,6 +1254,7 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
       name: 'tag',
       required: true,
       requiredSaidAt: [...tag, 'required'],
+      deprecatedSaidAt: [...tag, 'deprecated'],
       descriptionAt: [...tag, 'description'],
       facts: [
         { keyword: 'style', text: 'pipeDelimited', at: [...tag, 'style'] },
@@ -1258,7 +1264,51 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     // The reusable part's own to change.
     expect(limit.name).toBe('limit');
     expect(limit).not.toHaveProperty('requiredSaidAt');
+    expect(limit).not.toHaveProperty('deprecatedSaidAt');
     expect(limit).not.toHaveProperty('descriptionAt');
+  });
+
+  it('says where an operation, a reusable parameter, header and schema say that they are no longer to be used, and each property a schema writes; a part with no such word, and what is written as a reference, says none', () => {
+    const operation = httpCard('paths', 'path:/notes', 'operation:/notes:get');
+    expect(operation.deprecated).toBe(false);
+    expect(operation.deprecatedSaidAt).toEqual(['paths', '/notes', 'get', 'deprecated']);
+    expect(component('parameters', 'limit').deprecatedSaidAt).toEqual([
+      'components',
+      'parameters',
+      'limit',
+      'deprecated',
+    ]);
+    expect(component('headers', 'RateLimitRemaining').deprecatedSaidAt).toEqual([
+      'components',
+      'headers',
+      'RateLimitRemaining',
+      'deprecated',
+    ]);
+    const NOTE = ['components', 'schemas', 'Note'];
+    const note = httpCard('components', 'components:schemas', 'schema:Note');
+    expect(note.deprecatedSaidAt).toEqual([...NOTE, 'deprecated']);
+    const fields = note.sections.map(readOf).flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+    expect(fields.find(({ name }) => name === 'title')?.deprecatedSaidAt).toEqual([
+      ...NOTE,
+      'properties',
+      'title',
+      'deprecated',
+    ]);
+    // A property written as a reference says what another says.
+    const id = fields.find(({ name }) => name === 'id');
+    expect(id?.name).toBe('id');
+    expect(id).not.toHaveProperty('deprecatedSaidAt');
+    // The format has no such word for the document's head or for a response.
+    expect(httpCard()).not.toHaveProperty('deprecatedSaidAt');
+    expect(component('responses', 'NotFound')).not.toHaveProperty('deprecatedSaidAt');
+    // Said, the card reads it and keeps its place, for a page that takes it out.
+    const UNUSED = '    Unused:\n      type: object\n';
+    const gone = NOTES_HTTP.replace(UNUSED, `${UNUSED}      deprecated: true\n`);
+    if (gone === NOTES_HTTP) throw new Error('the fixture writes its schema otherwise');
+    expect(cardAt(gone, 'openapi-3.1', ['components', 'components:schemas', 'schema:Unused'])).toMatchObject({
+      deprecated: true,
+      deprecatedSaidAt: ['components', 'schemas', 'Unused', 'deprecated'],
+    });
   });
 
   it('says the examples a parameter and a header give under their rows, as a content type’s, and where each takes a first', () => {

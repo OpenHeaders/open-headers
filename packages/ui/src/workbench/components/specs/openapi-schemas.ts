@@ -10,13 +10,16 @@
  * says what a JSON Schema of its type can (`schema-keywords`). A 3.0
  * text writes an older dialect that has no one value and no list of
  * examples: a schema of one is offered neither. The version is the one
- * the text says it is of, under `openapi`.
+ * the text says it is of, under `openapi`. That a schema is no longer
+ * to be used is a tick's to say, in every version's text, and no
+ * keyword offered here (`openapi-flags`).
  *
  * A schema is written as a reusable one, as the schema of a parameter
  * or of a header, and as the schema of a body under a content type, and
  * inside any of those.
  */
 
+import { OPENAPI_DEPRECATED } from './openapi-flags';
 import { openApiHeldAt } from './openapi-places';
 import { type SchemaKeyword, type SchemaSaid, schemaKeywords } from './schema-keywords';
 import { JSON_SCHEMA_TYPES } from './schema-places';
@@ -52,11 +55,11 @@ function isVersion30(version: string | undefined): boolean {
 /**
  * What a schema of a text can say of itself, the keywords it says
  * already among them, each with the text it is first written with:
- * what a JSON Schema of its type can, less what the dialect of the
- * text's version lacks. `version` is what the text says under
- * `openapi`.
+ * what a JSON Schema of its type can, less what it says by a flag and
+ * what the dialect of the text's version lacks. `version` is what the
+ * text says under `openapi`.
  */
 export function openApiSchemaKeywords(version: string | undefined, said: SchemaSaid): SchemaKeyword[] {
-  const keywords = schemaKeywords(said);
+  const keywords = schemaKeywords(said).filter(({ keyword }) => keyword !== OPENAPI_DEPRECATED);
   return isVersion30(version) ? keywords.filter(({ keyword }) => !NOT_IN_3_0.has(keyword)) : keywords;
 }

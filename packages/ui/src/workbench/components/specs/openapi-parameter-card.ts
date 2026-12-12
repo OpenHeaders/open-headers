@@ -8,7 +8,8 @@
  * where its description is, and where it says a call must carry it, for
  * a page that ticks it (`openapi-flags`) — which a parameter carried in
  * the path does not say, the format asking every one of those to be
- * required. How its value is written out it says beside its type, each
+ * required — and where it says that it is no longer to be used, which
+ * every one says. How its value is written out it says beside its type, each
  * after its keyword. One read through a reference, and one an operation
  * takes from its path item, is another part's to change and says no
  * place.
@@ -38,7 +39,13 @@
  * itself, its schema's fields, and what refers to it.
  */
 
-import { type OpenApiCardReader, type OpenApiPartCard, schemaSection, usedBySection } from './openapi-card-readings';
+import {
+  deprecatedSaidAt,
+  type OpenApiCardReader,
+  type OpenApiPartCard,
+  schemaSection,
+  usedBySection,
+} from './openapi-card-readings';
 import { EXAMPLES_HEADING, examplesByName, givenExamples } from './openapi-example-card';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
 import { OPENAPI_REQUIRED } from './openapi-flags';
@@ -150,6 +157,7 @@ function entryField(reader: OpenApiCardReader, name: string, entry: OpenApiFollo
     ...standsFor(reading, entry, namesAt),
     ...describedAt(reading, entry),
     ...(required !== undefined ? { requiredSaidAt: required } : {}),
+    ...deprecatedSaidAt(reader, entry),
     ...(written !== undefined && reading.takesFieldsAt(written) ? { at: written } : {}),
     ...(examples.length > 0 ? { sections: examples } : {}),
   };
@@ -267,9 +275,9 @@ export function headerFields(reader: OpenApiCardReader, holder: OpenApiFollowed)
 
 /**
  * A reusable parameter's card, and a reusable header's: the place a
- * parameter is carried in as its mark, what it says of itself, its
- * schema's fields, the examples it gives under their own heading, and
- * what refers to it. What it is offered in by content type reads as the
+ * parameter is carried in as its mark, what it says of itself, where it
+ * says that it is no longer to be used, its schema's fields, the
+ * examples it gives under their own heading, and what refers to it. What it is offered in by content type reads as the
  * document wrote it.
  */
 export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
@@ -282,6 +290,7 @@ export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
     ...base,
     ...(place !== undefined ? { chip: place } : {}),
     deprecated: own(read.value, 'deprecated') === true,
+    ...deprecatedSaidAt(reader, read),
     ...lineFields(reading, read, ['in']),
     ...describedAt(reading, read),
     sections: [

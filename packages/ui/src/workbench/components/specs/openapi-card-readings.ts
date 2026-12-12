@@ -18,8 +18,10 @@
  * it, its description, the list that names the fields it requires and
  * the list of the values it allows, each where the text takes one anew;
  * a field says where it is written itself, where the text takes a
- * keyword more under it. What a field says beside its type is what a
- * JSON Schema says there (`schema-keywords`), in every version's text.
+ * keyword more under it, and where it says that it is no longer to be
+ * used, where the text takes that word. What a field says beside its
+ * type is what a JSON Schema says there (`schema-keywords`), in every
+ * version's text.
  * A reusable schema's card says so, and so does the card of whatever
  * writes a schema in place: a parameter and a header, a body under a
  * content type — a reusable part's, and those an operation writes under
@@ -39,6 +41,7 @@
  * under a keyword, where the text takes one more there (`entriesAt`).
  */
 
+import { OPENAPI_DEPRECATED, openApiFlagAt } from './openapi-flags';
 import { openApiPartLink } from './openapi-links';
 import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiNamesAt } from './openapi-relations';
@@ -100,6 +103,7 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
       describesAt: (at) => reading.takesTextAt(at),
       takesAt: (at) => openApiSchemaAt(at) && reading.takesFieldsAt(at),
       namesAt,
+      deprecatesAt: (at) => openApiFlagAt(at) && reading.takesEntryAt(at),
     },
   };
 }
@@ -116,6 +120,20 @@ export function entryAt(
 ): readonly string[] | undefined {
   const at = placeUnder(holder, ...names);
   return at !== undefined && reading.takesEntryAt(at) ? at : undefined;
+}
+
+/**
+ * Where a part that writes itself says that it is no longer to be used
+ * (`openapi-flags`), where the text takes the word there and takes it
+ * out, for a page that ticks it: an operation, a parameter, a header.
+ * A schema's is its dialect's to say (`deprecatesAt`).
+ */
+export function deprecatedSaidAt(
+  reader: OpenApiCardReader,
+  read: OpenApiFollowed,
+): Pick<SpecCardBody, 'deprecatedSaidAt'> {
+  const at = entryAt(reader, read, OPENAPI_DEPRECATED);
+  return at !== undefined ? { deprecatedSaidAt: at } : {};
 }
 
 /**

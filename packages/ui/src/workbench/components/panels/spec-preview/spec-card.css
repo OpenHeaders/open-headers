@@ -78,18 +78,21 @@
 
 /* The fields of a schema, and what else a section lists by name: one
  * column a kind of thing said — the name, its type, what the document
- * says beside it, its mark, where a call carries it, what a host stands
- * at the line's end — so each stands at one place down the list. */
+ * says beside it, its mark, the tick a host draws for one no longer to
+ * be used, where a call carries it, what a host stands at the line's
+ * end — so each stands at one place down the list. */
 .oh-spec-card-props {
   display: grid;
-  grid-template-columns: fit-content(40%) fit-content(30%) minmax(0, 1fr) max-content max-content max-content;
+  grid-template-columns:
+    fit-content(40%) fit-content(30%) minmax(0, 1fr)
+    max-content max-content max-content max-content;
   column-gap: 10px;
 }
 
 .oh-spec-card-prop {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content max-content;
+  grid-template-columns: 132px 104px minmax(0, 1fr) max-content max-content max-content max-content;
   grid-template-columns: subgrid;
   align-items: baseline;
   padding: var(--oh-spec-row-pad) 0;
@@ -117,6 +120,10 @@
   grid-column: 4;
 }
 
+.oh-spec-card-prop-flag {
+  grid-column: 5;
+}
+
 /* The reusable part a field stands for: it leads what the field says
  * beside its type, in that column, where a name of any length wraps. */
 .oh-spec-card-prop-ref {
@@ -125,7 +132,7 @@
 
 /* Where a call carries a field: quiet words that end at the line's end. */
 .oh-spec-card-prop-place {
-  grid-column: 5;
+  grid-column: 6;
   justify-self: end;
   font-size: var(--oh-spec-small);
   color: var(--ant-color-text-tertiary);

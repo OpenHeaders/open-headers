@@ -4408,7 +4408,7 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await tagFold.click();
   await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="example"]').click();
   await expect(tagNames).toHaveText(['Example']);
-  await expect(tagFold).toHaveText('More fields3');
+  await expect(tagFold).toHaveText('More fields2');
   await expect(tagUnder.getByTestId('spec-visual-data').locator('.view-lines')).toHaveText('"value"');
   await tagUnder.getByTestId('spec-visual-entry-add').click();
   await tagUnder.getByTestId('spec-visual-entry-input').fill('archived');
@@ -4426,13 +4426,14 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(tagNames).toHaveText(['Example']);
   await page.keyboard.press(undo);
   await expect(tagUnder).toHaveCount(0);
-  await expect(tagFold).toHaveText('More fields4');
+  await expect(tagFold).toHaveText('More fields3');
 
   // Its line ends with the tick that says a call must carry it: a press writes the word as the parameter's
-  // last line, a second takes the line out, and the operation stays the open one. The fold writes how its
-  // value is written out too â€” the style its place reads where none is said, beside its type â€” and the
-  // page's undo key takes it back.
-  const tagTick = parameter('tag').getByTestId('spec-visual-mark');
+  // last line, a second takes the line out, and the operation stays the open one. A second tick says the
+  // same way that the parameter is no longer to be used, its name struck while the word stands. The fold
+  // writes how its value is written out too â€” the style its place reads where none is said, beside its
+  // type â€” and the page's undo key takes it back.
+  const tagTick = parameter('tag').locator('[data-testid="spec-visual-mark"][data-keyword="required"]');
   await expect(tagTick).not.toBeChecked();
   await tagTick.click();
   await expect(tagTick).toBeChecked();
@@ -4440,15 +4441,26 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await tagTick.click();
   await expect(tagTick).not.toBeChecked();
   await expect(operation).toHaveAttribute('data-open', 'true');
+  const tagGone = parameter('tag').locator('[data-testid="spec-visual-mark"][data-keyword="deprecated"]');
+  const tagName = parameter('tag').getByTestId('spec-card-field-name');
+  await expect(tagGone).not.toBeChecked();
+  await expect(tagName).toHaveCSS('text-decoration-line', 'none');
+  await tagGone.click();
+  await expect(tagGone).toBeChecked();
+  await expect(tagName).toHaveCSS('text-decoration-line', 'line-through');
+  await tagGone.click();
+  await expect(tagGone).not.toBeChecked();
+  await expect(tagName).toHaveCSS('text-decoration-line', 'none');
+  await expect(operation).toHaveAttribute('data-open', 'true');
   const tagFacts = parameter('tag').locator('.oh-spec-card-prop-facts');
   // The fold stands open from the press above.
   await expect(parameter('tag').getByTestId('spec-visual-field-more')).toHaveAttribute('data-open', 'true');
   await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="style"]').click();
   await expect(tagFacts).toHaveText('style: form');
-  await expect(tagFold).toHaveText('More fields3');
+  await expect(tagFold).toHaveText('More fields2');
   await page.keyboard.press(undo);
   await expect(tagFacts).toHaveCount(0);
-  await expect(tagFold).toHaveText('More fields4');
+  await expect(tagFold).toHaveText('More fields3');
   await expect(operation).toHaveAttribute('data-open', 'true');
   // It holds fields still, so it stays open until its own press closes it.
   await tagFold.click();
@@ -4468,17 +4480,18 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(operation.getByTestId('spec-visual-row-name')).toHaveText('List every note');
   await expect(operation).toHaveAttribute('data-open', 'true');
 
-  // What the operation can also say stands behind the fold at its row's foot: "deprecated" pressed is
-  // written as its last line, and its name is struck.
+  // What the operation can also say stands behind the fold at its row's foot. That it is no longer to be
+  // used is no field there: the tick at the end of its row's line writes the word as its last line, and
+  // its name is struck.
   await operation.getByTestId('spec-visual-fields-press').click();
-  await expect(operation.getByTestId('spec-visual-field-add')).toHaveText([
-    'requestBody',
-    'deprecated',
-    'externalDocs',
-  ]);
-  await operation.locator('[data-testid="spec-visual-field-add"][data-field="deprecated"]').click();
+  await expect(operation.getByTestId('spec-visual-field-add')).toHaveText(['requestBody', 'externalDocs']);
+  const operationGone = operation.getByTestId('spec-visual-row-flag').getByTestId('spec-visual-mark');
+  await expect(operationGone).not.toBeChecked();
+  await operationGone.click();
+  await expect(operationGone).toBeChecked();
   await expect(operation.getByTestId('spec-visual-field-add')).toHaveText(['requestBody', 'externalDocs']);
   await expect(operation.getByTestId('spec-visual-row-name')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(operation).toHaveAttribute('data-open', 'true');
 
   // A parameter the operation writes itself is its own to change: its schema's type is picked from the
   // seven a type is one of, and its line reads the one picked.
@@ -4710,8 +4723,9 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(note.getByTestId('spec-card-code').locator('.view-lines')).toContainText('"required"');
   await note.getByTestId('spec-card-reading').locator('[data-testid="spec-card-turn"][data-name="Fields"]').click();
   await expect(note.getByTestId('spec-card-code')).toBeHidden();
-  const body = note.locator('[data-testid="spec-card-field"][data-field="body"]').getByTestId('spec-visual-mark');
-  await expect(note.getByTestId('spec-visual-mark')).toHaveCount(5);
+  const required = '[data-testid="spec-visual-mark"][data-keyword="required"]';
+  const body = note.locator('[data-testid="spec-card-field"][data-field="body"]').locator(required);
+  await expect(note.locator(required)).toHaveCount(5);
   await expect(body).not.toBeChecked();
   await body.check();
   await expect(body).toBeChecked();

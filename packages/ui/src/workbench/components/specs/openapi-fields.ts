@@ -30,10 +30,13 @@
  * (`openapi-examples`): where it is written in place it takes its
  * summary, the one line read over its value. Nor is a parameter an
  * operation or a path lists, or a header a response says: written in
- * place, each takes its description, that it is deprecated and its one
- * example with no name, and a parameter how its value is written out.
- * That a call must carry one is its row's to tick and no field here
- * (`openapi-flags`); its name and its place are what it is listed by.
+ * place, each takes its description and its one example with no name,
+ * and a parameter how its value is written out. That a call must carry
+ * one is its row's to tick and no field here (`openapi-flags`); its name
+ * and its place are what it is listed by. That a part is no longer to
+ * be used is a tick's too, wherever the part is written: an operation's,
+ * a parameter's, a header's — and a schema's, which is offered no such
+ * keyword (`openapi-schemas`).
  * A part gives its examples one way and never both, so a field the part
  * says another way is none it lacks (`unless`).
  *
@@ -98,7 +101,6 @@ const STYLES: Readonly<Record<string, readonly string[]>> = {
 const summary = (part: string) => plain('summary', `${part} summary`);
 const description = (part: string) => plain('description', `${part} description`);
 const REQUIRED = plain('required', 'true');
-const DEPRECATED = plain('deprecated', 'true');
 const EXTERNAL_DOCS = under('externalDocs', DOCS_URL, [`url: ${DOCS_URL}`]);
 const SCHEMA = under('schema', 'string', ['type: string']);
 const CONTENT = under('content', 'application/json', ['application/json:', '  schema:', '    type: object']);
@@ -123,7 +125,6 @@ function parameterFields(place: string | undefined): readonly Field[] {
     plain('in', 'query', PARAMETER_PLACES),
     description('Parameter'),
     REQUIRED,
-    DEPRECATED,
     ...writtenOut(place),
     SCHEMA,
     EXAMPLE,
@@ -148,12 +149,11 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
     plain('operationId', 'newOperation'),
     under('requestBody', 'application/json', ['content:', '  application/json:', '    schema:', '      type: object']),
     under('responses', 'OK', [`'200':`, '  description: OK']),
-    DEPRECATED,
     EXTERNAL_DOCS,
   ],
   pathItems: [summary('Path'), description('Path')],
   securitySchemes: [plain('type', 'http', SCHEME_TYPES), description('Security scheme')],
-  headers: [description('Header'), REQUIRED, DEPRECATED, SCHEMA, EXAMPLE],
+  headers: [description('Header'), REQUIRED, SCHEMA, EXAMPLE],
   responses: [description('Response'), CONTENT],
   requestBodies: [description('Request body'), CONTENT, REQUIRED],
   examples: [summary('Example'), description('Example'), plain('value', 'value')],
@@ -168,8 +168,8 @@ type Entry = 'parameter' | 'header';
 /** What a parameter and a header written in place, with no row of their own, take from a page. */
 function entryFields(entry: Entry, place: string | undefined): readonly Field[] {
   return entry === 'parameter'
-    ? [description('Parameter'), DEPRECATED, ...writtenOut(place), EXAMPLE]
-    : [description('Header'), DEPRECATED, EXAMPLE];
+    ? [description('Parameter'), ...writtenOut(place), EXAMPLE]
+    : [description('Header'), EXAMPLE];
 }
 
 /** Which of the two a place is, wherever the document writes one; null for any other place. */

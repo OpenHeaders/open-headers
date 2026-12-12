@@ -11,10 +11,10 @@
  * a property, a parameter's, a body's — less what the dialect of a 3.0
  * text has not; one whose type is a list of types lists nothing of a
  * type. A parameter and a header written in place, with no row of
- * their own, list their description, that they are deprecated and their
- * one example — never that a call must carry them, which their row
- * ticks — and neither they nor a reusable one list the example once
- * they give examples by name. A parameter lists how its value is
+ * their own, list their description and their one example — never that
+ * a call must carry them, which their row ticks — and neither they nor
+ * a reusable one list the example once they give examples by name. No
+ * part and no schema lists that it is deprecated: a tick says that. A parameter lists how its value is
  * written out too: its style where the place it is carried in takes
  * more than one, the format's own for the place first. A parameter's
  * place, its style, a security scheme's type and where a key
@@ -55,33 +55,29 @@ function written(text: string, path: string[], keyword: string): string | null {
 
 describe('what a part of an OpenAPI text can also say', () => {
   it('is what its kind says that it does not, in its object’s order: an operation, a parameter, a server, a tag', () => {
-    expect(lacked('paths', '/notes', 'get')).toEqual(['requestBody', 'deprecated', 'externalDocs']);
+    expect(lacked('paths', '/notes', 'get')).toEqual(['requestBody', 'externalDocs']);
     expect(lacked('paths', '/notes/{noteId}', 'delete')).toEqual([
       'summary',
       'description',
       'requestBody',
-      'deprecated',
       'externalDocs',
     ]);
-    expect(lacked('components', 'parameters', 'limit')).toEqual([
-      'required',
-      'deprecated',
-      'style',
-      'explode',
-      'example',
-    ]);
+    expect(lacked('components', 'parameters', 'limit')).toEqual(['required', 'style', 'explode', 'example']);
     expect(lacked('servers', '1')).toEqual(['variables']);
     expect(lacked('tags', '1')).toEqual(['externalDocs']);
     expect(lacked('components', 'responses', 'NotFound')).toEqual([]);
-    expect(lacked('components', 'headers', 'RateLimitRemaining')).toEqual(['required', 'deprecated', 'example']);
+    expect(lacked('components', 'headers', 'RateLimitRemaining')).toEqual(['required', 'example']);
+    // That a part is no longer to be used is no field: a tick says it.
+    const operation = ['paths', '/notes', 'get'];
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: operation, keyword: 'deprecated' })).toBeNull();
   });
 
   it('is what a parameter and a header written in place say beside their name, less that a call must carry them, and no example once it gives examples either way', () => {
     const tag = ['paths', '/notes', 'get', 'parameters', '1'];
     const link = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link'];
-    const rest = ['deprecated', 'style', 'explode'];
+    const rest = ['style', 'explode'];
     expect(lacked(...tag)).toEqual([...rest, 'example']);
-    expect(lacked(...link)).toEqual(['deprecated', 'example']);
+    expect(lacked(...link)).toEqual(['example']);
     // One written as a reference says what another says.
     expect(lacked('paths', '/notes', 'get', 'parameters', '0')).toEqual([]);
     expect(lacked('paths', '/notes', 'get', 'responses', '200', 'headers', 'X-RateLimit-Remaining')).toEqual([]);
@@ -101,7 +97,6 @@ describe('what a part of an OpenAPI text can also say', () => {
     const limit = ['components', 'parameters', 'limit'];
     expect(openApiLackedFields(readingOf(reusable), limit).map((field) => field.keyword)).toEqual([
       'required',
-      'deprecated',
       'style',
       'explode',
     ]);
@@ -112,7 +107,7 @@ describe('what a part of an OpenAPI text can also say', () => {
     const session = ['paths', '/notes', 'get', 'parameters', '2'];
     const noteId = ['components', 'parameters', 'noteId'];
     // A cookie takes one style: nothing to pick.
-    expect(lacked(...session)).toEqual(['description', 'deprecated', 'explode', 'example']);
+    expect(lacked(...session)).toEqual(['description', 'explode', 'example']);
     expect(openApiFieldValues(readingOf(), [...session, 'style'])).toBeNull();
     // In the query, and in the path: the set of each, as the format lists them.
     expect(openApiFieldValues(readingOf(), [...tag, 'style'])).toEqual([
@@ -130,8 +125,9 @@ describe('what a part of an OpenAPI text can also say', () => {
     expect(written(NOTES_HTTP, tag, 'style')).toBe(NOTES_HTTP.replace(TAG, `${TAG}          style: form\n`));
     expect(written(NOTES_HTTP, tag, 'explode')).toBe(NOTES_HTTP.replace(TAG, `${TAG}          explode: true\n`));
     expect(written(NOTES_HTTP, noteId, 'style')).toContain('      style: simple\n');
-    // That a call must carry one written in place is no field: its row ticks it.
+    // That a call must carry one written in place is no field: its row ticks it, as it does that it is deprecated.
     expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: tag, keyword: 'required' })).toBeNull();
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: tag, keyword: 'deprecated' })).toBeNull();
   });
 
   it('is by the type a security scheme says: a bearer’s format, and a flow only where the scheme says none', () => {
@@ -141,16 +137,11 @@ describe('what a part of an OpenAPI text can also say', () => {
 
   it('is the same for an operation a webhook or a reusable path item writes', () => {
     expect(lacked('webhooks', 'noteChanged', 'post')).toContain('operationId');
-    expect(lacked('components', 'pathItems', 'me', 'get')).toEqual([
-      'description',
-      'requestBody',
-      'deprecated',
-      'externalDocs',
-    ]);
+    expect(lacked('components', 'pathItems', 'me', 'get')).toEqual(['description', 'requestBody', 'externalDocs']);
   });
 
   it('is asked by the part’s row: an operation of a path written as a reference is the reusable item’s', () => {
-    expect(lackedBy('operation:/me:get')).toEqual(['description', 'requestBody', 'deprecated', 'externalDocs']);
+    expect(lackedBy('operation:/me:get')).toEqual(['description', 'requestBody', 'externalDocs']);
     expect(lackedBy('server:0')).toEqual([]);
     expect(lackedBy('operation:/gone:get')).toEqual([]);
   });
@@ -213,12 +204,13 @@ describe('what a schema of an OpenAPI text can also say', () => {
       'minLength',
       'pattern',
       'examples',
-      'deprecated',
     ]);
-    // An array that says what its items are, and an object: a description and whether it is still to be used.
-    expect(lacked(...NOTE, 'properties', 'tags')).toEqual(['description', 'deprecated']);
-    expect(lacked(...NOTE)).toEqual(['deprecated']);
-    expect(lacked('components', 'schemas', 'Unused')).toEqual(['description', 'deprecated']);
+    // An array that says what its items are, and an object: a description, where it says none.
+    expect(lacked(...NOTE, 'properties', 'tags')).toEqual(['description']);
+    expect(lacked(...NOTE)).toEqual([]);
+    expect(lacked('components', 'schemas', 'Unused')).toEqual(['description']);
+    // That a schema is no longer to be used is no keyword offered: a tick says it.
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: TITLE, keyword: 'deprecated' })).toBeNull();
   });
 
   it('is asked wherever a schema is written: a parameter’s, a body’s under an operation, and by a schema’s row', () => {
@@ -230,7 +222,6 @@ describe('what a schema of an OpenAPI text can also say', () => {
       'minimum',
       'maximum',
       'examples',
-      'deprecated',
     ]);
     expect(lacked('paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv', 'schema')).toContain('pattern');
     expect(lackedBy('schema:NoteId')).toEqual([
@@ -241,20 +232,16 @@ describe('what a schema of an OpenAPI text can also say', () => {
       'minLength',
       'maxLength',
       'examples',
-      'deprecated',
     ]);
   });
 
   it('offers a schema of a 3.0 text neither one value nor examples, which its dialect has not', () => {
     const keywords = openApiLackedFields(readingOf(OF_3_0), TITLE).map((field) => field.keyword);
-    expect(keywords).toEqual(['description', 'format', 'default', 'enum', 'minLength', 'pattern', 'deprecated']);
+    expect(keywords).toEqual(['description', 'format', 'default', 'enum', 'minLength', 'pattern']);
   });
 
   it('is nothing of a type for a schema whose type is a list, and nothing for one written as a reference or for data', () => {
-    expect(lacked('components', 'schemas', 'NotePage', 'properties', 'nextCursor')).toEqual([
-      'description',
-      'deprecated',
-    ]);
+    expect(lacked('components', 'schemas', 'NotePage', 'properties', 'nextCursor')).toEqual(['description']);
     expect(lacked(...NOTE, 'properties', 'id')).toEqual([]);
     // An example's value is data, whatever its keys say.
     expect(lacked('components', 'examples', 'notePage', 'value')).toEqual([]);
@@ -324,16 +311,16 @@ describe('a field written into a part of an OpenAPI text', () => {
   it('is the part’s last lines, with its first value selected', () => {
     const plan = planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', {
       path: ['paths', '/notes/{noteId}', 'delete'],
-      keyword: 'deprecated',
+      keyword: 'summary',
     });
     if (plan === null) throw new Error('no plan for the field');
-    expect(plan.text).toBe('      deprecated: true\n');
+    expect(plan.text).toBe('      summary: Operation summary\n');
     expect(NOTES_HTTP.slice(plan.offset - 40, plan.offset)).toContain('description: The note is deleted');
     const next = NOTES_HTTP.slice(0, plan.offset) + plan.text + NOTES_HTTP.slice(plan.offset);
-    expect(next.slice(plan.selectionStart, plan.selectionEnd)).toBe('true');
+    expect(next.slice(plan.selectionStart, plan.selectionEnd)).toBe('Operation summary');
     expect(openApiLackedFields(readingOf(next), ['paths', '/notes/{noteId}', 'delete'])).not.toContainEqual({
       path: ['paths', '/notes/{noteId}', 'delete'],
-      keyword: 'deprecated',
+      keyword: 'summary',
     });
   });
 
@@ -368,6 +355,9 @@ describe('a field written into a part of an OpenAPI text', () => {
     expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: operation, keyword: 'summary' })).toBeNull();
     expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: operation, keyword: 'address' })).toBeNull();
     expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: ['info'], keyword: 'description' })).toBeNull();
-    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'json', { path: operation, keyword: 'deprecated' })).toBeNull();
+    expect(
+      planSpecField(NOTES_HTTP, 'openapi-3.1', 'yaml', { path: operation, keyword: 'externalDocs' }),
+    ).not.toBeNull();
+    expect(planSpecField(NOTES_HTTP, 'openapi-3.1', 'json', { path: operation, keyword: 'externalDocs' })).toBeNull();
   });
 });

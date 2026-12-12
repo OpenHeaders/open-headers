@@ -78,7 +78,11 @@
  * the same tick, ticked where the entry says a call must carry it: a
  * tick asks the tab for that word written under the entry, or taken
  * out of it — but not on a parameter carried in the path, which says
- * the word alone.
+ * the word alone. A second tick, in a column of its own, says that the
+ * property, the parameter or the header is no longer to be used, and
+ * asks the tab the same way; an open row has that tick at the end of
+ * its own line for its part (`SpecVisualRow`): an operation, a reusable
+ * parameter, header or schema.
  *
  * The values such a schema allows are chips where the card reads them
  * (`SpecVisualMembers`): the page asks by where the list is written
@@ -439,6 +443,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
       takesParts
         ? (at, name, marked, word) => (
             <SpecVisualMark
+              keyword={at[at.length - 1]}
               word={word}
               marked={marked}
               onMarked={(held) => onMember({ path: at, text: name, held })}
@@ -450,8 +455,14 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   const drawFlag = useMemo<DrawFlag | undefined>(
     () =>
       takesParts
-        ? (at, said, word) => (
-            <SpecVisualMark word={word} marked={said} onMarked={(held) => onEntry({ path: at, held })} />
+        ? (at, said, word, plain) => (
+            <SpecVisualMark
+              keyword={at[at.length - 1]}
+              word={word}
+              marked={said}
+              plain={plain}
+              onMarked={(held) => onEntry({ path: at, held })}
+            />
           )
         : undefined,
     [takesParts, onEntry],

@@ -11,7 +11,14 @@
  * own way.
  */
 
-import { type SchemaDialect, schemaFacts, schemaFieldsRead, schemaOwnFields, schemaType } from './schema-fields';
+import {
+  type SchemaDialect,
+  schemaDeprecatedAt,
+  schemaFacts,
+  schemaFieldsRead,
+  schemaOwnFields,
+  schemaType,
+} from './schema-fields';
 import {
   factsSection,
   factText,
@@ -50,7 +57,8 @@ export function namedFields(
 /**
  * A reusable schema's card, before what refers to it: its type as its
  * mark, what it says beside it as its quiet line — both as fields too —
- * its description, and its fields.
+ * its description, and its fields; where it says that it is no longer
+ * to be used, where its format's reader says the text takes the word.
  */
 export function schemaPartCard(
   reading: SpecReading,
@@ -77,6 +85,7 @@ export function schemaPartCard(
     ...base,
     ...(!named && type.length > 0 ? { chip: type.map((run) => run.text).join('') } : {}),
     deprecated: own(read.value, 'deprecated') === true,
+    ...schemaDeprecatedAt(dialect, written, at),
     ...(facts.length > 0 ? { subtitle: facts.map(factText).join(' · ') } : {}),
     ...(said.length > 0 ? { lineFields: said } : {}),
     ...describedAt(reading, read),

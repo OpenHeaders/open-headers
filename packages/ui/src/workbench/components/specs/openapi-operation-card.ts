@@ -9,7 +9,9 @@
  * no list, its own where it writes one, none where the list it writes
  * is empty (`openapi-security`); its parameters and those its path item
  * shares, its request body, its responses and its callbacks. A
- * webhook's operation says no URL: its receiver gives the address.
+ * webhook's operation says no URL: its receiver gives the address. One
+ * that writes itself says where it says that it is no longer to be
+ * used, for a page that ticks it (`openapi-flags`).
  *
  * A path item — a path, a webhook, a reusable one — says its own
  * parameters and its operations: a name that leads to each the outline
@@ -27,6 +29,7 @@
  */
 
 import {
+  deprecatedSaidAt,
   type OpenApiCardReader,
   type OpenApiPartCard,
   signInSection,
@@ -200,6 +203,7 @@ export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
   return {
     ...base,
     deprecated: own(value, 'deprecated') === true,
+    ...deprecatedSaidAt(reader, read),
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(called !== undefined ? { url: called } : {}),
     // Its name is its summary, where it says one: a value of its own as its id is.

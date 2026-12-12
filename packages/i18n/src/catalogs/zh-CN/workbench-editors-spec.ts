@@ -238,6 +238,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.preview.behind': '此文本无法解析。卡片来自上一次可解析的文本。',
   'workbench.editors.spec.preview.external': '对其他文件的引用按原样显示，不会被读取。',
   'workbench.editors.spec.preview.required': '必填',
+  'workbench.editors.spec.preview.deprecated': '已弃用',
   'workbench.editors.spec.preview.fact.termsOfService': '服务条款',
   'workbench.editors.spec.preview.fact.contact': '联系人',
   'workbench.editors.spec.preview.fact.license': '许可证',
