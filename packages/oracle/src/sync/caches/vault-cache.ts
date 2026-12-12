@@ -68,6 +68,7 @@ export function createVaultCache(
       isEmptySnapshot: (vault) => vault.secrets.length === 0,
       buildSeedBatch: (vault, ctx) => seedVault(vault, ctx),
       persist: (scope, vault) => hostStorage.set(wsKeys(scope).vault, vault),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).vault),
       loadGuardedFromStorage: (scope) => {
         const key = wsKeys(scope).vault;
         const onError = driftRecorder({ subsystem: 'vault', storageKey: key.key, workspaceId: scope });

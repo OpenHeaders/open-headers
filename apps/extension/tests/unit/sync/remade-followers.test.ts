@@ -15,6 +15,7 @@ import {
   FOLDER_ITEMS_PATH,
   type MutationBatch,
   setVaultSecret,
+  setWorkspaceVar,
 } from '@openheaders/core/sync';
 import { seedCollection } from '@openheaders/core/sync-builders/projections/collection-projection';
 import { seedEnvironment } from '@openheaders/core/sync-builders/projections/env-projection';
@@ -29,6 +30,7 @@ import { createEnvironmentCache } from '@openheaders/oracle/sync/caches/environm
 import { createFolderCache } from '@openheaders/oracle/sync/caches/folder-cache';
 import { createTreeOrderCache } from '@openheaders/oracle/sync/caches/tree-order-cache';
 import { createVaultCache } from '@openheaders/oracle/sync/caches/vault-cache';
+import { createWorkspaceVariablesCache } from '@openheaders/oracle/sync/caches/workspace-variables-cache';
 import { buildSchemaRegistry, WORKSPACE_REGISTRY } from '@openheaders/oracle/sync/entity-registry';
 import {
   __initGlobalSyncServiceForTests,
@@ -176,6 +178,41 @@ describe('the cache cores after a re-make', () => {
 
     expect(cache.getVault().secrets.map((s) => s.name)).toEqual(['A']);
     expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('a singleton whose only write is undone is stored no longer, as before the write', async () => {
+    const cache = createWorkspaceVariablesCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = setWorkspaceVar(ctxFactory(), {
+      variable: { uid: 'vrtoken01', name: 'token', value: 'abc', type: 'default' },
+    }).batch;
+    await oracle.apply(refused, 'person');
+    await turn();
+    expect((await hostStorage.get(wsKeys('ws-1').workspaceVars))?.variables.map((v) => v.name)).toEqual(['token']);
+    let told = 0;
+    cache.onChange(() => {
+      told += 1;
+    });
+
+    await undo(refused);
+    await turn();
+
+    expect(await hostStorage.get(wsKeys('ws-1').workspaceVars)).toBeUndefined();
+    expect(cache.getWorkspaceVariables().variables).toEqual([]);
+    expect(told).toBe(1);
+    cache.dispose();
+  });
+
+  it('a singleton the log never mentioned is not stored by a re-make', async () => {
+    const cache = createWorkspaceVariablesCache('ws-1', oracle, broadcast, ctxFactory);
+    const refused = seedEnvironment(makeEnvironment('env00002', 'Production'), ctxFactory());
+    await oracle.apply(refused, 'person');
+
+    await undo(refused);
+    await turn();
+
+    expect(await hostStorage.get(wsKeys('ws-1').workspaceVars)).toBeUndefined();
+    expect(cache.getWorkspaceVariables().variables).toEqual([]);
     cache.dispose();
   });
 

@@ -74,6 +74,7 @@ export function createLiveFallbackPriorityCache(
       },
       buildSeedBatch: (input, ctx) => seedLiveFallbackPriority(input, ctx),
       persist: (scope, snapshot) => hostStorage.set(wsKeys(scope).liveFallbackPriority, snapshot),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).liveFallbackPriority),
       loadFromStorage: async (scope) => normalizeSnapshot(await hostStorage.get(wsKeys(scope).liveFallbackPriority)),
     });
 

@@ -45,6 +45,7 @@ export function createPeopleCache(
       project: (o) => projectPeopleSingleton(o)?.people ?? null,
       buildSeedBatch: (people, ctx) => seedPeople(people, ctx),
       persist: (scope, people) => hostStorage.set(wsKeys(scope).people, people),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).people),
       loadFromStorage: (scope) =>
         hostStorage.getValidated(wsKeys(scope).people, PeopleSchema, {
           onError: driftRecorder({

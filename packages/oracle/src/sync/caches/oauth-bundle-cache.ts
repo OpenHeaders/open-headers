@@ -83,6 +83,7 @@ export function createOAuthBundleCache(
       },
       buildSeedBatch: (input, ctx) => seedOAuthBundle(input, ctx),
       persist: (scope, snap) => hostStorage.set(wsKeys(scope).oauth, snap),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).oauth),
       beforeSeed: (input) => input,
       loadFromStorage: async (scope) => {
         const raw = await hostStorage.get(wsKeys(scope).oauth);

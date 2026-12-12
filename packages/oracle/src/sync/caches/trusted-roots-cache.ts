@@ -48,6 +48,7 @@ export function createTrustedRootsCache(
       isEmptySnapshot: (roots) => roots.roots.length === 0,
       buildSeedBatch: (roots, ctx) => seedTrustedRoots(roots, ctx),
       persist: (scope, roots) => hostStorage.set(wsKeys(scope).trustedRoots, roots),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).trustedRoots),
       loadFromStorage: (scope) =>
         hostStorage.getValidated(wsKeys(scope).trustedRoots, TrustedRootsSchema, {
           onError: driftRecorder({

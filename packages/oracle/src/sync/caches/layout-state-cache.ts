@@ -52,6 +52,7 @@ export function createLayoutStateCache(
         if (snap.layout === null || snap.layout === undefined) return;
         await hostStorage.set(wsKeys(scope).panelLayout, snap.layout as PersistedPanelLayout);
       },
+      forget: (scope) => hostStorage.remove(wsKeys(scope).panelLayout),
       loadFromStorage: async (scope) => {
         const raw = await hostStorage.get(wsKeys(scope).panelLayout);
         return raw ?? null;

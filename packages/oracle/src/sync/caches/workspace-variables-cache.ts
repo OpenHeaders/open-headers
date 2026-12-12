@@ -53,6 +53,7 @@ export function createWorkspaceVariablesCache(
       project: (o) => projectWorkspaceVariablesSingleton(o)?.workspaceVariables ?? null,
       buildSeedBatch: (input, ctx) => seedWorkspaceVariables(input, ctx),
       persist: (scope, vars) => hostStorage.set(wsKeys(scope).workspaceVars, vars),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).workspaceVars),
       loadFromStorage: (scope) =>
         hostStorage.getValidated(wsKeys(scope).workspaceVars, WorkspaceVariablesSchema, {
           onError: driftRecorder({

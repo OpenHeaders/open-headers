@@ -57,6 +57,7 @@ export function createSpecRulesCache(
         specRules === null
           ? hostStorage.remove(wsKeys(scope).specRules)
           : hostStorage.set(wsKeys(scope).specRules, specRules),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).specRules),
       loadFromStorage: (scope) =>
         hostStorage.getValidated(wsKeys(scope).specRules, SpecRulesSchema, {
           onError: driftRecorder({

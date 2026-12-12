@@ -51,6 +51,7 @@ export function createWorkspaceRootsCache(
       project: (o) => projectWorkspaceRootsSingleton(o)?.workspaceRoots ?? null,
       buildSeedBatch: (roots, ctx) => seedWorkspaceRoots(roots, ctx),
       persist: (scope, roots) => hostStorage.set(wsKeys(scope).workspaceRoots, roots),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).workspaceRoots),
       loadFromStorage: (scope) =>
         hostStorage.getValidated(wsKeys(scope).workspaceRoots, WorkspaceRootsSchema, {
           onError: driftRecorder({

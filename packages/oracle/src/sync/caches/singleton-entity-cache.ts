@@ -6,7 +6,9 @@
  * oauth-bundle, files, extension-workspace). Hosts the broadcast →
  * re-project → persist → notify pipeline, the boot pass over the
  * replayed oracle (`hydrateFromStorage`: re-project, or migrate the
- * stored projection once when the log never mentions the entity), and
+ * stored projection once when the log never mentions the entity), the
+ * follow of a store re-made from its log (re-project, or forget the
+ * stored projection where the re-made store holds no row), and
  * the `seedFromPersisted` → `oracle.apply(buildSeedBatch)` → refresh
  * loop the migration and the import path's seeding bridges share.
  *
@@ -62,6 +64,14 @@ export interface SingletonEntityCacheConfig<T, I> {
    *  path still owns the chrome.storage keys until commit 3 of the
    *  workspace-store cutover. */
   persist?: (scope: string, snapshot: T) => Promise<void>;
+  /**
+   * Remove the stored projection — {@link persist}'s other half, given
+   * by every entity that gives one. A re-made engine that holds no row
+   * of this entity reads as one that never held it, and so must storage:
+   * a projection left there is the next boot's migration input, and a
+   * document to whoever reads the stored key.
+   */
+  forget?: (scope: string) => Promise<void>;
   /** Optional pre-seed snapshot override applied before
    *  `oracle.apply(seedBatch)`. Used by oauth-bundle to remember the
    *  persisted `schemaVersion` across the immediately-following
@@ -213,7 +223,27 @@ export function createSingletonEntityCache<T, I>(
     if (!observed.has(event.envelope.body.type)) return;
     refreshFromOracle();
   });
-  const unsubscribeRemade = broadcast.subscribeRemade(refreshFromOracle);
+
+  // A re-made store reads as it would after a restart, and the boot pass
+  // writes nothing for an entity the log never mentions: where the
+  // re-made store holds no row, the stored projection is one of rows the
+  // log no longer holds and goes. An undecryptable blob is no projection
+  // of ours — it waits for its key, as the boot pass left it.
+  const followRemake = (): void => {
+    if (oracle.hasEntityOfType(config.entityType)) {
+      refreshFromOracle();
+      return;
+    }
+    snapshot = config.emptySnapshot;
+    if (config.forget && !locked) {
+      void config.forget(scope).then(
+        () => notePersistOutcome(null),
+        (err: unknown) => notePersistOutcome((err as Error).message),
+      );
+    }
+    notify();
+  };
+  const unsubscribeRemade = broadcast.subscribeRemade(followRemake);
 
   const seedFromPersisted = async (input: I): Promise<void> => {
     const batch = config.buildSeedBatch(input, contextFactory());

@@ -74,6 +74,7 @@ export function createPauseMarkersCache(
       project: (o) => projectPauseMarkersSingleton(o),
       buildSeedBatch: (input, ctx) => seedPauseMarkers(input, ctx),
       persist: (scope, snap) => hostStorage.set(wsKeys(scope).pauseMarkers, snap),
+      forget: (scope) => hostStorage.remove(wsKeys(scope).pauseMarkers),
       loadFromStorage: async (scope) => {
         const raw = await hostStorage.get(wsKeys(scope).pauseMarkers);
         return raw ?? null;

@@ -164,6 +164,49 @@ describe('singleton-entity-cache — undecryptable-baseline lock', () => {
     expect(cache.getSnapshot()).toBe(EMPTY);
   });
 
+  it('a re-made store that holds no row leaves the undecryptable blob where it is', async () => {
+    const forget = vi.fn(async () => undefined);
+    const persist = vi.fn(async () => undefined);
+    const { cache, broadcast } = makeCache({ status: 'undecryptable' }, { forget, persist });
+    await cache.hydrateFromStorage();
+
+    broadcast.publishRemade();
+
+    expect(forget).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+    expect(cache.isLocked()).toBe(true);
+    expect(cache.getSnapshot()).toBe(EMPTY);
+  });
+
+  it('a re-made store that holds no row forgets the stored projection of a cache that is not locked', async () => {
+    const forget = vi.fn(async () => undefined);
+    const persist = vi.fn(async () => undefined);
+    const { cache, broadcast, project } = makeCache({ status: 'absent' }, { forget, persist });
+    await cache.hydrateFromStorage();
+    const listener = vi.fn();
+    cache.onChange(listener);
+
+    broadcast.publishRemade();
+
+    expect(forget).toHaveBeenCalledExactlyOnceWith('ws-1');
+    expect(persist).not.toHaveBeenCalled();
+    expect(project).not.toHaveBeenCalled();
+    expect(cache.getSnapshot()).toBe(EMPTY);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('a re-made store that holds the entity is projected and stored again, nothing forgotten', async () => {
+    const forget = vi.fn(async () => undefined);
+    const persist = vi.fn(async () => undefined);
+    const { cache, broadcast } = makeCache({ status: 'absent' }, { forget, persist }, hydratedOracleStub);
+
+    broadcast.publishRemade();
+
+    expect(persist).toHaveBeenCalledExactlyOnceWith('ws-1', PROJECTED);
+    expect(forget).not.toHaveBeenCalled();
+    expect(cache.getSnapshot()).toBe(PROJECTED);
+  });
+
   it('falls back to the plain loadFromStorage path when no guarded loader is wired', async () => {
     const broadcast = new InMemoryBroadcast();
     const project = vi.fn(() => PROJECTED);
