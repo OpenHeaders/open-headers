@@ -8,6 +8,9 @@
  */
 
 import {
+  EXTENSION_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
+  EXTENSION_WORKSPACE_ID,
   joinNotAccepted,
   keepNotAccepted,
   NOT_ACCEPTED_ENTITY_TYPE,
@@ -20,7 +23,7 @@ import {
 } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
 import { acquireScopeEngine, type ScopeEngineHandle } from '../../scope-engine-accessor';
-import type { RefusedPart } from './parts';
+import { type RefusedPart, workspaceNameIn } from './parts';
 
 const TAG = 'NotAcceptedWriter';
 
@@ -62,46 +65,74 @@ export async function keepRefusedParts(parts: readonly RefusedPart[], told: Refu
 }
 
 /**
- * Give each entry of `workspaceId` kept with no name the one its item
- * reads by now. An undo calls it once the refused writes are out: an
- * item a person deleted did not read while its entry was written. An
- * entry whose name is not written stays without, and is logged.
+ * Give each entry kept with no name the one its item reads by now in
+ * `scopeId`, the scope the undo ran in. An undo calls it once the
+ * refused writes are out: an item a person deleted, and a workspace a
+ * person removed from the list, did not read while its entry was
+ * written. An entry whose name is not written stays without, and is
+ * logged.
  */
-export async function nameKeptEntries(
-  workspaceId: string,
-  kept: readonly NotAcceptedKept[],
-): Promise<NotAcceptedKept[]> {
-  const nameless = kept.filter((one) => one.workspaceId === workspaceId && one.entry.name === undefined);
+export async function nameKeptEntries(scopeId: string, kept: readonly NotAcceptedKept[]): Promise<NotAcceptedKept[]> {
+  const nameless = kept.filter((one) => one.entry.name === undefined);
   if (nameless.length === 0) return [...kept];
 
+  const names = await namesReadIn(scopeId, nameless);
   const named = new Map<NotAcceptedEntry, NotAcceptedEntry>();
-  const scope = acquireScopeEngine(workspaceId);
-  try {
-    await scope.hydrated;
-    for (const { entry } of nameless) {
-      const name = nameInItemData(scope.oracle.materializeOne(entry.itemType, entry.itemId)?.data);
-      const held = entryHeld(scope, entry);
-      if (name === undefined || held === undefined || held.name !== undefined) continue;
-      try {
-        const withName = { ...held, name };
-        await write(workspaceId, scope, withName);
-        named.set(entry, withName);
-      } catch (err) {
-        logger.info(TAG, err instanceof Error ? err.message : String(err));
+  for (const [workspaceId, ofWorkspace] of byWorkspace(nameless)) {
+    const scope = acquireScopeEngine(workspaceId);
+    try {
+      await scope.hydrated;
+      for (const { entry } of ofWorkspace) {
+        const name = names.get(entry);
+        const held = entryHeld(scope, entry);
+        if (name === undefined || held === undefined || held.name !== undefined) continue;
+        try {
+          const withName = { ...held, name };
+          await write(workspaceId, scope, withName);
+          named.set(entry, withName);
+        } catch (err) {
+          logger.info(TAG, err instanceof Error ? err.message : String(err));
+        }
       }
+    } finally {
+      scope.release();
     }
-  } finally {
-    scope.release();
   }
   return kept.map((one) => ({ workspaceId: one.workspaceId, entry: named.get(one.entry) ?? one.entry }));
 }
 
-function byWorkspace(parts: readonly RefusedPart[]): Map<string, RefusedPart[]> {
-  const grouped = new Map<string, RefusedPart[]>();
-  for (const part of parts) {
-    const held = grouped.get(part.workspaceId);
-    if (held) held.push(part);
-    else grouped.set(part.workspaceId, [part]);
+/**
+ * The name each entry's item reads by in `scopeId`: an item of a
+ * workspace by its own data, a workspace by its slot in the list. An
+ * item that reads by none is left out.
+ */
+async function namesReadIn(scopeId: string, kept: readonly NotAcceptedKept[]): Promise<Map<NotAcceptedEntry, string>> {
+  const names = new Map<NotAcceptedEntry, string>();
+  const scope = acquireScopeEngine(scopeId);
+  try {
+    await scope.hydrated;
+    const ofTheList = scopeId === EXTENSION_WORKSPACE_GLOBAL_SCOPE;
+    const list = ofTheList
+      ? scope.oracle.materializeOne(EXTENSION_WORKSPACE_ENTITY_TYPE, EXTENSION_WORKSPACE_ID)
+      : null;
+    for (const { entry } of kept) {
+      const name = ofTheList
+        ? workspaceNameIn(list, entry.itemId)
+        : nameInItemData(scope.oracle.materializeOne(entry.itemType, entry.itemId)?.data);
+      if (name !== undefined) names.set(entry, name);
+    }
+  } finally {
+    scope.release();
+  }
+  return names;
+}
+
+function byWorkspace<T extends { readonly workspaceId: string }>(held: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const one of held) {
+    const ofWorkspace = grouped.get(one.workspaceId);
+    if (ofWorkspace) ofWorkspace.push(one);
+    else grouped.set(one.workspaceId, [one]);
   }
   return grouped;
 }

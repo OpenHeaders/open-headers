@@ -167,6 +167,22 @@ describe('the parts of the workspace list', () => {
     ]);
   });
 
+  it('cuts a removal to the workspace it took off the list, with no name to read', () => {
+    const removeTeam = write('m-1', GLOBAL, {
+      kind: 'removeFromSet',
+      type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      id: EXTENSION_WORKSPACE_ID,
+      path: EXTENSION_WORKSPACES_SET_PATH,
+      itemId: 'ws-team',
+    });
+
+    const parts = refusedParts(GLOBAL, { writes: [removeTeam], items: [listAsLeft(slot('ws-docs', 'Docs'))] });
+
+    expect(parts).toEqual([
+      { workspaceId: 'ws-team', itemType: EXTENSION_WORKSPACE_ENTITY_TYPE, itemId: 'ws-team', writes: [removeTeam] },
+    ]);
+  });
+
   it('throws where a write of the list names no workspace', () => {
     const stray = write('m-stray', GLOBAL, {
       kind: 'setField',

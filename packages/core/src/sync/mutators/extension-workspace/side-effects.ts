@@ -20,7 +20,7 @@
 import type { MutationEnvelope } from '../../envelope';
 import type { HLC } from '../../hlc';
 import type { SideEffectIntent } from '../types';
-import { EXTENSION_WORKSPACE_ENTITY_TYPE, EXTENSION_WORKSPACES_SET_PATH } from './types';
+import { extensionWorkspaceRemovedBy } from './removal';
 
 export const PURGE_WORKSPACE_DATA = 'purge-workspace-data';
 
@@ -45,10 +45,6 @@ export function purgeWorkspaceDataIntent(workspaceId: string, hlc: HLC): SideEff
  * removal — slot writes, reorders and the legacy pointer field alike.
  */
 export function deriveExtensionWorkspaceSideEffects(envelope: MutationEnvelope): SideEffectIntent[] {
-  if (envelope.body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE) return [];
-  const { hlc, body } = envelope;
-  if (body.kind === 'removeFromSet' && body.path === EXTENSION_WORKSPACES_SET_PATH) {
-    return [purgeWorkspaceDataIntent(body.itemId, hlc)];
-  }
-  return [];
+  const removed = extensionWorkspaceRemovedBy(envelope.body);
+  return removed === undefined ? [] : [purgeWorkspaceDataIntent(removed, envelope.hlc)];
 }

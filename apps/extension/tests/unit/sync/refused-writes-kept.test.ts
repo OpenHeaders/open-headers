@@ -3,7 +3,8 @@
  * each item's entry is written to its workspace's "Not accepted" record
  * before the writes leave the log; where an entry is not written nothing
  * is undone; and the workspace list's refusals are kept in the record of
- * the workspace each names.
+ * the workspace each names — a removal's too, named once the workspace
+ * is back in the list.
  */
 
 import {
@@ -23,6 +24,7 @@ import {
   NOT_ACCEPTED_ID,
   type NotAcceptedEntry,
   notAcceptedEntriesOf,
+  removeExtensionWorkspace,
   renameEnvironment,
   setExtensionWorkspace,
 } from '@openheaders/core/sync';
@@ -387,6 +389,29 @@ describe('refused writes of the workspace list, kept then undone', () => {
     expect(await entriesKeptIn('ws-docs')).toMatchObject([
       { itemId: 'ws-docs', name: 'Docs', writes: reorder.mutations },
     ]);
+  });
+
+  it("keeps a refused removal in the removed workspace's own record, named once the workspace is back", async () => {
+    const refused = removeExtensionWorkspace(ctxFor(GLOBAL), { id: 'ws-team' }).batch;
+    await list.apply(refused, 'person');
+    expect(heldName('ws-team')).toBeUndefined();
+
+    const result = await keepAndUndoRefusedWrites(GLOBAL, idsOf(refused), { act: 'workspace:delete' }, () => AT);
+
+    const asWritten: NotAcceptedEntry = {
+      itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
+      itemId: 'ws-team',
+      writes: refused.mutations,
+      refusedAt: AT,
+      act: 'workspace:delete',
+    };
+    const entry: NotAcceptedEntry = { ...asWritten, name: 'Team' };
+    expect(await entriesKeptIn('ws-team')).toEqual([asWritten, entry]);
+    expect(result.kept).toEqual([{ workspaceId: 'ws-team', entry }]);
+    expect(result.removed).toEqual(refused.mutations);
+    expect(heldName('ws-team')).toMatchObject({ name: 'Team' });
+    expect(await entriesKeptIn('ws-docs')).toEqual([]);
+    expect(said).toEqual([GLOBAL]);
   });
 
   it('writes no entry for a create, which the undo leaves in place', async () => {

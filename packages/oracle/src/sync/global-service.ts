@@ -167,6 +167,15 @@ export function getGlobalMutationLog(): MutationLog | null {
 }
 
 /**
+ * The global scope's pending intents: what a commit to the workspace
+ * list or the active pointer left for the coordination runner to spend.
+ * Returns null before the service is initialized.
+ */
+export function getGlobalPendingIntents(): PendingIntents | null {
+  return state?.intents ?? null;
+}
+
+/**
  * The global scope's HLC writer identity. The web wire's HELLO reads
  * this when the tab holds zero workspaces (an empty boot): with no
  * active workspace there is no per-workspace nodeId to announce, and

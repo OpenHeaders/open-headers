@@ -6,6 +6,8 @@
  * the person left it. The workspace list answers an undo as one item, so
  * its writes are cut by the workspace each names: a part is a workspace,
  * kept in that workspace's own record, and the list's scope keeps none.
+ * A workspace a person removed holds no slot to read a name from: its
+ * part has none, and the undo names its entry once the removal is out.
  */
 
 import {
@@ -67,7 +69,7 @@ function partsOfTheWorkspaceList({ writes, items }: RefusedWritesTaking): Refuse
 
   const list = items.find(({ type }) => type === EXTENSION_WORKSPACE_ENTITY_TYPE)?.asLeft ?? null;
   return [...byWorkspace].map(([workspaceId, ofWorkspace]) => {
-    const name = nameInItemData(slotOf(list, workspaceId));
+    const name = workspaceNameIn(list, workspaceId);
     return {
       workspaceId,
       itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
@@ -82,6 +84,11 @@ function workspaceNamedBy({ body }: MutationEnvelope): string | undefined {
   if (body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE) return undefined;
   if (body.kind !== 'addToSet' && body.kind !== 'removeFromSet' && body.kind !== 'moveBefore') return undefined;
   return body.path === EXTENSION_WORKSPACES_SET_PATH ? body.itemId : undefined;
+}
+
+/** The name of a workspace's slot as `list` reads; `undefined` where it holds no slot of that id, or no name. */
+export function workspaceNameIn(list: MaterializedEntity | null, workspaceId: string): string | undefined {
+  return nameInItemData(slotOf(list, workspaceId));
 }
 
 /** A workspace's slot in the list as it read; `undefined` where the list held none of that id. */

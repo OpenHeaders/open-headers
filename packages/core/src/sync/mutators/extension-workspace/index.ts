@@ -3,6 +3,7 @@ export {
   mintBatch,
   mintEnvelope,
 } from './envelope';
+export { extensionWorkspaceRemovedBy } from './removal';
 export {
   deriveExtensionWorkspaceSideEffects,
   PURGE_WORKSPACE_DATA,

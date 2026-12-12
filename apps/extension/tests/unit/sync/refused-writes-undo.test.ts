@@ -2,8 +2,8 @@
  * The undo of refused writes (the Permissions plan, section 5): a
  * person's refused writes leave the scope's log, the engine is re-made
  * from what is left and its surfaces are told once; a write nobody is
- * known to have made stays, and so do the workspace list's create and
- * removal.
+ * known to have made stays, and so does the workspace list's create. A
+ * removal of a workspace is undone, and the purge it left is spent.
  */
 
 import {
@@ -17,6 +17,7 @@ import {
   type MutationEnvelope,
   type MutatorContext,
   moveExtensionWorkspaceBefore,
+  PURGE_WORKSPACE_DATA,
   removeExtensionWorkspace,
   renameEnvironment,
   setExtensionWorkspace,
@@ -29,6 +30,7 @@ import {
   __initGlobalSyncServiceForTests,
   disposeGlobal,
   getGlobalOracle,
+  getGlobalPendingIntents,
   whenGlobalHydrated,
 } from '@openheaders/oracle/sync/global-service';
 import { InMemoryMutationLog } from '@openheaders/oracle/sync/mutation-log';
@@ -338,6 +340,12 @@ describe('the undo in the workspace list', () => {
   const slots = () =>
     list.liveOrderedSetItems(EXTENSION_WORKSPACE_ENTITY_TYPE, EXTENSION_WORKSPACE_ID, EXTENSION_WORKSPACES_SET_PATH);
   const held = (id: string) => slots().find((entry) => entry.itemId === id);
+  /** The workspaces whose purge no runner has spent: this rig attaches none. */
+  const purgesPending = async (): Promise<string[]> => {
+    const intents = getGlobalPendingIntents();
+    if (!intents) throw new Error('the workspace list has no intents');
+    return (await intents.list()).filter((intent) => intent.kind === PURGE_WORKSPACE_DATA).map((intent) => intent.key);
+  };
 
   beforeEach(async () => {
     __initGlobalSyncServiceForTests();
@@ -397,17 +405,33 @@ describe('the undo in the workspace list', () => {
     expect(said).toEqual([]);
   });
 
-  it('leaves a removal, and re-makes nothing', async () => {
+  it('undoes a removal, and spends the purge it left', async () => {
     const refused = removeExtensionWorkspace(ctxFor(GLOBAL), { id: 'ws-team' }).batch;
     await list.apply(refused, 'person');
     expect(held('ws-team')).toBeUndefined();
+    expect(await purgesPending()).toEqual(['ws-team']);
 
     const undo = await undoRefusedWrites(GLOBAL, idsOf(refused));
 
-    expect(undo.removed).toEqual([]);
-    expect([...undo.leftAlone]).toEqual(idsOf(refused).map((id) => [id, 'workspace-removal']));
+    expect(undo.removed).toEqual(refused.mutations);
+    expect(undo.leftAlone.size).toBe(0);
+    expect(held('ws-team')?.item).toEqual(slot('ws-team', 'Team'));
+    expect(await purgesPending()).toEqual([]);
+    expect(said).toEqual([GLOBAL]);
+  });
+
+  it("leaves the workspace off the list, its purge unspent, where a back end's removal of it is held too", async () => {
+    const refused = removeExtensionWorkspace(ctxFor(GLOBAL), { id: 'ws-team' }).batch;
+    const theBackEnds = removeExtensionWorkspace(ctxFor(GLOBAL), { id: 'ws-team' }).batch;
+    await list.apply(refused, 'person');
+    await list.apply(theBackEnds, 'inbound');
+
+    const undo = await undoRefusedWrites(GLOBAL, idsOf(refused));
+
+    expect(undo.removed).toEqual(refused.mutations);
     expect(held('ws-team')).toBeUndefined();
-    expect(said).toEqual([]);
+    expect(await purgesPending()).toEqual(['ws-team']);
+    expect(said).toEqual([GLOBAL]);
   });
 
   it('undoes the rename alone where a create and a rename are named together', async () => {

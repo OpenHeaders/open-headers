@@ -1,7 +1,7 @@
 /**
- * The writes to the workspace list an undo leaves in place (the
- * Permissions plan, section 5): a removal, and the add that made a slot
- * — told from a later add of that slot by the log's own order.
+ * The write to the workspace list an undo leaves in place (the
+ * Permissions plan, section 5): the add that made a slot — told from a
+ * later add of that slot by the log's own order. A removal is let go.
  */
 
 import {
@@ -50,7 +50,7 @@ beforeEach(() => {
   clock = 1_000;
 });
 
-describe('the writes to the workspace list an undo leaves in place', () => {
+describe('the write to the workspace list an undo leaves in place', () => {
   it('keeps the add that made a slot', () => {
     const made = added('ws-team', 'Team');
 
@@ -73,11 +73,18 @@ describe('the writes to the workspace list an undo leaves in place', () => {
     ]);
   });
 
-  it('keeps a removal', () => {
+  it('lets a removal go', () => {
     const made = added('ws-team', 'Team');
     const gone = removed('ws-team');
 
-    expect([...workspaceListHolds([made, gone], naming(gone))]).toEqual([[gone.mutationId, 'workspace-removal']]);
+    expect(workspaceListHolds([made, gone], naming(gone)).size).toBe(0);
+  });
+
+  it('keeps the create alone where a create and its removal are named together', () => {
+    const made = added('ws-team', 'Team');
+    const gone = removed('ws-team');
+
+    expect([...workspaceListHolds([made, gone], naming(made, gone))]).toEqual([[made.mutationId, 'workspace-create']]);
   });
 
   it('lets a reorder go', () => {

@@ -1,12 +1,12 @@
 /**
- * The writes to the workspace list an undo leaves in place (the
+ * The write to the workspace list an undo leaves in place (the
  * Permissions plan, section 5).
  *
- * A rename, a reorder and a visibility flip change a slot the list goes
- * on holding, and are undone as any write is. Two are not: a removal,
- * whose purge of that workspace's data ran at its own commit, and a
- * create, whose undo would take the slot from over a workspace's data
- * and its record of what was not accepted.
+ * A rename, a reorder, a visibility flip and a removal are undone as
+ * any write is: the slot each changed, or took, reads again as the rest
+ * of the log holds it. One write is not: a create, whose undo would take
+ * the slot from over a workspace's data and its record of what was not
+ * accepted.
  *
  * An add over a held slot and the add that made it are the same write,
  * so a create is told by the log: it is the earliest add of its slot
@@ -20,7 +20,7 @@ import {
   type MutationEnvelope,
 } from '@openheaders/core/sync';
 
-export type WorkspaceListHold = 'workspace-create' | 'workspace-removal';
+export type WorkspaceListHold = 'workspace-create';
 
 /**
  * Which of the `named` writes the list keeps, read off the global
@@ -33,13 +33,8 @@ export function workspaceListHolds(
   const holds = new Map<string, WorkspaceListHold>();
   const slotsMade = new Set<string>();
   for (const { mutationId, body } of stored) {
-    if (body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE) continue;
-    if (body.kind !== 'addToSet' && body.kind !== 'removeFromSet') continue;
+    if (body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE || body.kind !== 'addToSet') continue;
     if (body.path !== EXTENSION_WORKSPACES_SET_PATH) continue;
-    if (body.kind === 'removeFromSet') {
-      if (named.has(mutationId)) holds.set(mutationId, 'workspace-removal');
-      continue;
-    }
     if (!slotsMade.has(body.itemId) && named.has(mutationId)) holds.set(mutationId, 'workspace-create');
     slotsMade.add(body.itemId);
   }

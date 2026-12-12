@@ -58,6 +58,7 @@ export {
   EXTENSION_WORKSPACE_MUTATOR_VERSION,
   EXTENSION_WORKSPACES_SET_PATH,
   type ExtensionWorkspaceSlot,
+  extensionWorkspaceRemovedBy,
   type MoveExtensionWorkspaceBeforeArgs,
   mintBatch as mintExtensionWorkspaceBatch,
   moveExtensionWorkspaceBefore,

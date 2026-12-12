@@ -7,12 +7,14 @@
  * minted and nothing is sent — each item then reads as the back end has
  * it. Only a write the log says a person made is undone: one the host
  * made on its own, one a back end sent and one nobody is known to have
- * made stay, and so do the workspace list's create and removal
+ * made stay, and so does the workspace list's create
  * (`workspace-list-holds.ts`).
  *
- * The pending-out queue and the pending intents are left as they are: a
- * refused write has left the queue by the road that refused it, and an
- * intent names no write and is run against the state it finds.
+ * The pending-out queue is left as it is: a refused write has left the
+ * queue by the road that refused it. So are the pending intents, which
+ * name no write and are run against the state they find — all but the
+ * purge a workspace's removal left, spent with the removal
+ * (`workspace-removal-purge.ts`).
  *
  * A caller that keeps what is undone is handed it before anything leaves
  * the log (`beforeTaking`): a write is never taken out ahead of the
@@ -27,6 +29,7 @@ import {
 import { forgetRecentlyApplied } from '../mutation-stream-bridge';
 import { acquireScopeEngine, type ScopeEngineHandle } from '../scope-engine-accessor';
 import { type WorkspaceListHold, workspaceListHolds } from './workspace-list-holds';
+import { spendPurgesOfRemovalsUndone } from './workspace-removal-purge';
 
 /** Why a named write stayed: the log does not say a person made it, or the workspace list keeps it. */
 export type WriteLeftAlone = 'not-a-persons' | WorkspaceListHold;
@@ -90,6 +93,7 @@ export async function undoRefusedWrites(
       removed = await scope.log.removeMutations(undone);
       // The store still folds the removed writes here: the replay follows this step.
       items = itemsAsRead(scope, removed);
+      await spendPurgesOfRemovalsUndone(scope, removed);
     });
     forgetRecentlyApplied(removed.map((env) => env.mutationId));
     return { removed, items, leftAlone };
