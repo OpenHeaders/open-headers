@@ -84,6 +84,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action}. 확정하려면 다시 클릭하세요',
   'panel.storage.cleared': '✓ 지웠습니다',
   'panel.storage.clearFailed': '지우기 실패',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ 추가했습니다',
+  'panel.storage.wrote.saved': '✓ 저장했습니다',
+  'panel.storage.wrote.deleted': '✓ 삭제했습니다',
   // Empty / error states.
   'panel.storage.empty.loading': '불러오는 중…',
   'panel.storage.empty.notAvailableTitle': '여기서는 저장소 검사를 사용할 수 없습니다',

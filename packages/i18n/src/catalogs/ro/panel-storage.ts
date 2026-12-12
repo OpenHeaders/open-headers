@@ -127,6 +127,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action} — apăsați din nou pentru confirmare',
   'panel.storage.cleared': '✓ golit',
   'panel.storage.clearFailed': 'golirea a eșuat',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ adăugat',
+  'panel.storage.wrote.saved': '✓ salvat',
+  'panel.storage.wrote.deleted': '✓ șters',
   // Empty / error states.
   'panel.storage.empty.loading': 'Se încarcă…',
   'panel.storage.empty.notAvailableTitle': 'Inspecția stocării nu este disponibilă aici',

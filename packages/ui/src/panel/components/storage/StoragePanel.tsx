@@ -83,6 +83,7 @@ import {
   useAskedIdbWrites,
   useAskedUsageWrites,
 } from './use-asked-storage-writes';
+import { OUTCOME_WORD_MS, useWriteWord, type WriteWord } from './use-write-word';
 
 /** An editor-tab "Reveal in Storage" jump target — back to the record's
  *  IndexedDB store, the entry's DOM storage area, the Cookies section,
@@ -177,6 +178,13 @@ const SECTIONS: ReadonlyArray<{ value: StorageSection; labelKey: MessageKey; ico
   { value: 'cachestorage', labelKey: 'panel.storage.nav.cachestorage', icon: <DatabaseIcon /> },
   { value: 'quota', labelKey: 'panel.storage.nav.quota', icon: <UsagePieIcon /> },
 ];
+
+const WRITE_WORD_KEYS: Record<WriteWord, MessageKey> = {
+  added: 'panel.storage.wrote.added',
+  saved: 'panel.storage.wrote.saved',
+  deleted: 'panel.storage.wrote.deleted',
+  cleared: 'panel.storage.cleared',
+};
 
 function areaName(section: StorageSection): string {
   return section === 'session' ? 'sessionStorage' : 'localStorage';
@@ -322,29 +330,43 @@ function StoragePanelWindow({
   // A write the person pressed for — an add, an edit, a delete, a Clear
   // — plays the same line and lands on it: it went in, or it failed.
   const { ask: askWrite, asked: writeAsked, landing: writeLanding } = useAskedWrite();
-  const domAsked = useAskedDomWrites(dom, askWrite);
-  const idbAsked = useAskedIdbWrites(idb, askWrite);
-  const cacheAsked = useAskedCacheWrites(cacheStorage, askWrite);
+  // One that went in also says its word in the scope bar, left of Clear.
+  const { word: writeWord, ask: askWordedWrite, drop: dropWriteWord } = useWriteWord(askWrite);
+  const domAsked = useAskedDomWrites(dom, askWordedWrite);
+  const idbAsked = useAskedIdbWrites(idb, askWordedWrite);
+  const cacheAsked = useAskedCacheWrites(cacheStorage, askWordedWrite);
   const usageAsked = useAskedUsageWrites(usage, askWrite);
 
   // Per-section clear outcome — the button hides the moment the confirm
   // lands (no disarmed-label flash while the refetch drains the rows)
   // and a transient "✓ cleared" takes its place, like Clear everything's.
+  // The bar says one outcome at a time: a Clear takes a write's word
+  // away, and a write's word ends the Clear's.
   const [sectionClearOutcome, setSectionClearOutcome] = useState<'pending' | 'ok' | 'fail' | null>(null);
   const sectionClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const runSectionClear = useCallback(async (clear: () => Promise<boolean>): Promise<boolean> => {
+  const runSectionClear = useCallback(
+    async (clear: () => Promise<boolean>): Promise<boolean> => {
+      if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
+      dropWriteWord();
+      setSectionClearOutcome('pending');
+      const ok = await clear();
+      setSectionClearOutcome(ok ? 'ok' : 'fail');
+      if (ok) sectionClearTimer.current = setTimeout(() => setSectionClearOutcome(null), OUTCOME_WORD_MS);
+      return ok;
+    },
+    [dropWriteWord],
+  );
+  useEffect(() => {
+    if (writeWord === null) return;
     if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
-    setSectionClearOutcome('pending');
-    const ok = await clear();
-    setSectionClearOutcome(ok ? 'ok' : 'fail');
-    if (ok) sectionClearTimer.current = setTimeout(() => setSectionClearOutcome(null), 4000);
-    return ok;
-  }, []);
+    setSectionClearOutcome((outcome) => (outcome === 'pending' ? outcome : null));
+  }, [writeWord]);
   // Section or scope moved on — the note belongs to the old view.
   // biome-ignore lint/correctness/useExhaustiveDependencies: view identity is the reset trigger
   useEffect(() => {
     if (sectionClearTimer.current !== null) clearTimeout(sectionClearTimer.current);
     setSectionClearOutcome(null);
+    dropWriteWord();
   }, [section, stores.selection]);
   useEffect(
     () => () => {
@@ -826,17 +848,20 @@ function StoragePanelWindow({
   // A cookie written to a host the section does not list joins the
   // listed ones: a save never lands out of sight.
   const cookieRoster = cookieScope.roster;
-  const applyCookieEdit = useCallback(
-    async (edit: JarCookieEdit): Promise<CookieWriteResult> => {
+  const writeCookie = useCallback(
+    async (word: WriteWord, edit: JarCookieEdit): Promise<CookieWriteResult> => {
       const writing = writeJarCookie(edit);
-      void askWrite(async () => (await writing).cookie !== null);
+      void askWordedWrite(word, async () => (await writing).cookie !== null);
       const result = await writing;
       setCookieWriteFailed(result.cookie === null);
       if (result.cookie !== null) includeCookieOrigin(cookieListingOrigin(result.cookie, cookieRoster));
       return result;
     },
-    [askWrite, includeCookieOrigin, cookieRoster],
+    [askWordedWrite, includeCookieOrigin, cookieRoster],
   );
+  // The Add form's cookie is added, a row's form's is saved.
+  const addCookie = useCallback((edit: JarCookieEdit) => writeCookie('added', edit), [writeCookie]);
+  const saveCookie = useCallback((edit: JarCookieEdit) => writeCookie('saved', edit), [writeCookie]);
 
   // A pasted batch from the Add popover — the scope bar's "write failed"
   // note answers for the whole run; the popover lists the rows that failed.
@@ -846,24 +871,24 @@ function StoragePanelWindow({
       scopeUrl: cookieWriteUrl,
       onSubmit: async (edits: readonly JarCookieEdit[]) => {
         const writing = writeJarCookies(edits);
-        void askWrite(async () => (await writing).every((result) => result.cookie !== null));
+        void askWordedWrite('added', async () => (await writing).every((result) => result.cookie !== null));
         const results = await writing;
         setCookieWriteFailed(results.some((result) => result.cookie === null));
         return results;
       },
     }),
-    [cookieWriteUrl, askWrite],
+    [cookieWriteUrl, askWordedWrite],
   );
 
   const deleteCookie = useCallback(
     (cookie: JarCookie) => {
-      void askWrite(async () => {
+      void askWordedWrite('deleted', async () => {
         const ok = await removeJarCookie(jarCookieToKey(cookie));
         setCookieWriteFailed(!ok);
         return ok;
       });
     },
-    [askWrite],
+    [askWordedWrite],
   );
 
   // Clears what is listed: each selected host's jar, one after another.
@@ -1092,8 +1117,14 @@ function StoragePanelWindow({
                 <ClearSiteDataControl usage={usageAsked} excluded={clearExcluded} onHoverChange={setClearHovered} />
               ) : (
                 // Clear, then Add at the edge — Add holds its place as
-                // Clear comes and goes with the rows.
+                // Clear comes and goes with the rows. A write's word
+                // stands left of both and moves neither.
                 <span className="dt-storage-scope-actions">
+                  {writeWord !== null && (
+                    <span className="dt-storage-write-word" data-word={writeWord} role="status">
+                      {t(WRITE_WORD_KEYS[writeWord])}
+                    </span>
+                  )}
                   {(sectionClear !== null || sectionClearOutcome === 'ok' || sectionClearOutcome === 'fail') && (
                     <span className="dt-storage-clear-group">
                       {sectionClearOutcome === 'ok' ? (
@@ -1122,7 +1153,7 @@ function StoragePanelWindow({
                         onOpenDraft={
                           onOpenCookieDraft ? (form) => onOpenCookieDraft(form, cookieWriteUrl) : undefined
                         }
-                        onSubmit={applyCookieEdit}
+                        onSubmit={addCookie}
                       >
                         <button type="button" className="dt-storage-add" title={t('panel.storage.add.cookieTitle')}>
                           {t('panel.storage.add.cookie')}
@@ -1152,7 +1183,7 @@ function StoragePanelWindow({
                 filteredCookies={filteredCookies}
                 soleHost={cookieScope.soleHost}
                 writable={cookiesWritable}
-                onApplyEdit={applyCookieEdit}
+                onApplyEdit={saveCookie}
                 onDelete={deleteCookie}
                 onOpen={openCookie}
                 onOpenWithEdits={openCookieWithEdits}

@@ -82,6 +82,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action}——再次点击以确认',
   'panel.storage.cleared': '✓ 已清除',
   'panel.storage.clearFailed': '清除失败',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ 已添加',
+  'panel.storage.wrote.saved': '✓ 已保存',
+  'panel.storage.wrote.deleted': '✓ 已删除',
   // Empty / error states.
   'panel.storage.empty.loading': '正在加载…',
   'panel.storage.empty.notAvailableTitle': '此处无法进行存储检查',

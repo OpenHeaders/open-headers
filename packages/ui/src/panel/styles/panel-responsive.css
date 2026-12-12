@@ -188,6 +188,13 @@
   .dt-storage-scope-note {
     display: none;
   }
+
+  /* A write's word goes with the note: where the bar may wrap, a word
+   * that comes and goes would wrap it for four seconds and move the
+   * rows under the pointer. The working line's landing still says it. */
+  .dt-storage-write-word {
+    display: none;
+  }
 }
 
 /* Usage, several stores: the share bar gives way first — a row's origin

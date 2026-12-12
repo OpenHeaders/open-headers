@@ -86,6 +86,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action}。確定するにはもう一度クリックしてください',
   'panel.storage.cleared': '✓ クリアしました',
   'panel.storage.clearFailed': 'クリア失敗',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ 追加しました',
+  'panel.storage.wrote.saved': '✓ 保存しました',
+  'panel.storage.wrote.deleted': '✓ 削除しました',
   // Empty / error states.
   'panel.storage.empty.loading': '読み込み中…',
   'panel.storage.empty.notAvailableTitle': 'ここではストレージの検査は利用できません',

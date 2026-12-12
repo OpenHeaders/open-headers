@@ -1829,14 +1829,50 @@ test('a write the person pressed for plays the working line and lands on it — 
     await expect(line).toHaveCount(0);
   };
   await expect(windowLine).toHaveCount(0);
+  // A write that went in also says its word in the bar, left of Clear — a colour an act, by the panel's own tokens.
+  const word = panelPage.locator('.dt-storage-write-word');
+  const clear = panelPage.locator('button.dt-storage-clear');
+  const tokenColour = (token: string): Promise<string> =>
+    panelPage
+      .locator('.dt-panel-root')
+      .first()
+      .evaluate((root, name) => {
+        const probe = document.createElement('span');
+        probe.style.color = `var(${name})`;
+        root.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      }, token);
+  const says = async (text: string, token: string): Promise<void> => {
+    await expect(word).toHaveText(text);
+    await expect(word).toHaveCSS('color', await tokenColour(token));
+  };
+  await expect(word).toHaveCount(0);
 
   // Add: the popover's Save.
   await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
   await retypeCookieField(form, 'Name', NEW);
   await retypeCookieField(form, 'Value', 'added');
   await form.getByRole('button', { name: 'Save' }).click();
+  await says('✓ added', '--dt-status-green');
+  // The word replaces nothing and stands left of Clear.
+  const wordBox = await word.boundingBox();
+  const clearBox = await clear.boundingBox();
+  if (!wordBox || !clearBox) throw new Error('no word or no Clear button');
+  expect(wordBox.x + wordBox.width).toBeLessThanOrEqual(clearBox.x);
+  await expect(panelPage.getByRole('button', { name: 'Add cookie' }).last()).toBeVisible();
   await landsOn(windowLine);
   expect(await twinCookies(APP_HOST, NEW)).toEqual([{ value: 'added', site: null }]);
+
+  // A row's form: its Save.
+  const edited = twinRows(APP_HOST, NEW);
+  await pressRowAction(edited, edited.getByRole('button', { name: `Edit cookie ${NEW}` }));
+  await retypeCookieField(form, 'Value', 'edited');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await says('✓ saved', '--dt-link');
+  await landsOn(windowLine);
+  expect(await twinCookies(APP_HOST, NEW)).toEqual([{ value: 'edited', site: null }]);
 
   // The cookie's document: its Save lands on the document's own line.
   await twinRows(APP_HOST, NEW).locator('.dt-storage-key').click();
@@ -1850,13 +1886,47 @@ test('a write the person pressed for plays the working line and lands on it — 
   const added = twinRows(APP_HOST, NEW);
   await pressRowAction(added, added.getByRole('button', { name: `Delete cookie ${NEW}` }));
   await panelPage.locator('.dt-cookie-delete-confirm:visible').getByRole('button', { name: 'Delete' }).click();
+  await says('✓ deleted', '--dt-status-red');
   await landsOn(windowLine);
   expect(await twinCookies(APP_HOST, NEW)).toEqual([]);
 
-  // The section's Clear.
+  // The section's Clear: its own word in the Clear button's place, a delete's colour, and the write's word gone.
   await clearAndConfirm('Clear cookies');
+  const cleared = panelPage.locator('.dt-storage-quota-clear-done');
+  await expect(cleared).toHaveText('✓ cleared');
+  await expect(cleared).toHaveCSS('color', await tokenColour('--dt-status-red'));
+  await expect(word).toHaveCount(0);
   await landsOn(windowLine);
   await expect.poll(() => twinCookies(OTHER_HOST)).toEqual([]);
+
+  // In a pane too narrow for it the word is not drawn: the bar never wraps for a word, so the rows stay put.
+  const NARROW = 'oh_line_narrow';
+  const body = panelPage.locator('.dt-storage-body');
+  const page = await panelPage.evaluate(() => ({ height: window.innerHeight }));
+  const cdp = await context.newCDPSession(panelPage);
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 760,
+    height: page.height,
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    await panelPage.getByRole('button', { name: 'Add cookie' }).last().click();
+    await retypeCookieField(form, 'Name', NARROW);
+    const bodyTop = (await body.boundingBox())?.y;
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(word).toHaveText('✓ added');
+    await expect(word).toBeHidden();
+    expect((await body.boundingBox())?.y).toBe(bodyTop);
+    await landsOn(windowLine);
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.detach();
+  }
+  await workbenchPage.evaluate(
+    ({ host, name }: { host: string; name: string }) => chrome.cookies.remove({ url: `http://${host}/`, name }),
+    { host: APP_HOST, name: NARROW },
+  );
 
   // A draft tab's first Save makes the tab that cookie's document: the line lands on the document it became.
   const DRAFT = 'oh_line_draft';

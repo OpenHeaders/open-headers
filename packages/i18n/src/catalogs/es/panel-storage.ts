@@ -107,6 +107,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action} — haz clic de nuevo para confirmar',
   'panel.storage.cleared': '✓ borrado',
   'panel.storage.clearFailed': 'fallo al borrar',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ añadido',
+  'panel.storage.wrote.saved': '✓ guardado',
+  'panel.storage.wrote.deleted': '✓ eliminado',
   // Empty / error states.
   'panel.storage.empty.loading': 'Cargando…',
   'panel.storage.empty.notAvailableTitle': 'La inspección del almacenamiento no está disponible aquí',

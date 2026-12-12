@@ -1213,10 +1213,27 @@
 }
 
 /* Transient success note after Clear everything — the Usage section is
- * the one clear whose outcome isn't visible as vanishing rows. */
+ * the one clear whose outcome isn't visible as vanishing rows. A clear
+ * is a delete, and takes a delete's colour; its tick tells it from
+ * "clear failed". */
 .dt-storage-quota-clear-done {
-  color: var(--dt-status-green);
+  color: var(--dt-status-red);
   white-space: nowrap;
+}
+
+/* The word of a write that went in — left of Clear, a colour an act. */
+.dt-storage-write-word {
+  white-space: nowrap;
+}
+.dt-storage-write-word[data-word='added'] {
+  color: var(--dt-status-green);
+}
+.dt-storage-write-word[data-word='saved'] {
+  color: var(--dt-link);
+}
+.dt-storage-write-word[data-word='deleted'],
+.dt-storage-write-word[data-word='cleared'] {
+  color: var(--dt-status-red);
 }
 
 /* Hover action lane — floats over the value cell's right edge, revealed

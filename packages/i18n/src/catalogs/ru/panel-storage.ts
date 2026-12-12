@@ -132,6 +132,10 @@ export const panelStorage = {
   'panel.storage.confirmSuffixAria': '{action} — нажмите ещё раз для подтверждения',
   'panel.storage.cleared': '✓ очищено',
   'panel.storage.clearFailed': 'ошибка очистки',
+  // A single write that went in — said left of Clear.
+  'panel.storage.wrote.added': '✓ добавлено',
+  'panel.storage.wrote.saved': '✓ сохранено',
+  'panel.storage.wrote.deleted': '✓ удалено',
   // Empty / error states.
   'panel.storage.empty.loading': 'Загрузка…',
   'panel.storage.empty.notAvailableTitle': 'Инспекция хранилища здесь недоступна',
