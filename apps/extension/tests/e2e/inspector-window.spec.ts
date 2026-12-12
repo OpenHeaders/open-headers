@@ -439,12 +439,14 @@ test.beforeAll(async () => {
           unanswered.push(res);
           return;
         }
-        res.writeHead(200, { 'content-type': 'application/json' });
         if (marker.startsWith('begun')) {
+          // Not to be stored, as many an API answers: read part by part, such an answer ends as aborted.
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
           res.write('{"name":"John Doe","case":"');
           begun.push(res);
           return;
         }
+        res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ name: 'John Doe', case: marker }));
       });
       return;
