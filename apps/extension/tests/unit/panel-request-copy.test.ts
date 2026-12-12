@@ -9,7 +9,7 @@
  * shows, the rows that are ticked, the body as typed.
  */
 
-import type { SendAgainRequest } from '@openheaders/core/request-lifecycle';
+import type { EditedRequest, SendAgainRequest } from '@openheaders/core/request-lifecycle';
 import {
   copyToEdit,
   editedRequestOf,
@@ -219,6 +219,20 @@ describe('a copy changed by hand', () => {
     expect(sameEditedRequest(sent, editedRequestOf(copy.draft, copy))).toBe(true);
   });
 
+  it('sends a form whose fields were typed back to what they were as it was read', () => {
+    const content = 'name=John%20Doe&note=a+b';
+    const copy = copyToEdit(
+      asRead({
+        method: 'POST',
+        headers: [['content-type', 'application/x-www-form-urlencoded']],
+        body: { content, encoding: '' },
+      }),
+    );
+    if (copy.draft.body.type !== 'form') throw new Error('the body did not open as a form');
+    const typedBack = { ...copy.draft.body, formParts: copy.draft.body.formParts.map((part) => ({ ...part })) };
+    expect(editedRequestOf({ ...copy.draft, body: typedBack }, copy).body).toEqual({ content, encoding: '' });
+  });
+
   it('sends no body once its mode is none', () => {
     const copy = copyToEdit(POST);
     expect(editedRequestOf({ ...copy.draft, body: { type: 'none' } }, copy).body).toBeNull();
@@ -257,6 +271,29 @@ describe('a copy changed by hand', () => {
   });
 });
 
+describe('whether two requests to send are the same', () => {
+  const request: EditedRequest = {
+    url: `${ORIGIN}/v2/orders`,
+    method: 'POST',
+    headers: [['x-client', 'web']],
+    body: { content: 'a', encoding: '' },
+  };
+
+  it.each<[string, Partial<EditedRequest>]>([
+    ['another address', { url: `${ORIGIN}/v2/other` }],
+    ['another method', { method: 'PUT' }],
+    ['a header more', { headers: [...request.headers, ['x-edit', 'by hand']] }],
+    ['another header name', { headers: [['x-edit', 'web']] }],
+    ['another header value', { headers: [['x-client', 'app']] }],
+    ['no body', { body: null }],
+    ['the same body as bytes', { body: { content: 'a', encoding: 'base64' } }],
+  ])('they are not, with %s', (_name, change) => {
+    const other = { ...request, ...change };
+    expect(sameEditedRequest(request, other)).toBe(false);
+    expect(sameEditedRequest(other, request)).toBe(false);
+  });
+});
+
 describe('the row a send made', () => {
   const SENT = { method: 'POST', url: `${ORIGIN}/v2/orders?state=open#top`, sinceMs: 5000 };
   const row = (requestId: string, startedAtMs: number, over: { method?: string; url?: string } = {}) =>
@@ -270,6 +307,11 @@ describe('the row a send made', () => {
   it('is the first request with that method and address started since the press', () => {
     const rows = [row('before', 4000), row('later', 7000), row('first', 5200), row('get', 5100, { method: 'GET' })];
     expect(requestSentSince(rows, SENT)).toBe('first');
+  });
+
+  it('is the first started whichever way the list holds them, its method in any letters', () => {
+    expect(requestSentSince([row('first', 5200), row('later', 7000)], SENT)).toBe('first');
+    expect(requestSentSince([row('small', 6000, { method: 'post' })], SENT)).toBe('small');
   });
 
   it('is none while the list holds no such request', () => {

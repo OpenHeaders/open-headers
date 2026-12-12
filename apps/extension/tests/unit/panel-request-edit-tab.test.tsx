@@ -21,7 +21,7 @@ import type {
 } from '@openheaders/core/request-lifecycle';
 import type { DrawRequestDetails } from '@openheaders/ui/panel/components/request-edit/RequestEditAnswer';
 import { RequestEditTab } from '@openheaders/ui/panel/components/request-edit/RequestEditTab';
-import type { SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
+import { hostEditsAndSends, type SentRequest } from '@openheaders/ui/panel/data/edit-and-send';
 import type { RequestEditInspectorTab } from '@openheaders/ui/panel/data/inspector-tab';
 import type { UseInspectorEditorGroupsApi } from '@openheaders/ui/panel/data/use-inspector-editor-groups';
 import { type TabSaveRefMap, useTabCloseGuard } from '@openheaders/ui/panel/data/use-tab-close-guard';
@@ -236,6 +236,15 @@ describe('a request that can be sent again', () => {
     expect(screen.queryByTestId('oh-request-edit-answer')).toBeNull();
   });
 
+  it('says the general sentence where the host fails at the send', async () => {
+    const { send } = hostHands({ ok: true, request: asRead() });
+    send.mockRejectedValueOnce(new Error('the background is gone'));
+    renderTab();
+    fireEvent.click(await sendButton());
+    const line = await screen.findByTestId('oh-request-edit-cannot');
+    expect(line.textContent).toBe('This request could not be sent again.');
+  });
+
   it('looks for the row under the address the request went to, its references filled in', async () => {
     const went = 'https://api.openheaders.io/v2/orders?state=closed';
     hostHands({ ok: true, request: asRead() }, { ok: true, status: 200, url: went });
@@ -334,6 +343,27 @@ describe('a request that cannot be sent again', () => {
     renderTab();
     const says = await screen.findByTestId('oh-request-edit-cannot-open');
     expect(says.textContent).toBe('This request could not be sent again.');
+  });
+
+  it('says the same where the host fails as it hands the request over', async () => {
+    const fails = vi.fn((): Promise<RequestToEditAnswer> => Promise.reject(new Error('the background is gone')));
+    registerCapability('readRequestToEdit', fails);
+    renderTab();
+    const says = await screen.findByTestId('oh-request-edit-cannot-open');
+    expect(says.textContent).toBe('This request could not be sent again.');
+  });
+});
+
+describe('a host that hands a request over for an edit', () => {
+  it('is one that both reads the request to edit and sends the edited one', () => {
+    expect(hostEditsAndSends()).toBe(false);
+    hostHands({ ok: true, request: asRead() });
+    expect(hostEditsAndSends()).toBe(true);
+    unregisterCapability('sendEditedRequest');
+    expect(hostEditsAndSends()).toBe(false);
+    hostHands({ ok: true, request: asRead() });
+    unregisterCapability('readRequestToEdit');
+    expect(hostEditsAndSends()).toBe(false);
   });
 });
 

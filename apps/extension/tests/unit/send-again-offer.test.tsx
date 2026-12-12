@@ -209,6 +209,11 @@ describe('what the panel reads for a row', () => {
       },
     );
 
+    it('is offered under the loader of the page shown whenever it started: the loader places it', () => {
+      const early = finished({ loaderId: 'L1', startedAtMs: 800, completedAtMs: 805 });
+      expect(read(early, pages, 'debug-mode')).toEqual({ requestId: 'r1' });
+    });
+
     it('keeps the offer for a request no page lists while no page is listed at all', () => {
       const row = finished({ loaderId: 'L0', startedAtMs: 800, completedAtMs: 805 });
       expect(read(row, [], 'debug-mode')).toEqual({ requestId: 'r1' });
@@ -283,6 +288,17 @@ describe('what the panel reads for a row', () => {
       expect(read(upload(), pages, null)).toEqual(asked);
     });
 
+    it('is read by the hook with since when the debugger on the tab now has been there', () => {
+      hostAnswers({ ok: true, status: 200 });
+      const row = upload();
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <TabDebugStandingContext.Provider value={{ keeping: 'debug-mode', debuggerSinceMs: SINCE }}>
+          {children}
+        </TabDebugStandingContext.Provider>
+      );
+      expect(renderHook(() => useSendAgainOffer(row, pages), { wrapper }).result.current).toEqual(asked);
+    });
+
     it('says its page is gone before anything of its body', () => {
       const left = [...shown({ loaderId: 'L1' }), ...shown({ loaderId: 'L2' })];
       expect(read(upload(), left, 'nothing')).toEqual({ requestId: 'r1', cannot: 'page-gone' });
@@ -338,6 +354,11 @@ describe('what the panel reads for a row', () => {
       expect(read(before, [])).toEqual({ requestId: 'r1' });
     });
 
+    it('is offered where it started in the very millisecond the latest page listed did', () => {
+      const withIt = byFrame({ startedAtMs: 900, completedAtMs: 905 });
+      expect(read(withIt, shown({ documentId: 'D1' }))).toEqual({ requestId: 'r1' });
+    });
+
     it('says a body was never held for any other method, as for the page’s own', () => {
       expect(read(withNoFeed(byFrame({ method: 'POST' })), shown({ documentId: 'D1' }))).toEqual({
         requestId: 'r1',
@@ -366,6 +387,16 @@ describe('what the panel reads for a row', () => {
     expect(read(finished({ documentId: 'D1', ...over }), shown({ documentId: 'D1' }))).toEqual({
       requestId: 'r1',
       cannot,
+    });
+  });
+
+  it('reads the offer against the pages it is given: a request of a page the tab has left says so', () => {
+    hostAnswers({ ok: true, status: 200 });
+    const row = finished({ documentId: 'D1' });
+    const left = [...shown({ documentId: 'D1' }), ...shown({ documentId: 'D2' })];
+    expect(renderHook(() => useSendAgainOffer(row, left)).result.current).toEqual({
+      requestId: 'r1',
+      cannot: 'page-gone',
     });
   });
 
@@ -482,6 +513,48 @@ describe('the ways to have a request made again', () => {
     await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(PAGE_GONE));
     expect(names()).toEqual(['Reload page']);
     expect(screen.getByTestId('reload-page-offer').className).toContain('dt-btn-primary');
+  });
+
+  it('puts the button back with the general sentence where the host fails at the press', async () => {
+    const fails = vi.fn((): Promise<SendAgainAnswer> => Promise.reject(new Error('the background is gone')));
+    registerCapability('sendRequestAgain', fails);
+    render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(NOT_SENT));
+    expect((screen.getByTestId('send-again') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('takes the reason of a press that sent nothing away at the next press', async () => {
+    let settle: (answer: SendAgainAnswer) => void = () => {};
+    const send = vi
+      .fn<(requestId: string, confirmed: boolean) => Promise<SendAgainAnswer>>()
+      .mockResolvedValueOnce({ ok: false, reason: 'page-refused' })
+      .mockReturnValueOnce(new Promise<SendAgainAnswer>((resolve) => (settle = resolve)));
+    registerCapability('sendRequestAgain', send);
+    render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+
+    fireEvent.click(screen.getByTestId('send-again'));
+    await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(PAGE_REFUSED));
+
+    fireEvent.click(screen.getByTestId('send-again'));
+    expect(screen.queryByTestId('send-again-cannot')).toBeNull();
+    await act(async () => settle({ ok: true, status: 200 }));
+  });
+
+  it.each([
+    ['worker-gone', WORKER_GONE],
+    ['not-the-page', NOT_THE_PAGE],
+    ['unknown-request', NOT_SENT],
+  ] as const)('takes the button away once the host answers %s: no later press sends it', async (reason, sentence) => {
+    hostAnswers({ ok: false, reason });
+    render(<RequestAgainActions sendAgain={{ requestId: 'r1' }} reload={reload} />);
+
+    fireEvent.click(screen.getByTestId('send-again'));
+
+    await waitFor(() => expect(screen.getByTestId('send-again-cannot').textContent).toBe(sentence));
+    expect(names()).toEqual(['Reload page']);
   });
 
   it('says why in the button’s place where the request cannot be sent again, the reload its way', () => {
@@ -814,6 +887,12 @@ describe('what the panel reads for a request with no answer yet', () => {
       requestId: 'r1',
       cannot: 'body-never-held',
     });
+  });
+
+  it('says an image’s own reason while the browser’s DevTools keep the tab, though it has not ended', () => {
+    const begun = { completedAtMs: undefined, phase: 'headers-received' } as const;
+    const image = finished({ documentId: 'D1', resourceType: 'image', ...begun });
+    expect(read(image, shown({ documentId: 'D1' }), 'devtools')).toEqual({ requestId: 'r1', cannot: 'not-page-code' });
   });
 
   it('says Debug mode is the way for the debugger’s GET once the debugger has left the tab', () => {
