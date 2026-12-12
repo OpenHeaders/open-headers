@@ -19,7 +19,7 @@ export {
   updateBranchFromUpstream,
 } from './branch-ops';
 export { breathe } from './breathe';
-export { type CommitIntent, composeCommitMessage } from './commit-message';
+export { type CommitIntent, composeCommitMessage, isUndoIntent } from './commit-message';
 export { type CommitMeta, type CommitPerson, readCommitAuthorIdentity, readCommitMeta } from './commit-meta';
 export { type CommitTree, commitTreePaths, readCommitTree } from './commit-tree';
 export { failureCode, isBusy, isGone } from './fs-failure';

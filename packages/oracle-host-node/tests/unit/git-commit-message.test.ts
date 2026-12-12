@@ -46,4 +46,18 @@ describe('composeCommitMessage', () => {
     ]);
     expect(message).toBe('Add request, update gRPC request, update 2 rules, delete environment');
   });
+
+  it('says an undo of refused writes alone', () => {
+    expect(composeCommitMessage([{ undone: true }])).toBe('Undo changes the server did not accept');
+  });
+
+  it('says an undo last and once, after the writes beside it', () => {
+    const message = composeCommitMessage([
+      { undone: true },
+      { kind: 'setField', entityType: 'rule', entityId: 'r1' },
+      { undone: true },
+      { kind: 'delete', entityType: 'environment', entityId: 'e1' },
+    ]);
+    expect(message).toBe('Update rule, delete environment, undo changes the server did not accept');
+  });
 });

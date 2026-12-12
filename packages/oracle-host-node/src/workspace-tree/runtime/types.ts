@@ -714,6 +714,8 @@ export interface WorkspaceTreeRuntime {
   start(): Promise<void>;
   /** Rung-1 feed — call on every committed envelope (host hook). */
   onSyncEvent(event: OracleSyncBroadcastEvent): void;
+  /** A scope's engine was re-made from its log (host hook) — no envelope says so, and its bound tree follows. */
+  onScopeRemade(workspaceId: string): void;
   bind(workspaceId: string, rootDir: string): Promise<BindWorkspaceTreeRpcResult>;
   /**
    * Open an existing tree as a NEW local workspace: mint the record

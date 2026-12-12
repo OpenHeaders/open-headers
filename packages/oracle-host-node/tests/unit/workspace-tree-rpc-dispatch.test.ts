@@ -16,6 +16,7 @@ function runtime(): WorkspaceTreeRuntime {
   return {
     start: vi.fn(),
     onSyncEvent: vi.fn(),
+    onScopeRemade: vi.fn(),
     bind: vi.fn(),
     adopt: vi.fn(),
     unbind: vi.fn(),

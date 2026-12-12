@@ -14,6 +14,7 @@
  *   - `history.ts`   — log/refs/diff/compare/console reads (§9)
  *   - `lifecycle.ts` — binding open/close wiring
  *   - `lock.ts`      — the tree's lock, asked for again after every pass
+ *   - `remade.ts`    — the follow of an engine re-made from its log
  *
  * This file owns what is genuinely global: the binding-record
  * registry, the audit-ring git runner, the availability probe, and the
@@ -107,6 +108,7 @@ import { keepTreeLock } from './lock';
 import { runLocateLogRow, runLogRows } from './log-rows';
 import { runAbortOperation } from './operation';
 import { runApplyCommit } from './pick';
+import { followRemade } from './remade';
 import { runAddRemote, runCheckRemoteUrl, runListRemotes, runRemoveRemote, runUpdateRemote } from './remotes';
 import { applyAll, buildSnapshot, workspaceEntity } from './snapshot';
 import { notBoundStatus, publishGitStatus, readGitStatus } from './status';
@@ -454,6 +456,12 @@ export function createWorkspaceTreeRuntime(options: WorkspaceTreeRuntimeOptions)
       const contributor = contributorOf(event, hasRecentlyApplied);
       if (contributor !== undefined) binding.contributors.add(contributor);
       ctx.scheduleAutoCommit(binding);
+    },
+
+    onScopeRemade(workspaceId: string): void {
+      if (disposed) return;
+      const binding = open.get(workspaceId);
+      if (binding) followRemade(ctx, binding);
     },
 
     bind: (workspaceId: string, rootDir: string) => bindAs(workspaceId, rootDir, {}),
