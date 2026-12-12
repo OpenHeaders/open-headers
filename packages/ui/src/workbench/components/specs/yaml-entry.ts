@@ -19,6 +19,12 @@ export interface YamlEntry {
   end: number;
   /** The entry whose value is the mapping this one is in; null for an entry of the root mapping, and of a mapping a sequence lists. */
   holder: YamlEntry | null;
+  /**
+   * The nearest entry the text writes this one under: the one that
+   * holds it, or — for an entry of a mapping a sequence lists — the one
+   * whose value that sequence is. Null for an entry of the root mapping.
+   */
+  above: YamlEntry | null;
 }
 
 /**
@@ -57,11 +63,21 @@ export function yamlEntryEnd(content: string, entry: YamlEntry): number {
   return yamlLinesEnd(content, Math.max(entry.end, nodeRange(entry.pair.value)?.[2] ?? 0));
 }
 
-/** The entry whose key starts at `offset`, looked for under `node`. */
-export function yamlEntryAt(node: unknown, offset: number, holder: YamlEntry | null = null): YamlEntry | null {
+/**
+ * The entry whose key starts at `offset`, looked for under `node`:
+ * `holder` is the entry whose value `node` is, where it is a mapping,
+ * and `above` the nearest entry `node` is written under.
+ */
+export function yamlEntryAt(
+  node: unknown,
+  offset: number,
+  holder: YamlEntry | null = null,
+  above: YamlEntry | null = holder,
+): YamlEntry | null {
   if (isSeq(node)) {
     for (const item of node.items) {
-      const found = yamlEntryAt(item, offset);
+      // A mapping a sequence lists is held by no entry, and written under the one the sequence is the value of.
+      const found = yamlEntryAt(item, offset, null, above);
       if (found !== null) return found;
     }
     return null;
@@ -69,9 +85,9 @@ export function yamlEntryAt(node: unknown, offset: number, holder: YamlEntry | n
   if (!isMap(node)) return null;
   for (const pair of node.items) {
     const range = isScalar(pair.key) ? pair.key.range : null;
-    const entry: YamlEntry | null = range ? { map: node, pair, start: range[0], end: range[1], holder } : null;
+    const entry: YamlEntry | null = range ? { map: node, pair, start: range[0], end: range[1], holder, above } : null;
     if (entry !== null && entry.start === offset) return entry;
-    const found = yamlEntryAt(pair.value, offset, entry);
+    const found = yamlEntryAt(pair.value, offset, entry, entry ?? above);
     if (found !== null) return found;
   }
   return null;

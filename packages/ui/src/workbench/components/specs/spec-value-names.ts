@@ -16,8 +16,8 @@
  * which names the entries go by: an entry takes none of those, so none
  * of them is among the known ones.
  *
- * An example a content type names goes by a name its author chose, of
- * no set (`openapi-examples`): one more takes any text none beside it
+ * An example a content type, a parameter or a header names goes by a
+ * name its author chose, of no set (`openapi-examples`): one more takes any text none beside it
  * goes by, so does one named anew, and none is known for it.
  *
  * A part's own name is its row's to write (`planSpecRename`), and is
@@ -85,9 +85,9 @@ export function specValueNewName(source: SpecCardSource, at: readonly string[]):
 
 /**
  * What the name of an example can be, beside the names of `held` among
- * those a content type names at `at`: any text, as their author chose
- * the others, less the names those go by — and the name the one it
- * gives with no name takes once it has one, where it gives that one.
+ * those a holder names at `at`: any text, as their author chose the
+ * others, less the names those go by — and the name the one it gives
+ * with no name takes once it has one, where it gives that one.
  */
 function exampleName(reading: OpenApiReading, at: readonly string[], held: (name: string) => boolean): SpecValueName {
   const entries = valueAt(reading.root, at);

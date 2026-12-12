@@ -21,7 +21,9 @@
  * require says where that schema lists the names it requires
  * (`requiredAt`), for a page that marks it; a field its part writes
  * itself says where (`at`), for a page that writes under it what it
- * does not say yet. The card
+ * does not say yet. A field that says more than its line holds says it
+ * by sections of its own (`sections`), which stand under the line: the
+ * examples a parameter gives. The card
  * holds no sentence of its own: a fixed heading or note is a label the
  * view words, everything else is what the document wrote.
  *
@@ -191,6 +193,12 @@ export interface SpecCardField {
    * text's root down to the list's key, which may not be written yet.
    */
   requiredAt?: readonly string[];
+  /**
+   * What the field says by sections of its own, which stand under its
+   * line and its description: the examples a parameter and a header
+   * give, by their names.
+   */
+  sections?: SpecCardSection[];
 }
 
 export interface SpecCardLink {

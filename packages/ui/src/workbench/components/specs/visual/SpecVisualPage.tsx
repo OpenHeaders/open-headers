@@ -165,6 +165,14 @@
  * its box as a plain value is, and one written in place that says none
  * has there the fold of what it can say and does not yet.
  *
+ * A parameter and a header give examples as a content type does, and
+ * the page draws theirs the same way, under the row's line and its
+ * description: in an open row's parameters and headers, and in a
+ * response's headers. One written in place that gives none ends its
+ * line with the fold a schema's field has, which holds its one example;
+ * one another part writes — named by a reference, or taken from the
+ * path — shows its examples with no press.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * response or a request body the part writes in place, that of a
  * field of a schema the part writes itself, the document's own — reads

@@ -177,8 +177,8 @@ export interface SpecReading<Part extends SpecPart = SpecPart> {
   /**
    * Whether the text writes at a place an entry a page can name anew by
    * itself, with every reference of the text that goes through it
-   * (`yaml-rename`): one written under mappings alone, its own in
-   * block style.
+   * (`yaml-rename`): one of a mapping in block style, wherever the
+   * names and a list's places lead to it.
    */
   takesNameAt(path: readonly string[]): boolean;
 }

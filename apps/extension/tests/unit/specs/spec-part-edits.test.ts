@@ -74,7 +74,9 @@
  * it is to give no longer loses its own lines, the map's key with its
  * last. No plan for a text that is no name, a name taken, a content
  * type that gives its examples both ways, and a map a page cannot
- * change by itself. An example's value is written anew whole: the lines
+ * change by itself. A parameter's and a header's examples are written,
+ * named and taken out the same way, a parameter's under its item of a
+ * list. An example's value is written anew whole: the lines
  * of its entry written over by what the JSON says, as the text's syntax
  * writes it; no plan for the value the text says already, a text that
  * is no JSON, a place that holds no data, and a value the text does not
@@ -1576,7 +1578,7 @@ describe('another content type for a body of an OpenAPI text', () => {
     for (const at of none) expect(plan(NOTES_HTTP, at, 'application/xml'), at.join('/')).toBeNull();
   });
 
-  it('has no plan where a page names no entry by itself: in braces, under a list, a reference written as a block', () => {
+  it('has no plan where a page names no entry by itself: in braces, a reference written as a block; one under an item of a list is named as any other', () => {
     const body =
       "        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/Note'\n";
     const braces = NOTES_HTTP.replace(
@@ -1594,7 +1596,7 @@ describe('another content type for a body of an OpenAPI text', () => {
     if (parameter === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
     expect(
       plan(parameter, ['paths', '/notes', 'get', 'parameters', '1', 'content', 'application/json'], 'text/plain'),
-    ).toBeNull();
+    ).toMatchObject({ stretches: [{ text: 'text/plain' }] });
     const block = REFERRED.replace(
       "                $ref: '#/paths/~1notes/get/responses/200/content/application~1json/schema'",
       '                $ref: >-\n                  #/paths/~1notes/get/responses/200/content/application~1json/schema',
@@ -1726,7 +1728,7 @@ describe('another status for a response of an operation of an OpenAPI text', () 
   });
 });
 
-describe('the name an example of a content type of an OpenAPI text goes by, written anew', () => {
+describe('the name an example of an OpenAPI text goes by, written anew', () => {
   const JSON_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
   const ONE = "                firstPage:\n                  $ref: '#/components/examples/notePage'\n";
   const TWO = NOTES_HTTP.replace(
@@ -1782,7 +1784,40 @@ describe('the name an example of a content type of an OpenAPI text goes by, writ
     expect(plan(TWO, [...JSON_OK, 'examples', 'empty'], 'FirstPage')).not.toBeNull();
   });
 
-  it('has no plan for the one with no name, a reusable example’s name, a parameter’s, and one the text does not write', () => {
+  it('writes the name of an example a parameter in a list gives, and a header’s, with a reference through its place', () => {
+    const TAG = '          schema:\n            type: string\n        - name: session\n';
+    const given = NOTES_HTTP.replace(
+      TAG,
+      '          schema:\n            type: string\n          examples:\n            oneWord:\n              value: release\n            phrase:\n              value: release checklist\n        - name: session\n',
+    );
+    if (given === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    const at = ['paths', '/notes', 'get', 'parameters', '1', 'examples', 'oneWord'];
+    expect(named(given, at, 'single')).toBe(given.replace('            oneWord:\n', '            single:\n'));
+    expect(plan(given, at, 'phrase')).toBeNull();
+    expect(plan(given, at, 'two\nlines')).toBeNull();
+    const through = '#/paths/~1notes/get/parameters/1/examples';
+    const referred = given.replace(
+      TEXT_NOTE,
+      `            again:\n              $ref: '${through}/oneWord'\n${TEXT_NOTE}`,
+    );
+    expect(named(referred, at, 'single')).toBe(
+      referred
+        .replace('            oneWord:\n', '            single:\n')
+        .replace(`${through}/oneWord`, `${through}/single`),
+    );
+    const LINK =
+      "              description: The next page's address\n              schema:\n                type: string\n";
+    const header = NOTES_HTTP.replace(
+      LINK,
+      `${LINK}              examples:\n                next:\n                  value: a\n`,
+    );
+    if (header === NOTES_HTTP) throw new Error('the fixture writes its header otherwise');
+    expect(
+      named(header, ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link', 'examples', 'next'], 'second'),
+    ).toBe(header.replace('                next:\n', '                second:\n'));
+  });
+
+  it('has no plan for the one with no name, a reusable example’s name, and one the text does not write', () => {
     const schema = '            text/csv:\n              schema:\n                type: string\n';
     const single = NOTES_HTTP.replace(schema, `${schema}              example: ok\n`);
     if (single === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
@@ -2280,7 +2315,7 @@ describe('a reusable parameter an operation of an OpenAPI text names from now on
   });
 });
 
-describe('an example a content type of an OpenAPI text gives from now on, or no longer', () => {
+describe('an example a holder of an OpenAPI text gives from now on, or no longer', () => {
   const JSON_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'application/json'];
   const CSV_OK = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv'];
   const XML_INPUT = ['components', 'requestBodies', 'NoteInput', 'content', 'application/xml'];
@@ -2384,6 +2419,57 @@ describe('an example a content type of an OpenAPI text gives from now on, or no 
   it('takes out the one given with no name', () => {
     const block = unnamed('              example: |\n                id,title\n                note_1,Release\n');
     expect(written(block, [...CSV_OK, 'example'], false)).toBe(NOTES_HTTP);
+  });
+
+  it('writes and takes out the examples of a parameter in a list, as a content type’s, each an empty text first', () => {
+    const TAG_AT = ['paths', '/notes', 'get', 'parameters', '1'];
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    const ONE = "          examples:\n            oneWord:\n              value: ''\n";
+    const TWO = `${ONE}            phrase:\n              value: ''\n`;
+    // A first one: the map's key as the item's last lines.
+    const first = written(NOTES_HTTP, [...TAG_AT, 'examples', 'oneWord']) ?? '';
+    expect(first).toBe(NOTES_HTTP.replace(TAG, `${TAG}${ONE}`));
+    // One more beside it, and taken out again.
+    const two = written(first, [...TAG_AT, 'examples', 'phrase']) ?? '';
+    expect(two).toBe(NOTES_HTTP.replace(TAG, `${TAG}${TWO}`));
+    expect(written(two, [...TAG_AT, 'examples', 'phrase'], false)).toBe(first);
+    // The caret is left in the operation: on the key of the examples, and — for an entry of the parameter's
+    // own, which nothing but its place in the list holds — on the key of that list.
+    const taken = plan(two, [...TAG_AT, 'examples', 'phrase'], false);
+    if (taken?.kind !== 'over') throw new Error('no example is taken out');
+    expect(two.slice(taken.caret, taken.caret + 'examples:'.length)).toBe('examples:');
+    const last = plan(first, [...TAG_AT, 'examples', 'oneWord'], false);
+    if (last?.kind !== 'over') throw new Error('no example is taken out');
+    expect(first.slice(last.caret, last.caret + 'parameters:'.length)).toBe('parameters:');
+    expect(plan(two, [...TAG_AT, 'examples', 'phrase'])).toBeNull();
+    // The last one goes with the map's key.
+    expect(written(first, [...TAG_AT, 'examples', 'oneWord'], false)).toBe(NOTES_HTTP);
+    // The one with no name takes a name once another stands beside it, and goes as its own lines.
+    const single = NOTES_HTTP.replace(TAG, `${TAG}          example: release\n`);
+    expect(written(single, [...TAG_AT, 'examples', 'phrase'])).toBe(
+      NOTES_HTTP.replace(
+        TAG,
+        `${TAG}          examples:\n            example:\n              value: release\n            phrase:\n              value: ''\n`,
+      ),
+    );
+    expect(written(single, [...TAG_AT, 'example'], false)).toBe(NOTES_HTTP);
+    // One written as a reference gives none of its own.
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '0', 'examples', 'few'])).toBeNull();
+    expect(plan(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '9', 'examples', 'few'])).toBeNull();
+  });
+
+  it('writes the examples of a header and of a reusable parameter the same way', () => {
+    const LINK =
+      "              description: The next page's address\n              schema:\n                type: string\n";
+    const LINK_AT = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link'];
+    expect(written(NOTES_HTTP, [...LINK_AT, 'examples', 'next'])).toBe(
+      NOTES_HTTP.replace(LINK, `${LINK}              examples:\n                next:\n                  value: ''\n`),
+    );
+    const LIMIT = '        type: integer\n        default: 20\n';
+    expect(written(NOTES_HTTP, ['components', 'parameters', 'limit', 'examples', 'few'])).toBe(
+      NOTES_HTTP.replace(LIMIT, `${LIMIT}      examples:\n        few:\n          value: ''\n`),
+    );
   });
 
   it('has no plan for a text that is no name, a name an example beside it goes by, and none to write with no name', () => {
@@ -2491,6 +2577,27 @@ describe('the value of an example of an OpenAPI text written anew whole', () => 
     if (block === NOTES_HTTP) throw new Error('the fixture writes its content type otherwise');
     expect(written(block, [...CSV_OK, 'example'], '"id\\nnote_2\\n"')).toBe(
       NOTES_HTTP.replace(CSV, `${CSV}              example: |\n                id\n                note_2\n`),
+    );
+  });
+
+  it('writes a parameter’s example the same way, under an item of a list: its one with no name, and one it names', () => {
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    const TAG_AT = ['paths', '/notes', 'get', 'parameters', '1'];
+    const single = NOTES_HTTP.replace(TAG, `${TAG}          example: release\n`);
+    if (single === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    expect(written(single, [...TAG_AT, 'example'], '"release checklist"')).toBe(
+      NOTES_HTTP.replace(TAG, `${TAG}          example: release checklist\n`),
+    );
+    const named = NOTES_HTTP.replace(
+      TAG,
+      `${TAG}          examples:\n            oneWord:\n              value: release\n`,
+    );
+    expect(written(named, [...TAG_AT, 'examples', 'oneWord', 'value'], '["a","b"]')).toBe(
+      NOTES_HTTP.replace(
+        TAG,
+        `${TAG}          examples:\n            oneWord:\n              value:\n                - a\n                - b\n`,
+      ),
     );
   });
 

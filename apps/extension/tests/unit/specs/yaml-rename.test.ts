@@ -11,10 +11,10 @@
  * another way, one to another file, and a pointer written anywhere but
  * under a `$ref` stay as they are. No plan where a reference through
  * the entry is written as a block, and for an entry no chain of names
- * leads to. An entry is found by the names that lead to it too, for one
- * that has no row: the same plan, where mappings alone lead to it and
- * its own is in block style; whether it can be named anew is said
- * without a name.
+ * leads to. An entry is found by the chain that leads to it too, for
+ * one that has no row — names, and a sequence's places as a reference
+ * writes them: the same plan, where its own mapping is in block style;
+ * whether it can be named anew is said without a name.
  */
 
 import { parseSpecDocument } from '@openheaders/ui/workbench/components/specs/spec-doc-path';
@@ -363,11 +363,40 @@ describe('an entry of a YAML text found by the names that lead to it', () => {
     expect(plan?.references.map((reference) => reference.text)).toEqual(["'#/content/*~1*/schema'"]);
   });
 
-  it('has no plan for names that lead to no entry, for none, through a sequence, and for an entry in flow style', () => {
+  it('is found through a sequence by its item’s place, and a reference through that place says the new name', () => {
+    const LISTED = [
+      'parameters:',
+      '  - name: q',
+      '    examples:',
+      '      oneWord:',
+      '        value: release',
+      '      phrase:',
+      '        value: release checklist',
+      'uses:',
+      "  $ref: '#/parameters/0/examples/oneWord'",
+      '',
+    ].join('\n');
+    const at = ['parameters', '0', 'examples', 'oneWord'];
+    const plan = planYamlRenameAt(rootOf(LISTED), at, 'single');
+    expect(plan?.key).toEqual({
+      offset: LISTED.indexOf('oneWord'),
+      end: LISTED.indexOf('oneWord') + 'oneWord'.length,
+      text: 'single',
+    });
+    expect(plan?.references.map((reference) => reference.text)).toEqual(["'#/parameters/0/examples/single'"]);
+    expect(yamlRenamesAt(rootOf(LISTED), at)).toBe(true);
+    // The plan's own refusals hold there: a name the one beside it goes by.
+    expect(planYamlRenameAt(rootOf(LISTED), at, 'phrase')).toBeNull();
+    // A place past the list's last item leads to none.
+    expect(planYamlRenameAt(rootOf(LISTED), ['parameters', '1', 'examples', 'oneWord'], 'single')).toBeNull();
+    expect(yamlRenamesAt(rootOf(LISTED), ['parameters', '1', 'examples', 'oneWord'])).toBe(false);
+  });
+
+  it('has no plan for a chain that leads to no entry, for none, and for an entry in flow style', () => {
     expect(planYamlRenameAt(rootOf(TEXT), [], 'topics')).toBeNull();
     expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'missing'], 'topics')).toBeNull();
     expect(planYamlRenameAt(rootOf(TEXT), ['channels', 'notes', 'address', 'deeper'], 'topics')).toBeNull();
-    expect(planYamlRenameAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '0', '$ref'], 'ref')).toBeNull();
+    expect(planYamlRenameAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '9', '$ref'], 'ref')).toBeNull();
     expect(planYamlRenameAt(rootOf(BODIES), ['flow', 'one'], 'first')).toBeNull();
     // The entry that holds a flow mapping is one of a mapping in block style.
     expect(planYamlRenameAt(rootOf(BODIES), ['flow'], 'braces')).not.toBeNull();
@@ -379,7 +408,7 @@ describe('an entry of a YAML text found by the names that lead to it', () => {
     expect(planYamlRenameAt(rootOf(BODIES), ['content', 'application/json'], '  ')).toBeNull();
   });
 
-  it('can be named anew where mappings alone lead to it, whatever refers to it', () => {
+  it('can be named anew where the chain leads to it, whatever refers to it', () => {
     expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'notes'])).toBe(true);
     expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'notes', 'messages', 'created'])).toBe(true);
     expect(yamlRenamesAt(rootOf(BODIES), ['content', 'application/json'])).toBe(true);
@@ -387,10 +416,10 @@ describe('an entry of a YAML text found by the names that lead to it', () => {
     expect(yamlRenamesAt(rootOf(BODIES), ['codes', '200'])).toBe(true);
   });
 
-  it('cannot where the names lead to none, through a sequence, or into flow style', () => {
+  it('cannot where the chain leads to none, or into flow style', () => {
     expect(yamlRenamesAt(rootOf(TEXT), [])).toBe(false);
     expect(yamlRenamesAt(rootOf(TEXT), ['channels', 'missing'])).toBe(false);
-    expect(yamlRenamesAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '0', '$ref'])).toBe(false);
+    expect(yamlRenamesAt(rootOf(TEXT), ['operations', 'onCreated', 'messages', '9', '$ref'])).toBe(false);
     expect(yamlRenamesAt(rootOf(BODIES), ['flow', 'one'])).toBe(false);
   });
 

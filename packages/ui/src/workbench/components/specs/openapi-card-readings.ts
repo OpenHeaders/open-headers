@@ -32,6 +32,11 @@
  * text writes it as a plain value and the format names parts of a kind
  * there (`openapi-relations`): a schema a type names, the schema a body
  * is of, and the reusable part an entry stands for (`namesAt`).
+ *
+ * A holder that writes itself says where it writes an entry under names
+ * of its own, where the text takes that entry anew whole and takes it
+ * out (`entryAt`), and where it writes the map of the entries it lists
+ * under a keyword, where the text takes one more there (`entriesAt`).
  */
 
 import { openApiPartLink } from './openapi-links';
@@ -59,7 +64,7 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
 import { schemaTypeWord, specJson, wholeSchema } from './spec-json';
-import { placeUnder } from './spec-reading';
+import { placeUnder, takesEntriesAt } from './spec-reading';
 import { namePart } from './spec-reading-card';
 
 export interface OpenApiCardReader {
@@ -97,6 +102,35 @@ export function openApiCardReader(reading: OpenApiReading): OpenApiCardReader {
       namesAt,
     },
   };
+}
+
+/**
+ * Where a holder writes an entry under names of its own, where it
+ * writes itself and the text takes that entry written anew whole, and
+ * taken out (`takesEntryAt`).
+ */
+export function entryAt(
+  { reading }: OpenApiCardReader,
+  holder: OpenApiFollowed,
+  ...names: string[]
+): readonly string[] | undefined {
+  const at = placeUnder(holder, ...names);
+  return at !== undefined && reading.takesEntryAt(at) ? at : undefined;
+}
+
+/**
+ * Where a holder writes the map of the entries it lists under a
+ * keyword — its content types, its headers, its examples — where it
+ * writes itself and the text takes an entry more there, the map written
+ * yet or not.
+ */
+export function entriesAt(
+  { reading }: OpenApiCardReader,
+  holder: OpenApiFollowed,
+  keyword: string,
+): readonly string[] | undefined {
+  const at = placeUnder(holder, keyword);
+  return at !== undefined && takesEntriesAt(reading, at) ? at : undefined;
 }
 
 /** What a schema's type is said to be beside a heading, where it says one. */

@@ -4395,6 +4395,39 @@ test('T29 â€” Visual reads an OpenAPI text as a page and writes it: the sidebarâ
   await expect(itemAdd).toHaveText(['Add parameter', 'Add header']);
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // A parameter the operation writes itself gives an example as a content type does. With none, its line
+  // ends with the fold that holds its one example: pressed, the example is written as the parameter's last
+  // line and stands under it, in the list a content type's have, the fold gone. "Add" under its name writes
+  // one more under a name typed, the first then under the format's word for it; the shown one's name is a
+  // press, though a parameter stands in a list. The page's undo key takes each back, a step each.
+  const tagFold = parameter('tag').getByTestId('spec-visual-field-more-press');
+  const tagUnder = parameter('tag').getByTestId('spec-card-field-under');
+  const tagNames = tagUnder.getByTestId('spec-card-turn');
+  await expect(tagFold).toContainText('More fields');
+  await expect(tagUnder).toHaveCount(0);
+  await tagFold.click();
+  await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="example"]').click();
+  await expect(tagNames).toHaveText(['Example']);
+  await expect(tagFold).toHaveCount(0);
+  await expect(tagUnder.getByTestId('spec-visual-data').locator('.view-lines')).toHaveText('"value"');
+  await tagUnder.getByTestId('spec-visual-entry-add').click();
+  await tagUnder.getByTestId('spec-visual-entry-input').fill('archived');
+  await tagUnder.getByTestId('spec-visual-entry-input').press('Enter');
+  await expect(tagNames).toHaveText(['example', 'archived']);
+  await expect(tagNames.nth(1)).toHaveAttribute('data-on', 'true');
+  await tagNames.nth(1).getByTestId('spec-visual-value').click();
+  await tagUnder.getByTestId('spec-visual-value-input').fill('put away');
+  await tagUnder.getByTestId('spec-visual-value-input').press('Enter');
+  await expect(tagNames).toHaveText(['example', 'put away']);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await page.keyboard.press(undo);
+  await expect(tagNames).toHaveText(['example', 'archived']);
+  await page.keyboard.press(undo);
+  await expect(tagNames).toHaveText(['Example']);
+  await page.keyboard.press(undo);
+  await expect(tagUnder).toHaveCount(0);
+  await expect(tagFold).toContainText('More fields');
+
   // An operation's name is its summary, a value of its body: its row has no Rename, and the summary typed
   // is the name its line reads.
   await expect(operation.getByTestId('spec-visual-row-code')).toHaveText('Show in code');

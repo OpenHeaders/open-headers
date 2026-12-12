@@ -409,6 +409,8 @@ describe('an operation’s card', () => {
         deprecated: false,
         description: 'Only the notes carrying this tag',
         place: 'query',
+        // And where it is written itself, where the text takes what it does not say yet.
+        at: ['paths', '/notes', 'get', 'parameters', '0'],
       },
       {
         name: 'limit',
@@ -420,6 +422,7 @@ describe('an operation’s card', () => {
         required: false,
         deprecated: false,
         place: 'query',
+        at: ['paths', '/notes', 'get', 'parameters', '1'],
       },
     ]);
     // One a header carries stands in a list of its own, whose heading says the place.
@@ -626,6 +629,7 @@ describe('an operation’s card', () => {
         deprecated: false,
         description: 'The id of the note to read',
         place: 'path',
+        at: ['paths', '/notes/{noteId}', 'get', 'parameters', '0'],
       },
     ]);
     const missing = schemasIn(partsOf(statusesOf(read)[1]));
@@ -1223,6 +1227,97 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     const [through] = turnsOf(named);
     expect(through.writtenAt).toBeUndefined();
     expect(through.kind === 'lines' ? through.at : null).toBeUndefined();
+  });
+
+  it('says the examples a parameter and a header give under their rows, as a content type’s, and where each takes a first', () => {
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    const tag = ['paths', '/notes', 'get', 'parameters', '1'];
+    const listOf = (text: string) => cardAt(text, 'openapi-3.1', ['paths', 'path:/notes', 'operation:/notes:get']);
+    const tagOf = (text: string) => {
+      const field = fieldsOf(labelled(listOf(text), 'parameters')).find(({ name }) => name === 'tag');
+      if (field === undefined) throw new Error('the card lists no tag');
+      return field;
+    };
+    // One that gives none says where it is written, where the text takes its first, and nothing under it.
+    expect(tagOf(NOTES_HTTP)).toMatchObject({ at: tag });
+    expect(tagOf(NOTES_HTTP)).not.toHaveProperty('sections');
+    // Two by name stand in for one another under the row, each saying its places.
+    const named = NOTES_HTTP.replace(
+      TAG,
+      `${TAG}          examples:\n            oneWord:\n              summary: One word\n              value: release\n            phrase:\n              value: release checklist\n`,
+    );
+    if (named === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    const [byName] = tagOf(named).sections ?? [];
+    expect(byName).toMatchObject({ kind: 'alternatives', aside: true, entries: true, at: [...tag, 'examples'] });
+    expect(alternativesOf(byName)).toMatchObject([
+      {
+        kind: 'lines',
+        heading: { kind: 'text', text: 'oneWord' },
+        code: 'json',
+        text: '"release"',
+        summary: 'One word',
+        at: [...tag, 'examples', 'oneWord', 'value'],
+        writtenAt: [...tag, 'examples', 'oneWord'],
+        headingAt: [...tag, 'examples', 'oneWord'],
+        summaryAt: [...tag, 'examples', 'oneWord', 'summary'],
+        moreAt: [...tag, 'examples', 'oneWord'],
+      },
+      {
+        heading: { kind: 'text', text: 'phrase' },
+        text: '"release checklist"',
+        headingAt: [...tag, 'examples', 'phrase'],
+      },
+    ]);
+    // Its one with no name, which takes a named one beside it.
+    const [one] = tagOf(NOTES_HTTP.replace(TAG, `${TAG}          example: release\n`)).sections ?? [];
+    expect(one).toMatchObject({ kind: 'alternatives', aside: true, at: [...tag, 'examples'] });
+    expect(alternativesOf(one)).toMatchObject([
+      {
+        heading: { kind: 'label', label: 'example' },
+        text: '"release"',
+        at: [...tag, 'example'],
+        writtenAt: [...tag, 'example'],
+      },
+    ]);
+    // A header of a response says its own the same way.
+    const LINK =
+      "              description: The next page's address\n              schema:\n                type: string\n";
+    const link = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link'];
+    const [ok] = statusesOf(listOf(NOTES_HTTP.replace(LINK, `${LINK}              example: next\n`)));
+    const headers = aspectIn(partsOf(ok), (s) => s.heading?.kind === 'label' && s.heading.label === 'headerParameters');
+    const said = fieldsOf(headers).find(({ name }) => name === 'Link');
+    expect(said).toMatchObject({ at: link });
+    expect(alternativesOf(said?.sections?.[0])).toMatchObject([{ text: '"next"', at: [...link, 'example'] }]);
+  });
+
+  it('says the examples of a parameter another part writes to be read, and a reusable one’s under a heading of its own', () => {
+    const NOTE_ID = "      schema:\n        $ref: '#/components/schemas/NoteId'\n";
+    const text = NOTES_HTTP.replace(NOTE_ID, `${NOTE_ID}      example: note_1\n`);
+    if (text === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    // An operation takes it from its path: the row and its example say no place.
+    const remove = cardAt(text, 'openapi-3.1', ['paths', 'path:/notes/{noteId}', 'operation:/notes/{noteId}:delete']);
+    const shared = remove.sections.find((section) => section.note === 'sharedParameters');
+    if (shared === undefined) throw new Error('the card says no shared parameters');
+    const [noteId] = fieldsOf(shared);
+    expect(noteId).not.toHaveProperty('at');
+    const [list] = noteId.sections ?? [];
+    expect(list).toMatchObject({ kind: 'alternatives', aside: true });
+    expect(list).not.toHaveProperty('at');
+    const [example] = alternativesOf(list);
+    expect(example).toMatchObject({ kind: 'lines', code: 'json', text: '"note_1"' });
+    expect(example).not.toHaveProperty('at');
+    expect(example).not.toHaveProperty('writtenAt');
+    // Its own card says it under the heading examples have, where it is written, and as no plain fact beside it.
+    const own = cardAt(text, 'openapi-3.1', ['components', 'components:parameters', 'component:parameters:noteId']);
+    const given = own.sections.find((section) => section.heading?.kind === 'group');
+    expect(given).toMatchObject({ kind: 'parts', heading: EXAMPLES_HEADING });
+    const at = ['components', 'parameters', 'noteId', 'example'];
+    expect(turnsOf(given)).toMatchObject([{ text: '"note_1"', at, writtenAt: at }]);
+    const facts = own.sections.flatMap((section) => (section.kind === 'fields' ? section.fields : []));
+    expect(facts.map((field) => field.name)).not.toContain('example');
+    // One that gives none has no such heading.
+    expect(component('parameters', 'limit').sections.some((section) => section.heading?.kind === 'group')).toBe(false);
   });
 
   it('says where an example’s name is written, where its summary is, and where it takes what it does not say yet', () => {

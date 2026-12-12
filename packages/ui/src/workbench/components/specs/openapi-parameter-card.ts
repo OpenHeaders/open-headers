@@ -8,6 +8,12 @@
  * one read through a reference, and one an operation takes from its
  * path item, is another part's to change and says no place.
  *
+ * The examples a parameter and a header give stand under its line, by
+ * their names (`openapi-example-card`); one written in place says where
+ * it is written, where the text takes what it does not say yet — its
+ * first example. A reusable one's card says its examples under a
+ * heading of their own.
+ *
  * A part's parameters are one list, each saying where a call carries
  * it — in the path, the query, a cookie, then any other place as the
  * document names it; those carried in a header are a list of their own,
@@ -28,11 +34,14 @@
  */
 
 import { type OpenApiCardReader, type OpenApiPartCard, schemaSection, usedBySection } from './openapi-card-readings';
+import { EXAMPLES_HEADING, examplesByName, givenExamples } from './openapi-example-card';
+import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
 import { OPENAPI_HEADER_PLACE } from './openapi-parameters';
 import type { OpenApiFollowed } from './openapi-reading';
 import { schemaFacts, schemaType } from './schema-fields';
 import {
   fieldsSection,
+  partsSection,
   plainField,
   type SpecCardField,
   type SpecCardHeading,
@@ -51,7 +60,14 @@ const HEADER_PLACE = OPENAPI_HEADER_PLACE;
 /** The places the one list is read in, in order; any other the document names follows them. */
 const LISTED_PLACES: readonly string[] = ['path', 'query', 'cookie'];
 
-const ENTRY_READ: ReadonlySet<string> = new Set(['description', 'schema', 'deprecated', 'in']);
+const ENTRY_READ: ReadonlySet<string> = new Set([
+  'description',
+  'schema',
+  'deprecated',
+  'in',
+  OPENAPI_EXAMPLE,
+  OPENAPI_EXAMPLES,
+]);
 
 /** The schema a parameter or a header is of, and the names it is written under where the entry writes one. */
 interface SaidSchema {
@@ -74,18 +90,25 @@ function saidSchema(value: unknown): SaidSchema {
   return { schema: declared !== undefined ? { type: declared } : undefined };
 }
 
+/** The examples an entry gives, by their names; none where it gives none. */
+function exampleSections(reader: OpenApiCardReader, entry: OpenApiFollowed): SpecCardSection[] {
+  const given = givenExamples(reader, entry);
+  return given.examples.length > 0 ? [examplesByName(given)] : [];
+}
+
 /**
  * A parameter or a header as a field. One written in place says where
  * its schema's type and what the schema says beside it are written, for
- * a page that writes one anew.
+ * a page that writes one anew, and where it is written itself, where
+ * the text takes a field under it. The examples it gives stand under
+ * it.
  */
-function entryField(
-  { reading, dialect, namesAt }: OpenApiCardReader,
-  name: string,
-  entry: OpenApiFollowed,
-): SpecCardField {
+function entryField(reader: OpenApiCardReader, name: string, entry: OpenApiFollowed): SpecCardField {
+  const { reading, dialect, namesAt } = reader;
   const { schema, under } = saidSchema(entry.value);
   const at = under !== undefined ? placeUnder(entry, ...under) : undefined;
+  const written = placeUnder(entry);
+  const examples = exampleSections(reader, entry);
   return {
     name,
     type: schemaType(dialect, schema, at),
@@ -94,6 +117,8 @@ function entryField(
     deprecated: own(entry.value, 'deprecated') === true,
     ...standsFor(reading, entry, namesAt),
     ...described(entry.value),
+    ...(written !== undefined && reading.takesFieldsAt(written) ? { at: written } : {}),
+    ...(examples.length > 0 ? { sections: examples } : {}),
   };
 }
 
@@ -210,14 +235,16 @@ export function headerFields(reader: OpenApiCardReader, holder: OpenApiFollowed)
 /**
  * A reusable parameter's card, and a reusable header's: the place a
  * parameter is carried in as its mark, what it says of itself, its
- * schema's fields and what refers to it. What it is offered in by
- * content type reads as the document wrote it.
+ * schema's fields, the examples it gives under their own heading, and
+ * what refers to it. What it is offered in by content type reads as the
+ * document wrote it.
  */
 export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const place = text(own(read.value, 'in'));
   const { fields, lines } = unread(reading, read, ENTRY_READ);
   const schema = own(read.value, 'schema');
+  const examples = exampleSections(reader, read);
   return {
     ...base,
     ...(place !== undefined ? { chip: place } : {}),
@@ -229,6 +256,7 @@ export const parameterCard: OpenApiPartCard = (reader, base, part, read) => {
       ...(schema !== undefined
         ? [schemaSection(reader, { kind: 'text', text: 'schema' }, schema, placeUnder(read, 'schema'))]
         : []),
+      ...(examples.length > 0 ? [partsSection(EXAMPLES_HEADING, examples)] : []),
       ...lines,
       usedBySection(reader, part),
     ],

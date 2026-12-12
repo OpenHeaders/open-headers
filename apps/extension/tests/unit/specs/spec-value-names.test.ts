@@ -128,12 +128,14 @@ describe('what the content type a body is written under can be written as', () =
       "        content: { application/json: { schema: { $ref: '#/components/schemas/Note' } } }\n",
     );
     expect(nameAt(braces, WEBHOOK)).toBeNull();
-    // Reached through a list: a parameter's.
+    // Reached through a list — a parameter's — it is named as any other.
     const parameter = written(
       '        - name: tag\n          in: query\n          description: Only the notes carrying this tag\n          schema:\n            type: string\n',
       '        - name: tag\n          in: query\n          description: Only the notes carrying this tag\n          content:\n            application/json:\n              schema:\n                type: string\n',
     );
-    expect(nameAt(parameter, ['paths', '/notes', 'get', 'parameters', '1', 'content', 'application/json'])).toBeNull();
+    expect(
+      nameAt(parameter, ['paths', '/notes', 'get', 'parameters', '1', 'content', 'application/json']),
+    ).toMatchObject({ taken: [] });
     // A reference through it written as a block.
     const block = written(
       "    NotFound:\n      description: No note has the provided id\n      content:\n        application/problem+json:\n          schema:\n            $ref: '#/components/schemas/Problem'\n",
@@ -344,7 +346,27 @@ describe('what the name of an entry more of a map can be written as', () => {
     expect(specNameRefuses(name, 'second')).toBe(false);
   });
 
-  it('is none for the examples of anything but a content type, and where a page writes no example by itself', () => {
+  it('is any name for an example of a parameter in a list and of a header, as a content type’s', () => {
+    const tag = ['paths', '/notes', 'get', 'parameters', '1', 'examples'];
+    expect(newNameUnder(NOTES_HTTP, tag)).toMatchObject({ taken: [], known: [] });
+    expect(newNameUnder(NOTES_HTTP, [...RESPONSES, '200', 'headers', 'Link', 'examples'])).toMatchObject({ taken: [] });
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    // The one with no name takes the format's word for it once another stands beside it.
+    const single = written(TAG, `${TAG}          example: release\n`);
+    expect(newNameUnder(single, tag)?.taken).toEqual(['example']);
+    const two = written(
+      TAG,
+      `${TAG}          examples:\n            oneWord:\n              value: a\n            phrase:\n              value: b\n`,
+    );
+    const name = nameAt(two, [...tag, 'oneWord']);
+    if (name === null) throw new Error('the example takes no name');
+    expect(name).toMatchObject({ taken: ['phrase'], known: [] });
+    expect(specNameRefuses(name, 'phrase')).toBe(true);
+    expect(specNameRefuses(name, 'single')).toBe(false);
+  });
+
+  it('is none for the reusable examples’ own map, a parameter written as a reference, and where a page writes no example by itself', () => {
     expect(newNameUnder(NOTES_HTTP, ['components', 'examples'])).toBeNull();
     expect(newNameUnder(NOTES_HTTP, ['paths', '/notes', 'get', 'parameters', '0', 'examples'])).toBeNull();
     // A response the operation writes as a reference: its content types are the reusable part's.

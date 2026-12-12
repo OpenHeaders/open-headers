@@ -10,7 +10,10 @@
  * takes that it does not say, wherever it is written — a reusable one,
  * a property, a parameter's, a body's — less what the dialect of a 3.0
  * text has not; one whose type is a list of types lists nothing of a
- * type. A parameter's place, a security scheme's type and where a key
+ * type. A parameter and a header written in place, with no row of
+ * their own, list their one example and no more, and neither they nor
+ * a reusable one list it once they give examples by name. A parameter's
+ * place, a security scheme's type and where a key
  * is carried are each one of a set. A field is written as its part's
  * or its schema's last lines with its first value selected — under an
  * item of a list too, and under one whose only key stands on its mark —
@@ -60,7 +63,35 @@ describe('what a part of an OpenAPI text can also say', () => {
     expect(lacked('servers', '1')).toEqual(['variables']);
     expect(lacked('tags', '1')).toEqual(['externalDocs']);
     expect(lacked('components', 'responses', 'NotFound')).toEqual([]);
-    expect(lacked('components', 'headers', 'RateLimitRemaining')).toEqual(['required', 'deprecated']);
+    expect(lacked('components', 'headers', 'RateLimitRemaining')).toEqual(['required', 'deprecated', 'example']);
+  });
+
+  it('is its one example for a parameter and a header written in place, and none once it gives examples either way', () => {
+    const tag = ['paths', '/notes', 'get', 'parameters', '1'];
+    const link = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link'];
+    expect(lacked(...tag)).toEqual(['example']);
+    expect(lacked(...link)).toEqual(['example']);
+    // One written as a reference says what another says.
+    expect(lacked('paths', '/notes', 'get', 'parameters', '0')).toEqual([]);
+    expect(lacked('paths', '/notes', 'get', 'responses', '200', 'headers', 'X-RateLimit-Remaining')).toEqual([]);
+    // Written as the item's last line, its value selected.
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    const one = written(NOTES_HTTP, tag, 'example') ?? '';
+    expect(one).toBe(NOTES_HTTP.replace(TAG, `${TAG}          example: value\n`));
+    expect(openApiLackedFields(readingOf(one), tag)).toEqual([]);
+    // Examples by name are the other way to give them: one that names any takes the one with no name no more.
+    const named = NOTES_HTTP.replace(TAG, `${TAG}          examples:\n            one:\n              value: a\n`);
+    expect(openApiLackedFields(readingOf(named), tag)).toEqual([]);
+    expect(planSpecField(named, 'openapi-3.1', 'yaml', { path: tag, keyword: 'example' })).toBeNull();
+    const LIMIT = '        type: integer\n        default: 20\n';
+    const reusable = NOTES_HTTP.replace(LIMIT, `${LIMIT}      examples:\n        few:\n          value: 5\n`);
+    if (reusable === NOTES_HTTP) throw new Error('the fixture writes its parameter otherwise');
+    const limit = ['components', 'parameters', 'limit'];
+    expect(openApiLackedFields(readingOf(reusable), limit).map((field) => field.keyword)).toEqual([
+      'required',
+      'deprecated',
+    ]);
   });
 
   it('is by the type a security scheme says: a bearer’s format, and a flow only where the scheme says none', () => {

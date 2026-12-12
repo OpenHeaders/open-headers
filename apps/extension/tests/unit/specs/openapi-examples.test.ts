@@ -1,18 +1,20 @@
 /**
- * OpenAPI's examples — where a content type gives them, and what a page
- * writes of them.
+ * OpenAPI's examples — where a content type, a parameter and a header
+ * give them, and what a page writes of them.
  *
- * Pins the contract: the map of the examples a content type names is
- * one wherever the format's way leads to a content type — a response's,
- * a request body's, a reusable part's — the text writing it yet or not,
- * and no other map of examples is; a place is a named example of such a
- * map, the one a content type gives with no name, or neither. Any text
- * that is its own on one line is a name. An example is first written
- * with a value alone: an empty text for a content type that is text, an
- * empty object for any other. The one given with no name is written by
- * name under the format's word for it, saying what it said, with the
- * new one beside it. Data stands under an example's `value` and where a
- * content type, a parameter or a header gives its one with no name.
+ * Pins the contract: the map of the examples a holder names is one
+ * wherever the format's way leads to a content type — a response's, a
+ * request body's, a reusable part's — to a parameter or to a header,
+ * written in place or as a reusable part, the text writing the map yet
+ * or not, and no other map of examples is; a place is a named example
+ * of such a map, the one a holder gives with no name, or neither. Any
+ * text that is its own on one line is a name. An example is first
+ * written with a value alone: an empty object for a content type that
+ * is no text, an empty text for one that is and for a parameter and a
+ * header. The one given with no name is written by name under the
+ * format's word for it, saying what it said, with the new one beside
+ * it. Data stands under an example's `value` and where a content type,
+ * a parameter or a header gives its one with no name.
  */
 
 import {
@@ -30,19 +32,31 @@ const BODY = ['paths', '/notes', 'post', 'requestBody', 'content', 'application/
 const REUSABLE = ['components', 'requestBodies', 'NoteInput', 'content', 'application/xml'];
 const WEBHOOK = ['webhooks', 'noteChanged', 'post', 'responses', '204', 'content', 'text/plain'];
 const PARAMETER = ['paths', '/notes', 'get', 'parameters', '0'];
+const SHARED = ['paths', '/notes/{noteId}', 'parameters', '0'];
+const HEADER = ['paths', '/notes', 'get', 'responses', '200', 'headers', 'Link'];
+const REUSABLE_PARAMETER = ['components', 'parameters', 'limit'];
+const REUSABLE_HEADER = ['components', 'headers', 'RetryAfter'];
 
-describe('the map of the examples a content type names', () => {
+describe('the map of the examples a holder names', () => {
   it('is one wherever the format leads to a content type, the text writing it yet or not', () => {
     for (const media of [JSON_OK, BODY, REUSABLE, WEBHOOK]) {
       expect(openApiExamplesAt([...media, 'examples']), media.join('/')).toBe(true);
     }
   });
 
-  it('is no other map of examples, no other keyword of a content type, and no place on no way', () => {
+  it('is one of a parameter and of a header too, written in place or as a reusable part', () => {
+    for (const holder of [PARAMETER, SHARED, HEADER, REUSABLE_PARAMETER, REUSABLE_HEADER]) {
+      expect(openApiExamplesAt([...holder, 'examples']), holder.join('/')).toBe(true);
+    }
+  });
+
+  it('is no other map of examples, no other keyword of a holder, and no place on no way', () => {
     const none: string[][] = [
       [],
       ['components', 'examples'],
-      [...PARAMETER, 'examples'],
+      ['components', 'schemas', 'Note', 'examples'],
+      ['paths', '/notes', 'get', 'responses', '200', 'examples'],
+      [...PARAMETER, 'schema'],
       [...JSON_OK, 'example'],
       [...JSON_OK, 'schema'],
       [...JSON_OK, 'examples', 'firstPage'],
@@ -53,7 +67,7 @@ describe('the map of the examples a content type names', () => {
   });
 });
 
-describe('what a place is of a content type’s examples', () => {
+describe('what a place is of a holder’s examples', () => {
   it('is one it names, or its one with no name', () => {
     expect(openApiExampleAt([...JSON_OK, 'examples', 'firstPage'])).toBe('named');
     expect(openApiExampleAt([...REUSABLE, 'examples', 'a name of words'])).toBe('named');
@@ -62,11 +76,21 @@ describe('what a place is of a content type’s examples', () => {
     expect(openApiExampleAt([...JSON_OK, 'examples', 'example'])).toBe('named');
   });
 
-  it('is neither for a parameter’s, a reusable example, the map itself, and what an example holds', () => {
+  it('is the same of a parameter’s and a header’s', () => {
+    expect(openApiExampleAt([...PARAMETER, 'examples', 'oneWord'])).toBe('named');
+    expect(openApiExampleAt([...PARAMETER, 'example'])).toBe('unnamed');
+    expect(openApiExampleAt([...HEADER, 'examples', 'next'])).toBe('named');
+    expect(openApiExampleAt([...REUSABLE_HEADER, 'example'])).toBe('unnamed');
+    expect(openApiExampleAt([...REUSABLE_PARAMETER, 'examples', 'few'])).toBe('named');
+  });
+
+  it('is neither for a schema’s own, a reusable example, the map itself, and what an example holds', () => {
     const none: string[][] = [
       [],
-      [...PARAMETER, 'example'],
-      [...PARAMETER, 'examples', 'oneWord'],
+      ['components', 'schemas', 'Note', 'example'],
+      [...PARAMETER, 'schema', 'example'],
+      [...PARAMETER, 'examples'],
+      [...PARAMETER, 'examples', 'oneWord', 'value'],
       ['components', 'examples', 'notePage'],
       [...JSON_OK, 'examples'],
       [...JSON_OK, 'examples', 'firstPage', 'value'],
@@ -92,23 +116,32 @@ describe('a name an example can go by', () => {
 
 describe('what an example is first written with', () => {
   it('is a value alone, selected: an empty object, an empty text for a content type that is text', () => {
-    expect(openApiExampleSnippet('empty', 'application/json')).toEqual({
+    expect(openApiExampleSnippet('empty', JSON_OK)).toEqual({
       lines: ['empty:', '  value: {}'],
       token: '{}',
     });
-    expect(openApiExampleSnippet('empty', 'text/csv')).toEqual({ lines: ['empty:', "  value: ''"], token: "''" });
-    expect(openApiExampleSnippet('empty', 'application/xml').token).toBe('{}');
+    expect(openApiExampleSnippet('empty', WEBHOOK)).toEqual({ lines: ['empty:', "  value: ''"], token: "''" });
+    expect(openApiExampleSnippet('empty', REUSABLE).token).toBe('{}');
+  });
+
+  it('is an empty text for a parameter and a header, whatever name the header goes by', () => {
+    expect(openApiExampleSnippet('oneWord', PARAMETER)).toEqual({ lines: ['oneWord:', "  value: ''"], token: "''" });
+    expect(openApiExampleSnippet('next', HEADER).token).toBe("''");
+    expect(openApiExampleSnippet('few', REUSABLE_PARAMETER).token).toBe("''");
+    // A header whose name reads as a content type is a header all the same.
+    const named = ['components', 'headers', 'application/json'];
+    expect(openApiExampleSnippet('one', named).token).toBe("''");
   });
 
   it('quotes a name only where the text needs it', () => {
-    expect(openApiExampleSnippet('a first page', 'application/json').lines[0]).toBe('a first page:');
-    expect(openApiExampleSnippet('x: y', 'application/json').lines[0]).toBe("'x: y':");
-    expect(openApiExampleSnippet('200', 'application/json').lines[0]).toBe("'200':");
+    expect(openApiExampleSnippet('a first page', JSON_OK).lines[0]).toBe('a first page:');
+    expect(openApiExampleSnippet('x: y', JSON_OK).lines[0]).toBe("'x: y':");
+    expect(openApiExampleSnippet('200', JSON_OK).lines[0]).toBe("'200':");
   });
 });
 
-describe('the one example a content type gave with no name, written by name', () => {
-  const added = openApiExampleSnippet('second', 'text/csv');
+describe('the one example a holder gave with no name, written by name', () => {
+  const added = openApiExampleSnippet('second', WEBHOOK);
 
   it('stands under the format’s word for it, saying what it said, with the new one beside it', () => {
     expect(openApiExamplesNamed([': ok'], added)).toEqual({

@@ -7,7 +7,8 @@
  * columns; a field a section lists by its name has a column for each
  * kind of thing it says, so each stands at one place down the list
  * (`spec-card.css`). A field's own description reads as markdown too, under its
- * line and in its row's letters. A name that is a part of the same text
+ * line and in its row's letters, and under that what the field says by
+ * sections of its own: the examples a parameter gives. A name that is a part of the same text
  * is a link: it moves the caret of the spec's tab there.
  *
  * It words what the card leaves to the view (`spec-card-words`): a
@@ -496,15 +497,10 @@ function drawnFields(section: SpecCardSection, drawList: DrawList | undefined): 
   });
 }
 
-interface FieldRowProps {
+interface FieldRowProps extends SpecCardDraws {
   field: SpecCardField;
   ticks: React.ReactNode;
   onReveal: Reveal;
-  drawValue?: DrawValue;
-  drawList?: DrawList;
-  drawText?: DrawText;
-  drawMark?: DrawMark;
-  drawMore?: DrawMore;
 }
 
 /** What a field says beside its type, each after its keyword. */
@@ -548,17 +544,12 @@ function fieldDescription({ field, drawText }: Pick<FieldRowProps, 'field' | 'dr
   return descriptionAt !== undefined && drawText !== undefined ? drawText(descriptionAt, description, drawn) : drawn;
 }
 
-/** A field a section lists by its name: one column a kind of thing it says, down the section's list. */
-const FieldRow: React.FC<FieldRowProps> = ({
-  field,
-  ticks,
-  onReveal,
-  drawValue,
-  drawList,
-  drawText,
-  drawMark,
-  drawMore,
-}) => {
+/**
+ * A field a section lists by its name: one column a kind of thing it says, down the section's list. What it
+ * says by sections of its own stands under its line and its description, the row's whole width.
+ */
+const FieldRow: React.FC<FieldRowProps> = ({ field, ticks, onReveal, ...draws }) => {
+  const { drawValue, drawList, drawText, drawMark, drawMore } = draws;
   const t = useT();
   const mark = useFieldMark({ field, drawMark });
   const description = fieldDescription({ field, drawText });
@@ -597,6 +588,14 @@ const FieldRow: React.FC<FieldRowProps> = ({
       {description !== null && (
         <div className="oh-spec-card-prop-description" data-testid="spec-card-field-description">
           {description}
+        </div>
+      )}
+      {field.sections !== undefined && field.sections.length > 0 && (
+        <div className="oh-spec-card-prop-under" data-testid="spec-card-field-under">
+          {field.sections.map((inner, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a field's sections are built in one fixed order
+            <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
+          ))}
         </div>
       )}
     </div>
@@ -1011,7 +1010,7 @@ const Section: React.FC<SectionProps> = ({
   show,
   ...draws
 }) => {
-  const { drawValue, drawList, drawText, drawMark, drawMore, drawWays, drawName, drawEntries, drawData } = draws;
+  const { drawValue, drawList, drawText, drawMore, drawWays, drawName, drawEntries, drawData } = draws;
   const { token } = theme.useToken();
   const t = useT();
   const [folded, setFolded] = useState(false);
@@ -1170,11 +1169,7 @@ const Section: React.FC<SectionProps> = ({
               field={drawn.field}
               ticks={drawn.ticks}
               onReveal={onReveal}
-              drawValue={drawValue}
-              drawList={drawList}
-              drawText={drawText}
-              drawMark={drawMark}
-              drawMore={drawMore}
+              {...draws}
             />
           ))}
         </div>

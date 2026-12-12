@@ -405,6 +405,8 @@ describe('where a schema an operation of an OpenAPI text writes itself says its 
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'required'],
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'schema', 'properties', 'title', 'type'],
+      // A header says where it is written itself too, for its first example.
+      [...UNAUTHORIZED, 'headers', 'WWW-Authenticate'],
       [...UNAUTHORIZED, 'headers', 'WWW-Authenticate', 'schema', 'type'],
       // An example that says no value says what it does write, a plain value as any other.
       [...UNAUTHORIZED, 'content', 'application/problem+json', 'examples', 'expired', 'externalValue'],

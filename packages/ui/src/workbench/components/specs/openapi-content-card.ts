@@ -27,18 +27,10 @@
  * is that part's to change, and is said so at every step down
  * (`heldBy`).
  *
- * An example is its value, read as JSON whatever the text is written
- * in. One a content type writes itself says where that value is
- * written, where the text takes it anew whole, and where its own entry
- * is, where the text takes it out; one named by a reference says that
- * it is defined there. One a content type names says where the text
- * takes another name for it too, and one it writes in place where its
- * summary is written and where it takes what it does not say yet. The
- * examples a content type names say where
- * their map is written, where the text takes one more under a name —
- * also for a content type that gives none yet, or its one with no name
- * (`openapi-examples`): the content type then stands among the
- * examples all the same. A link says the
+ * What a content type's examples say, and where the text takes one
+ * more, is theirs to read (`openapi-example-card`): a content type that
+ * gives none yet, or its one with no name, stands among the examples
+ * all the same, as the place a page writes a first at. A link says the
  * operation it leads to — by its id, or by where it is written — as a
  * name that leads there, and what it passes on.
  *
@@ -46,16 +38,21 @@
  * request body, an example, a link — each with what refers to it.
  */
 
-import { type OpenApiCardReader, type OpenApiPartCard, schemaSection, usedBySection } from './openapi-card-readings';
-import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES } from './openapi-examples';
+import {
+  entriesAt,
+  entryAt,
+  type OpenApiCardReader,
+  type OpenApiPartCard,
+  schemaSection,
+  usedBySection,
+} from './openapi-card-readings';
+import { EXAMPLE_HEADING, EXAMPLES_HEADING, examplesByName, exampleValue, givenExamples } from './openapi-example-card';
 import { openApiOperationOf } from './openapi-links';
 import { headerFields } from './openapi-parameter-card';
 import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
 import {
   alternativesSection,
-  codeSection,
-  factsSection,
   fieldsSection,
   partsSection,
   plainField,
@@ -66,107 +63,17 @@ import {
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, own, pointerSegments, resolved, text } from './spec-doc-values';
 import { schemaTypeWord, specJson } from './spec-json';
-import { heldBy, placeUnder, takesEntriesAt } from './spec-reading';
-import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread, writtenAt } from './spec-reading-card';
+import { heldBy, placeUnder } from './spec-reading';
+import { described, describedAt, fieldsIfAny, groupHeading, standsFor, unread } from './spec-reading-card';
 
-const EXAMPLE_HEADING: SpecCardHeading = { kind: 'label', label: 'example' };
 const SCHEMA_HEADING: SpecCardHeading = { kind: 'label', label: 'schema' };
-const EXAMPLES_HEADING = groupHeading(openApiComponentGroupKey('examples'), 'examples');
 const HEADERS_HEADING: SpecCardHeading = { kind: 'label', label: 'headerParameters' };
 
 const MEDIA_READ: ReadonlySet<string> = new Set(['schema', 'example', 'examples']);
 const EXAMPLE_READ: ReadonlySet<string> = new Set(['description', 'value']);
-/** An example a content type names says its summary under its heading. */
-const NAMED_EXAMPLE_READ: ReadonlySet<string> = new Set([...EXAMPLE_READ, 'summary']);
 const BODY_READ: ReadonlySet<string> = new Set(['description', 'content']);
 const RESPONSE_READ: ReadonlySet<string> = new Set(['description', 'headers', 'content', 'links', 'schema']);
 const LINK_READ: ReadonlySet<string> = new Set(['description', 'operationId', 'operationRef']);
-
-/** A value an entry says under a keyword, as JSON; undefined where it says none. */
-function saidJson(entry: OpenApiFollowed, keyword: string): string | undefined {
-  return specJson(own(entry.value, keyword));
-}
-
-/**
- * Where a holder writes an entry under names of its own, where it
- * writes itself and the text takes that entry written anew whole, and
- * taken out (`takesEntryAt`).
- */
-function entryAt(
-  { reading }: OpenApiCardReader,
-  holder: OpenApiFollowed,
-  ...names: string[]
-): readonly string[] | undefined {
-  const at = placeUnder(holder, ...names);
-  return at !== undefined && reading.takesEntryAt(at) ? at : undefined;
-}
-
-/**
- * An example's value under a heading, read as the JSON it is. `at` is
- * where the value is written, given where a page writes it anew.
- */
-function exampleValue(heading: SpecCardHeading, json: string, at?: readonly string[]): SpecCardSection {
-  return { ...codeSection(heading, json, 'json'), ...(at !== undefined ? { at } : {}) };
-}
-
-/**
- * The examples a content type gives: the one it writes itself, under
- * the heading an example has, then each it names, under its name. One
- * the content type writes itself says where its entry is written, and
- * where its value is where it says one in place; one it names by a
- * reference says that it is defined there, and its value is that
- * part's to change. One it names says where its name is written, and
- * one it writes in place its summary's place and its own.
- */
-function exampleSections(reader: OpenApiCardReader, media: OpenApiFollowed): SpecCardSection[] {
-  const { reading } = reader;
-  const sections: SpecCardSection[] = [];
-  const single = saidJson(media, OPENAPI_EXAMPLE);
-  if (single !== undefined) {
-    const at = entryAt(reader, media, OPENAPI_EXAMPLE);
-    sections.push({ ...exampleValue(EXAMPLE_HEADING, single, at), ...(at !== undefined ? { writtenAt: at } : {}) });
-  }
-  const examples = own(media.value, OPENAPI_EXAMPLES);
-  if (!isRecord(examples)) return sections;
-  for (const name of Object.keys(examples)) {
-    const example = heldBy(media, reading.follow(own(examples, name), [...media.path, OPENAPI_EXAMPLES, name]));
-    const json = saidJson(example, 'value');
-    const summary = text(own(example.value, 'summary'));
-    const heading: SpecCardHeading = { kind: 'text', text: name };
-    const taken = entryAt(reader, media, OPENAPI_EXAMPLES, name);
-    const named = placeUnder(media, OPENAPI_EXAMPLES, name);
-    const summaryAt = summary !== undefined ? writtenAt(reading, example, 'summary') : undefined;
-    const moreAt = placeUnder(example);
-    sections.push({
-      // One that says no value — one kept at an address — says what it does write.
-      ...(json !== undefined
-        ? exampleValue(heading, json, entryAt(reader, example, 'value'))
-        : factsSection(heading, unread(reading, example, NAMED_EXAMPLE_READ).fields)),
-      ...standsFor(reading, example, reader.namesAt),
-      ...(json !== undefined && example.ref !== undefined ? { note: 'definedByReference' as const } : {}),
-      ...(summary !== undefined ? { summary } : {}),
-      ...(summaryAt !== undefined ? { summaryAt } : {}),
-      ...(moreAt !== undefined ? { moreAt } : {}),
-      ...(named !== undefined && reading.takesNameAt(named) ? { headingAt: named } : {}),
-      ...(taken !== undefined ? { writtenAt: taken } : {}),
-    });
-  }
-  return sections;
-}
-
-/**
- * Where a content type writes the map of the examples it names, where
- * it writes itself and the text takes one more under it, the map
- * written yet or not. One that gives its one example with no name takes
- * a named one only where the text takes that one written anew, under a
- * name of its own; one that gives them both ways takes none.
- */
-function examplesAt(reader: OpenApiCardReader, media: OpenApiFollowed): readonly string[] | undefined {
-  const at = entriesAt(reader, media, OPENAPI_EXAMPLES);
-  if (at === undefined || own(media.value, OPENAPI_EXAMPLE) === undefined) return at;
-  if (own(media.value, OPENAPI_EXAMPLES) !== undefined) return undefined;
-  return entryAt(reader, media, OPENAPI_EXAMPLE) !== undefined ? at : undefined;
-}
 
 /**
  * A content type a holder offers a body in: the entry written under it,
@@ -219,36 +126,21 @@ interface ContentAspects {
   examples: SpecCardSection[];
 }
 
-/**
- * Where a holder writes the map of the entries it lists under a
- * keyword — its content types, its headers — where it writes itself
- * and the text takes an entry more there, the map written yet or not.
- */
-function entriesAt(
-  { reading }: OpenApiCardReader,
-  holder: OpenApiFollowed,
-  keyword: string,
-): readonly string[] | undefined {
-  const at = placeUnder(holder, keyword);
-  return at !== undefined && takesEntriesAt(reading, at) ? at : undefined;
-}
-
 function contentAspects(reader: OpenApiCardReader, holder: OpenApiFollowed): ContentAspects {
   const offered = mediaOf(reader, holder);
   const at = entriesAt(reader, holder, 'content');
   if (offered.length === 0 && at === undefined) return { schema: [], examples: [] };
   // A content type stands among the examples where it gives one, and where the text takes a first under it.
   const given = offered.flatMap((media) => {
-    const examples = exampleSections(reader, media.entry);
-    const more = examplesAt(reader, media.entry);
-    return examples.length > 0 || more !== undefined ? [{ media, examples, more }] : [];
+    const said = givenExamples(reader, media.entry);
+    return said.examples.length > 0 || said.more !== undefined ? [{ media, said }] : [];
   });
   // A content type's examples go by their names, one shown at a time.
-  const byType = given.map(({ media, examples, more }) => ({
-    ...partsSection(media.heading, [alternativesSection(examples, 'named', more)]),
+  const byType = given.map(({ media, said }) => ({
+    ...partsSection(media.heading, [examplesByName(said)]),
     ...media.said,
   }));
-  const count = given.reduce((sum, { examples }) => sum + examples.length, 0);
+  const count = given.reduce((sum, { said }) => sum + said.examples.length, 0);
   // The content types stand one under another, each under its name.
   return {
     schema: [
@@ -422,7 +314,7 @@ export const requestBodyCard: OpenApiPartCard = (reader, base, part, read) => ({
 export const exampleCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;
   const { fields, lines } = unread(reading, read, EXAMPLE_READ);
-  const value = saidJson(read, 'value');
+  const value = specJson(own(read.value, 'value'));
   return {
     ...base,
     ...describedAt(reading, read),

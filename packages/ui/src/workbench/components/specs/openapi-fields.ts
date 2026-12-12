@@ -24,9 +24,13 @@
  * reusable schema, and any schema written inside one or under a part —
  * a property, an array's items, a body's.
  *
- * An example a content type gives by name is no part with a row of its
- * own (`openapi-examples`): where it is written in place it takes its
- * summary, the one line read over its value.
+ * An example given by name is no part with a row of its own
+ * (`openapi-examples`): where it is written in place it takes its
+ * summary, the one line read over its value. Nor is a parameter an
+ * operation or a path lists, or a header a response says: written in
+ * place, each takes its one example with no name — and no more yet. A
+ * part gives its examples one way and never both, so a field the part
+ * says another way is none it lacks (`unless`).
  *
  * Any other part is known by where it is written: an item of `servers`
  * or of `tags`, an entry of a section of `components`, and an operation
@@ -37,8 +41,9 @@
 
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
-import { openApiExampleAt } from './openapi-examples';
+import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES, openApiExampleAt } from './openapi-examples';
 import { isOpenApiOperationVerb, OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
+import { openApiHeldAt } from './openapi-places';
 import type { OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSchemaAt, openApiSchemaKeywords } from './openapi-schemas';
 import type { SchemaSaid } from './schema-keywords';
@@ -52,6 +57,8 @@ interface Field {
   snippet: SpecSnippet;
   /** The values the format takes under the keyword, where it takes no other. */
   oneOf?: readonly string[];
+  /** The keyword a part says the same thing another way under: one that says it takes this field no more. */
+  unless?: string;
 }
 
 /** A field that says one value on its keyword's line; the value is what ends up selected. */
@@ -80,6 +87,8 @@ const DEPRECATED = plain('deprecated', 'true');
 const EXTERNAL_DOCS = under('externalDocs', DOCS_URL, [`url: ${DOCS_URL}`]);
 const SCHEMA = under('schema', 'string', ['type: string']);
 const CONTENT = under('content', 'application/json', ['application/json:', '  schema:', '    type: object']);
+/** The one example a parameter and a header give with no name, where they name none. */
+const EXAMPLE: Field = { ...plain(OPENAPI_EXAMPLE, 'value'), unless: OPENAPI_EXAMPLES };
 
 /** What a part of each kind can say, in the order its object lists them; a kind not named here says none yet. */
 const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
@@ -107,17 +116,26 @@ const FIELDS: Partial<Record<OpenApiPartKind, readonly Field[]>> = {
     REQUIRED,
     DEPRECATED,
     SCHEMA,
-    plain('example', 'value'),
+    EXAMPLE,
   ],
-  headers: [description('Header'), REQUIRED, DEPRECATED, SCHEMA],
+  headers: [description('Header'), REQUIRED, DEPRECATED, SCHEMA, EXAMPLE],
   responses: [description('Response'), CONTENT],
   requestBodies: [description('Request body'), CONTENT, REQUIRED],
   examples: [summary('Example'), description('Example'), plain('value', 'value')],
   links: [plain('operationId', 'newOperation'), description('Link')],
 };
 
-/** What an example a content type gives by name says over its value, where it is read. */
+/** What an example given by name says over its value, where it is read. */
 const NAMED_EXAMPLE: readonly Field[] = [summary('Example')];
+
+/** What a parameter and a header written in place, with no row of their own, take from a page. */
+const ENTRY: readonly Field[] = [EXAMPLE];
+
+/** Whether a place is a parameter's or a header's, wherever the document writes one. */
+function isEntry(path: readonly string[]): boolean {
+  const held = openApiHeldAt(path);
+  return held === 'parameter' || held === 'header';
+}
 
 /** What a security scheme can say beside its type and description, by the type it says it is. */
 const SCHEME_FIELDS: Readonly<Record<string, readonly Field[]>> = {
@@ -162,15 +180,21 @@ interface Written extends SchemaSaid {
 }
 
 /**
- * What the value written at a place can say: a schema what its type
- * takes, wherever it is written; a part of any other kind what its kind
- * does.
+ * What the value written at a place is listed with: a schema what its
+ * type takes, wherever it is written; a part of any other kind what its
+ * kind does; a parameter and a header written in place their own.
  */
-function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
+function listedAt(path: readonly string[], said: Written): readonly Field[] {
   if (openApiSchemaAt(path)) return openApiSchemaKeywords(said.version, said);
   if (openApiExampleAt(path) === 'named') return NAMED_EXAMPLE;
   const kind = kindAt(path);
-  return kind === null ? [] : fieldsOf(kind, said.type);
+  if (kind !== null) return fieldsOf(kind, said.type);
+  return isEntry(path) ? ENTRY : [];
+}
+
+/** What the value written at a place can say: what it is listed with, less what it says another way already. */
+function fieldsAt(path: readonly string[], said: Written): readonly Field[] {
+  return listedAt(path, said).filter(({ unless }) => unless === undefined || !said.says(unless));
 }
 
 /**

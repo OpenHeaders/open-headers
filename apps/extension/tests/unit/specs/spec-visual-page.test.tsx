@@ -6579,6 +6579,127 @@ describe('an OpenAPI text on the page', () => {
     });
   });
 
+  describe('the examples of a parameter and a header of an open row', () => {
+    const TAG_AT = ['paths', '/notes', 'get', 'parameters', '1'];
+    const TAG =
+      '          description: Only the notes carrying this tag\n          schema:\n            type: string\n';
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    /** The fixture whose parameter `tag` gives two examples by name, the first with a summary. */
+    const NAMED = NOTES_HTTP.replace(
+      TAG,
+      `${TAG}          examples:\n            oneWord:\n              summary: One word\n              value: release\n            phrase:\n              value: release checklist\n`,
+    );
+    const say = (text: string) => sayOutline(text, false, 'yaml', 'openapi-3.1');
+    const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
+    /** The row a parameter or a header has in an open row's lists. */
+    const fieldOf = (outlineKey: string, name: string): HTMLElement => {
+      const field = within(rowOf(outlineKey))
+        .getAllByTestId('spec-card-field')
+        .find((drawn) => drawn.getAttribute('data-field') === name);
+      if (field === undefined) throw new Error(`the row ${outlineKey} lists no ${name}`);
+      return field;
+    };
+    /** What stands under a parameter's line and its description. */
+    const underOf = (outlineKey: string, name: string) =>
+      within(fieldOf(outlineKey, name)).getByTestId('spec-card-field-under');
+    const namesIn = (holder: HTMLElement) =>
+      within(holder)
+        .queryAllByTestId('spec-card-turn')
+        .map((turn) => `${turn.textContent}${turn.getAttribute('data-on') === 'true' ? '*' : ''}`);
+    const boxIn = (holder: HTMLElement) => within(holder).getByTestId('code-editor') as HTMLTextAreaElement;
+
+    it('draws under a parameter’s row the list a content type’s examples have: the names, the summary, the box, and what writes one more', () => {
+      expect(NAMED).not.toBe(NOTES_HTTP);
+      say(NAMED);
+      renderFace();
+      open();
+      const under = underOf(LIST_NOTES, 'tag');
+      expect(namesIn(under)).toEqual(['oneWord*', 'phrase']);
+      expect(within(under).getByTestId('spec-card-summary').textContent).toBe('One word');
+      expect(boxIn(under).value).toBe('"release"');
+      expect(within(under).getByTestId('spec-visual-entry-add').textContent).toBe('Add');
+      expect(within(under).queryByTestId('spec-visual-entry-delete')).not.toBeNull();
+      // One that gives an example lacks none: its line ends with no fold.
+      expect(within(fieldOf(LIST_NOTES, 'tag')).queryByTestId('spec-visual-field-more')).toBeNull();
+      // A press on another name shows its example.
+      fireEvent.click(within(under).getAllByTestId('spec-card-turn')[1]);
+      expect(namesIn(underOf(LIST_NOTES, 'tag'))).toEqual(['oneWord', 'phrase*']);
+      expect(boxIn(underOf(LIST_NOTES, 'tag')).value).toBe('"release checklist"');
+      // A parameter that gives none has nothing under its line.
+      expect(within(fieldOf(LIST_NOTES, 'session')).queryByTestId('spec-card-field-under')).toBeNull();
+    });
+
+    it('asks the tab for one more, for another name and for one taken out, each by where the parameter writes it', () => {
+      say(NAMED);
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      // One more, under a name none beside it goes by.
+      fireEvent.click(within(underOf(LIST_NOTES, 'tag')).getByTestId('spec-visual-entry-add'));
+      const field = () => screen.getByTestId('spec-visual-entry-input') as HTMLInputElement;
+      fireEvent.change(field(), { target: { value: 'phrase' } });
+      expect(field().closest('.ant-input-status-error')).not.toBeNull();
+      fireEvent.change(field(), { target: { value: 'three words' } });
+      fireEvent.keyDown(field(), ENTER);
+      expect(asked.onEntry.mock.calls).toEqual([[{ path: [...TAG_AT, 'examples', 'three words'], held: true }]]);
+      // The name of the one shown is a press among the names.
+      const shown = within(underOf(LIST_NOTES, 'tag'))
+        .getAllByTestId('spec-card-turn')
+        .find((turn) => turn.getAttribute('data-on') === 'true');
+      if (shown === undefined) throw new Error('no example is shown');
+      fireEvent.click(within(shown).getByTestId('spec-visual-value'));
+      const name = screen.getByTestId('spec-visual-value-input') as HTMLInputElement;
+      fireEvent.change(name, { target: { value: 'single' } });
+      fireEvent.keyDown(name, ENTER);
+      expect(asked.onName.mock.calls).toEqual([[{ path: [...TAG_AT, 'examples', 'oneWord'], name: 'single' }]]);
+      // Taken out at its box's corner.
+      fireEvent.click(within(underOf(LIST_NOTES, 'tag')).getByTestId('spec-visual-entry-delete'));
+      expect(asked.onEntry.mock.calls[1]).toEqual([{ path: [...TAG_AT, 'examples', 'oneWord'], held: false }]);
+      expect(openRows()).toEqual([LIST_NOTES]);
+    });
+
+    it('ends the line of a parameter and of a header that give none with the fold, which holds their one example', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      const tag = fieldOf(LIST_NOTES, 'tag');
+      expect(within(tag).queryByTestId('spec-card-field-under')).toBeNull();
+      const fold = within(tag).getByTestId('spec-visual-field-more-press');
+      expect(fold.textContent).toBe('More fields1');
+      fireEvent.click(fold);
+      const adds = within(fieldOf(LIST_NOTES, 'tag')).getAllByTestId('spec-visual-field-add');
+      expect(adds.map((add) => add.getAttribute('data-field'))).toEqual(['example']);
+      fireEvent.click(adds[0]);
+      expect(asked.onField.mock.calls).toEqual([[{ path: TAG_AT, keyword: 'example' }]]);
+      // One named by a reference is another part's to change: no fold.
+      expect(within(fieldOf(LIST_NOTES, 'limit')).queryByTestId('spec-visual-field-more')).toBeNull();
+      // A response's header written in place has the fold too, and one it names has none.
+      show(LIST_NOTES, 'Headers');
+      expect(within(fieldOf(LIST_NOTES, 'Link')).getByTestId('spec-visual-field-more-press').textContent).toBe(
+        'More fields1',
+      );
+      expect(within(fieldOf(LIST_NOTES, 'X-RateLimit-Remaining')).queryByTestId('spec-visual-field-more')).toBeNull();
+    });
+
+    it('reads the example of a parameter an operation takes from its path, with no press', () => {
+      const NOTE_ID = "      schema:\n        $ref: '#/components/schemas/NoteId'\n";
+      const shared = NOTES_HTTP.replace(NOTE_ID, `${NOTE_ID}      example: note_1\n`);
+      expect(shared).not.toBe(NOTES_HTTP);
+      say(shared);
+      renderFace();
+      const remove = 'operation:/notes/{noteId}:delete';
+      sayCaret('paths', 'path:/notes/{noteId}', remove);
+      const under = underOf(remove, 'noteId');
+      expect(namesIn(under)).toEqual(['Example*']);
+      expect(boxIn(under).value).toBe('"note_1"');
+      expect(within(under).queryByTestId('spec-visual-entry-add')).toBeNull();
+      expect(within(under).queryByTestId('spec-visual-entry-delete')).toBeNull();
+      expect(within(under).queryByTestId('spec-visual-data')).toBeNull();
+      expect(within(fieldOf(remove, 'noteId')).queryByTestId('spec-visual-field-more')).toBeNull();
+    });
+  });
+
   describe('the parameters of an open operation', () => {
     const DELETE_NOTE = 'operation:/notes/{noteId}:delete';
     const READ_NOTE = 'operation:/notes/{noteId}:get';

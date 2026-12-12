@@ -15,8 +15,8 @@
  * text is a name it takes, is its format's to say — the content type a
  * body of an OpenAPI text is written under, the status a response of an
  * operation is, the name a header of a response is (`openapi-open-sets`),
- * and the name an example of a content type goes by, which is any text
- * (`openapi-examples`).
+ * and the name an example of a content type, a parameter or a header
+ * goes by, which is any text (`openapi-examples`).
  * `planSpecEntry` answers what such an entry is first written with, as
  * the last of the map that holds it — with that map's key where the
  * text writes none yet — and which lines go for it to be gone: a
@@ -25,10 +25,13 @@
  * last response is its format's to say, which asks every operation for
  * one; what an entry first says is too (`openapi-insert`), and where its
  * lines land and which are its own the syntax's (`yaml-entry-lines`).
- * It answers for an example of a content type too, which goes by a
- * name its author chose, or by none: written under a name, taken out
- * either way, and where a content type gave its one with no name, that
- * one written under a name beside the new one (`openapi-examples`).
+ * It answers for an example too — a content type's, a parameter's, a
+ * header's — which goes by a name its author chose, or by none: written
+ * under a name, taken out either way, and where its holder gave its one
+ * with no name, that one written under a name beside the new one
+ * (`openapi-examples`). A parameter stands in a list, so what gives an
+ * example is found by the names and a list's places that lead to it
+ * (`yaml-mapping`).
  * `planSpecData` answers which lines a value of data is written over
  * to say another whole — an example's, typed as JSON: which places hold
  * data is its format's to say, how a value reads as the text's own
@@ -135,6 +138,7 @@ import { yamlDataLines } from './yaml-data';
 import { planYamlEntryLines, yamlEntrySaidAt, yamlEntryTakesAt } from './yaml-entry-lines';
 import { findPair, mapAt, nodeRange, parseYamlRoot, placeYamlSnippet } from './yaml-insert';
 import { type YamlList, yamlItemAt, yamlListAt } from './yaml-list';
+import { yamlMappingAt } from './yaml-mapping';
 import { planYamlPlainItem } from './yaml-plain-list';
 import { planYamlEntryRemoval, planYamlItemRemoval, planYamlRemoval } from './yaml-remove';
 import { planYamlRename, planYamlRenameAt, type YamlRename } from './yaml-rename';
@@ -229,8 +233,8 @@ function renaming({ key, references }: YamlRename): SpecRenaming {
 /**
  * Whether a text is a name the entry written at a place of an OpenAPI
  * text takes: a member of the open set its name is of
- * (`openapi-open-sets`), or — for an example a content type gives by
- * name — any name an example goes by (`openapi-examples`).
+ * (`openapi-open-sets`), or — for an example given by name — any name
+ * an example goes by (`openapi-examples`).
  */
 function nameFitsAt(path: readonly string[], name: string): boolean {
   if (openApiExampleAt(path) === 'named') return openApiExampleNameFits(name);
@@ -242,7 +246,7 @@ function nameFitsAt(path: readonly string[], name: string): boolean {
  * Another name for an entry of `content` that is no part with a row of
  * its own — the content type a body of an OpenAPI text is written
  * under, the status a response of an operation is, the name an example
- * of a content type goes by: its key, and every
+ * goes by: its key, and every
  * reference of the text that goes through the entry. The entry is named
  * by where it is written, so the plan is of the text as it stands. No
  * plan for a place whose name the format leaves no page to write, a
@@ -272,8 +276,8 @@ export function planSpecName(
  * response's own lines. The entry is named by where it is written, so
  * the plan is of the text as it stands. The caret of lines taken is
  * left on the key of the map that held them, in the operation. An
- * example of a content type goes by a name of no set, or by none, and
- * is written and taken out by rules of its own (`exampleEntry`).
+ * example goes by a name of no set, or by none, and is written and
+ * taken out by rules of its own (`exampleEntry`).
  *
  * No plan for a place whose names are of no set, a text that is no
  * name of the set there, a name an entry beside it goes by already, a
@@ -320,22 +324,23 @@ export function planSpecEntry(
 }
 
 /**
- * An example a content type of an OpenAPI text gives from now on, under
- * a name its author chose — written as the last of the examples it
- * names, with their map's key where the text writes none yet — or gives
- * no longer: its own lines, the map's key with its last, and the lines
- * of the one it gave with no name.
+ * An example what holds it gives from now on — a content type, a
+ * parameter or a header of an OpenAPI text — under a name its author
+ * chose: written as the last of the examples the holder names, with
+ * their map's key where the text writes none yet. Or one it gives no
+ * longer: its own lines, the map's key with its last, and the lines of
+ * the one it gave with no name.
  *
- * A content type gives its examples by name or one with no name, never
- * both (`openapi-examples`): where it gives one with no name, that one's
+ * A holder gives its examples by name or one with no name, never both
+ * (`openapi-examples`): where it gives one with no name, that one's
  * lines are written over by the map of the two — itself under a name,
  * saying what it said as the text wrote it, and the new one beside it.
  *
  * No plan for a text that is no name, a name an example beside it goes
  * by — the name the one with no name takes, too — one with no name to
- * write, a content type written as a reference or that gives its
- * examples both ways, an example to take out that is not there, and a
- * map a page cannot change by itself (`yaml-entry-lines`).
+ * write, a holder written as a reference or that gives its examples
+ * both ways, an example to take out that is not there, and a map a page
+ * cannot change by itself (`yaml-entry-lines`).
  */
 function exampleEntry(
   root: YAMLMap,
@@ -346,25 +351,25 @@ function exampleEntry(
   const name = path[path.length - 1];
   const under = path.slice(0, -1);
   if (example === 'unnamed') return held ? null : planYamlEntryLines(root, content, path, null);
-  const beside = mapAt(root, under);
+  const beside = yamlMappingAt(root, under);
   const said = beside !== null && findPair(beside, name) !== null;
   if (!held) {
     if (!said || !yamlEntryTakesAt(root, content, path)) return null;
     // The map's key goes with its last entry: a key left over none says another thing than one that is not there.
     return planYamlEntryLines(root, content, beside.items.length === 1 ? under : path, null);
   }
-  const media = under.slice(0, -1);
-  const holder = mapAt(root, media);
+  const gives = under.slice(0, -1);
+  const holder = yamlMappingAt(root, gives);
   if (said || !openApiExampleNameFits(name) || holder === null || findPair(holder, '$ref') !== null) return null;
-  const snippet = openApiExampleSnippet(name, media[media.length - 1]);
+  const snippet = openApiExampleSnippet(name, gives);
   const named = findPair(holder, OPENAPI_EXAMPLES) !== null;
   if (findPair(holder, OPENAPI_EXAMPLE) !== null) {
-    const single = [...media, OPENAPI_EXAMPLE];
+    const single = [...gives, OPENAPI_EXAMPLE];
     const written = named || name === OPENAPI_EXAMPLE ? null : yamlEntrySaidAt(root, content, single);
     return written === null ? null : planYamlEntryLines(root, content, single, openApiExamplesNamed(written, snippet));
   }
   if (beside !== null) return planYamlEntryLines(root, content, path, snippet);
-  // No map of them yet: its key is written with its first example, where the content type says none under it.
+  // No map of them yet: its key is written with its first example, where the holder says none under it.
   return named ? null : planYamlEntryLines(root, content, under, snippetUnder(OPENAPI_EXAMPLES, snippet));
 }
 

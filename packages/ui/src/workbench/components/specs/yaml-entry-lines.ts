@@ -44,8 +44,9 @@ export type YamlEntryPlan =
   /**
    * The entry's own lines written over, or taken out. `caret`: a place
    * of the text as it was and of the text left, above every line the
-   * stretch changes — the key of the entry whose mapping holds this
-   * one, the text's start where nothing names that mapping.
+   * stretch changes — the key of the nearest entry this one is written
+   * under, a sequence between them or not, and the text's start for an
+   * entry of the root mapping.
    */
   | { kind: 'over'; plan: SpecReplacement; caret: number };
 
@@ -116,5 +117,5 @@ export function planYamlEntryLines(
   if (entry === null) return null;
   const plan =
     snippet === null ? planYamlEntryRemoval(content, root, place.key) : writtenOver(content, entry, snippet.lines);
-  return plan === null ? null : { kind: 'over', plan, caret: entry.holder?.start ?? 0 };
+  return plan === null ? null : { kind: 'over', plan, caret: entry.above?.start ?? 0 };
 }
