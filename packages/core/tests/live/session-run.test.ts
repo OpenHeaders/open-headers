@@ -451,6 +451,34 @@ describe('an expect’s window', () => {
     expect(outcome.ok).toBe(true);
   });
 
+  it('opens on its address as resolved from an earlier step’s capture', async () => {
+    const login = {
+      uid: 'stplogin',
+      id: 'login',
+      requestUid: 'httpreq0',
+      captures: [{ uid: 'capdev00', name: 'device', extractor: { kind: 'json-path', path: '$.device' } }],
+    };
+    const byDevice = { ...EXPECT, address: 'devices/{{step.login.device}}/status' };
+    const { clock, session, start, settlementOf } = rig([LISTEN, login, CALL, byDevice]);
+    let sent = 0;
+    const run = start({
+      adapter: adapterOf(() => {
+        sent += 1;
+        if (sent === 1) return response('{"device":"dev-1"}');
+        session.deliver({ address: 'devices/dev-2/status' });
+        session.deliver();
+        return response('{"command":"reboot"}');
+      }),
+    });
+    await settle();
+    clock.advance(10_000);
+
+    expect((await run).ok).toBe(true);
+    expect(settlementOf('status').product).toMatchObject({
+      window: [{ message: { address: STATUS_TOPIC }, outcome: 'matched' }],
+    });
+  });
+
   it('takes every message of a kind with one stream', async () => {
     const { address: _address, ...oneStream } = EXPECT;
     const { session, start } = rig([LISTEN, CALL, oneStream]);

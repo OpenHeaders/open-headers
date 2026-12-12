@@ -114,6 +114,23 @@ describe('what the resolver says of a value the scopes mark sensitive', () => {
     expect(await resolve('{{step.reboot.command}}', captures, CONTEXT)).toEqual({ value: 'reboot', sensitive: true });
   });
 
+  it('says so for a variable of the run’s environment marked secret', async () => {
+    environments.mockReturnValue([
+      {
+        schemaVersion: 5,
+        uid: 'env00001',
+        name: 'Staging',
+        variables: [{ uid: 'var00005', name: 'OWNER_KEY', value: 'env-john-doe', type: 'secret' }],
+      },
+    ]);
+    const resolve = createChainTemplateResolver();
+
+    expect(await resolve('{{env.OWNER_KEY}}', new Map(), CONTEXT)).toEqual({
+      value: 'env-john-doe',
+      sensitive: true,
+    });
+  });
+
   it('says so where one reference among several is marked', async () => {
     const resolve = createChainTemplateResolver();
     expect(await resolve('{{DEVICE}}:{{vault.api_key}}', new Map(), CONTEXT)).toEqual({

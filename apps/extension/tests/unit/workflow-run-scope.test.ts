@@ -156,6 +156,24 @@ describe('a run’s scopes in the page', () => {
     });
   });
 
+  it('says so for a variable of the run’s environment marked secret', () => {
+    const staged: Environment = {
+      ...environment('envstage', 'dev-1'),
+      variables: [{ uid: 'var00010', name: 'DEVICE_KEY', value: 'env-john-doe', type: 'secret' }],
+    };
+    const resolve = makeScope({}, { environments: [staged] }).templates(
+      { environmentId: 'envstage', stepCaptures: new Map() },
+      false,
+    );
+
+    expect(resolve('{{env.DEVICE_KEY}}')).toEqual({
+      result: 'env-john-doe',
+      errors: [],
+      heldBack: 0,
+      sensitive: true,
+    });
+  });
+
   it('names a reference nothing answers', () => {
     const resolve = makeScope().templates({ environmentId: null, stepCaptures: new Map() }, false);
 

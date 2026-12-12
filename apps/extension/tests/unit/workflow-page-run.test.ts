@@ -599,6 +599,38 @@ describe('a run that holds a session, in the page', () => {
     });
   });
 
+  it('says both values where the scope marks nothing in a criterion’s template', async () => {
+    const plain = makeWorkflow([
+      listenStep,
+      {
+        ...rebootStep,
+        successCriteria: [
+          {
+            kind: 'equals',
+            uid: 'critenv0',
+            extractor: { kind: 'json-path', path: '$.commandId' },
+            value: '{{env.COMMAND}}',
+          },
+        ],
+      },
+    ]);
+    const worker = fakeWorker({ begin: { success: true, workflow: plain, bypass: false } });
+    const scope = makeScope({
+      workflows: [plain],
+      templates: () => () => ({ result: 'cmd-1', errors: [], heldBack: 0, sensitive: false }),
+    });
+    const page = pageOver(worker, fakeSessions().host, scope, async () => false);
+
+    await page.press('wfdevice');
+
+    expect(worker.commits[0].outcome).toEqual({
+      kind: 'failed',
+      failedStepId: 'reboot',
+      failedPhase: 'criteria',
+      failedReason: 'Expected $.commandId to equal "cmd-1"; got "cmd-7".',
+    });
+  });
+
   it('ends the session it holds open when the page goes', async () => {
     let release: () => void = () => {};
     const worker = fakeWorker({ holdInFlight: new Promise<void>((resolve) => (release = resolve)) });
