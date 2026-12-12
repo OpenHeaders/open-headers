@@ -479,6 +479,97 @@ describe('an expect’s window', () => {
     });
   });
 
+  describe('on an address written as a template', () => {
+    const WRITTEN = 'devices/{{env.DEVICE}}/status';
+    const TEMPLATED = { ...EXPECT, address: WRITTEN };
+    const resolvedAs =
+      (sensitive: boolean) =>
+      async (template: string): Promise<ResolvedTemplate> => ({
+        value: template.replace('{{env.DEVICE}}', 'dev-1'),
+        sensitive,
+      });
+    const awaited = (events: WorkflowRunEvent[]) =>
+      events.flatMap((event) => (event.type === 'step-start' && event.stepId === 'status' ? [event.awaiting] : []));
+
+    it('says the address as resolved where its resolver marks nothing in it', async () => {
+      const { clock, start, events } = rig([LISTEN, CALL, TEMPLATED]);
+      const run = start({ resolveTemplate: resolvedAs(false) });
+      await settle();
+      expect(awaited(events)).toEqual([{ address: STATUS_TOPIC, since: 1_000, timeoutMs: 10_000 }]);
+      clock.advance(10_000);
+
+      expect(await run).toMatchObject({
+        failedReason: `No message on ${STATUS_TOPIC} matched within 10 s of "reboot" starting.`,
+      });
+    });
+
+    it('waits by the address as written where its resolver marks a value in it, and matches on it as resolved', async () => {
+      const { session, start, events, settlementOf } = rig([LISTEN, CALL, TEMPLATED]);
+      const run = start({ resolveTemplate: resolvedAs(true) });
+      await settle();
+      expect(awaited(events)).toEqual([{ address: WRITTEN, since: 1_000, timeoutMs: 10_000 }]);
+      session.deliver({ address: 'devices/dev-2/status' });
+      session.deliver();
+
+      expect((await run).ok).toBe(true);
+      expect(settlementOf('status').product).toMatchObject({
+        window: [{ message: { address: STATUS_TOPIC }, outcome: 'matched' }],
+      });
+    });
+
+    it('keeps to the address as written when its window opens as the call leaves', async () => {
+      const { clock, session, start, events } = rig([LISTEN, CALL, TEMPLATED]);
+      const outcome = await start({
+        resolveTemplate: resolvedAs(true),
+        adapter: {
+          executeStep: async (_step, _captures, _context, send) => {
+            clock.advance(500);
+            send?.onLeave();
+            session.deliver();
+            return response('{"command":"reboot"}');
+          },
+        },
+      });
+
+      expect(outcome.ok).toBe(true);
+      expect(awaited(events)).toEqual([{ address: WRITTEN, since: 1_500, timeoutMs: 10_000 }]);
+    });
+
+    it('fails at its deadline by the address as written, in the outcome and on the step', async () => {
+      const { clock, session, start, settlementOf } = rig([LISTEN, CALL, TEMPLATED]);
+      const run = start({
+        resolveTemplate: resolvedAs(true),
+        adapter: adapterOf(() => {
+          session.deliver({ body: '{"state":"updating"}' });
+          return response('{"command":"reboot"}');
+        }),
+      });
+      await settle();
+      clock.advance(10_000);
+      const line = `No message on ${WRITTEN} matched within 10 s of "reboot" starting; 1 arrived and did not match.`;
+
+      expect(await run).toMatchObject({ ok: false, failedPhase: 'expect', failedReason: line });
+      expect(settlementOf('status').settlement).toMatchObject({ state: 'failed', reason: line, timedOut: true });
+    });
+
+    it('fails by the address as written when the run has held all it may', async () => {
+      const { session, start } = rig([LISTEN, CALL, TEMPLATED]);
+      const outcome = await start({
+        resolveTemplate: resolvedAs(true),
+        adapter: adapterOf(() => {
+          for (let count = 0; count <= RUN_WINDOW_MAX_MESSAGES; count++)
+            session.deliver({ body: '{"state":"updating"}' });
+          return response('{"command":"reboot"}');
+        }),
+      });
+
+      expect(outcome).toMatchObject({
+        ok: false,
+        failedReason: `The run held 10,000 messages before a match on ${WRITTEN}.`,
+      });
+    });
+  });
+
   it('takes every message of a kind with one stream', async () => {
     const { address: _address, ...oneStream } = EXPECT;
     const { session, start } = rig([LISTEN, CALL, oneStream]);

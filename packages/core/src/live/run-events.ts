@@ -86,7 +86,10 @@ export interface SessionClose {
 
 /** What an `expect` waits for as it starts. */
 export interface StepAwaiting {
-  /** The address as resolved; `null` for a kind with one stream. */
+  /**
+   * The address as resolved — as written where a value its resolver marks
+   * sensitive went into it; `null` for a kind with one stream.
+   */
   address: string | null;
   /** When its window opened — its trigger's start. */
   since: number;

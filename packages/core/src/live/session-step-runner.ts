@@ -9,6 +9,9 @@
  *     resolved then, and the window is a position in the session's order.
  *     Its deadline counts from there. A call starts when its first send
  *     leaves for the wire — a wait on the host's rate limit is before it.
+ *   - An address that took something its resolver marks sensitive is
+ *     matched as resolved and never said: what the step waits for and the
+ *     sentence it fails by name the address as written.
  *   - A match is the first message in the window that holds to the
  *     criteria; a stored message is passed over unless the step asks.
  *   - Every wait has a deadline: becoming ready, a match, a close.
@@ -108,7 +111,10 @@ interface OpenSession {
 
 interface ArmedWindow {
   startedAt: number;
+  /** The address its messages are matched on, as resolved. */
   address: string | null;
+  /** The address as the run says it: as written where a value its resolver marks sensitive went into it. */
+  said: string | null;
 }
 
 export function createSessionStepRunner(deps: {
@@ -291,7 +297,7 @@ export function createSessionStepRunner(deps: {
       return { ...fail(messageOf(error)), phase: templateFailurePhase(error, 'expect') };
     }
 
-    const where = window.address === null ? '' : ` on ${window.address}`;
+    const where = window.said === null ? '' : ` on ${window.said}`;
     const deadlineAt = window.startedAt + step.timeoutMs;
     const seen: WindowEntry[] = [];
     let cursor = 0;
@@ -357,14 +363,19 @@ export function createSessionStepRunner(deps: {
         // A window on a session that is neither open nor about to be has nothing to hold.
         if (listening === undefined && step.on !== trigger.id) continue;
         let address: string | null = null;
+        let said: string | null = null;
         try {
-          if (step.address !== undefined) address = (await resolveText(step.address)).value;
+          if (step.address !== undefined) {
+            const resolved = await resolveText(step.address);
+            address = resolved.value;
+            said = resolved.sensitive ? step.address : resolved.value;
+          }
         } catch (error) {
           unarmed.set(step.id, { reason: messageOf(error), phase: templateFailurePhase(error, 'expect') });
           continue;
         }
         holdOf(step.on).arm(step.id, { from: listening === undefined ? 0 : listening.session.position(), address });
-        armed.set(step.id, { startedAt: now(), address });
+        armed.set(step.id, { startedAt: now(), address, said });
       }
     },
     triggerLeft(trigger) {
@@ -374,13 +385,13 @@ export function createSessionStepRunner(deps: {
         const listening = open.get(step.on);
         if (window === undefined || listening === undefined) continue;
         holdOf(step.on).arm(step.id, { from: listening.session.position(), address: window.address });
-        armed.set(step.id, { startedAt: now(), address: window.address });
+        armed.set(step.id, { ...window, startedAt: now() });
       }
     },
     awaiting(step) {
       const window = armed.get(step.id);
       if (window === undefined || !isExpectStep(step)) return undefined;
-      return { address: window.address, since: window.startedAt, timeoutMs: step.timeoutMs };
+      return { address: window.said, since: window.startedAt, timeoutMs: step.timeoutMs };
     },
     run(step) {
       switch (step.action) {
