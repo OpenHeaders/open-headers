@@ -105,7 +105,6 @@ import { hostEditsAndSends, requestSentSince, type SentRequest } from './data/ed
 import type { SearchFooterStatus } from './data/footer-status';
 import { useHeldWindow, useHeldWindowTitle, useHeldWindowUnsaved } from './data/held-window';
 import { deriveXhrLogEntries } from './data/console-xhr-log';
-import type { FilterConfig } from './data/filter-engine';
 import { DEFAULT_FILTER_CONFIG, hasFilterError, parseFilter } from './data/filter-engine';
 import { focusStore, setFocusedDock, setFocusedRegion } from './data/stores/focus-store';
 import type { InspectorRowWithFires } from './data/inspector-row-projection';
@@ -174,6 +173,7 @@ import { useResourceTimingClient } from './data/stores/use-resource-timing-clien
 import { type PanelViewState, usePanelEditingScopeViewState, usePanelToolLayout } from './data/use-panel-tool-layout';
 import { PanelResponsiveProvider, usePanelResponsive, useNarrowLayout } from './responsive';
 import { usePanelUiState } from './data/use-panel-ui-state';
+import { useWindowViewChoice, WindowViewChoicesProvider } from './data/window-view-choices';
 import { useCacheBypass } from './data/use-cache-bypass';
 import { useFooterSummary } from './data/use-footer-summary';
 import { useHarExport } from './data/har/use-har-export';
@@ -330,10 +330,15 @@ export default function App({ resolveIdentity, ownWindow, inspectedTabId }: AppP
                                                       {/* Above the request tabs: a column dragged in one
                                                           request's tab is as wide in every other's. */}
                                                       <ColumnWidthsProvider>
-                                                        <PanelContent
-                                                          ownWindow={ownWindow}
-                                                          inspectedTabId={inspectedTabId ?? null}
-                                                        />
+                                                        {/* Above the part mounted again for each tab: a
+                                                            filter or a column the person set is the
+                                                            window's, on every tab it inspects. */}
+                                                        <WindowViewChoicesProvider>
+                                                          <PanelContent
+                                                            ownWindow={ownWindow}
+                                                            inspectedTabId={inspectedTabId ?? null}
+                                                          />
+                                                        </WindowViewChoicesProvider>
                                                       </ColumnWidthsProvider>
                                                     </RulePopoverProvider>
                                                   </StorageRevealIntentProvider>
@@ -379,10 +384,18 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
     <PanelResponsiveProvider>
       {/* Keyed by the inspected tab: its streams, its Debug mode state and
           its open documents are taken at mount, so another tab mounts them
-          again. The layout above is the window's own and stays. */}
+          again. The layout above is the window's own and stays, and so does
+          what the person set in the tools (`window-view-choices`). */}
       <PanelContentReady key={inspectedTabId ?? 'none'} perTab={perTab} ownWindow={ownWindow} />
     </PanelResponsiveProvider>
   );
+}
+
+/** No resource type picked: the Network list shows every type. */
+const NO_TYPES: ReadonlySet<string> = new Set();
+
+function defaultColumns(): ReadonlySet<ColumnKey> {
+  return new Set(DEFAULT_VISIBLE_COLUMNS);
 }
 
 function reloadInspectedPage(): void {
@@ -671,12 +684,12 @@ function PanelContentReady({
   const handleTourClose = useCallback(() => setTourOpen(null), []);
   const handleOpenTour = useCallback(() => setTourOpen(true), []);
 
-  // ── Panel-level state ──────────────────────────────────────
-  const [filter, setFilter] = useState<Set<string>>(new Set());
-  const [urlFilter, setUrlFilter] = useState<string>('');
-  const [filterConfig, setFilterConfig] = useState<FilterConfig>(DEFAULT_FILTER_CONFIG);
-  const [showFilter, setShowFilter] = useState(true);
-  const [visibleColumns, setVisibleColumns] = useState<Set<ColumnKey>>(() => new Set(DEFAULT_VISIBLE_COLUMNS));
+  // ── Panel-level state: the window's own, kept on every tab it inspects ──
+  const [filter, setFilter] = useWindowViewChoice('networkTypeFilter', NO_TYPES);
+  const [urlFilter, setUrlFilter] = useWindowViewChoice('networkUrlFilter', '');
+  const [filterConfig, setFilterConfig] = useWindowViewChoice('networkFilterConfig', DEFAULT_FILTER_CONFIG);
+  const [showFilter, setShowFilter] = useWindowViewChoice('networkFilterShown', true);
+  const [visibleColumns, setVisibleColumns] = useWindowViewChoice('networkColumns', defaultColumns);
 
   // Sync inspected-window origin into filter config so "Hide 3rd party"
   // has a baseline to compare against.
@@ -728,9 +741,9 @@ function PanelContentReady({
   const dismissNetworkFilterHint = useCallback(() => setNetworkFilterHint(null), []);
   const clearNetworkFilter = useCallback(() => {
     setUrlFilter('');
-    setFilter(new Set());
+    setFilter(NO_TYPES);
     setNetworkFilterHint(null);
-  }, []);
+  }, [setUrlFilter, setFilter]);
 
   // ── Open request as tab ────────────────────────────────────
   const {

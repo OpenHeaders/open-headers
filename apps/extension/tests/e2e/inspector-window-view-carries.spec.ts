@@ -1,0 +1,175 @@
+/**
+ * What a person set in the Inspect window stays as they set it on the tab
+ * the window moves to.
+ *
+ * The spec opens the window on a tab of a site it serves itself, as the
+ * popup's "Inspect this tab" button does, on a fresh profile — so the
+ * window follows the focused tab:
+ *
+ *   1. A filter line, a resource type and Preserve log set on the first
+ *      tab are as they were set once the window has moved to a second tab,
+ *      and the second tab's list is narrowed by them.
+ *   2. Changed on the second tab, they are as changed on the first tab
+ *      again.
+ */
+
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { launchExtensionContext } from './fixtures/launch-extension';
+import { WorkbenchPage } from './pages/workbench-page';
+
+const extensionPath = path.resolve(__dirname, '../../dist/chrome');
+const HOLD_KEY = 'oh.inspectorWindow';
+
+const SITE_PAGE = `<!doctype html><html><head><title>View carries site</title>
+<link rel="icon" href="data:,"></head><body>
+<script>
+  document.title = 'Site ' + location.pathname;
+  window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
+</script></body></html>`;
+
+declare global {
+  interface Window {
+    ohRequest(marker: string): Promise<unknown>;
+  }
+}
+
+let server: http.Server;
+let origin: string;
+let context: BrowserContext;
+let workbench: WorkbenchPage;
+let workbenchPage: Page;
+let first: { page: Page; id: number };
+let second: { page: Page; id: number };
+let windowPage: Page;
+
+function heldTab(): Promise<number | null> {
+  return workbenchPage.evaluate(
+    async (key) =>
+      ((await chrome.storage.session.get(key))[key] as { tabId: number | null } | undefined)?.tabId ?? null,
+    HOLD_KEY,
+  );
+}
+
+function rowsOf(marker: string): Locator {
+  return windowPage.locator('.dt-row').filter({ hasText: `oh-case=${marker}` });
+}
+
+/** The Network list's own header: the one that holds the resource types. */
+const networkHeader = (): Locator => windowPage.locator('.dt-header-filter-row:has(.dt-filter-pill)');
+const filterLine = (): Locator => networkHeader().getByPlaceholder('Filter');
+const typePill = (name: string): Locator => networkHeader().locator('.dt-filter-pill').filter({ hasText: name });
+const preserveLog = (): Locator => windowPage.locator('.dt-toolbar').getByRole('checkbox', { name: 'Preserve log' });
+
+/** The window is on the tab, the same document as before. */
+async function expectOn(tab: { id: number }, pathname: string): Promise<void> {
+  await expect.poll(heldTab).toBe(tab.id);
+  await expect(windowPage.getByTestId('held-window-tab')).toContainText(`Site ${pathname}`);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.beforeAll(async () => {
+  test.setTimeout(90_000);
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname.startsWith('/api/')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ name: 'John Doe', case: url.searchParams.get('oh-case') }));
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(SITE_PAGE);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  context = await launchExtensionContext('', extensionPath, ['--silent-debugger-extension-api']);
+  const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  const extensionId = sw.url().split('/')[2]!;
+  workbenchPage = await context.newPage();
+  workbench = await WorkbenchPage.open(workbenchPage, extensionId);
+  // The panel's tour would lie over the list on a fresh profile.
+  await workbenchPage.evaluate(() => chrome.storage.local.set({ panelOnboardingCompleted: true }));
+  // The ask waits for the background's start; the start has its own budget here.
+  await expect(async () => {
+    const res = await workbench.rpc<{ snapshot?: { cdp?: object } }>('getStatusSnapshot');
+    expect(res?.snapshot?.cdp).toBeTruthy();
+  }).toPass({ timeout: 30_000 });
+
+  const page = await context.newPage();
+  await page.goto(`${origin}/first`);
+  first = { page, id: await workbench.tabIdForUrl(`${origin}/first`) };
+
+  const arriving = context.waitForEvent('page');
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  windowPage = await arriving;
+  await expect(windowPage.locator('.dt-panel-root')).toBeVisible({ timeout: 15_000 });
+});
+
+test.afterAll(async () => {
+  await context?.close();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+test('a filter line, a resource type and Preserve log set on one tab are as set on the tab the window moves to', async () => {
+  await expectOn(first, '/first');
+  await first.page.evaluate(() => window.ohRequest('kept-a'));
+  await first.page.evaluate(() => window.ohRequest('other-a'));
+  await expect(rowsOf('kept-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('other-a')).toHaveCount(1);
+
+  // As a new window has them: no line, every type, Preserve log on.
+  await expect(filterLine()).toHaveValue('');
+  await expect(typePill('All')).toHaveAttribute('data-active', 'true');
+  await expect(preserveLog()).toBeChecked();
+
+  await filterLine().fill('kept');
+  await typePill('Fetch/XHR').click();
+  await preserveLog().uncheck();
+  await expect(rowsOf('kept-a')).toHaveCount(1);
+  await expect(rowsOf('other-a')).toHaveCount(0);
+
+  // A web page in a browser window made now is the tab in front: the window moves to it.
+  const arriving = context.waitForEvent('page');
+  const secondId = await workbenchPage.evaluate(
+    async (url) => (await chrome.windows.create({ url }))?.tabs?.[0]?.id ?? -1,
+    `${origin}/second`,
+  );
+  second = { page: await arriving, id: secondId };
+  await expectOn(second, '/second');
+  await second.page.waitForLoadState('load');
+
+  await expect(filterLine()).toHaveValue('kept');
+  await expect(typePill('Fetch/XHR')).toHaveAttribute('data-active', 'true');
+  await expect(typePill('All')).toHaveAttribute('data-active', 'false');
+  await expect(preserveLog()).not.toBeChecked();
+
+  // The second tab's list is narrowed by them: its document is no fetch, and one request has no "kept".
+  await second.page.evaluate(() => window.ohRequest('kept-b'));
+  await second.page.evaluate(() => window.ohRequest('other-b'));
+  await expect(rowsOf('kept-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('other-b')).toHaveCount(0);
+  await expect(windowPage.locator('.dt-row')).toHaveCount(1);
+});
+
+test('changed on the second tab, they are as changed on the first tab again', async () => {
+  await filterLine().fill('other');
+  await typePill('All').click();
+  await preserveLog().check();
+  await expect(rowsOf('other-b')).toHaveCount(1);
+  await expect(rowsOf('kept-b')).toHaveCount(0);
+
+  // The press on the first tab moves the window back.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
+  await expectOn(first, '/first');
+
+  await expect(filterLine()).toHaveValue('other');
+  await expect(typePill('All')).toHaveAttribute('data-active', 'true');
+  await expect(preserveLog()).toBeChecked();
+  // The tab it came back to shows the list it left, under the line as it stands now.
+  await expect(rowsOf('other-a')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('kept-a')).toHaveCount(0);
+});

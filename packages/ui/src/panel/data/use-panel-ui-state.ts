@@ -7,7 +7,8 @@
  *
  *   - `preserveLog` — when false, the panel clears its stores on
  *     navigation. Defaults to `true` (power-user preference, see the
- *     legacy `InspectorStore` rationale).
+ *     legacy `InspectorStore` rationale). It is the window's own choice
+ *     (`window-view-choices`): kept on every tab the panel inspects.
  *   - `recording` — when false, new request/page updates are ignored
  *     visually. The current implementation does not silence engine
  *     emission; it's a render-time filter the caller honors. Default
@@ -23,6 +24,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useWindowViewChoice } from './window-view-choices';
 
 export interface Resettable {
   clear(): void;
@@ -69,7 +71,7 @@ export interface UsePanelUiStateResult {
 }
 
 export function usePanelUiState(options: UsePanelUiStateOptions): UsePanelUiStateResult {
-  const [preserveLog, setPreserveLog] = useState(options.defaultPreserveLog ?? true);
+  const [preserveLog, setPreserveLog] = useWindowViewChoice('networkPreserveLog', options.defaultPreserveLog ?? true);
   const [recording, setRecording] = useState(options.defaultRecording ?? true);
   const [clearFloorMs, setClearFloorMs] = useState(-1);
 
@@ -95,6 +97,6 @@ export function usePanelUiState(options: UsePanelUiStateOptions): UsePanelUiStat
   // on it, so a fresh literal per render would cascade re-renders.
   return useMemo(
     () => ({ preserveLog, setPreserveLog, recording, setRecording, clear, clearFloorMs }),
-    [preserveLog, recording, clear, clearFloorMs],
+    [preserveLog, setPreserveLog, recording, clear, clearFloorMs],
   );
 }

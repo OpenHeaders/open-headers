@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+/**
+ * The window's choices — what a person set in the panel's tools, held above
+ * the part that is mounted again for each tab.
+ *
+ * A choice set under the holder is read as it was left by a reader mounted
+ * in the place of the one that set it; it is one for the window, whoever
+ * reads it; a change draws its own readers again and no other choice's;
+ * with no holder it is a state of its reader's own, gone with it.
+ */
+
+import { DEFAULT_FILTER_CONFIG } from '@openheaders/ui/panel/data/filter-engine';
+import { usePanelUiState } from '@openheaders/ui/panel/data/use-panel-ui-state';
+import { useWindowViewChoice, WindowViewChoicesProvider } from '@openheaders/ui/panel/data/window-view-choices';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+afterEach(cleanup);
+
+const draws = { line: 0, shown: 0 };
+
+/** A tool's filter line. */
+function Line({ tab }: { tab: string }) {
+  const [line, setLine] = useWindowViewChoice('networkUrlFilter', '');
+  draws.line += 1;
+  return <input aria-label={`line of ${tab}`} value={line} onChange={(event) => setLine(event.target.value)} />;
+}
+
+/** A tool's switch. */
+function Shown() {
+  const [shown, setShown] = useWindowViewChoice('networkFilterShown', true);
+  draws.shown += 1;
+  return (
+    <button type="button" onClick={() => setShown((before) => !before)}>
+      {shown ? 'shown' : 'hidden'}
+    </button>
+  );
+}
+
+/** The panel's content, mounted again for each tab. */
+const onTab = (tab: string, children: ReactNode = null) => (
+  <WindowViewChoicesProvider>
+    <div key={tab}>
+      <Line tab={tab} />
+      {children}
+    </div>
+  </WindowViewChoicesProvider>
+);
+
+const line = (tab: string): HTMLInputElement => screen.getByLabelText(`line of ${tab}`) as HTMLInputElement;
+
+describe('under the holder', () => {
+  it('a choice reads as its initial value until it is set', () => {
+    render(onTab('first', <Shown />));
+    expect(line('first').value).toBe('');
+    expect(screen.getByRole('button').textContent).toBe('shown');
+  });
+
+  it('is read as it was left by the reader mounted in its place for another tab', () => {
+    const view = render(onTab('first'));
+    const first = line('first');
+    fireEvent.change(first, { target: { value: 'status:500' } });
+    expect(first.value).toBe('status:500');
+
+    view.rerender(onTab('second'));
+    expect(first.isConnected).toBe(false);
+    expect(line('second').value).toBe('status:500');
+
+    fireEvent.change(line('second'), { target: { value: '' } });
+    view.rerender(onTab('first'));
+    expect(line('first').value).toBe('');
+  });
+
+  it('is one for the window: two readers of a choice read the same, and both are drawn at a change', () => {
+    render(
+      <WindowViewChoicesProvider>
+        <Line tab="toolbar" />
+        <Line tab="menu" />
+      </WindowViewChoicesProvider>,
+    );
+    fireEvent.change(line('toolbar'), { target: { value: 'api' } });
+    expect(line('menu').value).toBe('api');
+  });
+
+  it('takes the next value from the one before', () => {
+    render(onTab('first', <Shown />));
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('button').textContent).toBe('hidden');
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('button').textContent).toBe('shown');
+  });
+
+  it('draws the readers of the choice that changed, and no other choice’s', () => {
+    render(onTab('first', <Shown />));
+    const before = { ...draws };
+
+    fireEvent.change(line('first'), { target: { value: 'a' } });
+    expect(draws.line).toBe(before.line + 1);
+    expect(draws.shown).toBe(before.shown);
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(draws.shown).toBe(before.shown + 1);
+    expect(draws.line).toBe(before.line + 1);
+  });
+
+  it('draws no one where a choice is set to what it is', () => {
+    const { result } = renderHook(() => useWindowViewChoice('networkFilterConfig', DEFAULT_FILTER_CONFIG), {
+      wrapper: WindowViewChoicesProvider,
+    });
+    const [, set] = result.current;
+    const before = result.current;
+
+    act(() => set((config) => config));
+    expect(result.current).toBe(before);
+
+    act(() => set((config) => ({ ...config, matchCase: true })));
+    expect(result.current[0]).toEqual({ ...DEFAULT_FILTER_CONFIG, matchCase: true });
+    expect(result.current[1]).toBe(set);
+  });
+
+  it('keeps Preserve log as it was set for the tab the panel moves to', () => {
+    const Toolbar = () => {
+      const ui = usePanelUiState({ resettables: [] });
+      return (
+        <button type="button" onClick={() => ui.setPreserveLog(!ui.preserveLog)}>
+          {ui.preserveLog ? 'kept' : 'cleared'}
+        </button>
+      );
+    };
+    const on = (tab: string) => (
+      <WindowViewChoicesProvider>
+        <Toolbar key={tab} />
+      </WindowViewChoicesProvider>
+    );
+    const view = render(on('first'));
+    expect(screen.getByRole('button').textContent).toBe('kept');
+    fireEvent.click(screen.getByRole('button'));
+
+    view.rerender(on('second'));
+    expect(screen.getByRole('button').textContent).toBe('cleared');
+  });
+});
+
+describe('with no holder', () => {
+  it('is a state of its reader’s own: set, read, and gone with the reader', () => {
+    const alone = (tab: string) => (
+      <div key={tab}>
+        <Line tab={tab} />
+      </div>
+    );
+    const view = render(alone('first'));
+    fireEvent.change(line('first'), { target: { value: 'status:500' } });
+    expect(line('first').value).toBe('status:500');
+
+    view.rerender(alone('second'));
+    expect(line('second').value).toBe('');
+  });
+
+  it('two holders hold two windows’ choices', () => {
+    render(
+      <>
+        <WindowViewChoicesProvider>
+          <Line tab="one window" />
+        </WindowViewChoicesProvider>
+        <WindowViewChoicesProvider>
+          <Line tab="another" />
+        </WindowViewChoicesProvider>
+      </>,
+    );
+    fireEvent.change(line('one window'), { target: { value: 'api' } });
+    expect(line('another').value).toBe('');
+  });
+});
