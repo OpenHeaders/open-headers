@@ -41,6 +41,14 @@ describe('judgeEditedRequest', () => {
     });
   });
 
+  it('sends to the address as a browser reads it, not as it was typed', () => {
+    const typed = 'HTTPS://API.openheaders.io/v2/../orders?customer=John Doe';
+    expect(judgeEditedRequest(edited({ url: typed }), FIRST)).toMatchObject({
+      kind: 'send',
+      request: { url: 'https://api.openheaders.io/orders?customer=John%20Doe' },
+    });
+  });
+
   it('reads a method typed in small letters as the method it is, and asks before it', () => {
     const verdict = judgeEditedRequest(edited({ method: 'patch', body: TEXT }), FIRST);
     expect(verdict).toMatchObject({ kind: 'send', safeMethod: false, request: { method: 'PATCH', body: TEXT } });
@@ -107,6 +115,8 @@ describe('judgeEditedRequest', () => {
     ['data for an address', { url: 'data:text/plain,hello' }],
     ['a socket for an address', { url: 'wss://api.openheaders.io/live' }],
     ['a name and a password in the address', { url: 'https://john:secret@api.openheaders.io/v2/orders' }],
+    ['a name alone in the address', { url: 'https://john.doe@api.openheaders.io/v2/orders' }],
+    ['a password alone in the address', { url: 'https://:secret@api.openheaders.io/v2/orders' }],
     ['a method a page may not use', { method: 'CONNECT' }],
     ['a method a page may not use, in small letters', { method: 'trace' }],
     ['TRACK', { method: 'TRACK' }],
@@ -116,6 +126,8 @@ describe('judgeEditedRequest', () => {
     ['a header whose name holds a space', { headers: [['X App', '1']] as const }],
     ['a header whose name holds a colon', { headers: [['X-App:', '1']] as const }],
     ['a header whose value breaks the line', { headers: [['X-App', '1\r\nCookie: sid=1']] as const }],
+    ['a header whose value holds a carriage return alone', { headers: [['X-App', '1\rCookie: sid=1']] as const }],
+    ['a header whose value holds a line feed alone', { headers: [['X-App', '1\nCookie: sid=1']] as const }],
     ['a header whose value holds a NUL', { headers: [['X-App', '1\u0000']] as const }],
   ])('refuses %s', (_what, overrides) => {
     expect(judgeEditedRequest(edited(overrides), FIRST)).toEqual({ kind: 'refuse', reason: 'edit-not-sendable' });
@@ -202,6 +214,7 @@ describe('readEditedRequest', () => {
     [{ url: 'https://api.openheaders.io/', method: 'GET', headers: { 'X-App': '1' } }],
     [{ url: 'https://api.openheaders.io/', method: 'GET', headers: [['X-App']] }],
     [{ url: 'https://api.openheaders.io/', method: 'GET', headers: [['X-App', 1]] }],
+    [{ url: 'https://api.openheaders.io/', method: 'GET', headers: [[1, 'X-App']] }],
     [{ url: 'https://api.openheaders.io/', method: 'GET', headers: [['X-App', '1', 'more']] }],
     [{ url: 'https://api.openheaders.io/', method: 'POST', headers: [], body: 'a text' }],
     [{ url: 'https://api.openheaders.io/', method: 'POST', headers: [], body: { content: 'a', encoding: 'utf8' } }],

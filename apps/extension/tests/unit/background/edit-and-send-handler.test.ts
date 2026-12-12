@@ -51,6 +51,8 @@ function register() {
   return acts;
 }
 
+const turnEnds = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 afterEach(() => {
   __resetEditAndSendForTests();
 });
@@ -65,6 +67,24 @@ const NO_ROW: [Record<string, unknown>][] = [
 ];
 
 describe('readRequestToEdit handler', () => {
+  // First: the barrier is one promise for the file, open from the second case on.
+  it('both asks, reaching a background still starting, wait for it and then reach the acts', async () => {
+    const answers: unknown[] = [];
+    const answered = (answer: unknown) => answers.push(answer);
+    void dispatch('readRequestToEdit', { tabId: 7, requestId: 'r1' }).then(answered);
+    void dispatch('sendEditedRequest', { tabId: 7, requestId: 'r1', request: CHANGED, confirmed: true }).then(answered);
+    await turnEnds();
+    expect(answers).toEqual([]);
+
+    const acts = register();
+    resolveBackgroundReady();
+    await turnEnds();
+
+    expect(acts.read).toHaveBeenCalledExactlyOnceWith(7, 'r1');
+    expect(acts.send).toHaveBeenCalledExactlyOnceWith(7, 'r1', CHANGED, true);
+    expect(answers).toEqual([{ ok: true, request: FIRST }, SENT]);
+  });
+
   it('hands the row to the reader and answers what it answers', async () => {
     const acts = register();
     resolveBackgroundReady();

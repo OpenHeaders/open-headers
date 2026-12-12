@@ -21,11 +21,29 @@ function dispatch(message: Record<string, unknown>): Promise<unknown> {
   });
 }
 
+const turnEnds = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 afterEach(() => {
   __resetSendAgainForTests();
 });
 
 describe('sendRequestAgain handler', () => {
+  // First: the barrier is one promise for the file, open from the second case on.
+  it('an ask that reaches a background still starting waits for it, then reaches the sender', async () => {
+    const answers: unknown[] = [];
+    void dispatch({ tabId: 7, requestId: 'r1', confirmed: true }).then((answer) => answers.push(answer));
+    await turnEnds();
+    expect(answers).toEqual([]);
+
+    const sender = vi.fn<SendAgain>(async () => ({ ok: true, status: 200 }));
+    registerSendAgain(sender);
+    resolveBackgroundReady();
+    await turnEnds();
+
+    expect(sender).toHaveBeenCalledExactlyOnceWith(7, 'r1', true);
+    expect(answers).toEqual([{ ok: true, status: 200 }]);
+  });
+
   it('hands the row to the sender and answers what it answers', async () => {
     const sender = vi.fn<SendAgain>(async () => ({ ok: true, status: 200 }));
     registerSendAgain(sender);

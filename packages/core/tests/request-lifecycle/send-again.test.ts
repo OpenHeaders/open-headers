@@ -160,6 +160,20 @@ describe('judgeSendAgain', () => {
     ]);
   });
 
+  it('reads a method in capitals, however its record spells it', () => {
+    const verdict = judgeSendAgain(makeLifecycle({ har: [makeEntry({ method: 'get' })] }), NO_RULE);
+    expect(verdict).toMatchObject({ kind: 'send', safeMethod: true, request: { method: 'GET' } });
+  });
+
+  it('leaves out a header with no name', () => {
+    const headers = [
+      { name: '', value: 'nameless' },
+      { name: 'X-App', value: '1' },
+    ];
+    const verdict = judgeSendAgain(makeLifecycle({ har: [makeEntry({ headers })] }), NO_RULE);
+    expect(verdict.kind === 'send' && verdict.request.headers).toEqual([['X-App', '1']]);
+  });
+
   it('never hands over a cookie, under any spelling', () => {
     for (const name of ['cookie', 'Cookie', 'COOKIE', 'Cookie2', 'Set-Cookie']) {
       const verdict = judgeSendAgain(
@@ -440,6 +454,10 @@ describe('judgeSendAgain', () => {
       });
     });
 
+    it('is asked for only up to a size a debugger hands back: one of 18 MB comes back, one of 20 MB does not', () => {
+      expect(MAX_HELD_BODY_BYTES).toBeLessThanOrEqual(18 * 1024 * 1024);
+    });
+
     it('is refused where a rule rewrote the body on the way out: the wire’s length is not the page’s', () => {
       const lifecycle: RequestLifecycle = {
         ...announced({ headers: [TYPE, { name: 'Content-Length', value: '304' }] }),
@@ -622,6 +640,13 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
     expect(judgeSendAgain(plain({ method: 'POST' }), NO_RULE)).toEqual({ kind: 'refuse', reason: 'body-never-held' });
   });
 
+  it('says so too where that row lists a length: no debugger watched its request', () => {
+    expect(judgeSendAgain(plain({ method: 'POST' }, withLength(19)), NO_RULE)).toEqual({
+      kind: 'refuse',
+      reason: 'body-never-held',
+    });
+  });
+
   it('leaves the body to the debugger, by the length the wire declared', () => {
     expect(judgeSendAgain(debugged({ method: 'POST' }, withLength(19)), NO_RULE)).toMatchObject({
       kind: 'send',
@@ -645,6 +670,11 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
   it.each<[string, { name: string; value: string }[]]>([
     ['the wire gave no length for', [...SENT, { name: 'Transfer-Encoding', value: 'chunked' }]],
     ['is larger than a debugger is asked for', withLength(MAX_HELD_BODY_BYTES + 1)],
+    [
+      'is a form the wire gave a length of zero for',
+      [...withLength(0), { name: 'Content-Type', value: 'multipart/form-data; boundary=x' }],
+    ],
+    ['the wire gave a length that is no whole number for', [...SENT, { name: 'Content-Length', value: '12.5' }]],
   ])('refuses a body that %s', (_what, headers) => {
     expect(judgeSendAgain(debugged({ method: 'POST' }, headers), NO_RULE)).toEqual({
       kind: 'refuse',

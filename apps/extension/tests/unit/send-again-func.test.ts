@@ -102,6 +102,18 @@ describe('the send-again function', () => {
       expect(Array.from(sent as Uint8Array)).toEqual([0x00, 0xff, 0x10, 0x80, ...new TextEncoder().encode('John Doe')]);
     });
 
+    it('reads the bytes through the `atob` of its own world: a worker has one where it has no `window`', async () => {
+      const workerFetch = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+      const injection = buildSendAgainInjection(BYTES);
+      const inWorker = new Function('self', 'window', `return (${injection.func.toString()})`)(
+        { fetch: workerFetch, atob: (text: string) => atob(text) },
+        undefined,
+      ) as (cfg: unknown) => Promise<SendAgainOutcome>;
+      await expect(inWorker(asHandedOver(injection.args[0]))).resolves.toEqual({ sent: true, status: 204 });
+      const sent = workerFetch.mock.calls[0]?.[1]?.body;
+      expect(Array.from(sent as Uint8Array)).toEqual([0x00, 0xff, 0x10, 0x80, ...new TextEncoder().encode('John Doe')]);
+    });
+
     it('hands back not sent, and asks the page’s fetch for nothing, where the page’s atob throws', async () => {
       const realAtob = window.atob;
       window.atob = () => {
@@ -165,6 +177,11 @@ describe('the send-again function', () => {
     const response = new Response('{"orders":[]}', { status: 200 });
     await response.text();
     pageFetch.mockResolvedValue(response);
+    await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: true, status: 200 });
+  });
+
+  it('hands back the status where what the page put in place of fetch answers with nothing to read', async () => {
+    pageFetch.mockResolvedValue({ status: 200 } as Response);
     await expect(runAsThePage(buildSendAgainInjection(CONFIG))).resolves.toEqual({ sent: true, status: 200 });
   });
 

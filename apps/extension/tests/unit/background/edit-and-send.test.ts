@@ -212,6 +212,13 @@ describe('the send', () => {
     });
   });
 
+  it('answers the status the page handed back, whatever it is', async () => {
+    const deps = makeDeps([makeLifecycle()], {
+      runInDocument: vi.fn<SendAgainDeps['runInDocument']>(async () => ({ sent: true, status: 404 })),
+    });
+    await expect(acts(deps).send(7, 'r1', edited(), false)).resolves.toEqual({ ...SENT, status: 404 });
+  });
+
   it('hands the page no cookie typed by hand', async () => {
     const deps = makeDeps([makeLifecycle()]);
     await acts(deps).send(
