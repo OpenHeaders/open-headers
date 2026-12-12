@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type FetchAdapter, runChain } from '../../src/live/chain-runner';
 import type { WorkflowRunEvent } from '../../src/live/run-events';
 import type { SessionMessage, SessionOpenResult, SessionSendResult } from '../../src/live/session-port';
+import { SESSION_CLOSE_DEADLINE_MS } from '../../src/live/session-step-runner';
 import type { ExecutedHeldBack, LiveHeldBack, SentAsWrittenReference } from '../../src/types';
 import type {
   CallWorkflowStep,
@@ -98,8 +99,15 @@ const SENT: SessionMessage = {
 };
 
 /** A session behind the port that answers as told — what its executor recorded of a hold rides `held`. */
-function sessionRig(answers: { open?: (session: SessionOpenResult) => SessionOpenResult; send?: SessionSendResult }) {
-  const ended = vi.fn(async () => ({}));
+function sessionRig(answers: {
+  open?: (session: SessionOpenResult) => SessionOpenResult;
+  send?: SessionSendResult;
+  /** How the session’s `end` settles; at once when unset. */
+  end?: () => Promise<{ warning?: string }>;
+  /** The run’s deadlines; the runner’s own when unset. */
+  timer?: (ms: number, signal: AbortSignal) => Promise<void>;
+}) {
+  const ended = vi.fn(answers.end ?? (async () => ({})));
   const sent = vi.fn(async (): Promise<SessionSendResult> => answers.send ?? { ok: true, message: SENT });
   const ready: SessionOpenResult = {
     ok: true,
@@ -129,6 +137,7 @@ function sessionRig(answers: { open?: (session: SessionOpenResult) => SessionOpe
       now: () => 1_000,
       onEvent: (event) => events.push(event),
       sessions: { open: opened },
+      ...(answers.timer !== undefined ? { timer: answers.timer } : {}),
     });
   return { run, events, ended, sent, opened, calls: () => executeStep.mock.calls.length };
 }
@@ -176,6 +185,47 @@ describe('a held session of a workflow', () => {
       { type: 'step-settle', at: 1_000, stepId: 'status', settlement: { state: 'not-run' } },
       { type: 'end', at: 1_000, ok: false, durationMs: 0 },
     ]);
+  });
+
+  it('waits for the end it asked for, and no longer than the close deadline', async () => {
+    const deadlines: Array<{ ms: number; pass: () => void }> = [];
+    const rig = sessionRig({
+      open: heldOpen({ heldBack: TWO_HOOKS }),
+      end: () => new Promise(() => {}),
+      timer: (ms) => new Promise<void>((pass) => deadlines.push({ ms, pass })),
+    });
+    const run = rig.run([LISTEN, REBOOT]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(rig.ended).toHaveBeenCalledTimes(1);
+    expect(rig.events.some((event) => event.type === 'step-settle')).toBe(false);
+    const close = deadlines.find((deadline) => deadline.ms === SESSION_CLOSE_DEADLINE_MS);
+    expect(close).toBeDefined();
+    close?.pass();
+
+    expect(await run).toMatchObject({
+      ok: false,
+      failedStepId: 'probe',
+      failedPhase: 'held',
+      failedReason: line('2 scripts not run'),
+    });
+  });
+
+  it('fails by what it went without though the end it asked for threw', async () => {
+    const rig = sessionRig({
+      open: heldOpen({ heldBack: TWO_HOOKS }),
+      end: async () => {
+        throw new Error('The socket is gone.');
+      },
+    });
+
+    expect(await rig.run([LISTEN, REBOOT])).toMatchObject({
+      ok: false,
+      failedStepId: 'probe',
+      failedPhase: 'held',
+      failedReason: line('2 scripts not run'),
+    });
+    expect(rig.calls()).toBe(0);
   });
 
   it('holds a secret not read as it holds a script not run, and counts both', async () => {

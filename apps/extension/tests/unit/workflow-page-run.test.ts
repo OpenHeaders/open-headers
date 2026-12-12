@@ -514,6 +514,55 @@ describe('a run that holds a session, in the page', () => {
     expect(log.at(-2)).toBe('session ended');
   });
 
+  it('says how many references the scope held back in the template', async () => {
+    const sessions = fakeSessions();
+    const worker = fakeWorker({ onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY) });
+    const scope = makeScope({ templates: () => (template) => ({ result: template, errors: [], heldBack: 2 }) });
+    const page = pageOver(worker, sessions.host, scope, async () => true);
+
+    await page.press('wfdevice');
+
+    expect(worker.commits[0].outcome).toMatchObject({
+      kind: 'failed',
+      failedPhase: 'held',
+      failedReason:
+        "This device has not trusted this workspace yet: 2 of this device's secrets not read. Trust it in the app, then run again.",
+    });
+  });
+
+  it('asks the device’s word once for a run that reads two templates', async () => {
+    const twice = makeWorkflow([
+      listenStep,
+      rebootStep,
+      { ...expectStep, match: [...expectStep.match, { ...expectStep.match[0], uid: 'critcmd1' }] },
+    ]);
+    const sessions = fakeSessions();
+    const worker = fakeWorker({
+      begin: { success: true, workflow: twice, bypass: false },
+      onSent: () => sessions.deliver('devices/dev-1/status', STATUS_BODY),
+    });
+    const read: string[] = [];
+    const scope = makeScope({
+      workflows: [twice],
+      templates: (run) => (template) => {
+        read.push(template);
+        return {
+          result: template.replace('{{step.reboot.commandId}}', run.stepCaptures.get('reboot')?.get('commandId') ?? ''),
+          errors: [],
+          heldBack: 0,
+        };
+      },
+    });
+    const leafHeld = vi.fn(async () => false);
+    const page = pageOver(worker, sessions.host, scope, leafHeld);
+
+    await page.press('wfdevice');
+
+    expect(page.frames.at(-1)).toMatchObject({ fact: { ok: true } });
+    expect(read).toEqual(['{{step.reboot.commandId}}', '{{step.reboot.commandId}}']);
+    expect(leafHeld).toHaveBeenCalledTimes(1);
+  });
+
   it('ends the session it holds open when the page goes', async () => {
     let release: () => void = () => {};
     const worker = fakeWorker({ holdInFlight: new Promise<void>((resolve) => (release = resolve)) });

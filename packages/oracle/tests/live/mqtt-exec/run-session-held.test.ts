@@ -289,6 +289,23 @@ describe('a listen on an MQTT request this device holds back', () => {
     });
   });
 
+  it('says the scripts it did not run beside the broker’s refusal too', async () => {
+    const scripts = scriptHost();
+    const listen = await opening(
+      SCRIPTED,
+      { ...LISTEN, runScripts: true },
+      { resolveScriptHost: async () => scripts.host },
+    );
+    listen.rig.push({ type: 'connack', sessionPresent: false, reasonCode: 0x87 });
+
+    expect(await listen.opened).toMatchObject({
+      ok: false,
+      reason: 'The broker refused the connection: Not authorized (code 135).',
+      held: { heldBack: { scripts: [{ kind: 'mqtt-before-connect' }, { kind: 'mqtt-on-message' }] } },
+    });
+    expect(scripts.sources).toEqual([]);
+  });
+
   it('says nothing of a hold where it went without nothing', async () => {
     const listen = await opening(PROBE, LISTEN);
     listen.accept();
