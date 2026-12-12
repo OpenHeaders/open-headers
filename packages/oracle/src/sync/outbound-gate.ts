@@ -23,7 +23,8 @@
  *      here for the first time; a person's write was judged where it was
  *      applied and is asked again, since it may have waited in the queue
  *      while a role was taken. No audit row: a write held home is no
- *      decision about a person — the door's row is.
+ *      decision about a person — the door's row is. A refusal on one act
+ *      names it, for whoever then keeps the person's work.
  *
  * Ahead of those three are a **host-local floor** — per-surface UI state
  * (the dock layout singleton) never crosses any wire, either direction
@@ -44,6 +45,7 @@
  */
 
 import {
+  type ActAsked,
   actsOfBatch,
   consumedOrgIds,
   getIdentitySnapshot,
@@ -58,7 +60,13 @@ export type OutboundDropLayer = 'local' | 'server-alone' | 'reach' | 'echo' | 't
 
 export type OutboundVerdict =
   | { readonly allow: true }
-  | { readonly allow: false; readonly layer: OutboundDropLayer; readonly reason?: string };
+  | {
+      readonly allow: false;
+      readonly layer: OutboundDropLayer;
+      readonly reason?: string;
+      /** The act not held, with the workspace it was judged on; only where the authorization layer refused on one. */
+      readonly refused?: ActAsked;
+    };
 
 /**
  * Predicate identifying an envelope this host received from the backend
@@ -141,9 +149,9 @@ export function evaluateOutboundEnvelope(envelope: MutationEnvelope): OutboundVe
     return { allow: false, layer: 'tenancy', reason: `orgId ${envelope.orgId} is not a consumed Org` };
   }
 
-  const { decision } = judgeBatchByItsWrites(snapshot, actsOfBatch([envelope], priorOfLanded(envelope)));
+  const { decision, refused } = judgeBatchByItsWrites(snapshot, actsOfBatch([envelope], priorOfLanded(envelope)));
   if (!decision.allow) {
-    return { allow: false, layer: 'authz', reason: decision.reason };
+    return { allow: false, layer: 'authz', reason: decision.reason, ...(refused === undefined ? {} : { refused }) };
   }
 
   return { allow: true };

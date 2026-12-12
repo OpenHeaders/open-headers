@@ -27,6 +27,15 @@
  * nowhere). Wire-side dedup makes the replay safe even if the backend
  * already received the envelope before the disconnect.
  *
+ * **Withheld writes.** A write the gate withholds because the host's
+ * person does not hold what it asks is handed to the withheld sink
+ * ({@link OutboundMutationPlane.setWithheldSink}), with the act not
+ * held: one write as it is forwarded, a drain's writes together once
+ * the drain has ended, in the order drained. A queued one is acked only
+ * after the sink has taken it, so a sink that rejects is handed it
+ * again at the next flush. With no sink a withheld write is dropped in
+ * silence. Every other layer's drop tells nobody.
+ *
  * **Threading.** `broadcastSyncEvent` fires synchronously from applies,
  * but enqueue + flush are async. Enqueue is fire-and-forget (preserves
  * apply latency); a single in-flight flush promise per backend prevents
@@ -34,6 +43,7 @@
  * storms, while two backends' flushes proceed independently.
  */
 
+import type { ActAsked } from '@openheaders/core/identity';
 import { SYNC_MUTATION_TYPE, type SyncMutationMessage } from '@openheaders/core/protocol';
 import type { MutationEnvelope, StateVector } from '@openheaders/core/sync';
 import { logger } from '@openheaders/core/utils';
@@ -56,6 +66,16 @@ export interface OutboundWirePort {
   isConnected(backendId: string): boolean;
 }
 
+/** A write the gate held home because the host's person does not hold what it asks. */
+export interface WithheldWrite {
+  readonly envelope: MutationEnvelope;
+  /** The act not held, with the workspace it was judged on; absent where no single act refused the write. */
+  readonly refused?: ActAsked;
+}
+
+/** Takes withheld writes; rejects where it could not take them. */
+export type WithheldWritesSink = (writes: readonly WithheldWrite[]) => Promise<void>;
+
 export interface OutboundMutationPlane {
   /**
    * Install the pending-out queue. Called once during boot wiring after
@@ -70,6 +90,11 @@ export interface OutboundMutationPlane {
    * observability off this; the plane stays observability-neutral.
    */
   setFailureObserver(fn: ((kind: 'enqueue' | 'flush') => void) | null): void;
+  /**
+   * Install the sink of the writes the gate withholds from the host's
+   * person — see the module doc. Called once by host boot wiring.
+   */
+  setWithheldSink(sink: WithheldWritesSink | null): void;
   /** Forward one locally-committed envelope up its Org's wire (or queue it). */
   forward(event: OracleSyncBroadcastEvent): void;
   /** Drain one backend's pending-out cursor in HLC order and re-send. */
@@ -94,11 +119,16 @@ function envelopeToFrame(envelope: MutationEnvelope): SyncMutationMessage {
   };
 }
 
+function withheldOf(envelope: MutationEnvelope, refused: ActAsked | undefined): WithheldWrite {
+  return refused === undefined ? { envelope } : { envelope, refused };
+}
+
 export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMutationPlane {
   let pendingQueue: PendingOutQueue | null = null;
   let droppedNoQueue = 0;
   let loggedDropOnce = false;
   let failureObserver: ((kind: 'enqueue' | 'flush') => void) | null = null;
+  let withheldSink: WithheldWritesSink | null = null;
   const inflightFlushes = new Map<string, Promise<void>>();
 
   const forward = (event: OracleSyncBroadcastEvent): void => {
@@ -113,6 +143,11 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
       // authz drops are rarer and worth a debug line.
       if (verdict.layer !== 'echo') {
         logger.debug(SCOPE, `outbound envelope withheld (${verdict.layer}): ${verdict.reason ?? ''}`);
+      }
+      if (verdict.layer === 'authz' && withheldSink) {
+        void withheldSink([withheldOf(event.envelope, verdict.refused)]).catch((err) => {
+          logger.warn(SCOPE, 'a withheld write was not taken', err);
+        });
       }
       return;
     }
@@ -153,7 +188,9 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
         if (!pendingQueue) return;
         if (!port.isConnected(backendId)) return;
 
+        const sink = withheldSink;
         const acked: string[] = [];
+        const withheld: WithheldWrite[] = [];
         for await (const env of pendingQueue.drain(backendId)) {
           if (!port.isConnected(backendId)) break;
           const verdict = evaluateOutboundEnvelope(env);
@@ -161,8 +198,10 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
             // The gate now withholds this envelope — it echoes a frame the
             // backend already sent, its Org is no longer consumed, or what
             // it asks was taken from the person between enqueue and flush.
-            // Ack to drop it from the queue rather than re-flushing forever.
-            acked.push(env.mutationId);
+            // Ack to drop it from the queue rather than re-flushing forever;
+            // one taken from the person waits for the sink where there is one.
+            if (verdict.layer === 'authz' && sink) withheld.push(withheldOf(env, verdict.refused));
+            else acked.push(env.mutationId);
             continue;
           }
           const boundTo = port.resolveBackendId(env.orgId);
@@ -182,6 +221,18 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
           await pendingQueue.ackAll(backendId, acked);
           logger.info(SCOPE, `flushed ${acked.length} pending envelope(s) to backend`);
         }
+        if (sink && withheld.length > 0) {
+          try {
+            await sink(withheld);
+          } catch (err) {
+            logger.warn(SCOPE, `${withheld.length} withheld write(s) were not taken; they stay queued`, err);
+            return;
+          }
+          await pendingQueue.ackAll(
+            backendId,
+            withheld.map(({ envelope }) => envelope.mutationId),
+          );
+        }
       } catch (err) {
         logger.warn(SCOPE, 'pending-out flush failed mid-drain', err);
         failureObserver?.('flush');
@@ -200,6 +251,9 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
     setFailureObserver: (fn) => {
       failureObserver = fn;
     },
+    setWithheldSink: (sink) => {
+      withheldSink = sink;
+    },
     forward,
     flush,
     applyPeerVector: async (backendId, peerVector) => {
@@ -212,6 +266,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
       droppedNoQueue = 0;
       loggedDropOnce = false;
       failureObserver = null;
+      withheldSink = null;
       inflightFlushes.clear();
     },
   };
