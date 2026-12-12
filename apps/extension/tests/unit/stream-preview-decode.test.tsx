@@ -58,6 +58,7 @@ describe('TextPayload — Monaco text branch', () => {
     expect(viewer.textContent).toBe('{\n  "userId": 123,\n  "role": "admin"\n}');
     expect(document.querySelector('.dt-msg-preview-json')).toBeNull();
     expect(screen.getByRole('button', { name: 'Data' }).className).toContain('active');
+    expect(screen.getByRole('button', { name: 'Preview' }).className).not.toContain('active');
   });
 
   it('the { } toggle shows the payload as sent, and lays it out again', async () => {
@@ -84,9 +85,45 @@ describe('TextPayload — Monaco text branch', () => {
     expect(screen.queryByTestId('monaco-viewer')).toBeNull();
     expect(document.querySelector('.dt-msg-preview-json')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Preview' }).className).toContain('active');
+    expect(screen.getByRole('button', { name: 'Data' }).className).not.toContain('active');
     fireEvent.click(screen.getByRole('button', { name: 'Data' }));
     expect(await screen.findByTestId('monaco-viewer')).toBeTruthy();
     expect(document.querySelector('.dt-msg-preview-json')).toBeNull();
+  });
+
+  it('the tree opens two deep', async () => {
+    render(
+      <App>
+        <TextPayload text='{"user":{"name":{"first":"John"}}}' />
+      </App>,
+    );
+    await screen.findByTestId('monaco-viewer');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const folds = [...document.querySelectorAll('.dt-msg-preview-json details')].map((fold) =>
+      fold.hasAttribute('open'),
+    );
+    expect(folds).toEqual([true, true, false]);
+  });
+
+  it('JSON with blanks around it is JSON still', async () => {
+    render(
+      <App>
+        <TextPayload text={' \n{"userId":123}\n'} />
+      </App>,
+    );
+    await screen.findByTestId('monaco-viewer');
+    expect(screen.getByRole('button', { name: 'Data' })).toBeTruthy();
+  });
+
+  it.each(['42', '"quoted"', 'true', 'null'])('%s is text, with nothing to lay out: no mode switch', async (text) => {
+    render(
+      <App>
+        <TextPayload text={text} />
+      </App>,
+    );
+    const viewer = await screen.findByTestId('monaco-viewer');
+    expect(viewer.getAttribute('data-language')).toBe('plaintext');
+    expect(screen.queryByRole('button', { name: 'Data' })).toBeNull();
   });
 
   it('a payload that is not JSON gets no mode switch', async () => {

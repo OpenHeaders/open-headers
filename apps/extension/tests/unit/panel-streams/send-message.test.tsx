@@ -37,25 +37,41 @@ vi.mock('@openheaders/ui/panel/components/detail/CodeViewer', () => ({
   default: ({ value }: { value: string }) => <pre data-testid="monaco-viewer">{value}</pre>,
 }));
 
-// Monaco is out of scope in jsdom: the composer's editor is a field that holds its text.
-vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
-  default: ({
-    value,
-    onChange,
-    placeholder,
-  }: {
-    value?: string;
-    onChange?: (next: string) => void;
-    placeholder?: string;
-  }) => (
-    <textarea
-      data-testid="code-editor"
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange?.(e.target.value)}
-    />
-  ),
-}));
+// Monaco is out of scope in jsdom: the composer's editor is a field that holds its text, and takes the cursor
+// when the composer asks the editor it was handed at the mount.
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', async () => {
+  const { useEffect, useRef } = await import('react');
+  return {
+    default: ({
+      value,
+      onChange,
+      placeholder,
+      onEditorMount,
+    }: {
+      value?: string;
+      onChange?: (next: string) => void;
+      placeholder?: string;
+      onEditorMount?: (mounted: { focus(): void }) => void;
+    }) => {
+      const field = useRef<HTMLTextAreaElement>(null);
+      const mounted = useRef(false);
+      useEffect(() => {
+        if (mounted.current) return;
+        mounted.current = true;
+        onEditorMount?.({ focus: () => field.current?.focus() });
+      }, [onEditorMount]);
+      return (
+        <textarea
+          ref={field}
+          data-testid="code-editor"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange?.(e.target.value)}
+        />
+      );
+    },
+  };
+});
 
 window.matchMedia = ((query: string) => ({
   matches: false,
@@ -161,6 +177,15 @@ afterEach(() => {
   cleanup();
 });
 
+// First: the fold is one value for the file, and no case has set it yet.
+describe('the section, before it was ever opened', () => {
+  it('stands folded', () => {
+    hostAnswers({ ok: true });
+    renderView(openSocket());
+    expect(sectionOpen('send')).toBe(false);
+  });
+});
+
 describe('where the host passes no message on', () => {
   it('the view has no "Send message" button and no such section', () => {
     renderView(openSocket());
@@ -228,6 +253,26 @@ describe('the section and its button', () => {
   });
 });
 
+describe('the cursor', () => {
+  it('goes to the editor at each press on the button', async () => {
+    hostAnswers({ ok: true });
+    renderView(openSocket());
+    const editor = await openComposer();
+    expect(document.activeElement).toBe(editor);
+    editor.blur();
+    expect(document.activeElement).not.toBe(editor);
+    fireEvent.click(screen.getByTestId('stream-send-open'));
+    expect(document.activeElement).toBe(editor);
+  });
+
+  it('stays where it was when the section is opened by its own row', async () => {
+    hostAnswers({ ok: true });
+    renderView(openSocket());
+    fireEvent.click(screen.getByText('Send message', { selector: 'summary' }));
+    expect(document.activeElement).not.toBe(await screen.findByTestId('code-editor'));
+  });
+});
+
 describe('a socket that stands open with no message listed', () => {
   it('keeps the toolbar and the sections around its sentence, so its first message can be written', async () => {
     hostAnswers({ ok: true });
@@ -246,6 +291,21 @@ describe('a socket that stands open with no message listed', () => {
     const { container } = renderView(openSocket({ messages: [], ...over }));
     expect(container.querySelector('.dt-stream-toolbar')).toBeNull();
     expect(screen.queryByTestId('stream-section-send')).toBeNull();
+  });
+
+  it('keeps them on a surface that cannot say what keeps the tab', () => {
+    hostAnswers({ ok: true });
+    const { container } = render(
+      <MessagesView
+        lifecycle={openSocket({ messages: [] })}
+        har={null}
+        source="cdp"
+        fires={[]}
+        rulesByUid={new Map()}
+      />,
+    );
+    expect(container.querySelector('.dt-stream-toolbar')).toBeTruthy();
+    expect(screen.getByTestId('stream-section-send')).toBeTruthy();
   });
 
   it('draws its sentence alone while Debug mode is off', () => {
@@ -274,6 +334,9 @@ describe('a message to the page', () => {
     const editor = await openComposer();
     fireEvent.change(editor, { target: { value: 'tick' } });
     fireEvent.change(screen.getByTestId('stream-send-to'), { target: { value: 'page' } });
+    // Enter alone is the editor's: a new line.
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    expect(send).not.toHaveBeenCalled();
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true });
     expect(send.mock.calls).toEqual([['page::41.2', { to: 'page', text: 'tick' }, false]]);
   });
@@ -436,6 +499,38 @@ describe('why Send is grey, or passed nothing on', () => {
     expect(sendButton().disabled).toBe(true);
     expect(screen.getByTestId('stream-send-why').textContent).toBe('This socket has closed.');
     expect((screen.getByTestId('code-editor') as HTMLTextAreaElement).value).toBe('kept');
+  });
+
+  it('a socket that has closed says so with Debug mode off too: turning it on would change nothing', async () => {
+    hostAnswers({ ok: true });
+    renderView(openSocket({ phase: 'completed', completedAtMs: 2_000 }), 'nothing');
+    await openComposer();
+    expect(screen.queryByTestId('stream-send-needs-debug')).toBeNull();
+    expect(sendButton().disabled).toBe(true);
+    expect(why()).toBe('This socket has closed.');
+  });
+
+  it('on a surface that cannot say what keeps the tab the composer stands: the host settles it at the press', async () => {
+    const send = hostAnswers({ ok: true });
+    render(<MessagesView lifecycle={openSocket()} har={null} source="cdp" fires={[]} rulesByUid={new Map()} />);
+    fireEvent.change(await openComposer(), { target: { value: 'tick' } });
+    expect(screen.queryByTestId('stream-send-needs-debug')).toBeNull();
+    fireEvent.change(screen.getByTestId('stream-send-to'), { target: { value: 'page' } });
+    fireEvent.click(sendButton());
+    expect(send.mock.calls).toEqual([['page::41.2', { to: 'page', text: 'tick' }, false]]);
+  });
+
+  it('a host that fails outright is read as a message not sent, and Send stays', async () => {
+    registerCapability('sendStreamMessage', async () => {
+      throw new Error('the port closed');
+    });
+    registerCapability('sendRequestAgain', async () => ({ ok: false, reason: 'unavailable' }));
+    renderView(openSocket());
+    await openComposer();
+    fireEvent.change(screen.getByTestId('stream-send-to'), { target: { value: 'page' } });
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(why()).toBe('This message was not sent.'));
+    expect(sendButton().disabled).toBe(false);
   });
 
   it.each([

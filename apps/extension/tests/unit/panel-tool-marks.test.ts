@@ -50,11 +50,21 @@ describe('the panel’s tool badges', () => {
     expect(rest).toContain('width: 13px;');
     expect(rest).toContain('height: 13px;');
     expect(rest).toContain('background: var(--dt-text-muted);');
-    expect(rest).toContain('mask: var(--dt-bi-mark)');
+    expect(rest).toContain('\n  -webkit-mask: var(--dt-bi-mark) ');
+    expect(rest).toContain('\n  mask: var(--dt-bi-mark) ');
     // The rule of its own, after the one both share.
-    expect(rule('\n\n.dt-btn--api::before')).toContain('mask-image: var(--dt-api-mark);');
+    const own = rule('\n\n.dt-btn--api::before');
+    expect(own).toContain('\n  -webkit-mask-image: var(--dt-api-mark);');
+    expect(own).toContain('\n  mask-image: var(--dt-api-mark);');
     const woken = rule('.dt-btn--oh:hover:not(:disabled)::before,\n.dt-btn--api:hover:not(:disabled)::before');
     expect(woken).toContain('background: var(--dt-brand);');
+  });
+
+  it('draws the badge that stands in a line of text as "Bi" too, in the same grey', () => {
+    const inline = rule('\n.dt-oh-mark');
+    expect(inline).toContain('background: var(--dt-text-muted);');
+    expect(inline).toContain('\n  -webkit-mask: var(--dt-bi-mark) ');
+    expect(inline).toContain('\n  mask: var(--dt-bi-mark) ');
   });
 
   it('defines the product’s blue for the light and the dark theme', () => {

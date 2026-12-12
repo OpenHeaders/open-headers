@@ -24,11 +24,31 @@ function dispatch(message: Record<string, unknown>): Promise<unknown> {
 
 const SAY = { to: 'server', text: '{"type":"say","by":"John Doe"}' };
 
+const turnEnds = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 afterEach(() => {
   __resetStreamSendForTests();
 });
 
 describe('sendStreamMessage handler', () => {
+  // First: the barrier is one promise for the file, open from the second case on.
+  it('an ask that reaches a background still starting waits for it, then reaches the sender', async () => {
+    const answers: unknown[] = [];
+    void dispatch({ tabId: 7, requestId: 'page::41.2', message: SAY, confirmed: true }).then((answer) =>
+      answers.push(answer),
+    );
+    await turnEnds();
+    expect(answers).toEqual([]);
+
+    const sender = vi.fn<StreamSend>(async () => ({ ok: true }));
+    registerStreamSend(sender);
+    resolveBackgroundReady();
+    await turnEnds();
+
+    expect(sender).toHaveBeenCalledExactlyOnceWith(7, 'page::41.2', SAY, true);
+    expect(answers).toEqual([{ ok: true }]);
+  });
+
   it('hands the row and the message to the sender and answers what it answers', async () => {
     const sender = vi.fn<StreamSend>(async () => ({ ok: true }));
     registerStreamSend(sender);

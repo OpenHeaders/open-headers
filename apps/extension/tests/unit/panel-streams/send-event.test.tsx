@@ -36,25 +36,41 @@ vi.mock('@openheaders/ui/panel/components/detail/CodeViewer', () => ({
   default: ({ value }: { value: string }) => <pre data-testid="monaco-viewer">{value}</pre>,
 }));
 
-// Monaco is out of scope in jsdom: the composer's editor is a field that holds its text.
-vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', () => ({
-  default: ({
-    value,
-    onChange,
-    placeholder,
-  }: {
-    value?: string;
-    onChange?: (next: string) => void;
-    placeholder?: string;
-  }) => (
-    <textarea
-      data-testid="code-editor"
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange?.(e.target.value)}
-    />
-  ),
-}));
+// Monaco is out of scope in jsdom: the composer's editor is a field that holds its text, and takes the cursor
+// when the composer asks the editor it was handed at the mount.
+vi.mock('@openheaders/ui/workbench/components/shared/CodeEditor', async () => {
+  const { useEffect, useRef } = await import('react');
+  return {
+    default: ({
+      value,
+      onChange,
+      placeholder,
+      onEditorMount,
+    }: {
+      value?: string;
+      onChange?: (next: string) => void;
+      placeholder?: string;
+      onEditorMount?: (mounted: { focus(): void }) => void;
+    }) => {
+      const field = useRef<HTMLTextAreaElement>(null);
+      const mounted = useRef(false);
+      useEffect(() => {
+        if (mounted.current) return;
+        mounted.current = true;
+        onEditorMount?.({ focus: () => field.current?.focus() });
+      }, [onEditorMount]);
+      return (
+        <textarea
+          ref={field}
+          data-testid="code-editor"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange?.(e.target.value)}
+        />
+      );
+    },
+  };
+});
 
 window.matchMedia = ((query: string) => ({
   matches: false,
@@ -233,6 +249,26 @@ describe('the section and its button', () => {
   });
 });
 
+describe('the cursor', () => {
+  it('goes to the editor at each press on the button', async () => {
+    hostAnswers({ ok: true });
+    renderView(openStream());
+    const editor = await openComposer();
+    expect(document.activeElement).toBe(editor);
+    editor.blur();
+    expect(document.activeElement).not.toBe(editor);
+    fireEvent.click(screen.getByTestId('stream-send-open'));
+    expect(document.activeElement).toBe(editor);
+  });
+
+  it('stays where it was when the section is opened by its own row', async () => {
+    hostAnswers({ ok: true });
+    renderView(openStream());
+    fireEvent.click(screen.getByText('Send event', { selector: 'summary' }));
+    expect(document.activeElement).not.toBe(await screen.findByTestId('code-editor'));
+  });
+});
+
 describe('a stream that stands open with no event listed', () => {
   it('keeps the toolbar and the sections around its sentence, so its first event can be written', async () => {
     hostAnswers({ ok: true });
@@ -241,6 +277,15 @@ describe('a stream that stands open with no event listed', () => {
     expect(container.querySelector('.dt-stream-toolbar')).toBeTruthy();
     expect(screen.getByTestId('stream-section-message')).toBeTruthy();
     expect(await openComposer()).toBeTruthy();
+  });
+
+  it('keeps them on a surface that cannot say what keeps the tab', () => {
+    hostAnswers({ ok: true });
+    const { container } = render(
+      <EventStreamView lifecycle={openStream({ messages: [] })} source="cdp" fires={[]} rulesByUid={new Map()} />,
+    );
+    expect(container.querySelector('.dt-stream-toolbar')).toBeTruthy();
+    expect(screen.getByTestId('stream-section-send')).toBeTruthy();
   });
 
   it.each([

@@ -195,6 +195,51 @@ describe('the page’s open socket', () => {
     await expect(sockets.act(TAB, 'page', ROW, SAY)).resolves.toBe('page-refused');
     await sockets.act(TAB, 'page', ROW, SAY);
     expect(finds(calls)).toHaveLength(2);
+    const picked = calls.find((call) => call.params.functionDeclaration === SOCKET_SEND_FUNCTIONS.openOne);
+    const released = calls.filter((call) => call.method === 'Runtime.releaseObjectGroup');
+    expect(released.map((call) => call.params.objectGroup)).toContain(picked?.params.objectGroup);
+  });
+
+  it('lets go of a socket held that no longer takes a message, even where no other is found', async () => {
+    const refuses = new Set<string>();
+    const open: Record<number, number> = { 3: 1 };
+    const { calls, sender } = makeDebugger(open, refuses);
+    const sockets = createPageSockets({ contextsOf: () => [page], sender });
+    await sockets.act(TAB, 'page', ROW, SAY);
+    refuses.add('socket-3');
+    open[3] = 0;
+    await expect(sockets.act(TAB, 'page', ROW, SAY)).resolves.toBe('socket-not-found');
+    await expect(sockets.act(TAB, 'page', ROW, SAY)).resolves.toBe('socket-not-found');
+    expect(acts(calls)).toHaveLength(2);
+  });
+
+  it.each([[1.5], [-1], ['1'], [null]])('counts a world that answers %j open sockets as none', async (count) => {
+    const { calls, sender } = makeDebugger({ 3: 1 });
+    const inner = sender.sendOnSession.getMockImplementation();
+    sender.sendOnSession.mockImplementation(async (tabId, session, method, params) =>
+      params?.functionDeclaration === SOCKET_SEND_FUNCTIONS.openCount
+        ? { result: { value: count } }
+        : inner?.(tabId, session, method, params),
+    );
+    const sockets = createPageSockets({ contextsOf: () => [page], sender });
+    await expect(sockets.act(TAB, 'page', ROW, SAY)).resolves.toBe('socket-not-found');
+    expect(acts(calls)).toEqual([]);
+  });
+
+  it.each([
+    ['names its prototype', SOCKET_SEND_FUNCTIONS.prototype, { objectId: 'prototype-3' }, 'socket-not-found'],
+    ['picks its socket', SOCKET_SEND_FUNCTIONS.openOne, { objectId: 'socket-3' }, 'socket-not-found'],
+    ['acts', SOCKET_SEND_FUNCTIONS.act, { value: { done: true } }, 'page-refused'],
+  ] as const)('takes nothing from a function that threw where it %s', async (_what, fn, result, outcome) => {
+    const { sender } = makeDebugger({ 3: 1 });
+    const inner = sender.sendOnSession.getMockImplementation();
+    sender.sendOnSession.mockImplementation(async (tabId, session, method, params) =>
+      params?.functionDeclaration === fn
+        ? { result, exceptionDetails: { text: 'Uncaught' } }
+        : inner?.(tabId, session, method, params),
+    );
+    const sockets = createPageSockets({ contextsOf: () => [page], sender });
+    await expect(sockets.act(TAB, 'page', ROW, SAY)).resolves.toBe(outcome);
   });
 
   it('reads what the act hands back as a stranger’s word', async () => {

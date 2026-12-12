@@ -86,6 +86,7 @@ describe('StreamSplit — side by side', () => {
     const side = container.querySelector('.dt-stream-split-side');
     expect(rowsIn(side?.querySelector('.dt-stream-section') ?? null)).toEqual(['stream-section-a']);
     expect(rowsIn(side?.querySelector('.dt-stream-split-foot') ?? null)).toEqual(['stream-section-b']);
+    expect(container.querySelectorAll('.dt-stream-split-foot')).toHaveLength(1);
   });
 
   it('nothing open: no side stands, and the rows are under the grid', () => {

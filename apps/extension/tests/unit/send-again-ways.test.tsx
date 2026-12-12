@@ -342,6 +342,14 @@ describe('the Headers section’s "Send again ▾"', () => {
       expect(summary.children[1]?.contains(button())).toBe(true);
     });
 
+    it('stands beside a "Create API request" that leads with the "api" badge, never the rule buttons’ "Bi"', () => {
+      hostAnswers({ ok: true, status: 200 });
+      const { container } = open({ requestId: 'r1' }, true);
+      const create = container.querySelector('.dt-header-create-api');
+      expect(create?.classList.contains('dt-btn--api')).toBe(true);
+      expect(create?.classList.contains('dt-btn--oh')).toBe(false);
+    });
+
     it('is not drawn on a host that sends nothing again, nor on one that hands no request over for an edit', () => {
       open(null, true);
       expect(screen.queryByTestId('send-again-menu')).toBeNull();
