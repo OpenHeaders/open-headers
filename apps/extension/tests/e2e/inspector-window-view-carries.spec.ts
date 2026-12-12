@@ -10,7 +10,7 @@
  *      Preserve log and the filter bar hidden, set on the first tab, are as
  *      they were set once the window has moved to a second tab, and the
  *      second tab's list is narrowed by them.
- *   2. Changed on the second tab, they are as changed on the first tab
+ *   2. Changed on a third tab, they are as changed on the second tab
  *      again.
  *   3. The Storage tool's section and filter line, and the Console's filter
  *      line, are as set on the tab the window moves to.
@@ -52,6 +52,7 @@ let workbench: WorkbenchPage;
 let workbenchPage: Page;
 let first: { page: Page; id: number };
 let second: { page: Page; id: number };
+let third: { page: Page; id: number };
 let windowPage: Page;
 
 function heldTab(): Promise<number | null> {
@@ -92,6 +93,22 @@ const storageColumns = (): Promise<string> =>
 async function expectOn(tab: { id: number }, pathname: string): Promise<void> {
   await expect.poll(heldTab).toBe(tab.id);
   await expect(windowPage.getByTestId('held-window-tab')).toContainText(`Site ${pathname}`);
+}
+
+/** A new tab comes in front in a browser window; says its id. */
+function bringInFront(windowId: number, url: string): Promise<number> {
+  return workbenchPage.evaluate(
+    async ([inWindow, address]) =>
+      (await chrome.tabs.create({ windowId: inWindow, url: address, active: true })).id ?? -1,
+    [windowId, url] as const,
+  );
+}
+
+/** A tab that is there comes in front again. */
+function bringBack(tabId: number): Promise<void> {
+  return workbenchPage.evaluate(async (id) => {
+    await chrome.tabs.update(id, { active: true });
+  }, tabId);
 }
 
 /** Ticks a column, or takes its tick away, in the menu of the Network list's header. */
@@ -208,23 +225,35 @@ test('a filter line, a resource type and Preserve log set on one tab are as set 
   await expect(windowPage.locator('.dt-row')).toHaveCount(1);
 });
 
-test('changed on the second tab, they are as changed on the first tab again', async () => {
+test('changed on a third tab, they are as changed on the second tab again', async () => {
+  // A third tab comes in front in the second tab's browser window: the window moves to it.
+  const inWindow = await workbenchPage.evaluate(async (tabId) => (await chrome.tabs.get(tabId)).windowId, second.id);
+  const arriving = context.waitForEvent('page');
+  const thirdId = await bringInFront(inWindow, `${origin}/third`);
+  third = { page: await arriving, id: thirdId };
+  await expectOn(third, '/third');
+  await third.page.waitForLoadState('load');
+  await third.page.evaluate(() => window.ohRequest('kept-c'));
+  await third.page.evaluate(() => window.ohRequest('other-c'));
+  await expect(rowsOf('kept-c')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('other-c')).toHaveCount(0);
+
   await filterLine().fill('other');
   await typePill('All').click();
   await preserveLog().check();
-  await expect(rowsOf('other-b')).toHaveCount(1);
-  await expect(rowsOf('kept-b')).toHaveCount(0);
+  await expect(rowsOf('other-c')).toHaveCount(1);
+  await expect(rowsOf('kept-c')).toHaveCount(0);
 
-  // The press on the first tab moves the window back.
-  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
-  await expectOn(first, '/first');
+  // The second tab comes in front again: the window moves back.
+  await bringBack(second.id);
+  await expectOn(second, '/second');
 
   await expect(filterLine()).toHaveValue('other');
   await expect(typePill('All')).toHaveAttribute('data-active', 'true');
   await expect(preserveLog()).toBeChecked();
   // The tab it came back to shows the list it left, under the line as it stands now.
-  await expect(rowsOf('other-a')).toHaveCount(1, { timeout: 10_000 });
-  await expect(rowsOf('kept-a')).toHaveCount(0);
+  await expect(rowsOf('other-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('kept-b')).toHaveCount(0);
 });
 
 /** Shows a tool of the window: the Console takes the Storage tool's place, and the other way round. */
@@ -244,9 +273,9 @@ test('the Storage tool’s section and filter line, and the Console’s filter l
   await expect(consoleLine()).toHaveValue('');
   await consoleLine().fill('failed');
 
-  // The press on the second tab moves the window there.
-  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
-  await expectOn(second, '/second');
+  // The third tab comes in front again: the window moves there.
+  await bringBack(third.id);
+  await expectOn(third, '/third');
 
   await expect(consoleLine()).toHaveValue('failed');
   await showTool('storage');
@@ -258,24 +287,25 @@ test('the Storage tool’s section and filter line, and the Console’s filter l
 test('the recorder stopped on one tab is stopped on the tab the window moves to, and what it recorded is still listed', async () => {
   await filterLine().fill('');
   await expect(recordSwitch()).toHaveAttribute('data-active', 'true');
-  await expect(rowsOf('kept-b')).toHaveCount(1);
+  await expect(rowsOf('kept-c')).toHaveCount(1);
   await recordSwitch().click();
   await expect(recordSwitch()).toHaveAttribute('data-active', 'false');
-  await expect(rowsOf('kept-b')).toHaveCount(1);
+  await expect(rowsOf('kept-c')).toHaveCount(1);
 
-  expect(await workbench.rpc('openInspectorWindow', { tabId: first.id })).toEqual({ ok: true });
-  await expectOn(first, '/first');
+  // The second tab comes in front again: the window moves there.
+  await bringBack(second.id);
+  await expectOn(second, '/second');
   await expect(recordSwitch()).toHaveAttribute('data-active', 'false');
   // What this tab's requests were before the stop is listed; one made while the recorder is stopped is not.
-  await expect(rowsOf('kept-a')).toHaveCount(1, { timeout: 10_000 });
-  await expect(rowsOf('other-a')).toHaveCount(1);
-  await first.page.evaluate(() => window.ohRequest('stopped-a'));
+  await expect(rowsOf('kept-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('other-b')).toHaveCount(1);
+  await second.page.evaluate(() => window.ohRequest('stopped-b'));
 
   await recordSwitch().click();
   await expect(recordSwitch()).toHaveAttribute('data-active', 'true');
-  await first.page.evaluate(() => window.ohRequest('started-a'));
-  await expect(rowsOf('started-a')).toHaveCount(1, { timeout: 10_000 });
-  await expect(rowsOf('stopped-a')).toHaveCount(0);
+  await second.page.evaluate(() => window.ohRequest('started-b'));
+  await expect(rowsOf('started-b')).toHaveCount(1, { timeout: 10_000 });
+  await expect(rowsOf('stopped-b')).toHaveCount(0);
 });
 
 test('a column dragged in the Storage tool is as wide on the tab the window moves to', async () => {
@@ -296,8 +326,9 @@ test('a column dragged in the Storage tool is as wide on the tab the window move
   const dragged = await storageColumns();
   expect(dragged).not.toBe(asDrawn);
 
-  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
-  await expectOn(second, '/second');
+  // The third tab comes in front again: the window moves there.
+  await bringBack(third.id);
+  await expectOn(third, '/third');
   await expect(storageSection('Local storage')).toHaveAttribute('data-active', 'true');
   await expect(storageGrid()).toBeVisible({ timeout: 10_000 });
   await expect.poll(storageColumns).toBe(dragged);
