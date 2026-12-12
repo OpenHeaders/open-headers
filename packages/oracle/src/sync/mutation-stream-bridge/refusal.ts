@@ -13,10 +13,13 @@ export interface InboundRefusal extends InboundAsk {
   readonly reason: string;
 }
 
-/** How an inbound apply ended for its caller: nothing to tell, or a gate's refusal of the writes named. */
+/**
+ * How an inbound apply ended for its caller: nothing to tell, or a gate's
+ * refusal of the writes named, with the scope they were sent for.
+ */
 export type InboundApplyOutcome =
   | { readonly refused: null }
-  | { readonly refused: InboundRefusal; readonly mutationIds: readonly string[] };
+  | { readonly refused: InboundRefusal; readonly scopeId: string; readonly mutationIds: readonly string[] };
 
 export const NOTHING_REFUSED: InboundApplyOutcome = { refused: null };
 

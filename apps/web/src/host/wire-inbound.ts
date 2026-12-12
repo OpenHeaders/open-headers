@@ -7,7 +7,9 @@
  * filter, `workspace.write` gate, side-effect derivation, HLC fold) —
  * evaluated against this tab's fixed wire port: the serving daemon's
  * {@link WEB_DAEMON_BACKEND_ID} and the served origin's loopback-ness.
- * Awareness presence frames fold into the local awareness store here.
+ * The daemon's answer to a write this tab sent goes to the shared reply
+ * receiver. Awareness presence frames fold into the local awareness
+ * store here.
  */
 
 import { hostLogger as logger } from '@openheaders/core/logger';
@@ -19,6 +21,7 @@ import {
 import { applyInboundAwarenessFrame, getAwarenessStoreForWorkspace } from '@openheaders/oracle/sync';
 import { handleIncomingActsFrame } from '@openheaders/oracle/sync/client/acts-receiver';
 import { handleIncomingMutationFrame, type MutationWirePort } from '@openheaders/oracle/sync/client/mutation-receiver';
+import { handleIncomingMutationReplyFrame } from '@openheaders/oracle/sync/client/mutation-reply-receiver';
 import { handleIncomingWorkspaceRetractFrame } from '@openheaders/oracle/sync/client/workspace-retraction-receiver';
 import * as v from 'valibot';
 import { WEB_DAEMON_BACKEND_ID } from './web-backend-id';
@@ -41,12 +44,14 @@ const WEB_WIRE_PORT: MutationWirePort = {
 
 /**
  * Attempt to handle one parsed wire frame. Returns `true` when the
- * frame matched a mutation-stream or awareness kind (applied or
- * dropped by a gate / parse failure), `false` so the caller can route
- * other frame types onward.
+ * frame matched a mutation-stream kind, a sent write's reply or an
+ * awareness kind (applied or dropped by a gate / parse failure),
+ * `false` so the caller can route other frame types onward.
  */
 export async function handleInboundWireFrame(raw: unknown): Promise<boolean> {
   if (await handleIncomingMutationFrame(raw, WEB_WIRE_PORT)) return true;
+  // The serving daemon's answer to a write this tab sent.
+  if (handleIncomingMutationReplyFrame(raw, WEB_WIRE_PORT)) return true;
   // Revoke-time retraction (S5c): the serving daemon evicts a workspace
   // this user no longer holds — same org-ownership gate as mutations.
   if (await handleIncomingWorkspaceRetractFrame(raw, WEB_WIRE_PORT)) return true;

@@ -13,6 +13,7 @@ import {
   type SyncHandshakeHandles,
 } from './backend-wire-handshake';
 import { handleIncomingMutationFrame } from './mutation-receiver';
+import { handleIncomingMutationReplyFrame } from './mutation-reply-receiver';
 import { handleIncomingWorkspaceRetractFrame } from './workspace-retraction-receiver';
 
 export interface HandshakeLifecycleEvent {
@@ -51,9 +52,9 @@ export interface BackendSyncPlaneDeps extends BackendWireHandshakeDeps {
  * Install the per-wire sync plane: one handshake coordinator per
  * backend wire (created/removed with the wire), inbound frame routing
  * (each wire's HELLO-flow frames go to its OWN initiator; the mutation
- * receiver and the host's extra handlers claim theirs with the
- * delivering wire attached), and the open/close hooks that re-run the
- * handshake per socket.
+ * receiver, the receiver of a sent write's reply and the host's extra
+ * handlers claim theirs with the delivering wire attached), and the
+ * open/close hooks that re-run the handshake per socket.
  */
 export function installBackendSyncPlane(deps: BackendSyncPlaneDeps): SyncWiring {
   const handshakes = new Map<string, SyncHandshakeHandles>();
@@ -78,8 +79,8 @@ export function installBackendSyncPlane(deps: BackendSyncPlaneDeps): SyncWiring 
   });
 
   // Each wire's handshake initiator claims HELLO-flow frames first; the
-  // mutation receiver and the host's extra handlers claim their own;
-  // anything else drops silently.
+  // mutation receiver, the receiver of a sent write's reply and the
+  // host's extra handlers claim their own; anything else drops silently.
   registerInboundFrameHandler(async (frame, wire) => {
     const handles = handshakes.get(wire.backendId);
     if (!handles?.initiator.handles(frame)) return false;
@@ -87,6 +88,7 @@ export function installBackendSyncPlane(deps: BackendSyncPlaneDeps): SyncWiring 
     return true;
   });
   registerInboundFrameHandler(handleIncomingMutationFrame);
+  registerInboundFrameHandler(handleIncomingMutationReplyFrame);
   registerInboundFrameHandler(handleIncomingWorkspaceRetractFrame);
   registerInboundFrameHandler(handleIncomingActsFrame);
   for (const handler of deps.extraInboundHandlers ?? []) {

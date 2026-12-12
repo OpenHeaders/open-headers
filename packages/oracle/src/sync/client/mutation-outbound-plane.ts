@@ -29,10 +29,11 @@
  *
  * **Withheld writes.** A write the gate withholds because the host's
  * person does not hold what it asks is handed to the withheld sink
- * ({@link OutboundMutationPlane.setWithheldSink}), with the act not
- * held: one write as it is forwarded, a drain's writes together once
- * the drain has ended, in the order drained. A queued one is acked only
- * after the sink has taken it, so a sink that rejects is handed it
+ * ({@link OutboundMutationPlane.setWithheldSink}) as refused writes
+ * ({@link RefusedWrites}), with the act not held: one write as it is
+ * forwarded, a drain's writes together once the drain has ended — one
+ * refusal a scope and act, in the order drained. A queued one is acked
+ * only after the sink has taken it, so a sink that rejects is handed it
  * again at the next flush. With no sink a withheld write is dropped in
  * silence. Every other layer's drop tells nobody.
  *
@@ -51,6 +52,7 @@ import type { OracleSyncBroadcastEvent } from '../host-hooks';
 import { evaluateOutboundEnvelope } from '../outbound-gate';
 import { prunePendingOutByPeerVector } from '../pending-out-prune';
 import type { PendingOutQueue } from '../pending-out-queue';
+import type { RefusedWrites, RefusedWritesSink } from '../refusal/refused-writes';
 
 const SCOPE = 'SyncForwarder';
 
@@ -67,14 +69,11 @@ export interface OutboundWirePort {
 }
 
 /** A write the gate held home because the host's person does not hold what it asks. */
-export interface WithheldWrite {
+interface WithheldWrite {
   readonly envelope: MutationEnvelope;
-  /** The act not held, with the workspace it was judged on; absent where no single act refused the write. */
-  readonly refused?: ActAsked;
+  /** The act not held; `undefined` where no single act refused the write. */
+  readonly refused: ActAsked | undefined;
 }
-
-/** Takes withheld writes; rejects where it could not take them. */
-export type WithheldWritesSink = (writes: readonly WithheldWrite[]) => Promise<void>;
 
 export interface OutboundMutationPlane {
   /**
@@ -94,7 +93,7 @@ export interface OutboundMutationPlane {
    * Install the sink of the writes the gate withholds from the host's
    * person — see the module doc. Called once by host boot wiring.
    */
-  setWithheldSink(sink: WithheldWritesSink | null): void;
+  setWithheldSink(sink: RefusedWritesSink | null): void;
   /** Forward one locally-committed envelope up its Org's wire (or queue it). */
   forward(event: OracleSyncBroadcastEvent): void;
   /** Drain one backend's pending-out cursor in HLC order and re-send. */
@@ -119,8 +118,21 @@ function envelopeToFrame(envelope: MutationEnvelope): SyncMutationMessage {
   };
 }
 
-function withheldOf(envelope: MutationEnvelope, refused: ActAsked | undefined): WithheldWrite {
-  return refused === undefined ? { envelope } : { envelope, refused };
+/** The withheld writes as refusals: one a scope and act, each in the order first met. */
+function refusedWritesOf(withheld: readonly WithheldWrite[]): RefusedWrites[] {
+  const byScopeAndAct = new Map<string, { scopeId: string; act: string | undefined; mutationIds: string[] }>();
+  for (const { envelope, refused } of withheld) {
+    const key = `${envelope.workspaceId}\u0000${refused?.act ?? ''}`;
+    const met = byScopeAndAct.get(key);
+    if (met) {
+      met.mutationIds.push(envelope.mutationId);
+      continue;
+    }
+    byScopeAndAct.set(key, { scopeId: envelope.workspaceId, act: refused?.act, mutationIds: [envelope.mutationId] });
+  }
+  return [...byScopeAndAct.values()].map(({ scopeId, act, mutationIds }) =>
+    act === undefined ? { scopeId, mutationIds } : { scopeId, mutationIds, act },
+  );
 }
 
 export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMutationPlane {
@@ -128,7 +140,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
   let droppedNoQueue = 0;
   let loggedDropOnce = false;
   let failureObserver: ((kind: 'enqueue' | 'flush') => void) | null = null;
-  let withheldSink: WithheldWritesSink | null = null;
+  let withheldSink: RefusedWritesSink | null = null;
   const inflightFlushes = new Map<string, Promise<void>>();
 
   const forward = (event: OracleSyncBroadcastEvent): void => {
@@ -145,7 +157,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
         logger.debug(SCOPE, `outbound envelope withheld (${verdict.layer}): ${verdict.reason ?? ''}`);
       }
       if (verdict.layer === 'authz' && withheldSink) {
-        void withheldSink([withheldOf(event.envelope, verdict.refused)]).catch((err) => {
+        void withheldSink(refusedWritesOf([{ envelope: event.envelope, refused: verdict.refused }])).catch((err) => {
           logger.warn(SCOPE, 'a withheld write was not taken', err);
         });
       }
@@ -200,7 +212,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
             // it asks was taken from the person between enqueue and flush.
             // Ack to drop it from the queue rather than re-flushing forever;
             // one taken from the person waits for the sink where there is one.
-            if (verdict.layer === 'authz' && sink) withheld.push(withheldOf(env, verdict.refused));
+            if (verdict.layer === 'authz' && sink) withheld.push({ envelope: env, refused: verdict.refused });
             else acked.push(env.mutationId);
             continue;
           }
@@ -223,7 +235,7 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
         }
         if (sink && withheld.length > 0) {
           try {
-            await sink(withheld);
+            await sink(refusedWritesOf(withheld));
           } catch (err) {
             logger.warn(SCOPE, `${withheld.length} withheld write(s) were not taken; they stay queued`, err);
             return;

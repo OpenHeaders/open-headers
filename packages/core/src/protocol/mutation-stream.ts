@@ -59,12 +59,15 @@ export const SYNC_MUTATION_REFUSED_CODE = 'permission-denied' as const;
 
 /**
  * A hub's no to a peer's mutation frame: a gate on the sending person
- * refused the write. It says what the gate asked, in its audit row's own
- * words, and every write refused — a batch is refused whole.
+ * refused the write. It says where the refused writes live, what the gate
+ * asked, in its audit row's own words, and every write refused — a batch
+ * is refused whole.
  */
 export interface SyncMutationRefusal {
   ok: false;
   code: typeof SYNC_MUTATION_REFUSED_CODE;
+  /** The scope the writes were sent for: a workspace, or the workspace list's own. */
+  scopeId: string;
   capability: string;
   /** Present where the gate asked an act. */
   act?: string;
@@ -116,6 +119,7 @@ export const SyncMutationReplySchema = v.variant('ok', [
   v.object({
     ok: v.literal(false),
     code: v.literal(SYNC_MUTATION_REFUSED_CODE),
+    scopeId: v.pipe(v.string(), v.minLength(1)),
     capability: v.pipe(v.string(), v.minLength(1)),
     act: v.optional(v.string()),
     workspaceId: v.optional(v.string()),

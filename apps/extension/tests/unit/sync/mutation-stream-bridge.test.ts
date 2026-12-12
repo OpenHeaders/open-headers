@@ -450,6 +450,7 @@ describe('applyInboundMutationBatch', () => {
 
       expect(answer).toEqual({
         refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+        scopeId: wsId,
         mutationIds: batch.mutations.map((env) => env.mutationId),
       });
       const writeGate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
@@ -473,6 +474,7 @@ describe('applyInboundMutationBatch', () => {
 
       expect(answer).toEqual({
         refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'no-current-user' },
+        scopeId: wsId,
         mutationIds: batch.mutations.map((env) => env.mutationId),
       });
       const writeGate = audits.find((a) => a.capability === 'workspace.write');
@@ -605,7 +607,9 @@ describe('applyInboundMutationBatch', () => {
           userId: PEER_USER_ID,
         });
         expect(answer).toEqual({
+          // The refusal names the workspace renamed; its write lives in the list's scope.
           refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+          scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: [batch.mutations[0]!.mutationId],
         });
         const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
@@ -628,6 +632,7 @@ describe('applyInboundMutationBatch', () => {
         // The write names no workspace, and neither does the refusal.
         expect(answer).toEqual({
           refused: { capability: 'daemon.operator', reason: 'not-daemon-operator' },
+          scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: [batch.mutations[0]!.mutationId],
         });
         // `daemon.operator`, not `daemon.admin` — the latter became a
@@ -669,6 +674,7 @@ describe('applyInboundMutationBatch', () => {
         // The refusal is the denied body's; the ids are the whole batch's.
         expect(answer).toEqual({
           refused: { capability: 'daemon.operator', reason: 'not-daemon-operator' },
+          scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: batch.mutations.map((env) => env.mutationId),
         });
         for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
@@ -705,6 +711,7 @@ describe('applyInboundMutationBatch', () => {
             workspaceId: wsId,
             reason: 'insufficient-workspace-role',
           },
+          scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: [batch.mutations[0]!.mutationId],
         });
         expect(audits.filter((a) => a.workspaceId === wsId)).toEqual([
@@ -799,6 +806,7 @@ describe('applyInboundMutationBatch', () => {
             workspaceId: 'ws-created-a',
             reason: 'workspace-create-not-granted',
           },
+          scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: [batch.mutations[0]!.mutationId],
         });
         const gate = audits.find((a) => a.capability === 'workspace.create');
@@ -912,6 +920,7 @@ describe('applyInboundMutationBatch', () => {
               workspaceId: wsId,
               reason: 'insufficient-workspace-role',
             },
+            scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
             mutationIds: [batch.mutations[0]!.mutationId],
           });
           const gate = audits.find((a) => a.capability === 'daemon.workspace-visibility');

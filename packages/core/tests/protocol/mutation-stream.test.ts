@@ -94,6 +94,7 @@ describe('SyncMutationReplySchema', () => {
   const refusal = {
     ok: false,
     code: 'permission-denied',
+    scopeId: 'w',
     capability: 'workspace.write',
     workspaceId: 'w',
     reason: 'insufficient-workspace-role',
@@ -113,6 +114,7 @@ describe('SyncMutationReplySchema', () => {
     const operatorOnly = {
       ok: false,
       code: 'permission-denied',
+      scopeId: '__global__',
       capability: 'daemon.operator',
       reason: 'not-daemon-operator',
       mutationIds: ['m-1'],
@@ -128,5 +130,10 @@ describe('SyncMutationReplySchema', () => {
   it('rejects a refusal that names no write, and a code it does not know', () => {
     expect(() => v.parse(SyncMutationReplySchema, { ...refusal, mutationIds: [] })).toThrow();
     expect(() => v.parse(SyncMutationReplySchema, { ...refusal, code: 'elsewhere' })).toThrow();
+  });
+
+  it('rejects a refusal that does not say where its writes live', () => {
+    expect(() => v.parse(SyncMutationReplySchema, { ...refusal, scopeId: undefined })).toThrow();
+    expect(() => v.parse(SyncMutationReplySchema, { ...refusal, scopeId: '' })).toThrow();
   });
 });

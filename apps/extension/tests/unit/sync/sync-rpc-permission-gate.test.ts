@@ -313,6 +313,7 @@ describe('sync-rpc permission gate', () => {
       expect(await result.promise).toEqual({
         ok: false,
         code: 'permission-denied',
+        scopeId: WS,
         capability: 'workspace.write',
         workspaceId: WS,
         reason: 'no-workspace-role-assignment',
@@ -340,6 +341,7 @@ describe('sync-rpc permission gate', () => {
       expect(await result.promise).toEqual({
         ok: false,
         code: 'permission-denied',
+        scopeId: WS,
         capability: 'workspace.write',
         workspaceId: WS,
         reason: 'insufficient-workspace-role',

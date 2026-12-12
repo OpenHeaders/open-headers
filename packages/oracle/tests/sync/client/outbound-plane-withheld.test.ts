@@ -1,8 +1,9 @@
 /**
  * The outbound plane's hand-off of the writes its gate withholds from
- * the host's person: one as it is forwarded, a drain's together once the
- * drain has ended, a queued one out of the queue only after the sink has
- * taken it — and nothing changed where no sink is installed.
+ * the host's person, as refused writes: one as it is forwarded, a drain's
+ * together once the drain has ended — one refusal a scope — a queued one
+ * out of the queue only after the sink has taken it, and nothing changed
+ * where no sink is installed.
  */
 
 import { applyBackendActsMessage } from '@openheaders/core/backends';
@@ -31,11 +32,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createOutboundMutationPlane,
   type OutboundMutationPlane,
-  type WithheldWrite,
 } from '../../../src/sync/client/mutation-outbound-plane';
 import type { OracleSyncBroadcastEvent } from '../../../src/sync/host-hooks';
 import { __resetOutboundGateForTests } from '../../../src/sync/outbound-gate';
 import { InMemoryPendingOutQueue } from '../../../src/sync/pending-out-queue';
+import type { RefusedWrites } from '../../../src/sync/refusal/refused-writes';
 import { createHostStorageFake } from './_host-storage-fake';
 
 const NOW = '2026-12-12T00:00:00.000Z';
@@ -49,22 +50,24 @@ const TEAM_ORG: Org = {
 const AN_ORG_NOT_CONSUMED = '01900000-0000-7000-8000-0000000000cc';
 const TEAM_SERVER = '01900000-0000-7000-8000-00000000aaaa';
 const WORKSPACE = '01900000-aaaa-7000-8000-000000000001';
+const ANOTHER_WORKSPACE = '01900000-aaaa-7000-8000-000000000002';
 
 /** A member who may run and not edit: a refreshed value leaves the host, a rule's write is held home. */
 const RUNS_ONLY: readonly WorkspaceAct[] = ['workspace:read', 'activity:read', 'workflow:run'];
 
-const NO_RULE_EDIT = { act: 'rule:update', workspaceId: WORKSPACE };
+const NO_RULE_EDIT = 'rule:update';
 
 let plane: OutboundMutationPlane;
 let queue: InMemoryPendingOutQueue;
 let happened: string[];
-let taken: WithheldWrite[][];
+let taken: RefusedWrites[][];
 
-const idsOf = (writes: readonly WithheldWrite[]): string => writes.map(({ envelope }) => envelope.mutationId).join(',');
+const idsOf = (refused: readonly RefusedWrites[]): string =>
+  refused.flatMap(({ mutationIds }) => mutationIds).join(',');
 
-const takes = async (writes: readonly WithheldWrite[]): Promise<void> => {
-  taken.push([...writes]);
-  happened.push(`taken ${idsOf(writes)}`);
+const takes = async (refused: readonly RefusedWrites[]): Promise<void> => {
+  taken.push([...refused]);
+  happened.push(`taken ${idsOf(refused)}`);
 };
 
 beforeEach(async () => {
@@ -85,10 +88,21 @@ beforeEach(async () => {
     },
   ]);
   await recordJoinedOrg(TEAM_ORG, TEAM_SERVER);
-  setWorkspaceOrgsProvider(() => new Map([[WORKSPACE, TEAM_ORG.id]]));
+  setWorkspaceOrgsProvider(
+    () =>
+      new Map([
+        [WORKSPACE, TEAM_ORG.id],
+        [ANOTHER_WORKSPACE, TEAM_ORG.id],
+      ]),
+  );
   await applyBackendActsMessage(
     TEAM_SERVER,
-    wholeActsMessage({ known: KNOWN_ACTS, server: [], lists: [RUNS_ONLY], workspaces: { [WORKSPACE]: 0 } }),
+    wholeActsMessage({
+      known: KNOWN_ACTS,
+      server: [],
+      lists: [RUNS_ONLY],
+      workspaces: { [WORKSPACE]: 0, [ANOTHER_WORKSPACE]: 0 },
+    }),
   );
   await refreshIdentitySnapshotFromHostStorage();
 
@@ -156,11 +170,10 @@ const committed = (envelope: MutationEnvelope): OracleSyncBroadcastEvent => ({
 describe('a write withheld as it is forwarded', () => {
   it('is handed to the sink with the act not held, and neither sent nor queued', async () => {
     plane.setWithheldSink(takes);
-    const rule = aRuleWrite('rule-edit', 1_000);
 
-    plane.forward(committed(rule));
+    plane.forward(committed(aRuleWrite('rule-edit', 1_000)));
 
-    expect(taken).toEqual([[{ envelope: rule, refused: NO_RULE_EDIT }]]);
+    expect(taken).toEqual([[{ scopeId: WORKSPACE, mutationIds: ['rule-edit'], act: NO_RULE_EDIT }]]);
     expect(happened).toEqual(['taken rule-edit']);
     expect(await queue.size(TEAM_SERVER)).toBe(0);
   });
@@ -213,7 +226,23 @@ describe('the writes a drain withholds', () => {
     await plane.flush(TEAM_SERVER);
 
     expect(happened).toEqual(['sent oh.sync.mutation', 'taken rule-early,rule-late']);
-    expect(taken[0]?.map(({ refused }) => refused)).toEqual([NO_RULE_EDIT, NO_RULE_EDIT]);
+    expect(taken).toEqual([[{ scopeId: WORKSPACE, mutationIds: ['rule-early', 'rule-late'], act: NO_RULE_EDIT }]]);
+    expect(await queue.size(TEAM_SERVER)).toBe(0);
+  });
+
+  it('are handed as one refusal a workspace, each in the order first met', async () => {
+    await queue.enqueue(TEAM_SERVER, { ...aRuleWrite('rule-elsewhere', 1_004), workspaceId: ANOTHER_WORKSPACE });
+    await queue.enqueue(TEAM_SERVER, aRuleWrite('rule-last', 1_005));
+    plane.setWithheldSink(takes);
+
+    await plane.flush(TEAM_SERVER);
+
+    expect(taken).toEqual([
+      [
+        { scopeId: WORKSPACE, mutationIds: ['rule-early', 'rule-late', 'rule-last'], act: NO_RULE_EDIT },
+        { scopeId: ANOTHER_WORKSPACE, mutationIds: ['rule-elsewhere'], act: NO_RULE_EDIT },
+      ],
+    ]);
     expect(await queue.size(TEAM_SERVER)).toBe(0);
   });
 

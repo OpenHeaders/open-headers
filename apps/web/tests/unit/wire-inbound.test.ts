@@ -8,9 +8,17 @@
 import { IDBFactory } from 'fake-indexeddb';
 import 'fake-indexeddb/auto';
 import { setHostLogger } from '@openheaders/core/logger';
-import { SYNC_ACTS_TYPE, type SyncActsChangeMessage, type SyncActsWholeMessage } from '@openheaders/core/protocol';
+import {
+  SYNC_ACTS_TYPE,
+  SYNC_MUTATION_TYPE,
+  type SyncActsChangeMessage,
+  type SyncActsWholeMessage,
+  type SyncMutationRefusal,
+} from '@openheaders/core/protocol';
 import { OH, setHostStorage } from '@openheaders/core/storage';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setMutationReplyRefusalSink } from '@openheaders/oracle/sync/client/mutation-reply-receiver';
+import type { RefusedWrites } from '@openheaders/oracle/sync/refusal';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { IdbHostStorage } from '@/host/idb-host-storage';
 import { WEB_DAEMON_BACKEND_ID } from '@/host/web-backend-id';
 import { handleInboundWireFrame } from '@/host/wire-inbound';
@@ -70,5 +78,44 @@ describe("the web tab's inbound router and the acts its daemon tells", () => {
     expect(await handleInboundWireFrame({ type: 'pong' })).toBe(false);
 
     expect(await storage.get(OH.backendActs)).toBeUndefined();
+  });
+});
+
+describe("the web tab's inbound router and its daemon's answer to a write the tab sent", () => {
+  const REPLY = `${SYNC_MUTATION_TYPE}:response`;
+
+  const REFUSED: SyncMutationRefusal = {
+    ok: false,
+    code: 'permission-denied',
+    scopeId: 'ws-docs',
+    capability: 'workspace.write',
+    workspaceId: 'ws-docs',
+    reason: 'insufficient-workspace-role',
+    mutationIds: ['rule-edit'],
+  };
+
+  let taken: RefusedWrites[][];
+
+  beforeEach(() => {
+    taken = [];
+    setMutationReplyRefusalSink(async (refused) => {
+      taken.push([...refused]);
+    });
+  });
+
+  afterEach(() => {
+    setMutationReplyRefusalSink(null);
+  });
+
+  it("claims a refusal and hands it on under the tab's one backend id", async () => {
+    expect(await handleInboundWireFrame({ type: REPLY, payload: REFUSED })).toBe(true);
+
+    expect(taken).toEqual([[{ scopeId: 'ws-docs', mutationIds: ['rule-edit'], backendId: WEB_DAEMON_BACKEND_ID }]]);
+  });
+
+  it('claims a yes and tells nobody', async () => {
+    expect(await handleInboundWireFrame({ type: REPLY, payload: { ok: true } })).toBe(true);
+
+    expect(taken).toEqual([]);
   });
 });

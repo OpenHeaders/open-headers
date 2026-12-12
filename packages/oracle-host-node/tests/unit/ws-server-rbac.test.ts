@@ -282,6 +282,7 @@ describe('RBAC at the gate — two users over real sockets', () => {
     expect(await sendBatch(viewerClient, viewerBatch)).toEqual({
       ok: false,
       code: 'permission-denied',
+      scopeId: WS_ID,
       capability: 'workspace.write',
       workspaceId: WS_ID,
       reason: 'insufficient-workspace-role',

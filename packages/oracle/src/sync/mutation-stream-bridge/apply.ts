@@ -20,8 +20,8 @@ import { type InboundApplyOutcome, type InboundRefusal, NOTHING_REFUSED } from '
 import { holdInFlight, isSeen, releaseInFlight, rememberApplied } from './seen';
 import { judgeReceive } from './workspace-gate';
 
-function refusedWhole(batch: MutationBatch, refused: InboundRefusal): InboundApplyOutcome {
-  return { refused, mutationIds: batch.mutations.map((env) => env.mutationId) };
+function refusedWhole(batch: MutationBatch, scopeId: string, refused: InboundRefusal): InboundApplyOutcome {
+  return { refused, scopeId, mutationIds: batch.mutations.map((env) => env.mutationId) };
 }
 
 /**
@@ -62,10 +62,10 @@ export async function applyInboundMutationEnvelope(
  * surviving batch is gated for its workspace as {@link judgeReceive}
  * says: a peer's write on a hub, the own person's read on a client.
  *
- * **The answer.** A gate's no comes back as the refusal with every id of
- * the batch it refused, for the caller to tell or not. Every other end —
- * applied, already known, nothing left after the filters, an apply the
- * engine did not take — answers that nothing was refused.
+ * **The answer.** A gate's no comes back as the refusal with the batch's
+ * scope and every id it refused, for the caller to tell or not. Every
+ * other end — applied, already known, nothing left after the filters, an
+ * apply the engine did not take — answers that nothing was refused.
  *
  * The highest inbound HLC folds into the scope's sequencer at the
  * oracle's commit point (`onBatchApplied`, Phase C C12), for the
@@ -131,12 +131,12 @@ export async function applyInboundMutationBatch(
   let visibilityChangedWorkspaceIds: readonly string[] = [];
   if (ws && actor && ws === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
     const gate = gateGlobalScopeBatch(batch, actor);
-    if (gate.refusal !== null) return refusedWhole(batch, gate.refusal);
+    if (gate.refusal !== null) return refusedWhole(batch, ws, gate.refusal);
     createdWorkspaceIds = gate.createdWorkspaceIds;
     visibilityChangedWorkspaceIds = gate.visibilityChangedWorkspaceIds;
   } else if (ws) {
     const refusal = judgeReceive(ws, actor);
-    if (refusal !== null) return refusedWhole(batch, refusal);
+    if (refusal !== null) return refusedWhole(batch, ws, refusal);
   }
 
   // A workspace that arrives is held whole on this device before its row
