@@ -25,7 +25,7 @@ import {
   initSettingsStore,
   set,
 } from '@openheaders/ui/workbench/settings/store';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PAUSED = 'Debug mode is paused on this tab.';
@@ -62,27 +62,32 @@ function rosterTab(tabId: number): CdpRosterTab {
 /** When the debugger was asked onto each debugged tab, as the background reports it. */
 const ASKED_AT = 1_796_890_227_537;
 
-/** The status the background answers with: the tabs the debugger is on, and the paused ones. */
-function installStatus({
-  debugged = [],
-  attaching = [],
-  paused = [],
-}: {
+interface StatusTabs {
   debugged?: number[];
   attaching?: number[];
   paused?: number[];
-} = {}): void {
-  mockCall.mockResolvedValue({
-    snapshot: {
-      cdp: {
-        context: {
-          tabs: debugged.map((tabId) => ({ ...rosterTab(tabId), attachedAtMs: ASKED_AT })),
-          attachingTabs: attaching,
-          pausedTabs: paused.map(rosterTab),
-        },
+  /** When the debugger was asked onto a debugged tab, where it is not {@link ASKED_AT}. */
+  askedAt?: Record<number, number>;
+}
+
+/** The status the background reports: the tabs the debugger is on, those on their way in, and the paused ones. */
+function statusOf({ debugged = [], attaching = [], paused = [], askedAt = {} }: StatusTabs = {}) {
+  return {
+    cdp: {
+      context: {
+        tabs: debugged.map((tabId) => ({ ...rosterTab(tabId), attachedAtMs: askedAt[tabId] ?? ASKED_AT })),
+        attachingTabs: attaching,
+        pausedTabs: paused.map(rosterTab),
       },
     },
-  });
+  };
+}
+
+type StatusListener = (status: ReturnType<typeof statusOf>) => void;
+
+/** The status the background answers with. */
+function installStatus(tabs: StatusTabs = {}): void {
+  mockCall.mockResolvedValue({ snapshot: statusOf(tabs) });
 }
 
 function installInspectedTab(tabId: number | null): void {
@@ -331,6 +336,30 @@ describe('OwnBodyCaptureProvider — the tab’s standing', () => {
     await renderStanding(true);
     await waitFor(() => expect(keeping()).toBe('paused'));
     expect(since()).toBe('none');
+  });
+
+  it('says its own tab’s since when where the debugger is on another tab too', async () => {
+    installStatus({ debugged: [9, 7], askedAt: { 9: ASKED_AT - 60_000 } });
+    await renderStanding(true);
+
+    await waitFor(() => expect(since()).toBe(String(ASKED_AT)));
+  });
+
+  it('says since when once the debugger on its way is on the tab', async () => {
+    const heard: StatusListener[] = [];
+    mockSubscribe.mockImplementation((name: string, listener: StatusListener) => {
+      if (name === 'statusUpdated') heard.push(listener);
+      return () => {};
+    });
+    installStatus({ attaching: [7] });
+    await renderStanding(true);
+    await waitFor(() => expect(keeping()).toBe('debug-mode'));
+    expect(since()).toBe('none');
+
+    act(() => {
+      for (const listener of heard) listener(statusOf({ debugged: [7] }));
+    });
+    await waitFor(() => expect(since()).toBe(String(ASKED_AT)));
   });
 
   it.each([true, false])(

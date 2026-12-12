@@ -104,6 +104,21 @@ describe('CdpAttachController', () => {
       clock.mockRestore();
     });
 
+    it('is each tab’s own, and none for a tab the debugger is not on while it is on others', async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+      h.controller.setEnabled(true);
+      h.open(5);
+      await flush();
+      clock.mockReturnValue(2_000);
+      h.open(6);
+      await flush();
+
+      expect(h.controller.attachedAt(5)).toBe(1_000);
+      expect(h.controller.attachedAt(6)).toBe(2_000);
+      expect(h.controller.attachedAt(7)).toBeUndefined();
+      clock.mockRestore();
+    });
+
     it('is none for a tab whose handshake failed', async () => {
       h.attach.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'));
       h.controller.setEnabled(true);

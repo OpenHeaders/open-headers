@@ -396,6 +396,17 @@ describe('a new window, by the person’s last choice', () => {
     expect(onSessionStart.mock.calls).toEqual([[5, token, expect.any(Number)]]);
   });
 
+  it('opens under an ask of its own, not the one a window before it followed under', async () => {
+    const window = start();
+    await window.open(5);
+    const first = heldFollowId();
+    closeTab(1100);
+
+    expect(await window.open(5)).toEqual({ ok: true });
+    expect(heldFollowId()).toEqual(expect.any(String));
+    expect(heldFollowId()).not.toBe(first);
+  });
+
   it.each([
     ['an on', true, true],
     ['an off', false, false],

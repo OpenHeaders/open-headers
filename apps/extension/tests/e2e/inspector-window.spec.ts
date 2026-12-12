@@ -2369,6 +2369,12 @@ test('"Edit and Send again" in a row’s menu opens the request’s copy, and th
   await windowPage.waitForTimeout(500);
   expect(carried.get('copy-post')).toEqual([FIRST]);
 
+  // Under the address the copy's two panes fill its height: the lower one takes all the upper one leaves.
+  const split = await copy.locator('.dt-stacked-split').boundingBox();
+  const lower = await copy.locator('.dt-stacked-split > .dt-stacked-split-pane').last().boundingBox();
+  if (!split || !lower) throw new Error('the copy’s two panes are not drawn');
+  expect(Math.abs(split.y + split.height - (lower.y + lower.height))).toBeLessThan(1);
+
   // The copy is drawn at the size of the request's own tab.
   await section(/Headers/).click();
   await expect(headerValue('x-edit')).toHaveText('first');
