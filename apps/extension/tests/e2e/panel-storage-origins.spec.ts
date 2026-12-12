@@ -2328,7 +2328,12 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   const tableBox = await table.boundingBox();
   if (!tableBox) throw new Error('no table');
   await panelPage.mouse.move(tableBox.x + 60, tableBox.y + tableBox.height - 12);
-  await panelPage.mouse.wheel(0, 120);
+  // A short scroll leaves the row in sight, a longer one takes it out: the form is where it opened at both.
+  await panelPage.mouse.wheel(0, 10);
+  await expect.poll(async () => before.pencil - (await place()).pencil).toBeGreaterThanOrEqual(8);
+  await panelPage.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+  expect((await place()).form).toBe(before.form);
+  await panelPage.mouse.wheel(0, 110);
   await expect.poll(async () => before.pencil - (await place()).pencil).toBeGreaterThanOrEqual(100);
   expect((await place()).form).toBe(before.form);
   await expect(form).toBeVisible();
@@ -2368,6 +2373,7 @@ test('a row’s Edit form keeps its pencil drawn under it, stays beside it when 
   const kept = sent.filter({ has: panelPage.locator('.dt-cookie-value-text', { hasText: /^kept$/ }) });
   await pressRowAction(kept, kept.getByRole('button', { name: 'Edit cookie', exact: true }));
   await title.click();
+  await expect(kept.locator('.dt-cookie-row-actions')).toHaveCSS('pointer-events', 'auto');
   await expect(kept.locator('.dt-cookie-row-actions')).toHaveCSS('opacity', '1');
   // A press outside closes the form; the request is left on Headers, as the legs before leave it.
   await panelPage.getByRole('tab', { name: 'Headers', exact: true }).click();
