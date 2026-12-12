@@ -63,7 +63,8 @@ import { useIdbBrowser } from '../../data/storage/use-idb-browser';
 import { useStorageScopes } from '../../data/storage/use-storage-scopes';
 import { useStorageUsage } from '../../data/storage/use-storage-usage';
 import { useStoreScope } from '../../data/storage/use-store-scope';
-import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../../data/text-match';
+import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG } from '../../data/text-match';
+import { useWindowViewChoice } from '../../data/window-view-choices';
 import { CookieEditPopover } from '../detail/cookies/CookieEditPopover';
 import { formatSize } from '../traffic/formatters';
 import { type FilterHiddenHint, FilterHiddenNote } from '../FilterHiddenNote';
@@ -216,11 +217,12 @@ function StoragePanelWindow({
 }: StoragePanelProps) {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide }), [onHide]);
-  const [section, setSection] = useState<StorageSection>('local');
+  // The section shown and the filter are the window's own: as set on every tab the panel inspects.
+  const [section, setSection] = useWindowViewChoice('storageSection', 'local');
   const { available, scopes, refresh: refreshScopes } = useStorageScopes();
   const hasScopes = scopes.length > 0;
-  const [textFilter, setTextFilter] = useState('');
-  const [filterConfig, setFilterConfig] = useState<TextMatchConfig>(DEFAULT_TEXT_MATCH_CONFIG);
+  const [textFilter, setTextFilter] = useWindowViewChoice('storageTextFilter', '');
+  const [filterConfig, setFilterConfig] = useWindowViewChoice('storageFilterConfig', DEFAULT_TEXT_MATCH_CONFIG);
   const [adding, setAdding] = useState(false);
 
   // A reveal's row target, parked until the section's data is in — the

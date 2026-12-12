@@ -29,6 +29,9 @@ import {
 } from 'react';
 import type { FilterConfig } from './filter-engine';
 import type { SortableColumnKey } from './network-columns';
+import type { SearchSourceKind } from './search/search-doc';
+import type { StorageSection } from './storage/storage-section';
+import type { TextMatchConfig } from './text-match';
 
 /** The window's choices, by name. */
 export interface WindowViewChoices {
@@ -44,6 +47,17 @@ export interface WindowViewChoices {
   networkColumns: ReadonlySet<SortableColumnKey>;
   /** Whether the Network list keeps its rows across a navigation. */
   networkPreserveLog: boolean;
+  /** The Console's filter line, as typed, and its switches. */
+  consoleTextFilter: string;
+  consoleFilterConfig: TextMatchConfig;
+  /** The Search tool's line, its switches and the sources it reads, as they stand before a search is run. */
+  searchQuery: string;
+  searchConfig: TextMatchConfig;
+  searchSources: ReadonlyArray<SearchSourceKind>;
+  /** The Storage tool's section shown, its filter line and its switches. */
+  storageSection: StorageSection;
+  storageTextFilter: string;
+  storageFilterConfig: TextMatchConfig;
 }
 
 export type WindowViewChoice = keyof WindowViewChoices;

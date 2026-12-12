@@ -10,6 +10,7 @@
  */
 
 import { DEFAULT_FILTER_CONFIG } from '@openheaders/ui/panel/data/filter-engine';
+import { useSearchSession } from '@openheaders/ui/panel/data/search/use-search-session';
 import { usePanelUiState } from '@openheaders/ui/panel/data/use-panel-ui-state';
 import { useWindowViewChoice, WindowViewChoicesProvider } from '@openheaders/ui/panel/data/window-view-choices';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
@@ -139,6 +140,42 @@ describe('under the holder', () => {
 
     view.rerender(on('second'));
     expect(screen.getByRole('button').textContent).toBe('cleared');
+  });
+
+  it('keeps the Search tool’s line, switches and sources for the tab the panel moves to', () => {
+    const NO_ROWS = [] as const;
+    const Search = () => {
+      const session = useSearchSession(NO_ROWS);
+      return (
+        <>
+          <input
+            aria-label="search line"
+            value={session.draftQuery}
+            onChange={(event) => session.setDraftQuery(event.target.value)}
+          />
+          <button type="button" onClick={() => session.toggleDraftSource('console')}>
+            {session.draftSources.join(' ')}
+          </button>
+          <button type="button" onClick={() => session.setDraftConfig({ ...session.draftConfig, matchCase: true })}>
+            {session.draftConfig.matchCase ? 'case' : 'any case'}
+          </button>
+        </>
+      );
+    };
+    const on = (tab: string) => (
+      <WindowViewChoicesProvider>
+        <Search key={tab} />
+      </WindowViewChoicesProvider>
+    );
+    const view = render(on('first'));
+    fireEvent.change(screen.getByLabelText('search line'), { target: { value: 'John Doe' } });
+    fireEvent.click(screen.getByText('network storage console'));
+    fireEvent.click(screen.getByText('any case'));
+
+    view.rerender(on('second'));
+    expect((screen.getByLabelText('search line') as HTMLInputElement).value).toBe('John Doe');
+    expect(screen.getByText('network storage')).toBeTruthy();
+    expect(screen.getByText('case')).toBeTruthy();
   });
 });
 

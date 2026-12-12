@@ -11,6 +11,8 @@
  *      and the second tab's list is narrowed by them.
  *   2. Changed on the second tab, they are as changed on the first tab
  *      again.
+ *   3. The Storage tool's section and filter line, and the Console's filter
+ *      line, are as set on the tab the window moves to.
  */
 
 import http from 'node:http';
@@ -62,6 +64,11 @@ const networkHeader = (): Locator => windowPage.locator('.dt-header-filter-row:h
 const filterLine = (): Locator => networkHeader().getByPlaceholder('Filter');
 const typePill = (name: string): Locator => networkHeader().locator('.dt-filter-pill').filter({ hasText: name });
 const preserveLog = (): Locator => windowPage.locator('.dt-toolbar').getByRole('checkbox', { name: 'Preserve log' });
+/** The Storage tool: the one that holds the sections' list. */
+const storageTool = (): Locator => windowPage.locator('.dt-panel:has(.dt-storage-nav)');
+const storageSection = (name: string): Locator => storageTool().locator(`.dt-storage-nav-item[title="${name}"]`);
+const storageLine = (): Locator => storageTool().locator('.dt-header-filter-row').getByPlaceholder('Filter');
+const consoleLine = (): Locator => windowPage.getByRole('textbox', { name: 'Filter console messages' });
 
 /** The window is on the tab, the same document as before. */
 async function expectOn(tab: { id: number }, pathname: string): Promise<void> {
@@ -172,4 +179,32 @@ test('changed on the second tab, they are as changed on the first tab again', as
   // The tab it came back to shows the list it left, under the line as it stands now.
   await expect(rowsOf('other-a')).toHaveCount(1, { timeout: 10_000 });
   await expect(rowsOf('kept-a')).toHaveCount(0);
+});
+
+/** Shows a tool of the window: the Console takes the Storage tool's place, and the other way round. */
+async function showTool(id: 'console' | 'storage'): Promise<void> {
+  const tab = windowPage.locator(`[data-tool-window="${id}"]`).first();
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+}
+
+test('the Storage tool’s section and filter line, and the Console’s filter line, are as set on the tab the window moves to', async () => {
+  await showTool('storage');
+  await expect(storageSection('Local storage')).toHaveAttribute('data-active', 'true');
+  await expect(storageLine()).toHaveValue('');
+  await storageSection('Cookies').click();
+  await storageLine().fill('session');
+
+  await showTool('console');
+  await expect(consoleLine()).toHaveValue('');
+  await consoleLine().fill('failed');
+
+  // The press on the second tab moves the window there.
+  expect(await workbench.rpc('openInspectorWindow', { tabId: second.id })).toEqual({ ok: true });
+  await expectOn(second, '/second');
+
+  await expect(consoleLine()).toHaveValue('failed');
+  await showTool('storage');
+  await expect(storageSection('Cookies')).toHaveAttribute('data-active', 'true');
+  await expect(storageSection('Local storage')).toHaveAttribute('data-active', 'false');
+  await expect(storageLine()).toHaveValue('session');
 });

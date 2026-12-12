@@ -57,11 +57,12 @@ import {
 } from '../data/initiator/use-resolved-frames';
 import { useStickToBottom } from './detail/streams/use-stick-to-bottom';
 import { CONSOLE_ROW_PX, consoleStackPx, useConsoleRowWindow } from './use-console-row-window';
-import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG, type TextMatchConfig } from '../data/text-match';
+import { buildTextPredicate, DEFAULT_TEXT_MATCH_CONFIG } from '../data/text-match';
 import { formatClock } from '../data/timing/format-time';
 import { type FilterHiddenHint, FilterHiddenNote } from './FilterHiddenNote';
 import { FilterInput } from './FilterInput';
 import { useInspectedTabCdp } from '../data/use-inspected-tab-cdp';
+import { useWindowViewChoice } from '../data/window-view-choices';
 import { ConsoleContextSelector } from './ConsoleContextSelector';
 import { ConsolePrompt } from './ConsolePrompt';
 import { ConsoleSettingInfo } from './ConsoleSettingInfo';
@@ -318,8 +319,9 @@ export function ConsoleView({
   remoteCapture,
 }: ConsoleViewProps) {
   const t = useT();
-  const [textFilter, setTextFilter] = useState('');
-  const [filterConfig, setFilterConfig] = useState<TextMatchConfig>(DEFAULT_TEXT_MATCH_CONFIG);
+  // The filter is the window's own: as typed on every tab the panel inspects.
+  const [textFilter, setTextFilter] = useWindowViewChoice('consoleTextFilter', '');
+  const [filterConfig, setFilterConfig] = useWindowViewChoice('consoleFilterConfig', DEFAULT_TEXT_MATCH_CONFIG);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // A remote mount reads the OWNING peer's Debug posture; the local
   // roster describes this host, which is the wrong browser there.
