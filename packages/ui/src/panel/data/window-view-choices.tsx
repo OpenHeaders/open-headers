@@ -17,6 +17,7 @@
  * itself — it is a state of the reader's own.
  */
 
+import type { NetworkCustomNestedLevel } from '@openheaders/ui/workbench/settings/schema/devpanel-network';
 import {
   createContext,
   type Dispatch,
@@ -29,6 +30,7 @@ import {
 } from 'react';
 import type { FilterConfig } from './filter-engine';
 import type { SortableColumnKey } from './network-columns';
+import type { CustomThrottleDraft } from './network-throttle-presets';
 import type { SearchSourceKind } from './search/search-doc';
 import type { StorageSection } from './storage/storage-section';
 import type { TextMatchConfig } from './text-match';
@@ -50,6 +52,10 @@ export interface WindowViewChoices {
   networkPreserveLog: boolean;
   /** The spans of the wall clock the Network recorder was on; it is on while one is open. */
   networkRecording: readonly RecordingWindow[];
+  /** The levels of the Network list's Custom (nested) sort, as built. */
+  networkCustomNested: readonly NetworkCustomNestedLevel[];
+  /** The throttle's Custom form, as typed; a throttle that is applied stays its tab's. */
+  networkCustomThrottle: CustomThrottleDraft;
   /** The Console's filter line, as typed, and its switches. */
   consoleTextFilter: string;
   consoleFilterConfig: TextMatchConfig;

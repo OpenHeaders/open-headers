@@ -20,13 +20,16 @@ import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
 import { InfoTrigger } from '@openheaders/ui/shared/info-popover';
 import { Popover, Tooltip } from 'antd';
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
+  type CustomThrottleDraft,
+  DEFAULT_CUSTOM_THROTTLE_DRAFT,
   THROTTLE_PRESETS,
   type ThrottlePreset,
   type ThrottleProfileKey,
   profileLabel,
 } from '../data/network-throttle-presets';
+import { useWindowViewChoice } from '../data/window-view-choices';
 import { buildThrottleInfo } from './debug-controls-info';
 import { ToolbarMenuPopover } from './ToolbarMenuPopover';
 
@@ -76,26 +79,29 @@ export const NetworkThrottleControl: React.FC<NetworkThrottleControlProps> = ({
   onResume,
 }) => {
   const t = useT();
-  const [downloadKbit, setDownloadKbit] = useState(1000);
-  const [uploadKbit, setUploadKbit] = useState(1000);
-  const [latencyMs, setLatencyMs] = useState(0);
+  // The form as typed is the window's own: on a tab with no custom profile
+  // applied it stands as it was left on the last one.
+  const [draft, setDraft] = useWindowViewChoice('networkCustomThrottle', DEFAULT_CUSTOM_THROTTLE_DRAFT);
 
   // Keep the custom inputs seeded from the active custom profile so the submenu
   // reflects what's actually applied (no-op when it isn't a custom value).
   useEffect(() => {
     if (profileKey === 'custom' && conditions) {
-      setDownloadKbit(Math.round(conditions.downloadThroughputBps / BYTES_PER_KBIT));
-      setUploadKbit(Math.round(conditions.uploadThroughputBps / BYTES_PER_KBIT));
-      setLatencyMs(conditions.latencyMs);
+      const applied: CustomThrottleDraft = {
+        downloadKbit: Math.round(conditions.downloadThroughputBps / BYTES_PER_KBIT),
+        uploadKbit: Math.round(conditions.uploadThroughputBps / BYTES_PER_KBIT),
+        latencyMs: conditions.latencyMs,
+      };
+      setDraft((before) => (sameDraft(before, applied) ? before : applied));
     }
-  }, [profileKey, conditions]);
+  }, [profileKey, conditions, setDraft]);
 
   const applyCustom = (): void => {
     setConditions({
       offline: false,
-      latencyMs,
-      downloadThroughputBps: downloadKbit * BYTES_PER_KBIT,
-      uploadThroughputBps: uploadKbit * BYTES_PER_KBIT,
+      latencyMs: draft.latencyMs,
+      downloadThroughputBps: draft.downloadKbit * BYTES_PER_KBIT,
+      uploadThroughputBps: draft.uploadKbit * BYTES_PER_KBIT,
     });
   };
 
@@ -125,12 +131,12 @@ export const NetworkThrottleControl: React.FC<NetworkThrottleControlProps> = ({
       <CustomThrottleRow
         t={t}
         active={profileKey === 'custom'}
-        download={downloadKbit}
-        upload={uploadKbit}
-        latency={latencyMs}
-        onDownload={setDownloadKbit}
-        onUpload={setUploadKbit}
-        onLatency={setLatencyMs}
+        download={draft.downloadKbit}
+        upload={draft.uploadKbit}
+        latency={draft.latencyMs}
+        onDownload={(downloadKbit) => setDraft((before) => ({ ...before, downloadKbit }))}
+        onUpload={(uploadKbit) => setDraft((before) => ({ ...before, uploadKbit }))}
+        onLatency={(latencyMs) => setDraft((before) => ({ ...before, latencyMs }))}
         onApply={applyCustom}
       />
     </ToolbarMenuPopover>
@@ -157,6 +163,10 @@ export const NetworkThrottleControl: React.FC<NetworkThrottleControlProps> = ({
     </span>
   );
 };
+
+function sameDraft(a: CustomThrottleDraft, b: CustomThrottleDraft): boolean {
+  return a.downloadKbit === b.downloadKbit && a.uploadKbit === b.uploadKbit && a.latencyMs === b.latencyMs;
+}
 
 /** A single pick-one row in the throttle menu — title (+ optional subtitle)
  *  with a right-aligned checkmark when it's the active profile. */

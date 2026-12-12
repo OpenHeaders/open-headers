@@ -6,7 +6,7 @@ import type {
   DevpanelNetworkWaterfallValuesSetting,
   NetworkCustomNestedLevel,
 } from '@openheaders/ui/workbench/settings/schema/devpanel-network';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import { type WaterfallMetric, WATERFALL_METRIC_LABELS } from '../../data/network-columns';
 import type { InspectorRowWithFires } from '../../data/inspector-row-projection';
 import {
@@ -14,6 +14,7 @@ import {
   NETWORK_SORT_MODE_COMPARATORS,
   type NetworkSortMode,
 } from '../../data/network-sort-modes';
+import { useWindowViewChoice } from '../../data/window-view-choices';
 import { COLUMN_DEFS, type ColumnDef } from './columns';
 import { NetworkSortMenu } from './NetworkSortMenu';
 import { NETWORK_VIEW_MENU_KEYS, NetworkViewMenu } from './NetworkViewMenu';
@@ -53,6 +54,8 @@ export interface NetworkViewApi {
   sortRows: (rows: readonly InspectorRowWithFires[]) => InspectorRowWithFires[];
 }
 
+const NO_NESTED_LEVELS: readonly NetworkCustomNestedLevel[] = [];
+
 /**
  * The network view-options axis: layout (compact), the sort selection
  * (column / mode / custom-nested), and the fire-dot toggle — all of which
@@ -72,8 +75,9 @@ export function useNetworkView(): NetworkViewApi {
   const [waterfallTimestampTz, setWaterfallTimestampTz] = useSetting('devpanelNetwork.waterfallTimestampTz');
   const [waterfallExplainValue, setWaterfallExplainValue] = useSetting('devpanelNetwork.waterfallExplainValue');
   const [waterfallPopoverLayout, setWaterfallPopoverLayout] = useSetting('devpanelNetwork.waterfallPopoverLayout');
-  // Custom-nested levels are session-scoped scratch state.
-  const [customNested, setCustomNested] = useState<NetworkCustomNestedLevel[]>([]);
+  // The custom-nested levels are no setting: they are the window's own
+  // (`window-view-choices`), as built on every tab the panel inspects.
+  const [customNested, setCustomNested] = useWindowViewChoice('networkCustomNested', NO_NESTED_LEVELS);
   const compact = layout === 'compact';
   const viewMenuModified = useModifiedSettings(NETWORK_VIEW_MENU_KEYS);
 
@@ -119,8 +123,8 @@ export function useNetworkView(): NetworkViewApi {
     resetSortBy();
     resetSortDir();
     resetWaterfallMetric();
-    setCustomNested([]);
-  }, [resetSortKind, resetSortMode, resetSortBy, resetSortDir, resetWaterfallMetric]);
+    setCustomNested(NO_NESTED_LEVELS);
+  }, [resetSortKind, resetSortMode, resetSortBy, resetSortDir, resetWaterfallMetric, setCustomNested]);
 
   const toggleShowFireDots = useCallback(() => setShowFireDots(!showFireDots), [showFireDots, setShowFireDots]);
   const toggleExplainValue = useCallback(

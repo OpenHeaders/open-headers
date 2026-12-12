@@ -99,9 +99,9 @@ export type DevpanelNetworkWaterfallPopoverLayoutSetting = v.InferOutput<typeof 
 /**
  * The Custom (nested) sort level list is NOT persisted via the
  * settings registry — the registry's value layer is typed-scalar, not
- * arbitrary JSON. The list lives in TrafficList's local state alongside
- * the per-session column widths, matching the same "session-scoped
- * scratch" pattern. If we later want it durable, switch to a
+ * arbitrary JSON. The list lives with the panel window's own choices
+ * (`window-view-choices`): kept for as long as the window's page, on
+ * every tab it inspects. If we later want it durable, switch to a
  * JSON-serialized `string` setting + parse/validate at boundaries.
  */
 export interface NetworkCustomNestedLevel {

@@ -29,6 +29,20 @@ export type ThrottlePresetKey =
 
 export type ThrottleProfileKey = 'none' | 'custom' | ThrottlePresetKey;
 
+/** The Custom profile's form as typed: kbit/s down and up, ms of latency. */
+export interface CustomThrottleDraft {
+  readonly downloadKbit: number;
+  readonly uploadKbit: number;
+  readonly latencyMs: number;
+}
+
+/** The form before anything is typed into it. */
+export const DEFAULT_CUSTOM_THROTTLE_DRAFT: CustomThrottleDraft = {
+  downloadKbit: 1000,
+  uploadKbit: 1000,
+  latencyMs: 0,
+};
+
 export interface ThrottlePreset {
   readonly key: ThrottlePresetKey;
   readonly label: string;
