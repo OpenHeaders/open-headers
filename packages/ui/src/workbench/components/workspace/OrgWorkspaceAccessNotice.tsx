@@ -35,7 +35,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useIdentitySnapshot } from '../../../shared/hooks/useIdentitySnapshot';
 import { openServerPage, serverPageForOrg } from '../../../shared/workspace-org/server-page';
-import { renderWorkspacePrefix } from './workspace-prefix';
+import { workspaceToast } from './workspace-toast';
 
 // Grants announced at least once on this browser. A fresh login
 // re-syncs the same workspace down every time, so without a durable
@@ -82,17 +82,6 @@ function writeDismissedBanners(set: Set<string>): void {
     // Storage unavailable — the banner simply returns next session.
   }
 }
-
-// Compact single-line toast text — small fonts, truncate long
-// workspace names with an ellipsis rather than wrapping.
-const ONE_LINE: React.CSSProperties = {
-  display: 'block',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-};
-const TOAST_TITLE_STYLE: React.CSSProperties = { ...ONE_LINE, fontSize: 13, fontWeight: 600 };
-const TOAST_DESC_STYLE: React.CSSProperties = { ...ONE_LINE, fontSize: 12 };
 
 interface OrgWorkspaceAccessNoticeProps {
   workspaces: ExtensionWorkspace[];
@@ -151,23 +140,13 @@ const OrgWorkspaceAccessNotice: React.FC<OrgWorkspaceAccessNoticeProps> = ({
       const toastKey = `org-workspace-arrival-${ws.id}`;
       notification.success({
         key: toastKey,
-        placement: 'bottomRight',
-        style: { width: 380 },
-        title: (
-          <span style={TOAST_TITLE_STYLE}>
-            {alreadyActive
-              ? t('workbench.workspace.grant.arrivedActiveTitle')
-              : t('workbench.workspace.grant.arrivedTitle')}
-          </span>
-        ),
-        description: (
-          <span
-            style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-            data-testid={`org-workspace-arrival-${ws.id}`}
-          >
-            {renderWorkspacePrefix({ icon: ws.icon, color: ws.color }, token, { size: 16 })}
-            <span style={TOAST_DESC_STYLE}>{ws.name}</span>
-          </span>
+        ...workspaceToast(
+          alreadyActive
+            ? t('workbench.workspace.grant.arrivedActiveTitle')
+            : t('workbench.workspace.grant.arrivedTitle'),
+          ws,
+          token,
+          `org-workspace-arrival-${ws.id}`,
         ),
         btn: alreadyActive ? undefined : (
           <Button

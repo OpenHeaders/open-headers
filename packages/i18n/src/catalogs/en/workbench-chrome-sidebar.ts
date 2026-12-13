@@ -5,7 +5,7 @@
  * keyed values.
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -252,6 +252,25 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.discardFailed': 'Could not discard, so nothing was removed.',
   'workbench.activityFeed.notAccepted.emptyTitle': 'Nothing kept',
   'workbench.activityFeed.notAccepted.emptyHint': 'A change the server does not accept is kept here for 30 days.',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} change not accepted',
+      other: '{count} changes not accepted',
+    }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': 'Workspace kept as your own copy',
+  'workbench.activityFeed.notAccepted.told.show': 'Show',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: '{count} change not accepted in {name}',
+        other: '{count} changes not accepted in {name}',
+      }),
+      { name: String(name) },
+    ),
+  'workbench.activityFeed.notAccepted.told.notifBody': 'Undone here and kept on this device for 30 days.',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': '{name} kept as your own copy',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody':
+    'The server did not accept this workspace, so it is now your own copy.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

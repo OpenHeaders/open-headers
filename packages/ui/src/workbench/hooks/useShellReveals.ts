@@ -7,6 +7,7 @@
 
 import { useEffect } from 'react';
 import { subscribeGitPanelReveal } from '../data/git-panel-reveal';
+import { subscribeNotAcceptedReveal } from '../data/not-accepted-reveal';
 import { takeServerAdminLanding } from '../data/server-admin-landing';
 import { subscribeServerAdminReveal } from '../data/server-admin-reveal';
 import { subscribeSettingsReveal } from '../data/settings-reveal';
@@ -44,6 +45,17 @@ export function useShellReveals({ tl, sidebarState, openSettings, openServerAdmi
       subscribeWorkflowStatusReveal(() => {
         if (tl.state.hidden.includes('workflow-status')) tl.restoreWindow('workflow-status');
         tl.activateWindow('workflow-status');
+      }),
+    [tl],
+  );
+
+  // A told refusal's Show: front Activity — a hidden one is restored
+  // first; the mounted panel takes the parked workspace's list.
+  useEffect(
+    () =>
+      subscribeNotAcceptedReveal(() => {
+        if (tl.state.hidden.includes('activity')) tl.restoreWindow('activity');
+        tl.activateWindow('activity');
       }),
     [tl],
   );

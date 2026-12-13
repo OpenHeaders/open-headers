@@ -22,7 +22,7 @@
  * other (элемент / элемента / элементов, папка / папки / папок).
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -288,6 +288,29 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.discardFailed': 'Отбросить не удалось: ничего не удалено.',
   'workbench.activityFeed.notAccepted.emptyTitle': 'Ничего не сохранено',
   'workbench.activityFeed.notAccepted.emptyHint': 'Изменение, которое сервер не принял, хранится здесь 30 дней.',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} изменение не принято',
+      few: '{count} изменения не приняты',
+      many: '{count} изменений не принято',
+      other: '{count} изменений не принято',
+    }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': 'Рабочее пространство сохранено как ваша копия',
+  'workbench.activityFeed.notAccepted.told.show': 'Показать',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: '{count} изменение не принято в {name}',
+        few: '{count} изменения не приняты в {name}',
+        many: '{count} изменений не принято в {name}',
+        other: '{count} изменений не принято в {name}',
+      }),
+      { name: String(name) },
+    ),
+  'workbench.activityFeed.notAccepted.told.notifBody': 'Отменено здесь и хранится на этом устройстве 30 дней.',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': 'Рабочее пространство {name} сохранено как ваша копия',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody':
+    'Сервер не принял это рабочее пространство, поэтому теперь это ваша копия.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

@@ -16,7 +16,7 @@
  * sandwich takes 항목을 as the head noun after the bold name.
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -254,6 +254,18 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.discardFailed': '버리지 못해 아무것도 제거되지 않았습니다.',
   'workbench.activityFeed.notAccepted.emptyTitle': '보관된 변경이 없습니다',
   'workbench.activityFeed.notAccepted.emptyHint': '서버가 수락하지 않은 변경은 여기에 30일 동안 보관됩니다.',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '변경 {count}개가 수락되지 않음' }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': '워크스페이스가 내 사본으로 보관됨',
+  'workbench.activityFeed.notAccepted.told.show': '표시',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(plural(locale, Number(count), { other: '{name} 워크스페이스에서 변경 {count}개가 수락되지 않음' }), {
+      name: String(name),
+    }),
+  'workbench.activityFeed.notAccepted.told.notifBody': '여기서는 실행 취소되었으며 이 기기에 30일 동안 보관됩니다.',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': '{name} 워크스페이스가 내 사본으로 보관됨',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody':
+    '서버가 이 워크스페이스를 수락하지 않아 이제 내 사본이 되었습니다.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

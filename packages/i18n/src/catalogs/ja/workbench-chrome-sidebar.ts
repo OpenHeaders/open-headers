@@ -16,7 +16,7 @@
  * from chrome.
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -256,6 +256,18 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.discardFailed': '破棄できなかったため、何も削除されていません。',
   'workbench.activityFeed.notAccepted.emptyTitle': '保持中の変更はありません',
   'workbench.activityFeed.notAccepted.emptyHint': 'サーバーが受け入れなかった変更は、ここに30日間保持されます。',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 件の変更が受理されませんでした' }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': 'ワークスペースは自分のコピーとして保持されました',
+  'workbench.activityFeed.notAccepted.told.show': '表示',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(plural(locale, Number(count), { other: '{name} で {count} 件の変更が受理されませんでした' }), {
+      name: String(name),
+    }),
+  'workbench.activityFeed.notAccepted.told.notifBody': 'ここでは取り消され、このデバイスに30日間保持されます。',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': '{name} は自分のコピーとして保持されました',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody':
+    'サーバーがこのワークスペースを受け入れなかったため、自分のコピーになりました。',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

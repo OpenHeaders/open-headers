@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+/**
+ * What a page says of a "Not accepted" record, and what this browser
+ * remembers having said. Pins:
+ *   - a record with no entry, and one whose entries were all said, has
+ *     no telling;
+ *   - a telling counts the entries not yet said, holds their marks and
+ *     the latest refusal's time;
+ *   - a kept copy among them makes it the telling of a workspace kept;
+ *   - a mark is of a workspace, an item and a refusal's time: the same
+ *     item refused later, or in another workspace, is not yet said;
+ *   - the marks live in the browser's storage, read back by any page;
+ *     unreadable storage reads as nothing said; the newest marks are
+ *     the ones kept.
+ */
+
+import {
+  EXTENSION_WORKSPACE_ENTITY_TYPE,
+  type MutationEnvelope,
+  type NotAcceptedEntry,
+  REQUEST_ENTITY_TYPE,
+} from '@openheaders/core/sync';
+import { notAcceptedTellingOf } from '@openheaders/ui/workbench/components/panels/not-accepted/telling';
+import {
+  markNotAcceptedTold,
+  notAcceptedToldMark,
+  readNotAcceptedTold,
+} from '@openheaders/ui/workbench/components/panels/not-accepted/told-on-this-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+const JOHN = '01900000-0000-7000-8000-0000000000e1';
+
+/** A rename John Doe made in the workbench of this host. */
+function rename(type: string, id: string): MutationEnvelope {
+  return {
+    mutationId: `m-${id}`,
+    hlc: { physicalMs: 1, logical: 0, nodeId: 'workbench-john' },
+    origin: { surfaceId: 'workbench', deviceId: 'device-john', userId: JOHN },
+    workspaceId: 'ws-team',
+    orgId: 'org-test',
+    mutatorVersion: 1,
+    body: { kind: 'setField', type, id, path: 'name', value: 'renamed' },
+  };
+}
+
+const kept = (id: string, refusedAt: number): NotAcceptedEntry => ({
+  itemType: REQUEST_ENTITY_TYPE,
+  itemId: id,
+  name: id,
+  writes: [rename(REQUEST_ENTITY_TYPE, id)],
+  refusedAt,
+});
+
+const keptCopy = (id: string, refusedAt: number): NotAcceptedEntry => ({
+  itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
+  itemId: id,
+  name: 'Team API',
+  writes: [rename(EXTENSION_WORKSPACE_ENTITY_TYPE, id)],
+  refusedAt,
+  keptAsCopy: true,
+});
+
+const NOTHING_SAID: ReadonlySet<string> = new Set();
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe("a page's telling of a record", () => {
+  it('has none for a record with no entry, and none once every entry was said', () => {
+    const entries = [kept('req-login', 2_000), kept('req-search', 1_000)];
+    const said = new Set(entries.map((entry) => notAcceptedToldMark('ws-team', entry)));
+
+    expect(notAcceptedTellingOf('ws-team', [], NOTHING_SAID)).toBeNull();
+    expect(notAcceptedTellingOf('ws-team', entries, said)).toBeNull();
+  });
+
+  it('counts the entries not yet said, with their marks and the latest refusal', () => {
+    const login = kept('req-login', 2_000);
+    const search = kept('req-search', 3_000);
+    const signup = kept('req-signup', 1_000);
+    const said = new Set([notAcceptedToldMark('ws-team', signup)]);
+
+    expect(notAcceptedTellingOf('ws-team', [login, search, signup], said)).toEqual({
+      kind: 'changes',
+      count: 2,
+      marks: [notAcceptedToldMark('ws-team', login), notAcceptedToldMark('ws-team', search)],
+      refusedAt: 3_000,
+    });
+  });
+
+  it('is of a workspace kept where a kept copy is among the entries not yet said', () => {
+    const copy = keptCopy('ws-copy', 5_000);
+    const moved = kept('req-login', 2_000);
+
+    expect(notAcceptedTellingOf('ws-copy', [copy, moved], NOTHING_SAID)).toMatchObject({
+      kind: 'kept-copy',
+      count: 2,
+      refusedAt: 5_000,
+    });
+    expect(
+      notAcceptedTellingOf('ws-copy', [copy, moved], new Set([notAcceptedToldMark('ws-copy', copy)])),
+    ).toMatchObject({ kind: 'changes', count: 1 });
+  });
+
+  it('takes an item refused later, or in another workspace, as not yet said', () => {
+    const first = kept('req-login', 2_000);
+    const said = new Set([notAcceptedToldMark('ws-team', first)]);
+
+    expect(notAcceptedTellingOf('ws-team', [kept('req-login', 9_000)], said)).toMatchObject({ count: 1 });
+    expect(notAcceptedTellingOf('ws-other', [first], said)).toMatchObject({ count: 1 });
+  });
+});
+
+describe('what this browser has said', () => {
+  it('is kept in its storage and read back', () => {
+    expect(readNotAcceptedTold().size).toBe(0);
+
+    markNotAcceptedTold(['a', 'b']);
+    markNotAcceptedTold(['b', 'c']);
+
+    expect([...readNotAcceptedTold()]).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reads as nothing said where the storage holds something else', () => {
+    window.localStorage.setItem('oh.notAcceptedTold', '{not json');
+    expect(readNotAcceptedTold().size).toBe(0);
+
+    window.localStorage.setItem('oh.notAcceptedTold', JSON.stringify({ a: 1 }));
+    expect(readNotAcceptedTold().size).toBe(0);
+
+    window.localStorage.setItem('oh.notAcceptedTold', JSON.stringify(['a', 7, null, 'b']));
+    expect([...readNotAcceptedTold()]).toEqual(['a', 'b']);
+  });
+
+  it('keeps the newest five hundred marks', () => {
+    const marks = Array.from({ length: 510 }, (_, index) => `mark-${index}`);
+
+    markNotAcceptedTold(marks);
+
+    const held = readNotAcceptedTold();
+    expect(held.size).toBe(500);
+    expect(held.has('mark-9')).toBe(false);
+    expect(held.has('mark-10')).toBe(true);
+    expect(held.has('mark-509')).toBe(true);
+  });
+});

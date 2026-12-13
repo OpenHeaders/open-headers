@@ -95,6 +95,7 @@ import { useBreadcrumbRename } from './hooks/useBreadcrumbRename';
 import { useCreateEnvironment } from './hooks/useCreateEnvironment';
 import { useCreateRequestOfKind } from './hooks/useCreateRequestOfKind';
 import { useHostShellCommands } from './hooks/useHostShellCommands';
+import { useNotAcceptedTelling } from './hooks/useNotAcceptedTelling';
 import { useOpenersFromAnywhere } from './hooks/useOpenersFromAnywhere';
 import { useSettingsOpener } from './hooks/useSettingsOpener';
 import { useShellReveals } from './hooks/useShellReveals';
@@ -630,6 +631,10 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
 
   // ── Workspace switch with dirty-draft guard ────────────────────
   const handleSwitchWorkspace = useSwitchWorkspaceWithDraftGuard({ allTabs, perTab, workspacesApi });
+
+  // What the server did not accept, said from the "Not accepted"
+  // records: of the workspace this page shows and of any other.
+  useNotAcceptedTelling({ shownWorkspaceId: editingScopeWorkspaceId, switchWorkspace: handleSwitchWorkspace });
 
   // ── Migration pull — background-task tenant ────────────────────
   //

@@ -14,7 +14,7 @@
  * activity feed carried from shared mints).
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -243,6 +243,17 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.discardFailed': '无法丢弃，未移除任何内容。',
   'workbench.activityFeed.notAccepted.emptyTitle': '没有保留的更改',
   'workbench.activityFeed.notAccepted.emptyHint': '服务器不接受的更改会在此处保留 30 天。',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), { other: '{count} 项更改未被接受' }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': '工作区已保留为你自己的副本',
+  'workbench.activityFeed.notAccepted.told.show': '显示',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(plural(locale, Number(count), { other: '“{name}”中有 {count} 项更改未被接受' }), {
+      name: String(name),
+    }),
+  'workbench.activityFeed.notAccepted.told.notifBody': '已在此处撤销，并在此设备上保留 30 天。',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': '“{name}”已保留为你自己的副本',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody': '服务器未接受此工作区，因此它现在是你自己的副本。',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies

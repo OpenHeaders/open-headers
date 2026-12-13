@@ -26,7 +26,7 @@
  */
 
 import { App as AntApp, List, Spin } from 'antd';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ActivityEntry } from '@openheaders/core/sync';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
@@ -35,6 +35,7 @@ import { useNotAcceptedEntries } from '@openheaders/ui/shared/hooks/readers/useN
 import { useActivityFeed } from '@openheaders/ui/shared/hooks/activity/useActivityFeed';
 import { useActivityMutes } from '@openheaders/ui/shared/hooks/activity/useActivityMutes';
 import { humanizeRevertReason, useActivityRevert } from '@openheaders/ui/shared/hooks/activity/useActivityRevert';
+import { subscribeNotAcceptedReveal, takeNotAcceptedReveal } from '../../data/not-accepted-reveal';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { groupActivityEntriesByMutation } from './activity-feed-group';
 import ActivityFeedCard from './ActivityFeedCard';
@@ -74,6 +75,16 @@ const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, on
   // workspace opens on what others changed.
   const [notAcceptedChosenIn, setNotAcceptedChosenIn] = useState<string | null>(null);
   const onNotAccepted = workspaceId !== null && notAcceptedChosenIn === workspaceId;
+  // A told refusal's Show names its workspace: the window that shows it
+  // takes the ask once, whether it was mounted at the press or after.
+  useEffect(() => {
+    if (workspaceId === null) return;
+    const take = (): void => {
+      if (takeNotAcceptedReveal(workspaceId)) setNotAcceptedChosenIn(workspaceId);
+    };
+    take();
+    return subscribeNotAcceptedReveal(take);
+  }, [workspaceId]);
   const { entries, isLoading, markRead } = useActivityFeed(workspaceId);
   const { isMuted, mute, unmute } = useActivityMutes(workspaceId);
   const { revert } = useActivityRevert(workspaceId);

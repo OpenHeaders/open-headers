@@ -24,7 +24,7 @@
  * the overview tags take a colon frame (active: {count}).
  */
 
-import { plural } from '../../runtime';
+import { formatMessage, plural } from '../../runtime';
 import type { Catalog } from '../../types';
 
 export const workbenchChromeSidebar = {
@@ -284,6 +284,28 @@ export const workbenchChromeSidebar = {
   'workbench.activityFeed.notAccepted.emptyTitle': 'Nimic păstrat',
   'workbench.activityFeed.notAccepted.emptyHint':
     'O modificare pe care serverul nu o acceptă este păstrată aici timp de 30 de zile.',
+  'workbench.activityFeed.notAccepted.told.title': ({ count }, locale) =>
+    plural(locale, Number(count), {
+      one: '{count} modificare neacceptată',
+      few: '{count} modificări neacceptate',
+      other: '{count} de modificări neacceptate',
+    }),
+  'workbench.activityFeed.notAccepted.told.copyTitle': 'Spațiu de lucru păstrat ca propria dvs. copie',
+  'workbench.activityFeed.notAccepted.told.show': 'Afișare',
+  'workbench.activityFeed.notAccepted.told.notifTitle': ({ count, name }, locale) =>
+    formatMessage(
+      plural(locale, Number(count), {
+        one: '{count} modificare neacceptată în {name}',
+        few: '{count} modificări neacceptate în {name}',
+        other: '{count} de modificări neacceptate în {name}',
+      }),
+      { name: String(name) },
+    ),
+  'workbench.activityFeed.notAccepted.told.notifBody':
+    'Anulate aici și păstrate pe acest dispozitiv timp de 30 de zile.',
+  'workbench.activityFeed.notAccepted.told.copyNotifTitle': '{name} a fost păstrat ca propria dvs. copie',
+  'workbench.activityFeed.notAccepted.told.copyNotifBody':
+    'Serverul nu a acceptat acest spațiu de lucru, așa că acum este propria dvs. copie.',
 
   // ── Overview tabs (collection / folder, all three families). The
   // folder-suffix chunks carry their leading '· ' — the JSX supplies
