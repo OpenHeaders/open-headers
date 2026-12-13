@@ -42,7 +42,8 @@ export const onboarding = {
   'onboarding.allow.title': 'Lăsați Open Headers să lucreze pe site-urile dumneavoastră',
   'onboarding.allow.text':
     'Safari întreabă înainte ca o extensie să poată citi sau modifica un site. Până când permiteți, nicio regulă nu rulează acolo.',
-  'onboarding.allow.step1': 'Deschideți Configurările Safari, alegeți Extensii, apoi Open Headers.',
+  'onboarding.allow.step1':
+    'În bara de meniu, alegeți Safari, apoi Configurări, apoi Extensii și selectați Open Headers.',
   'onboarding.allow.step2': 'Apăsați „Permiteți mereu pe orice site web”, apoi confirmați.',
   'onboarding.allow.allowed': 'Permis pe orice site web',
   'onboarding.allow.notAllowed': 'Încă nepermis',

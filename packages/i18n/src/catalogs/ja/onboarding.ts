@@ -41,7 +41,7 @@ export const onboarding = {
   'onboarding.allow.title': 'Open Headers をサイトで使えるようにする',
   'onboarding.allow.text':
     'Safari は、機能拡張がサイトを読み取ったり変更したりする前に確認します。許可するまで、そのサイトではルールは動作しません。',
-  'onboarding.allow.step1': 'Safari の「設定」を開き、「機能拡張」から Open Headers を選びます。',
+  'onboarding.allow.step1': 'メニューバーで「Safari」、「設定」、「機能拡張」の順に選び、Open Headers を選びます。',
   'onboarding.allow.step2': '「すべてのウェブサイトで常に許可」を押して、確認します。',
   'onboarding.allow.allowed': 'すべてのウェブサイトで許可済み',
   'onboarding.allow.notAllowed': 'まだ許可されていません',

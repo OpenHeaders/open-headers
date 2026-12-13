@@ -42,7 +42,8 @@ export const onboarding = {
   'onboarding.allow.title': 'Разрешите Open Headers работать на ваших сайтах',
   'onboarding.allow.text':
     'Safari спрашивает, прежде чем расширение сможет читать или изменять сайт. Пока вы не разрешите, правила там не работают.',
-  'onboarding.allow.step1': 'Откройте настройки Safari, выберите «Расширения», затем Open Headers.',
+  'onboarding.allow.step1':
+    'В строке меню выберите Safari, затем «Настройки», затем «Расширения» и выберите Open Headers.',
   'onboarding.allow.step2': 'Нажмите «Разрешать всегда на каждом сайте» и подтвердите.',
   'onboarding.allow.allowed': 'Разрешено на каждом сайте',
   'onboarding.allow.notAllowed': 'Пока не разрешено',

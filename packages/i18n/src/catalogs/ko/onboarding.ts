@@ -41,7 +41,8 @@ export const onboarding = {
   'onboarding.allow.title': '사이트에서 Open Headers 사용하기',
   'onboarding.allow.text':
     'Safari 브라우저는 확장 프로그램이 사이트를 읽거나 변경하기 전에 묻습니다. 허용하기 전에는 그 사이트에서 규칙이 실행되지 않습니다.',
-  'onboarding.allow.step1': 'Safari 설정을 열고 확장 프로그램에서 Open Headers 항목을 선택합니다.',
+  'onboarding.allow.step1':
+    '메뉴 막대에서 Safari, 설정, 확장 프로그램 순서로 선택한 다음 Open Headers 항목을 선택합니다.',
   'onboarding.allow.step2': '“모든 웹사이트에서 항상 허용”을 누른 다음 확인합니다.',
   'onboarding.allow.allowed': '모든 웹사이트에서 허용됨',
   'onboarding.allow.notAllowed': '아직 허용되지 않음',

@@ -42,7 +42,8 @@ export const onboarding = {
   'onboarding.allow.title': 'Lass Open Headers auf deinen Websites arbeiten',
   'onboarding.allow.text':
     'Safari fragt, bevor eine Erweiterung eine Website lesen oder ändern darf. Bis du es erlaubst, läuft dort keine Regel.',
-  'onboarding.allow.step1': 'Öffne die Einstellungen von Safari, wähle „Erweiterungen“ und dann Open Headers.',
+  'onboarding.allow.step1':
+    'Wähle in der Menüleiste „Safari“, dann „Einstellungen“, dann „Erweiterungen“ und dort Open Headers.',
   'onboarding.allow.step2': 'Klicke auf „Auf jeder Website immer erlauben“ und bestätige.',
   'onboarding.allow.allowed': 'Auf jeder Website erlaubt',
   'onboarding.allow.notAllowed': 'Noch nicht erlaubt',

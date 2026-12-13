@@ -40,7 +40,7 @@ export const onboarding = {
   // ── Step 1 in Safari: allow it on websites ─────────────────────────
   'onboarding.allow.title': '让 Open Headers 在你的网站上工作',
   'onboarding.allow.text': 'Safari 会在扩展读取或更改网站之前询问。在你允许之前，规则不会在该网站上运行。',
-  'onboarding.allow.step1': '打开 Safari 的“设置”，选择“扩展”，然后选择 Open Headers。',
+  'onboarding.allow.step1': '在菜单栏中依次选择“Safari”“设置”“扩展”，然后选择 Open Headers。',
   'onboarding.allow.step2': '点击“在每个网站上始终允许”，然后确认。',
   'onboarding.allow.allowed': '已在每个网站上允许',
   'onboarding.allow.notAllowed': '尚未允许',

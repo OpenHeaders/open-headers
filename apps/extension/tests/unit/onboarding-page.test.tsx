@@ -331,7 +331,7 @@ describe('allowing it on websites, where the browser asks first', () => {
   it('is two presses in Safari’s Settings, with no browser toolbar drawn', () => {
     render(<Onboarding allowed={false} />);
     expect(lines()).toEqual([
-      'Open Safari’s Settings, choose Extensions, then Open Headers.',
+      'In the menu bar, choose Safari, then Settings, then Extensions, and pick Open Headers.',
       'Press Always Allow on Every Website, then confirm it.',
     ]);
     expect(state()).toBe('Not allowed yet');

@@ -43,7 +43,7 @@ export const onboarding = {
   'onboarding.allow.title': 'Let Open Headers work on your sites',
   'onboarding.allow.text':
     'Safari asks before an extension may read or change a site. Until you allow it, no rule runs there.',
-  'onboarding.allow.step1': 'Open Safari’s Settings, choose Extensions, then Open Headers.',
+  'onboarding.allow.step1': 'In the menu bar, choose Safari, then Settings, then Extensions, and pick Open Headers.',
   'onboarding.allow.step2': 'Press Always Allow on Every Website, then confirm it.',
   'onboarding.allow.allowed': 'Allowed on every website',
   'onboarding.allow.notAllowed': 'Not allowed yet',
