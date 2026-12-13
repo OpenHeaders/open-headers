@@ -32,6 +32,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Not pinned yet',
   'onboarding.pin.menuTitle': 'Extensions',
   'onboarding.pin.menuManage': 'Manage extensions',
+  'onboarding.pin.edge.menuManage': 'Manage Extensions',
+  'onboarding.pin.firefox.step2': 'Press the three dots beside Open Headers.',
+  'onboarding.pin.firefox.step3': 'Choose Pin to Toolbar.',
+  'onboarding.pin.firefox.menuPin': 'Pin to Toolbar',
+  'onboarding.pin.firefox.menuManageOne': 'Manage Extension',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Rules change what a page sends and gets back',

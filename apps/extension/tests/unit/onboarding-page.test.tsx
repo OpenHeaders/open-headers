@@ -11,7 +11,10 @@
  *     this page: a new rule, a new request, Migrate, the workspace;
  *   - a person who may not make a thing is not offered it, and the
  *     workspace still opens;
- *   - the pin's state is said only where the browser has an answer.
+ *   - the pin's state is said only where the browser has an answer;
+ *   - the first card draws the person's own browser: Chrome's where none
+ *     is named, Edge's bar and menu under Chrome's two lines, Firefox's
+ *     three presses, and in Firefox, once pinned, no panel.
  */
 
 import Onboarding, { type OnboardingOffers } from '@openheaders/ui/onboarding/Onboarding';
@@ -206,5 +209,90 @@ describe('the pin', () => {
     expect(state()).toBe('Pinned to the toolbar');
     expect(browser().dataset.pinned).toBe('true');
     expect(browser().querySelector('.onb-brw-bar img')).not.toBeNull();
+  });
+});
+
+describe('the pin, in the person’s own browser', () => {
+  const OPEN_THE_MENU = 'Open the Extensions menu, the puzzle piece beside the address bar.';
+  const state = (): string | null => screen.queryByTestId('onboarding-pin-state')?.textContent ?? null;
+  const browser = (): HTMLElement => document.querySelector<HTMLElement>('.onb-brw')!;
+  const lines = (): string[] => [...card().querySelectorAll('.onb-pinsteps li')].map((line) => line.textContent ?? '');
+  const presses = (): string[] => [...browser().querySelectorAll('.onb-brw-n')].map((n) => n.textContent ?? '');
+  const bar = (): Element[] => [...browser().querySelectorAll('.onb-brw-bar > *')];
+  const mark = (within: string): string => browser().querySelector(`${within} svg`)?.innerHTML ?? '';
+
+  it('is Chrome’s where no browser is named', () => {
+    render(<Onboarding pinned={false} />);
+    const unnamed = card().innerHTML;
+    expect(browser().className).toBe('onb-sk onb-brw');
+    cleanup();
+    render(<Onboarding pinned={false} toolbar="chrome" />);
+    expect(card().innerHTML).toBe(unnamed);
+  });
+
+  it('is Edge’s bar and menu under Chrome’s two lines', () => {
+    const { rerender } = render(<Onboarding pinned={false} toolbar="edge" />);
+    expect(lines()).toEqual([OPEN_THE_MENU, 'Press the pin beside Open Headers.']);
+    expect(state()).toBe('Not pinned yet');
+    expect(presses()).toEqual(['1', '2']);
+    expect(browser().classList.contains('is-edge')).toBe(true);
+    // No forward arrow, and the bar ends in "…" right of the puzzle piece.
+    expect(browser().querySelector('.onb-brw-bar .onb-dim')).toBeNull();
+    expect(bar().at(-2)?.classList.contains('is-open')).toBe(true);
+    expect(bar().at(-1)?.querySelectorAll('circle')).toHaveLength(3);
+    // The row ends in the side panel, the pin and "…".
+    const controls = [...browser().querySelectorAll('.onb-brw-item > :not(img):not(.onb-grow)')];
+    expect(controls.map((control) => control.className)).toEqual(['onb-brw-ctl', 'onb-brw-pin', 'onb-brw-ctl']);
+    expect(controls[0]!.querySelector('rect')).not.toBeNull();
+    expect(controls[2]!.querySelectorAll('circle')).toHaveLength(3);
+    // The foot carries the bar's own puzzle piece.
+    expect(browser().querySelector('.onb-brw-manage')?.textContent).toBe('Manage Extensions');
+    expect(mark('.onb-brw-manage')).toBe(mark('.onb-brw-ic.is-open'));
+
+    rerender(<Onboarding pinned toolbar="edge" />);
+    expect(state()).toBe('Pinned to the toolbar');
+    expect(browser().dataset.pinned).toBe('true');
+    expect(bar().at(-3)?.querySelector('img')).not.toBeNull();
+  });
+
+  it('is Firefox’s three presses, the third in the menu the three dots open', () => {
+    render(<Onboarding pinned={false} toolbar="firefox" />);
+    expect(lines()).toEqual([OPEN_THE_MENU, 'Press the three dots beside Open Headers.', 'Choose Pin to Toolbar.']);
+    expect(state()).toBe('Not pinned yet');
+    expect(presses()).toEqual(['1', '2', '3']);
+    expect(browser().classList.contains('is-firefox')).toBe(true);
+    // The row has no pin: its three dots are the second press.
+    expect(browser().querySelector('.onb-brw-pin')).toBeNull();
+    const dots = browser().querySelector('.onb-brw-item .onb-brw-ctl.is-target');
+    expect(dots?.querySelectorAll('circle')).toHaveLength(3);
+    expect(dots?.querySelector('.onb-brw-n')?.textContent).toBe('2');
+    expect([...browser().querySelectorAll('.onb-brw-sub > div')].map((row) => row.textContent)).toEqual([
+      'Pin to Toolbar3',
+      'Manage Extension',
+    ]);
+    // The foot has no mark, and the bar ends in the menu's three lines.
+    expect(browser().querySelector('.onb-brw-manage')?.textContent).toBe('Manage extensions');
+    expect(browser().querySelector('.onb-brw-manage svg')).toBeNull();
+    expect(bar().at(-1)?.querySelector('circle')).toBeNull();
+    expect(bar().at(-2)?.classList.contains('is-open')).toBe(true);
+  });
+
+  it('is, in Firefox once pinned, the button right of the puzzle piece and no panel', () => {
+    render(<Onboarding pinned toolbar="firefox" />);
+    expect(state()).toBe('Pinned to the toolbar');
+    expect(lines()).toHaveLength(3);
+    expect(presses()).toEqual([]);
+    expect(browser().querySelector('.onb-brw-menu')).toBeNull();
+    expect(browser().querySelector('.onb-brw-sub')).toBeNull();
+    expect(browser().querySelector('.onb-brw-ic.is-open')).toBeNull();
+    expect(bar().at(-2)?.querySelector('img')).not.toBeNull();
+    expect(bar().at(-3)?.querySelector('svg')?.innerHTML).toContain('M3 5.5h2.6');
+  });
+
+  it('keeps Firefox’s three presses where Firefox cannot say whether it is pinned', () => {
+    render(<Onboarding pinned={null} toolbar="firefox" />);
+    expect(state()).toBeNull();
+    expect(lines()).toHaveLength(3);
+    expect(presses()).toEqual(['1', '2', '3']);
   });
 });

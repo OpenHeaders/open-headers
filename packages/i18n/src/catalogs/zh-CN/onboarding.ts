@@ -30,6 +30,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': '尚未固定',
   'onboarding.pin.menuTitle': '扩展程序',
   'onboarding.pin.menuManage': '管理扩展程序',
+  'onboarding.pin.edge.menuManage': '管理扩展程序',
+  'onboarding.pin.firefox.step2': '点击 Open Headers 旁边的三个点。',
+  'onboarding.pin.firefox.step3': '选择“固定到工具栏”。',
+  'onboarding.pin.firefox.menuPin': '固定到工具栏',
+  'onboarding.pin.firefox.menuManageOne': '管理扩展程序',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': '规则会更改页面发送和收到的内容',

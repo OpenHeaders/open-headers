@@ -31,6 +31,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Пока не закреплено',
   'onboarding.pin.menuTitle': 'Расширения',
   'onboarding.pin.menuManage': 'Управление расширениями',
+  'onboarding.pin.edge.menuManage': 'Управление расширениями',
+  'onboarding.pin.firefox.step2': 'Нажмите на три точки рядом с Open Headers.',
+  'onboarding.pin.firefox.step3': 'Выберите «Закрепить на панели инструментов».',
+  'onboarding.pin.firefox.menuPin': 'Закрепить на панели инструментов',
+  'onboarding.pin.firefox.menuManageOne': 'Управление расширением',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Правила меняют то, что страница отправляет и получает',

@@ -5,6 +5,7 @@
 
 import { AppstoreOutlined, BugOutlined, SisternodeOutlined } from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
+import type { MessageKey } from '@openheaders/i18n';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { ApiRequestsIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
 import type React from 'react';
@@ -18,6 +19,7 @@ import RequestSketch from './sketches/RequestSketch';
 import RuleSketch from './sketches/RuleSketch';
 import WorkflowSketch from './sketches/WorkflowSketch';
 import WorkspaceSketch from './sketches/WorkspaceSketch';
+import type { OnboardingToolbar } from './toolbar';
 
 const logoUrl = hostAssets.resolveUrl('images/logo-pixel.svg');
 
@@ -33,7 +35,16 @@ const LET_IN: readonly NetworkLine[] = [
 export interface StageProps {
   /** Whether the toolbar holds the button; null where the browser cannot say. */
   pinned: boolean | null;
+  /** The browser whose toolbar step 1 draws. */
+  toolbar: OnboardingToolbar;
 }
+
+/** The presses that pin the button in each browser, in the order its drawing numbers them. */
+const PIN_STEPS: Record<OnboardingToolbar, readonly MessageKey[]> = {
+  chrome: ['onboarding.pin.step1', 'onboarding.pin.step2'],
+  edge: ['onboarding.pin.step1', 'onboarding.pin.step2'],
+  firefox: ['onboarding.pin.step1', 'onboarding.pin.firefox.step2', 'onboarding.pin.firefox.step3'],
+};
 
 const Heading: React.FC<{ mark: React.ReactNode; title: string; text: string }> = ({ mark, title, text }) => (
   <>
@@ -47,7 +58,7 @@ const Tile: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span className="onb-mark is-tile">{children}</span>
 );
 
-const PinStage: React.FC<StageProps> = ({ pinned }) => {
+const PinStage: React.FC<StageProps> = ({ pinned, toolbar }) => {
   const t = useT();
   return (
     <>
@@ -59,8 +70,9 @@ const PinStage: React.FC<StageProps> = ({ pinned }) => {
       <div className="onb-two">
         <div>
           <ol className="onb-pinsteps">
-            <li>{t('onboarding.pin.step1')}</li>
-            <li>{t('onboarding.pin.step2')}</li>
+            {PIN_STEPS[toolbar].map((key) => (
+              <li key={key}>{t(key)}</li>
+            ))}
           </ol>
           {pinned !== null && (
             <div className={`onb-pinstate${pinned ? ' is-on' : ''}`} data-testid="onboarding-pin-state">
@@ -69,7 +81,7 @@ const PinStage: React.FC<StageProps> = ({ pinned }) => {
             </div>
           )}
         </div>
-        <BrowserPinSketch pinned={pinned === true} />
+        <BrowserPinSketch pinned={pinned === true} toolbar={toolbar} />
       </div>
     </>
   );

@@ -30,6 +30,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': '아직 고정되지 않음',
   'onboarding.pin.menuTitle': '확장 프로그램',
   'onboarding.pin.menuManage': '확장 프로그램 관리',
+  'onboarding.pin.edge.menuManage': '확장 프로그램 관리',
+  'onboarding.pin.firefox.step2': 'Open Headers 옆의 점 세 개를 누릅니다.',
+  'onboarding.pin.firefox.step3': '“도구 모음에 고정”을 선택합니다.',
+  'onboarding.pin.firefox.menuPin': '도구 모음에 고정',
+  'onboarding.pin.firefox.menuManageOne': '확장 프로그램 관리',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': '규칙은 페이지가 보내고 받는 내용을 바꿉니다',

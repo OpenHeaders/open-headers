@@ -31,6 +31,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Încă nefixat',
   'onboarding.pin.menuTitle': 'Extensii',
   'onboarding.pin.menuManage': 'Gestionați extensiile',
+  'onboarding.pin.edge.menuManage': 'Gestionați extensiile',
+  'onboarding.pin.firefox.step2': 'Apăsați cele trei puncte de lângă Open Headers.',
+  'onboarding.pin.firefox.step3': 'Alegeți „Fixează în bara de instrumente”.',
+  'onboarding.pin.firefox.menuPin': 'Fixează în bara de instrumente',
+  'onboarding.pin.firefox.menuManageOne': 'Gestionează extensia',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Regulile schimbă ce trimite și ce primește o pagină',

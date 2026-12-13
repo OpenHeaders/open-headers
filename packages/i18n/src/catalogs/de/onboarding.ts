@@ -31,6 +31,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Noch nicht angeheftet',
   'onboarding.pin.menuTitle': 'Erweiterungen',
   'onboarding.pin.menuManage': 'Erweiterungen verwalten',
+  'onboarding.pin.edge.menuManage': 'Erweiterungen verwalten',
+  'onboarding.pin.firefox.step2': 'Klicke auf die drei Punkte neben Open Headers.',
+  'onboarding.pin.firefox.step3': 'Wähle „An Symbolleiste anheften“.',
+  'onboarding.pin.firefox.menuPin': 'An Symbolleiste anheften',
+  'onboarding.pin.firefox.menuManageOne': 'Erweiterung verwalten',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Regeln ändern, was eine Seite sendet und zurückbekommt',

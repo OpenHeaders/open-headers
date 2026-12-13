@@ -953,6 +953,105 @@ body,
   display: none;
 }
 
+/* A control of the row that is not the pin, outlined where a press lands on it. */
+
+.onb-brw-ctl {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--onb-ink2);
+}
+
+.onb-brw-ctl svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.onb-brw-ctl.is-target {
+  outline: 2px solid var(--onb-accent);
+  outline-offset: 1px;
+}
+
+/* Edge: the puzzle piece stands left of "…", and the row holds three controls. */
+
+.onb-brw.is-edge .onb-brw-menu {
+  right: 76px;
+  width: 284px;
+  max-width: calc(100% - 84px);
+}
+
+/* Firefox: the panel's title is centred over a rule, and the three dots open a menu of their own. */
+
+.onb-brw.is-firefox .onb-brw-menu {
+  right: 56px;
+  max-width: calc(100% - 64px);
+}
+
+/* Where a narrow window shrinks the drawing, these two menus stay inside it and their words give way. */
+
+.onb-brw.is-edge .onb-brw-item .onb-grow,
+.onb-brw.is-firefox .onb-brw-item .onb-grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.onb-brw.is-edge .onb-brw-manage,
+.onb-brw.is-firefox .onb-brw-manage {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.onb-brw.is-firefox .onb-brw-menu-title {
+  margin-bottom: 6px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--onb-line2);
+  text-align: center;
+}
+
+.onb-brw-sub {
+  position: absolute;
+  top: 162px;
+  right: 12px;
+  min-width: 150px;
+  padding: 5px;
+  border: 1px solid var(--onb-line);
+  border-radius: 10px;
+  background: var(--onb-card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+
+.onb-brw-sub div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--onb-ink2);
+  white-space: nowrap;
+}
+
+.onb-brw-sub div.is-target {
+  outline: 2px solid var(--onb-accent);
+  outline-offset: -1px;
+  color: var(--onb-ink);
+  font-weight: 500;
+}
+
+.onb-brw-sub i {
+  width: 11px;
+  height: 11px;
+  border: 1.3px solid var(--onb-ink3);
+  border-radius: 3px;
+}
+
 /* ── step 2: before, the rule, after ───────────────────────────────── */
 
 .onb-prog {

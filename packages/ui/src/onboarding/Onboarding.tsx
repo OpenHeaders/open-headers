@@ -8,6 +8,7 @@ import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { ONBOARDING_STEP_TOTAL, ONBOARDING_STEPS, type OnboardingStepId } from './flow';
 import { STAGES } from './stages';
+import type { OnboardingToolbar } from './toolbar';
 
 const logoUrl = hostAssets.resolveUrl('images/logo-pixel.svg');
 
@@ -29,6 +30,8 @@ const CREATE: Partial<Record<OnboardingStepId, CreateAction>> = {
 export interface OnboardingProps {
   /** Whether the toolbar holds the button; null where the browser cannot say. */
   pinned: boolean | null;
+  /** The browser whose toolbar step 1 draws; Chrome's where nothing is handed in. */
+  toolbar?: OnboardingToolbar;
   /** Every offer where nothing is handed in. */
   offers?: OnboardingOffers;
 }
@@ -37,7 +40,7 @@ export interface OnboardingProps {
  * The page a new install opens on: a rail of four steps beside one card.
  * It makes nothing itself — each way out is a jump into the workspace.
  */
-const Onboarding: React.FC<OnboardingProps> = ({ pinned, offers = EVERY_POPUP_OFFER }) => {
+const Onboarding: React.FC<OnboardingProps> = ({ pinned, toolbar = 'chrome', offers = EVERY_POPUP_OFFER }) => {
   const t = useT();
   const [at, setAt] = useState(0);
   const last = ONBOARDING_STEPS.length - 1;
@@ -103,7 +106,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ pinned, offers = EVERY_POPUP_OF
           )}
         </nav>
         <main className="onb-card" data-step={step.id}>
-          <Stage pinned={pinned} />
+          <Stage pinned={pinned} toolbar={toolbar} />
           <div className="onb-go">
             {at === last ? (
               <button type="button" className="onb-btn" onClick={go({ kind: 'open-workspace' })}>

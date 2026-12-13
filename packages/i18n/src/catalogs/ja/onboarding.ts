@@ -30,6 +30,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'まだ固定されていません',
   'onboarding.pin.menuTitle': '拡張機能',
   'onboarding.pin.menuManage': '拡張機能を管理',
+  'onboarding.pin.edge.menuManage': '拡張機能を管理',
+  'onboarding.pin.firefox.step2': 'Open Headers の横にある 3 つの点を押します。',
+  'onboarding.pin.firefox.step3': '「ツールバーにピン留め」を選びます。',
+  'onboarding.pin.firefox.menuPin': 'ツールバーにピン留め',
+  'onboarding.pin.firefox.menuManageOne': '拡張機能を管理',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'ルールはページが送受信する内容を変更します',

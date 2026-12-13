@@ -31,6 +31,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Aún sin fijar',
   'onboarding.pin.menuTitle': 'Extensiones',
   'onboarding.pin.menuManage': 'Gestionar extensiones',
+  'onboarding.pin.edge.menuManage': 'Gestionar extensiones',
+  'onboarding.pin.firefox.step2': 'Pulsa los tres puntos junto a Open Headers.',
+  'onboarding.pin.firefox.step3': 'Elige «Fijar a la barra de herramientas».',
+  'onboarding.pin.firefox.menuPin': 'Fijar a la barra de herramientas',
+  'onboarding.pin.firefox.menuManageOne': 'Gestionar extensión',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Las reglas cambian lo que una página envía y recibe',

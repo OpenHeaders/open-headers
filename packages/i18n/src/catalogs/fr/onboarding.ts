@@ -31,6 +31,11 @@ export const onboarding = {
   'onboarding.pin.notPinned': 'Pas encore épinglé',
   'onboarding.pin.menuTitle': 'Extensions',
   'onboarding.pin.menuManage': 'Gérer les extensions',
+  'onboarding.pin.edge.menuManage': 'Gérer les extensions',
+  'onboarding.pin.firefox.step2': "Cliquez sur les trois points à côté d'Open Headers.",
+  'onboarding.pin.firefox.step3': "Choisissez « Épingler à la barre d'outils ».",
+  'onboarding.pin.firefox.menuPin': "Épingler à la barre d'outils",
+  'onboarding.pin.firefox.menuManageOne': "Gérer l'extension",
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': "Les règles modifient ce qu'une page envoie et reçoit",
