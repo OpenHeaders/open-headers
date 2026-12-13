@@ -13,6 +13,9 @@
  *       online it is off the sidebar and kept on this device.
  *   S1  A person who may make workspaces makes one online, and the
  *       server holds it.
+ *   S1b They make one offline and a collection inside it: back online
+ *       the server holds the workspace, the collection stands, and
+ *       nothing is told as not accepted.
  *   S2  A workspace made offline, the tab standing in it, that right
  *       taken back meanwhile: back online one toast says it was kept as
  *       the person's own copy, and the tab stays in the copy.
@@ -37,6 +40,7 @@ const COLLECTION_NAME = 'My Requests';
 const COLLECTION_MADE_INSIDE = 'New Requests Collection';
 const TEAM_WORKSPACE = 'Workspace';
 const WORKSPACE_SENT = 'Made online';
+const WORKSPACE_ALLOWED = 'Allowed while offline';
 const WORKSPACE_HELD = 'Stood in';
 const NOT_ACCEPTED = '1 change not accepted';
 const KEPT_AS_COPY = 'Workspace kept as your own copy';
@@ -268,6 +272,27 @@ test('S1 — a person who may make workspaces makes one online, and the server h
 
   await makeWorkspace(WORKSPACE_SENT);
   await expect.poll(workspacesAtTheServer, { timeout: 10_000 }).toContain(WORKSPACE_SENT);
+});
+
+test('S1b — a workspace made offline by a person who may, a collection made inside: back online the server holds it, the collection stands, and nothing is told as not accepted', async () => {
+  await page.context().setOffline(true);
+  await makeWorkspace(WORKSPACE_ALLOWED);
+  await toasts().filter({ hasText: WORKSPACE_ALLOWED }).getByRole('button', { name: 'Open workspace' }).click();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_ALLOWED));
+
+  await showRequestsView(page);
+  await page.getByTestId('sidebar-create-request').click();
+  await page.getByRole('menuitem', { name: /New Collection/ }).click();
+  const madeInside = page.getByText(COLLECTION_MADE_INSIDE, { exact: true });
+  await expect(madeInside).toBeVisible();
+
+  await comeBackOnline();
+
+  await expect.poll(workspacesAtTheServer, { timeout: 15_000 }).toContain(WORKSPACE_ALLOWED);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
+  await expect(madeInside).toBeVisible();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_ALLOWED));
 });
 
 test('S2 — a workspace made offline and stood in, that right taken back meanwhile: back online one toast says it was kept as a copy, and the tab stays in the copy', async () => {

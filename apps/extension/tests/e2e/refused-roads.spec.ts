@@ -12,6 +12,9 @@
  *     accepted, and Show opens the delete kept on this device;
  *   - he makes a request and is made a reader meanwhile: connected again
  *     it is off the sidebar and kept on this device;
+ *   - he makes a workspace and a collection inside it, still allowed to:
+ *     connected again the server holds the workspace, the collection
+ *     stands, and nothing is told as not accepted;
  *   - he makes a workspace and stands in it, and that right is taken
  *     back meanwhile: connected again one toast says it was kept as his
  *     own copy, and the tab stays in the copy.
@@ -45,6 +48,7 @@ const REQUEST_SENT = 'Made while connected';
 const REQUEST_HELD = 'Made while off';
 const TEAM_WORKSPACE = 'Workspace';
 const WORKSPACE_SENT = 'Made connected';
+const WORKSPACE_ALLOWED = 'Allowed while off';
 const WORKSPACE_HELD = 'Stood in';
 const NOT_ACCEPTED = '1 change not accepted';
 const KEPT_AS_COPY = 'Workspace kept as your own copy';
@@ -311,6 +315,27 @@ test('an owner who may make workspaces makes one connected, and the server holds
 
   await makeWorkspace(WORKSPACE_SENT);
   await expect.poll(workspacesAtTheServer, { timeout: 10_000 }).toContain(WORKSPACE_SENT);
+});
+
+test('a workspace made with the row off by an owner who may, a collection made inside: connected again the server holds it, the collection stands, and nothing is told as not accepted', async () => {
+  await turnTheRowOff();
+  await makeWorkspace(WORKSPACE_ALLOWED);
+  await toasts().filter({ hasText: WORKSPACE_ALLOWED }).getByRole('button', { name: 'Open workspace' }).click();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_ALLOWED));
+
+  await workbench.showRequestsSection();
+  await page.getByTestId('sidebar-create-request').click();
+  await page.getByRole('menuitem', { name: /New Collection/ }).click();
+  const madeInside = page.getByText(COLLECTION_MADE_INSIDE, { exact: true });
+  await expect(madeInside).toBeVisible();
+
+  await connectAgain();
+
+  await expect.poll(workspacesAtTheServer, { timeout: 10_000 }).toContain(WORKSPACE_ALLOWED);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
+  await expect(madeInside).toBeVisible();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_ALLOWED));
 });
 
 test('a workspace made with the row off and stood in, that right taken back meanwhile: connected again one toast says it was kept as a copy, and the tab stays in the copy', async () => {

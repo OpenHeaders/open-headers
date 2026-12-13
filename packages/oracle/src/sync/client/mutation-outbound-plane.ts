@@ -19,8 +19,9 @@
  *      one log, one cursor per backend).
  *
  * Reconnect-flush ({@link OutboundMutationPlane.flush}) drains one
- * backend's cursor in HLC order, re-runs the same gate, re-sends each
- * allowed envelope, and acks on success. An envelope the gate now
+ * backend's cursor in HLC order, puts the workspace list's writes ahead
+ * of every workspace's ({@link listWritesFirst}), re-runs the same gate,
+ * re-sends each allowed envelope, and acks on success. An envelope the gate now
  * withholds (echo / own-Org / revoked privilege) is ack-dropped rather
  * than re-flushed forever; one whose Org re-resolved to another backend
  * is re-routed to its new cursor (or ack-dropped when it resolves
@@ -32,7 +33,7 @@
  * ({@link OutboundMutationPlane.setWithheldSink}) as refused writes
  * ({@link RefusedWrites}), with the act not held: one write as it is
  * forwarded, a drain's writes together once the drain has ended — one
- * refusal a scope and act, in the order drained. A queued one is acked
+ * refusal a scope and act, in the order the flush took them. A queued one is acked
  * only after the sink has taken it, so a sink that rejects is handed it
  * again at the next flush. With no sink a withheld write is dropped in
  * silence. Every other layer's drop tells nobody.
@@ -53,6 +54,7 @@ import { evaluateOutboundEnvelope } from '../outbound-gate';
 import { prunePendingOutByPeerVector } from '../pending-out-prune';
 import type { PendingOutQueue } from '../pending-out-queue';
 import type { RefusedWrites, RefusedWritesSink } from '../refusal/refused-writes';
+import { listWritesFirst } from './flush-order';
 
 const SCOPE = 'SyncForwarder';
 
@@ -210,7 +212,9 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
         const sink = withheldSink;
         const acked: string[] = [];
         const withheld: WithheldWrite[] = [];
-        for await (const env of pendingQueue.drain(backendId)) {
+        const drained: MutationEnvelope[] = [];
+        for await (const env of pendingQueue.drain(backendId)) drained.push(env);
+        for (const env of listWritesFirst(drained)) {
           if (!port.isConnected(backendId)) break;
           const verdict = evaluateOutboundEnvelope(env);
           if (!verdict.allow) {
