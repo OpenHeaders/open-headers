@@ -85,7 +85,7 @@ const WorkflowSketch: React.FC = () => {
               >
                 <div className="onb-wf-node-h">
                   <Method name={node.kind} />
-                  <b>step{node.id}</b>
+                  <b>{`step${node.id}`}</b>
                   <em>{node.kind === 'MQTT' ? t('workbench.editors.live.run.action.listen') : call}</em>
                 </div>
                 <div className="onb-wf-node-b">

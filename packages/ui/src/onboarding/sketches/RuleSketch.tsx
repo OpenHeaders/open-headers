@@ -4,6 +4,7 @@ import { RuleMark, RuleSwitch } from './parts';
 
 export const SAMPLE_HOST = 'app.openheaders.com';
 export const LIVE_TOKEN = '{{live.token}}';
+const HEADER_NAME = 'Authorization';
 
 /**
  * A header rule's own window, to its name, its switch and what it sets.
@@ -21,7 +22,7 @@ const RuleSketch: React.FC<{ value: string; compact?: boolean }> = ({ value, com
       </div>
       <div className={`onb-row ${compact ? 'onb-mini-fields' : 'onb-rule-fields'}`}>
         {!compact && <span className="onb-field">{t('onboarding.rules.addReplace')}</span>}
-        <span className="onb-field onb-mono">Authorization</span>
+        <span className="onb-field onb-mono">{HEADER_NAME}</span>
         <span className="onb-field onb-mono onb-grow">
           Bearer {value.startsWith('{{') ? <span className="onb-ref">{value}</span> : value}
         </span>

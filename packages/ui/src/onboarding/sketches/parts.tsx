@@ -8,8 +8,13 @@ import { CaretRightFilled, CheckOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
 
+/** A good answer's status line, as the wire writes it. */
+export const STATUS_OK = '200 OK';
+
+const RULE_MARK = 'HEAD ↑';
+
 /** The mark of a header rule that changes a request, as a rule's row carries it. */
-export const RuleMark: React.FC = () => <span className="onb-hd">HEAD ↑</span>;
+export const RuleMark: React.FC = () => <span className="onb-hd">{RULE_MARK}</span>;
 
 export const Method: React.FC<{ name: 'POST' | 'GET' | 'HTTP' | 'MQTT' }> = ({ name }) => (
   <span className={`onb-meth is-${name.toLowerCase()}`}>{name}</span>

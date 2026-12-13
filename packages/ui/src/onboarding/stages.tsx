@@ -27,6 +27,7 @@ const REFUSED: readonly NetworkLine[] = [
   { name: 'me', status: 401, type: 'xhr', time: '4 ms' },
   { name: 'orders', status: 401, type: 'xhr', time: '2 ms' },
 ];
+const REFUSED_STATUS = '401 Unauthorized';
 const LET_IN: readonly NetworkLine[] = [
   { name: 'me', status: 200, type: 'xhr', time: '4 ms' },
   { name: 'orders', status: 200, type: 'xhr', time: '1 ms' },
@@ -99,7 +100,7 @@ const RulesStage: React.FC = () => {
       <div className="onb-prog">
         <div className="onb-prog-l" style={{ '--onb-prog-dot': 'var(--onb-bad)' } as React.CSSProperties}>
           {t('onboarding.rules.before')}
-          <span className="onb-fact is-bad">401 Unauthorized</span>
+          <span className="onb-fact is-bad">{REFUSED_STATUS}</span>
         </div>
         <NetworkSketch lines={REFUSED} site />
         <div className="onb-prog-l" style={{ '--onb-prog-dot': 'var(--onb-blue)' } as React.CSSProperties}>

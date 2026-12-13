@@ -53,6 +53,9 @@ import { sseColumnLabel } from './sse-grid';
 
 const SEND_SHORTCUT = isMac ? '⌘↵' : 'Ctrl+Enter';
 
+/** The type an event has where none is written, by the format's own rule. */
+const DEFAULT_EVENT_TYPE = 'message';
+
 /** The formats an event's data is read in: text all four. */
 const TEXT_FORMATS = ['text', 'json', 'xml', 'html'] as const satisfies readonly ComposerFormat[];
 
@@ -157,7 +160,7 @@ export default function MessageComposer({ requestId, draft, onDraftChange, canno
               className="dt-filter-input dt-stream-send-type"
               data-testid="stream-send-event-type"
               value={event.type}
-              placeholder="message"
+              placeholder={DEFAULT_EVENT_TYPE}
               spellCheck={false}
               onChange={(e) => onDraftChange({ event: { ...event, type: e.target.value } })}
             />

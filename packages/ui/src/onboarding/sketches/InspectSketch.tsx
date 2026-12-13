@@ -1,8 +1,11 @@
 import { BugOutlined, GlobalOutlined, RightOutlined } from '@ant-design/icons';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
-import { Method, type NetworkLine, NetworkRow } from './parts';
+import { Method, type NetworkLine, NetworkRow, STATUS_OK } from './parts';
 import { SAMPLE_HOST } from './RuleSketch';
+
+/** The sample page's title, as its own site wrote it. */
+const SAMPLE_PAGE = 'Orders';
 
 const REQUESTS: readonly NetworkLine[] = [
   { name: SAMPLE_HOST, status: 200, type: 'document', time: '3 ms', kind: 'doc' },
@@ -39,7 +42,7 @@ export const InspectWindow: React.FC = () => {
         <i className="onb-toggle" />
         <span className="onb-vr" />
         <GlobalOutlined />
-        <b>Orders</b>
+        <b>{SAMPLE_PAGE}</b>
         <span className="onb-dim">{SAMPLE_HOST}</span>
       </div>
       <div className="onb-win-body">
@@ -79,7 +82,7 @@ export const InspectWindow: React.FC = () => {
             <span>{t('panel.inspector.headers.general.statusCode')}:</span>
             <span>
               <i className="onb-okdot" />
-              200 OK
+              {STATUS_OK}
             </span>
           </div>
         </div>
