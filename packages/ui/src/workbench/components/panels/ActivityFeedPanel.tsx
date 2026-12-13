@@ -31,11 +31,11 @@ import type { ActivityEntry } from '@openheaders/core/sync';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { createPanelHeaderWiring, PanelHeader } from '@openheaders/ui/shared/dock-layout';
 import type { InfoPopoverContent } from '@openheaders/ui/shared/info-popover';
-import { useActiveWorkspaceId } from '@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId';
 import { useNotAcceptedEntries } from '@openheaders/ui/shared/hooks/readers/useNotAcceptedEntries';
 import { useActivityFeed } from '@openheaders/ui/shared/hooks/activity/useActivityFeed';
 import { useActivityMutes } from '@openheaders/ui/shared/hooks/activity/useActivityMutes';
 import { humanizeRevertReason, useActivityRevert } from '@openheaders/ui/shared/hooks/activity/useActivityRevert';
+import { useWorkbenchEditingScopeWorkspaceId } from '../../hooks/EditingScopeWorkspaceContext';
 import { groupActivityEntriesByMutation } from './activity-feed-group';
 import ActivityFeedCard from './ActivityFeedCard';
 import ActivityFeedEmpty from './ActivityFeedEmpty';
@@ -63,7 +63,8 @@ interface ActivityFeedPanelProps {
 const ActivityFeedPanel: React.FC<ActivityFeedPanelProps> = ({ info, onClose, onViewEntity }) => {
   const t = useT();
   const wiring = useMemo(() => createPanelHeaderWiring({ onHide: onClose }), [onClose]);
-  const workspaceId = useActiveWorkspaceId();
+  // The workspace this page shows, which need not be the host's Active one.
+  const workspaceId = useWorkbenchEditingScopeWorkspaceId();
   const notAccepted = useNotAcceptedEntries(workspaceId);
   const discardNotAccepted = useNotAcceptedDiscard(workspaceId);
   const openNotAccepted = useNotAcceptedOpen(workspaceId, onViewEntity);
