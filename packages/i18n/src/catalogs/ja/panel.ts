@@ -460,8 +460,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': 'このタブにはまだルールアクティビティがありません。',
   'panel.ruleActivity.toolbarHint': 'ルールごとにグループ化したルールアクティビティ。',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': '適用済み',
   'panel.ruleActivity.hint.appliedDesc':
     'の発火は実行が確認されたものです。ルールエンジンがルールの実行を報告した、ページ内レポーターがアクションの実行を確認した、またはキャプチャしたヘッダーで変更が確認できます。',

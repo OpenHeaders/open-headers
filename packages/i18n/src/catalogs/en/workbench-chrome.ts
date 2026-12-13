@@ -31,7 +31,7 @@ export const workbenchChrome = {
 
   // ── Tab strip: close guard confirms (useTabLifecycle) ───────────────
   // The dialog bodies follow a bolded tab label in the JSX, so they key
-  // as the sentence remainder (OnboardingTour bold-prefix idiom).
+  // as the sentence remainder.
   'workbench.tabbar.closeGuard.unsavedTitle': 'Save changes?',
   'workbench.tabbar.closeGuard.unsavedBody': 'has unsaved changes. Save these changes to avoid losing your work.',
   'workbench.tabbar.closeGuard.dontSave': 'Don’t save',

@@ -515,8 +515,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': 'На этой вкладке пока нет активности правил.',
   'panel.ruleActivity.toolbarHint': 'Активность правил, сгруппированная по правилам.',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': 'Применённые',
   'panel.ruleActivity.hint.appliedDesc':
     'срабатывания подтверждены — движок правил сообщил, что правило выполнилось, внедрённый в страницу репортёр подтвердил действие, либо изменение видно в захваченных заголовках.',

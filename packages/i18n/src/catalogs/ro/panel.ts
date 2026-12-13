@@ -513,8 +513,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': 'Nicio activitate a regulilor pe această filă încă.',
   'panel.ruleActivity.toolbarHint': 'Activitatea regulilor grupată pe regulă.',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': 'Aplicate',
   'panel.ruleActivity.hint.appliedDesc':
     '— declanșări confirmate ca rulate: motorul de reguli a raportat că regula s-a executat, raportorul din pagină a confirmat că acțiunea a rulat sau modificarea este vizibilă în antetele capturate.',

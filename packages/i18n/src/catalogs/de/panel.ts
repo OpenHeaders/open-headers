@@ -506,8 +506,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': 'Noch keine Regel-Aktivität in diesem Tab.',
   'panel.ruleActivity.toolbarHint': 'Regel-Aktivität, gruppiert nach Regel.',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': 'Angewendet',
   'panel.ruleActivity.hint.appliedDesc':
     'sind Auslösungen, die nachweislich gelaufen sind — die Regel-Engine hat die Ausführung gemeldet, der ' +

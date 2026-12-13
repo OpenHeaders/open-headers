@@ -463,8 +463,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': 'No rule activity on this tab yet.',
   'panel.ruleActivity.toolbarHint': 'Rule activity grouped by rule.',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': 'Applied',
   'panel.ruleActivity.hint.appliedDesc':
     'fires are confirmed to have run — the rule engine reported the rule executed, the in-page reporter confirmed the action ran, or the modification is visible in the captured headers.',

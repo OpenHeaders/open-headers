@@ -431,8 +431,7 @@ export const panel = {
   // ── Rule Activity tool window ────────────────────────────────────────
   'panel.ruleActivity.empty': '此标签页上尚无规则活动。',
   'panel.ruleActivity.toolbarHint': '按规则分组的规则活动。',
-  // Legend: bold term key + remainder key per sentence (the popup tour's
-  // term/hint split idiom).
+  // Legend: bold term key + remainder key per sentence.
   'panel.ruleActivity.hint.applied': '已应用',
   'panel.ruleActivity.hint.appliedDesc':
     '的触发已确认运行——规则引擎报告规则已执行、页面内报告器确认操作已运行，或修改在捕获的标头中可见。',
