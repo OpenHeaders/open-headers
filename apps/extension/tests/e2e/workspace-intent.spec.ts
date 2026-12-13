@@ -594,12 +594,6 @@ test.describe('Workspace Intent — the launch jumps', () => {
   });
 
   test('the popup’s home: a press on Workflows fronts it, on API Requests that one, and neither opens a second workspace tab', async () => {
-    await serviceWorker.evaluate(
-      async () =>
-        new Promise<void>((resolve) => {
-          chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-        }),
-    );
     const page = await openWorkspace();
     const home = await context.newPage();
     try {

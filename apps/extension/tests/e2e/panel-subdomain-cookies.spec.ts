@@ -115,8 +115,6 @@ test.beforeAll(async () => {
       new Promise<void>((resolve) => {
         chrome.storage.local.set(
           {
-            onboardingCompleted: true,
-            panelOnboardingCompleted: true,
             'oh.settings.user': { 'inspection.cdpEnabled': true },
           },
           () => resolve(),

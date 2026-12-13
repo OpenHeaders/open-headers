@@ -546,12 +546,6 @@ test.beforeAll(async () => {
   context = await launchExtensionContext('', EXTENSION_PATH);
   const bootWorker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   extensionId = bootWorker.url().split('/')[2];
-  await bootWorker.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
 
   workbench = await context.newPage();
   workbench.on('download', (download) => downloads.push(download));

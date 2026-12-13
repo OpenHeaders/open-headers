@@ -185,13 +185,6 @@ test('the extension joins and adopts the daemon workspace as active', async () =
   const bootWorker = extensionContext.serviceWorkers()[0] ?? (await extensionContext.waitForEvent('serviceworker'));
   const extensionId = bootWorker.url().split('/')[2];
 
-  await bootWorker.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
-
   // Keep a client page attached so the MV3 service worker never idles
   // out mid-test; it doubles as the RPC page.
   rpcPage = await extensionContext.newPage();

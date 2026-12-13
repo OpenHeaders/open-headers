@@ -181,7 +181,7 @@ test.beforeAll(async () => {
     encoding: 'utf-8',
   });
   expect(seeded.status, seeded.stderr).toBe(0);
-  await storageSet({ ...(JSON.parse(seeded.stdout) as Record<string, unknown>), onboardingCompleted: true });
+  await storageSet(JSON.parse(seeded.stdout) as Record<string, unknown>);
   await context.close();
 
   // Relaunch on the seeded slots: the service worker rebuilds its stores from them.

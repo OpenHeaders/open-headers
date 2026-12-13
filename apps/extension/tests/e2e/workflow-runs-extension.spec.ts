@@ -134,7 +134,7 @@ test.beforeAll(async () => {
   expect(seeded.status, seeded.stderr).toBe(0);
   await page.evaluate(
     (items: Record<string, unknown>) => new Promise<void>((resolve) => chrome.storage.local.set(items, resolve)),
-    { ...(JSON.parse(seeded.stdout) as Record<string, unknown>), onboardingCompleted: true },
+    JSON.parse(seeded.stdout) as Record<string, unknown>,
   );
   await context.close();
 

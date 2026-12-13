@@ -840,11 +840,10 @@ async function askEcho(): Promise<void> {
  */
 async function openPanel(): Promise<void> {
   if (!session) throw new Error('the workbench is not open');
-  // The panel's own tour out of the way, and the debugging switch on: the panel's rows come from the attached tab.
+  // The debugging switch on: the panel's rows come from the attached tab.
   await page.evaluate(async () => {
     const kept = await chrome.storage.local.get('oh.settings.user');
     await chrome.storage.local.set({
-      panelOnboardingCompleted: true,
       'oh.settings.user': { ...kept['oh.settings.user'], 'inspection.cdpEnabled': true },
     });
   });

@@ -858,15 +858,11 @@ test('the MCP-created rule syncs into a connected browser extension', async () =
       let binary = '';
       for (const byte of packed) binary += String.fromCharCode(byte);
       await new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true, 'oh.backends': `v1:${btoa(binary)}` }, () => resolve());
+        chrome.storage.local.set({ 'oh.backends': `v1:${btoa(binary)}` }, () => resolve());
       });
     },
     { backendUrl: `ws://127.0.0.1:${DAEMON_PORT}`, authToken: token },
   );
-
-  // The popup mounted before `onboardingCompleted` landed, so the tour
-  // overlay is already up — dismiss it (its own Esc affordance).
-  await popup.keyboard.press('Escape');
 
   // The desktop workspace (and the rule inside it) replicates into
   // chrome.storage under the same oh.ws.<id>.rules key family.

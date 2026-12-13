@@ -101,8 +101,6 @@ test.beforeAll(async () => {
   const extensionId = sw.url().split('/')[2]!;
   workbenchPage = await context.newPage();
   workbench = await WorkbenchPage.open(workbenchPage, extensionId);
-  // The panel's tour would lie over the window on a fresh profile.
-  await workbenchPage.evaluate(() => chrome.storage.local.set({ panelOnboardingCompleted: true }));
   // The ask waits for the background's start; the start has its own budget here.
   await expect(async () => {
     const res = await workbench.rpc<{ snapshot?: { cdp?: object } }>('getStatusSnapshot');

@@ -367,13 +367,6 @@ test('the extension joins and the gRPC entities replicate down', async () => {
   const bootWorker = extensionContext.serviceWorkers()[0] ?? (await extensionContext.waitForEvent('serviceworker'));
   extensionId = bootWorker.url().split('/')[2];
 
-  await bootWorker.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
-
   // Keep a client page attached so the MV3 SW never idles out mid-test.
   const popup = await extensionContext.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);

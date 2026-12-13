@@ -57,12 +57,6 @@ test.beforeAll(async () => {
   context = await launchExtensionContext('', extensionPath);
   const sw = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   extensionId = sw.url().split('/')[2];
-  await sw.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
 
   // The request store hydrates async on a fresh profile and rejects
   // mutations until then — probe with a real create once (the

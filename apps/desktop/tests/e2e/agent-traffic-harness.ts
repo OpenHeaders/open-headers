@@ -128,9 +128,8 @@ export function createExtensionSeedHarness(deps: ExtensionSeedHarnessDeps): Exte
         let binary = '';
         for (const byte of packed) binary += String.fromCharCode(byte);
         await new Promise<void>((resolve) => {
-          chrome.storage.local.set(
-            { onboardingCompleted: true, 'oh.host.atRestKeyProvisioned': true, 'oh.backends': `v1:${btoa(binary)}` },
-            () => resolve(),
+          chrome.storage.local.set({ 'oh.host.atRestKeyProvisioned': true, 'oh.backends': `v1:${btoa(binary)}` }, () =>
+            resolve(),
           );
         });
       },

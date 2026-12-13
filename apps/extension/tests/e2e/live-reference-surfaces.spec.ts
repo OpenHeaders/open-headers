@@ -49,7 +49,11 @@ async function openRequest(name: string): Promise<void> {
   const rows = new TreeRows(page);
   for (const id of await rowIds('req-col-', 1)) await rows.expandIfCollapsed(id);
   for (const id of await rowIds('req-folder-', 3)) await rows.expandIfCollapsed(id);
-  await page.locator('[data-item-id^="request-"]').filter({ hasText: name }).click();
+  // The row whose name is this one whole: the sample holds "Create a note" and "Create a note to read back".
+  await page
+    .locator('[data-item-id^="request-"]')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
 }
 
 async function openVariableScope(): Promise<void> {
@@ -74,14 +78,6 @@ test.beforeAll(async () => {
   context = await launchExtensionContext(profileDir, extensionPath);
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   extensionId = sw.url().split('/')[2]!;
-
-  // Onboarding gate — popup PAGE evaluate (the seeding law).
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.evaluate(
-    () => new Promise<void>((resolve) => chrome.storage.local.set({ onboardingCompleted: true }, () => resolve())),
-  );
-  await popup.close();
 
   page = await context.newPage();
   workbench = await WorkbenchPage.open(page, extensionId);

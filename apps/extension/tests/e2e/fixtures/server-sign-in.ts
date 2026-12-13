@@ -25,20 +25,11 @@ export interface InvitedPerson {
   readonly password: string;
 }
 
-/** Launch the extension on a throwaway profile and open its workbench, the onboarding tour out of the way. */
+/** Launch the extension on a throwaway profile and open its workbench. */
 export async function openWorkbench(extensionPath: string): Promise<WorkbenchSession> {
   const context = await launchExtensionContext('', extensionPath);
   const bootWorker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const extensionId = bootWorker.url().split('/')[2];
-
-  // Mark the onboarding tour completed BEFORE opening the workbench — on
-  // a fresh profile the tour's modal mask covers the whole page.
-  await bootWorker.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
 
   const page = await context.newPage();
   page.on('console', (msg) => {

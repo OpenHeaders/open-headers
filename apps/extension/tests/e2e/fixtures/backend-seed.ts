@@ -85,7 +85,6 @@ export async function seedEncryptedBackendRegistry(worker: Worker, seed: Backend
     await new Promise<void>((resolve) => {
       chrome.storage.local.set(
         {
-          onboardingCompleted: true,
           'oh.host.atRestKeyProvisioned': true,
           'oh.backends': `v1:${btoa(binary)}`,
         },

@@ -278,17 +278,6 @@ test.beforeAll(async () => {
   const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   extensionId = sw.url().split('/')[2]!;
 
-  // Onboarding gate — popup PAGE evaluate (the seeding law).
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
-  await popup.close();
-
   page = await context.newPage();
   workbench = await WorkbenchPage.open(page, extensionId);
 

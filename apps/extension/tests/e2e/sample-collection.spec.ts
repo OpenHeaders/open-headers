@@ -125,14 +125,6 @@ test.beforeAll(async () => {
   profileDir = await mkdtemp(path.join(tmpdir(), 'oh-sample-collection-e2e-'));
   await launch();
 
-  // Onboarding gate — popup PAGE evaluate (the seeding law).
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await popup.evaluate(
-    () => new Promise<void>((resolve) => chrome.storage.local.set({ onboardingCompleted: true }, () => resolve())),
-  );
-  await popup.close();
-
   await openWorkbench();
   await workbench.showRequestsSection();
 });

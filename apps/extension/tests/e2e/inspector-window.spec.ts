@@ -523,11 +523,9 @@ test.beforeAll(async () => {
   const extensionId = sw.url().split('/')[2]!;
   workbenchPage = await context.newPage();
   workbench = await WorkbenchPage.open(workbenchPage, extensionId);
-  // The panel's tour would lie over the list on a fresh profile. The person of these legs last turned
-  // following off: their window opens on its tab and stays there until its switch is turned on.
-  await workbenchPage.evaluate(() =>
-    chrome.storage.local.set({ panelOnboardingCompleted: true, 'oh.inspectorWindow.followChoice': false }),
-  );
+  // The person of these legs last turned following off: their window opens on its tab and stays there
+  // until its switch is turned on.
+  await workbenchPage.evaluate(() => chrome.storage.local.set({ 'oh.inspectorWindow.followChoice': false }));
   // The ask waits for the background's start; the start has its own budget here.
   await expect(async () => {
     const res = await workbench.rpc<{ snapshot?: { cdp?: object } }>('getStatusSnapshot');
@@ -642,6 +640,13 @@ function tabInFront(): Promise<number | undefined> {
   return workbenchPage.evaluate(
     async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id,
   );
+}
+
+/** The person goes back to a browser window: its active tab is the one in front again. */
+function backInWindow(windowId: number): Promise<void> {
+  return workbenchPage.evaluate(async (id) => {
+    await chrome.windows.update(id, { focused: true });
+  }, windowId);
 }
 
 /** A new tab comes in front in a browser window; says its id. */
@@ -833,6 +838,11 @@ test('an unsaved edit keeps the window on its tab until it is saved', async () =
   expect(new URL(windowPage.url()).search).toBe(`?ohInspectTabId=${heldTab}`);
   await expect(stays).toHaveText('An unsaved edit keeps the window on this tab.');
 
+  // The press brought the window forward, and with itself in front it follows nothing: the person goes back
+  // to the page they were on.
+  await backInWindow(windowId);
+  await expect.poll(tabInFront).toBe(other);
+
   // Saved: the window goes to the tab in front, and says it no more.
   expect(await sayUnsaved(windowPage, false)).toEqual({ ok: true });
   await expectMovedInPlace(other);
@@ -927,6 +937,12 @@ test('Debug mode’s card draws the browser, rings the debugged tab, and a press
   await expect(drawn).toHaveAttribute('title', `Switch to ${target.name}`);
   await drawn.click();
   await expect.poll(() => isActive(target.id)).toBe(true);
+
+  // The press asks the browser for that tab's window too. Where the browser gives it, the person is on that
+  // tab and the following window goes there with them: the leg ends with the window on the tab in front.
+  const targetWindow = await workbenchPage.evaluate(async (id) => (await chrome.tabs.get(id)).windowId, target.id);
+  await backInWindow(targetWindow);
+  await expect.poll(async () => (await hold())?.tabId === (await tabInFront())).toBe(true);
 });
 
 test('a line typed in the Console stays with its tab, and runs there alone', async () => {

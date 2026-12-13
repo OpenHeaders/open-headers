@@ -51,21 +51,9 @@ async function launch(dir: string): Promise<void> {
   extensionId = serviceWorker.url().split('/')[2];
 }
 
-/** Open popup.html; on the first visit seed the onboarding flag from the
- *  PAGE context (never the SW — MV3 restarts kill worker handles) and
- *  reload so the tour mask never blocks the UI. */
-async function openPopup(seedOnboarding: boolean): Promise<Page> {
+async function openPopup(): Promise<Page> {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  if (seedOnboarding) {
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-        }),
-    );
-    await page.reload();
-  }
   await waitForRoot(page);
   return page;
 }
@@ -101,7 +89,7 @@ async function openLanguageSetting(page: Page) {
 test.beforeAll(async () => {
   profileDir = await mkdtemp(path.join(os.tmpdir(), 'oh-i18n-switch-'));
   await launch(profileDir);
-  popupPage = await openPopup(true);
+  popupPage = await openPopup();
   workbenchPage = await openWorkbench();
 });
 
@@ -187,12 +175,11 @@ test('choice persists across restart', async () => {
   await context.close();
   await launch(profileDir);
 
-  // Onboarding flag persisted with the profile — no seeding needed.
   // Both surfaces must paint pseudoized from boot; the workbench check
   // stays textual (its chrome is now pseudoized, so navigating the
   // gear menu by English accessible names is impossible BY DESIGN —
   // that impossibility is itself the persistence proof).
-  popupPage = await openPopup(false);
+  popupPage = await openPopup();
   const inspect = popupPage.locator('.oh-home-inspect');
   await expect(inspect).toContainText('⟦');
   await expect(inspect).not.toContainText('Inspect this tab');

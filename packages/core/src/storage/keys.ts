@@ -672,12 +672,6 @@ export const OH = {
 export const UI = {
   /** Popup filter/sort UI state. Kept global because it's a per-user view pref. */
   popupState: storageKey<PersistedPopupState>('popupState'),
-  /** Boolean flag set once the onboarding tour has been completed. */
-  onboardingCompleted: storageKey<boolean>('onboardingCompleted'),
-  /** Boolean flag set once the DevTools panel tour has been completed.
-   *  Separate from the popup flag — existing installs that finished the
-   *  popup tour still see the panel tour once on first panel open. */
-  panelOnboardingCompleted: storageKey<boolean>('panelOnboardingCompleted'),
   /** Workbench terminal tab identities (machine-level, not workspace-
    *  scoped — the tabs are shells on this machine). */
   terminalTabs: storageKey<PersistedTerminalTabs>('terminalTabs'),
