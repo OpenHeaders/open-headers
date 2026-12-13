@@ -36,6 +36,20 @@ export async function signInOnNewDevice(browser: Browser, origin: string, person
 
 const SETTINGS_MENU = { name: 'Settings menu' };
 
+/**
+ * Take a signed-in tab offline with no wire to its server. The browser's
+ * offline switch alone leaves the tab's open socket up, and a write made
+ * then is sent: so the tab is reloaded onto the shell its service worker
+ * keeps, where it stands signed in and every write waits in its queue.
+ */
+export async function reloadOffline(page: Page): Promise<void> {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('button', SETTINGS_MENU)).toBeVisible({ timeout: 10_000 });
+}
+
 /** What a device keeps of a workspace a join brought it, until the person there trusts it. */
 const HELD_WHOLE = { workspaceHeld: true, heldCollections: [] };
 
@@ -82,6 +96,33 @@ export async function storedInTab(page: Page, keys: readonly string[]): Promise<
     },
     [...keys],
   );
+}
+
+/**
+ * The scope of each write the tab holds unsent: a workspace's id, or the
+ * workspace list's own scope. Read only once the tab has made its queue —
+ * opening the database ahead of the tab would make it, empty of its store.
+ */
+export async function unsentInTab(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const made = await indexedDB.databases();
+    if (!made.some((database) => database.name === 'oh.sync.pending-out')) return [];
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('oh.sync.pending-out');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const read = db.transaction('entries', 'readonly').objectStore('entries').getAll();
+      const entries = await new Promise<Array<{ workspaceId: string }>>((resolve, reject) => {
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+      return entries.map((entry) => entry.workspaceId);
+    } finally {
+      db.close();
+    }
+  });
 }
 
 /** One call through the tab's own RPC dispatch, by its `window.oh.invoke` handle; what the channel answered. */

@@ -16,6 +16,9 @@
  *   S1b They make one offline and a collection inside it: back online
  *       the server holds the workspace, the collection stands, and
  *       nothing is told as not accepted.
+ *   S1c The same with no wire to the server at all, the tab reloaded
+ *       while offline: both wait in the tab's queue, and back online the
+ *       server holds the workspace and the collection stands.
  *   S2  A workspace made offline, the tab standing in it, that right
  *       taken back meanwhile: back online one toast says it was kept as
  *       the person's own copy, and the tab stays in the copy.
@@ -24,9 +27,17 @@
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
  */
 
+import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
-import { type InvitedPerson, openRequest, showRequestsView, signInOnNewDevice } from './fixtures/served-tab';
+import {
+  type InvitedPerson,
+  openRequest,
+  reloadOffline,
+  showRequestsView,
+  signInOnNewDevice,
+  unsentInTab,
+} from './fixtures/served-tab';
 
 // Port etiquette: off every other suite's server port.
 const SERVER_PORT = 24240;
@@ -41,6 +52,7 @@ const COLLECTION_MADE_INSIDE = 'New Requests Collection';
 const TEAM_WORKSPACE = 'Workspace';
 const WORKSPACE_SENT = 'Made online';
 const WORKSPACE_ALLOWED = 'Allowed while offline';
+const WORKSPACE_QUEUED = 'Queued while offline';
 const WORKSPACE_HELD = 'Stood in';
 const NOT_ACCEPTED = '1 change not accepted';
 const KEPT_AS_COPY = 'Workspace kept as your own copy';
@@ -293,6 +305,33 @@ test('S1b — a workspace made offline by a person who may, a collection made in
   await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
   await expect(madeInside).toBeVisible();
   await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_ALLOWED));
+});
+
+test('S1c — the same with no wire to the server, the tab reloaded while offline: both wait in the tab, and back online the server holds the workspace, the collection stands, and nothing is told as not accepted', async () => {
+  await reloadOffline(page);
+  await makeWorkspace(WORKSPACE_QUEUED);
+  await toasts().filter({ hasText: WORKSPACE_QUEUED }).getByRole('button', { name: 'Open workspace' }).click();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_QUEUED));
+
+  await showRequestsView(page);
+  await page.getByTestId('sidebar-create-request').click();
+  await page.getByRole('menuitem', { name: /New Collection/ }).click();
+  const madeInside = page.getByText(COLLECTION_MADE_INSIDE, { exact: true });
+  await expect(madeInside).toBeVisible();
+
+  // The workspace list's write and the new workspace's own, each under its scope.
+  await expect.poll(async () => new Set(await unsentInTab(page)).size).toBe(2);
+  expect(await unsentInTab(page)).toContain(EXTENSION_WORKSPACE_GLOBAL_SCOPE);
+  expect(await workspacesAtTheServer()).not.toContain(WORKSPACE_QUEUED);
+
+  await comeBackOnline();
+
+  await expect.poll(workspacesAtTheServer, { timeout: 15_000 }).toContain(WORKSPACE_QUEUED);
+  await expect.poll(() => unsentInTab(page), { timeout: 10_000 }).toEqual([]);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
+  await expect(madeInside).toBeVisible();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_QUEUED));
 });
 
 test('S2 — a workspace made offline and stood in, that right taken back meanwhile: back online one toast says it was kept as a copy, and the tab stays in the copy', async () => {
