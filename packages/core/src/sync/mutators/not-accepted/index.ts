@@ -8,7 +8,12 @@ export {
   notAcceptedEntryAppliesAgain,
   notAcceptedWorkspaceRemoval,
 } from './again';
-export { isNotAcceptedEntry, type NotAcceptedEntry, notAcceptedEntryKey } from './entry';
+export {
+  isNotAcceptedEntry,
+  type NotAcceptedEntry,
+  notAcceptedEntryKey,
+  notAcceptedEntryWritesItem,
+} from './entry';
 export { NOT_ACCEPTED_MUTATOR_VERSION } from './envelope';
 export { nameInItemData } from './item-name';
 export { joinNotAccepted } from './join';

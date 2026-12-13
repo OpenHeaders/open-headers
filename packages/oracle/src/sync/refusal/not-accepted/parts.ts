@@ -2,7 +2,8 @@
  * What an undo is about to take, cut into the entries a "Not accepted"
  * record keeps (the Permissions plan, section 5).
  *
- * In a workspace's scope a part is an item: its writes, and its name as
+ * In a workspace's scope a part is an item: its writes, with those that
+ * place it in its parent's order (`placed-child.ts`), and its name as
  * the person left it. The workspace list answers an undo as one item, so
  * its writes are cut by the workspace each names: a part is a workspace,
  * kept in that workspace's own record, and the list's scope keeps none.
@@ -20,6 +21,7 @@ import {
   nameInItemData,
 } from '@openheaders/core/sync';
 import type { RefusedWritesTaking } from '../undo';
+import { childPlacedBy } from './placed-child';
 
 export interface RefusedPart {
   /** The workspace whose record keeps the part. */
@@ -43,15 +45,24 @@ export function refusedParts(scopeId: string, taking: RefusedWritesTaking): Refu
     : partsOfAWorkspace(scopeId, taking);
 }
 
-function partsOfAWorkspace(workspaceId: string, { writes, items }: RefusedWritesTaking): RefusedPart[] {
-  return items.map(({ type, id, asLeft }) => {
-    const name = nameInItemData(asLeft?.data);
+function partsOfAWorkspace(workspaceId: string, { writes, reads }: RefusedWritesTaking): RefusedPart[] {
+  const byItem = new Map<string, { type: string; id: string; writes: MutationEnvelope[] }>();
+  for (const write of writes) {
+    const { type, id } = childPlacedBy(reads, write.body) ?? write.body;
+    const key = `${type}:${id}`;
+    const held = byItem.get(key);
+    if (held) held.writes.push(write);
+    else byItem.set(key, { type, id, writes: [write] });
+  }
+
+  return [...byItem.values()].map(({ type, id, writes: ofItem }) => {
+    const name = nameInItemData(reads.materializeOne(type, id)?.data);
     return {
       workspaceId,
       itemType: type,
       itemId: id,
       ...(name === undefined ? {} : { name }),
-      writes: writes.filter(({ body }) => body.type === type && body.id === id),
+      writes: ofItem,
     };
   });
 }

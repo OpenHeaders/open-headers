@@ -27,6 +27,7 @@ import {
   type MutationEnvelope,
 } from '@openheaders/core/sync';
 import { forgetRecentlyApplied } from '../mutation-stream-bridge';
+import type { EntityOracle } from '../oracle';
 import { acquireScopeEngine, type ScopeEngineHandle } from '../scope-engine-accessor';
 import { type WorkspaceListHold, workspaceListHolds } from './workspace-list-holds';
 import { spendPurgesOfRemovalsUndone } from './workspace-removal-purge';
@@ -50,12 +51,17 @@ export interface RefusedWritesUndo {
   readonly leftAlone: ReadonlyMap<string, WriteLeftAlone>;
 }
 
+/** What of a scope's engine says which kind holds an id, and how the item reads. */
+export type ItemReads = Pick<EntityOracle, 'materializeOne' | 'isTombstoned'>;
+
 /** What an undo is about to take, read before anything leaves the log. */
 export interface RefusedWritesTaking {
   /** The writes about to be taken out, in the log's stored order. */
   readonly writes: readonly MutationEnvelope[];
   /** Each item they touch, once, in the order first touched, as it reads with them in. */
   readonly items: readonly UndoneItem[];
+  /** The scope's own reads, with the writes still in. */
+  readonly reads: ItemReads;
 }
 
 /**
@@ -84,7 +90,7 @@ export async function undoRefusedWrites(
 
     if (beforeTaking) {
       const writes = await writesHeld(scope, new Set(undone));
-      await beforeTaking({ writes, items: itemsAsRead(scope, writes) });
+      await beforeTaking({ writes, items: itemsAsRead(scope, writes), reads: scope.oracle });
     }
 
     let removed: MutationEnvelope[] = [];

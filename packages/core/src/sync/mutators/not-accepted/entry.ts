@@ -1,7 +1,8 @@
 /**
  * An entry of the "Not accepted" record: one item, the writes of it a
  * person made on this host that were refused, and what a list says of
- * it.
+ * it. A write that places the item in its parent's order is the item's,
+ * though it names the parent.
  */
 
 import * as v from 'valibot';
@@ -46,4 +47,16 @@ export function isNotAcceptedEntry(value: unknown): value is NotAcceptedEntry {
 /** An entry's place in the record: one entry an item. */
 export function notAcceptedEntryKey(item: Pick<NotAcceptedEntry, 'itemType' | 'itemId'>): string {
   return `${item.itemType}:${item.itemId}`;
+}
+
+/**
+ * Whether an entry holds a write of the item itself. An item a person
+ * only moved holds none: its writes are of its parent's order.
+ */
+export function notAcceptedEntryWritesItem({
+  itemType,
+  itemId,
+  writes,
+}: Pick<NotAcceptedEntry, 'itemType' | 'itemId' | 'writes'>): boolean {
+  return writes.some(({ body }) => body.type === itemType && body.id === itemId);
 }

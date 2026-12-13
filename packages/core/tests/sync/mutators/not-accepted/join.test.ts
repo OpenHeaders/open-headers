@@ -61,6 +61,15 @@ describe('joinNotAccepted', () => {
     });
   });
 
+  it('keeps the writes in the order made where the later one was refused first', () => {
+    const first = rename('m-1', 'Log in');
+    const second = rename('m-2', 'Sign in');
+    const held = entry({ writes: [second] });
+    const refused = entry({ writes: [first], refusedAt: FIRST_AT + 200 });
+
+    expect(joinNotAccepted(held, refused).writes).toEqual([first, second]);
+  });
+
   it('holds a write once where it is refused again', () => {
     const first = rename('m-1', 'Log in');
     const second = rename('m-2', 'Sign in');

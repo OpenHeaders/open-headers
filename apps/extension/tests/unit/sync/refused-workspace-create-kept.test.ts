@@ -429,7 +429,7 @@ describe("what the refused workspace's own record held", () => {
         itemType: EXTENSION_WORKSPACE_ENTITY_TYPE,
         itemId: copy.id,
         name: 'Payments API',
-        writes: [rename, create],
+        writes: [create, rename],
         refusedAt: AT,
         act: 'workspace:create',
         keptAsCopy: true,

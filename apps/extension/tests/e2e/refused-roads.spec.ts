@@ -46,9 +46,9 @@ const REQUEST_HELD = 'Made while off';
 const TEAM_WORKSPACE = 'Workspace';
 const WORKSPACE_SENT = 'Made connected';
 const WORKSPACE_HELD = 'Stood in';
-const NOT_ACCEPTED = '2 changes not accepted';
+const NOT_ACCEPTED = '1 change not accepted';
 const KEPT_AS_COPY = 'Workspace kept as your own copy';
-// A refusal is told an entry at a time, the last a quarter of a second after the first.
+// A refusal is told a write at a time, the last a quarter of a second after the first.
 const TELLING_SETTLES_MS = 500;
 
 let server: TeamServer;
@@ -258,10 +258,11 @@ test('a rule deleted with the row off, made a reader meanwhile: connected again 
   await expect(sidebarRule(rules.heldDelete)).toBeVisible();
   expect(await ruleAtTheServer(rules.heldDelete)).toBe(true);
 
+  await page.waitForTimeout(TELLING_SETTLES_MS);
   await toldShow().click();
   await expect(toldToast()).toHaveCount(0);
-  await expect(page.getByTestId('activity-source-not-accepted-count')).toHaveText('2');
-  await expect(keptRows()).toHaveCount(2);
+  await expect(page.getByTestId('activity-source-not-accepted-count')).toHaveText('1');
+  await expect(keptRows()).toHaveCount(1);
   const kept = keptItem(`rule:${rules.heldDelete}`);
   await expect(kept.getByTestId('not-accepted-chip')).toHaveText('Deleted');
   await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
@@ -291,11 +292,13 @@ test('a request made with the row off, made a reader meanwhile: connected again 
   await expect(sidebarRequest(uid)).toHaveCount(0);
   expect(await requestAtTheServer(uid)).toBe(false);
 
+  await page.waitForTimeout(TELLING_SETTLES_MS);
   await toldShow().click();
   await expect(toldToast()).toHaveCount(0);
   const kept = keptItem(`request:${uid}`);
   await expect(kept).toContainText(REQUEST_HELD);
   await expect(kept.getByTestId('not-accepted-chip')).toHaveText('Created');
+  await expect(keptRows().and(page.locator('[data-item^="request-collection:"]'))).toHaveCount(0);
   await expect(kept.getByTestId('not-accepted-copy')).toBeVisible();
   await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
   await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);

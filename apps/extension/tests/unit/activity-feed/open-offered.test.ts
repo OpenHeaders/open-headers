@@ -2,7 +2,8 @@
  * Which "Not accepted" entries are offered Open. Pins:
  *   - an "Edited" entry of every kind whose editor holds a draft is;
  *   - a rule folder's and a template folder's is not, and neither is a
- *     "Created" entry, a "Deleted" entry or one of a kind with no version;
+ *     "Created" entry, a "Deleted" entry, one of an item only moved or
+ *     one of a kind with no version;
  *   - every kind offered Open has a route in Activity's router, so a
  *     press always has a tab to open.
  */
@@ -38,17 +39,36 @@ function write(body: sync.MutationBody): sync.MutationEnvelope {
 
 const edited = (itemType: string) => ({
   itemType,
+  itemId: 'item-1',
   writes: [write({ kind: 'setField', type: itemType, id: 'item-1', path: 'name', value: 'Sign in' })],
 });
 const created = (itemType: string) => ({
   itemType,
+  itemId: 'item-1',
   writes: [write({ kind: 'create', type: itemType, id: 'item-1', payload: { name: 'Sign in' } })],
 });
 const deleted = (itemType: string) => ({
   itemType,
+  itemId: 'item-1',
   writes: [
     write({ kind: 'setField', type: itemType, id: 'item-1', path: 'name', value: 'Sign in' }),
     write({ kind: 'delete', type: itemType, id: 'item-1' }),
+  ],
+});
+
+/** An item whose place in its parent's order a person changed, and nothing of the item. */
+const moved = (itemType: string) => ({
+  itemType,
+  itemId: 'item-1',
+  writes: [
+    write({
+      kind: 'moveBefore',
+      type: sync.REQUEST_COLLECTION_ENTITY_TYPE,
+      id: 'col00001',
+      path: sync.REQUEST_FOLDER_ITEMS_PATH,
+      itemId: 'item-1',
+      orderKey: 'g',
+    }),
   ],
 });
 
@@ -108,6 +128,10 @@ describe('Open, by the entry', () => {
   it('is not offered on a Created or a Deleted entry of any kind', () => {
     expect(kinds.filter((kind) => notAcceptedOpenOffered(created(kind)))).toEqual([]);
     expect(kinds.filter((kind) => notAcceptedOpenOffered(deleted(kind)))).toEqual([]);
+  });
+
+  it('is not offered on an entry of an item only moved, of any kind', () => {
+    expect(kinds.filter((kind) => notAcceptedOpenOffered(moved(kind)))).toEqual([]);
   });
 
   it('is not offered on an entry of a kind with no version', () => {
