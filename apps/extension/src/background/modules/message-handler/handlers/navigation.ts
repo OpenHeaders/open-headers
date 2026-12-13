@@ -12,6 +12,7 @@ import { readRequestToEdit, sendEditedRequest } from '../../net/edit-and-send';
 import { sendRequestAgain } from '../../net/send-again';
 import { readSentBody } from '../../net/sent-body';
 import { sendStreamMessage } from '../../net/stream-send';
+import { showOnboardingPage } from '../../onboarding-open';
 import { openWorkspaceIntent } from '../../workspace/workspace-navigator';
 import type { HandlerMap } from '../types';
 
@@ -24,6 +25,16 @@ export const navigationHandlers: HandlerMap = {
         respond({ success: true, tabId: tab.id });
       }
     });
+    return true;
+  },
+
+  openOnboardingPage: ({ respond }) => {
+    showOnboardingPage()
+      .then(() => respond({ ok: true }))
+      .catch((error: Error) => {
+        logger.info('Navigation', 'the onboarding page was not shown:', error.message);
+        respond({ ok: false });
+      });
     return true;
   },
 

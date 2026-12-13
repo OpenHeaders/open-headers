@@ -25,6 +25,15 @@ export interface NavigationRpc {
   };
 
   /**
+   * The onboarding page, shown on the person's ask: the tab that already
+   * holds it is brought to the front, and one is opened where none does.
+   */
+  openOnboardingPage: {
+    req: Record<string, never>;
+    res: { ok: boolean };
+  };
+
+  /**
    * Ask the connected companion desktop app (same machine, over the
    * backend wire) to front its window and reveal `target`. The SW
    * relays the frame as a `companionReveal` peer RPC and the desktop's

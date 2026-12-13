@@ -1,7 +1,8 @@
 /**
  * The onboarding page of the built extension: its six cards, a way out
  * into the workspace, and the two ways that open it again — the popup's
- * key and the gear of the DevTools panel.
+ * key and the gear of the DevTools panel. Asked for while a tab already
+ * shows it, that tab comes to the front and no second one opens.
  */
 
 import path from 'node:path';
@@ -31,6 +32,12 @@ async function openOnboarding(): Promise<Page> {
   await page.goto(onboardingUrl());
   await expect(page.locator('.onb-card')).toBeVisible({ timeout: 5_000 });
   return page;
+}
+
+/** Every tab that shows the page, as the browser lists them: whether each is in front of its window. */
+async function onboardingTabsInFront(): Promise<boolean[]> {
+  const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  return worker.evaluate(async (url) => (await chrome.tabs.query({ url })).map((tab) => tab.active), onboardingUrl());
 }
 
 test.beforeAll(async () => {
@@ -75,7 +82,7 @@ test('"Create my first rule" opens the workspace on a new header rule', async ()
   await page.close();
 });
 
-test("the popup's Shift+T opens the page in a tab of its own", async () => {
+test("the popup's Shift+T opens the page in a tab of its own, and a second press brings that tab back", async () => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await expect(popup.locator('.oh-home')).toBeVisible({ timeout: 5_000 });
@@ -84,13 +91,20 @@ test("the popup's Shift+T opens the page in a tab of its own", async () => {
   const opened = await arriving;
   await expect(opened).toHaveURL(onboardingUrl(), { timeout: 5_000 });
   await expect(opened.locator('.onb-card h2')).toHaveText(TITLES[0], { timeout: 5_000 });
+  // The popup drawn as a tab stays open: the person goes back to it and asks again.
+  await popup.bringToFront();
+  await expect.poll(onboardingTabsInFront, { timeout: 5_000 }).toEqual([false]);
+  await popup.keyboard.press('Shift+T');
+  await expect.poll(onboardingTabsInFront, { timeout: 5_000 }).toEqual([true]);
   await opened.close();
   await popup.close();
 });
 
 test('the gear\'s "Tour guide" in the DevTools panel opens the page in a tab of its own', async () => {
   // No driver reaches a real DevTools window: the panel is opened as a page, on a tab of its own to inspect.
-  const inspected = await openOnboarding();
+  const inspected = await context.newPage();
+  await inspected.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(inspected.locator('.oh-home')).toBeVisible({ timeout: 5_000 });
   const tabId = await inspected.evaluate(async () => (await chrome.tabs.getCurrent())?.id);
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/panel.html?ohInspectTabId=${tabId}`);

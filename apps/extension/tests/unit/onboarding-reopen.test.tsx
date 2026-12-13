@@ -3,8 +3,8 @@
  * "Tour guide".
  *
  * Pins:
- *   - what the extension opens is its own `onboarding.html`, in a tab the
- *     worker opens;
+ *   - the extension asks its worker for the page, which knows whether a
+ *     tab already shows it;
  *   - the popup's key opens it where the host has the page, and is quiet
  *     where it has none;
  *   - the shortcut list names the key only where the host has the page;
@@ -27,16 +27,11 @@ import {
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { call } = vi.hoisted(() => ({ call: vi.fn(async () => ({ success: true })) }));
+const { call } = vi.hoisted(() => ({ call: vi.fn(async () => ({ ok: true })) }));
 
 vi.mock('@openheaders/core/bridge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openheaders/core/bridge')>()),
   hostBridge: { call },
-}));
-vi.mock('@utils/browser-api', () => ({ runtime: {}, tabs: {} }));
-vi.mock('@utils/logger', () => ({ logger: { info: vi.fn() } }));
-vi.mock('@/types/browser', () => ({
-  getBrowserAPI: () => ({ runtime: { getURL: (path: string) => `chrome-extension://openheaders/${path}` } }),
 }));
 
 import { openOnboardingPage } from '@/host/open-onboarding-page';
@@ -77,10 +72,10 @@ afterEach(() => {
   __resetStoreForTests();
 });
 
-describe('what the extension opens', () => {
-  it('is its own onboarding page, in a tab the worker opens', () => {
+describe('what the extension asks for', () => {
+  it('is the onboarding page, of its worker', () => {
     openOnboardingPage();
-    expect(call.mock.calls).toEqual([['openTab', { url: 'chrome-extension://openheaders/onboarding.html' }]]);
+    expect(call.mock.calls).toEqual([['openOnboardingPage']]);
   });
 });
 
