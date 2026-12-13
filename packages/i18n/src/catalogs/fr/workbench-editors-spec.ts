@@ -228,6 +228,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.another.contentType': 'Ajouter un type de contenu',
   'workbench.editors.spec.visual.another.parameter': 'Ajouter un paramètre',
   'workbench.editors.spec.visual.another.existing': 'Utiliser un existant',
+  'workbench.editors.spec.visual.schema.extract': 'Extraire en composant',
   'workbench.editors.spec.visual.ways.document': 'Celle du document',
   'workbench.editors.spec.visual.ways.own': 'La sienne',
   'workbench.editors.spec.visual.ways.none': 'Aucune',

@@ -235,8 +235,9 @@ export function placeYamlSnippet(content: string, root: YAMLMap, plan: YamlInser
   // after-key-newline); only a tail append can meet a missing final
   // newline.
   const lead = spot.insertAt > 0 && content[spot.insertAt - 1] !== '\n' ? `\n${wrappers}` : wrappers;
+  // A line that says nothing stays empty: lines a format writes again as they stood may hold one.
   const body = `${lines
-    .map((line, i) => (i === 0 ? `${spot.firstPrefix}${line}` : `${spot.restIndent}${line}`))
+    .map((line, i) => (i === 0 ? `${spot.firstPrefix}${line}` : line === '' ? '' : `${spot.restIndent}${line}`))
     .join('\n')}\n`;
   // The token is the snippet's: a wrapper key is never what gets selected.
   const selectionStart = spot.insertAt + lead.length + body.indexOf(token);

@@ -4200,6 +4200,52 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(contentTypes.nth(1).getByTestId('spec-card-typed')).toHaveText('string');
   await expect(operation).toHaveAttribute('data-open', 'true');
 
+  // A schema a content type writes in place ends its box with two presses, in words alone: the first
+  // content type's, an array, and the new one's. "Use existing" opens the list of the text's reusable
+  // schemas, and the one picked is written as a reference over the schema: its box then reads that
+  // schema under the sentence that says where it is defined, its foot gone, the row open and the page
+  // holding the focus. The page's undo key brings the schema back. "Extract to component" makes a
+  // field for a name, which marks one a reusable schema goes by; the name typed is written under the
+  // reusable schemas with what the schema said, a reference in its place — one step of undo for both.
+  const shared = responses.getByTestId('spec-card-shared');
+  const defined = responses.getByTestId('spec-card-said');
+  await expect(shared).toHaveCount(2);
+  await expect(shared.nth(1).getByRole('button')).toHaveText(['Extract to component', 'Use existing']);
+  await expect(defined).toHaveCount(0);
+  await shared.nth(1).getByTestId('spec-visual-schema-existing').click();
+  await page
+    .locator('[data-testid="spec-visual-value-pick-option"][data-value="#/components/schemas/Note"]')
+    .filter({ visible: true })
+    .click();
+  await expect(shared).toHaveCount(1);
+  await expect(defined).toHaveText(/Note$/);
+  await expect(contentTypes).toHaveCount(2);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(shared).toHaveCount(2);
+  await expect(defined).toHaveCount(0);
+  await expect(contentTypes.nth(1).getByTestId('spec-card-typed')).toHaveText('string');
+  await shared.nth(1).getByTestId('spec-visual-schema-extract').click();
+  const schemaName = visual.getByTestId('spec-visual-schema-name');
+  await expect(schemaName).toBeFocused();
+  await schemaName.fill('Note');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(1);
+  await schemaName.fill('NotesCsv');
+  await expect(responses.locator('.ant-input-status-error')).toHaveCount(0);
+  await schemaName.press('Enter');
+  await expect(shared).toHaveCount(1);
+  await expect(defined).toHaveText(/NotesCsv$/);
+  await expect(visualRow('schema:NotesCsv')).toHaveCount(1);
+  await expect(operation).toHaveAttribute('data-open', 'true');
+  await expect(visual).toBeFocused();
+  await page.keyboard.press(undo);
+  await expect(visualRow('schema:NotesCsv')).toHaveCount(0);
+  await expect(shared).toHaveCount(2);
+  await expect(defined).toHaveCount(0);
+  await expect(contentTypes.nth(1).getByTestId('spec-card-typed')).toHaveText('string');
+  await expect(operation).toHaveAttribute('data-open', 'true');
+
   // The response's description is a field at the press beside it. The page's undo key takes the three back,
   // a step each: the description, the content type, the header with the key of its map.
   const described = responses.getByTestId('spec-card-part-description');

@@ -182,6 +182,19 @@
  * one another part writes — named by a reference, or taken from the
  * path — shows its examples with no press.
  *
+ * A schema an open row's part writes in place — a body's under a
+ * content type, a reusable parameter's and header's own — has two
+ * presses at the foot of the box it is read in, at its end
+ * (`SpecVisualShared`), where the page learns by the schema's place
+ * that the text takes a reference there (`spec-value-shared`). The
+ * first asks for the name a reusable schema made of it is to go by, and
+ * the name given is asked of the tab as that schema written under the
+ * text's reusable ones with a reference in its place; the second opens
+ * the page's own list of the reusable schemas the text holds, and the
+ * one picked is asked of the tab as a reference written over the schema
+ * that stood there. The caret stays in the part, so its row stays open:
+ * the box then reads the reusable schema, by its name.
+ *
  * A description the text takes anew — an open row's part's, that of a
  * response or a request body the part writes in place, that of a
  * field of a schema the part writes itself, the document's own — reads
@@ -219,6 +232,7 @@ import {
   type DrawMark,
   type DrawMore,
   type DrawName,
+  type DrawShared,
   type DrawText,
   type DrawValue,
   type DrawWays,
@@ -236,6 +250,7 @@ import type {
   SpecPartMember,
   SpecPartName,
   SpecPartScheme,
+  SpecPartShared,
   SpecPartValue,
   SpecPartWays,
 } from '../spec-insertion';
@@ -248,6 +263,7 @@ import { specValueList } from '../spec-value-lists';
 import { specValueMembers } from '../spec-value-members';
 import { type SpecValueName, specNameRefuses, specValueName, specValueNewName } from '../spec-value-names';
 import { specValueSchemes } from '../spec-value-schemes';
+import { specValueShared } from '../spec-value-shared';
 import SpecVisualAdd, { type SpecVisualGive } from './SpecVisualAdd';
 import SpecVisualChip from './SpecVisualChip';
 import SpecVisualData from './SpecVisualData';
@@ -262,20 +278,18 @@ import SpecVisualOut from './SpecVisualOut';
 import SpecVisualPick from './SpecVisualPick';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualSchemeAdd from './SpecVisualSchemeAdd';
+import SpecVisualShared from './SpecVisualShared';
 import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
 import SpecVisualValue from './SpecVisualValue';
 import SpecVisualWays from './SpecVisualWays';
 import { anotherEntryText, anotherItemText, existingItemText, moreEntryText } from './spec-entry-words';
+import { ENTRY_FIELD_STYLE, OFFER_LIST_STYLE } from './spec-field-styles';
 import { bringToTop, partsTop, shows } from './spec-page-view';
 import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
-/** The field a new entry's name is typed in, after the strip of the names beside it: in their letters. */
-const ENTRY_FIELD_STYLE: React.CSSProperties = { fontFamily: MONO, fontSize: SPEC_SMALL, fontWeight: 400 };
-/** The list a reusable part is picked from, at the foot of the items it joins: in the letters of the press it opens from. */
-const OFFER_LIST_STYLE: React.CSSProperties = { fontSize: SPEC_SMALL, minWidth: '16ch' };
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -350,6 +364,8 @@ interface SpecVisualPageProps {
   onItem: (item: SpecPartItem) => void;
   /** Writes a value of data anew whole, as the JSON it was typed as. */
   onData: (data: SpecPartData) => void;
+  /** Writes a schema a part writes in place as a reference to a reusable schema, one the text holds or one made of it. */
+  onShared: (shared: SpecPartShared) => void;
   /** Shows the part with this outline key in the text's own face. */
   onShowCode: (outlineKey: string) => void;
   /** Steps through the undo history of the spec's tab. */
@@ -377,6 +393,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   onEntry,
   onItem,
   onData,
+  onShared,
   onShowCode,
   onHistory,
 }) => {
@@ -581,6 +598,26 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           )
         : undefined,
     [takesParts, onData],
+  );
+  const drawShared = useMemo<DrawShared | undefined>(
+    () =>
+      takesParts
+        ? (at) => {
+            const shared = specValueShared(source, at);
+            if (shared === null) return null;
+            return (
+              <SpecVisualShared
+                shared={shared}
+                onShared={(name, made) => {
+                  // A schema written as a reference takes its foot, and the press, with it.
+                  keepFocus();
+                  onShared({ path: at, name, made });
+                }}
+              />
+            );
+          }
+        : undefined,
+    [takesParts, source, onShared, keepFocus],
   );
   /** The members of the list of plain values written at a place, as chips; `code` where they are written in its letters. */
   const drawMembers = useCallback(
@@ -837,6 +874,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         drawName={drawName}
         drawEntries={drawEntries}
         drawData={drawData}
+        drawShared={drawShared}
       />
     ));
   const headAdd = (insert: SpecInsertTarget | undefined) =>

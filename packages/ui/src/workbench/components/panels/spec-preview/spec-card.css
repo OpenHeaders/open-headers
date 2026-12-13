@@ -289,6 +289,13 @@
   border-top: 1px solid var(--ant-color-split);
 }
 
+/* A foot whose presses change what stands over it and add nothing
+ * under it — a schema written as a reference: they stand at its end. */
+.oh-spec-card-foot-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* The press that folds a box: all the room its head's words leave, its
  * caret at the head's end. */
 .oh-spec-card-fold {

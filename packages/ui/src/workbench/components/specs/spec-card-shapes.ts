@@ -94,7 +94,9 @@
  * where it is named the card says that part's JSON (`code`), the name
  * that leads to it, and that it is defined there. One a part writes
  * itself is read two ways (`readings`): as its JSON, and as what the
- * card reads of it — its fields, where a page writes it.
+ * card reads of it — its fields, where a page writes it. Such a schema
+ * says where it is written (`at`), for a page that writes a reference
+ * to a reusable schema in its place.
  *
  * A section that is one entry of a list the document writes, shown
  * with the entries beside it, says so (`entry`): its heading is the key
@@ -488,6 +490,13 @@ export type SpecCardSection =
       kind: 'readings';
       text: string;
       sections: SpecCardSection[];
+      /**
+       * Where the text writes the schema, when the part writes it
+       * itself and a page can write a reference to a reusable schema in
+       * its place: the names from the text's root down to it — a body's
+       * under its content type, a parameter's own.
+       */
+      at?: readonly string[];
     })
   /**
    * Sections that stand in for one another, under no heading of their
@@ -660,13 +669,18 @@ export function codeSection(heading: SpecCardHeading | null, lines: string, code
   return { kind: 'lines', heading, chips: [], text: lines, code };
 }
 
-/** A schema read two ways: its whole JSON, and the sections the card reads of it. */
+/**
+ * A schema read two ways: its whole JSON, and the sections the card
+ * reads of it. `at` is where the text writes the schema, where a page
+ * writes a reference in its place.
+ */
 export function readingsSection(
   heading: SpecCardHeading | null,
   json: string,
   sections: SpecCardSection[],
+  at?: readonly string[],
 ): SpecCardSection {
-  return { kind: 'readings', heading, chips: [], text: json, sections };
+  return { kind: 'readings', heading, chips: [], text: json, sections, ...(at !== undefined ? { at } : {}) };
 }
 
 /** What an entry written in place says, under its own heading: its mark, the part it stands for, its own words, then its sections. */

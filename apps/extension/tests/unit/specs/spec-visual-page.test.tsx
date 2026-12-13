@@ -48,6 +48,7 @@ import type {
   SpecPartMember,
   SpecPartName,
   SpecPartScheme,
+  SpecPartShared,
   SpecPartValue,
   SpecPartWays,
 } from '@openheaders/ui/workbench/components/specs/spec-insertion';
@@ -141,6 +142,7 @@ interface Asks {
   onEntry: (entry: SpecPartEntry) => void;
   onItem: (item: SpecPartItem) => void;
   onData: (data: SpecPartData) => void;
+  onShared: (shared: SpecPartShared) => void;
   onShowCode: (outlineKey: string) => void;
   onHistory: (step: SpecHistoryStep) => void;
 }
@@ -166,6 +168,7 @@ const Face: React.FC<
   onEntry,
   onItem,
   onData,
+  onShared,
   onShowCode,
   onHistory,
 }) => {
@@ -191,6 +194,7 @@ const Face: React.FC<
       onEntry={onEntry}
       onItem={onItem}
       onData={onData}
+      onShared={onShared}
       onShowCode={onShowCode}
       onHistory={onHistory}
     />
@@ -238,6 +242,7 @@ function asks() {
     onEntry: vi.fn<Asks['onEntry']>(),
     onItem: vi.fn<Asks['onItem']>(),
     onData: vi.fn<Asks['onData']>(),
+    onShared: vi.fn<Asks['onShared']>(),
     onShowCode: vi.fn<Asks['onShowCode']>(),
     onHistory: vi.fn<Asks['onHistory']>(),
   };
@@ -6175,6 +6180,108 @@ describe('an OpenAPI text on the page', () => {
       open();
       expect(anothers(LIST_NOTES)).toEqual([]);
       expect(within(describedIn(LIST_NOTES)).queryByTestId('spec-visual-text-press')).toBeNull();
+    });
+  });
+
+  describe('a schema an open row writes in place', () => {
+    const CSV_SCHEMA = ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv', 'schema'];
+    const HELD = ['NoteId', 'Note', 'NoteInput', 'NotePage', 'Problem', 'Unused'];
+    const ENTER = { key: 'Enter', code: 'Enter', keyCode: 13 };
+    const open = () => sayCaret('paths', 'path:/notes', LIST_NOTES);
+    /** The feet an open row draws under a schema it writes in place, each by the content type it stands under. */
+    const feet = (outlineKey: string): string[][] =>
+      within(rowOf(outlineKey))
+        .queryAllByTestId('spec-card-shared')
+        .map((foot) => [
+          foot.closest('section')?.querySelector('[data-testid="spec-card-heading"] .oh-spec-card-label')
+            ?.textContent ?? '',
+          ...[...foot.querySelectorAll('button')].map((drawn) => drawn.textContent ?? ''),
+        ]);
+    const pressOf = (outlineKey: string, testId: string): HTMLElement => within(rowOf(outlineKey)).getByTestId(testId);
+    const nameField = () => screen.getByTestId('spec-visual-schema-name') as HTMLInputElement;
+    const marked = (field: HTMLInputElement) => field.closest('.ant-input-status-error') !== null;
+    const options = () => screen.getAllByTestId('spec-visual-value-pick-option');
+
+    it('ends the box of a schema written in place with the two presses, in words alone, and that of one named by a reference with none', () => {
+      sayNotes();
+      renderFace();
+      open();
+      // Of the two content types of the response shown, the first names a reusable schema: the second writes its own.
+      expect(feet(LIST_NOTES)).toEqual([['text/csv', 'Extract to component', 'Use existing']]);
+      const [foot] = within(rowOf(LIST_NOTES)).getAllByTestId('spec-card-shared');
+      expect(foot.querySelector('.anticon')).toBeNull();
+    });
+
+    it('asks the tab for a reusable schema made of it under the name typed, and takes the focus as its foot goes', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'spec-visual-schema-extract'));
+      const field = nameField();
+      expect(field.value).toBe('');
+      fireEvent.change(field, { target: { value: 'NotesCsv' } });
+      fireEvent.keyDown(field, ENTER);
+      expect(asked.onShared.mock.calls).toEqual([[{ path: CSV_SCHEMA, name: 'NotesCsv', made: true }]]);
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    });
+
+    it('marks a name a reusable schema goes by already, and a text that is no name of one, and asks for neither', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'spec-visual-schema-extract'));
+      fireEvent.change(nameField(), { target: { value: 'Note' } });
+      expect(marked(nameField())).toBe(true);
+      // Enter on a text the field never gives closes it with none given, and the press has the focus back.
+      fireEvent.keyDown(nameField(), ENTER);
+      expect(document.activeElement).toBe(pressOf(LIST_NOTES, 'spec-visual-schema-extract'));
+      fireEvent.click(pressOf(LIST_NOTES, 'spec-visual-schema-extract'));
+      fireEvent.change(nameField(), { target: { value: 'Notes as CSV' } });
+      expect(marked(nameField())).toBe(true);
+      fireEvent.keyDown(nameField(), ENTER);
+      expect(asked.onShared).not.toHaveBeenCalled();
+    });
+
+    it('opens the list of the reusable schemas the text holds, and asks the tab for the one picked in its place', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'spec-visual-schema-existing'));
+      expect(options().map((option) => option.textContent)).toEqual(HELD);
+      expect(options().map((option) => option.getAttribute('data-value'))).toEqual(
+        HELD.map((name) => `#/components/schemas/${name}`),
+      );
+      fireEvent.click(options()[1]);
+      expect(asked.onShared.mock.calls).toEqual([[{ path: CSV_SCHEMA, name: 'Note', made: false }]]);
+      expect(document.activeElement).toBe(screen.getByTestId('spec-visual'));
+    });
+
+    it('gives none where the list is closed by Escape, and hands the focus back to its press', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      open();
+      fireEvent.click(pressOf(LIST_NOTES, 'spec-visual-schema-existing'));
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape', code: 'Escape', keyCode: 27 });
+      expect(asked.onShared).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(pressOf(LIST_NOTES, 'spec-visual-schema-existing'));
+    });
+
+    it('has no "Use existing" where the text holds no reusable schema, and no foot on a text written in JSON', () => {
+      const alone =
+        "openapi: 3.1.0\ninfo:\n  title: Notes\n  version: 1.0.0\npaths:\n  /notes:\n    get:\n      summary: List notes\n      responses:\n        '200':\n          description: One page of notes\n          content:\n            text/csv:\n              schema:\n                type: string\n";
+      sayOutline(alone, false, 'yaml', 'openapi-3.1');
+      renderFace();
+      open();
+      expect(feet(LIST_NOTES)).toEqual([['text/csv', 'Extract to component']]);
+      cleanup();
+      sayNotes('json');
+      renderFace();
+      open();
+      expect(feet(LIST_NOTES)).toEqual([]);
     });
   });
 

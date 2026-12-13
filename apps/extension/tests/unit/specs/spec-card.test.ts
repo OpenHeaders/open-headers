@@ -1402,6 +1402,49 @@ describe('an OpenAPI card on a text that holds every kind of part', () => {
     expect(component('parameters', 'limit').sections.some((section) => section.heading?.kind === 'group')).toBe(false);
   });
 
+  it('says where a schema written in place is written, for a page that writes a reference there — its own part’s alone, and in no text written in JSON', () => {
+    const isSchema = (s: SpecCardSection) => s.heading?.kind === 'label' && s.heading.label === 'schema';
+    const schemasOf = (section: SpecCardSection) => partsOf(aspectIn(partsOf(section), isSchema));
+    const list = ['paths', 'path:/notes', 'operation:/notes:get'];
+    const [ok] = statusesOf(httpCard(...list));
+    // One named by a reference is the reusable schema's to say; one written where it stands says its place.
+    const [json, csv] = schemasOf(ok);
+    expect(json).not.toHaveProperty('at');
+    expect(csv).toMatchObject({
+      kind: 'readings',
+      at: ['paths', '/notes', 'get', 'responses', '200', 'content', 'text/csv', 'schema'],
+    });
+    // A reusable parameter's own schema says its place the same way.
+    const limit = httpCard('components', 'components:parameters', 'component:parameters:limit');
+    expect(limit.sections.find((section) => section.kind === 'readings')).toMatchObject({
+      at: ['components', 'parameters', 'limit', 'schema'],
+    });
+    // A response an operation names is another part's to change: its schema says its place in its own card alone.
+    const PROBLEM = "          schema:\n            $ref: '#/components/schemas/Problem'\n";
+    const inPlace = NOTES_HTTP.replace(PROBLEM, '          schema:\n            type: object\n');
+    if (inPlace === NOTES_HTTP) throw new Error('the fixture writes its reusable response otherwise');
+    const [, unauthorized] = statusesOf(cardAt(inPlace, 'openapi-3.1', list));
+    const [named] = schemasOf(unauthorized);
+    expect(named).toMatchObject({ kind: 'readings' });
+    expect(named).not.toHaveProperty('at');
+    const own = cardAt(inPlace, 'openapi-3.1', [
+      'components',
+      'components:responses',
+      'component:responses:Unauthorized',
+    ]);
+    const [written] = partsOf(aspectIn(own.sections, isSchema));
+    expect(written).toMatchObject({
+      at: ['components', 'responses', 'Unauthorized', 'content', 'application/problem+json', 'schema'],
+    });
+    // A text written in JSON takes no entry written anew by a page.
+    const asJson = convertSpecText(NOTES_HTTP, 'json', { tabSize: 2, insertSpaces: true });
+    if (!asJson.ok) throw new Error('the fixture does not convert');
+    const [first] = statusesOf(cardAt(asJson.text, 'openapi-3.1', list));
+    const [, csvInJson] = schemasOf(first);
+    expect(csvInJson).toMatchObject({ kind: 'readings' });
+    expect(csvInJson).not.toHaveProperty('at');
+  });
+
   it('says where an example’s name is written, where its summary is, and where it takes what it does not say yet', () => {
     const ok = ['paths', '/notes', 'get', 'responses', '200', 'content'];
     const [first] = statusesOf(httpCard('paths', 'path:/notes', 'operation:/notes:get'));

@@ -8,7 +8,9 @@
  * names that stand down a side: a content type's examples. An item of a list of
  * parameters is worded by where a call carries it, where the page
  * lists those of one place apart: a header, or a parameter. What names
- * a reusable part in the list has one wording.
+ * a reusable part has one wording, in a list and at the foot of a
+ * schema written in place; what makes a reusable schema of that one has
+ * its own.
  */
 
 import type { MessageKey } from '@openheaders/i18n';
@@ -53,7 +55,12 @@ export function anotherItemText(carried: string | undefined, t: Translate): stri
   );
 }
 
-/** What a press that names a reusable part in a list says. */
+/** What a press that names a reusable part says: in a list, and in the place of a schema written there. */
 export function existingItemText(t: Translate): string {
   return t('workbench.editors.spec.visual.another.existing');
+}
+
+/** What a press that makes a reusable schema of one written in place says. */
+export function extractSchemaText(t: Translate): string {
+  return t('workbench.editors.spec.visual.schema.extract');
 }

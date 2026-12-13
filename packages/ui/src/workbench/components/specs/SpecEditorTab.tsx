@@ -142,6 +142,7 @@ import {
   type SpecPartWays,
   type SpecReplacement,
 } from './spec-part-edits';
+import { planSpecShared, type SpecPartShared } from './spec-part-shared';
 import { specRootFile } from './spec-root-file';
 import { convertSpecText } from './spec-syntax-convert';
 import {
@@ -686,6 +687,25 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     [writeStretches],
   );
 
+  // The two presses at the foot of a schema the page reads in place →
+  // the schema's own lines written over by a reference to a reusable
+  // schema, and — for one made of it — what it said written under its
+  // name among the text's reusable schemas, as one edit between two
+  // undo stops. The schema is found in the LIVE model text by the names
+  // it is written under; the caret is left on what holds it, inside the
+  // part, which stays the open one.
+  const handleShared = useCallback(
+    (shared: SpecPartShared) => {
+      const model = editorRef.current?.getModel();
+      const format = specFormatRef.current;
+      if (!model || format === undefined) return;
+      const text = model.getValue();
+      const plan = planSpecShared(text, format, specTextSyntax(text, syntaxRef.current), shared);
+      if (plan) writeStretches(plan.stretches, 'spec-part-shared', plan.caret.from, plan.caret.to);
+    },
+    [writeStretches],
+  );
+
   // The page's Delete → the part's own lines taken out as one edit
   // between two undo stops, its section's key line with them when it
   // was the section's last part. The caret is left on the group above
@@ -866,6 +886,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         handleData(command.data);
         return;
       }
+      if (command.kind === 'shared') {
+        handleShared(command.shared);
+        return;
+      }
       if (command.kind === 'history') {
         handleHistory(command.step);
         return;
@@ -893,6 +917,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     handleEntry,
     handleItem,
     handleData,
+    handleShared,
     handleRename,
     handleRemove,
     handleHistory,
@@ -1001,6 +1026,10 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
   );
   const handlePageData = useCallback(
     (data: SpecPartData) => postSpecEditorCommand(specUid, { kind: 'data', data }),
+    [specUid],
+  );
+  const handlePageShared = useCallback(
+    (shared: SpecPartShared) => postSpecEditorCommand(specUid, { kind: 'shared', shared }),
     [specUid],
   );
   const handlePageHistory = useCallback(
@@ -1268,6 +1297,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
                 onEntry={handlePageEntry}
                 onItem={handlePageItem}
                 onData={handlePageData}
+                onShared={handlePageShared}
                 onShowCode={handleShowCode}
                 onHistory={handlePageHistory}
               />

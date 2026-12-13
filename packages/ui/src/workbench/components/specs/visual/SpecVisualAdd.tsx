@@ -7,11 +7,16 @@
  * After the members of a list on their own line it is its mark alone.
  * At the foot of entries that stand one under another — a response's
  * headers — it is a line of its own and says what it adds in words
- * (`label`), in the letters of the page's quiet words.
+ * (`label`), in the letters of the page's quiet words. A press whose
+ * field writes no member more — a schema written as a reference — says
+ * those words with no mark before them (`plain`).
  *
  * A member given by a key or a press of the field's own hands the focus
  * back to the press, so the next member is one press away and the
  * page's keys go on from it; a field that was left takes no focus back.
+ * Nor does a press that goes with what it gives (`leaves`) — a schema
+ * written as a reference has that foot no longer: the focus is then
+ * its host's to keep.
  */
 
 import { PlusOutlined } from '@ant-design/icons';
@@ -30,10 +35,21 @@ interface SpecVisualAddProps {
   onGive: (given: string) => void;
   /** What the press adds, in words, where it stands on a line of its own; the mark alone without. */
   label?: string;
+  /** The press says its words alone: what it writes is no member more — a schema written as a reference. */
+  plain?: boolean;
+  /** What the field gives takes the press away with it: the press takes no focus back for it. */
+  leaves?: boolean;
   testId: string;
 }
 
-const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, label, testId }) => {
+const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({
+  field,
+  onGive,
+  label,
+  plain = false,
+  leaves = false,
+  testId,
+}) => {
   const t = useT();
   const [open, setOpen] = useState(false);
   const closedByKeyRef = useRef(false);
@@ -44,7 +60,7 @@ const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, label, tes
     press.focus({ preventScroll: true });
   };
   const give: SpecVisualGive = (given, left) => {
-    closedByKeyRef.current = !left;
+    closedByKeyRef.current = !left && !(leaves && given !== null);
     setOpen(false);
     if (given !== null) onGive(given);
   };
@@ -63,7 +79,7 @@ const SpecVisualAdd: React.FC<SpecVisualAddProps> = ({ field, onGive, label, tes
       onClick={() => setOpen(true)}
       data-testid={testId}
     >
-      <PlusOutlined />
+      {!(plain && label !== undefined) && <PlusOutlined />}
       {label}
     </button>
   );

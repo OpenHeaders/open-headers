@@ -10,7 +10,8 @@
  * entry that is no part with a row of its own, such an entry a part
  * holds from now on or no longer, an item a list holds from now on that
  * is written in place and has no row either, a value of data written
- * anew whole, and a step back or forward through the text's own undo
+ * anew whole, a schema written in place written as a reference to a
+ * reusable one, and a step back or forward through the text's own undo
  * history.
  *
  * A command names an outline key or a part's own names, never an
@@ -31,6 +32,7 @@ import type {
   SpecPartMember,
   SpecPartName,
   SpecPartScheme,
+  SpecPartShared,
   SpecPartValue,
   SpecPartWays,
 } from './spec-insertion';
@@ -65,6 +67,8 @@ export type SpecEditorCommand =
   | { kind: 'item'; item: SpecPartItem }
   /** Write a value of data anew whole, as the JSON it was typed as; the tab finds the value in its own text. */
   | { kind: 'data'; data: SpecPartData }
+  /** Write a schema written in place as a reference to a reusable one, made of it or held already; the tab finds it in its own text. */
+  | { kind: 'shared'; shared: SpecPartShared }
   /** Step through the text's undo history. */
   | { kind: 'history'; step: SpecHistoryStep };
 

@@ -64,7 +64,9 @@
  * place of the box it is read in; the shown example's name among the
  * names is the host's as a heading is (`DrawName`), its summary as a
  * plain value is (`DrawValue`), and at that line's end stands what the
- * example does not say yet (`DrawMore`);
+ * example does not say yet (`DrawMore`); and what stands at the foot
+ * of a schema the part writes in place, at its end, where the text
+ * takes a reference to a reusable schema there (`DrawShared`);
  * an entry's own description is the host's to draw as a part's is; the window
  * says none, and a value reads as text, a part's name as the link it
  * is, a list as its names or its values, a description as its
@@ -287,6 +289,14 @@ export interface DrawEntries {
  * and what stands in its box's corner beside the box's own marks.
  */
 export type DrawData = (at: readonly string[], json: string, corner: React.ReactNode) => React.ReactNode;
+
+/**
+ * What a host draws at the foot of a schema its part writes in place,
+ * where the text takes a reference to a reusable schema there: the
+ * schema by where it is written. Nothing where the host writes none
+ * there.
+ */
+export type DrawShared = (at: readonly string[]) => React.ReactNode;
 
 /** Where a section says the map of the entries it lists is written, for a host that writes another at its foot. */
 function entriesAt(section: SpecCardSection): readonly string[] | undefined {
@@ -890,6 +900,7 @@ interface SpecCardDraws {
   drawName?: DrawName;
   drawEntries?: DrawEntries;
   drawData?: DrawData;
+  drawShared?: DrawShared;
 }
 
 /**
@@ -1043,7 +1054,7 @@ const Section: React.FC<SectionProps> = ({
   show,
   ...draws
 }) => {
-  const { drawValue, drawList, drawText, drawMore, drawWays, drawName, drawEntries, drawData } = draws;
+  const { drawValue, drawList, drawText, drawMore, drawWays, drawName, drawEntries, drawData, drawShared } = draws;
   const { token } = theme.useToken();
   const t = useT();
   const [folded, setFolded] = useState(false);
@@ -1083,6 +1094,8 @@ const Section: React.FC<SectionProps> = ({
   const code = section.kind === 'lines' && section.code !== undefined ? section : null;
   const corner = code?.writtenAt !== undefined ? (drawEntries?.out(code.writtenAt, 'corner') ?? null) : null;
   const data = code?.at !== undefined ? (drawData?.(code.at, code.text, corner) ?? null) : null;
+  // A schema written in place is the host's to write as a reference, at the foot of the box it is read in.
+  const shared = section.kind === 'readings' && section.at !== undefined ? (drawShared?.(section.at) ?? null) : null;
   // What an entry can say and does not yet is the host's to write, beside the entry's one line.
   const lacked = section.moreAt !== undefined ? (drawMore?.(section.moreAt) ?? null) : null;
   const whose = section.kind === 'ways' ? section.whose : undefined;
@@ -1250,6 +1263,11 @@ const Section: React.FC<SectionProps> = ({
                   <Section key={index} section={inner} onReveal={onReveal} flush {...draws} />
                 ))}
               </div>
+            </div>
+          )}
+          {shared !== null && (
+            <div className="oh-spec-card-foot oh-spec-card-foot-end" data-testid="spec-card-shared">
+              {shared}
             </div>
           )}
         </>

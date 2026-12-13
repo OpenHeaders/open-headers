@@ -215,6 +215,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.another.contentType': 'コンテンツタイプを追加',
   'workbench.editors.spec.visual.another.parameter': 'パラメーターを追加',
   'workbench.editors.spec.visual.another.existing': '既存のものを使用',
+  'workbench.editors.spec.visual.schema.extract': 'コンポーネントに抽出',
   'workbench.editors.spec.visual.ways.document': 'ドキュメントのもの',
   'workbench.editors.spec.visual.ways.own': '独自',
   'workbench.editors.spec.visual.ways.none': 'なし',

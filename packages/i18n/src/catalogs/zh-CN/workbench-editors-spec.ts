@@ -200,6 +200,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.another.contentType': '添加内容类型',
   'workbench.editors.spec.visual.another.parameter': '添加参数',
   'workbench.editors.spec.visual.another.existing': '使用现有项',
+  'workbench.editors.spec.visual.schema.extract': '提取为组件',
   'workbench.editors.spec.visual.ways.document': '文档的',
   'workbench.editors.spec.visual.ways.own': '自己的',
   'workbench.editors.spec.visual.ways.none': '无',

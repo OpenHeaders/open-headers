@@ -3,11 +3,12 @@
  * names holds and can hold, what a list of plain values holds — the
  * values a schema allows, the words a part names others by — which
  * schemes a way to sign in can be given, what the name an entry goes by
- * can be written as, and which reusable parts a list can be given a
+ * can be written as, which reusable parts a list can be given a
+ * reference to, and what a schema written in place can be written as a
  * reference to — the shapes, whatever format the text is of. The doors
  * that answer by a place are `spec-value-kinds`, `spec-value-lists`,
- * `spec-value-members`, `spec-value-schemes`, `spec-value-names` and
- * `spec-value-items`.
+ * `spec-value-members`, `spec-value-schemes`, `spec-value-names`,
+ * `spec-value-items` and `spec-value-shared`.
  */
 
 /** A part of the text a value can name: read by its name, written as a pointer to where it is. */
@@ -113,6 +114,18 @@ export interface SpecValueOffer {
   name: string;
   /** Quiet text beside the name: where a call carries a parameter, as the text says it. */
   detail?: string;
+}
+
+/**
+ * What a schema a part writes in place can be written as a reference
+ * to: a reusable schema made of it, under a name, and the reusable
+ * schemas the text holds already.
+ */
+export interface SpecValueShared {
+  /** What the name of a reusable schema made of it can be written as; none is known for it. */
+  name: SpecValueName;
+  /** The reusable schemas the text holds, in the order it writes them. */
+  offers: readonly SpecValueOffer[];
 }
 
 /** A scheme of the text a way to sign in can be given, by its name. */

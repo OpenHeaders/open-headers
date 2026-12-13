@@ -151,6 +151,19 @@ export interface SpecPartData {
   json: string;
 }
 
+/**
+ * A schema a part of a spec's text writes in place, written from now on
+ * as a reference to a reusable schema: the schema by the names from the
+ * text's root down to it, the reusable one by its name. `made` where
+ * the text holds none by that name yet: what the schema says is then
+ * written under it, as the text writes it now.
+ */
+export interface SpecPartShared {
+  path: readonly string[];
+  name: string;
+  made: boolean;
+}
+
 /** A snippet written under a key of its own: the key's line, then the snippet's lines a step in. */
 export function snippetUnder(key: string, { lines, token }: SpecSnippet): SpecSnippet {
   return { lines: [`${key}:`, ...lines.map((line) => `  ${line}`)], token };

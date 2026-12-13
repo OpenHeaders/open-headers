@@ -47,6 +47,7 @@ import type { OpenApiFollowed, OpenApiPart, OpenApiReading } from './openapi-rea
 import { openApiNamesAt } from './openapi-relations';
 import { openApiSchemaAllowsAt, openApiSchemaAt, openApiSchemaRequiresAt } from './openapi-schemas';
 import { openApiSecurityWays, openApiSignIn, openApiSignInAt } from './openapi-security';
+import { OPENAPI_VERSION_KEY, openApiSharedSchemaAt } from './openapi-shared-schemas';
 import { openApiTagListed, openApiTagsAt } from './openapi-tags';
 import { type SchemaDialect, schemaFields, schemaOwnFields, schemaType } from './schema-fields';
 import { SCHEMA_FACTS } from './schema-keywords';
@@ -217,7 +218,9 @@ function readSchema(
  * A schema that is a reference to one the text holds is that schema's
  * to say: it reads as that schema's JSON (`referencedSchema`). One
  * written where it stands is read two ways: as its JSON, whole, and as
- * what the card reads of it (`readSchema`), where a page writes it.
+ * what the card reads of it (`readSchema`), where a page writes it —
+ * and says where it is written, where a page writes a reference to a
+ * reusable schema in its place (`sharedAt`).
  * What is no schema at all — nothing, or a reference that leads
  * nowhere in this text — reads as the card reads it alone.
  */
@@ -232,7 +235,21 @@ export function schemaSection(
   const json =
     isRecord(schema) && refOf(schema) === undefined ? specJson(wholeSchema(reader.reading.root, schema)) : undefined;
   if (json === undefined) return readSchema(reader, heading, schema, at);
-  return { ...readingsSection(heading, json, [readSchema(reader, null, schema, at)]), ...typed(schema) };
+  const read = [readSchema(reader, null, schema, at)];
+  return { ...readingsSection(heading, json, read, sharedAt(reader, at)), ...typed(schema) };
+}
+
+/**
+ * Where a schema written where it stands is written, where a page can
+ * write a reference to a reusable schema in its place: a part's own
+ * schema (`openapi-shared-schemas`), of a text that keeps its reusable
+ * schemas under `components`, where the text takes the entry written
+ * anew whole.
+ */
+function sharedAt({ reading }: OpenApiCardReader, at: readonly string[] | undefined): readonly string[] | undefined {
+  if (at === undefined || !openApiSharedSchemaAt(at)) return undefined;
+  if (own(reading.root, OPENAPI_VERSION_KEY) === undefined) return undefined;
+  return reading.takesEntryAt(at) ? at : undefined;
 }
 
 const AUTHORIZATION: SpecCardHeading = { kind: 'label', label: 'authorization' };

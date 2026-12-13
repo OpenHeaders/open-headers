@@ -49,7 +49,9 @@
  * entries of a map the text takes one more under and one out of have
  * (`drawEntries`): an operation's responses, and at their foot a body's
  * content types and a response's headers; and how a value of data the
- * text takes anew whole is (`drawData`): an example's.
+ * text takes anew whole is (`drawData`): an example's; and what stands
+ * at the foot of a schema the part writes in place, where the text
+ * takes a reference to a reusable schema there (`drawShared`).
  */
 
 import { CaretDownOutlined, CaretRightOutlined } from '@ant-design/icons';
@@ -62,6 +64,7 @@ import {
   ActionMark,
   type DrawData,
   type DrawEntries,
+  type DrawShared,
   type DrawList,
   type DrawFlag,
   type DrawMark,
@@ -164,6 +167,8 @@ interface SpecVisualRowProps {
   drawEntries: DrawEntries | undefined;
   /** How a value of data the text takes anew whole is drawn; undefined where the text takes no edit from the page. */
   drawData: DrawData | undefined;
+  /** What writes a schema the part writes in place as a reference; undefined where the text takes no edit from the page. */
+  drawShared: DrawShared | undefined;
 }
 
 const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
@@ -189,6 +194,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
   drawName,
   drawEntries,
   drawData,
+  drawShared,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -353,6 +359,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             drawName={drawName}
             drawEntries={drawEntries}
             drawData={drawData}
+            drawShared={drawShared}
           />
           {onField !== null && fields.length > 0 && <SpecVisualFields fields={fields} onField={onField} />}
         </div>

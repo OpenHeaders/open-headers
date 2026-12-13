@@ -204,6 +204,8 @@ export const workbenchEditorsSpec = {
   // The two presses at the foot of an operation's parameters: one writes a parameter, one names a reusable one.
   'workbench.editors.spec.visual.another.parameter': 'Add parameter',
   'workbench.editors.spec.visual.another.existing': 'Use existing',
+  // The press at the foot of a schema written in place that makes a reusable schema of it; "Use existing" stands beside it.
+  'workbench.editors.spec.visual.schema.extract': 'Extract to component',
   // Whose an operation's ways to sign in are: the three members of the choice beside their heading.
   'workbench.editors.spec.visual.ways.document': 'The document’s',
   'workbench.editors.spec.visual.ways.own': 'Its own',

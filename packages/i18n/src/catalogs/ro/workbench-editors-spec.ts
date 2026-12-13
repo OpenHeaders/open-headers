@@ -232,6 +232,7 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.another.contentType': 'Adăugare tip de conținut',
   'workbench.editors.spec.visual.another.parameter': 'Adăugare parametru',
   'workbench.editors.spec.visual.another.existing': 'Folosire existent',
+  'workbench.editors.spec.visual.schema.extract': 'Extragere în componentă',
   'workbench.editors.spec.visual.ways.document': 'A documentului',
   'workbench.editors.spec.visual.ways.own': 'Proprie',
   'workbench.editors.spec.visual.ways.none': 'Niciuna',
