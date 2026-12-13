@@ -22,6 +22,9 @@
  *   S2  A workspace made offline, the tab standing in it, that right
  *       taken back meanwhile: back online one toast says it was kept as
  *       the person's own copy, and the tab stays in the copy.
+ *   S2b The same with no wire to the server at all, the tab reloaded
+ *       while offline: the writes wait in the tab's queue, the telling
+ *       is the same, and the copy holds the collection made inside.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -36,6 +39,7 @@ import {
   reloadOffline,
   showRequestsView,
   signInOnNewDevice,
+  storedInTab,
   unsentInTab,
 } from './fixtures/served-tab';
 
@@ -54,6 +58,7 @@ const WORKSPACE_SENT = 'Made online';
 const WORKSPACE_ALLOWED = 'Allowed while offline';
 const WORKSPACE_QUEUED = 'Queued while offline';
 const WORKSPACE_HELD = 'Stood in';
+const WORKSPACE_HELD_QUEUED = 'Queued, then refused';
 const NOT_ACCEPTED = '1 change not accepted';
 const KEPT_AS_COPY = 'Workspace kept as your own copy';
 // A refusal is told a write at a time, the last a quarter of a second after the first.
@@ -114,6 +119,12 @@ async function grant(role: 'editor' | 'viewer'): Promise<void> {
 
 async function mayMakeWorkspaces(allowed: boolean): Promise<void> {
   await server.admin({ type: 'oh.daemon.users.setCreateWorkspaces', userId: memberId, allowed });
+}
+
+/** Whether the tab keeps, as its server's word, that the person may make workspaces: no surface draws it from a kept copy. */
+async function tabKeepsTheRightToMakeWorkspaces(): Promise<boolean> {
+  const [kept] = (await storedInTab(page, ['oh.backendActs'])) as Array<Record<string, { server: string[] }> | null>;
+  return Object.values(kept ?? {}).some((told) => told.server.includes('workspace:create'));
 }
 
 /** Back online, the mouse off the corner: a hovered toast never expires, and the one over Show must be the new one. */
@@ -361,5 +372,49 @@ test('S2 — a workspace made offline and stood in, that right taken back meanwh
   await openWorkspaceList();
   await expect(listedUnder('This browser').filter({ hasText: WORKSPACE_HELD })).toHaveCount(1);
   await expect(listedUnder('· server').filter({ hasText: WORKSPACE_HELD })).toHaveCount(0);
+  await expect(listedUnder('· server').filter({ hasText: 'Active' })).toContainText(TEAM_WORKSPACE);
+});
+
+test('S2b — the same with no wire to the server, the tab reloaded while offline: the writes wait in the tab, and back online one toast says it was kept as a copy, the tab stays in the copy, and the copy holds the collection', async () => {
+  // A new workspace lands at the server only once the tab holds that right again.
+  await mayMakeWorkspaces(true);
+  await expect.poll(tabKeepsTheRightToMakeWorkspaces, { timeout: 15_000 }).toBe(true);
+
+  await reloadOffline(page);
+  await makeWorkspace(WORKSPACE_HELD_QUEUED);
+  await toasts().filter({ hasText: WORKSPACE_HELD_QUEUED }).getByRole('button', { name: 'Open workspace' }).click();
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_HELD_QUEUED));
+
+  await showRequestsView(page);
+  await page.getByTestId('sidebar-create-request').click();
+  await page.getByRole('menuitem', { name: /New Collection/ }).click();
+  const madeInside = page.getByText(COLLECTION_MADE_INSIDE, { exact: true });
+  await expect(madeInside).toBeVisible();
+
+  // The workspace list's write and the new workspace's own, each under its scope.
+  await expect.poll(async () => new Set(await unsentInTab(page)).size).toBe(2);
+  expect(await unsentInTab(page)).toContain(EXTENSION_WORKSPACE_GLOBAL_SCOPE);
+  expect(await workspacesAtTheServer()).not.toContain(WORKSPACE_HELD_QUEUED);
+  await mayMakeWorkspaces(false);
+
+  await comeBackOnline();
+
+  const told = toasts().filter({ hasText: WORKSPACE_HELD_QUEUED });
+  await expect(told).toContainText(KEPT_AS_COPY, { timeout: 15_000 });
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(told).toHaveCount(1);
+  await expect(told).toContainText(KEPT_AS_COPY);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
+  await expect(switcher()).toHaveAccessibleName(tabEdits(WORKSPACE_HELD_QUEUED));
+  expect(await workspacesAtTheServer()).not.toContain(WORKSPACE_HELD_QUEUED);
+  await expect.poll(() => unsentInTab(page), { timeout: 10_000 }).toEqual([]);
+
+  // The copy's Requests section stands closed after the move.
+  await showRequestsView(page);
+  await expect(madeInside).toBeVisible();
+
+  await openWorkspaceList();
+  await expect(listedUnder('This browser').filter({ hasText: WORKSPACE_HELD_QUEUED })).toHaveCount(1);
+  await expect(listedUnder('· server').filter({ hasText: WORKSPACE_HELD_QUEUED })).toHaveCount(0);
   await expect(listedUnder('· server').filter({ hasText: 'Active' })).toContainText(TEAM_WORKSPACE);
 });
