@@ -113,38 +113,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'Este panel',
   'popup.shortcuts.openTourGuide': 'Abrir la visita guiada',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Paso {current} de {total}',
-  'popup.tour.previous': 'Anterior',
-  'popup.tour.next': 'Siguiente',
-  'popup.tour.finish': 'Finalizar',
-  'popup.tour.welcomeTitle': 'Te damos la bienvenida a Open Headers',
-  'popup.tour.migrateOr': 'o',
-  'popup.tour.migrateButton': 'Migrar desde otra herramienta',
-  'popup.tour.lead': 'Dos cosas por las que la gente se queda.',
-  'popup.tour.leadTime': 'Treinta segundos para cada una.',
-  'popup.tour.interceptorSays': 'Cambia lo que tu navegador envía y recibe.',
-  'popup.tour.requestsSays': 'Crea y envía tus propias solicitudes.',
-  'popup.tour.interceptorText':
-    'Las reglas cambian lo que una página envía y recibe. El panel de DevTools muestra cada solicitud de la pestaña y marca las que una regla cambió.',
-  'popup.tour.requestsText':
-    'Crea y envía tus propias solicitudes, guardadas en colecciones. Los workflows las encadenan en pasos y las ejecutan a mano o de forma programada.',
-  'popup.tour.pageYouAreOn': 'la página en la que estás',
-  'popup.tour.ruleName': 'Añadir encabezado · Authorization',
-  'popup.tour.ruleEffect': 'Cada solicitud que envía esta página ahora lo lleva',
-  'popup.tour.panelLive': 'esta pestaña, en vivo',
-  'popup.tour.everyHour': 'Cada hora',
-  'popup.tour.stepLogin': 'Iniciar sesión',
-  'popup.tour.stepProfile': 'Obtener perfil',
-  'popup.tour.stepOrders': 'Revisar pedidos',
-  'popup.tour.tryRuleHere': 'Pruébalo: Nueva regla para este sitio',
-  'popup.tour.tryRule': 'Pruébalo: Nueva regla',
-  'popup.tour.tryRequest': 'Pruébalo: Nueva solicitud',
-  'popup.tour.workspaceTitle': 'Todo vive en el espacio de trabajo',
-  'popup.tour.workspaceText':
-    'Una pestaña propia, con todo dentro. Este botón lo abre — o cambia a él si ya está abierto.',
-  'popup.tour.alsoThere': 'También allí',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Modifica encabezados, solicitudes y respuestas',
   'popup.devtools.featureTabs': 'Paneles de metadatos de solicitud con varias pestañas',

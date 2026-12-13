@@ -4,9 +4,9 @@
  *
  * Pins:
  *   - the app asks what the person holds on the ACTIVE workspace;
- *   - the answers worked out from it reach the home and the tour:
- *     none for a read-only member, every one for who holds everything,
- *     and a person's own in between;
+ *   - the answers worked out from it reach the home: none for a
+ *     read-only member, every one for who holds everything, and a
+ *     person's own in between;
  *   - while the page does not know yet, every offer is handed down.
  */
 
@@ -24,8 +24,8 @@ import { A_PERSON_WHO_HOLDS_EVERYTHING, A_PERSON_WHO_ONLY_READS, aPersonWhoHolds
 import { everyPlace, offered } from '../helpers/offered-answers';
 
 const { seen, page, passThrough, nothingDrawn } = vi.hoisted(() => {
-  /** The answers each place of the app's tree was handed, by the place's name. */
-  const seen: { home: PopupOffers | null; tour: PopupOffers | null } = { home: null, tour: null };
+  /** The answers the home was handed. */
+  const seen: { home: PopupOffers | null } = { home: null };
   /** The person at the page, and every workspace the app asked about. */
   const page: { held: HeldActs | null; asked: (string | null)[] } = { held: null, asked: [] };
   const passThrough = ({ children }: { children: React.ReactNode }): React.ReactNode => children;
@@ -90,16 +90,10 @@ vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({
     setIsShortcutsOverlayVisible: () => {},
   }),
 }));
-// Where the home and the tour stand, a reader of the answers handed down.
+// Where the home stands, a reader of the answers handed down.
 vi.mock('@openheaders/ui/popup/home/Home', () => ({
   default: () => {
     seen.home = usePopupOffers();
-    return null;
-  },
-}));
-vi.mock('@openheaders/ui/popup/components/OnboardingTour', () => ({
-  default: () => {
-    seen.tour = usePopupOffers();
     return null;
   },
 }));
@@ -122,7 +116,6 @@ const MAKES_RULES_ALONE: readonly WorkspaceAct[] = ['workspace:read', 'rule:crea
 
 beforeEach(() => {
   seen.home = null;
-  seen.tour = null;
   page.held = null;
   page.asked = [];
 });
@@ -137,11 +130,10 @@ describe("the popup's one read of what the person may make", () => {
     expect(new Set(page.asked)).toEqual(new Set(['workspace-team']));
   });
 
-  it('hands a read-only member no offer, at the home and in the tour', () => {
+  it('hands a read-only member no offer', () => {
     openPopupAs(A_PERSON_WHO_ONLY_READS);
 
     expect(offered(answersAt(seen.home))).toEqual([]);
-    expect(offered(answersAt(seen.tour))).toEqual([]);
   });
 
   it('hands who holds everything every offer', () => {
@@ -149,7 +141,6 @@ describe("the popup's one read of what the person may make", () => {
 
     const home = answersAt(seen.home);
     expect(offered(home)).toEqual(everyPlace(home));
-    expect(answersAt(seen.tour)).toEqual(home);
   });
 
   it('hands every offer while the page does not know yet what the person holds', () => {
@@ -157,7 +148,6 @@ describe("the popup's one read of what the person may make", () => {
 
     const home = answersAt(seen.home);
     expect(offered(home)).toEqual(everyPlace(home));
-    expect(answersAt(seen.tour)).toEqual(home);
   });
 
   it("hands down the person's own answers: New rule alone for who may only make a rule", () => {

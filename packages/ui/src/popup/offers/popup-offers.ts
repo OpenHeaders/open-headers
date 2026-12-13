@@ -1,8 +1,9 @@
 /**
  * What the popup and the side panel may offer to make, for the person
  * looking at them — one answer a control, worked out once from the acts
- * they hold on the active workspace and handed to the home's cards, the
- * workspace pill and the tour.
+ * they hold on the active workspace and handed to the home's cards and
+ * the workspace pill. The onboarding page reads its own offers by the
+ * same answers.
  *
  * Nothing is written from these surfaces: each offer is a way into the
  * workbench, where the thing is made and its Save writes. Each answer is
@@ -25,7 +26,7 @@ export interface PopupOffers {
   readonly newRequest: boolean;
   /** The plus beside Workflows: a new workflow's draft in the workbench. */
   readonly newWorkflow: boolean;
-  /** A door to the workbench's import: the workspace list's Import, the tour's migrate. */
+  /** A door to the workbench's import: the workspace list's Import, the onboarding page's Migrate. */
   readonly importDoor: boolean;
 }
 

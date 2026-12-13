@@ -102,38 +102,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'This panel',
   'popup.shortcuts.openTourGuide': 'Open tour guide',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Step {current} of {total}',
-  'popup.tour.previous': 'Previous',
-  'popup.tour.next': 'Next',
-  'popup.tour.finish': 'Finish',
-  'popup.tour.welcomeTitle': 'Welcome to Open Headers',
-  'popup.tour.migrateOr': 'or',
-  'popup.tour.migrateButton': 'Migrate from another tool',
-  'popup.tour.lead': 'Two things people stay for.',
-  'popup.tour.leadTime': 'Thirty seconds on each.',
-  'popup.tour.interceptorSays': 'Change what your browser sends and gets back.',
-  'popup.tour.requestsSays': 'Build and send requests of your own.',
-  'popup.tour.interceptorText':
-    'Rules change what a page sends and gets back. The DevTools panel lists every request of the tab and marks the ones a rule changed.',
-  'popup.tour.requestsText':
-    'Build and send requests of your own, saved in collections. Workflows chain them into steps and run them by hand or on a schedule.',
-  'popup.tour.pageYouAreOn': 'the page you are on',
-  'popup.tour.ruleName': 'Add header · Authorization',
-  'popup.tour.ruleEffect': 'Every request this page sends now carries it',
-  'popup.tour.panelLive': 'this tab, live',
-  'popup.tour.everyHour': 'Every hour',
-  'popup.tour.stepLogin': 'Login',
-  'popup.tour.stepProfile': 'Get profile',
-  'popup.tour.stepOrders': 'Check orders',
-  'popup.tour.tryRuleHere': 'Try it: New rule for this site',
-  'popup.tour.tryRule': 'Try it: New rule',
-  'popup.tour.tryRequest': 'Try it: New request',
-  'popup.tour.workspaceTitle': 'It all lives in the workspace',
-  'popup.tour.workspaceText':
-    'A tab of its own, with everything in it. This button opens it — or switches to it when it is already open.',
-  'popup.tour.alsoThere': 'Also there',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Modify headers, requests & responses',
   'popup.devtools.featureTabs': 'Multi-tab request metadata panels',

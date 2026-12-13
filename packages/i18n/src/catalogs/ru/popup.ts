@@ -129,38 +129,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'Эта панель',
   'popup.shortcuts.openTourGuide': 'Открыть экскурсию',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Шаг {current} из {total}',
-  'popup.tour.previous': 'Назад',
-  'popup.tour.next': 'Далее',
-  'popup.tour.finish': 'Готово',
-  'popup.tour.welcomeTitle': 'Добро пожаловать в Open Headers',
-  'popup.tour.migrateOr': 'или',
-  'popup.tour.migrateButton': 'Перенести из другого инструмента',
-  'popup.tour.lead': 'Две вещи, ради которых остаются.',
-  'popup.tour.leadTime': 'Тридцать секунд на каждую.',
-  'popup.tour.interceptorSays': 'Меняйте то, что браузер отправляет и получает.',
-  'popup.tour.requestsSays': 'Создавайте и отправляйте собственные запросы.',
-  'popup.tour.interceptorText':
-    'Правила меняют то, что страница отправляет и получает. Панель DevTools показывает каждый запрос вкладки и отмечает те, что изменило правило.',
-  'popup.tour.requestsText':
-    'Создавайте и отправляйте собственные запросы, сохранённые в коллекциях. Рабочие процессы связывают их в шаги и запускают вручную или по расписанию.',
-  'popup.tour.pageYouAreOn': 'страница, на которой вы находитесь',
-  'popup.tour.ruleName': 'Добавить заголовок · Authorization',
-  'popup.tour.ruleEffect': 'Каждый запрос этой страницы теперь несёт его',
-  'popup.tour.panelLive': 'эта вкладка, онлайн',
-  'popup.tour.everyHour': 'Каждый час',
-  'popup.tour.stepLogin': 'Вход',
-  'popup.tour.stepProfile': 'Получить профиль',
-  'popup.tour.stepOrders': 'Проверить заказы',
-  'popup.tour.tryRuleHere': 'Попробовать: новое правило для этого сайта',
-  'popup.tour.tryRule': 'Попробовать: новое правило',
-  'popup.tour.tryRequest': 'Попробовать: новый запрос',
-  'popup.tour.workspaceTitle': 'Всё находится в рабочем пространстве',
-  'popup.tour.workspaceText':
-    'Отдельная вкладка, в которой есть всё. Эта кнопка открывает её — или переключает на неё, если она уже открыта.',
-  'popup.tour.alsoThere': 'Там же',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Изменение заголовков, запросов и ответов',
   'popup.devtools.featureTabs': 'Многовкладочные панели метаданных запроса',

@@ -1,13 +1,13 @@
 /**
  * The popup and the side panel, by what the person may make in the
- * active workspace — the home's cards, the workspace pill and the tour.
+ * active workspace — the home's cards and the workspace pill.
  *
  * Pins:
  *   - drawn under no provider, every control is there and works;
  *   - for a read-only member "New rule", "Add request", the plus beside
- *     Workflows, the pill's Import and the tour's migrate are absent;
- *     every way in stays, and so does the Active switch, which is a
- *     setting of this device and moves;
+ *     Workflows and the pill's Import are absent; every way in stays,
+ *     and so does the Active switch, which is a setting of this device
+ *     and moves;
  *   - each control follows its own answer;
  *   - the key for a new rule is quiet where "New rule" is not offered.
  */
@@ -15,7 +15,6 @@
 import '../helpers/resize-observer';
 import '@openheaders/ui/workbench/settings/schema/keyboard-popup';
 import '@openheaders/ui/workbench/settings/schema/rules-engine';
-import OnboardingTour from '@openheaders/ui/popup/components/OnboardingTour';
 import WorkspacePill from '@openheaders/ui/popup/components/WorkspacePill';
 import Home from '@openheaders/ui/popup/home/Home';
 import { PopupOffersProvider } from '@openheaders/ui/popup/offers/PopupOffersContext';
@@ -267,35 +266,5 @@ describe("the workspace pill's list, by whether an import is offered", () => {
     await openList(IMPORT_ALONE);
 
     expect(pillBody.onImport).toBeTypeOf('function');
-  });
-});
-
-describe("the tour's welcome step, by whether an import is offered", () => {
-  function openTour(offers?: PopupOffers): void {
-    draw(<OnboardingTour open onClose={() => {}} />, offers);
-    expect(screen.getByText('Welcome to Open Headers')).toBeTruthy();
-  }
-  const migrate = (): HTMLElement | null => screen.queryByText('Migrate from another tool');
-
-  it('drawn under no provider invites to migrate, and the button opens Migrate in the workbench', () => {
-    openTour();
-
-    const button = migrate();
-    if (!button) throw new Error('the migrate button is not drawn');
-    fireEvent.click(button);
-    expect(mockOpenWorkspace).toHaveBeenCalledWith({ kind: 'open-migrate-modal' }, 'popup');
-  });
-
-  it('for a read-only member the step has no invitation to migrate', () => {
-    openTour(NOTHING);
-
-    expect(migrate()).toBeNull();
-    expect(screen.queryByText(/Switching from/)).toBeNull();
-  });
-
-  it('who may import is invited', () => {
-    openTour(IMPORT_ALONE);
-
-    expect(migrate()).toBeTruthy();
   });
 });

@@ -113,38 +113,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'このパネル',
   'popup.shortcuts.openTourGuide': 'ツアーガイドを開く',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'ステップ {current} / {total}',
-  'popup.tour.previous': '前へ',
-  'popup.tour.next': '次へ',
-  'popup.tour.finish': '完了',
-  'popup.tour.welcomeTitle': 'Open Headers へようこそ',
-  'popup.tour.migrateOr': 'または',
-  'popup.tour.migrateButton': '別のツールから移行',
-  'popup.tour.lead': '使い続けたくなる 2 つのこと。',
-  'popup.tour.leadTime': 'それぞれ 30 秒で。',
-  'popup.tour.interceptorSays': 'ブラウザーが送受信する内容を変更します。',
-  'popup.tour.requestsSays': '自分のリクエストを作成して送信します。',
-  'popup.tour.interceptorText':
-    'ルールはページが送受信する内容を変更します。DevTools パネルはタブのすべてのリクエストを一覧し、ルールが変更したものに印を付けます。',
-  'popup.tour.requestsText':
-    '自分のリクエストを作成して送信し、コレクションに保存します。ワークフローはそれらをステップとしてつなぎ、手動またはスケジュールで実行します。',
-  'popup.tour.pageYouAreOn': '現在のページ',
-  'popup.tour.ruleName': 'ヘッダーを追加 · Authorization',
-  'popup.tour.ruleEffect': 'このページが送るすべてのリクエストに付きます',
-  'popup.tour.panelLive': 'このタブ、ライブ',
-  'popup.tour.everyHour': '1 時間ごと',
-  'popup.tour.stepLogin': 'ログイン',
-  'popup.tour.stepProfile': 'プロフィール取得',
-  'popup.tour.stepOrders': '注文を確認',
-  'popup.tour.tryRuleHere': '試す: このサイトの新しいルール',
-  'popup.tour.tryRule': '試す: 新しいルール',
-  'popup.tour.tryRequest': '試す: 新しいリクエスト',
-  'popup.tour.workspaceTitle': 'すべてはワークスペースにあります',
-  'popup.tour.workspaceText':
-    'すべてが入った専用のタブです。このボタンで開きます — すでに開いている場合はそこに切り替えます。',
-  'popup.tour.alsoThere': 'ほかにも',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'ヘッダー、リクエスト、レスポンスを変更',
   'popup.devtools.featureTabs': 'マルチタブのリクエストメタデータパネル',

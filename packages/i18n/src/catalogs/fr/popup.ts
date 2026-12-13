@@ -101,38 +101,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'Ce panneau',
   'popup.shortcuts.openTourGuide': 'Ouvrir la visite guidée',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Étape {current} sur {total}',
-  'popup.tour.previous': 'Précédent',
-  'popup.tour.next': 'Suivant',
-  'popup.tour.finish': 'Terminer',
-  'popup.tour.welcomeTitle': 'Bienvenue dans Open Headers',
-  'popup.tour.migrateOr': 'ou',
-  'popup.tour.migrateButton': 'Migrer depuis un autre outil',
-  'popup.tour.lead': 'Deux choses pour lesquelles on reste.',
-  'popup.tour.leadTime': 'Trente secondes pour chacune.',
-  'popup.tour.interceptorSays': 'Modifiez ce que votre navigateur envoie et reçoit.',
-  'popup.tour.requestsSays': 'Créez et envoyez vos propres requêtes.',
-  'popup.tour.interceptorText':
-    "Les règles modifient ce qu'une page envoie et reçoit. Le panneau DevTools liste chaque requête de l'onglet et marque celles qu'une règle a modifiées.",
-  'popup.tour.requestsText':
-    'Créez et envoyez vos propres requêtes, enregistrées dans des collections. Les workflows les enchaînent en étapes et les exécutent à la main ou selon une planification.',
-  'popup.tour.pageYouAreOn': 'la page où vous êtes',
-  'popup.tour.ruleName': 'Ajouter un en-tête · Authorization',
-  'popup.tour.ruleEffect': 'Chaque requête envoyée par cette page le porte désormais',
-  'popup.tour.panelLive': 'cet onglet, en direct',
-  'popup.tour.everyHour': 'Toutes les heures',
-  'popup.tour.stepLogin': 'Connexion',
-  'popup.tour.stepProfile': 'Obtenir le profil',
-  'popup.tour.stepOrders': 'Vérifier les commandes',
-  'popup.tour.tryRuleHere': 'Essayer : nouvelle règle pour ce site',
-  'popup.tour.tryRule': 'Essayer : nouvelle règle',
-  'popup.tour.tryRequest': 'Essayer : nouvelle requête',
-  'popup.tour.workspaceTitle': "Tout se trouve dans l'espace de travail",
-  'popup.tour.workspaceText':
-    "Un onglet à part, avec tout dedans. Ce bouton l'ouvre — ou bascule vers lui s'il est déjà ouvert.",
-  'popup.tour.alsoThere': 'Aussi sur place',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Modifiez en-têtes, requêtes et réponses',
   'popup.devtools.featureTabs': 'Panneaux de métadonnées de requête multi-onglets',

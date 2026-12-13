@@ -132,38 +132,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'Acest panou',
   'popup.shortcuts.openTourGuide': 'Deschidere tur ghidat',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Pasul {current} din {total}',
-  'popup.tour.previous': 'Înapoi',
-  'popup.tour.next': 'Înainte',
-  'popup.tour.finish': 'Finalizare',
-  'popup.tour.welcomeTitle': 'Bun venit la Open Headers',
-  'popup.tour.migrateOr': 'sau',
-  'popup.tour.migrateButton': 'Migrare de la alt instrument',
-  'popup.tour.lead': 'Două lucruri pentru care oamenii rămân.',
-  'popup.tour.leadTime': 'Treizeci de secunde pentru fiecare.',
-  'popup.tour.interceptorSays': 'Schimbați ce trimite și ce primește browserul dvs.',
-  'popup.tour.requestsSays': 'Construiți și trimiteți propriile cereri.',
-  'popup.tour.interceptorText':
-    'Regulile schimbă ce trimite și ce primește o pagină. Panoul DevTools listează fiecare cerere a filei și le marchează pe cele schimbate de o regulă.',
-  'popup.tour.requestsText':
-    'Construiți și trimiteți propriile cereri, salvate în colecții. Fluxurile de lucru le leagă în pași și le rulează manual sau după un program.',
-  'popup.tour.pageYouAreOn': 'pagina pe care vă aflați',
-  'popup.tour.ruleName': 'Adăugare antet · Authorization',
-  'popup.tour.ruleEffect': 'Fiecare cerere trimisă de această pagină îl poartă acum',
-  'popup.tour.panelLive': 'această filă, în direct',
-  'popup.tour.everyHour': 'La fiecare oră',
-  'popup.tour.stepLogin': 'Autentificare',
-  'popup.tour.stepProfile': 'Obținere profil',
-  'popup.tour.stepOrders': 'Verificare comenzi',
-  'popup.tour.tryRuleHere': 'Încercați: regulă nouă pentru acest site',
-  'popup.tour.tryRule': 'Încercați: regulă nouă',
-  'popup.tour.tryRequest': 'Încercați: cerere nouă',
-  'popup.tour.workspaceTitle': 'Totul se află în spațiul de lucru',
-  'popup.tour.workspaceText':
-    'O filă proprie, cu totul în ea. Acest buton o deschide — sau comută la ea dacă este deja deschisă.',
-  'popup.tour.alsoThere': 'Tot acolo',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Modificare antete, cereri și răspunsuri',
   'popup.devtools.featureTabs': 'Panouri de metadate ale cererii cu file multiple',

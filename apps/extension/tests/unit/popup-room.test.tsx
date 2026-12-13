@@ -11,7 +11,7 @@
  *     says it has left, and a second opening before that keeps it too;
  *   - where no room is kept (the side panel) the document is left alone;
  *   - the popup's own dialogs ask: the New rule palette, the Debug
- *     Network card, the shortcut list and the tour.
+ *     Network card and the shortcut list.
  */
 
 import '../helpers/resize-observer';
@@ -21,7 +21,6 @@ import '@openheaders/ui/workbench/settings/schema/rules-engine';
 import { AddRulePalette } from '@openheaders/ui/popup/components/AddRulePalette';
 import DebugNetworkPanel from '@openheaders/ui/popup/components/DebugNetworkPanel';
 import KeyboardShortcutsOverlay from '@openheaders/ui/popup/components/KeyboardShortcutsOverlay';
-import OnboardingTour from '@openheaders/ui/popup/components/OnboardingTour';
 import { PopupRoomProvider, usePopupDialogRoom, usePopupModalRoom } from '@openheaders/ui/popup/room/PopupRoom';
 import { SurfaceProvider } from '@openheaders/ui/shared/surface';
 import type { DictStorage, SettingScope } from '@openheaders/ui/workbench/settings/storage/adapter';
@@ -33,10 +32,6 @@ import {
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({
-  useKeyboardNav: () => ({ setIsTourOpen: () => {} }),
-}));
 
 class NoopDictStorage implements DictStorage {
   async load(_scope: SettingScope): Promise<Record<string, unknown>> {
@@ -247,19 +242,6 @@ describe("the popup's own dialogs ask for the room", () => {
     expect(room()).toBe('dialog');
 
     rerender(list(false));
-    expect(room()).toBeUndefined();
-  });
-
-  it('the tour: while it is shown', () => {
-    const tour = (open: boolean): React.ReactElement => inPopup(<OnboardingTour open={open} onClose={() => {}} />);
-    const { rerender } = render(tour(false));
-    expect(room()).toBeUndefined();
-
-    rerender(tour(true));
-    expect(screen.getByText('Welcome to Open Headers')).toBeTruthy();
-    expect(room()).toBe('dialog');
-
-    rerender(tour(false));
     expect(room()).toBeUndefined();
   });
 

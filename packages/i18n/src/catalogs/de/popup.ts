@@ -114,38 +114,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': 'Dieses Panel',
   'popup.shortcuts.openTourGuide': 'Tour öffnen',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': 'Schritt {current} von {total}',
-  'popup.tour.previous': 'Zurück',
-  'popup.tour.next': 'Weiter',
-  'popup.tour.finish': 'Fertig',
-  'popup.tour.welcomeTitle': 'Willkommen bei Open Headers',
-  'popup.tour.migrateOr': 'oder',
-  'popup.tour.migrateButton': 'Von einem anderen Tool migrieren',
-  'popup.tour.lead': 'Zwei Dinge, für die man bleibt.',
-  'popup.tour.leadTime': 'Dreißig Sekunden für jedes.',
-  'popup.tour.interceptorSays': 'Ändere, was dein Browser sendet und zurückbekommt.',
-  'popup.tour.requestsSays': 'Baue und sende eigene Anfragen.',
-  'popup.tour.interceptorText':
-    'Regeln ändern, was eine Seite sendet und zurückbekommt. Das DevTools-Panel listet jede Anfrage des Tabs auf und markiert die, die eine Regel geändert hat.',
-  'popup.tour.requestsText':
-    'Baue und sende eigene Anfragen, gespeichert in Sammlungen. Workflows verketten sie zu Schritten und führen sie von Hand oder nach Zeitplan aus.',
-  'popup.tour.pageYouAreOn': 'die Seite, auf der du bist',
-  'popup.tour.ruleName': 'Header hinzufügen · Authorization',
-  'popup.tour.ruleEffect': 'Jede Anfrage dieser Seite trägt ihn jetzt',
-  'popup.tour.panelLive': 'dieser Tab, live',
-  'popup.tour.everyHour': 'Jede Stunde',
-  'popup.tour.stepLogin': 'Anmelden',
-  'popup.tour.stepProfile': 'Profil abrufen',
-  'popup.tour.stepOrders': 'Bestellungen prüfen',
-  'popup.tour.tryRuleHere': 'Ausprobieren: Neue Regel für diese Website',
-  'popup.tour.tryRule': 'Ausprobieren: Neue Regel',
-  'popup.tour.tryRequest': 'Ausprobieren: Neue Anfrage',
-  'popup.tour.workspaceTitle': 'Alles liegt im Arbeitsbereich',
-  'popup.tour.workspaceText':
-    'Ein eigener Tab mit allem darin. Diese Schaltfläche öffnet ihn — oder wechselt zu ihm, wenn er schon geöffnet ist.',
-  'popup.tour.alsoThere': 'Auch dort',
-
   // ── DevTools feature bullets (Debug Network panel) ───
   'popup.devtools.featureModify': 'Header, Anfragen und Antworten verändern',
   'popup.devtools.featureTabs': 'Anfrage-Metadaten-Panels mit mehreren Tabs',

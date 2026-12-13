@@ -36,7 +36,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Footer from './components/Footer';
 import Header from './components/Header';
 import KeyboardShortcutsOverlay from './components/KeyboardShortcutsOverlay';
-import OnboardingTour from './components/OnboardingTour';
 import Home from './home/Home';
 import { PopupOffersProvider } from './offers/PopupOffersContext';
 import { popupOffersOf } from './offers/popup-offers';
@@ -46,9 +45,6 @@ import { KeyboardNavProvider, useKeyboardNav } from './shortcuts/KeyboardNavCont
 const { Content } = Layout;
 
 const THEME_CYCLE = ['light', 'dark', 'auto'] as const;
-
-/** The tour comes up by itself on a first open: nothing here opens it again. */
-const tourClosed = (): void => {};
 
 const AppInner: React.FC = () => {
   const { isDarkMode } = useTheme();
@@ -93,7 +89,6 @@ const AppInner: React.FC = () => {
         visible={isShortcutsOverlayVisible}
         onClose={() => setIsShortcutsOverlayVisible(false)}
       />
-      <OnboardingTour open={null} onClose={tourClosed} />
       <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
       <ReportIssueDialog />
     </div>

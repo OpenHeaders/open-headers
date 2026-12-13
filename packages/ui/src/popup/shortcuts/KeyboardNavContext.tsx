@@ -9,8 +9,6 @@ type ActionsSource = { current: PopupKeyActions };
 export interface KeyboardNavContextValue {
   isShortcutsOverlayVisible: boolean;
   setIsShortcutsOverlayVisible: (visible: boolean | ((prev: boolean) => boolean)) => void;
-  isTourOpen: boolean;
-  setIsTourOpen: (open: boolean) => void;
   /** Hand the keys a control's actions for as long as it is mounted; the answer takes them back. */
   registerKeyActions: (source: ActionsSource) => () => void;
 }
@@ -31,7 +29,6 @@ export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
   children,
 }) => {
   const [isShortcutsOverlayVisible, setIsShortcutsOverlayVisible] = useState(false);
-  const [isTourOpen, setIsTourOpen] = useState(false);
   // Read at the keypress, so a control that changes what its key does
   // draws nothing again here.
   const sources = useRef(new Set<ActionsSource>());
@@ -52,7 +49,6 @@ export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
   useKeyboardDispatch({
     isShortcutsOverlayVisible,
     setIsShortcutsOverlayVisible,
-    isTourOpen,
     readActions,
     onCycleTheme,
     onToggleCompactMode,
@@ -63,11 +59,9 @@ export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
     () => ({
       isShortcutsOverlayVisible,
       setIsShortcutsOverlayVisible,
-      isTourOpen,
-      setIsTourOpen,
       registerKeyActions,
     }),
-    [isShortcutsOverlayVisible, isTourOpen, registerKeyActions],
+    [isShortcutsOverlayVisible, registerKeyActions],
   );
 
   return <KeyboardNavContext.Provider value={value}>{children}</KeyboardNavContext.Provider>;

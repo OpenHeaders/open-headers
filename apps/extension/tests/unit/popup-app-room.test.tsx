@@ -79,7 +79,6 @@ vi.mock('@openheaders/ui/workbench/services/env-switcher', () => ({ EnvSwitcherP
 vi.mock('@openheaders/ui/popup/components/Footer', () => ({ default: nothingDrawn }));
 vi.mock('@openheaders/ui/popup/components/Header', () => ({ default: nothingDrawn }));
 vi.mock('@openheaders/ui/popup/components/KeyboardShortcutsOverlay', () => ({ default: nothingDrawn }));
-vi.mock('@openheaders/ui/popup/components/OnboardingTour', () => ({ default: nothingDrawn }));
 vi.mock('@openheaders/ui/popup/home/Home', () => ({ default: nothingDrawn }));
 vi.mock('@openheaders/ui/popup/shortcuts/KeyboardNavContext', () => ({
   KeyboardNavProvider: passThrough,

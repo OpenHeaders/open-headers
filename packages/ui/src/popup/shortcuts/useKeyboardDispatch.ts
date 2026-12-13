@@ -18,7 +18,6 @@ export interface PopupKeyActions {
 interface UseKeyboardDispatchOptions {
   isShortcutsOverlayVisible: boolean;
   setIsShortcutsOverlayVisible: (visible: boolean | ((prev: boolean) => boolean)) => void;
-  isTourOpen: boolean;
   /** The actions the mounted controls hand in, read at the keypress. */
   readActions: () => PopupKeyActions;
   onCycleTheme?: () => void;
@@ -36,12 +35,10 @@ function isInputFocused(): boolean {
 
 function isOverlayOpen(): boolean {
   // Captures every Ant Design overlay primitive whose Esc dismissal is
-  // supposed to stay inside the popup. `.ant-tour` covers the onboarding
-  // tour — without it, Firefox's popup-window Esc handler fires first and
-  // closes the entire popup instead of advancing/closing the tour.
+  // supposed to stay inside the popup.
   return (
     document.querySelector(
-      '.ant-popconfirm, .ant-popover:not(.ant-popover-hidden), .ant-modal-root, .ant-dropdown:not(.ant-dropdown-hidden), .ant-tour',
+      '.ant-popconfirm, .ant-popover:not(.ant-popover-hidden), .ant-modal-root, .ant-dropdown:not(.ant-dropdown-hidden)',
     ) !== null
   );
 }
@@ -50,7 +47,6 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
   const {
     isShortcutsOverlayVisible,
     setIsShortcutsOverlayVisible,
-    isTourOpen,
     readActions,
     onCycleTheme,
     onToggleCompactMode,
@@ -84,9 +80,6 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
       }
 
       if (isShortcutsOverlayVisible) return;
-
-      // Tour is open — its own keys go through, everything else is quiet.
-      if (isTourOpen) return;
 
       if (isInputFocused()) return;
 
@@ -156,7 +149,6 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
     },
     [
       isShortcutsOverlayVisible,
-      isTourOpen,
       readActions,
       onCycleTheme,
       onToggleCompactMode,

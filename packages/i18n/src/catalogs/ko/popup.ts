@@ -115,38 +115,6 @@ export const popup = {
   'popup.shortcuts.toggleShortcutsHelp': '이 패널',
   'popup.shortcuts.openTourGuide': '투어 가이드 열기',
 
-  // ── Onboarding tour ────────────────────────────────────────────────
-  'popup.tour.stepIndicator': '{total}단계 중 {current}단계',
-  'popup.tour.previous': '이전',
-  'popup.tour.next': '다음',
-  'popup.tour.finish': '완료',
-  'popup.tour.welcomeTitle': 'Open Headers 사용을 환영합니다',
-  'popup.tour.migrateOr': '또는',
-  'popup.tour.migrateButton': '다른 도구에서 마이그레이션',
-  'popup.tour.lead': '계속 쓰게 되는 두 가지.',
-  'popup.tour.leadTime': '각각 30초면 됩니다.',
-  'popup.tour.interceptorSays': '브라우저가 보내고 받는 내용을 바꿉니다.',
-  'popup.tour.requestsSays': '직접 요청을 만들어 보냅니다.',
-  'popup.tour.interceptorText':
-    '규칙은 페이지가 보내고 받는 내용을 바꿉니다. DevTools 패널은 탭의 모든 요청을 나열하고 규칙이 바꾼 요청을 표시합니다.',
-  'popup.tour.requestsText':
-    '직접 요청을 만들어 보내고 컬렉션에 저장합니다. 워크플로는 요청을 단계로 연결해 직접 또는 일정에 따라 실행합니다.',
-  'popup.tour.pageYouAreOn': '지금 보고 있는 페이지',
-  'popup.tour.ruleName': '헤더 추가 · Authorization',
-  'popup.tour.ruleEffect': '이 페이지가 보내는 모든 요청에 이제 포함됩니다',
-  'popup.tour.panelLive': '이 탭, 실시간',
-  'popup.tour.everyHour': '매시간',
-  'popup.tour.stepLogin': '로그인',
-  'popup.tour.stepProfile': '프로필 가져오기',
-  'popup.tour.stepOrders': '주문 확인',
-  'popup.tour.tryRuleHere': '사용해 보기: 이 사이트용 새 규칙',
-  'popup.tour.tryRule': '사용해 보기: 새 규칙',
-  'popup.tour.tryRequest': '사용해 보기: 새 요청',
-  'popup.tour.workspaceTitle': '모든 것은 워크스페이스에 있습니다',
-  'popup.tour.workspaceText':
-    '모든 것이 들어 있는 전용 탭입니다. 이 버튼으로 엽니다 — 이미 열려 있으면 그 탭으로 전환합니다.',
-  'popup.tour.alsoThere': '그 밖에',
-
   // ── DevTools feature bullets ───────────────────────────────────────
   'popup.devtools.featureModify': '헤더, 요청 및 응답 수정',
   'popup.devtools.featureTabs': '다중 탭 요청 메타데이터 패널',

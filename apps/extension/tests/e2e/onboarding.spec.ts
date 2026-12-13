@@ -36,13 +36,6 @@ test.beforeAll(async () => {
   context = await launchExtensionContext('', extensionPath);
   const serviceWorker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   extensionId = serviceWorker.url().split('/')[2];
-  // The popup's own tour comes up on a first open and takes its keys.
-  await serviceWorker.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
-      }),
-  );
 });
 
 test.beforeEach(() => {
