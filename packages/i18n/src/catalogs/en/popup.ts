@@ -139,4 +139,8 @@ export const popup = {
   // browser localizes, so the mock localizes with them.
   'popup.debug.menuGlyphDeveloper': 'Developer',
   'popup.debug.menuGlyphDeveloperTools': 'Developer Tools',
+  // Firefox's own path and rows: Tools → Browser Tools → Web Developer Tools.
+  'popup.debug.menuGlyphAriaFirefox': 'Open Tools menu → Browser Tools → Web Developer Tools',
+  'popup.debug.menuGlyphBrowserTools': 'Browser Tools',
+  'popup.debug.menuGlyphWebDeveloperTools': 'Web Developer Tools',
 } as const satisfies Catalog;

@@ -130,7 +130,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
                       <Text type="secondary" style={{ fontSize: 11 }}>
                         {t('popup.debug.notPrefix')}{' '}
                         <Text code style={{ fontSize: 11 }}>
-                          chrome://
+                          {browser.internalPages}
                         </Text>{' '}
                         {t('popup.debug.notSuffix')}
                       </Text>
@@ -170,7 +170,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
               )}
             </div>
             <div className="oh-debug-glyph">
-              <DevtoolsMenuGlyph inspector={browser.inspector} />
+              <DevtoolsMenuGlyph family={browser.family} />
             </div>
           </div>
         </div>
@@ -194,7 +194,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
                   fontSize: 12,
                 }}
               >
-                {!webInspector && <span style={{ fontSize: 11, lineHeight: 1 }}>🟦</span>}
+                {browser.family === 'chromium' && <span style={{ fontSize: 11, lineHeight: 1 }}>🟦</span>}
                 Open Headers
               </span>{' '}
               {t('popup.debug.clickTheSuffix')}
@@ -212,7 +212,7 @@ const DebugNetworkPanel: React.FC<DebugNetworkPanelProps> = ({ open, onClose }) 
             )}
             </div>
             <div className="oh-debug-glyph">
-              <DevtoolsTabGlyph inspector={browser.inspector} />
+              <DevtoolsTabGlyph family={browser.family} />
             </div>
           </div>
         </div>

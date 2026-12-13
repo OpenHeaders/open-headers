@@ -148,4 +148,7 @@ export const popup = {
     'Open Headers 탭이 선택된 채로 도킹된 DevTools 창: 사이드바, 네트워크 목록, 다중 탭 분할 창',
   'popup.debug.menuGlyphDeveloper': '개발자',
   'popup.debug.menuGlyphDeveloperTools': '개발자 도구',
+  'popup.debug.menuGlyphAriaFirefox': '도구 메뉴 열기 → 브라우저 도구 → 웹 개발자 도구',
+  'popup.debug.menuGlyphBrowserTools': '브라우저 도구',
+  'popup.debug.menuGlyphWebDeveloperTools': '웹 개발자 도구',
 } as const satisfies Catalog;

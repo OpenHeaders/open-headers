@@ -143,4 +143,7 @@ export const popup = {
   // browser localizes, so the mock localizes with them.
   'popup.debug.menuGlyphDeveloper': '开发者',
   'popup.debug.menuGlyphDeveloperTools': '开发者工具',
+  'popup.debug.menuGlyphAriaFirefox': '打开“工具”菜单 → 浏览器工具 → Web 开发者工具',
+  'popup.debug.menuGlyphBrowserTools': '浏览器工具',
+  'popup.debug.menuGlyphWebDeveloperTools': 'Web 开发者工具',
 } as const satisfies Catalog;

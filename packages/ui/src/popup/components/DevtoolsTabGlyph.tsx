@@ -1,15 +1,24 @@
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import type React from 'react';
-import type { InspectorKind } from './debug-network-copy';
+import type { BrowserFamily } from './debug-network-copy';
+
+type DevTab = { kind: 'skeleton'; w: number } | { kind: 'label'; label: string; w: number };
+
+/** The named tab of the browser's own that stands last before ours — only Chromium's tools have Lighthouse. */
+const LAST_OWN_TAB: Record<BrowserFamily, DevTab> = {
+  chromium: { kind: 'label', label: 'Lighthouse', w: 30 },
+  firefox: { kind: 'label', label: 'Storage', w: 22 },
+  safari: { kind: 'label', label: 'Console', w: 24 },
+};
 
 interface DevtoolsTabGlyphProps {
-  /** Which inspector the mock stands for — Safari's has no Lighthouse tab. */
-  readonly inspector?: InspectorKind;
+  /** Whose developer tools the mock stands for. */
+  readonly family?: BrowserFamily;
 }
 
-export const DevtoolsTabGlyph: React.FC<DevtoolsTabGlyphProps> = ({ inspector = 'devtools' }) => {
+export const DevtoolsTabGlyph: React.FC<DevtoolsTabGlyphProps> = ({ family = 'chromium' }) => {
   const t = useT();
-  const webInspector = inspector === 'web-inspector';
+  const webInspector = family === 'safari';
   const BG_CONTAINER = 'var(--ant-color-bg-container)';
   const FILL_SECONDARY = 'var(--ant-color-fill-secondary)';
   const FILL_TERTIARY = 'var(--ant-color-fill-tertiary)';
@@ -34,14 +43,14 @@ export const DevtoolsTabGlyph: React.FC<DevtoolsTabGlyphProps> = ({ inspector = 
   const devTabH = 11;
 
   // Devtools tab bar: a couple of placeholder tabs, then Network, two more
-  // placeholders, then Lighthouse — followed by our highlighted "Open Headers".
-  type DevTab = { kind: 'skeleton'; w: number } | { kind: 'label'; label: string; w: number };
+  // placeholders, then the browser's last named tab — followed by our
+  // highlighted "Open Headers".
   const devTabs: DevTab[] = [
     { kind: 'skeleton', w: 12 },
     { kind: 'label', label: 'Network', w: 24 },
     { kind: 'skeleton', w: 12 },
     { kind: 'skeleton', w: 12 },
-    webInspector ? { kind: 'label', label: 'Console', w: 24 } : { kind: 'label', label: 'Lighthouse', w: 30 },
+    LAST_OWN_TAB[family],
   ];
 
   return (
