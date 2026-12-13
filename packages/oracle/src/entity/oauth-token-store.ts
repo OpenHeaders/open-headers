@@ -12,11 +12,14 @@
  * Persisted at `oh.ws.<workspaceId>.oauth`. Per-workspace so deleting a
  * workspace purges its OAuth material alongside environments + files.
  *
- * Writes route through the sync oracle (catalog factory →
- * MutationBatch → `oracle.apply`); the {@link OAuthBundleCache} owns
- * `chrome.storage.local` persistence + drives the local mirror via
- * broadcast-driven re-projection. Reads stay synchronous off the local
- * mirror.
+ * Every write goes through the engine of the workspace it names (catalog
+ * factory → MutationBatch → `oracle.apply`), its service built where it
+ * is not resident and let go after: the log holds what the slot holds,
+ * so a service built again and a re-made engine read a bundle back as it
+ * was written. The {@link OAuthBundleCache} owns the stored slot — its
+ * write-through copy — and drives the local mirror of the active
+ * workspace. A read of that workspace is off the mirror; a read of any
+ * other is off its own engine's cache.
  *
  * Sensitivity: the entity is §12.1 schema-marked sensitive in full
  * (access/refresh tokens, embedded `clientSecret`). The bundle is
@@ -34,16 +37,12 @@ import {
 import type { OAuthBundleSnapshot } from '@openheaders/core/sync-builders/projections/oauth-bundle-projection';
 import type { OAuth2Auth } from '@openheaders/core/types';
 import { logger } from '@openheaders/core/utils';
-import { entityLockName, withLock } from '@openheaders/oracle/coordination';
 import { hostStorage, OH, wsKeys } from '@openheaders/oracle/storage';
 import { requireActiveWorkspaceId } from '@openheaders/oracle/sync';
 import type { OAuthBundleCache } from '@openheaders/oracle/sync/caches/oauth-bundle-cache';
 import { OAUTH_BUNDLE_REGISTRATION } from '@openheaders/oracle/sync/entity-registry';
-import {
-  getActiveCacheForRegistration,
-  getOracleForCurrentWorkspace,
-  nextSwMutatorContext,
-} from '@openheaders/oracle/sync/service/accessors';
+import { acquireScopeEngine, type ScopeEngineHandle } from '@openheaders/oracle/sync/scope-engine-accessor';
+import { getActiveCacheForRegistration, getCacheForWorkspace } from '@openheaders/oracle/sync/service/accessors';
 import type { LocalWriteSource } from '@openheaders/oracle/sync/write-source';
 
 // ── Storage shape ─────────────────────────────────────────────────
@@ -86,33 +85,18 @@ function notifyChange(workspaceId: string): void {
 // ── Reads ──────────────────────────────────────────────────────────
 
 export async function getTokenBundle(credentialRef: string, workspaceId?: string): Promise<OAuth2TokenBundle | null> {
-  const wsId = workspaceId ?? requireActiveWorkspaceId();
-  if (wsId === mirrorWorkspaceId) {
-    return (mirror.tokens[credentialRef] as OAuth2TokenBundle | undefined) ?? null;
-  }
-  // Cross-workspace read (scheduler enumerates every workspace) — read
-  // through chrome.storage directly. The active mirror only reflects the
-  // currently-bridged workspace.
-  const blob = await readSnapshot(wsId);
-  return (blob.tokens[credentialRef] as OAuth2TokenBundle | undefined) ?? null;
+  const held = await bundleOf(workspaceId ?? requireActiveWorkspaceId());
+  return (held.tokens[credentialRef] as OAuth2TokenBundle | undefined) ?? null;
 }
 
 export async function getRefreshConfig(credentialRef: string, workspaceId?: string): Promise<OAuth2Auth | null> {
-  const wsId = workspaceId ?? requireActiveWorkspaceId();
-  if (wsId === mirrorWorkspaceId) {
-    return (mirror.configs[credentialRef] as OAuth2Auth | undefined) ?? null;
-  }
-  const blob = await readSnapshot(wsId);
-  return (blob.configs[credentialRef] as OAuth2Auth | undefined) ?? null;
+  const held = await bundleOf(workspaceId ?? requireActiveWorkspaceId());
+  return (held.configs[credentialRef] as OAuth2Auth | undefined) ?? null;
 }
 
 export async function listTokenBundles(workspaceId?: string): Promise<Record<string, OAuth2TokenBundle>> {
-  const wsId = workspaceId ?? requireActiveWorkspaceId();
-  if (wsId === mirrorWorkspaceId) {
-    return { ...(mirror.tokens as Record<string, OAuth2TokenBundle>) };
-  }
-  const blob = await readSnapshot(wsId);
-  return { ...(blob.tokens as Record<string, OAuth2TokenBundle>) };
+  const held = await bundleOf(workspaceId ?? requireActiveWorkspaceId());
+  return { ...(held.tokens as Record<string, OAuth2TokenBundle>) };
 }
 
 export interface WorkspaceCredentialEntry {
@@ -125,7 +109,7 @@ export interface WorkspaceCredentialEntry {
 
 /**
  * Scheduler entry-point: snapshot every workspace's OAuth store. Reads
- * through chrome.storage directly so it covers non-active workspaces.
+ * each workspace's stored slot, so no service is built to enumerate.
  */
 export async function listAllWorkspaceCredentials(): Promise<WorkspaceCredentialEntry[]> {
   const workspaces = (await hostStorage.get(OH.workspaces)) ?? [];
@@ -163,27 +147,13 @@ export async function putTokenBundle(
   workspaceId?: string,
 ): Promise<void> {
   const wsId = workspaceId ?? requireActiveWorkspaceId();
-  if (wsId !== mirrorWorkspaceId) {
-    // Cross-workspace OAuth writes happen on the scheduler / refresh
-    // path. The currently-bridged oracle only owns the active workspace;
-    // other workspaces' bundles aren't loaded into an oracle. Direct
-    // storage write keeps those credentials reachable on next bridge.
-    await applyDirectStorageWrite(wsId, (blob) => {
-      const next = { ...blob };
-      next.tokens = { ...next.tokens, [credentialRef]: bundle };
-      if (config) next.configs = { ...next.configs, [credentialRef]: config };
-      const { [credentialRef]: _drop, ...remainingErrors } = next.refreshErrors;
-      next.refreshErrors = remainingErrors;
-      return next;
-    });
-    notifyChange(wsId);
-    return;
-  }
-
-  await applyOAuthMutationOrThrow(
-    (ctx) => buildSetOAuthTokenBatch({ credentialRef, bundle, ...(config !== undefined ? { config } : {}) }, ctx),
-    'putTokenBundle',
-    source,
+  await inWorkspace(wsId, (scope) =>
+    applyOAuthMutationOrThrow(
+      scope,
+      (ctx) => buildSetOAuthTokenBatch({ credentialRef, bundle, ...(config !== undefined ? { config } : {}) }, ctx),
+      'putTokenBundle',
+      source,
+    ),
   );
   logger.debug('OAuthStore', `Stored token for ${credentialRef} (expiresAt=${bundle.expiresAt ?? 'none'})`);
   notifyChange(wsId);
@@ -191,31 +161,17 @@ export async function putTokenBundle(
 
 export async function deleteTokenBundle(credentialRef: string, workspaceId?: string): Promise<boolean> {
   const wsId = workspaceId ?? requireActiveWorkspaceId();
-  if (wsId !== mirrorWorkspaceId) {
-    let removed = false;
-    await applyDirectStorageWrite(wsId, (blob) => {
-      if (!(credentialRef in blob.tokens)) return blob;
-      removed = true;
-      const { [credentialRef]: _t, ...remainingTokens } = blob.tokens;
-      const { [credentialRef]: _c, ...remainingConfigs } = blob.configs;
-      const { [credentialRef]: _e, ...remainingErrors } = blob.refreshErrors;
-      return {
-        ...blob,
-        tokens: remainingTokens,
-        configs: remainingConfigs,
-        refreshErrors: remainingErrors,
-      };
-    });
-    if (removed) notifyChange(wsId);
-    return removed;
-  }
-
-  if (!(credentialRef in mirror.tokens)) return false;
-  await applyOAuthMutationOrThrow(
-    (ctx) => buildDeleteOAuthTokenBatch({ credentialRef }, ctx),
-    'deleteTokenBundle',
-    'person',
-  );
+  const removed = await inWorkspace(wsId, async (scope) => {
+    if (!(credentialRef in bundleHeldIn(wsId).tokens)) return false;
+    await applyOAuthMutationOrThrow(
+      scope,
+      (ctx) => buildDeleteOAuthTokenBatch({ credentialRef }, ctx),
+      'deleteTokenBundle',
+      'person',
+    );
+    return true;
+  });
+  if (!removed) return false;
   logger.info('OAuthStore', `Deleted token for ${credentialRef}`);
   notifyChange(wsId);
   return true;
@@ -245,58 +201,59 @@ export async function recordRefreshError(
   errorMessage: string,
   workspaceId: string,
 ): Promise<OAuthRefreshErrorState> {
-  if (workspaceId !== mirrorWorkspaceId) {
-    let latest: OAuthRefreshErrorState = {
-      consecutiveFailures: 1,
+  const latest = await inWorkspace(workspaceId, async (scope) => {
+    const previous = bundleHeldIn(workspaceId).refreshErrors[credentialRef] as OAuthRefreshErrorState | undefined;
+    const errorState: OAuthRefreshErrorState = {
+      consecutiveFailures: (previous?.consecutiveFailures ?? 0) + 1,
       lastErrorAt: Date.now(),
       lastErrorMessage: truncate(errorMessage, 200),
     };
-    await applyDirectStorageWrite(workspaceId, (blob) => {
-      const previous = blob.refreshErrors[credentialRef] as OAuthRefreshErrorState | undefined;
-      latest = {
-        consecutiveFailures: (previous?.consecutiveFailures ?? 0) + 1,
-        lastErrorAt: Date.now(),
-        lastErrorMessage: truncate(errorMessage, 200),
-      };
-      return {
-        ...blob,
-        refreshErrors: { ...blob.refreshErrors, [credentialRef]: latest },
-      };
-    });
-    notifyChange(workspaceId);
-    return latest;
-  }
-
-  const previous = mirror.refreshErrors[credentialRef] as OAuthRefreshErrorState | undefined;
-  const latest: OAuthRefreshErrorState = {
-    consecutiveFailures: (previous?.consecutiveFailures ?? 0) + 1,
-    lastErrorAt: Date.now(),
-    lastErrorMessage: truncate(errorMessage, 200),
-  };
-  await applyOAuthMutationOrThrow(
-    (ctx) => buildRecordOAuthRefreshErrorBatch({ credentialRef, errorState: latest }, ctx),
-    'recordRefreshError',
-    'host',
-  );
+    await applyOAuthMutationOrThrow(
+      scope,
+      (ctx) => buildRecordOAuthRefreshErrorBatch({ credentialRef, errorState }, ctx),
+      'recordRefreshError',
+      'host',
+    );
+    return errorState;
+  });
   notifyChange(workspaceId);
   return latest;
 }
 
 // ── Sync engine plumbing ──────────────────────────────────────────
 
+/** Run `run` over the engine of `workspaceId`, its service built where it is not resident and let go after. */
+async function inWorkspace<T>(workspaceId: string, run: (scope: ScopeEngineHandle) => Promise<T>): Promise<T> {
+  const scope = acquireScopeEngine(workspaceId);
+  try {
+    await scope.hydrated;
+    return await run(scope);
+  } finally {
+    scope.release();
+  }
+}
+
+/** The bundle the engine of a held workspace reads. */
+function bundleHeldIn(workspaceId: string): OAuthBundleSnapshot {
+  const cache = getCacheForWorkspace<OAuthBundleCache>(OAUTH_BUNDLE_REGISTRATION, workspaceId);
+  return cache ? cache.getSnapshot() : EMPTY_SNAPSHOT;
+}
+
+/** The bundle of `workspaceId`: the mirror's for the workspace it follows, its own engine's for any other. */
+async function bundleOf(workspaceId: string): Promise<OAuthBundleSnapshot> {
+  if (workspaceId === mirrorWorkspaceId) return mirror;
+  return inWorkspace(workspaceId, async () => bundleHeldIn(workspaceId));
+}
+
 async function applyOAuthMutationOrThrow(
+  scope: ScopeEngineHandle,
   factory: (ctx: MutatorContext) => { batch: MutationBatch },
   op: string,
   source: LocalWriteSource,
 ): Promise<void> {
-  const oracle = getOracleForCurrentWorkspace();
-  const ctx = nextSwMutatorContext({ surfaceId: 'sw' });
-  if (!oracle || !ctx) {
-    throw new Error(`OAuthStore.${op}: sync service not initialized`);
-  }
-  const { batch } = factory(ctx);
+  const { batch } = factory(scope.mintContext());
   if (batch.mutations.length === 0) return;
-  const result = await oracle.apply(batch, source);
+  const result = await scope.oracle.apply(batch, source);
   if (!result.ok) {
     throw new Error(
       `OAuthStore.${op}: oracle rejected batch (${result.failure?.status} — ${result.failure?.detail ?? 'no detail'})`,
@@ -323,27 +280,6 @@ function normalizeBlob(raw: unknown): OAuthBundleSnapshot {
       unknown
     >,
   };
-}
-
-async function applyDirectStorageWrite(
-  workspaceId: string,
-  mutator: (blob: OAuthBundleSnapshot) => OAuthBundleSnapshot,
-): Promise<void> {
-  // Cross-workspace direct writes don't reach the oracle (other workspaces
-  // aren't bridged into the active sync service). Serialize through the
-  // same per-entity Web Lock the oracle uses when active so concurrent
-  // puts on the scheduler / cross-workspace refresh path don't lose
-  // updates.
-  await withLock(
-    entityLockName(workspaceId, 'oauth-bundle', 'oauth'),
-    async () => {
-      const current = await readSnapshot(workspaceId);
-      const next = mutator(current);
-      if (next === current) return;
-      await hostStorage.set(wsKeys(workspaceId).oauth, next);
-    },
-    { op: 'oauth-direct-write' },
-  );
 }
 
 let cacheUnsubscribe: (() => void) | null = null;

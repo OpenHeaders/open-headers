@@ -1,10 +1,14 @@
 /**
- * oauth-token-store — verifies workspace scoping + lock wrapping +
- * change-listener semantics. Storage is the same chrome.storage
- * Map-backing the rest of the store tests use.
+ * oauth-token-store — verifies workspace scoping + change-listener
+ * semantics over the real engine of each workspace: every write goes
+ * through the engine of the workspace it names, the active one or not,
+ * and is read back after that workspace's service is built again.
+ * Storage is the same chrome.storage Map-backing the rest of the store
+ * tests use.
  */
 
 import type { OAuth2TokenBundle } from '@openheaders/core/oauth';
+import type { OAuth2Auth } from '@openheaders/core/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@utils/logger', () => ({
@@ -17,44 +21,48 @@ vi.mock('@/background/modules/workspace/workspace-store', () => ({
 
 import { installBackingStorage, installHostStorage, snapshotStorage } from '../helpers/chrome-storage-backing';
 
-class FifoLockRuntime {
-  private queues = new Map<string, Array<() => void>>();
-  private holders = new Set<string>();
-  async request<T>(name: string, _options: unknown, callback: () => Promise<T> | T): Promise<T> {
-    if (this.holders.has(name)) {
-      await new Promise<void>((resolve) => {
-        const q = this.queues.get(name) ?? [];
-        q.push(resolve);
-        this.queues.set(name, q);
-      });
-    }
-    this.holders.add(name);
-    try {
-      return await callback();
-    } finally {
-      this.holders.delete(name);
-      const q = this.queues.get(name);
-      if (q && q.length > 0) q.shift()!();
-    }
-  }
-}
+const ACTIVE = 'ws-oauth';
+const OTHER = 'ws-payments';
+const SLOT_OF_ACTIVE = 'oh.ws.ws-oauth.oauth';
+const SLOT_OF_OTHER = 'oh.ws.ws-payments.oauth';
 
 let store: typeof import('@openheaders/oracle/entity/oauth-token-store');
+let service: typeof import('@openheaders/oracle/sync/service');
 
 beforeEach(async () => {
   installBackingStorage();
   vi.resetModules();
   await installHostStorage();
-  const lockModule = await import('@openheaders/oracle/coordination');
-  lockModule.setLockRuntime(new FifoLockRuntime());
   const { setOracleHostHooks } = await import('@openheaders/oracle/sync');
-  setOracleHostHooks({ getActiveWorkspaceId: () => 'ws-oauth' });
+  setOracleHostHooks({ getActiveWorkspaceId: () => ACTIVE });
+  // A person's write is judged at the engine's door: John Doe owns the Org both workspaces are in.
+  const { installTestIdentitySnapshot } = await import('../helpers/identity-snapshot');
+  installTestIdentitySnapshot();
+  const { InMemoryMutationLog } = await import('@openheaders/oracle/sync/mutation-log');
+  const { InMemoryPendingIntents } = await import('@openheaders/oracle/sync/pending-intents');
+  service = await import('@openheaders/oracle/sync/service');
+  service.__initSyncServiceForTests(ACTIVE);
+  // One log a workspace, kept across builds: a service built again replays what the one before it wrote.
+  const logs = new Map<string, InstanceType<typeof InMemoryMutationLog>>();
+  service.__setWireDepsFactoryForTests((id) => {
+    const log = logs.get(id) ?? new InMemoryMutationLog();
+    logs.set(id, log);
+    return {
+      workspaceId: id,
+      log,
+      intents: new InMemoryPendingIntents(),
+      lock: (_ws, _t, _id, fn) => Promise.resolve().then(fn),
+      recompile: () => {},
+      sink: () => {},
+      remadeSink: () => {},
+      awarenessSink: () => {},
+    };
+  });
   store = await import('@openheaders/oracle/entity/oauth-token-store');
 });
 
-afterEach(async () => {
-  const lockModule = await import('@openheaders/oracle/coordination');
-  lockModule.setLockRuntime(null);
+afterEach(() => {
+  service.dispose();
 });
 
 function fixtureBundle(overrides: Partial<OAuth2TokenBundle> = {}): OAuth2TokenBundle {
@@ -67,6 +75,16 @@ function fixtureBundle(overrides: Partial<OAuth2TokenBundle> = {}): OAuth2TokenB
     ...overrides,
   };
 }
+
+const refreshConfig: OAuth2Auth = {
+  type: 'oauth2',
+  credentialRef: 'cred-1',
+  flow: 'authorization-code-pkce',
+  authorizationEndpoint: 'https://auth.openheaders.io/authorize',
+  tokenEndpoint: 'https://auth.openheaders.io/token',
+  clientId: 'client-xyz',
+  scopes: ['read'],
+};
 
 describe('oauth-token-store', () => {
   it('putTokenBundle + getTokenBundle round-trip by credentialRef', async () => {
@@ -93,16 +111,15 @@ describe('oauth-token-store', () => {
     expect(await store.deleteTokenBundle('cred-1')).toBe(false);
   });
 
-  it('purgeOAuthForWorkspace drops every credential for the workspace', async () => {
+  it("purgeOAuthForWorkspace removes the workspace's stored slot", async () => {
     await store.putTokenBundle('cred-1', fixtureBundle(), 'person');
     await store.putTokenBundle('cred-2', fixtureBundle(), 'person');
-    await store.purgeOAuthForWorkspace('ws-oauth');
-    expect(await store.listTokenBundles()).toEqual({});
-    // Storage key for the workspace should also be gone.
-    expect(snapshotStorage()['oh.ws.ws-oauth.oauth']).toBeUndefined();
+    await vi.waitFor(() => expect(snapshotStorage()[SLOT_OF_ACTIVE]).toBeDefined());
+    await store.purgeOAuthForWorkspace(ACTIVE);
+    expect(snapshotStorage()[SLOT_OF_ACTIVE]).toBeUndefined();
   });
 
-  it('serializes concurrent puts through the per-workspace lock', async () => {
+  it('lands every one of several puts made at once', async () => {
     const puts = Array.from({ length: 5 }, (_, i) =>
       store.putTokenBundle(`cred-${i}`, fixtureBundle({ accessToken: `t${i}` }), 'person'),
     );
@@ -128,5 +145,67 @@ describe('oauth-token-store', () => {
     await store.deleteTokenBundle('missing');
     expect(spy).toHaveBeenCalledTimes(1);
     unsub();
+  });
+});
+
+describe('oauth-token-store — a workspace that is not the active one', () => {
+  it('holds its bundle apart from the active workspace', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'theirs' }), 'host', undefined, OTHER);
+
+    expect((await store.getTokenBundle('cred-1', OTHER))?.accessToken).toBe('theirs');
+    expect(await store.getTokenBundle('cred-1')).toBeNull();
+    expect(await store.listTokenBundles(OTHER)).toEqual({ 'cred-1': fixtureBundle({ accessToken: 'theirs' }) });
+  });
+
+  it('reads a newer bundle back after its service is built again', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'first' }), 'person', undefined, OTHER);
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'second' }), 'host', undefined, OTHER);
+
+    service.disposeWorkspace(OTHER);
+
+    expect((await store.getTokenBundle('cred-1', OTHER))?.accessToken).toBe('second');
+  });
+
+  it("writes the workspace's stored slot, which the scheduler enumerates", async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'host', undefined, OTHER);
+
+    await vi.waitFor(() => expect(snapshotStorage()[SLOT_OF_OTHER]).toBeDefined());
+  });
+
+  it('keeps the refresh config a later put does not name', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'person', refreshConfig, OTHER);
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'renewed' }), 'host', undefined, OTHER);
+
+    expect(await store.getRefreshConfig('cred-1', OTHER)).toEqual(refreshConfig);
+  });
+
+  it('counts refresh failures up, and from one again after a put', async () => {
+    const failuresAfterOneMore = async (): Promise<number> =>
+      (await store.recordRefreshError('cred-1', 'the token endpoint said 500', OTHER)).consecutiveFailures;
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'person', undefined, OTHER);
+
+    expect(await failuresAfterOneMore()).toBe(1);
+    expect(await failuresAfterOneMore()).toBe(2);
+
+    await store.putTokenBundle('cred-1', fixtureBundle({ accessToken: 'renewed' }), 'host', undefined, OTHER);
+    expect(await failuresAfterOneMore()).toBe(1);
+  });
+
+  it('deletes a bundle with its refresh config, and answers false for one it does not hold', async () => {
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'person', refreshConfig, OTHER);
+
+    expect(await store.deleteTokenBundle('cred-1', OTHER)).toBe(true);
+    expect(await store.getTokenBundle('cred-1', OTHER)).toBeNull();
+    expect(await store.getRefreshConfig('cred-1', OTHER)).toBeNull();
+    expect(await store.deleteTokenBundle('cred-1', OTHER)).toBe(false);
+  });
+
+  it('tells a listener the workspace a write named', async () => {
+    const told: string[] = [];
+    const unsub = store.onOAuthStoreChange((workspaceId) => told.push(workspaceId));
+    await store.putTokenBundle('cred-1', fixtureBundle(), 'host', undefined, OTHER);
+    unsub();
+
+    expect(told).toEqual([OTHER]);
   });
 });
