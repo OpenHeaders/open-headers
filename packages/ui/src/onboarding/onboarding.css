@@ -1382,6 +1382,33 @@ body,
   color: var(--onb-ink3);
 }
 
+/* The popup's row where the browser has no window for the panel: a smaller tile, and the button that shows the way. */
+.onb-act.is-row {
+  width: auto;
+  height: 46px;
+  padding: 0 10px 0 11px;
+  white-space: nowrap;
+}
+
+.onb-act.is-row .onb-act-tile {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.onb-act-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--onb-line);
+  border-radius: 5px;
+  background: var(--onb-card);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+}
+
 .onb-win-strip {
   display: flex;
   align-items: center;
@@ -1391,6 +1418,39 @@ body,
   border-bottom: 1px solid var(--onb-line2);
   background: var(--onb-fill);
   white-space: nowrap;
+}
+
+/* The developer tools' row of tabs: their own as bars, then the panel's, picked. */
+.onb-win-strip.is-dev {
+  gap: 0;
+  padding-right: 0;
+}
+
+.onb-win-strip.is-dev > i {
+  flex: none;
+  height: 7px;
+  margin-right: 16px;
+  border-radius: 4px;
+  background: var(--onb-tint);
+}
+
+.onb-dev-tab {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 6px;
+  padding: 0 12px;
+  border-right: 1px solid var(--onb-line2);
+  border-left: 1px solid var(--onb-line2);
+  background: var(--onb-card);
+  box-shadow: inset 0 -2px 0 var(--onb-blue);
+  font-weight: 600;
+}
+
+.onb-dev-tab img {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
 }
 
 .onb-win-strip svg {

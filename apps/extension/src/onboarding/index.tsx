@@ -6,6 +6,7 @@ import '@/host/install-build-info';
 import '@/host/install-navigation-host';
 import '@/host/install-assets-host';
 import '@/host/install-capabilities';
+import { hasCapability } from '@openheaders/core/capabilities';
 import { detectBrowser, readHostProbe } from '@openheaders/core/utils';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import { eagerInitRendererMirrors, LocaleProvider, ThemeProvider, useT } from '@openheaders/ui/context';
@@ -24,23 +25,24 @@ import '@openheaders/ui/onboarding/onboarding.css';
 eagerInitRendererMirrors();
 
 const firstCard = firstCardOf(detectBrowser(readHostProbe(navigator)));
+const inspectsInWindow = hasCapability('inspectorWindow');
 
 /** The page whose first card is the pin, told whether the toolbar holds the button. */
 const PinFirst: React.FC<{ toolbar: OnboardingToolbar; offers: OnboardingOffers }> = ({ toolbar, offers }) => {
   const pinned = useToolbarPin();
-  return <Onboarding pinned={pinned} toolbar={toolbar} offers={offers} />;
+  return <Onboarding pinned={pinned} toolbar={toolbar} offers={offers} inspectsInWindow={inspectsInWindow} />;
 };
 
 /** The page whose first card is the allowing, told whether every website is allowed. */
 const AllowFirst: React.FC<{ offers: OnboardingOffers }> = ({ offers }) => {
   const allowed = useSiteAccess();
-  return <Onboarding allowed={allowed} offers={offers} />;
+  return <Onboarding allowed={allowed} offers={offers} inspectsInWindow={inspectsInWindow} />;
 };
 
 /**
  * The page, with what only the host can tell it: its tab's title, what
- * its first card is about in this browser and how that stands, and what
- * the person may make.
+ * its first card is about in this browser and how that stands, whether
+ * the panel has a window of its own here, and what the person may make.
  */
 const OnboardingPage: React.FC = () => {
   const t = useT();

@@ -69,6 +69,8 @@ export const onboarding = {
   'onboarding.inspect.title': 'Ve cada solicitud de la pestaña, en vivo',
   'onboarding.inspect.text':
     '«Inspeccionar esta pestaña» abre el panel de DevTools de Open Headers en una ventana propia. El mismo panel es una pestaña dentro de las DevTools del navegador.',
+  'onboarding.inspect.textInBrowser':
+    'El panel de DevTools de Open Headers es una pestaña dentro de las herramientas de desarrollo del navegador. «Inspeccionar esta pestaña» muestra cómo abrirlo.',
   'onboarding.inspect.where': 'En el popup, en la página que quieres mirar',
   'onboarding.inspect.footprint': '1 regla | 1 encabezado modificado',
 

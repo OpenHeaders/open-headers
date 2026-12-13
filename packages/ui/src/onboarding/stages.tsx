@@ -11,7 +11,7 @@ import { ApiRequestsIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons'
 import type React from 'react';
 import type { OnboardingStepId } from './flow';
 import BrowserPinSketch from './sketches/BrowserPinSketch';
-import { InspectAction, InspectWindow } from './sketches/InspectSketch';
+import { InspectAction, InspectPanel, InspectRow, InspectWindow } from './sketches/InspectSketch';
 import MqttSketch from './sketches/MqttSketch';
 import NetworkSketch from './sketches/NetworkSketch';
 import type { NetworkLine } from './sketches/parts';
@@ -41,6 +41,8 @@ export interface StageProps {
   toolbar: OnboardingToolbar;
   /** Whether the extension is allowed on every website; null where the browser cannot say. */
   allowed: boolean | null;
+  /** Whether "Inspect this tab" opens the panel in a window of its own. */
+  inspectsInWindow: boolean;
 }
 
 /** The presses that pin the button in each browser, in the order its drawing numbers them. */
@@ -149,7 +151,11 @@ const RulesStage: React.FC = () => {
   );
 };
 
-const InspectStage: React.FC = () => {
+/**
+ * Where the browser has no window for the panel, the card says where the
+ * panel is and draws the popup's row whose button shows the way there.
+ */
+const InspectStage: React.FC<StageProps> = ({ inspectsInWindow }) => {
   const t = useT();
   return (
     <>
@@ -160,14 +166,14 @@ const InspectStage: React.FC = () => {
           </Tile>
         }
         title={t('onboarding.inspect.title')}
-        text={t('onboarding.inspect.text')}
+        text={t(inspectsInWindow ? 'onboarding.inspect.text' : 'onboarding.inspect.textInBrowser')}
       />
       <div className="onb-stack">
         <div className="onb-insp-top">
-          <InspectAction />
+          {inspectsInWindow ? <InspectAction /> : <InspectRow />}
           <span>{t('onboarding.inspect.where')}</span>
         </div>
-        <InspectWindow />
+        {inspectsInWindow ? <InspectWindow /> : <InspectPanel />}
       </div>
     </>
   );

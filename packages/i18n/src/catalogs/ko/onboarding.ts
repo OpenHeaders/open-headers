@@ -67,6 +67,8 @@ export const onboarding = {
   'onboarding.inspect.title': '탭의 모든 요청을 실시간으로 보기',
   'onboarding.inspect.text':
     '"이 탭 검사"는 Open Headers DevTools 패널을 별도의 창으로 엽니다. 같은 패널이 브라우저 DevTools 안의 탭이기도 합니다.',
+  'onboarding.inspect.textInBrowser':
+    'Open Headers DevTools 패널은 브라우저 개발자 도구 안의 탭입니다. "이 탭 검사"는 여는 방법을 보여 줍니다.',
   'onboarding.inspect.where': '팝업에서, 살펴볼 페이지에서',
   'onboarding.inspect.footprint': '규칙 1개 | 헤더 1개 수정됨',
 

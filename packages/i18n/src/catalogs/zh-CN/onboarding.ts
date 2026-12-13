@@ -65,6 +65,8 @@ export const onboarding = {
   'onboarding.inspect.title': '实时查看标签页的每个请求',
   'onboarding.inspect.text':
     '“检查此标签页”会在独立窗口中打开 Open Headers 的 DevTools 面板。同一个面板也是浏览器 DevTools 中的一个标签页。',
+  'onboarding.inspect.textInBrowser':
+    'Open Headers 的 DevTools 面板是浏览器开发者工具中的一个标签页。“检查此标签页”会说明如何打开它。',
   'onboarding.inspect.where': '在弹窗中，在你想查看的页面上',
   'onboarding.inspect.footprint': '1 条规则 | 修改了 1 个标头',
 

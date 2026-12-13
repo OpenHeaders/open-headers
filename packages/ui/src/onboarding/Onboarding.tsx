@@ -50,6 +50,8 @@ type FirstCardProps =
 export type OnboardingProps = FirstCardProps & {
   /** Every offer where nothing is handed in. */
   offers?: OnboardingOffers;
+  /** Whether "Inspect this tab" opens the panel in a window of its own; it does where nothing is handed in. */
+  inspectsInWindow?: boolean;
 };
 
 /**
@@ -61,6 +63,7 @@ const Onboarding: React.FC<OnboardingProps> = ({
   toolbar = 'chrome',
   allowed,
   offers = EVERY_POPUP_OFFER,
+  inspectsInWindow = true,
 }) => {
   const t = useT();
   const [at, setAt] = useState(0);
@@ -128,7 +131,7 @@ const Onboarding: React.FC<OnboardingProps> = ({
           )}
         </nav>
         <main className="onb-card" data-step={step.id}>
-          <Stage pinned={pinned} toolbar={toolbar} allowed={allowed ?? null} />
+          <Stage pinned={pinned} toolbar={toolbar} allowed={allowed ?? null} inspectsInWindow={inspectsInWindow} />
           <div className="onb-go">
             {at === last ? (
               <button type="button" className="onb-btn" onClick={go({ kind: 'open-workspace' })}>

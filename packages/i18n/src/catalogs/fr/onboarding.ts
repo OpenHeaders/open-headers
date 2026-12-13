@@ -69,6 +69,8 @@ export const onboarding = {
   'onboarding.inspect.title': "Voyez chaque requête de l'onglet, en direct",
   'onboarding.inspect.text':
     "« Inspecter cet onglet » ouvre le panneau DevTools d'Open Headers dans sa propre fenêtre. Le même panneau est un onglet dans les DevTools du navigateur.",
+  'onboarding.inspect.textInBrowser':
+    "Le panneau DevTools d'Open Headers est un onglet dans les outils de développement du navigateur. « Inspecter cet onglet » montre comment l'ouvrir.",
   'onboarding.inspect.where': 'Dans le popup, sur la page que vous voulez regarder',
   'onboarding.inspect.footprint': '1 règle | 1 en-tête modifié',
 

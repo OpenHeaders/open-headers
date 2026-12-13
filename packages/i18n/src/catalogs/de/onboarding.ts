@@ -69,6 +69,8 @@ export const onboarding = {
   'onboarding.inspect.title': 'Jede Anfrage des Tabs sehen, live',
   'onboarding.inspect.text':
     '„Diesen Tab untersuchen“ öffnet das DevTools-Panel von Open Headers in einem eigenen Fenster. Dasselbe Panel ist ein Tab in den DevTools des Browsers.',
+  'onboarding.inspect.textInBrowser':
+    'Das DevTools-Panel von Open Headers ist ein Tab in den Entwicklertools des Browsers. „Diesen Tab untersuchen“ zeigt, wie du es öffnest.',
   'onboarding.inspect.where': 'Im Popup, auf der Seite, die du ansehen willst',
   'onboarding.inspect.footprint': '1 Regel | 1 Header geändert',
 

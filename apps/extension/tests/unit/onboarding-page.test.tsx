@@ -17,11 +17,16 @@
  *     three presses, and in Firefox, once pinned, no panel;
  *   - told whether every website is allowed, the first card is the
  *     allowing in the pin's place — the other five cards as they are —
- *     drawn in Safari's Settings, its button gone once allowed.
+ *     drawn in Safari's Settings, its button gone once allowed;
+ *   - "Inspect this tab" opens the window where nothing is said, and
+ *     told there is none it says where the panel is and draws the
+ *     popup's row and the panel as a tab of the developer tools — the
+ *     other five cards as they are.
  */
 
 import Onboarding, { type OnboardingOffers } from '@openheaders/ui/onboarding/Onboarding';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockOpenWorkspace } = vi.hoisted(() => ({ mockOpenWorkspace: vi.fn(async () => ({ ok: true })) }));
@@ -365,5 +370,99 @@ describe('allowing it on websites, where the browser asks first', () => {
     expect(state()).toBeNull();
     expect(settings().dataset.allowed).toBe('false');
     expect(presses()).toEqual(['1', '2']);
+  });
+});
+
+describe('“Inspect this tab”, where the browser has no window for the panel', () => {
+  const IN_A_WINDOW =
+    'Inspect this tab opens the Open Headers DevTools panel in a window of its own. The same panel is a tab inside ' +
+    'the browser’s DevTools.';
+  const IN_THE_BROWSER =
+    'The Open Headers DevTools panel is a tab inside the browser’s developer tools. Inspect this tab shows how to ' +
+    'open it.';
+  const text = (): string => card().querySelector('.onb-text')?.textContent ?? '';
+  const drawing = (name: string): HTMLElement => card().querySelector<HTMLElement>(`[data-sketch="${name}"]`)!;
+  /** A card's markup without the ids React gives a pillar mark's mask: they count up with every render. */
+  const markup = (): string => {
+    let html = card().innerHTML;
+    for (const marked of card().querySelectorAll('[id]')) html = html.split(marked.id).join('');
+    return html;
+  };
+  const cards = (page: ReactElement): string[] => {
+    render(page);
+    const seen = [markup()];
+    for (let at = 1; at < TITLES.length; at++) {
+      press('Next');
+      seen.push(markup());
+    }
+    cleanup();
+    return seen;
+  };
+
+  it('opens the window where nothing is said of it', () => {
+    render(<Onboarding pinned={null} />);
+    walkTo(2);
+    expect(text()).toBe(IN_A_WINDOW);
+    const unsaid = card().innerHTML;
+    cleanup();
+    render(<Onboarding pinned={null} inspectsInWindow />);
+    walkTo(2);
+    expect(card().innerHTML).toBe(unsaid);
+  });
+
+  it('says where the panel is, under the same name, heading and count', () => {
+    render(<Onboarding pinned={null} inspectsInWindow={false} />);
+    const rail = [...document.querySelectorAll<HTMLElement>('.onb-step')].map((entry) => entry.textContent);
+    expect(rail[2]).toBe('Inspect this tab');
+    walkTo(2);
+    expect(title()).toBe(TITLES[2]);
+    expect(count()).toBe('Step 2 of 4');
+    expect(text()).toBe(IN_THE_BROWSER);
+    expect(card().querySelector('.onb-insp-top > span')?.textContent).toBe(
+      'In the popup, on the page you want to look at',
+    );
+  });
+
+  it('draws the popup’s row with its button, and the panel as a tab of the developer tools', () => {
+    render(<Onboarding pinned={null} inspectsInWindow={false} />);
+    walkTo(2);
+    expect(sketches()).toEqual(['inspect-row', 'inspect-panel']);
+    const row = drawing('inspect-row');
+    expect(row.querySelector('.onb-act-words b')?.textContent).toBe('DevTools panel');
+    expect(row.querySelector('.onb-act-words span')?.textContent).toBe('Every request of this tab, live');
+    expect(row.querySelector('.onb-act-btn')?.textContent).toBe('Inspect this tab');
+    // The row is no main action: nothing says a press opens something by itself.
+    expect(row.querySelector('.onb-chev')).toBeNull();
+    const panel = drawing('inspect-panel');
+    const strip = panel.querySelector('.onb-win-strip')!;
+    // The developer tools' own tabs are bars; the last tab is the panel's, with its icon.
+    expect(strip.lastElementChild?.className).toBe('onb-dev-tab');
+    expect(strip.lastElementChild?.textContent).toBe('Open Headers');
+    expect(strip.lastElementChild?.querySelector('img')).not.toBeNull();
+    expect(strip.querySelectorAll(':scope > i')).toHaveLength(strip.children.length - 1);
+    // The window's own line is gone: no following, no tab's name.
+    expect(strip.querySelector('.onb-toggle')).toBeNull();
+    expect(strip.textContent).toBe('Open Headers');
+  });
+
+  it('holds the same requests, and the same one open, as the window does', () => {
+    render(<Onboarding pinned={null} />);
+    walkTo(2);
+    const inWindow = drawing('inspect-window').querySelector('.onb-win-body')!.innerHTML;
+    cleanup();
+    render(<Onboarding pinned={null} inspectsInWindow={false} />);
+    walkTo(2);
+    expect(drawing('inspect-panel').querySelector('.onb-win-body')!.innerHTML).toBe(inWindow);
+  });
+
+  it('changes no other card, after the pin and after the allowing', () => {
+    for (const [withWindow, without] of [
+      [<Onboarding key="a" pinned={false} />, <Onboarding key="b" pinned={false} inspectsInWindow={false} />],
+      [<Onboarding key="a" allowed={false} />, <Onboarding key="b" allowed={false} inspectsInWindow={false} />],
+    ]) {
+      const before = cards(withWindow!);
+      const after = cards(without!);
+      expect(after.map((html, at) => html === before[at])).toEqual([true, true, false, true, true, true]);
+    }
   });
 });

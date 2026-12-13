@@ -68,6 +68,8 @@ export const onboarding = {
   'onboarding.inspect.title': 'Каждый запрос вкладки, в реальном времени',
   'onboarding.inspect.text':
     '«Изучить эту вкладку» открывает панель DevTools Open Headers в отдельном окне. Та же панель — вкладка в DevTools браузера.',
+  'onboarding.inspect.textInBrowser':
+    'Панель DevTools Open Headers — вкладка в инструментах разработчика браузера. «Изучить эту вкладку» показывает, как её открыть.',
   'onboarding.inspect.where': 'Во всплывающем окне, на странице, которую хотите изучить',
   'onboarding.inspect.footprint': '1 правило | 1 заголовок изменён',
 

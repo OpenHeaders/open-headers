@@ -66,6 +66,8 @@ export const onboarding = {
   'onboarding.inspect.title': 'タブのすべてのリクエストをライブで見る',
   'onboarding.inspect.text':
     '「このタブを検査」は Open Headers の DevTools パネルを専用のウィンドウで開きます。同じパネルはブラウザーの DevTools 内のタブでもあります。',
+  'onboarding.inspect.textInBrowser':
+    'Open Headers の DevTools パネルは、ブラウザーの開発者ツール内のタブです。「このタブを検査」で開き方を確認できます。',
   'onboarding.inspect.where': 'ポップアップで、見たいページ上で',
   'onboarding.inspect.footprint': '1 ルール | 1 ヘッダー変更',
 

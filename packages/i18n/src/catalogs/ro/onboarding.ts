@@ -69,6 +69,8 @@ export const onboarding = {
   'onboarding.inspect.title': 'Vedeți fiecare cerere a filei, în timp real',
   'onboarding.inspect.text':
     '„Inspectați această filă” deschide panoul DevTools Open Headers într-o fereastră proprie. Același panou este o filă în DevTools-ul browserului.',
+  'onboarding.inspect.textInBrowser':
+    'Panoul DevTools Open Headers este o filă în instrumentele pentru dezvoltatori ale browserului. „Inspectați această filă” arată cum îl deschideți.',
   'onboarding.inspect.where': 'În popup, pe pagina pe care vreți să o priviți',
   'onboarding.inspect.footprint': '1 regulă | 1 antet modificat',
 
