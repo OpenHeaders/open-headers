@@ -4,9 +4,12 @@
  * remembers having said. Pins:
  *   - a record with no entry, and one whose entries were all said, has
  *     no telling;
- *   - a telling counts the entries not yet said, holds their marks and
- *     the latest refusal's time;
+ *   - a telling holds the items not yet said, each once, their marks
+ *     and the latest refusal's time;
  *   - a kept copy among them makes it the telling of a workspace kept;
+ *   - a telling still on the page joined with one heard after it says
+ *     both as one: a workspace kept stays said so, an item refused again
+ *     is one item, and every mark is held;
  *   - a mark is of a workspace, an item and a refusal's time: the same
  *     item refused later, or in another workspace, is not yet said;
  *   - the marks live in the browser's storage, read back by any page;
@@ -18,9 +21,14 @@ import {
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   type MutationEnvelope,
   type NotAcceptedEntry,
+  notAcceptedEntryKey,
   REQUEST_ENTITY_TYPE,
 } from '@openheaders/core/sync';
-import { notAcceptedTellingOf } from '@openheaders/ui/workbench/components/panels/not-accepted/telling';
+import {
+  joinNotAcceptedTellings,
+  type NotAcceptedTelling,
+  notAcceptedTellingOf,
+} from '@openheaders/ui/workbench/components/panels/not-accepted/telling';
 import {
   markNotAcceptedTold,
   notAcceptedToldMark,
@@ -75,7 +83,7 @@ describe("a page's telling of a record", () => {
     expect(notAcceptedTellingOf('ws-team', entries, said)).toBeNull();
   });
 
-  it('counts the entries not yet said, with their marks and the latest refusal', () => {
+  it('holds the items not yet said, with their marks and the latest refusal', () => {
     const login = kept('req-login', 2_000);
     const search = kept('req-search', 3_000);
     const signup = kept('req-signup', 1_000);
@@ -83,7 +91,7 @@ describe("a page's telling of a record", () => {
 
     expect(notAcceptedTellingOf('ws-team', [login, search, signup], said)).toEqual({
       kind: 'changes',
-      count: 2,
+      items: [notAcceptedEntryKey(login), notAcceptedEntryKey(search)],
       marks: [notAcceptedToldMark('ws-team', login), notAcceptedToldMark('ws-team', search)],
       refusedAt: 3_000,
     });
@@ -95,20 +103,59 @@ describe("a page's telling of a record", () => {
 
     expect(notAcceptedTellingOf('ws-copy', [copy, moved], NOTHING_SAID)).toMatchObject({
       kind: 'kept-copy',
-      count: 2,
+      items: [notAcceptedEntryKey(copy), notAcceptedEntryKey(moved)],
       refusedAt: 5_000,
     });
     expect(
       notAcceptedTellingOf('ws-copy', [copy, moved], new Set([notAcceptedToldMark('ws-copy', copy)])),
-    ).toMatchObject({ kind: 'changes', count: 1 });
+    ).toMatchObject({ kind: 'changes', items: [notAcceptedEntryKey(moved)] });
   });
 
   it('takes an item refused later, or in another workspace, as not yet said', () => {
     const first = kept('req-login', 2_000);
     const said = new Set([notAcceptedToldMark('ws-team', first)]);
 
-    expect(notAcceptedTellingOf('ws-team', [kept('req-login', 9_000)], said)).toMatchObject({ count: 1 });
-    expect(notAcceptedTellingOf('ws-other', [first], said)).toMatchObject({ count: 1 });
+    expect(notAcceptedTellingOf('ws-team', [kept('req-login', 9_000)], said)?.items).toHaveLength(1);
+    expect(notAcceptedTellingOf('ws-other', [first], said)?.items).toHaveLength(1);
+  });
+});
+
+describe('a telling still on the page, joined with one heard after it', () => {
+  const tellingOf = (workspaceId: string, entries: NotAcceptedEntry[]): NotAcceptedTelling => {
+    const telling = notAcceptedTellingOf(workspaceId, entries, NOTHING_SAID);
+    if (telling === null) throw new Error('nothing to tell');
+    return telling;
+  };
+
+  it('says both as one, every mark held and the latest refusal kept', () => {
+    const login = kept('req-login', 2_000);
+    const search = kept('req-search', 3_000);
+
+    expect(joinNotAcceptedTellings(tellingOf('ws-team', [search]), tellingOf('ws-team', [login]))).toEqual({
+      kind: 'changes',
+      items: [notAcceptedEntryKey(search), notAcceptedEntryKey(login)],
+      marks: [notAcceptedToldMark('ws-team', search), notAcceptedToldMark('ws-team', login)],
+      refusedAt: 3_000,
+    });
+  });
+
+  it('keeps a workspace said as kept, whichever of the two said it', () => {
+    const copy = tellingOf('ws-copy', [keptCopy('ws-copy', 5_000)]);
+    const moved = tellingOf('ws-copy', [kept('req-login', 2_000)]);
+
+    expect(joinNotAcceptedTellings(copy, moved).kind).toBe('kept-copy');
+    expect(joinNotAcceptedTellings(moved, copy).kind).toBe('kept-copy');
+  });
+
+  it('holds an item refused again once, with the marks of both refusals', () => {
+    const first = tellingOf('ws-team', [kept('req-login', 2_000)]);
+    const again = tellingOf('ws-team', [kept('req-login', 9_000)]);
+
+    const joined = joinNotAcceptedTellings(first, again);
+
+    expect(joined.items).toHaveLength(1);
+    expect(joined.marks).toHaveLength(2);
+    expect(joined.refusedAt).toBe(9_000);
   });
 });
 

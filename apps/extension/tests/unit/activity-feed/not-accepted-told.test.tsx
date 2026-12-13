@@ -7,10 +7,16 @@
  *     Show, and the same in the Notifications timeline;
  *   - one change is said in the singular;
  *   - what this browser has said is not said again by a page opened
- *     later, and an item refused again later is;
+ *     later, and an item refused again once the toast is closed is;
+ *   - a toast still on the page takes in what is heard after it went
+ *     up, and so does its line in the timeline; an item refused again
+ *     meanwhile is counted once;
+ *   - a toast of a workspace that left the list is taken down, its line
+ *     in the timeline with it;
  *   - a refusal in a workspace the page does not show is said at once,
  *     that workspace named;
- *   - a kept copy is said as the workspace kept;
+ *   - a kept copy is said as the workspace kept, and stays said so
+ *     when what moved into its record is heard after;
  *   - Show on the shown workspace asks for its list with no switch; on
  *     another workspace it switches first, and a switch called off asks
  *     for nothing; it reads the page as it is at the press; the
@@ -34,8 +40,8 @@ import { App as AntApp, ConfigProvider } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockCall, mockSubscribe, list } = vi.hoisted(() => {
-  /** The workspaces the page's list holds. */
-  const list: { workspaces: ExtensionWorkspace[] } = { workspaces: [] };
+  /** The workspaces the page's list holds, and who hears it change. */
+  const list: { workspaces: ExtensionWorkspace[]; hearers: Set<() => void> } = { workspaces: [], hearers: new Set() };
   return { mockCall: vi.fn(), mockSubscribe: vi.fn(), list };
 });
 
@@ -58,7 +64,13 @@ vi.mock('@openheaders/ui/context/mirrors/extension-workspace-sync-mirror', async
     await importOriginal<typeof import('@openheaders/ui/context/mirrors/extension-workspace-sync-mirror')>();
   return {
     ...actual,
-    getActiveExtensionWorkspaceSyncMirror: () => ({ liveWorkspaces: () => list.workspaces }),
+    getActiveExtensionWorkspaceSyncMirror: () => ({
+      liveWorkspaces: () => list.workspaces,
+      subscribeMirror: (hearer: () => void) => {
+        list.hearers.add(hearer);
+        return () => list.hearers.delete(hearer);
+      },
+    }),
   };
 });
 
@@ -208,6 +220,14 @@ function hostTells(workspaceId: string, entries: NotAcceptedEntry[]): void {
   });
 }
 
+/** The host's list becomes `workspaces`, and every page hears it. */
+function listBecomes(workspaces: ExtensionWorkspace[]): void {
+  list.workspaces = workspaces;
+  act(() => {
+    for (const hearer of list.hearers) hearer();
+  });
+}
+
 function Page({ shown }: { shown: string | null }): null {
   useNotAcceptedTelling({ shownWorkspaceId: shown, switchWorkspace });
   timeline = useNotifications();
@@ -237,6 +257,12 @@ const press = async (button: HTMLElement): Promise<void> => {
   await act(async () => {
     fireEvent.click(button);
   });
+};
+/** Close the one toast on the page by its own close button. */
+const closeToast = async (): Promise<void> => {
+  const close = document.querySelector<HTMLElement>('.ant-notification-notice-close');
+  if (close === null) throw new Error('no toast to close');
+  await press(close);
 };
 
 describe('a page says what the record of the workspace it shows holds', () => {
@@ -287,10 +313,12 @@ describe('a page says what the record of the workspace it shows holds', () => {
     expect(timeline).toEqual([]);
   });
 
-  it('says an item refused again later, alone', async () => {
+  it('says an item refused again once the toast is closed, alone', async () => {
     record.set(TEAM, [kept(TEAM, 'req-login', 1_000), kept(TEAM, 'req-signup', 1_000)]);
     await open(TEAM);
     expect(screen.getByText('2 changes not accepted')).toBeTruthy();
+    await closeToast();
+    expect(toastOf(TEAM)).toBeNull();
 
     hostTells(TEAM, [kept(TEAM, 'req-login', 9_000), kept(TEAM, 'req-signup', 1_000)]);
 
@@ -299,6 +327,42 @@ describe('a page says what the record of the workspace it shows holds', () => {
       '1 change not accepted in Team API',
       '2 changes not accepted in Team API',
     ]);
+  });
+});
+
+describe('a toast still on the page', () => {
+  it('takes in what is heard after it went up, and so does its line in the timeline', async () => {
+    await open(PERSONAL);
+
+    hostTells(TEAM, [kept(TEAM, 'req-login')]);
+    expect(screen.getByText('1 change not accepted')).toBeTruthy();
+    hostTells(TEAM, [kept(TEAM, 'req-login'), kept(TEAM, 'req-signup')]);
+
+    expect(screen.getByText('2 changes not accepted')).toBeTruthy();
+    expect(screen.queryByText('1 change not accepted')).toBeNull();
+    expect(timeline.map((entry) => entry.title)).toEqual(['2 changes not accepted in Team API']);
+  });
+
+  it('counts an item refused again meanwhile once', async () => {
+    record.set(TEAM, [kept(TEAM, 'req-login', 1_000), kept(TEAM, 'req-signup', 1_000)]);
+    await open(TEAM);
+
+    hostTells(TEAM, [kept(TEAM, 'req-login', 9_000), kept(TEAM, 'req-signup', 1_000)]);
+
+    expect(screen.getByText('2 changes not accepted')).toBeTruthy();
+    expect(timeline.map((entry) => entry.title)).toEqual(['2 changes not accepted in Team API']);
+  });
+
+  it('is taken down when its workspace leaves the list, its line in the timeline with it', async () => {
+    await open(PERSONAL);
+    hostTells(TEAM, [kept(TEAM, 'req-login')]);
+    hostTells(PERSONAL, [kept(PERSONAL, 'req-notes')]);
+
+    listBecomes([makeWorkspace(PERSONAL, 'Personal')]);
+
+    expect(toastOf(TEAM)).toBeNull();
+    expect(toastOf(PERSONAL)?.textContent).toBe('Personal');
+    expect(timeline.map((entry) => entry.title)).toEqual(['1 change not accepted in Personal']);
   });
 });
 
@@ -341,6 +405,17 @@ describe('a kept copy', () => {
       title: 'Team API kept as your own copy',
       description: 'The server did not accept this workspace, so it is now your own copy.',
     });
+  });
+
+  it('stays said as the workspace kept when what moved into its record is heard after', async () => {
+    await open(PERSONAL);
+
+    hostTells(TEAM, [keptCopy(TEAM)]);
+    hostTells(TEAM, [keptCopy(TEAM), kept(TEAM, 'req-login')]);
+
+    expect(screen.getByText('Workspace kept as your own copy')).toBeTruthy();
+    expect(screen.queryByText('1 change not accepted')).toBeNull();
+    expect(timeline.map((entry) => entry.title)).toEqual(['Team API kept as your own copy']);
   });
 });
 

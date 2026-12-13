@@ -17,6 +17,11 @@
  *     opens Activity on its "Not accepted" list.
  *   - A page that is not in front waits until it is: a toast nobody saw
  *     would spend the telling.
+ *   - A record is written an entry at a time, so a toast still on the
+ *     page takes in what is heard after it went up: it says all of it,
+ *     as one, and so does its line in the timeline.
+ *   - A toast of a workspace that left this host's list is taken down,
+ *     its line in the timeline with it: its Show has nowhere to go.
  */
 
 import type { NotAcceptedEntry } from '@openheaders/core/sync';
@@ -26,10 +31,14 @@ import {
   onNotAcceptedRecordTold,
 } from '@openheaders/ui/context';
 import { useT } from '@openheaders/ui/context/LocaleContext';
-import { pushNotification } from '@openheaders/ui/shared/notifications';
+import { dismissByKey, pushNotification } from '@openheaders/ui/shared/notifications';
 import { App as AntApp, Button, theme } from 'antd';
 import { useCallback, useEffect, useRef } from 'react';
-import { notAcceptedTellingOf } from '../components/panels/not-accepted/telling';
+import {
+  joinNotAcceptedTellings,
+  type NotAcceptedTelling,
+  notAcceptedTellingOf,
+} from '../components/panels/not-accepted/telling';
 import { markNotAcceptedTold, readNotAcceptedTold } from '../components/panels/not-accepted/told-on-this-browser';
 import { workspaceToast } from '../components/workspace/workspace-toast';
 import { postNotAcceptedReveal } from '../data/not-accepted-reveal';
@@ -42,7 +51,14 @@ interface UseNotAcceptedTellingArgs {
   switchWorkspace: SwitchWorkspace;
 }
 
+/** What a workspace's toast says while it is on the page, and the key of its line in the timeline. */
+interface StandingTelling {
+  telling: NotAcceptedTelling;
+  timelineKey: string;
+}
+
 const pageInFront = (): boolean => document.visibilityState === 'visible';
+const toastKeyOf = (workspaceId: string): string => `not-accepted-told-${workspaceId}`;
 
 export function useNotAcceptedTelling({ shownWorkspaceId, switchWorkspace }: UseNotAcceptedTellingArgs): void {
   const t = useT();
@@ -61,25 +77,34 @@ export function useNotAcceptedTelling({ shownWorkspaceId, switchWorkspace }: Use
     postNotAcceptedReveal(workspaceId);
   }, []);
 
+  const standing = useRef(new Map<string, StandingTelling>());
+
   const tell = useCallback(
     (workspaceId: string, entries: readonly NotAcceptedEntry[]): void => {
       const workspace = getActiveExtensionWorkspaceSyncMirror()
         .liveWorkspaces()
         .find((row) => row.id === workspaceId);
       if (!workspace) return;
-      const telling = notAcceptedTellingOf(workspaceId, entries, readNotAcceptedTold());
-      if (telling === null) return;
-      markNotAcceptedTold(telling.marks);
+      const heard = notAcceptedTellingOf(workspaceId, entries, readNotAcceptedTold());
+      if (heard === null) return;
+      markNotAcceptedTold(heard.marks);
+
+      const before = standing.current.get(workspaceId);
+      const telling = before ? joinNotAcceptedTellings(before.telling, heard) : heard;
+      const timelineKey = `not-accepted-told:${workspaceId}:${telling.refusedAt}`;
+      if (before) dismissByKey(before.timelineKey);
+      standing.current.set(workspaceId, { telling, timelineKey });
 
       const keptCopy = telling.kind === 'kept-copy';
-      const toastKey = `not-accepted-told-${workspaceId}`;
+      const count = telling.items.length;
+      const toastKey = toastKeyOf(workspaceId);
       const onShow = (): void => void show(workspaceId);
       notification.warning({
         key: toastKey,
         ...workspaceToast(
           keptCopy
             ? t('workbench.activityFeed.notAccepted.told.copyTitle')
-            : t('workbench.activityFeed.notAccepted.told.title', { count: telling.count }),
+            : t('workbench.activityFeed.notAccepted.told.title', { count }),
           workspace,
           token,
           toastKey,
@@ -91,6 +116,7 @@ export function useNotAcceptedTelling({ shownWorkspaceId, switchWorkspace }: Use
             data-testid={`${toastKey}-show`}
             onClick={() => {
               onShow();
+              standing.current.delete(workspaceId);
               notification.destroy(toastKey);
             }}
           >
@@ -98,21 +124,36 @@ export function useNotAcceptedTelling({ shownWorkspaceId, switchWorkspace }: Use
           </Button>
         ),
         duration: 8,
+        onClose: () => standing.current.delete(workspaceId),
       });
       pushNotification({
         severity: 'warning',
         title: keptCopy
           ? t('workbench.activityFeed.notAccepted.told.copyNotifTitle', { name: workspace.name })
-          : t('workbench.activityFeed.notAccepted.told.notifTitle', { count: telling.count, name: workspace.name }),
+          : t('workbench.activityFeed.notAccepted.told.notifTitle', { count, name: workspace.name }),
         description: keptCopy
           ? t('workbench.activityFeed.notAccepted.told.copyNotifBody')
           : t('workbench.activityFeed.notAccepted.told.notifBody'),
-        dedupeKey: `not-accepted-told:${workspaceId}:${telling.refusedAt}`,
+        dedupeKey: timelineKey,
         actions: [{ label: t('workbench.activityFeed.notAccepted.told.show'), run: onShow }],
       });
     },
     [notification, show, t, token],
   );
+
+  useEffect(() => {
+    const list = getActiveExtensionWorkspaceSyncMirror();
+    const takeDownWhatLeft = (): void => {
+      const held = new Set(list.liveWorkspaces().map((row) => row.id));
+      for (const [workspaceId, { timelineKey }] of standing.current) {
+        if (held.has(workspaceId)) continue;
+        standing.current.delete(workspaceId);
+        notification.destroy(toastKeyOf(workspaceId));
+        dismissByKey(timelineKey);
+      }
+    };
+    return list.subscribeMirror(takeDownWhatLeft);
+  }, [notification]);
 
   // What each record held when it was last heard with the page not in front.
   const waiting = useRef(new Map<string, readonly NotAcceptedEntry[]>());
