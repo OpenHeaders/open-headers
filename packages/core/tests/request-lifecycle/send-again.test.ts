@@ -603,8 +603,20 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
       ...over,
     });
 
+  /** A dedicated worker's row under the debugger: it names its worker's target, and no loader. */
+  const byWorker = (over: Partial<RequestLifecycle> = {}, headers = SENT): RequestLifecycle =>
+    makeLifecycle({
+      phase: 'pending',
+      har: [],
+      workerTargetId: 'WORKER-1',
+      requestHeaders: headers,
+      requestHeadersProvisional: false,
+      ...over,
+    });
+
   it.each<[string, RequestLifecycle]>([
     ['the debugger’s', debugged()],
+    ['a dedicated worker’s', byWorker()],
     ['the plain capture’s', plain()],
   ])('sends a GET from what %s row holds', (_whose, row) => {
     expect(judgeSendAgain(row, NO_RULE)).toEqual({
@@ -632,6 +644,7 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
   it.each<[string, RequestLifecycle]>([
     ['a row that holds no headers yet', makeLifecycle({ phase: 'pending', har: [] })],
     ['the debugger’s row with the page’s own headers alone', debugged({ requestHeadersProvisional: true })],
+    ['a dedicated worker’s row with the worker’s own headers alone', byWorker({ requestHeadersProvisional: true })],
   ])('waits for the headers that went out: %s', (_what, row) => {
     expect(judgeSendAgain(row, NO_RULE)).toEqual({ kind: 'refuse', reason: 'in-flight' });
   });
@@ -658,6 +671,23 @@ describe('judgeSendAgain, for a request with no answer yet', () => {
     expect(judgeSendAgain(debugged({ method: 'POST' }, form), NO_RULE)).toMatchObject({
       kind: 'send',
       heldBodyBytes: 304,
+    });
+  });
+
+  it('judges a dedicated worker’s body as any the debugger watched: left with it, none, or not kept', () => {
+    expect(judgeSendAgain(byWorker({ method: 'POST' }, withLength(19)), NO_RULE)).toMatchObject({
+      kind: 'send',
+      safeMethod: false,
+      heldBodyBytes: 19,
+      request: { method: 'POST', body: null },
+    });
+    const none = judgeSendAgain(byWorker({ method: 'POST' }), NO_RULE);
+    expect(none).toMatchObject({ kind: 'send', safeMethod: false, request: { body: null } });
+    expect(none).not.toHaveProperty('heldBodyBytes');
+    const chunked = [...SENT, { name: 'Transfer-Encoding', value: 'chunked' }];
+    expect(judgeSendAgain(byWorker({ method: 'POST' }, chunked), NO_RULE)).toEqual({
+      kind: 'refuse',
+      reason: 'body-not-kept',
     });
   });
 

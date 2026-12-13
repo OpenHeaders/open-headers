@@ -235,9 +235,15 @@ const SITE_PAGE = `<!doctype html><html><head><title>Inspect window site</title>
   window.ohRequest = (marker) => fetch('/api/user?oh-case=' + marker).then((r) => r.json());
 </script></body></html>`;
 
-/** The site's worker: it makes the request it is told the marker of, and says when its answer has come. */
-const SITE_WORKER = `self.onmessage = (told) =>
-  fetch('/api/user?oh-case=' + told.data).then((r) => r.json()).then(() => self.postMessage(told.data));`;
+/**
+ * The site's worker: it makes the request it is told the marker of — a POST where it is told a body with it — and
+ * says when its answer has come.
+ */
+const SITE_WORKER = `self.onmessage = (told) => {
+  const [marker, body] = [told.data].flat();
+  const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body };
+  return fetch('/api/user?oh-case=' + marker, init).then((r) => r.json()).then(() => self.postMessage(marker));
+};`;
 
 declare global {
   interface Window {
@@ -2068,6 +2074,25 @@ test('a request with no answer yet is made again by its page, with the body its 
   expect(unanswered).toHaveLength(2);
   answerAll();
 
+  // A dedicated worker's POST with no answer yet is its debugger's too: offered, asked about, and made again by
+  // the worker with the body the debugger hands back.
+  await heldPage.evaluate(() => {
+    window.ohWorker = new Worker('/worker.js');
+  });
+  await windowPage.waitForTimeout(500);
+  await heldPage.evaluate((text) => window.ohWorker?.postMessage(['unanswered-by-worker', text]), BODY);
+  await expect(rowsOf('unanswered-by-worker')).toHaveCount(1);
+  await expect(rowsOf('unanswered-by-worker')).toContainText('(pending)');
+  await expect.poll(() => unanswered.length).toBe(1);
+  await windowPage.waitForTimeout(300);
+  await sendOnlyFromMenu('unanswered-by-worker');
+  await question.getByRole('button', { name: 'Send again' }).click();
+  await expect(question).toHaveCount(0);
+  await expect.poll(() => carried.get('unanswered-by-worker'), { timeout: 10_000 }).toEqual([BODY, BODY]);
+  expect(cameFrom.get('unanswered-by-worker')).toEqual([`${origin}/worker.js`, `${origin}/worker.js`]);
+  answerAll();
+  await heldPage.evaluate(() => window.ohWorker?.terminate());
+
   // With the debugger off a row holds no body: a GET with no answer is made again from what its row holds.
   await setDebugMode(false);
   await expect.poll(debuggedTabs).toEqual([]);
@@ -2162,6 +2187,22 @@ test('the Payload section shows the body of a request with no answer yet, and sa
   await expect(sections.first()).toBeVisible();
   await expect(sections.filter({ hasText: /^Payload$/ })).toHaveCount(0);
   answerAll();
+
+  // A dedicated worker's POST with no answer yet is its debugger's too: its section draws the body read from it.
+  await heldPage.evaluate(() => {
+    window.ohWorker = new Worker('/worker.js');
+  });
+  await windowPage.waitForTimeout(500);
+  await heldPage.evaluate(() => window.ohWorker?.postMessage(['unanswered-payload-worker', '{"buyer":"John Doe"}']));
+  await expect(rowsOf('unanswered-payload-worker')).toHaveCount(1);
+  await expect(rowsOf('unanswered-payload-worker')).toContainText('(pending)');
+  await expect.poll(() => unanswered.length).toBe(1);
+  await openRow('unanswered-payload-worker');
+  await openSection('Payload');
+  await expect(payload).toContainText('Request Body (application/json)');
+  await expect(payload).toContainText('"buyer": "John Doe"', { timeout: 10_000 });
+  answerAll();
+  await heldPage.evaluate(() => window.ohWorker?.terminate());
 
   // With the debugger off nothing keeps a body: the section says so, with the way to Debug mode.
   await setDebugMode(false);

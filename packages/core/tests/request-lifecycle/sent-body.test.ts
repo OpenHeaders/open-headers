@@ -130,6 +130,18 @@ describe('unansweredBodyStanding', () => {
     expect(unansweredBodyStanding(unanswered({ loaderId: 'LOADER-1' }))).toBe('none');
   });
 
+  it('reads a dedicated worker’s row as the debugger’s: it names its worker, and no loader', () => {
+    const byWorker = (bytes?: number): RequestLifecycle =>
+      unanswered({
+        workerTargetId: 'WORKER-1',
+        requestHeaders: bytes === undefined ? [] : [{ name: 'Content-Length', value: String(bytes) }],
+        requestHeadersProvisional: false,
+      });
+    expect(unansweredBodyStanding(byWorker(19))).toBe('with-debugger');
+    expect(unansweredBodyStanding(byWorker())).toBe('none');
+    expect(unansweredBodyStanding({ ...byWorker(19), requestHeadersProvisional: true })).toBe('none');
+  });
+
   it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'post'])(
     'reads a %s the capture with no feed lists as one whose body was never kept',
     (method) => {

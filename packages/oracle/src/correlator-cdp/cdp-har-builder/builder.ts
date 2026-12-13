@@ -15,6 +15,7 @@ import {
   CDP_HAR_RETENTION_MS,
   type CdpBodyFetchContext,
   type CdpBodyRef,
+  holdsOnlyWireHeaders,
   MAX_CDP_BODY_REFS_PER_TAB,
   MAX_CDP_HAR_REQUESTS_PER_TAB,
   newRequestHarState,
@@ -23,6 +24,7 @@ import {
   secondsToMs,
   shiftExtraToLiveHop,
 } from './state';
+import { WorkerWireHeaders } from './worker-wire-headers';
 
 export class CdpHarBuilder {
   /** Resolves a body chunk's monotonic `timestamp` to wall ms for the in-flight
@@ -41,6 +43,8 @@ export class CdpHarBuilder {
    * and dropped wholesale with the tab.
    */
   private readonly bodyRefs = new Map<number, Map<string, CdpBodyRef>>();
+  /** Ties a dedicated worker's request to its wire header sets, which arrive on another session. */
+  private readonly workerWireHeaders = new WorkerWireHeaders();
 
   /**
    * Fold one CDP event into the accumulating HAR state and return any
@@ -56,7 +60,8 @@ export class CdpHarBuilder {
   observe(event: CdpNetworkEvent): readonly RequestLifecycleUpdate[] {
     // Key by the namespaced identity so a child session reusing a page
     // session's `requestId` cannot clobber its HAR state, matching the
-    // store key `cdp-to-update` emits.
+    // store key `cdp-to-update` emits. The two `*ExtraInfo` events alone may
+    // belong under another session's key: a dedicated worker's request.
     const requestId = cdpStoreRequestId(event.sessionId, event.requestId);
     // The `*ExtraInfo` variants carry no `timestamp` (they are header
     // refinements, not lifecycle points); gc rides their surrounding base
@@ -80,9 +85,9 @@ export class CdpHarBuilder {
       case 'Network.loadingFailed':
         return this.onFailed(event.tabId, requestId, event.errorText, event.timestamp);
       case 'Network.requestWillBeSentExtraInfo':
-        return this.onRequestExtra(event.tabId, requestId, event.headers);
+        return this.onRequestExtra(event.tabId, this.wireHeadersOwner(event, requestId), event.headers);
       case 'Network.responseReceivedExtraInfo':
-        return this.onResponseExtra(event.tabId, requestId, event.headers);
+        return this.onResponseExtra(event.tabId, this.wireHeadersOwner(event, requestId), event.headers);
       case 'Network.webSocketCreated':
         return this.onWsCreated(event, requestId);
       case 'Network.webSocketWillSendHandshakeRequest':
@@ -134,12 +139,14 @@ export class CdpHarBuilder {
   forgetTab(tabId: number): void {
     this.perTab.delete(tabId);
     this.bodyRefs.delete(tabId);
+    this.workerWireHeaders.forgetTab(tabId);
   }
 
   /** Discard all accumulated state. */
   clear(): void {
     this.perTab.clear();
     this.bodyRefs.clear();
+    this.workerWireHeaders.clear();
   }
 
   /** Total tracked requests across all tabs — test helper. */
@@ -183,11 +190,8 @@ export class CdpHarBuilder {
       // early `requestWillBeSentExtraInfo` may have seeded a hop-less stub
       // (extra-before-base, the common ordering) — adopt it so its stashed
       // headers survive; otherwise start clean.
-      const existing = this.getState(event.tabId, requestId);
-      state =
-        existing !== undefined && existing.finalizedAtMs === undefined && existing.hops.length === 0
-          ? existing
-          : this.startState(event.tabId, requestId);
+      state = this.adoptWaitingWireHeaders(event, requestId) ?? this.startState(event.tabId, requestId);
+      if (event.workerTargetId !== undefined) this.workerWireHeaders.announce(event.tabId, requestId);
     }
     state.finalizedAtMs = undefined;
     state.hops[state.hopCursor] = {
@@ -543,13 +547,51 @@ export class CdpHarBuilder {
     return this.perTab.get(tabId)?.get(requestId);
   }
 
+  /**
+   * The request a wire header set is folded under: the one of the set's own
+   * session where a request stands there, else the dedicated worker's request
+   * announced under the same session-local id, else its own key, where it
+   * waits for its request.
+   */
+  private wireHeadersOwner(event: { readonly tabId: number; readonly requestId: string }, requestId: string): string {
+    const own = this.getState(event.tabId, requestId);
+    if (own !== undefined && !holdsOnlyWireHeaders(own)) return requestId;
+    return this.workerWireHeaders.requestOf(event.tabId, event.requestId) ?? requestId;
+  }
+
+  /**
+   * The wire header sets that came before this request, as the hop-less stub
+   * they wait in — under the request's own key, or, for a dedicated worker's
+   * request, under the key of the session the browser handed them to. The
+   * stub becomes the request's state; `undefined` where none waits.
+   */
+  private adoptWaitingWireHeaders(
+    event: Extract<CdpNetworkEvent, { method: 'Network.requestWillBeSent' }>,
+    requestId: string,
+  ): RequestHarState | undefined {
+    const tabMap = this.perTab.get(event.tabId);
+    if (tabMap === undefined) return undefined;
+    const own = tabMap.get(requestId);
+    if (own !== undefined) {
+      this.workerWireHeaders.forget(event.tabId, requestId);
+      return holdsOnlyWireHeaders(own) ? own : undefined;
+    }
+    if (event.workerTargetId === undefined) return undefined;
+    const waitingUnder = this.workerWireHeaders.takeWaiting(event.tabId, event.requestId);
+    const waiting = waitingUnder === undefined ? undefined : tabMap.get(waitingUnder);
+    if (waitingUnder === undefined || waiting === undefined || !holdsOnlyWireHeaders(waiting)) return undefined;
+    tabMap.delete(waitingUnder);
+    tabMap.set(requestId, waiting);
+    return waiting;
+  }
+
   private startState(tabId: number, requestId: string): RequestHarState {
     const tabMap = this.ensureTab(tabId);
     // Touch-to-end so a reused id sits at the tail under the per-tab cap.
     if (tabMap.has(requestId)) tabMap.delete(requestId);
     const state = newRequestHarState();
     tabMap.set(requestId, state);
-    this.enforceCap(tabMap);
+    this.enforceCap(tabId, tabMap);
     return state;
   }
 
@@ -565,17 +607,24 @@ export class CdpHarBuilder {
     if (state === undefined) {
       state = newRequestHarState();
       tabMap.set(requestId, state);
-      this.enforceCap(tabMap);
+      this.workerWireHeaders.wait(tabId, requestId);
+      this.enforceCap(tabId, tabMap);
     }
     return state;
   }
 
-  private enforceCap(tabMap: Map<string, RequestHarState>): void {
+  private enforceCap(tabId: number, tabMap: Map<string, RequestHarState>): void {
     while (tabMap.size > MAX_CDP_HAR_REQUESTS_PER_TAB) {
       const oldest = tabMap.keys().next().value;
       if (oldest === undefined) break;
-      tabMap.delete(oldest);
+      this.dropState(tabId, tabMap, oldest);
     }
+  }
+
+  /** Drop one request's state, and what ties wire header sets to it. */
+  private dropState(tabId: number, tabMap: Map<string, RequestHarState>, requestId: string): void {
+    tabMap.delete(requestId);
+    this.workerWireHeaders.forget(tabId, requestId);
   }
 
   private ensureTab(tabId: number): Map<string, RequestHarState> {
@@ -609,7 +658,7 @@ export class CdpHarBuilder {
     const cutoff = nowMs - CDP_HAR_RETENTION_MS;
     for (const [requestId, state] of tabMap) {
       if (state.finalizedAtMs !== undefined && state.finalizedAtMs < cutoff) {
-        tabMap.delete(requestId);
+        this.dropState(tabId, tabMap, requestId);
       }
     }
     if (tabMap.size === 0) this.perTab.delete(tabId);

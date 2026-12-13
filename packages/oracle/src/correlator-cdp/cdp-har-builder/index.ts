@@ -29,6 +29,11 @@
  * immediately. The merged headers supersede the cooked base headers
  * wholesale for the section they cover (see {@link ./cdp-har-synth}).
  *
+ * A request and its wire sets share a session, with one exception: a
+ * dedicated worker's request is announced on the worker's session and its
+ * wire sets arrive on another. {@link ./worker-wire-headers} ties the two,
+ * so they are folded under the worker's request in either order.
+ *
  * State posture mirrors the heuristic correlator's per-tab maps: scoped
  * by tab, cleared by {@link CdpHarBuilder.forgetTab}, bounded by a per-tab
  * cap on concurrent in-flight requests, and pruned by a lazy retention

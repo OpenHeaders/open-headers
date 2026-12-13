@@ -155,6 +155,11 @@ export function newRequestHarState(): RequestHarState {
   };
 }
 
+/** Whether a state is still only the wire header sets that came before their request: no hop, no terminal. */
+export function holdsOnlyWireHeaders(state: RequestHarState): boolean {
+  return state.finalizedAtMs === undefined && state.hops.length === 0;
+}
+
 /**
  * Move an on-the-wire header set ordinal-mis-paired to an internal-redirect
  * hop (`from`) onto the live hop (`to`). No-op unless `from` actually holds an

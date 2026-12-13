@@ -22,7 +22,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { CdpHarBuilder } from '../../src/correlator-cdp/cdp-har-builder';
 import { cdpRawTiming, cdpTimingToHar, queryStringFromUrl } from '../../src/correlator-cdp/cdp-har-synth';
 import { CdpCorrelator } from '../../src/correlator-cdp/correlator';
-import { type CdpNetworkEvent, type CdpResourceTiming, cdpStoreRequestId } from '../../src/correlator-cdp/events';
+import {
+  type CdpNetworkEvent,
+  type CdpRequestWillBeSent,
+  type CdpResourceTiming,
+  cdpStoreRequestId,
+} from '../../src/correlator-cdp/events';
 import { RequestLifecycleStore } from '../../src/request-lifecycle-store/store';
 
 import {
@@ -484,6 +489,226 @@ describe('CdpHarBuilder — *ExtraInfo header merge', () => {
     const hop2 = lastHarEntry(builder.observe(cdpFinished(ctx, { timestamp: 100.7 })));
 
     expect(hop2.request?.headers).toContainEqual({ name: 'X-Wire-Final', value: 'yes' });
+  });
+});
+
+describe('CdpHarBuilder — a dedicated worker’s wire header sets', () => {
+  const WORKER_SESSION = 'session-worker';
+  /** The worker's request, announced on the worker's own session. */
+  const worker: TraceCtx = { tabId: TAB, requestId: '7.1', sessionId: WORKER_SESSION };
+  /** Its wire sets as the browser hands them over: on the page's session, under the same id. */
+  const wire: TraceCtx = { tabId: TAB, requestId: '7.1' };
+  const WORKER_ID = cdpStoreRequestId(WORKER_SESSION, '7.1');
+  const PAGE_ID = cdpStoreRequestId(PAGE_SESSION, '7.1');
+  const COOKED = { 'Content-Type': 'application/json' };
+  const WIRE = { 'Content-Type': 'application/json', 'Content-Length': '19', Cookie: 'sid=wire' };
+  const byWorker = (overrides: Partial<CdpRequestWillBeSent> = {}): CdpRequestWillBeSent =>
+    cdpStart(worker, {
+      loaderId: '',
+      workerTargetId: 'WORKER-1',
+      request: { url: RESPONSE.url, method: 'POST', headers: COOKED, hasPostData: true },
+      ...overrides,
+    });
+  const wireHeaders = [
+    { name: 'Content-Type', value: 'application/json' },
+    { name: 'Content-Length', value: '19' },
+    { name: 'Cookie', value: 'sid=wire' },
+  ];
+
+  it('request first: the wire request set lands on the worker’s request while it has no answer yet', () => {
+    const builder = new CdpHarBuilder();
+    expect(builder.observe(byWorker())).toEqual([
+      {
+        kind: 'phase',
+        tabId: TAB,
+        requestId: WORKER_ID,
+        patch: {
+          requestHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          requestHeadersProvisional: true,
+        },
+      },
+    ]);
+    expect(builder.observe(cdpRequestExtra(wire, WIRE))).toEqual([
+      {
+        kind: 'phase',
+        tabId: TAB,
+        requestId: WORKER_ID,
+        patch: { requestHeaders: wireHeaders, requestHeadersProvisional: false },
+      },
+    ]);
+    // Nothing is left waiting under the page's key.
+    expect(builder.size()).toBe(1);
+  });
+
+  it('wire set first: the worker’s request takes it over from the page’s key', () => {
+    const builder = new CdpHarBuilder();
+    expect(builder.observe(cdpRequestExtra(wire, WIRE))).toEqual([]);
+    expect(builder.size()).toBe(1);
+    expect(builder.observe(byWorker())).toEqual([
+      {
+        kind: 'phase',
+        tabId: TAB,
+        requestId: WORKER_ID,
+        patch: { requestHeaders: wireHeaders, requestHeadersProvisional: false },
+      },
+    ]);
+    expect(builder.size()).toBe(1);
+    expect(builder.inFlightRequestIds(TAB)).toEqual([WORKER_ID]);
+  });
+
+  it.each([
+    ['before its request', true],
+    ['after its request', false],
+  ])('both wire sets, come %s, are in the worker’s entry', (_when, wireFirst) => {
+    const builder = new CdpHarBuilder();
+    const sets = [cdpRequestExtra(wire, WIRE), cdpResponseExtra(wire, { 'Set-Cookie': 'sess=raw; HttpOnly' })];
+    if (wireFirst) for (const set of sets) builder.observe(set);
+    builder.observe(byWorker());
+    if (!wireFirst) for (const set of sets) builder.observe(set);
+    const updates = builder.observe(cdpResponse(worker, { response: RESPONSE }));
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ kind: 'har-attached', requestId: WORKER_ID, hopIndex: 0 });
+    const entry = lastHarEntry(updates);
+    expect(entry.request?.headers).toEqual(wireHeaders);
+    expect(entry.request?.cookies).toEqual([{ name: 'sid', value: 'wire' }]);
+    expect(entry.response?.cookies).toEqual([{ name: 'sess', value: 'raw' }]);
+    expect(entry._ohHeaderCapture).toEqual({ request: 'effective', response: 'raw' });
+    expect(builder.size()).toBe(1);
+  });
+
+  it('a wire set that comes after the answer refines the worker’s entry', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker());
+    const cooked = lastHarEntry(builder.observe(cdpResponse(worker, { response: RESPONSE })));
+    expect(cooked._ohHeaderCapture).toEqual({ request: 'raw', response: 'raw' });
+    const refined = builder.observe(cdpRequestExtra(wire, WIRE));
+    expect(refined).toHaveLength(2);
+    expect(refined[0]).toMatchObject({
+      kind: 'phase',
+      requestId: WORKER_ID,
+      patch: { requestHeadersProvisional: false },
+    });
+    expect(refined[1]).toMatchObject({ kind: 'har-attached', requestId: WORKER_ID });
+    expect(lastHarEntry(refined).request?.cookies).toEqual([{ name: 'sid', value: 'wire' }]);
+    const answered = builder.observe(cdpResponseExtra(wire, { 'Set-Cookie': 'sess=raw' }));
+    expect(lastHarEntry(answered).response?.cookies).toEqual([{ name: 'sess', value: 'raw' }]);
+  });
+
+  it('each hop of a worker’s redirected request gets its own wire set', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker({ wallTime: 1000 }));
+    builder.observe(cdpRequestExtra(wire, { 'X-Hop': '0' }));
+    const moved = builder.observe(
+      cdpRedirect(worker, { url: RESPONSE.url, status: 301, statusText: 'Moved Permanently' }, RESPONSE.url, {
+        loaderId: '',
+        workerTargetId: 'WORKER-1',
+        timestamp: 100.1,
+      }),
+    );
+    const hop0 = moved.find((u) => u.kind === 'har-attached');
+    if (hop0?.kind !== 'har-attached') throw new Error('expected har-attached for hop 0');
+    expect(hop0.requestId).toBe(WORKER_ID);
+    expect(hop0.har.request?.headers).toEqual([{ name: 'X-Hop', value: '0' }]);
+    builder.observe(cdpRequestExtra(wire, { 'X-Hop': '1' }));
+    const hop1 = lastHarEntry(builder.observe(cdpResponse(worker, { response: RESPONSE, timestamp: 100.6 })));
+    expect(hop1.request?.headers).toEqual([{ name: 'X-Hop', value: '1' }]);
+    expect(builder.size()).toBe(1);
+  });
+
+  it('leaves a wire set with the request of its own session where one stands under the same id', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(cdpStart(wire));
+    builder.observe(byWorker());
+    const promoted = builder.observe(cdpRequestExtra(wire, { Cookie: 'sid=page' }));
+    expect(promoted).toHaveLength(1);
+    expect(promoted[0]).toMatchObject({ requestId: PAGE_ID, patch: { requestHeadersProvisional: false } });
+  });
+
+  it('leaves a wire set waiting for the request of its own session where the worker’s was not first', () => {
+    // The page's wire set comes first, then the page's own request: the worker's, announced after, takes nothing.
+    const builder = new CdpHarBuilder();
+    builder.observe(cdpRequestExtra(wire, { Cookie: 'sid=page' }));
+    expect(builder.observe(cdpStart(wire))[0]).toMatchObject({
+      requestId: PAGE_ID,
+      patch: { requestHeadersProvisional: false },
+    });
+    expect(builder.observe(byWorker())[0]).toMatchObject({
+      requestId: WORKER_ID,
+      patch: { requestHeadersProvisional: true },
+    });
+  });
+
+  it('ties nothing to a request that is not a dedicated worker’s, in either order', () => {
+    const frame: TraceCtx = { tabId: TAB, requestId: '7.1', sessionId: 'session-frame' };
+    const requestFirst = new CdpHarBuilder();
+    requestFirst.observe(cdpStart(frame));
+    expect(requestFirst.observe(cdpRequestExtra(wire, WIRE))).toEqual([]);
+    expect(requestFirst.size()).toBe(2);
+
+    const wireFirst = new CdpHarBuilder();
+    wireFirst.observe(cdpRequestExtra(wire, WIRE));
+    expect(wireFirst.observe(cdpStart(frame))[0]).toMatchObject({ patch: { requestHeadersProvisional: true } });
+    expect(wireFirst.size()).toBe(2);
+  });
+
+  it('ties nothing across tabs', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker());
+    expect(builder.observe(cdpRequestExtra({ tabId: TAB + 1, requestId: '7.1' }, WIRE))).toEqual([]);
+    const other = new CdpHarBuilder();
+    other.observe(cdpRequestExtra({ tabId: TAB + 1, requestId: '7.1' }, WIRE));
+    expect(other.observe(byWorker())[0]).toMatchObject({ patch: { requestHeadersProvisional: true } });
+  });
+
+  /** A wire set on the page's session, then the page's own request under that id: whether the set waited for it. */
+  const waitsUnderThePagesKey = (builder: CdpHarBuilder): boolean => {
+    if (builder.observe(cdpRequestExtra(wire, { Cookie: 'sid=page' })).length > 0) return false;
+    const [started] = builder.observe(cdpStart(wire, { timestamp: 200 }));
+    return (
+      started?.kind === 'phase' && started.requestId === PAGE_ID && started.patch.requestHeadersProvisional === false
+    );
+  };
+
+  it('forgets a worker’s request with its state: a wire set that comes after the sweep waits under its own key', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker({ timestamp: 100 }));
+    builder.observe(cdpResponse(worker, { timestamp: 100.5 }));
+    builder.observe(cdpFinished(worker, { timestamp: 101 }));
+    // A later event on the tab, well past the retention window, sweeps the worker's request.
+    builder.observe(cdpStart({ tabId: TAB, requestId: 'next' }, { timestamp: 200 }));
+    expect(builder.size()).toBe(1);
+    expect(waitsUnderThePagesKey(builder)).toBe(true);
+  });
+
+  it('forgets a worker’s request with its tab', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker());
+    builder.forgetTab(TAB);
+    expect(waitsUnderThePagesKey(builder)).toBe(true);
+  });
+
+  it('forgets every worker’s request at a clear', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker());
+    builder.clear();
+    expect(waitsUnderThePagesKey(builder)).toBe(true);
+  });
+
+  it('a worker’s request under an id used again starts clean, and its new wire set lands on it', () => {
+    const builder = new CdpHarBuilder();
+    builder.observe(byWorker({ timestamp: 100 }));
+    builder.observe(cdpRequestExtra(wire, { Cookie: 'sid=first' }));
+    builder.observe(cdpResponse(worker, { timestamp: 100.5, response: RESPONSE }));
+    builder.observe(cdpFinished(worker, { timestamp: 101 }));
+    expect(builder.observe(byWorker({ timestamp: 102 }))[0]).toMatchObject({
+      requestId: WORKER_ID,
+      patch: { requestHeadersProvisional: true },
+    });
+    expect(builder.observe(cdpRequestExtra(wire, { Cookie: 'sid=second' }))[0]).toMatchObject({
+      requestId: WORKER_ID,
+      patch: { requestHeaders: [{ name: 'Cookie', value: 'sid=second' }], requestHeadersProvisional: false },
+    });
+    expect(builder.size()).toBe(1);
   });
 });
 
@@ -1321,6 +1546,52 @@ describe('CdpCorrelator → RequestLifecycleStore — HAR lands per hop with zer
     expect(lc.har[0]?.request?.cookies).toEqual([{ name: 'sid', value: 'wire' }]);
     expect(lc.har[0]?.response?.cookies).toEqual([{ name: 'sess', value: 'raw' }]);
     expect(lc.har[0]?.response?._transferSize).toBe(256);
+
+    correlator.dispose();
+  });
+
+  it('a dedicated worker’s trace, its wire sets on the page’s session, lands them on the worker’s row', () => {
+    const tabId = 58;
+    const worker: TraceCtx = { tabId, requestId: '7.1', sessionId: 'session-worker' };
+    const wire: TraceCtx = { tabId, requestId: '7.1', sessionId: PAGE_SESSION };
+    const source = new InMemoryCdpSource();
+    const correlator = new CdpCorrelator(source);
+    const onReject = vi.fn();
+    const store = new RequestLifecycleStore({ onReject });
+    correlator.subscribe((u) => store.apply(u));
+    correlator.attachTab(tabId);
+
+    source.emit(
+      cdpStart(worker, {
+        loaderId: '',
+        workerTargetId: 'WORKER-1',
+        request: { url: RESPONSE.url, method: 'POST', headers: { 'Content-Type': 'application/json' } },
+      }),
+    );
+    source.emit(cdpRequestExtra(wire, { 'Content-Length': '19', Cookie: 'sid=wire' }));
+
+    // With no answer yet the worker's row holds the wire's own headers, and names its worker.
+    const rowId = cdpStoreRequestId('session-worker', '7.1');
+    const pending = store.get(tabId, rowId);
+    expect(pending?.workerTargetId).toBe('WORKER-1');
+    expect(pending?.loaderId).toBeUndefined();
+    expect(pending?.requestHeadersProvisional).toBe(false);
+    expect(pending?.requestHeaders).toEqual([
+      { name: 'Content-Length', value: '19' },
+      { name: 'Cookie', value: 'sid=wire' },
+    ]);
+
+    source.emit(cdpResponseExtra(wire, { 'Set-Cookie': 'sess=raw; HttpOnly' }));
+    source.emit(cdpResponse(worker, { response: RESPONSE }));
+    source.emit(cdpFinished(worker, { encodedDataLength: 256 }));
+
+    const lc = store.get(tabId, rowId);
+    expect(onReject).not.toHaveBeenCalled();
+    expect(lc?.phase).toBe('completed');
+    expect(lc?.har[0]?.request?.cookies).toEqual([{ name: 'sid', value: 'wire' }]);
+    expect(lc?.har[0]?.response?.cookies).toEqual([{ name: 'sess', value: 'raw' }]);
+    // No row was made under the page's key.
+    expect(store.get(tabId, cdpStoreRequestId(PAGE_SESSION, '7.1'))).toBeUndefined();
 
     correlator.dispose();
   });

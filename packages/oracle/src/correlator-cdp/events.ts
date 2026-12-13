@@ -43,7 +43,9 @@
  * is unique only *within* a session, so the lifecycle identity key
  * becomes `(tabId, sessionId, requestId)`. Slice 0 carries the field on
  * the contract; routing-by-`sessionId` is wired with the chrome adapter
- * (Slice 2).
+ * (Slice 2). The two ExtraInfo events of a dedicated worker's request are
+ * the exception: the browser hands them to the session of the worker's
+ * document, and the builder folds them under the worker's request.
  */
 
 import type { CdpHeaderEntry, CdpResponseBody } from './control-port';
@@ -562,6 +564,12 @@ export function cdpStoreRequestId(sessionId: string, requestId: string): string 
 export function cdpStoreSessionId(storeRequestId: string): string | undefined {
   const split = storeRequestId.indexOf('::');
   return split > 0 ? storeRequestId.slice(0, split) : undefined;
+}
+
+/** The session-local request id a {@link cdpStoreRequestId} was minted from; the id itself where it is none. */
+export function cdpStoreRawRequestId(storeRequestId: string): string {
+  const split = storeRequestId.indexOf('::');
+  return split > 0 ? storeRequestId.slice(split + 2) : storeRequestId;
 }
 
 /**

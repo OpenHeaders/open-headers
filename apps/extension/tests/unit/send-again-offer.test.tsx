@@ -950,6 +950,19 @@ describe('what the panel reads for a request with no answer yet', () => {
     expect(read(post, pages, 'nothing')).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
   });
 
+  it('reads a dedicated worker’s request as the debugger’s: its body with the debugger that watched it', () => {
+    const byWorker = (over: RowOverrides = {}, headers: Sent = []) =>
+      unanswered({ workerTargetId: 'W1', ...over }, { headers });
+    const pages = shown({ loaderId: 'L1' });
+    expect(read(byWorker(), pages, 'debug-mode', SINCE)).toEqual({ requestId: 'r1' });
+    const post = byWorker({ method: 'POST' }, WITH_BODY);
+    expect(read(post, pages, 'debug-mode', SINCE)).toEqual({ requestId: 'r1', ask: { method: 'POST' } });
+    expect(read(post, pages, 'debug-mode', 1_001)).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
+    expect(read(post, pages, 'nothing')).toEqual({ requestId: 'r1', cannot: 'body-not-kept' });
+    const cooked = unanswered({ workerTargetId: 'W1' }, { headers: [], provisional: true });
+    expect(read(cooked, pages, 'debug-mode', SINCE)).toEqual({ requestId: 'r1', cannot: 'in-flight' });
+  });
+
   it('says a request with a body has not ended while the browser’s DevTools keep the tab', () => {
     const pages = shown({ documentId: 'D1' });
     const notEnded = { requestId: 'r1', cannot: 'in-flight' };
