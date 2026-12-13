@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'Erste Schritte',
   'onboarding.rail.lead': 'Vier kurze Schritte. Du kannst bei jedem aufhören.',
   'onboarding.rail.pin': 'An die Symbolleiste anheften',
+  'onboarding.rail.allow': 'Auf Websites erlauben',
   'onboarding.rail.workspace': 'Der Arbeitsbereich',
   'onboarding.rail.skip': 'Direkt zum Arbeitsbereich',
   'onboarding.rail.migrateAsk': 'Du kommst von Postman, Insomnia oder Bruno?',
@@ -36,6 +37,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': 'Wähle „An Symbolleiste anheften“.',
   'onboarding.pin.firefox.menuPin': 'An Symbolleiste anheften',
   'onboarding.pin.firefox.menuManageOne': 'Erweiterung verwalten',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Lass Open Headers auf deinen Websites arbeiten',
+  'onboarding.allow.text':
+    'Safari fragt, bevor eine Erweiterung eine Website lesen oder ändern darf. Bis du es erlaubst, läuft dort keine Regel.',
+  'onboarding.allow.step1': 'Öffne die Einstellungen von Safari, wähle „Erweiterungen“ und dann Open Headers.',
+  'onboarding.allow.step2': 'Klicke auf „Auf jeder Website immer erlauben“ und bestätige.',
+  'onboarding.allow.allowed': 'Auf jeder Website erlaubt',
+  'onboarding.allow.notAllowed': 'Noch nicht erlaubt',
+  'onboarding.allow.windowTitle': 'Erweiterungen',
+  'onboarding.allow.editWebsites': 'Websites bearbeiten …',
+  'onboarding.allow.alwaysAllow': 'Auf jeder Website immer erlauben …',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Regeln ändern, was eine Seite sendet und zurückbekommt',

@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': '시작하기',
   'onboarding.rail.lead': '짧은 네 단계입니다. 어느 단계에서든 그만둘 수 있습니다.',
   'onboarding.rail.pin': '도구 모음에 고정',
+  'onboarding.rail.allow': '웹사이트에서 허용',
   'onboarding.rail.workspace': '워크스페이스',
   'onboarding.rail.skip': '워크스페이스로 바로 가기',
   'onboarding.rail.migrateAsk': 'Postman, Insomnia 또는 Bruno 사용자이신가요?',
@@ -35,6 +36,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': '“도구 모음에 고정”을 선택합니다.',
   'onboarding.pin.firefox.menuPin': '도구 모음에 고정',
   'onboarding.pin.firefox.menuManageOne': '확장 프로그램 관리',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': '사이트에서 Open Headers 사용하기',
+  'onboarding.allow.text':
+    'Safari 브라우저는 확장 프로그램이 사이트를 읽거나 변경하기 전에 묻습니다. 허용하기 전에는 그 사이트에서 규칙이 실행되지 않습니다.',
+  'onboarding.allow.step1': 'Safari 설정을 열고 확장 프로그램에서 Open Headers 항목을 선택합니다.',
+  'onboarding.allow.step2': '“모든 웹사이트에서 항상 허용”을 누른 다음 확인합니다.',
+  'onboarding.allow.allowed': '모든 웹사이트에서 허용됨',
+  'onboarding.allow.notAllowed': '아직 허용되지 않음',
+  'onboarding.allow.windowTitle': '확장 프로그램',
+  'onboarding.allow.editWebsites': '웹사이트 편집…',
+  'onboarding.allow.alwaysAllow': '모든 웹사이트에서 항상 허용…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': '규칙은 페이지가 보내고 받는 내용을 바꿉니다',

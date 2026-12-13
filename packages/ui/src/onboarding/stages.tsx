@@ -17,6 +17,7 @@ import NetworkSketch from './sketches/NetworkSketch';
 import type { NetworkLine } from './sketches/parts';
 import RequestSketch from './sketches/RequestSketch';
 import RuleSketch from './sketches/RuleSketch';
+import SiteAccessSketch from './sketches/SiteAccessSketch';
 import WorkflowSketch from './sketches/WorkflowSketch';
 import WorkspaceSketch from './sketches/WorkspaceSketch';
 import type { OnboardingToolbar } from './toolbar';
@@ -38,6 +39,8 @@ export interface StageProps {
   pinned: boolean | null;
   /** The browser whose toolbar step 1 draws. */
   toolbar: OnboardingToolbar;
+  /** Whether the extension is allowed on every website; null where the browser cannot say. */
+  allowed: boolean | null;
 }
 
 /** The presses that pin the button in each browser, in the order its drawing numbers them. */
@@ -83,6 +86,34 @@ const PinStage: React.FC<StageProps> = ({ pinned, toolbar }) => {
           )}
         </div>
         <BrowserPinSketch pinned={pinned === true} toolbar={toolbar} />
+      </div>
+    </>
+  );
+};
+
+const AllowStage: React.FC<StageProps> = ({ allowed }) => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={<img className="onb-mark is-logo" src={logoUrl} alt="" />}
+        title={t('onboarding.allow.title')}
+        text={t('onboarding.allow.text')}
+      />
+      <div className="onb-two">
+        <div>
+          <ol className="onb-pinsteps">
+            <li>{t('onboarding.allow.step1')}</li>
+            <li>{t('onboarding.allow.step2')}</li>
+          </ol>
+          {allowed !== null && (
+            <div className={`onb-pinstate${allowed ? ' is-on' : ''}`} data-testid="onboarding-allow-state">
+              <i />
+              {t(allowed ? 'onboarding.allow.allowed' : 'onboarding.allow.notAllowed')}
+            </div>
+          )}
+        </div>
+        <SiteAccessSketch allowed={allowed === true} />
       </div>
     </>
   );
@@ -203,6 +234,7 @@ const WorkspaceStage: React.FC = () => {
 
 export const STAGES: Record<OnboardingStepId, React.FC<StageProps>> = {
   pin: PinStage,
+  allow: AllowStage,
   rules: RulesStage,
   inspect: InspectStage,
   requests: RequestsStage,

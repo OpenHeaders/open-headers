@@ -9,34 +9,51 @@ import '@/host/install-capabilities';
 import { detectBrowser, readHostProbe } from '@openheaders/core/utils';
 import ErrorBoundary from '@openheaders/ui/components/ErrorBoundary';
 import { eagerInitRendererMirrors, LocaleProvider, ThemeProvider, useT } from '@openheaders/ui/context';
-import Onboarding from '@openheaders/ui/onboarding/Onboarding';
+import Onboarding, { type OnboardingOffers } from '@openheaders/ui/onboarding/Onboarding';
+import type { OnboardingToolbar } from '@openheaders/ui/onboarding/toolbar';
 import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import type React from 'react';
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { toolbarOf } from './toolbar';
+import { firstCardOf } from './first-card';
 import { useOnboardingOffers } from './use-onboarding-offers';
+import { useSiteAccess } from './use-site-access';
 import { useToolbarPin } from './use-toolbar-pin';
 import '@openheaders/ui/onboarding/onboarding.css';
 
 eagerInitRendererMirrors();
 
-const toolbar = toolbarOf(detectBrowser(readHostProbe(navigator)));
+const firstCard = firstCardOf(detectBrowser(readHostProbe(navigator)));
+
+/** The page whose first card is the pin, told whether the toolbar holds the button. */
+const PinFirst: React.FC<{ toolbar: OnboardingToolbar; offers: OnboardingOffers }> = ({ toolbar, offers }) => {
+  const pinned = useToolbarPin();
+  return <Onboarding pinned={pinned} toolbar={toolbar} offers={offers} />;
+};
+
+/** The page whose first card is the allowing, told whether every website is allowed. */
+const AllowFirst: React.FC<{ offers: OnboardingOffers }> = ({ offers }) => {
+  const allowed = useSiteAccess();
+  return <Onboarding allowed={allowed} offers={offers} />;
+};
 
 /**
- * The page, with what only the host can tell it: its tab's title, whose
- * toolbar it is in, whether the button is pinned, and what the person
- * may make.
+ * The page, with what only the host can tell it: its tab's title, what
+ * its first card is about in this browser and how that stands, and what
+ * the person may make.
  */
 const OnboardingPage: React.FC = () => {
   const t = useT();
-  const pinned = useToolbarPin();
   const offers = useOnboardingOffers();
   const title = t('onboarding.title');
   useEffect(() => {
     document.title = title;
   }, [title]);
-  return <Onboarding pinned={pinned} toolbar={toolbar} offers={offers} />;
+  return firstCard.step === 'allow' ? (
+    <AllowFirst offers={offers} />
+  ) : (
+    <PinFirst toolbar={firstCard.toolbar} offers={offers} />
+  );
 };
 
 createRoot(document.getElementById('root')!).render(

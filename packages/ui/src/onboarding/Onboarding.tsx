@@ -6,7 +6,7 @@ import { EVERY_POPUP_OFFER, type PopupOffers } from '@openheaders/ui/popup/offer
 import { openWorkspace } from '@openheaders/ui/shared/workspace-intent';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { ONBOARDING_STEP_TOTAL, ONBOARDING_STEPS, type OnboardingStepId } from './flow';
+import { ONBOARDING_STEP_TOTAL, ONBOARDING_STEPS, ONBOARDING_STEPS_ALLOW_FIRST, type OnboardingStepId } from './flow';
 import { STAGES } from './stages';
 import type { OnboardingToolbar } from './toolbar';
 
@@ -27,24 +27,46 @@ const CREATE: Partial<Record<OnboardingStepId, CreateAction>> = {
   requests: { offer: 'newRequest', intent: { kind: 'create-api-request' }, labelKey: 'onboarding.requests.create' },
 };
 
-export interface OnboardingProps {
-  /** Whether the toolbar holds the button; null where the browser cannot say. */
-  pinned: boolean | null;
-  /** The browser whose toolbar step 1 draws; Chrome's where nothing is handed in. */
-  toolbar?: OnboardingToolbar;
+/**
+ * What the first card is told. It is the pin, with the toolbar it draws —
+ * or, where the browser asks before an extension may work on a site, the
+ * allowing of it.
+ */
+type FirstCardProps =
+  | {
+      /** Whether the toolbar holds the button; null where the browser cannot say. */
+      pinned: boolean | null;
+      /** The browser whose toolbar step 1 draws; Chrome's where nothing is handed in. */
+      toolbar?: OnboardingToolbar;
+      allowed?: undefined;
+    }
+  | {
+      /** Whether the extension is allowed on every website; null where the browser cannot say. */
+      allowed: boolean | null;
+      pinned?: undefined;
+      toolbar?: undefined;
+    };
+
+export type OnboardingProps = FirstCardProps & {
   /** Every offer where nothing is handed in. */
   offers?: OnboardingOffers;
-}
+};
 
 /**
  * The page a new install opens on: a rail of four steps beside one card.
  * It makes nothing itself — each way out is a jump into the workspace.
  */
-const Onboarding: React.FC<OnboardingProps> = ({ pinned, toolbar = 'chrome', offers = EVERY_POPUP_OFFER }) => {
+const Onboarding: React.FC<OnboardingProps> = ({
+  pinned = null,
+  toolbar = 'chrome',
+  allowed,
+  offers = EVERY_POPUP_OFFER,
+}) => {
   const t = useT();
   const [at, setAt] = useState(0);
-  const last = ONBOARDING_STEPS.length - 1;
-  const step = ONBOARDING_STEPS[at]!;
+  const steps = allowed === undefined ? ONBOARDING_STEPS : ONBOARDING_STEPS_ALLOW_FIRST;
+  const last = steps.length - 1;
+  const step = steps[at]!;
   const Stage = STAGES[step.id];
   const create = CREATE[step.id];
 
@@ -71,7 +93,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ pinned, toolbar = 'chrome', off
           <h1 className="onb-serif">{t('onboarding.rail.heading')}</h1>
           <p className="onb-lead">{t('onboarding.rail.lead')}</p>
           <ol className="onb-steps">
-            {ONBOARDING_STEPS.map((each, index) => {
+            {steps.map((each, index) => {
               const state = `${each.followUp ? ' is-sub' : ''}${index === at ? ' is-on' : ''}${index < at ? ' is-done' : ''}`;
               return (
                 <li key={each.id} className={each.followUp ? 'is-sub' : undefined}>
@@ -106,7 +128,7 @@ const Onboarding: React.FC<OnboardingProps> = ({ pinned, toolbar = 'chrome', off
           )}
         </nav>
         <main className="onb-card" data-step={step.id}>
-          <Stage pinned={pinned} toolbar={toolbar} />
+          <Stage pinned={pinned} toolbar={toolbar} allowed={allowed ?? null} />
           <div className="onb-go">
             {at === last ? (
               <button type="button" className="onb-btn" onClick={go({ kind: 'open-workspace' })}>

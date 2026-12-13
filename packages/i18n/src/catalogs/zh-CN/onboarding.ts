@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': '开始使用',
   'onboarding.rail.lead': '四个简短的步骤。随时可以离开。',
   'onboarding.rail.pin': '固定到工具栏',
+  'onboarding.rail.allow': '允许在网站上使用',
   'onboarding.rail.workspace': '工作区',
   'onboarding.rail.skip': '直接前往工作区',
   'onboarding.rail.migrateAsk': '从 Postman、Insomnia 或 Bruno 迁移过来？',
@@ -35,6 +36,17 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': '选择“固定到工具栏”。',
   'onboarding.pin.firefox.menuPin': '固定到工具栏',
   'onboarding.pin.firefox.menuManageOne': '管理扩展程序',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': '让 Open Headers 在你的网站上工作',
+  'onboarding.allow.text': 'Safari 会在扩展读取或更改网站之前询问。在你允许之前，规则不会在该网站上运行。',
+  'onboarding.allow.step1': '打开 Safari 的“设置”，选择“扩展”，然后选择 Open Headers。',
+  'onboarding.allow.step2': '点击“在每个网站上始终允许”，然后确认。',
+  'onboarding.allow.allowed': '已在每个网站上允许',
+  'onboarding.allow.notAllowed': '尚未允许',
+  'onboarding.allow.windowTitle': '扩展',
+  'onboarding.allow.editWebsites': '编辑网站…',
+  'onboarding.allow.alwaysAllow': '在每个网站上始终允许…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': '规则会更改页面发送和收到的内容',

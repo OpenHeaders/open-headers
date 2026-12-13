@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'Начало работы',
   'onboarding.rail.lead': 'Четыре коротких шага. Можно остановиться на любом.',
   'onboarding.rail.pin': 'Закрепите на панели инструментов',
+  'onboarding.rail.allow': 'Разрешите на сайтах',
   'onboarding.rail.workspace': 'Рабочее пространство',
   'onboarding.rail.skip': 'Сразу в рабочее пространство',
   'onboarding.rail.migrateAsk': 'Переходите с Postman, Insomnia или Bruno?',
@@ -36,6 +37,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': 'Выберите «Закрепить на панели инструментов».',
   'onboarding.pin.firefox.menuPin': 'Закрепить на панели инструментов',
   'onboarding.pin.firefox.menuManageOne': 'Управление расширением',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Разрешите Open Headers работать на ваших сайтах',
+  'onboarding.allow.text':
+    'Safari спрашивает, прежде чем расширение сможет читать или изменять сайт. Пока вы не разрешите, правила там не работают.',
+  'onboarding.allow.step1': 'Откройте настройки Safari, выберите «Расширения», затем Open Headers.',
+  'onboarding.allow.step2': 'Нажмите «Разрешать всегда на каждом сайте» и подтвердите.',
+  'onboarding.allow.allowed': 'Разрешено на каждом сайте',
+  'onboarding.allow.notAllowed': 'Пока не разрешено',
+  'onboarding.allow.windowTitle': 'Расширения',
+  'onboarding.allow.editWebsites': 'Изменить сайты…',
+  'onboarding.allow.alwaysAllow': 'Разрешать всегда на каждом сайте…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Правила меняют то, что страница отправляет и получает',

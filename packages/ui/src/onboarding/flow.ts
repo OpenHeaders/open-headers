@@ -1,6 +1,6 @@
 import type { MessageKey } from '@openheaders/i18n';
 
-export type OnboardingStepId = 'pin' | 'rules' | 'inspect' | 'requests' | 'workflows' | 'workspace';
+export type OnboardingStepId = 'pin' | 'allow' | 'rules' | 'inspect' | 'requests' | 'workflows' | 'workspace';
 
 export interface OnboardingStep {
   id: OnboardingStepId;
@@ -19,6 +19,15 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   { id: 'requests', number: 3, followUp: false, nameKey: 'workbench.toolWindows.apiRequests' },
   { id: 'workflows', number: 3, followUp: true, nameKey: 'workbench.toolWindows.workflows' },
   { id: 'workspace', number: 4, followUp: false, nameKey: 'onboarding.rail.workspace' },
+];
+
+/**
+ * The same cards where the browser asks before an extension may work on a
+ * site: allowing it stands in the pin's place.
+ */
+export const ONBOARDING_STEPS_ALLOW_FIRST: readonly OnboardingStep[] = [
+  { id: 'allow', number: 1, followUp: false, nameKey: 'onboarding.rail.allow' },
+  ...ONBOARDING_STEPS.slice(1),
 ];
 
 /** How many numbered steps the page counts. */

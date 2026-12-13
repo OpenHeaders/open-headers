@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'Primii pași',
   'onboarding.rail.lead': 'Patru pași scurți. Vă puteți opri la oricare.',
   'onboarding.rail.pin': 'Fixați-l în bara de instrumente',
+  'onboarding.rail.allow': 'Permiteți-l pe site-uri',
   'onboarding.rail.workspace': 'Spațiul de lucru',
   'onboarding.rail.skip': 'Direct la spațiul de lucru',
   'onboarding.rail.migrateAsk': 'Veniți de la Postman, Insomnia sau Bruno?',
@@ -36,6 +37,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': 'Alegeți „Fixează în bara de instrumente”.',
   'onboarding.pin.firefox.menuPin': 'Fixează în bara de instrumente',
   'onboarding.pin.firefox.menuManageOne': 'Gestionează extensia',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Lăsați Open Headers să lucreze pe site-urile dumneavoastră',
+  'onboarding.allow.text':
+    'Safari întreabă înainte ca o extensie să poată citi sau modifica un site. Până când permiteți, nicio regulă nu rulează acolo.',
+  'onboarding.allow.step1': 'Deschideți Configurările Safari, alegeți Extensii, apoi Open Headers.',
+  'onboarding.allow.step2': 'Apăsați „Permiteți mereu pe orice site web”, apoi confirmați.',
+  'onboarding.allow.allowed': 'Permis pe orice site web',
+  'onboarding.allow.notAllowed': 'Încă nepermis',
+  'onboarding.allow.windowTitle': 'Extensii',
+  'onboarding.allow.editWebsites': 'Editați site‑urile web…',
+  'onboarding.allow.alwaysAllow': 'Permiteți mereu pe orice site web…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Regulile schimbă ce trimite și ce primește o pagină',

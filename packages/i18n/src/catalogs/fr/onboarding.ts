@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'Premiers pas',
   'onboarding.rail.lead': 'Quatre étapes courtes. Vous pouvez arrêter à chacune.',
   'onboarding.rail.pin': "Épinglez-le à la barre d'outils",
+  'onboarding.rail.allow': 'Autorisez-le sur les sites web',
   'onboarding.rail.workspace': "L'espace de travail",
   'onboarding.rail.skip': "Aller directement à l'espace de travail",
   'onboarding.rail.migrateAsk': 'Vous venez de Postman, Insomnia ou Bruno ?',
@@ -36,6 +37,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': "Choisissez « Épingler à la barre d'outils ».",
   'onboarding.pin.firefox.menuPin': "Épingler à la barre d'outils",
   'onboarding.pin.firefox.menuManageOne': "Gérer l'extension",
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Laissez Open Headers agir sur vos sites',
+  'onboarding.allow.text':
+    "Safari demande avant qu'une extension puisse lire ou modifier un site. Tant que vous ne l'autorisez pas, aucune règle ne s'y applique.",
+  'onboarding.allow.step1': 'Ouvrez les Réglages de Safari, choisissez Extensions, puis Open Headers.',
+  'onboarding.allow.step2': 'Cliquez sur « Toujours autoriser sur chaque site web », puis confirmez.',
+  'onboarding.allow.allowed': 'Autorisé sur chaque site web',
+  'onboarding.allow.notAllowed': 'Pas encore autorisé',
+  'onboarding.allow.windowTitle': 'Extensions',
+  'onboarding.allow.editWebsites': 'Modifier les sites web…',
+  'onboarding.allow.alwaysAllow': 'Toujours autoriser sur chaque site web…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': "Les règles modifient ce qu'une page envoie et reçoit",

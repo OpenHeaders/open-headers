@@ -17,6 +17,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'はじめに',
   'onboarding.rail.lead': '短い 4 つのステップです。どこでやめてもかまいません。',
   'onboarding.rail.pin': 'ツールバーに固定',
+  'onboarding.rail.allow': 'ウェブサイトで許可',
   'onboarding.rail.workspace': 'ワークスペース',
   'onboarding.rail.skip': 'ワークスペースへ進む',
   'onboarding.rail.migrateAsk': 'Postman、Insomnia、Bruno から移行しますか？',
@@ -35,6 +36,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': '「ツールバーにピン留め」を選びます。',
   'onboarding.pin.firefox.menuPin': 'ツールバーにピン留め',
   'onboarding.pin.firefox.menuManageOne': '拡張機能を管理',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Open Headers をサイトで使えるようにする',
+  'onboarding.allow.text':
+    'Safari は、機能拡張がサイトを読み取ったり変更したりする前に確認します。許可するまで、そのサイトではルールは動作しません。',
+  'onboarding.allow.step1': 'Safari の「設定」を開き、「機能拡張」から Open Headers を選びます。',
+  'onboarding.allow.step2': '「すべてのウェブサイトで常に許可」を押して、確認します。',
+  'onboarding.allow.allowed': 'すべてのウェブサイトで許可済み',
+  'onboarding.allow.notAllowed': 'まだ許可されていません',
+  'onboarding.allow.windowTitle': '機能拡張',
+  'onboarding.allow.editWebsites': 'ウェブサイトを編集…',
+  'onboarding.allow.alwaysAllow': 'すべてのウェブサイトで常に許可…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'ルールはページが送受信する内容を変更します',

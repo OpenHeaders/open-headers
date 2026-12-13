@@ -14,7 +14,10 @@
  *   - the pin's state is said only where the browser has an answer;
  *   - the first card draws the person's own browser: Chrome's where none
  *     is named, Edge's bar and menu under Chrome's two lines, Firefox's
- *     three presses, and in Firefox, once pinned, no panel.
+ *     three presses, and in Firefox, once pinned, no panel;
+ *   - told whether every website is allowed, the first card is the
+ *     allowing in the pin's place — the other five cards as they are —
+ *     drawn in Safari's Settings, its button gone once allowed.
  */
 
 import Onboarding, { type OnboardingOffers } from '@openheaders/ui/onboarding/Onboarding';
@@ -294,5 +297,73 @@ describe('the pin, in the person’s own browser', () => {
     expect(state()).toBeNull();
     expect(lines()).toHaveLength(3);
     expect(presses()).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('allowing it on websites, where the browser asks first', () => {
+  const state = (): string | null => screen.queryByTestId('onboarding-allow-state')?.textContent ?? null;
+  const settings = (): HTMLElement => document.querySelector<HTMLElement>('.onb-set')!;
+  const lines = (): string[] => [...card().querySelectorAll('.onb-pinsteps li')].map((line) => line.textContent ?? '');
+  const presses = (): string[] => [...settings().querySelectorAll('.onb-brw-n')].map((n) => n.textContent ?? '');
+  const buttons = (): string[] => [...settings().querySelectorAll('.onb-set-btn')].map((b) => b.textContent ?? '');
+
+  it('stands in the pin’s place, the other five cards as they are', () => {
+    render(<Onboarding allowed={false} />);
+    const rail = [...document.querySelectorAll<HTMLElement>('.onb-step')].map((entry) => entry.textContent);
+    expect(rail).toEqual([
+      '1Allow it on websites',
+      '2Browser Interceptor',
+      'Inspect this tab',
+      '3API Requests',
+      'Workflows',
+      '4The workspace',
+    ]);
+    expect(card().dataset.step).toBe('allow');
+    expect(count()).toBe('Step 1 of 4');
+    const seen = [title()];
+    for (let at = 1; at < TITLES.length; at++) {
+      press('Next');
+      seen.push(title());
+    }
+    expect(seen).toEqual(['Let Open Headers work on your sites', ...TITLES.slice(1)]);
+  });
+
+  it('is two presses in Safari’s Settings, with no browser toolbar drawn', () => {
+    render(<Onboarding allowed={false} />);
+    expect(lines()).toEqual([
+      'Open Safari’s Settings, choose Extensions, then Open Headers.',
+      'Press Always Allow on Every Website, then confirm it.',
+    ]);
+    expect(state()).toBe('Not allowed yet');
+    expect(document.querySelector('.onb-brw')).toBeNull();
+    expect(screen.queryByTestId('onboarding-pin-state')).toBeNull();
+    expect(settings().querySelector('.onb-set-top b')?.textContent).toBe('Extensions');
+    // Press 1 is the extension in the list, press 2 the button under "Edit Websites…".
+    expect(presses()).toEqual(['1', '2']);
+    expect(settings().querySelector('.onb-set-row.is-sel')?.textContent).toBe('Open Headers1');
+    expect(buttons()).toEqual(['Edit Websites…', 'Always Allow on Every Website…2']);
+    expect(settings().querySelector('.onb-set-btn.is-target')?.textContent).toBe('Always Allow on Every Website…2');
+    expect(settings().querySelector('.onb-set-note')).toBeNull();
+  });
+
+  it('shows, once allowed, Safari’s notice in the button’s place and no numbers', () => {
+    const { rerender } = render(<Onboarding allowed={false} />);
+    rerender(<Onboarding allowed />);
+    expect(state()).toBe('Allowed on every website');
+    expect(settings().dataset.allowed).toBe('true');
+    expect(presses()).toEqual([]);
+    expect(buttons()).toEqual(['Edit Websites…']);
+    expect(settings().querySelector('.onb-set-note svg')).not.toBeNull();
+    expect(lines()).toHaveLength(2);
+    rerender(<Onboarding allowed={false} />);
+    expect(state()).toBe('Not allowed yet');
+    expect(presses()).toEqual(['1', '2']);
+  });
+
+  it('is not spoken of where the browser has no answer, the two presses still drawn', () => {
+    render(<Onboarding allowed={null} />);
+    expect(state()).toBeNull();
+    expect(settings().dataset.allowed).toBe('false');
+    expect(presses()).toEqual(['1', '2']);
   });
 });

@@ -1052,6 +1052,198 @@ body,
   border-radius: 3px;
 }
 
+/* ── step 1 where the browser asks first: Safari's Settings, on Extensions ── */
+
+.onb-set {
+  position: relative;
+  box-shadow: var(--onb-shadow);
+}
+
+.onb-set-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--onb-tint);
+}
+
+.onb-set-top b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  color: var(--onb-ink2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.onb-set-body {
+  display: grid;
+  grid-template-columns: clamp(96px, 33%, 146px) minmax(0, 1fr);
+  height: 216px;
+}
+
+.onb-set-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--onb-line2);
+  background: var(--onb-fill);
+}
+
+.onb-set-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.onb-set-row img,
+.onb-set-ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.onb-set-ico {
+  background: var(--onb-tint);
+}
+
+.onb-set-row.is-sel {
+  background: var(--onb-blue);
+  color: #fff;
+  font-weight: 500;
+}
+
+.onb-set-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.onb-set-bar {
+  display: block;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--onb-tint);
+}
+
+.onb-set-row .onb-set-bar,
+.onb-set-what .onb-set-bar:first-child,
+.onb-set-note .onb-set-bar:first-child {
+  margin-top: 0;
+}
+
+.onb-set-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px 14px 0;
+}
+
+.onb-set-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--onb-line2);
+}
+
+.onb-set-head img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.onb-set-head div {
+  flex: 1;
+  min-width: 0;
+}
+
+.onb-set-head b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.onb-set-what {
+  padding-top: 12px;
+}
+
+.onb-set-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7ecb5;
+  color: #4a4016;
+}
+
+[data-theme='dark'] .onb-set-note {
+  background: rgba(214, 180, 60, 0.2);
+  color: #e9d99a;
+}
+
+.onb-set-note svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.onb-set-note div {
+  flex: 1;
+  min-width: 0;
+}
+
+.onb-set-note .onb-set-bar {
+  background: currentColor;
+  opacity: 0.32;
+}
+
+.onb-set-note .onb-set-bar:first-child {
+  height: 8px;
+  opacity: 0.55;
+}
+
+.onb-set-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.onb-set-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--onb-tint);
+  color: var(--onb-ink2);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.onb-set-btn.is-target {
+  outline: 2px solid var(--onb-accent);
+  outline-offset: 1px;
+  color: var(--onb-ink);
+  font-weight: 500;
+}
+
 /* ── step 2: before, the rule, after ───────────────────────────────── */
 
 .onb-prog {

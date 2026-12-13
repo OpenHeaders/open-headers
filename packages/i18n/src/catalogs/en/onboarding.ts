@@ -19,6 +19,7 @@ export const onboarding = {
   'onboarding.rail.heading': 'Get started',
   'onboarding.rail.lead': 'Four short steps. Leave at any one.',
   'onboarding.rail.pin': 'Pin it to the toolbar',
+  'onboarding.rail.allow': 'Allow it on websites',
   'onboarding.rail.workspace': 'The workspace',
   'onboarding.rail.skip': 'Skip to the workspace',
   'onboarding.rail.migrateAsk': 'Moving from Postman, Insomnia or Bruno?',
@@ -37,6 +38,18 @@ export const onboarding = {
   'onboarding.pin.firefox.step3': 'Choose Pin to Toolbar.',
   'onboarding.pin.firefox.menuPin': 'Pin to Toolbar',
   'onboarding.pin.firefox.menuManageOne': 'Manage Extension',
+
+  // ── Step 1 in Safari: allow it on websites ─────────────────────────
+  'onboarding.allow.title': 'Let Open Headers work on your sites',
+  'onboarding.allow.text':
+    'Safari asks before an extension may read or change a site. Until you allow it, no rule runs there.',
+  'onboarding.allow.step1': 'Open Safari’s Settings, choose Extensions, then Open Headers.',
+  'onboarding.allow.step2': 'Press Always Allow on Every Website, then confirm it.',
+  'onboarding.allow.allowed': 'Allowed on every website',
+  'onboarding.allow.notAllowed': 'Not allowed yet',
+  'onboarding.allow.windowTitle': 'Extensions',
+  'onboarding.allow.editWebsites': 'Edit Websites…',
+  'onboarding.allow.alwaysAllow': 'Always Allow on Every Website…',
 
   // ── Step 2: Browser Interceptor ────────────────────────────────────
   'onboarding.rules.title': 'Rules change what a page sends and gets back',
