@@ -4477,8 +4477,8 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   // Its line ends with the tick that says a call must carry it: a press writes the word as the parameter's
   // last line, a second takes the line out, and the operation stays the open one. A second tick says the
   // same way that the parameter is no longer to be used, its name struck while the word stands. The fold
-  // writes how its value is written out too — the style its place reads where none is said, beside its
-  // type — and the page's undo key takes it back.
+  // writes how its value is written out too — the style its place reads where none is said, under its
+  // name — and the page's undo key takes it back.
   const tagTick = parameter('tag').locator('[data-testid="spec-visual-mark"][data-keyword="required"]');
   await expect(tagTick).not.toBeChecked();
   await tagTick.click();
@@ -4503,6 +4503,14 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(parameter('tag').getByTestId('spec-visual-field-more')).toHaveAttribute('data-open', 'true');
   await parameter('tag').locator('[data-testid="spec-visual-field-add"][data-field="style"]').click();
   await expect(tagFacts).toHaveText('style: form');
+  // The ticks leave it no column beside them in a list this narrow: it stands on a line of its own under
+  // the name, the list's whole width.
+  const tagList = await parameter('tag').locator('xpath=..').boundingBox();
+  const tagNamed = await tagName.boundingBox();
+  const tagSaid = await tagFacts.boundingBox();
+  if (tagList === null || tagNamed === null || tagSaid === null) throw new Error('the page draws no line for tag');
+  expect(tagSaid.y).toBeGreaterThanOrEqual(tagNamed.y + tagNamed.height);
+  expect(Math.round(tagSaid.width)).toBe(Math.round(tagList.width));
   await expect(tagFold).toHaveText('More fields2');
   await page.keyboard.press(undo);
   await expect(tagFacts).toHaveCount(0);

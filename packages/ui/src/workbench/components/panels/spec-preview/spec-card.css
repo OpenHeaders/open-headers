@@ -87,6 +87,7 @@
     fit-content(40%) fit-content(30%) minmax(0, 1fr)
     max-content max-content max-content max-content;
   column-gap: 10px;
+  container: oh-spec-card-props / inline-size;
 }
 
 .oh-spec-card-prop {
@@ -152,6 +153,20 @@
   grid-column: 1 / -1;
   min-width: 0;
   padding: 3px 0 2px;
+}
+
+/* A list whose lines carry a host's ticks, too narrow to leave what a
+ * field says beside its type a column: that stands on a line of its
+ * own under the name, the list's whole width, and the ticks keep their
+ * places on the line over it. */
+@container oh-spec-card-props (max-width: 600px) {
+  .oh-spec-card-props:has(.oh-spec-card-prop-flag) .oh-spec-card-prop {
+    grid-auto-flow: dense;
+  }
+
+  .oh-spec-card-props:has(.oh-spec-card-prop-flag) .oh-spec-card-prop-facts {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The accepted ways to sign in: a way a row, one column a kind of thing
