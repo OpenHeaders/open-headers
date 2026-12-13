@@ -24,9 +24,9 @@
  *   - **Per-remote isolation** — `remote_id` is the leftmost key
  *     column, so a single-remote drain is a contiguous range scan.
  *     Matches the IDB impl's key shape.
- *   - **HLC-ordered drain** — `hlc_key` second so `ORDER BY hlc_key`
- *     under a remote-id filter gives the same order as the IDB
- *     `IDBKeyRange` traversal.
+ *   - **HLC-ordered drain** — `ORDER BY hlc_key, mutation_id` under a
+ *     remote-id filter is the contract's order (`comparePendingOutOrder`),
+ *     oldest first across every workspace of the remote.
  *   - **A drain is a snapshot** — the rows are read with one `all()`
  *     before the first yield, never streamed off an open iterator.
  *     better-sqlite3 refuses every write on the connection while a

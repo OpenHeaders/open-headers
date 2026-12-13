@@ -1,15 +1,20 @@
 /**
  * Phase C C13 — pending-out queue contract.
  *
- * Same shape as `mutation-log.test.ts`: the in-memory impl pins the
- * append + drain-in-HLC-order + idempotent enqueue contract; the IDB
- * impl is exercised E2E (the repo deliberately avoids
- * fake-indexeddb).
+ * The same cases over each queue this package can stand up: the
+ * in-memory one and the browser hosts' IDB one, on the IndexedDB
+ * stand-in. The node host's SQLite queue is pinned by the same cases in
+ * its own package's suite.
  */
 
-import { DEFAULT_REMOTE_ID, InMemoryPendingOutQueue } from '@openheaders/oracle/sync';
-import type { MutationEnvelope } from '@openheaders/core/sync';
-import { describe, expect, it } from 'vitest';
+import { EXTENSION_WORKSPACE_GLOBAL_SCOPE, type MutationEnvelope } from '@openheaders/core/sync';
+import { DEFAULT_REMOTE_ID, InMemoryPendingOutQueue, type PendingOutQueue } from '@openheaders/oracle/sync';
+import {
+  __closeIdbPendingOutQueueForTests,
+  IdbPendingOutQueue,
+} from '@openheaders/oracle-host-browser/sync/idb-pending-out-queue';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 const env = (id: string, ms: number, nodeId = 'n0', workspaceId = 'ws-1'): MutationEnvelope => ({
   mutationId: id,
@@ -27,9 +32,21 @@ const collect = async (it: AsyncIterable<MutationEnvelope>): Promise<MutationEnv
   return out;
 };
 
-describe('InMemoryPendingOutQueue', () => {
+const QUEUES: ReadonlyArray<readonly [string, () => PendingOutQueue]> = [
+  ['InMemoryPendingOutQueue', () => new InMemoryPendingOutQueue()],
+  ['IdbPendingOutQueue', () => new IdbPendingOutQueue()],
+];
+
+describe.each(QUEUES)('%s', (_name, makeQueue) => {
+  let q: PendingOutQueue;
+
+  beforeEach(() => {
+    globalThis.indexedDB = new IDBFactory();
+    __closeIdbPendingOutQueueForTests();
+    q = makeQueue();
+  });
+
   it('enqueue + drain returns envelopes oldest-first by HLC', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m3', 3_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m2', 2_000));
@@ -38,14 +55,12 @@ describe('InMemoryPendingOutQueue', () => {
   });
 
   it('enqueue is idempotent on duplicate mutationId', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000));
     expect(await q.size(DEFAULT_REMOTE_ID)).toBe(1);
   });
 
   it('ack removes one envelope; drain skips it', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m2', 2_000));
     await q.ack(DEFAULT_REMOTE_ID, 'm1');
@@ -54,7 +69,6 @@ describe('InMemoryPendingOutQueue', () => {
   });
 
   it('ackAll removes a list in one call', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m2', 2_000));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m3', 3_000));
@@ -64,7 +78,6 @@ describe('InMemoryPendingOutQueue', () => {
   });
 
   it('isolates per-remote queues', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue('backend', env('m1', 1_000));
     await q.enqueue('daemon-lan', env('m2', 2_000));
     expect(await q.size('backend')).toBe(1);
@@ -75,17 +88,30 @@ describe('InMemoryPendingOutQueue', () => {
   });
 
   it('drain is empty for an unseen remote', async () => {
-    const q = new InMemoryPendingOutQueue();
     expect(await collect(q.drain('never'))).toEqual([]);
     expect(await q.size('never')).toBe(0);
   });
 
   it('drain across multiple workspaces under one remote preserves HLC order', async () => {
-    const q = new InMemoryPendingOutQueue();
     await q.enqueue(DEFAULT_REMOTE_ID, env('m1', 1_000, 'n0', 'ws-a'));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m2', 500, 'n0', 'ws-b'));
     await q.enqueue(DEFAULT_REMOTE_ID, env('m3', 2_000, 'n0', 'ws-a'));
     const ids = (await collect(q.drain(DEFAULT_REMOTE_ID))).map((e) => e.mutationId);
     expect(ids).toEqual(['m2', 'm1', 'm3']);
+  });
+
+  it("the workspace list's write drains ahead of a later write of a workspace whose id sorts first", async () => {
+    const made = '01a27118-a39f-7871-8808-a8d4bf649c56';
+    await q.enqueue(DEFAULT_REMOTE_ID, env('inside', 2_000, 'n0', made));
+    await q.enqueue(DEFAULT_REMOTE_ID, env('makes-it', 1_000, 'n0', EXTENSION_WORKSPACE_GLOBAL_SCOPE));
+    const ids = (await collect(q.drain(DEFAULT_REMOTE_ID))).map((e) => e.mutationId);
+    expect(ids).toEqual(['makes-it', 'inside']);
+  });
+
+  it('writes of one HLC drain by mutation id, whichever workspace each is of', async () => {
+    await q.enqueue(DEFAULT_REMOTE_ID, env('m-b', 1_000, 'n0', 'ws-a'));
+    await q.enqueue(DEFAULT_REMOTE_ID, env('m-a', 1_000, 'n0', 'ws-b'));
+    const ids = (await collect(q.drain(DEFAULT_REMOTE_ID))).map((e) => e.mutationId);
+    expect(ids).toEqual(['m-a', 'm-b']);
   });
 });

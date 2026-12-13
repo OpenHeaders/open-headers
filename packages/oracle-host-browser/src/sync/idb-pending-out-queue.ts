@@ -8,9 +8,11 @@
  *   • Object store: `entries`. KeyPath = `pk` =
  *     `${remoteId}|${workspaceId}|${hlcKey}|${mutationId}` —
  *     `remoteId` first so a range scan over one remote's pending set
- *     is contiguous; `hlcKey` second for HLC-ordered drain;
- *     `mutationId` tail-disambiguates identical HLCs (rare but
- *     possible across nodes with the same physical+logical pair).
+ *     is contiguous; `mutationId` tail-disambiguates identical HLCs
+ *     (rare but possible across nodes with the same physical+logical
+ *     pair). The key groups a remote's entries by workspace, so its
+ *     order is not the drain's: {@link IdbPendingOutQueue.drain} puts
+ *     its snapshot in the contract's order.
  *   • Index `by_mutation_id` for {@link has} + {@link ack}.
  *
  * Same single-tx pattern as {@link IdbMutationLog}; failures bubble
@@ -18,7 +20,7 @@
  */
 import { hlcToString, type MutationEnvelope } from '@openheaders/core/sync';
 
-import type { PendingOutQueue } from '@openheaders/oracle/sync/pending-out-queue';
+import { comparePendingOutOrder, type PendingOutQueue } from '@openheaders/oracle/sync/pending-out-queue';
 
 const DB_NAME = 'oh.sync.pending-out';
 const DB_VERSION = 1;
@@ -89,9 +91,9 @@ export class IdbPendingOutQueue implements PendingOutQueue {
     const range = IDBKeyRange.bound(`${remoteId}|`, `${remoteId}|￿`);
     const cursorReq = tx.objectStore(STORE).openCursor(range);
     // Collect synchronously into an array — IDB cursors don't survive
-    // the microtask gap between async iterations. The store is keyed
-    // such that the natural cursor order is the HLC drain order, so
-    // no in-memory sort is needed.
+    // the microtask gap between async iterations. The cursor walks a
+    // remote's entries workspace by workspace; the snapshot is then put
+    // oldest first across them.
     const entries: StoredEntry[] = [];
     await new Promise<void>((resolve, reject) => {
       cursorReq.onsuccess = () => {
@@ -105,7 +107,7 @@ export class IdbPendingOutQueue implements PendingOutQueue {
       };
       cursorReq.onerror = () => reject(cursorReq.error ?? new Error('IDB cursor failed'));
     });
-    for (const e of entries) yield e.envelope;
+    for (const env of entries.map((e) => e.envelope).sort(comparePendingOutOrder)) yield env;
   }
 
   async ack(remoteId: string, mutationId: string): Promise<void> {

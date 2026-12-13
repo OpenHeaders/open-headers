@@ -19,11 +19,14 @@
  *     the extension SW. Desktop main gets a SQLite implementation
  *     later under C14.
  *
- * The queue is append-only by HLC: drain reads oldest-first. Removal
- * happens after a successful flush ack (which today means "send
- * returned `true` and the local seen-set has the mutationId"). Items
- * not ack'd survive into the next drain — at-least-once delivery
- * paired with the receive-side dedup gives the convergence property.
+ * The queue is append-only by HLC: drain reads oldest-first across
+ * every workspace of the remote ({@link comparePendingOutOrder}), so a
+ * write of the workspace list leaves ahead of a later write of the
+ * workspace it made. Removal happens after a successful flush ack
+ * (which today means "send returned `true` and the local seen-set has
+ * the mutationId"). Items not ack'd survive into the next drain —
+ * at-least-once delivery paired with the receive-side dedup gives the
+ * convergence property.
  */
 
 import { hlcToString, type MutationEnvelope } from '@openheaders/core/sync';
@@ -36,7 +39,8 @@ export interface PendingOutQueue {
 
   /**
    * Iterate every pending envelope for `remoteId` in HLC ascending
-   * order. The result is a snapshot at call time; concurrent
+   * order, whichever workspace each is of ({@link comparePendingOutOrder}).
+   * The result is a snapshot at call time; concurrent
    * `enqueue` calls AFTER iteration begins won't appear in this
    * pass and surface on the next drain.
    */
@@ -53,6 +57,18 @@ export interface PendingOutQueue {
 
   /** Live count for `remoteId` — observability + status pill. */
   size(remoteId: string): Promise<number>;
+}
+
+/**
+ * The order of a drain: oldest first by HLC, the mutation id breaking a
+ * tie. The workspace a write is of takes no part in it.
+ */
+export function comparePendingOutOrder(a: MutationEnvelope, b: MutationEnvelope): number {
+  const ka = hlcToString(a.hlc);
+  const kb = hlcToString(b.hlc);
+  if (ka !== kb) return ka < kb ? -1 : 1;
+  if (a.mutationId === b.mutationId) return 0;
+  return a.mutationId < b.mutationId ? -1 : 1;
 }
 
 export class InMemoryPendingOutQueue implements PendingOutQueue {
@@ -76,12 +92,7 @@ export class InMemoryPendingOutQueue implements PendingOutQueue {
   async *drain(remoteId: string): AsyncIterable<MutationEnvelope> {
     const b = this.buckets.get(remoteId);
     if (!b) return;
-    const ordered = [...b.values()].sort((a, c) => {
-      const ka = hlcToString(a.hlc);
-      const kc = hlcToString(c.hlc);
-      return ka < kc ? -1 : ka > kc ? 1 : 0;
-    });
-    for (const env of ordered) yield env;
+    for (const env of [...b.values()].sort(comparePendingOutOrder)) yield env;
   }
 
   async ack(remoteId: string, mutationId: string): Promise<void> {

@@ -6,7 +6,7 @@
  * idempotent, so we can call it on a fresh `:memory:` DB inline.
  */
 
-import type { MutationEnvelope } from '@openheaders/core/sync';
+import { EXTENSION_WORKSPACE_GLOBAL_SCOPE, type MutationEnvelope } from '@openheaders/core/sync';
 import { SqliteAuditLog } from '@openheaders/oracle-host-node/sync/sqlite-audit-log';
 import {
   ensurePendingOutQueueSchema,
@@ -86,6 +86,21 @@ describe('SqlitePendingOutQueue', () => {
     await q.enqueue('backend', env('m3', 2_000, 'n0', 'ws-a'));
     const ids = (await collect(q.drain('backend'))).map((e) => e.mutationId);
     expect(ids).toEqual(['m2', 'm1', 'm3']);
+  });
+
+  it("the workspace list's write drains ahead of a later write of a workspace whose id sorts first", async () => {
+    const made = '01a27118-a39f-7871-8808-a8d4bf649c56';
+    await q.enqueue('backend', env('inside', 2_000, 'n0', made));
+    await q.enqueue('backend', env('makes-it', 1_000, 'n0', EXTENSION_WORKSPACE_GLOBAL_SCOPE));
+    const ids = (await collect(q.drain('backend'))).map((e) => e.mutationId);
+    expect(ids).toEqual(['makes-it', 'inside']);
+  });
+
+  it('writes of one HLC drain by mutation id, whichever workspace each is of', async () => {
+    await q.enqueue('backend', env('m-b', 1_000, 'n0', 'ws-a'));
+    await q.enqueue('backend', env('m-a', 1_000, 'n0', 'ws-b'));
+    const ids = (await collect(q.drain('backend'))).map((e) => e.mutationId);
+    expect(ids).toEqual(['m-a', 'm-b']);
   });
 });
 
