@@ -8,6 +8,9 @@
  *   - a create after a delete reads as created: the item was made again
  *   - a workspace taken off the list reads as deleted, a rename before
  *     it included; a rename of it alone reads as edited
+ *   - the kept copy of a workspace whose create was refused reads as
+ *     created: the list's add does not tell a create from a rename, so
+ *     the entry's own mark does
  */
 
 import type { MutationBody } from '@openheaders/core/sync';
@@ -46,7 +49,10 @@ const inTheList = {
 const workspaceRenamed: MutationBody = { kind: 'addToSet', ...inTheList, item: { id: 'ws-team', name: 'Team' } };
 const workspaceRemoved: MutationBody = { kind: 'removeFromSet', ...inTheList };
 
-const chipOf = (...bodies: MutationBody[]) => notAcceptedChipKind(bodies.map((body) => ({ body })));
+const writesOf = (bodies: MutationBody[]) => bodies.map((body) => ({ body }));
+const chipOf = (...bodies: MutationBody[]) => notAcceptedChipKind({ writes: writesOf(bodies) });
+const chipOfAKeptCopy = (...bodies: MutationBody[]) =>
+  notAcceptedChipKind({ writes: writesOf(bodies), keptAsCopy: true });
 
 describe('the chip of a "Not accepted" row', () => {
   it.each([
@@ -79,5 +85,10 @@ describe('the chip of a "Not accepted" row', () => {
     expect(chipOf(workspaceRemoved)).toBe('delete-entity');
     expect(chipOf(workspaceRenamed, workspaceRemoved)).toBe('delete-entity');
     expect(chipOf(workspaceRenamed)).toBe('edit-entity');
+  });
+
+  it('reads the kept copy of a workspace whose create was refused as created, a rename after it included', () => {
+    expect(chipOfAKeptCopy(workspaceRenamed)).toBe('create-entity');
+    expect(chipOfAKeptCopy(workspaceRenamed, workspaceRenamed)).toBe('create-entity');
   });
 });

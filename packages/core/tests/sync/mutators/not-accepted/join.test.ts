@@ -87,6 +87,16 @@ describe('joinNotAccepted', () => {
     expect('name' in joinNotAccepted(held, refused)).toBe(false);
   });
 
+  it('stays a kept copy whichever side says so, and says nothing of it where neither does', () => {
+    const first = rename('m-1', 'Log in');
+    const second = rename('m-2', 'Sign in');
+    const later = { writes: [second], refusedAt: FIRST_AT + HOUR_MS };
+
+    expect(joinNotAccepted(entry({ writes: [first], keptAsCopy: true }), entry(later)).keptAsCopy).toBe(true);
+    expect(joinNotAccepted(entry({ writes: [first] }), entry({ ...later, keptAsCopy: true })).keptAsCopy).toBe(true);
+    expect('keptAsCopy' in joinNotAccepted(entry({ writes: [first] }), entry(later))).toBe(false);
+  });
+
   it('starts the entry over where the held one is past its time', () => {
     const held = entry({ name: 'Log in', writes: [rename('m-1', 'Log in')] });
     const refused = entry({

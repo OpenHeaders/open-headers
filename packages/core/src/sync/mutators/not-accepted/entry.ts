@@ -20,6 +20,12 @@ export interface NotAcceptedEntry {
   refusedAt: number;
   /** The act the refusal named; absent where it named none. */
   act?: string;
+  /**
+   * Set where the item is the person's own copy of a workspace whose
+   * create was refused: the writes are the refused workspace's, and the
+   * list's own writes do not tell a create from a rename.
+   */
+  keptAsCopy?: true;
 }
 
 const NotAcceptedEntrySchema = v.object({
@@ -29,6 +35,7 @@ const NotAcceptedEntrySchema = v.object({
   writes: v.pipe(v.array(MutationEnvelopeSchema), v.minLength(1)),
   refusedAt: v.pipe(v.number(), v.integer(), v.minValue(0)),
   act: v.optional(v.string()),
+  keptAsCopy: v.optional(v.literal(true)),
 });
 
 /** A write's body is left to its kind: the door and the kind's mutators read it when it is applied again. */

@@ -14,6 +14,7 @@ import {
   EXTENSION_WORKSPACE_ENTITY_TYPE,
   EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   EXTENSION_WORKSPACES_SET_PATH,
+  extensionWorkspaceNamedBy,
   type MaterializedEntity,
   type MutationEnvelope,
   nameInItemData,
@@ -58,7 +59,7 @@ function partsOfAWorkspace(workspaceId: string, { writes, items }: RefusedWrites
 function partsOfTheWorkspaceList({ writes, items }: RefusedWritesTaking): RefusedPart[] {
   const byWorkspace = new Map<string, MutationEnvelope[]>();
   for (const write of writes) {
-    const workspaceId = workspaceNamedBy(write);
+    const workspaceId = extensionWorkspaceNamedBy(write.body);
     if (workspaceId === undefined) {
       throw new Error(`refusedParts: write ${write.mutationId} of the workspace list names no workspace`);
     }
@@ -78,12 +79,6 @@ function partsOfTheWorkspaceList({ writes, items }: RefusedWritesTaking): Refuse
       writes: ofWorkspace,
     };
   });
-}
-
-function workspaceNamedBy({ body }: MutationEnvelope): string | undefined {
-  if (body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE) return undefined;
-  if (body.kind !== 'addToSet' && body.kind !== 'removeFromSet' && body.kind !== 'moveBefore') return undefined;
-  return body.path === EXTENSION_WORKSPACES_SET_PATH ? body.itemId : undefined;
 }
 
 /** The name of a workspace's slot as `list` reads; `undefined` where it holds no slot of that id, or no name. */

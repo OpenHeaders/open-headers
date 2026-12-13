@@ -11,6 +11,8 @@ import { notAcceptedChipKind } from './not-accepted-chip';
 
 export function notAcceptedOpenOffered({ itemType, writes }: Pick<NotAcceptedEntry, 'itemType' | 'writes'>): boolean {
   return (
-    isNotAcceptedVersionKind(itemType) && editorHoldsDraftOf(itemType) && notAcceptedChipKind(writes) === 'edit-entity'
+    isNotAcceptedVersionKind(itemType) &&
+    editorHoldsDraftOf(itemType) &&
+    notAcceptedChipKind({ writes }) === 'edit-entity'
   );
 }

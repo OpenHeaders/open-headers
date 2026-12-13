@@ -2,6 +2,7 @@
  * The write to the workspace list an undo leaves in place (the
  * Permissions plan, section 5): the add that made a slot — told from a
  * later add of that slot by the log's own order. A removal is let go.
+ * The same order names a workspace's create to the road that keeps one.
  */
 
 import {
@@ -16,7 +17,7 @@ import {
   setExtensionWorkspace,
 } from '@openheaders/core/sync';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { workspaceListHolds } from '../../../src/sync/refusal/workspace-list-holds';
+import { workspaceCreateIn, workspaceListHolds } from '../../../src/sync/refusal/workspace-list-holds';
 
 const NOW = '2026-12-01T00:00:00.000Z';
 
@@ -127,5 +128,28 @@ describe('the write to the workspace list an undo leaves in place', () => {
     };
 
     expect(workspaceListHolds([elsewhere], naming(elsewhere)).size).toBe(0);
+  });
+});
+
+describe("a workspace's create, as the list's log holds it", () => {
+  it('is the earliest add of its slot, whatever was added, moved or removed after', () => {
+    const made = added('ws-team', 'Team');
+    const renamed = added('ws-team', 'Renamed');
+    const reordered = moved('ws-team');
+    const gone = removed('ws-team');
+
+    expect(workspaceCreateIn([made, renamed, reordered, gone], 'ws-team')).toBe(made);
+  });
+
+  it("is its own slot's, with another workspace's add ahead of it", () => {
+    const docs = added('ws-docs', 'Docs');
+    const team = added('ws-team', 'Team');
+
+    expect(workspaceCreateIn([docs, team], 'ws-team')).toBe(team);
+  });
+
+  it('is none where the log holds no add of the slot: a reorder and a removal make none', () => {
+    expect(workspaceCreateIn([moved('ws-team'), removed('ws-team')], 'ws-team')).toBeUndefined();
+    expect(workspaceCreateIn([], 'ws-team')).toBeUndefined();
   });
 });

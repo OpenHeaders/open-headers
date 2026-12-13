@@ -65,6 +65,24 @@ export async function keepRefusedParts(parts: readonly RefusedPart[], told: Refu
 }
 
 /**
+ * Keep whole entries in `workspaceId`'s record, in the order given: what
+ * a workspace kept as a copy holds of the one it is a copy of. An entry
+ * of an item already listed joins that entry. Rejects at the first entry
+ * that is not written, naming it; the entries written before it stay.
+ */
+export async function keepNotAcceptedEntries(workspaceId: string, entries: readonly NotAcceptedEntry[]): Promise<void> {
+  const scope = acquireScopeEngine(workspaceId);
+  try {
+    await scope.hydrated;
+    for (const entry of entries) {
+      await write(workspaceId, scope, joinNotAccepted(entryHeld(scope, entry), entry));
+    }
+  } finally {
+    scope.release();
+  }
+}
+
+/**
  * Give each entry kept with no name the one its item reads by now in
  * `scopeId`, the scope the undo ran in. An undo calls it once the
  * refused writes are out: an item a person deleted, and a workspace a

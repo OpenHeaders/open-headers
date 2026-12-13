@@ -3,6 +3,7 @@ export {
   mintBatch,
   mintEnvelope,
 } from './envelope';
+export { extensionWorkspaceNamedBy } from './named';
 export { extensionWorkspaceRemovedBy } from './removal';
 export {
   deriveExtensionWorkspaceSideEffects,

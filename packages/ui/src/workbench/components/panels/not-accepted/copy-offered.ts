@@ -9,5 +9,5 @@ import type { NotAcceptedEntry } from '@openheaders/core/sync';
 import { notAcceptedChipKind } from './not-accepted-chip';
 
 export function notAcceptedCopyOffered({ itemType, writes }: Pick<NotAcceptedEntry, 'itemType' | 'writes'>): boolean {
-  return isNotAcceptedVersionKind(itemType) && notAcceptedChipKind(writes) !== 'delete-entity';
+  return isNotAcceptedVersionKind(itemType) && notAcceptedChipKind({ writes }) !== 'delete-entity';
 }

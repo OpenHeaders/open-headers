@@ -104,6 +104,13 @@ export interface OutboundMutationPlane {
    * the subsequent flush doesn't re-send them. No-op without a queue.
    */
   applyPeerVector(backendId: string, peerVector: StateVector): Promise<void>;
+  /**
+   * Take the queued writes `names` picks out of the cursor of the backend
+   * `orgId` routes to — the writes of a workspace that left this host.
+   * Nothing is sent and no sink is told. Resolves to how many left; none
+   * without a queue or where the Org routes nowhere.
+   */
+  dropQueued(orgId: string, names: (envelope: MutationEnvelope) => boolean): Promise<number>;
   /** Test-only — envelopes dropped because no queue was installed. */
   __getDroppedNoQueueCount(): number;
   /** Test-only — reset internal state between cases. */
@@ -271,6 +278,16 @@ export function createOutboundMutationPlane(port: OutboundWirePort): OutboundMut
     applyPeerVector: async (backendId, peerVector) => {
       if (!pendingQueue) return;
       await prunePendingOutByPeerVector(pendingQueue, backendId, peerVector);
+    },
+    dropQueued: async (orgId, names) => {
+      const backendId = port.resolveBackendId(orgId);
+      if (!pendingQueue || !backendId) return 0;
+      const named: string[] = [];
+      for await (const env of pendingQueue.drain(backendId)) {
+        if (names(env)) named.push(env.mutationId);
+      }
+      if (named.length > 0) await pendingQueue.ackAll(backendId, named);
+      return named.length;
     },
     __getDroppedNoQueueCount: () => droppedNoQueue,
     __reset: () => {

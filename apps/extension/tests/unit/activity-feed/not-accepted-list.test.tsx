@@ -10,6 +10,8 @@
  *     row an item in the host's order: the item's name, or its kind and
  *     a short id where the entry holds none, when it was refused, and
  *     one of Activity's own words for what the change did;
+ *   - the kept copy of a workspace whose create was refused is drawn as
+ *     created, with Discard and no other link;
  *   - a row's Discard takes that entry out in one write and asks
  *     nothing first; Discard all asks once and then takes every entry
  *     out in one write;
@@ -24,6 +26,9 @@
 import '../../helpers/resize-observer';
 
 import {
+  EXTENSION_WORKSPACE_ENTITY_TYPE,
+  EXTENSION_WORKSPACE_ID,
+  EXTENSION_WORKSPACES_SET_PATH,
   type MutationBatch,
   type MutationBody,
   type MutationEnvelope,
@@ -271,6 +276,37 @@ describe('Activity\'s "Not accepted" list', () => {
     ]);
     expect(within(login).getByText('1h ago')).toBeTruthy();
     expect(within(teamHeader).getByText('4h ago')).toBeTruthy();
+  });
+
+  it('draws the kept copy of a workspace whose create was refused as created, with Discard alone', async () => {
+    const copy: NotAcceptedEntry = {
+      ...kept(
+        { type: EXTENSION_WORKSPACE_ENTITY_TYPE, id: 'ws-1', name: 'Payments API' },
+        [
+          {
+            kind: 'addToSet',
+            type: EXTENSION_WORKSPACE_ENTITY_TYPE,
+            id: EXTENSION_WORKSPACE_ID,
+            path: EXTENSION_WORKSPACES_SET_PATH,
+            itemId: 'ws-refused',
+            item: { id: 'ws-refused', name: 'Payments API' },
+          },
+        ],
+        1,
+      ),
+      keptAsCopy: true,
+    };
+    record.set('ws-1', [copy]);
+    await mount();
+    fireEvent.click(notAccepted());
+
+    const [row] = rows();
+    expect(within(row).getByText('Payments API')).toBeTruthy();
+    expect(within(row).getByTestId('not-accepted-chip').textContent).toBe('Created');
+    expect(within(row).queryByTestId('not-accepted-open')).toBeNull();
+    expect(within(row).queryByTestId('not-accepted-copy')).toBeNull();
+    expect(within(row).queryByTestId('not-accepted-apply-again')).toBeNull();
+    expect(within(row).getByTestId('not-accepted-discard')).toBeTruthy();
   });
 
   it("takes a row's entry out at its Discard, in one write, and asks nothing first", async () => {

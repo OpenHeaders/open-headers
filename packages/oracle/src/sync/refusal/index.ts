@@ -4,6 +4,11 @@
  * the person applies it again.
  */
 export { keepAndUndoRefusedWrites, type RefusalReason, type RefusedWritesKept } from './keep-and-undo';
+export {
+  type KeepWorkspaceCreateDeps,
+  keepRefusedWorkspaceCreate,
+  type RefusedWorkspaceCreateKept,
+} from './keep-workspace-create';
 export { applyNotAcceptedEntriesAgain } from './not-accepted/apply-again';
 export { readNotAcceptedVersion } from './not-accepted/version';
 export type { NotAcceptedKept } from './not-accepted/writer';
@@ -16,3 +21,4 @@ export {
   type WriteLeftAlone,
 } from './undo';
 export type { WorkspaceListHold } from './workspace-list-holds';
+export type { QueuedWritesDrop } from './workspace-off-host';

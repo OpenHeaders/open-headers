@@ -202,6 +202,13 @@ describe('an entry', () => {
     expect(isNotAcceptedEntry(null)).toBe(false);
   });
 
+  it('reads with the mark of a kept copy, and is not one where the mark says anything but yes', () => {
+    const entry = renamed(LOGIN, 'Log in');
+    expect(isNotAcceptedEntry({ ...entry, keptAsCopy: true })).toBe(true);
+    expect(isNotAcceptedEntry({ ...entry, keptAsCopy: false })).toBe(false);
+    expect(isNotAcceptedEntry({ ...entry, keptAsCopy: 'yes' })).toBe(false);
+  });
+
   it('is keyed by the kind and the id of its item', () => {
     expect(notAcceptedEntryKey(renamed(LOGIN, 'Log in'))).toBe(`${REQUEST_ENTITY_TYPE}:${LOGIN}`);
   });

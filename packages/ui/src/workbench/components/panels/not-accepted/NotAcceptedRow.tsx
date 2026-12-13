@@ -33,7 +33,7 @@ const NotAcceptedRow: React.FC<NotAcceptedRowProps> = ({ entry, onOpen, onCopy, 
   const t = useT();
   const { token } = theme.useToken();
   const label = entry.name ?? entityLabel(entry.itemType, entry.itemId);
-  const chip = KIND_META[notAcceptedChipKind(entry.writes)];
+  const chip = KIND_META[notAcceptedChipKind(entry)];
 
   return (
     <div

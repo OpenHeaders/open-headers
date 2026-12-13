@@ -14,11 +14,7 @@
  * later add of the slot an update whatever else is undone.
  */
 
-import {
-  EXTENSION_WORKSPACE_ENTITY_TYPE,
-  EXTENSION_WORKSPACES_SET_PATH,
-  type MutationEnvelope,
-} from '@openheaders/core/sync';
+import { extensionWorkspaceNamedBy, type MutationEnvelope } from '@openheaders/core/sync';
 
 export type WorkspaceListHold = 'workspace-create';
 
@@ -33,10 +29,22 @@ export function workspaceListHolds(
   const holds = new Map<string, WorkspaceListHold>();
   const slotsMade = new Set<string>();
   for (const { mutationId, body } of stored) {
-    if (body.type !== EXTENSION_WORKSPACE_ENTITY_TYPE || body.kind !== 'addToSet') continue;
-    if (body.path !== EXTENSION_WORKSPACES_SET_PATH) continue;
-    if (!slotsMade.has(body.itemId) && named.has(mutationId)) holds.set(mutationId, 'workspace-create');
-    slotsMade.add(body.itemId);
+    const slotId = body.kind === 'addToSet' ? extensionWorkspaceNamedBy(body) : undefined;
+    if (slotId === undefined) continue;
+    if (!slotsMade.has(slotId) && named.has(mutationId)) holds.set(mutationId, 'workspace-create');
+    slotsMade.add(slotId);
   }
   return holds;
+}
+
+/**
+ * The create of `workspaceId` as `stored` holds it — the earliest add of
+ * its slot, read off the global scope's log in stored order; `undefined`
+ * where the log holds no add of it.
+ */
+export function workspaceCreateIn(
+  stored: readonly MutationEnvelope[],
+  workspaceId: string,
+): MutationEnvelope | undefined {
+  return stored.find(({ body }) => body.kind === 'addToSet' && extensionWorkspaceNamedBy(body) === workspaceId);
 }
