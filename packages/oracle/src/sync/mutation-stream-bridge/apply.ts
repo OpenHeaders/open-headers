@@ -1,6 +1,5 @@
 import { authorizedOrgIds, getIdentitySnapshot, isServerAloneKind } from '@openheaders/core/identity';
 import {
-  EXTENSION_WORKSPACE_GLOBAL_SCOPE,
   filterEnvelopesByOrg,
   isHostLocalMutation,
   type MutationBatch,
@@ -13,12 +12,12 @@ import { getOracleHostHooks } from '../host-hooks';
 import { applySyncRequest } from '../service';
 import type { InboundMutationActor } from './actor';
 import { workspacesToHold } from './arrival';
-import { gateGlobalScopeBatch } from './global-scope-gate';
+import { judgeOwnReceive } from './own-receive-gate';
 import { grantOwnerOnCreatedWorkspaces } from './owner-grant';
+import { judgePeerBatch } from './peer-gate';
 import { capturePriorsForActivity } from './priors';
 import { type InboundApplyOutcome, type InboundRefusal, NOTHING_REFUSED } from './refusal';
 import { holdInFlight, isSeen, releaseInFlight, rememberApplied } from './seen';
-import { judgeReceive } from './workspace-gate';
 
 function refusedWhole(batch: MutationBatch, scopeId: string, refused: InboundRefusal): InboundApplyOutcome {
   return { refused, scopeId, mutationIds: batch.mutations.map((env) => env.mutationId) };
@@ -59,8 +58,9 @@ export async function applyInboundMutationEnvelope(
  * duplicate on a Coexist "keep both" mode-switch.
  *
  * **Receiver-side gate (Phase U2.3).** After the org filter, the
- * surviving batch is gated for its workspace as {@link judgeReceive}
- * says: a peer's write on a hub, the own person's read on a client.
+ * surviving batch is gated: on a hub, a peer by what each write asks
+ * ({@link judgePeerBatch}); on a client, the own person's read of the
+ * workspace ({@link judgeOwnReceive}).
  *
  * **The answer.** A gate's no comes back as the refusal with the batch's
  * scope and every id it refused, for the caller to tell or not. Every
@@ -122,20 +122,19 @@ export async function applyInboundMutationBatch(
     !actor && accepted.length === input.mutations.length ? input : { batchId: input.batchId, mutations: attributed };
 
   // All envelopes in a batch share one workspaceId per the mutation-log
-  // invariant; gate the batch on the first. The global scope resolves
-  // per-body subjects when a peer actor is being gated — see
-  // `gateGlobalScopeBatch`; without an actor (client hosts) the
-  // local user's LocalAdmin covers the scope as before.
+  // invariant; gate the batch on the first. A peer is judged by what each
+  // write asks — see `judgePeerBatch`. Without an actor (client hosts)
+  // the host's own person is asked whether they read the batch's scope.
   const ws = batch.mutations[0]?.workspaceId;
   let createdWorkspaceIds: readonly string[] = [];
   let visibilityChangedWorkspaceIds: readonly string[] = [];
-  if (ws && actor && ws === EXTENSION_WORKSPACE_GLOBAL_SCOPE) {
-    const gate = gateGlobalScopeBatch(batch, actor);
+  if (ws && actor) {
+    const gate = judgePeerBatch(batch, ws, actor);
     if (gate.refusal !== null) return refusedWhole(batch, ws, gate.refusal);
     createdWorkspaceIds = gate.createdWorkspaceIds;
     visibilityChangedWorkspaceIds = gate.visibilityChangedWorkspaceIds;
   } else if (ws) {
-    const refusal = judgeReceive(ws, actor);
+    const refusal = judgeOwnReceive(ws);
     if (refusal !== null) return refusedWhole(batch, ws, refusal);
   }
 

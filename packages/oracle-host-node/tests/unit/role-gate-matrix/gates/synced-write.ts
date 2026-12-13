@@ -14,6 +14,9 @@ import {
   type MutationBatch,
   type MutationBody,
   RULE_ENTITY_TYPE,
+  VAULT_ENTITY_TYPE,
+  VAULT_ID,
+  VAULT_PATH,
 } from '@openheaders/core/sync';
 import { getWorkspace } from '@openheaders/oracle/workspace/extension-workspace-store';
 import type { Gate } from '../gate';
@@ -71,6 +74,17 @@ export const writeToAWorkspace: Gate = (rig) =>
     id: 'rule0001',
     path: 'name',
     value: 'Written by the matrix',
+  });
+
+/** A write the table judges by no act: sent to a server, it is a write to the workspace like any other. */
+export const writeAVaultSecretToAWorkspace: Gate = (rig) =>
+  send(rig, rig.workspaceId, {
+    kind: 'addToSet',
+    type: VAULT_ENTITY_TYPE,
+    id: VAULT_ID,
+    path: VAULT_PATH,
+    itemId: 'secret0001',
+    item: { id: 'secret0001', name: 'Written by the matrix' },
   });
 
 export const createAWorkspace: Gate = (rig) =>
