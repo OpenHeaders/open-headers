@@ -15,8 +15,8 @@ import { FILL_BLUE, STROKE, STROKE_BLUE, TEXT, TEXT_DIM } from './_shared';
 
 /**
  * Renders a chord chip with the kbd-key class so it visually
- * matches the keyboard hints used everywhere else (tour, footer,
- * docs pager). Falls back to a placeholder when no chord is bound.
+ * matches the keyboard hints used everywhere else (footer, docs
+ * pager). Falls back to a placeholder when no chord is bound.
  */
 const ChordChip: React.FC<{ chord: string; x: number; y: number }> = ({ chord, x, y }) => {
   const text = chord && chord.length > 0 ? chord : '—';

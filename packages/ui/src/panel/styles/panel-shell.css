@@ -333,13 +333,3 @@
 .dt-filter-hidden-note-close:hover {
   color: var(--dt-text);
 }
-
-/* ── Onboarding tour ────────────────────────────────────────────────
-   antd sizes .ant-tour-close as a fixed ~22px square; auto-size it
-   around the X icon so the hover highlight hugs the glyph. Scoped to
-   the panel root the tour portals into. */
-.dt-panel-root .ant-tour .ant-tour-section button.ant-tour-close {
-  width: auto;
-  height: auto;
-  padding: 4px;
-}

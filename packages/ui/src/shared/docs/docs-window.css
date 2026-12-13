@@ -364,8 +364,8 @@
   align-items: center;
   gap: 4px;
 }
-/* The arrow key beside the word — the onboarding tour's small key
- * (`.kbd-key`), carried here so it is drawn the same on every host. */
+/* The arrow key beside the word — the small key (`.kbd-key`), carried
+ * here so it is drawn the same on every host. */
 .oh-docs-pager-key {
   display: inline-flex;
   align-items: center;

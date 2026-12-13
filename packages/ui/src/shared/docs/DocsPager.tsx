@@ -1,7 +1,7 @@
 /**
- * The foot of a page: Previous and Next as the onboarding tour draws
- * its own pair — a small button, the arrow key that does the same
- * beside its word — each naming its page on hover.
+ * The foot of a page: Previous and Next, each a small button with the
+ * arrow key that does the same beside its word, naming its page on
+ * hover.
  */
 
 import { Button } from 'antd';

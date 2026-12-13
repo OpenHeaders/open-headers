@@ -75,7 +75,6 @@ import { InspectorDetailContent } from './components/InspectorDetailContent';
 import { InspectorEditorGroupRenderer } from './components/InspectorEditorGroupRenderer';
 import { OwnBodyCaptureProvider } from './components/OwnBodyCaptureProvider';
 import { MatchedRulesPanel } from './components/MatchedRulesPanel';
-import PanelOnboardingTour from './components/PanelOnboardingTour';
 import PanelStatusBar from './components/PanelStatusBar';
 import { PanelToolbar } from './components/PanelToolbar';
 import { useReloadPageShortcut } from './components/reload-page-shortcut';
@@ -394,9 +393,6 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
 
 /** No resource type picked: the Network list shows every type. */
 const NO_TYPES: ReadonlySet<string> = new Set();
-
-/** The tour comes up by itself on a first open: nothing here opens it again. */
-const tourClosed = (): void => {};
 
 function defaultColumns(): ReadonlySet<ColumnKey> {
   return new Set(DEFAULT_VISIBLE_COLUMNS);
@@ -1578,7 +1574,6 @@ function PanelContentReady({
           searchStatus={searchFooterStatus}
         />
 
-        <PanelOnboardingTour open={null} onClose={tourClosed} />
         <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
         <ReportIssueDialog />
         <HoverNames rootRef={shellRef} />

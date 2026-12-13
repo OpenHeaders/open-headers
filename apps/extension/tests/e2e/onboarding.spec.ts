@@ -1,6 +1,7 @@
 /**
  * The onboarding page of the built extension: its six cards, a way out
- * into the workspace, and the popup's key that opens it again.
+ * into the workspace, and the two ways that open it again — the popup's
+ * key and the gear of the DevTools panel.
  */
 
 import path from 'node:path';
@@ -85,6 +86,24 @@ test("the popup's Shift+T opens the page in a tab of its own", async () => {
   await expect(opened.locator('.onb-card h2')).toHaveText(TITLES[0], { timeout: 5_000 });
   await opened.close();
   await popup.close();
+});
+
+test('the gear\'s "Tour guide" in the DevTools panel opens the page in a tab of its own', async () => {
+  // No driver reaches a real DevTools window: the panel is opened as a page, on a tab of its own to inspect.
+  const inspected = await openOnboarding();
+  const tabId = await inspected.evaluate(async () => (await chrome.tabs.getCurrent())?.id);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/panel.html?ohInspectTabId=${tabId}`);
+  await panel.getByRole('button', { name: 'Settings menu', exact: true }).click();
+  const arriving = context.waitForEvent('page', { timeout: 5_000 });
+  // The gear's entries are buttons; the accessible name leads with the icon's own label.
+  await panel.getByRole('button', { name: /Tour guide$/ }).click();
+  const opened = await arriving;
+  await expect(opened).toHaveURL(onboardingUrl(), { timeout: 5_000 });
+  await expect(opened.locator('.onb-card h2')).toHaveText(TITLES[0], { timeout: 5_000 });
+  await opened.close();
+  await panel.close();
+  await inspected.close();
 });
 
 // Asked last: the install is long over, and every tab the legs above opened is closed.

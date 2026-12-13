@@ -390,7 +390,7 @@ const PanelStatusBar: React.FC<PanelStatusBarProps> = ({
           hasRealizableRule={hasRealizableDebugRule}
           pausedClassName="dt-resp-hide-lg"
         />
-        {/* Classed wrapper: the onboarding tour's finale anchors here. */}
+        {/* Classed wrapper: the Debug mode controls' own place in the bar. */}
         <span className="dt-footer-debug-cluster" style={{ display: 'inline-flex', alignItems: 'center' }}>
           <DebugModePill tabSource="inspected" onOpenDocs={handleOpenDocs} />
         </span>
