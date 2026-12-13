@@ -42,14 +42,6 @@ const toldToast = (): Locator => page.locator('.ant-notification-notice').filter
 const toldShow = (): Locator => page.getByTestId(`not-accepted-told-${workspaceId}-show`);
 const keptRows = (): Locator => page.getByTestId('not-accepted-row');
 
-/** One admin call that must succeed; its payload. */
-async function admin(call: Record<string, unknown>): Promise<{ ok: boolean; error?: string; userId?: string }> {
-  const [answer] = await server.adminOverWire([call]);
-  const payload = answer.payload as { ok: boolean; error?: string; userId?: string };
-  expect(payload.ok, payload.error).toBe(true);
-  return payload;
-}
-
 /** The name the server holds for the request. */
 async function nameAtTheServer(): Promise<string | undefined> {
   const { requests } = (await server.callTool('requests_list', {})) as {
@@ -92,15 +84,15 @@ test.beforeAll(async ({ browser }) => {
   workspaceId = listed.workspaces[0].id;
 
   // John is the server's admin: a server with none draws the setup card, not the sign-in form.
-  const john = await admin({
+  const john = await server.admin({
     type: 'oh.daemon.users.create',
     displayName: JOHN.name,
     email: JOHN.email,
     password: JOHN.password,
     grants: [{ workspaceId, role: 'owner' }],
   });
-  await admin({ type: 'oh.daemon.users.setDaemonAdmin', userId: john.userId, allowed: true });
-  const jane = await admin({
+  await server.admin({ type: 'oh.daemon.users.setDaemonAdmin', userId: john.userId, allowed: true });
+  const jane = await server.admin({
     type: 'oh.daemon.users.create',
     displayName: JANE.name,
     email: JANE.email,
@@ -135,7 +127,7 @@ test('W2 — with the browser offline, a rename stays on this device', async () 
 });
 
 test('W3 — made a reader meanwhile and online again: the rename is undone, the page says so, and Show opens the change kept in Not accepted', async () => {
-  await admin({ type: 'oh.daemon.users.grant', userId: memberId, workspaceId, role: 'viewer' });
+  await server.admin({ type: 'oh.daemon.users.grant', userId: memberId, workspaceId, role: 'viewer' });
 
   await page.context().setOffline(false);
   // A hovered toast never expires, and the one over Show must be this one.

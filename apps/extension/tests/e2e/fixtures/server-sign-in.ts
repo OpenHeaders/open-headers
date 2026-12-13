@@ -139,6 +139,19 @@ export async function signInToServer(session: WorkbenchSession, address: string,
   await expect(syncedRow(session, `http://${address}`).getByText('Connected', { exact: true })).toBeVisible();
 }
 
+/**
+ * Cut or restore the wire to a signed-in server: Connect / Disconnect on
+ * its row's ⋯ menu, in Settings' Sync page. `address` is host:port.
+ */
+export async function setServerRowConnected(session: WorkbenchSession, address: string, on: boolean): Promise<void> {
+  await openBackendSettings(session);
+  const row = syncedRow(session, `http://${address}`);
+  await row.getByTestId('synced-row-menu').click();
+  await session.page.getByRole('menuitem', { name: on ? 'Connect' : 'Disconnect', exact: true }).click();
+  await expect(row.getByText(on ? 'Connected' : 'Off', { exact: true })).toBeVisible({ timeout: 10_000 });
+  await closeSettings(session);
+}
+
 /** Switch this tab to the workspace a signed-in server shares — the switcher's row under the server's own header. */
 export async function switchToServerWorkspace(session: WorkbenchSession): Promise<void> {
   const { page } = session;

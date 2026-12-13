@@ -52,6 +52,13 @@ export interface TeamServerOptions {
   label: string;
 }
 
+/** What the admin plane answers a call that names a person. */
+export interface AdminAnswer {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly userId?: string;
+}
+
 export interface TeamServer {
   readonly port: number;
   readonly dataDir: string;
@@ -71,6 +78,8 @@ export interface TeamServer {
    * token, one request frame per call, its `:response` awaited in order.
    */
   adminOverWire(calls: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>>;
+  /** One admin call that must succeed; its payload. */
+  admin(call: Record<string, unknown>): Promise<AdminAnswer>;
   /** SIGTERM, once; the server's exit code. */
   stop(): Promise<number | null>;
   /** Everything the server wrote to its output so far. */
@@ -212,6 +221,13 @@ export async function startTeamServer({ port, label }: TeamServerOptions): Promi
     return responses;
   };
 
+  const admin: TeamServer['admin'] = async (call) => {
+    const [answer] = await adminOverWire([call]);
+    const payload = answer.payload as AdminAnswer;
+    expect(payload.ok, payload.error).toBe(true);
+    return payload;
+  };
+
   const stop: TeamServer['stop'] = () => {
     if (daemon.exitCode === null && !daemon.killed) daemon.kill('SIGTERM');
     return exited;
@@ -225,6 +241,7 @@ export async function startTeamServer({ port, label }: TeamServerOptions): Promi
     rpc,
     callTool,
     adminOverWire,
+    admin,
     stop,
     log: () => output.join(''),
   };

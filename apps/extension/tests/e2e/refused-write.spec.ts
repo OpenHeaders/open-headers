@@ -18,11 +18,10 @@ import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   closeSettings,
-  openBackendSettings,
   openWorkbench,
+  setServerRowConnected,
   signInToServer,
   switchToServerWorkspace,
-  syncedRow,
   type WorkbenchSession,
 } from './fixtures/server-sign-in';
 import { startTeamServer, type TeamServer } from './fixtures/team-server';
@@ -70,17 +69,6 @@ async function renameRule(name: string): Promise<void> {
   await page.keyboard.press('Enter');
   await expect(renameField()).toHaveCount(0);
   await expect(sidebarRule()).toContainText(name);
-}
-
-/** Connect / Disconnect on the server row's ⋯ menu, in Settings' Sync page. */
-async function setServerRowConnected(on: boolean): Promise<void> {
-  const open = workbenchSession();
-  await openBackendSettings(open);
-  const row = syncedRow(open, `http://${server.lanAddress}`);
-  await row.getByTestId('synced-row-menu').click();
-  await page.getByRole('menuitem', { name: on ? 'Connect' : 'Disconnect', exact: true }).click();
-  await expect(row.getByText(on ? 'Connected' : 'Off', { exact: true })).toBeVisible({ timeout: 10_000 });
-  await closeSettings(open);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -144,7 +132,7 @@ test("an owner connected to the server renames the team's rule, and the server h
 });
 
 test("with the server's row off, a rename stays on this device", async () => {
-  await setServerRowConnected(false);
+  await setServerRowConnected(workbenchSession(), server.lanAddress, false);
 
   await renameRule(NAME_HELD);
   expect(await nameAtTheServer()).toBe(NAME_SENT);
@@ -156,7 +144,7 @@ test('made a reader meanwhile and connected again: the rename is undone, the pag
   ]);
   expect(granted.payload).toEqual({ ok: true, updated: true });
 
-  await setServerRowConnected(true);
+  await setServerRowConnected(workbenchSession(), server.lanAddress, true);
   // A hovered toast never expires, and the one over Show must be this one.
   await page.mouse.move(0, 0);
 

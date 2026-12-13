@@ -40,6 +40,13 @@ export interface ServedServerOptions {
   label: string;
 }
 
+/** What the admin plane answers a call that names a person. */
+export interface AdminAnswer {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly userId?: string;
+}
+
 export interface ServedServer {
   /** Where the server answers, and the address a tab opens. */
   readonly origin: string;
@@ -50,6 +57,8 @@ export interface ServedServer {
    * token, one request frame per call, its `:response` awaited in order.
    */
   adminOverWire(calls: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>>;
+  /** One admin call that must succeed; its payload. */
+  admin(call: Record<string, unknown>): Promise<AdminAnswer>;
   /** Stop, merge `values` into what the server stores, and start again on them. */
   restartWith(values: Record<string, unknown>): Promise<void>;
   /** SIGTERM, and the exit awaited. */
@@ -199,6 +208,13 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
     return responses;
   };
 
+  const admin: ServedServer['admin'] = async (call) => {
+    const [answer] = await adminOverWire([call]);
+    const payload = answer.payload as AdminAnswer;
+    expect(payload.ok, payload.error).toBe(true);
+    return payload;
+  };
+
   const restartWith: ServedServer['restartWith'] = async (values) => {
     await stop();
     const envelope = JSON.parse(await readFile(storagePath, 'utf-8')) as { values: Record<string, unknown> };
@@ -208,5 +224,5 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
   };
 
   await start();
-  return { origin, callTool, adminOverWire, restartWith, stop, log: () => output.join('') };
+  return { origin, callTool, adminOverWire, admin, restartWith, stop, log: () => output.join('') };
 }
