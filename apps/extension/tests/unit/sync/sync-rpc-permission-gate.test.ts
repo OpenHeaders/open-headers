@@ -315,11 +315,13 @@ describe('sync-rpc permission gate', () => {
         code: 'permission-denied',
         scopeId: WS,
         capability: 'workspace.write',
+        act: 'workspace:update',
         workspaceId: WS,
         reason: 'no-workspace-role-assignment',
         mutationIds: [batch.mutations[0]?.mutationId],
       });
       const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === WS);
+      expect(gate?.act).toBe('workspace:update');
       expect(gate?.actorUserId).toBe(created.record.user.id);
       expect(gate?.decision).toEqual({ allow: false, reason: 'no-workspace-role-assignment' });
     });
@@ -343,6 +345,7 @@ describe('sync-rpc permission gate', () => {
         code: 'permission-denied',
         scopeId: WS,
         capability: 'workspace.write',
+        act: 'workspace:update',
         workspaceId: WS,
         reason: 'insufficient-workspace-role',
         mutationIds: [envelope.mutationId],

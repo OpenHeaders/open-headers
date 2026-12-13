@@ -46,21 +46,22 @@ export function whatAWorkspaceWriteAsks(
 
 export const ASKED_OF_THE_OPERATOR: InboundAsk = { capability: 'daemon.operator' };
 
-/** The two asks whose audit row and refusal name the act; every other is told by its capability alone. */
-const NAMED_BY_ITS_ACT: ReadonlySet<ActAsked['act']> = new Set(['workspace:delete', 'workspace:visibility']);
-
 function capabilityOf(act: ActAsked['act']): InboundAsk['capability'] {
   if (act === 'workspace:create') return 'workspace.create';
   if (act === 'workspace:visibility') return 'daemon.workspace-visibility';
   return 'workspace.write';
 }
 
-/** How one ask of a write to the workspace list is audited and, when not held, refused. */
+/** How one ask of a write to the workspace list is audited and, when not held, refused: a row an act, named. */
 export function listAskOf({ act, workspaceId }: ActAsked): InboundAsk {
-  return { capability: capabilityOf(act), ...(NAMED_BY_ITS_ACT.has(act) ? { act } : {}), workspaceId };
+  return { capability: capabilityOf(act), act, workspaceId };
 }
 
-/** How a workspace's batch is audited and refused: one decision, under the write's capability. */
-export function workspaceBatchAskOf(workspaceId: string): InboundAsk {
-  return { capability: 'workspace.write', workspaceId };
+/**
+ * How a workspace's batch is audited and refused: one decision, under the
+ * write's capability. A yes stands for every act the batch asked and names
+ * none; a no names the act not held.
+ */
+export function workspaceBatchAskOf(workspaceId: string, notHeld?: ActAsked): InboundAsk {
+  return { capability: 'workspace.write', ...(notHeld ? { act: notHeld.act } : {}), workspaceId };
 }

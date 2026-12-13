@@ -2,7 +2,8 @@
  * What a hub asks of a peer for one write: the mapping's answer, the
  * plain write of its workspace where the table judges no act, and the
  * operator alone for a list write that names no workspace. Then how each
- * ask is audited and refused — under the names the gate has always had.
+ * ask is audited and refused — under the names the gate has always had,
+ * with the act it asked.
  */
 
 import type { PriorOfWrite } from '@openheaders/core/identity';
@@ -145,13 +146,15 @@ describe("what a peer's write to the workspace list asks", () => {
 });
 
 describe("how a peer's ask is audited and refused", () => {
-  it('names the act for a delete and a change of who can see, and for no other ask of the list', () => {
+  it('names the act of every ask of the list, under the capability the gate has always audited it by', () => {
     expect(listAskOf({ act: 'workspace:update', workspaceId: WORKSPACE })).toEqual({
       capability: 'workspace.write',
+      act: 'workspace:update',
       workspaceId: WORKSPACE,
     });
     expect(listAskOf({ act: 'workspace:create', workspaceId: WORKSPACE })).toEqual({
       capability: 'workspace.create',
+      act: 'workspace:create',
       workspaceId: WORKSPACE,
     });
     expect(listAskOf({ act: 'workspace:delete', workspaceId: WORKSPACE })).toEqual({
@@ -169,5 +172,13 @@ describe("how a peer's ask is audited and refused", () => {
   it("tells a workspace's batch by the write's capability alone, and the operator's ask by no workspace", () => {
     expect(workspaceBatchAskOf(WORKSPACE)).toEqual({ capability: 'workspace.write', workspaceId: WORKSPACE });
     expect(ASKED_OF_THE_OPERATOR).toEqual({ capability: 'daemon.operator' });
+  });
+
+  it("names the act not held where a workspace's batch is refused", () => {
+    expect(workspaceBatchAskOf(WORKSPACE, { act: 'rule:update', workspaceId: WORKSPACE })).toEqual({
+      capability: 'workspace.write',
+      act: 'rule:update',
+      workspaceId: WORKSPACE,
+    });
   });
 });

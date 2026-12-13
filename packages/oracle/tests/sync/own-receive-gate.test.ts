@@ -100,20 +100,20 @@ describe("the inbound bridge's gate", () => {
     });
   });
 
-  it('asks a peer a hub judges whether they may write it, and names no act', async () => {
+  it('asks a peer a hub judges whether they may write it, and names the act a refused one did not hold', async () => {
     await receive(aBatchFromTheBackEnd(), { snapshot: aPeerWith('viewer'), userId: PEER_USER_ID });
 
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({
       actorUserId: PEER_USER_ID,
       capability: 'workspace.write',
+      act: 'rule:update',
       workspaceId: WORKSPACE,
       decision: { allow: false, reason: 'insufficient-workspace-role' },
     });
-    expect(audits[0]?.act).toBeUndefined();
   });
 
-  it("admits a peer's write through an editor's grant", async () => {
+  it("admits a peer's write through an editor's grant, its one row naming no act", async () => {
     await receive(aBatchFromTheBackEnd(), { snapshot: aPeerWith('editor'), userId: PEER_USER_ID });
 
     expect(audits).toHaveLength(1);

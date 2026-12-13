@@ -103,7 +103,10 @@ function judgeListBatch(batch: MutationBatch, actor: InboundMutationActor, prior
   return { refusal: null, createdWorkspaceIds: [...created], visibilityChangedWorkspaceIds: [...flipped] };
 }
 
-/** A workspace's batch is one decision and one audit row: every act its writes ask must be held. */
+/**
+ * A workspace's batch is one decision and one audit row: every act its
+ * writes ask must be held, and a no names the one that was not.
+ */
 function judgeWorkspaceBatch(
   batch: MutationBatch,
   scope: string,
@@ -114,7 +117,10 @@ function judgeWorkspaceBatch(
   for (const { body } of batch.mutations) {
     for (const one of whatAWorkspaceWriteAsks(scope, body, prior)) asked.set(one.act, one);
   }
-  const { decision } = judgeBatchByItsWrites(actor.snapshot, { asked: [...asked.values()], operatorAlone: false });
-  const refusal = audited(actor, workspaceBatchAskOf(scope), decision);
+  const { decision, refused } = judgeBatchByItsWrites(actor.snapshot, {
+    asked: [...asked.values()],
+    operatorAlone: false,
+  });
+  const refusal = audited(actor, workspaceBatchAskOf(scope, refused), decision);
   return refusal === null ? NOTHING_MADE_OR_FLIPPED : { refusal };
 }

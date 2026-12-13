@@ -449,12 +449,18 @@ describe('applyInboundMutationBatch', () => {
       });
 
       expect(answer).toEqual({
-        refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+        refused: {
+          capability: 'workspace.write',
+          act: 'rule:create',
+          workspaceId: wsId,
+          reason: 'insufficient-workspace-role',
+        },
         scopeId: wsId,
         mutationIds: batch.mutations.map((env) => env.mutationId),
       });
       const writeGate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
       expect(writeGate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
+      expect(writeGate?.act).toBe('rule:create');
       expect(writeGate?.actorUserId).toBe(PEER_USER_ID);
       for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
       const oracle = getOracleForCurrentWorkspace();
@@ -608,12 +614,18 @@ describe('applyInboundMutationBatch', () => {
         });
         expect(answer).toEqual({
           // The refusal names the workspace renamed; its write lives in the list's scope.
-          refused: { capability: 'workspace.write', workspaceId: wsId, reason: 'insufficient-workspace-role' },
+          refused: {
+            capability: 'workspace.write',
+            act: 'workspace:update',
+            workspaceId: wsId,
+            reason: 'insufficient-workspace-role',
+          },
           scopeId: EXTENSION_WORKSPACE_GLOBAL_SCOPE,
           mutationIds: [batch.mutations[0]!.mutationId],
         });
         const gate = audits.find((a) => a.capability === 'workspace.write' && a.workspaceId === wsId);
         expect(gate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
+        expect(gate?.act).toBe('workspace:update');
         expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
       } finally {
         resetAuditSink();
@@ -761,7 +773,7 @@ describe('applyInboundMutationBatch', () => {
         const batch = { batchId: 'b-global-del-3', mutations: [slotReplace(at), rowRemoval(at + 1, wsId)] };
         await applyInboundMutationBatch(batch, { snapshot: makePeerSnapshot('editor'), userId: PEER_USER_ID });
         expect(audits.filter((a) => a.workspaceId === wsId).map((a) => [a.act, a.decision.allow])).toEqual([
-          [undefined, true],
+          ['workspace:update', true],
           ['workspace:delete', false],
         ]);
         for (const env of batch.mutations) expect(hasRecentlyApplied(env.mutationId)).toBe(false);
@@ -803,6 +815,7 @@ describe('applyInboundMutationBatch', () => {
         expect(answer).toEqual({
           refused: {
             capability: 'workspace.create',
+            act: 'workspace:create',
             workspaceId: 'ws-created-a',
             reason: 'workspace-create-not-granted',
           },
@@ -811,6 +824,7 @@ describe('applyInboundMutationBatch', () => {
         });
         const gate = audits.find((a) => a.capability === 'workspace.create');
         expect(gate?.decision).toEqual({ allow: false, reason: 'workspace-create-not-granted' });
+        expect(gate?.act).toBe('workspace:create');
         expect(gate?.workspaceId).toBe('ws-created-a');
         expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
         expect(getWorkspace('ws-created-a')).toBeNull();
@@ -928,7 +942,7 @@ describe('applyInboundMutationBatch', () => {
           expect(gate?.act).toBe('workspace:visibility');
           expect(gate?.workspaceId).toBe(wsId);
           expect(gate?.actorUserId).toBe(PEER_USER_ID);
-          expect(audits.find((a) => a.capability === 'workspace.write')?.act).toBeUndefined();
+          expect(audits.find((a) => a.capability === 'workspace.write')?.act).toBe('workspace:update');
           expect(hasRecentlyApplied(batch.mutations[0]!.mutationId)).toBe(false);
           expect(flipped).toEqual([]);
         } finally {

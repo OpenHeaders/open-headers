@@ -284,6 +284,7 @@ describe('RBAC at the gate — two users over real sockets', () => {
       code: 'permission-denied',
       scopeId: WS_ID,
       capability: 'workspace.write',
+      act: 'rule:create',
       workspaceId: WS_ID,
       reason: 'insufficient-workspace-role',
       mutationIds: viewerBatch.mutations.map((env) => env.mutationId),
@@ -291,6 +292,7 @@ describe('RBAC at the gate — two users over real sockets', () => {
     expect(oracle?.materializeOne(RULE_ENTITY_TYPE, viewerRuleUid)).toBeFalsy();
     const viewerGate = audits.find((a) => a.capability === 'workspace.write' && a.actorUserId === viewer.user.id);
     expect(viewerGate?.decision).toEqual({ allow: false, reason: 'insufficient-workspace-role' });
+    expect(viewerGate?.act).toBe('rule:create');
     // Deny never tears the socket down.
     expect(viewerClient.readyState).toBe(WebSocket.OPEN);
     expect(server.connectedCount()).toBe(2);
