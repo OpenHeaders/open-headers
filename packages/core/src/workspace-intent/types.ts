@@ -21,7 +21,7 @@ export type { WorkspaceIntent, WorkspaceIntentKind };
  * e.g. a devpanel intent prefers the workspace tab attached to the
  * devpanel's host window.
  */
-export type IntentCallerSurface = 'popup' | 'sidepanel' | 'devpanel' | 'workspace';
+export type IntentCallerSurface = 'popup' | 'sidepanel' | 'devpanel' | 'workspace' | 'onboarding';
 
 export interface IntentCallerContext {
   /** Surface the intent originated from, if determinable. */

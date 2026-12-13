@@ -87,6 +87,10 @@
       "import": "./src/popup/*",
       "default": "./dist/popup/*.js"
     },
+    "./onboarding/*": {
+      "import": "./src/onboarding/*",
+      "default": "./dist/onboarding/*.js"
+    },
     "./context": {
       "import": "./src/context/index.ts",
       "default": "./dist/context/index.js"

@@ -9,6 +9,7 @@
 import type { Catalog } from '../../types';
 import { desktop } from './desktop';
 import { extension } from './extension';
+import { onboarding } from './onboarding';
 import { panel } from './panel';
 import { panelConsole } from './panel-console';
 import { panelDocs } from './panel-docs';
@@ -72,6 +73,7 @@ import { workbenchVariables } from './workbench-variables';
 export const es: Catalog = {
   ...desktop,
   ...extension,
+  ...onboarding,
   ...panel,
   ...panelConsole,
   ...panelDocs,

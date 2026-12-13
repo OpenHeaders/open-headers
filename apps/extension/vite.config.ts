@@ -647,6 +647,7 @@ export default defineConfig({
         delay: path.resolve(__dirname, 'delay.html'),
         devtools: path.resolve(__dirname, 'devtools.html'),
         panel: path.resolve(__dirname, 'panel.html'),
+        onboarding: path.resolve(__dirname, 'onboarding.html'),
         // Offscreen document + script sandbox page (ARCHITECTURE §19).
         // `sandbox.html` is declared in manifest.json > `sandbox.pages`,
         // which serves it with a unique origin: it may compile the

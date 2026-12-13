@@ -2,6 +2,7 @@
 
 import { readEditedRequest, readStreamSendMessage } from '@openheaders/core/request-lifecycle';
 import type { ViewMode } from '@openheaders/core/types';
+import type { IntentCallerSurface } from '@openheaders/core/workspace-intent';
 import { runtime as browserRuntime, tabs } from '@utils/browser-api';
 import { logger } from '@utils/logger';
 import { getViewModeController } from '@/background/view-mode/controller';
@@ -33,7 +34,7 @@ export const navigationHandlers: HandlerMap = {
     const payload = message as unknown as {
       intent?: unknown;
       callerContext?: {
-        surface?: 'popup' | 'sidepanel' | 'devpanel' | 'workspace';
+        surface?: IntentCallerSurface;
         callerWindowId?: number;
         callerWorkspaceId?: string;
       };

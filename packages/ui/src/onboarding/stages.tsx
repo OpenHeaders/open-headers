@@ -1,0 +1,198 @@
+/**
+ * What each card holds between its heading and its buttons: a mark, a
+ * heading, a sentence and the sketches that show the thing.
+ */
+
+import { AppstoreOutlined, BugOutlined, SisternodeOutlined } from '@ant-design/icons';
+import { hostAssets } from '@openheaders/core/assets';
+import { useT } from '@openheaders/ui/context/LocaleContext';
+import { ApiRequestsIcon, RequestRulesIcon } from '@openheaders/ui/shared/icons';
+import type React from 'react';
+import type { OnboardingStepId } from './flow';
+import BrowserPinSketch from './sketches/BrowserPinSketch';
+import { InspectAction, InspectWindow } from './sketches/InspectSketch';
+import MqttSketch from './sketches/MqttSketch';
+import NetworkSketch from './sketches/NetworkSketch';
+import type { NetworkLine } from './sketches/parts';
+import RequestSketch from './sketches/RequestSketch';
+import RuleSketch from './sketches/RuleSketch';
+import WorkflowSketch from './sketches/WorkflowSketch';
+import WorkspaceSketch from './sketches/WorkspaceSketch';
+
+const logoUrl = hostAssets.resolveUrl('images/logo-pixel.svg');
+
+const REFUSED: readonly NetworkLine[] = [
+  { name: 'me', status: 401, type: 'xhr', time: '4 ms' },
+  { name: 'orders', status: 401, type: 'xhr', time: '2 ms' },
+];
+const LET_IN: readonly NetworkLine[] = [
+  { name: 'me', status: 200, type: 'xhr', time: '4 ms' },
+  { name: 'orders', status: 200, type: 'xhr', time: '1 ms' },
+];
+
+export interface StageProps {
+  /** Whether the toolbar holds the button; null where the browser cannot say. */
+  pinned: boolean | null;
+}
+
+const Heading: React.FC<{ mark: React.ReactNode; title: string; text: string }> = ({ mark, title, text }) => (
+  <>
+    {mark}
+    <h2 className="onb-serif">{title}</h2>
+    <p className="onb-text">{text}</p>
+  </>
+);
+
+const Tile: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="onb-mark is-tile">{children}</span>
+);
+
+const PinStage: React.FC<StageProps> = ({ pinned }) => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={<img className="onb-mark is-logo" src={logoUrl} alt="" />}
+        title={t('onboarding.pin.title')}
+        text={t('onboarding.pin.text')}
+      />
+      <div className="onb-two">
+        <div>
+          <ol className="onb-pinsteps">
+            <li>{t('onboarding.pin.step1')}</li>
+            <li>{t('onboarding.pin.step2')}</li>
+          </ol>
+          {pinned !== null && (
+            <div className={`onb-pinstate${pinned ? ' is-on' : ''}`} data-testid="onboarding-pin-state">
+              <i />
+              {t(pinned ? 'onboarding.pin.pinned' : 'onboarding.pin.notPinned')}
+            </div>
+          )}
+        </div>
+        <BrowserPinSketch pinned={pinned === true} />
+      </div>
+    </>
+  );
+};
+
+const RulesStage: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={<RequestRulesIcon className="onb-mark" />}
+        title={t('onboarding.rules.title')}
+        text={t('onboarding.rules.text')}
+      />
+      <div className="onb-prog">
+        <div className="onb-prog-l" style={{ '--onb-prog-dot': 'var(--onb-bad)' } as React.CSSProperties}>
+          {t('onboarding.rules.before')}
+          <span className="onb-fact is-bad">401 Unauthorized</span>
+        </div>
+        <NetworkSketch lines={REFUSED} site />
+        <div className="onb-prog-l" style={{ '--onb-prog-dot': 'var(--onb-blue)' } as React.CSSProperties}>
+          {t('onboarding.rules.turnOn')}
+          <span className="onb-fact">{t('onboarding.rules.turnOnFact')}</span>
+        </div>
+        <RuleSketch value="oh_live_4f1c9a27d0" />
+        <div className="onb-prog-l is-last" style={{ '--onb-prog-dot': 'var(--onb-ok)' } as React.CSSProperties}>
+          {t('onboarding.rules.after')}
+          <span className="onb-fact is-ok">{t('onboarding.rules.afterFact')}</span>
+        </div>
+        <NetworkSketch lines={LET_IN} site />
+      </div>
+    </>
+  );
+};
+
+const InspectStage: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={
+          <Tile>
+            <BugOutlined />
+          </Tile>
+        }
+        title={t('onboarding.inspect.title')}
+        text={t('onboarding.inspect.text')}
+      />
+      <div className="onb-stack">
+        <div className="onb-insp-top">
+          <InspectAction />
+          <span>{t('onboarding.inspect.where')}</span>
+        </div>
+        <InspectWindow />
+      </div>
+    </>
+  );
+};
+
+const RequestsStage: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={<ApiRequestsIcon className="onb-mark" />}
+        title={t('onboarding.requests.title')}
+        text={t('onboarding.requests.text')}
+      />
+      <div className="onb-duo">
+        <div>
+          <span className="onb-label">{t('onboarding.requests.httpLabel')}</span>
+          <RequestSketch />
+        </div>
+        <div>
+          <span className="onb-label">{t('onboarding.requests.mqttLabel')}</span>
+          <MqttSketch />
+        </div>
+      </div>
+    </>
+  );
+};
+
+const WorkflowsStage: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={
+          <Tile>
+            <SisternodeOutlined />
+          </Tile>
+        }
+        title={t('onboarding.workflows.title')}
+        text={t('onboarding.workflows.text')}
+      />
+      <div className="onb-stack">
+        <WorkflowSketch />
+      </div>
+    </>
+  );
+};
+
+const WorkspaceStage: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Heading
+        mark={<AppstoreOutlined className="onb-mark" />}
+        title={t('onboarding.workspace.title')}
+        text={t('onboarding.workspace.text')}
+      />
+      <div className="onb-stack">
+        <WorkspaceSketch />
+      </div>
+    </>
+  );
+};
+
+export const STAGES: Record<OnboardingStepId, React.FC<StageProps>> = {
+  pin: PinStage,
+  rules: RulesStage,
+  inspect: InspectStage,
+  requests: RequestsStage,
+  workflows: WorkflowsStage,
+  workspace: WorkspaceStage,
+};

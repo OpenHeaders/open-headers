@@ -109,6 +109,7 @@ import { runNmBootstrap } from './modules/nm-bootstrap';
 import { installNmWatchSentinel } from './modules/nm-watch-sentinel';
 import { reconcileOAuthSchedules, startOAuthScheduler } from './modules/oauth-refresh-scheduler';
 import { hydrateObservabilityLog, recordLog } from './modules/observability-log';
+import { openOnboardingAtInstall } from './modules/onboarding-open';
 import { auditHostPermissions } from './modules/permissions-audit';
 import { initProductTelemetry } from './modules/product-telemetry';
 import { precompileRulePatterns, rehydrateTabTracking, restoreTrackingState } from './modules/request-tracker';
@@ -496,6 +497,7 @@ runtime.onInstalled.addListener((details: chrome.runtime.InstalledDetails) => {
     isFirefox ? 'Firefox' : isChrome ? 'Chrome' : isEdge ? 'Edge' : isSafari ? 'Safari' : 'Unknown',
   );
   void initializeExtension();
+  void openOnboardingAtInstall(details);
 });
 
 logger.info('Background', 'Background script started');

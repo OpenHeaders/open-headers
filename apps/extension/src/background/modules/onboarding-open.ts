@@ -1,0 +1,40 @@
+/**
+ * The onboarding page of a new install: `onboarding.html`, opened in a
+ * tab once, when a person has just added the extension themselves.
+ *
+ * An update opens nothing. Nor does a build loaded from a folder (a
+ * developer's, and every driven spec's) or one an administrator's
+ * policy put there: nobody chose to meet the product in that moment.
+ * Where the browser cannot say how the extension arrived, the page
+ * opens.
+ */
+
+import { runtime, tabs } from '@utils/browser-api';
+import { logger } from '@utils/logger';
+import { getBrowserAPI } from '@/types/browser';
+
+export const ONBOARDING_PAGE = 'onboarding.html';
+
+/** How the extension arrived, in the browser's own words; null where it has none. */
+export type InstallType = chrome.management.ExtensionInfo['installType'] | null;
+
+export function opensOnboarding(reason: chrome.runtime.InstalledDetails['reason'], installType: InstallType): boolean {
+  if (reason !== 'install') return false;
+  return installType !== 'development' && installType !== 'admin';
+}
+
+async function readInstallType(): Promise<InstallType> {
+  try {
+    const self = await getBrowserAPI().management?.getSelf?.();
+    return self?.installType ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function openOnboardingAtInstall(details: chrome.runtime.InstalledDetails): Promise<void> {
+  const installType = await readInstallType();
+  if (!opensOnboarding(details.reason, installType)) return;
+  logger.info('Background', 'Opening the onboarding page for a new install');
+  await tabs.create({ url: runtime.getURL(ONBOARDING_PAGE) });
+}
