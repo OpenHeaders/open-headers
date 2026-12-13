@@ -20,9 +20,13 @@ const TITLES = [
   'It all lives in the workspace',
 ];
 
+/** How long a would-be onboarding tab is given to land after the build is loaded. */
+const INSTALL_SETTLE_MS = 2_000;
+
 let context: BrowserContext;
 let extensionId: string;
 let errors: string[];
+let loadedAt: number;
 
 const onboardingUrl = (): string => `chrome-extension://${extensionId}/onboarding.html`;
 
@@ -42,6 +46,7 @@ async function onboardingTabsInFront(): Promise<boolean[]> {
 
 test.beforeAll(async () => {
   context = await launchExtensionContext('', extensionPath);
+  loadedAt = Date.now();
   const serviceWorker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
   extensionId = serviceWorker.url().split('/')[2];
 });
@@ -120,7 +125,10 @@ test('the gear\'s "Tour guide" in the DevTools panel opens the page in a tab of 
   await inspected.close();
 });
 
-// Asked last: the install is long over, and every tab the legs above opened is closed.
-test('a build loaded from a folder opened no onboarding tab by itself', () => {
+// Asked last: every tab the legs above opened is closed. After a failed leg the build has only
+// just been loaded again, so a would-be tab is given its beat to land before counting.
+test('a build loaded from a folder opened no onboarding tab by itself', async () => {
+  const stillLanding = loadedAt + INSTALL_SETTLE_MS - Date.now();
+  if (stillLanding > 0) await new Promise((resolve) => setTimeout(resolve, stillLanding));
   expect(context.pages().filter((page) => page.url() === onboardingUrl())).toHaveLength(0);
 });
