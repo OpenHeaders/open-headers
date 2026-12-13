@@ -6,7 +6,13 @@ import {
   setOutboundEchoGuard,
   setOutboundReachGuard,
 } from '@openheaders/oracle/sync';
-import { setPendingOutQueue } from '@openheaders/oracle/sync/client/mutation-forwarder';
+import {
+  dropQueuedWrites,
+  setPendingOutQueue,
+  setWithheldWritesSink,
+} from '@openheaders/oracle/sync/client/mutation-forwarder';
+import { setMutationReplyRefusalSink } from '@openheaders/oracle/sync/client/mutation-reply-receiver';
+import { createRefusedWritesSink } from '@openheaders/oracle/sync/refusal';
 import {
   getSyncPersistenceProvider,
   setSyncPersistenceProvider,
@@ -40,6 +46,11 @@ export function installHostAdapters(): void {
 
   const pendingOutQueue = getSyncPersistenceProvider().createPendingOutQueue?.() ?? null;
   setPendingOutQueue(pendingOutQueue);
+
+  // One sink takes what the leave gate withholds and what a back end's reply refuses.
+  const refusalSink = createRefusedWritesSink({ dropQueued: dropQueuedWrites });
+  setWithheldWritesSink(refusalSink);
+  setMutationReplyRefusalSink(refusalSink);
 
   const activityLog = getSyncPersistenceProvider().createActivityLog?.() ?? null;
   setActivityLog(activityLog);

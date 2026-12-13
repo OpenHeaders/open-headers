@@ -14,9 +14,10 @@
  */
 
 import { getOrgBackendBindings } from '@openheaders/core/identity';
-import type { StateVector } from '@openheaders/core/sync';
+import type { MutationEnvelope, StateVector } from '@openheaders/core/sync';
 import type { OracleSyncBroadcastEvent } from '../host-hooks';
 import type { PendingOutQueue } from '../pending-out-queue';
+import type { RefusedWritesSink } from '../refusal/refused-writes';
 import { isBackendConnected, sendToBackend } from './backend-connection-manager';
 import { createOutboundMutationPlane } from './mutation-outbound-plane';
 
@@ -43,6 +44,24 @@ export function setPendingOutQueue(queue: PendingOutQueue | null): void {
  */
 export function setOutboundSyncFailureObserver(fn: ((kind: 'enqueue' | 'flush') => void) | null): void {
   plane.setFailureObserver(fn);
+}
+
+/**
+ * Install the sink of the writes the leave gate withholds from the
+ * host's person — see {@link OutboundMutationPlane.setWithheldSink}.
+ * Called once by host boot wiring; without it a withheld write is
+ * dropped in silence.
+ */
+export function setWithheldWritesSink(sink: RefusedWritesSink | null): void {
+  plane.setWithheldSink(sink);
+}
+
+/**
+ * Take the queued writes `names` picks out of the cursor of the backend
+ * `orgId` routes to — see {@link OutboundMutationPlane.dropQueued}.
+ */
+export function dropQueuedWrites(orgId: string, names: (envelope: MutationEnvelope) => boolean): Promise<number> {
+  return plane.dropQueued(orgId, names);
 }
 
 /** Forward one locally-committed envelope to its Org's backend (or queue it). */

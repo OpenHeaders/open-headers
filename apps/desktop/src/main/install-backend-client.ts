@@ -46,8 +46,14 @@ import {
 } from '@openheaders/oracle/sync/client/backend-connection-manager';
 import { installBackendStatusReporters } from '@openheaders/oracle/sync/client/backend-status-reporters';
 import { installBackendSyncPlane, type SyncWiring } from '@openheaders/oracle/sync/client/backend-sync-plane';
-import { setPendingOutQueue } from '@openheaders/oracle/sync/client/mutation-forwarder';
+import {
+  dropQueuedWrites,
+  setPendingOutQueue,
+  setWithheldWritesSink,
+} from '@openheaders/oracle/sync/client/mutation-forwarder';
+import { setMutationReplyRefusalSink } from '@openheaders/oracle/sync/client/mutation-reply-receiver';
 import { setSyncStatusRollupSink } from '@openheaders/oracle/sync/client/sync-status-aggregate';
+import { createRefusedWritesSink } from '@openheaders/oracle/sync/refusal';
 import { getSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import { onWorkspaceStoreChange } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { report as reportStatus } from '@openheaders/ui/shared/status/store';
@@ -160,6 +166,11 @@ export async function installBackendClient(config: InstallBackendClientConfig): 
   // One log, one cursor per backend (routing invariant 3) on the same
   // SQLite persistence the spine installed.
   setPendingOutQueue(getSyncPersistenceProvider().createPendingOutQueue?.() ?? null);
+
+  // One sink takes what the leave gate withholds and what a back end's reply refuses.
+  const refusalSink = createRefusedWritesSink({ dropQueued: dropQueuedWrites });
+  setWithheldWritesSink(refusalSink);
+  setMutationReplyRefusalSink(refusalSink);
 
   // The `__global__` workspace list lands as MUTATION frames applied
   // asynchronously — re-enumerate consumed workspaces (and re-check the

@@ -5,10 +5,18 @@
  * the pending-out queue keeps one cursor per backend.
  */
 
+import { applyBackendActsMessage } from '@openheaders/core/backends';
+import {
+  KNOWN_ACTS,
+  refreshIdentitySnapshotFromHostStorage,
+  setWorkspaceOrgsProvider,
+  wholeActsMessage,
+} from '@openheaders/core/identity';
 import { SYNC_MUTATION_TYPE } from '@openheaders/core/protocol';
 import type { Org } from '@openheaders/core/types';
 import type { OracleSyncBroadcastEvent } from '@openheaders/oracle/sync';
 import { __resetOutboundGateForTests, InMemoryPendingOutQueue, setOutboundEchoGuard } from '@openheaders/oracle/sync';
+import type { RefusedWrites } from '@openheaders/oracle/sync/refusal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMock = vi.fn<(backendId: string, data: Record<string, unknown>) => boolean>(() => true);
@@ -26,10 +34,12 @@ vi.mock('@openheaders/oracle/sync/client/backend-connection-manager', () => ({
 import {
   __getDroppedNoQueueCount,
   __resetMutationForwarderForTests,
+  dropQueuedWrites,
   flushPendingOutToBackend,
   forwardMutationToBackend,
   setOutboundSyncFailureObserver,
   setPendingOutQueue,
+  setWithheldWritesSink,
 } from '@openheaders/oracle/sync/client/mutation-forwarder';
 import { installSyntheticIdentityForTests, TEST_BACKEND_ID } from './sync/_identity-test-setup';
 
@@ -72,6 +82,7 @@ beforeEach(async () => {
 afterEach(() => {
   __resetMutationForwarderForTests();
   __resetOutboundGateForTests();
+  setWorkspaceOrgsProvider(null);
   teardownIdentity();
 });
 
@@ -214,6 +225,44 @@ describe('flushPendingOutToBackend', () => {
     expect(sendMock.mock.calls.every((c) => c[0] === TEST_BACKEND_ID)).toBe(true);
     expect(await queue.has('backend-other', 'm-foreign')).toBe(true);
     expect(await queue.size(TEST_BACKEND_ID)).toBe(0);
+  });
+});
+
+describe('setWithheldWritesSink', () => {
+  it('hands the sink a write the leave gate withholds from the person, and sends nothing', async () => {
+    setWorkspaceOrgsProvider(() => new Map([['ws-1', CONSUMED_TEST_ORG.id]]));
+    await applyBackendActsMessage(
+      TEST_BACKEND_ID,
+      wholeActsMessage({ known: KNOWN_ACTS, server: [], lists: [['workspace:read']], workspaces: { 'ws-1': 0 } }),
+    );
+    await refreshIdentitySnapshotFromHostStorage();
+    const taken: RefusedWrites[][] = [];
+    setWithheldWritesSink(async (refused) => {
+      taken.push([...refused]);
+    });
+
+    forwardMutationToBackend(event());
+
+    expect(taken).toMatchObject([[{ scopeId: 'ws-1', mutationIds: ['m-1'] }]]);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('dropQueuedWrites', () => {
+  it("takes the named writes out of the cursor of the Org's backend, and none for an Org bound nowhere", async () => {
+    const queue = new InMemoryPendingOutQueue();
+    setPendingOutQueue(queue);
+    sendMock.mockReturnValue(false);
+    forwardMutationToBackend(eventWith('m-a', 1_000));
+    forwardMutationToBackend(eventWith('m-b', 2_000));
+    await vi.waitFor(async () => expect(await queue.size(TEST_BACKEND_ID)).toBe(2));
+
+    expect(await dropQueuedWrites(CONSUMED_TEST_ORG.id, (envelope) => envelope.mutationId === 'm-a')).toBe(1);
+    expect(await queue.has(TEST_BACKEND_ID, 'm-a')).toBe(false);
+    expect(await queue.has(TEST_BACKEND_ID, 'm-b')).toBe(true);
+
+    expect(await dropQueuedWrites('org-bound-nowhere', () => true)).toBe(0);
+    expect(await queue.size(TEST_BACKEND_ID)).toBe(1);
   });
 });
 

@@ -139,6 +139,15 @@ export function attachGlobalWorkspaceCoordRunner(deps: {
 }
 
 /**
+ * Resolves once the coordination runner has ended every pass a commit
+ * to the list or the pointer has started by now — a purge a removal
+ * left has then run. Resolved at once where no runner is attached.
+ */
+export function whenGlobalWorkspaceCoordRunnerAtRest(): Promise<void> {
+  return state?.workspaceCoordRunner?.atRest() ?? Promise.resolve();
+}
+
+/**
  * Direct oracle access for SW-internal consumers (workspace-store's
  * write path emits mutations through this rather than the bridge layer
  * — they're already in-process). Returns null when the service hasn't

@@ -16,9 +16,10 @@
 
 import { getOrgBackendBindings } from '@openheaders/core/identity';
 import { SYNC_AWARENESS_PRESENCE_TYPE } from '@openheaders/core/protocol';
-import type { StateVector } from '@openheaders/core/sync';
+import type { MutationEnvelope, StateVector } from '@openheaders/core/sync';
 import type { OracleAwarenessBroadcast, OracleSyncBroadcastEvent, PendingOutQueue } from '@openheaders/oracle/sync';
 import { createOutboundMutationPlane } from '@openheaders/oracle/sync/client/mutation-outbound-plane';
+import type { RefusedWritesSink } from '@openheaders/oracle/sync/refusal';
 import { getWorkspace } from '@openheaders/oracle/workspace/extension-workspace-store';
 import { WEB_DAEMON_BACKEND_ID } from './web-backend-id';
 
@@ -46,6 +47,20 @@ const plane = createOutboundMutationPlane({
 /** Install the pending-out queue. Called once by host boot wiring. */
 export function setWirePendingOutQueue(queue: PendingOutQueue | null): void {
   plane.setPendingOutQueue(queue);
+}
+
+/**
+ * Install the sink of the writes the leave gate withholds from the
+ * tab's person. Called once by host boot wiring; without it a withheld
+ * write is dropped in silence.
+ */
+export function setWireWithheldSink(sink: RefusedWritesSink | null): void {
+  plane.setWithheldSink(sink);
+}
+
+/** Take the queued writes `names` picks out of the pending-out cursor — the writes of a workspace that left this tab. */
+export function dropQueuedOverWire(orgId: string, names: (envelope: MutationEnvelope) => boolean): Promise<number> {
+  return plane.dropQueued(orgId, names);
 }
 
 /** Forward one locally-committed envelope up the wire (or queue it). */

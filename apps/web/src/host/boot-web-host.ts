@@ -41,6 +41,8 @@ import {
   setOutboundEchoGuard,
   setOutboundReachGuard,
 } from '@openheaders/oracle/sync';
+import { setMutationReplyRefusalSink } from '@openheaders/oracle/sync/client/mutation-reply-receiver';
+import { createRefusedWritesSink } from '@openheaders/oracle/sync/refusal';
 import { setSyncPersistenceProvider } from '@openheaders/oracle/sync/sync-persistence-provider';
 import {
   bootstrap as bootstrapWorkspaces,
@@ -61,7 +63,13 @@ import { installTabWorkflowBroadcasts } from './tab-workflows-rpc';
 import { WEB_DAEMON_BACKEND_ID } from './web-backend-id';
 import { broadcastLocal } from './web-broadcast';
 import { isServedOriginLoopback } from './wire-inbound';
-import { forwardAwarenessOverWire, forwardMutationOverWire, setWirePendingOutQueue } from './wire-outbound';
+import {
+  dropQueuedOverWire,
+  forwardAwarenessOverWire,
+  forwardMutationOverWire,
+  setWirePendingOutQueue,
+  setWireWithheldSink,
+} from './wire-outbound';
 
 const SCOPE = 'boot-web-host';
 
@@ -91,6 +99,10 @@ export async function bootWebHost(): Promise<void> {
   setOutboundEchoGuard(hasRecentlyApplied);
   setOutboundReachGuard(() => !isServedOriginLoopback());
   setWirePendingOutQueue(syncPersistence.createPendingOutQueue?.() ?? null);
+  // One sink takes what the leave gate withholds and what the daemon's reply refuses.
+  const refusalSink = createRefusedWritesSink({ dropQueued: dropQueuedOverWire });
+  setWireWithheldSink(refusalSink);
+  setMutationReplyRefusalSink(refusalSink);
   await hydrateDaemonToken();
 
   // U1.6 / U1.7 — materialize the synthetic identity-row tuple before

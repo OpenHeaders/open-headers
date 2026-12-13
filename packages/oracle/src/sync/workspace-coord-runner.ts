@@ -88,6 +88,8 @@ export interface WorkspaceCoordRunnerConfig {
 }
 
 export interface WorkspaceCoordRunner {
+  /** Resolves once every pass a broadcast has started by now has ended. Never rejects. */
+  atRest(): Promise<void>;
   /** Tear down the broadcast subscription. Idempotent. */
   dispose(): void;
 }
@@ -133,6 +135,7 @@ export function createWorkspaceCoordRunner(config: WorkspaceCoordRunnerConfig): 
   });
 
   return {
+    atRest: () => queue,
     dispose() {
       unsubscribe();
     },

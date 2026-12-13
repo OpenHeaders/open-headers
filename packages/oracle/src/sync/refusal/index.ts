@@ -13,6 +13,7 @@ export { applyNotAcceptedEntriesAgain } from './not-accepted/apply-again';
 export { readNotAcceptedVersion } from './not-accepted/version';
 export type { NotAcceptedKept } from './not-accepted/writer';
 export type { RefusedWrites, RefusedWritesSink } from './refused-writes';
+export { createRefusedWritesSink, type RefusedWritesSinkDeps } from './refused-writes-sink';
 export {
   type RefusedWritesTaking,
   type RefusedWritesUndo,

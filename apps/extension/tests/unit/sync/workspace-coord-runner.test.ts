@@ -52,6 +52,7 @@ interface Harness {
   swapCalls: string[];
   purgeCalls: string[];
   setActiveId: (id: string) => void;
+  atRest: () => Promise<void>;
   dispose: () => void;
 }
 
@@ -90,6 +91,7 @@ function makeHarness(initialActive: string | null = null): Harness {
     setActiveId: (id) => {
       activeId = id;
     },
+    atRest: runner.atRest,
     dispose: runner.dispose,
   };
 }
@@ -129,6 +131,18 @@ describe('WorkspaceCoordRunner', () => {
     await flush();
     expect(h.purgeCalls).toEqual(['ws-A']);
     expect(h.swapCalls).toEqual([]);
+    h.dispose();
+  });
+
+  it('is at rest once the pass a removal started has run its purge, and at once with no pass started', async () => {
+    const h = makeHarness();
+    await h.atRest();
+    expect(h.purgeCalls).toEqual([]);
+
+    await h.oracle.apply(removeExtensionWorkspace(ctx(1000), { id: 'ws-A' }).batch, 'person');
+    await h.atRest();
+
+    expect(h.purgeCalls).toEqual(['ws-A']);
     h.dispose();
   });
 
