@@ -110,6 +110,7 @@ import { useEditorGroups } from './hooks/useEditorGroups';
 import { useEditorRegistrations } from './hooks/useEditorRegistrations';
 import { useEntityStatusSets } from './hooks/useEntityStatusSets';
 import { useFocusRegion } from './hooks/useFocusRegion';
+import { useFollowKeptCopy } from './hooks/useFollowKeptCopy';
 import { useDocsNav } from '@openheaders/ui/shared/docs/use-docs-nav';
 import { useWorkbenchDocs } from './hooks/useWorkbenchDocs';
 import { type ResponsiveLayout, useResponsiveLayout } from './hooks/useResponsiveLayout';
@@ -635,6 +636,9 @@ const WorkbenchContent: React.FC<WorkbenchContentProps> = ({ layout, perTab, att
   // What the server did not accept, said from the "Not accepted"
   // records: of the workspace this page shows and of any other.
   useNotAcceptedTelling({ shownWorkspaceId: editingScopeWorkspaceId, switchWorkspace: handleSwitchWorkspace });
+
+  // A tab bound to a workspace the server did not accept moves to its kept copy.
+  useFollowKeptCopy(perTab);
 
   // ── Migration pull — background-task tenant ────────────────────
   //

@@ -12,6 +12,7 @@ export { isNotAcceptedEntry, type NotAcceptedEntry, notAcceptedEntryKey } from '
 export { NOT_ACCEPTED_MUTATOR_VERSION } from './envelope';
 export { nameInItemData } from './item-name';
 export { joinNotAccepted } from './join';
+export { notAcceptedKeptCopyOf } from './kept-copy';
 export {
   isNotAcceptedEntryKept,
   NOT_ACCEPTED_KEPT_MS,

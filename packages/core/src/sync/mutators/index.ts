@@ -281,6 +281,7 @@ export {
   notAcceptedEntriesShown,
   notAcceptedEntryAppliesAgain,
   notAcceptedEntryKey,
+  notAcceptedKeptCopyOf,
   notAcceptedWorkspaceRemoval,
 } from './not-accepted';
 export {
