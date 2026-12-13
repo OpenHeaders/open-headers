@@ -1,0 +1,100 @@
+/**
+ * The onboarding page of the built extension: its six cards, a way out
+ * into the workspace, and the popup's key that opens it again.
+ */
+
+import path from 'node:path';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { launchExtensionContext } from './fixtures/launch-extension';
+
+const extensionPath = path.resolve(__dirname, '../../dist/chrome');
+
+const TITLES = [
+  'Keep Open Headers one click away',
+  'Rules change what a page sends and gets back',
+  'See every request of the tab, live',
+  'Build and send requests of your own',
+  'Chain requests into a workflow',
+  'It all lives in the workspace',
+];
+
+let context: BrowserContext;
+let extensionId: string;
+let errors: string[];
+
+const onboardingUrl = (): string => `chrome-extension://${extensionId}/onboarding.html`;
+
+async function openOnboarding(): Promise<Page> {
+  const page = await context.newPage();
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(onboardingUrl());
+  await expect(page.locator('.onb-card')).toBeVisible({ timeout: 5_000 });
+  return page;
+}
+
+test.beforeAll(async () => {
+  context = await launchExtensionContext('', extensionPath);
+  const serviceWorker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+  extensionId = serviceWorker.url().split('/')[2];
+  // The popup's own tour comes up on a first open and takes its keys.
+  await serviceWorker.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        chrome.storage.local.set({ onboardingCompleted: true }, () => resolve());
+      }),
+  );
+});
+
+test.beforeEach(() => {
+  errors = [];
+});
+
+test.afterAll(async () => {
+  await context.close();
+});
+
+test('the six cards are walked by Next, each with its own title', async () => {
+  const page = await openOnboarding();
+  const card = page.locator('.onb-card');
+  const seen: string[] = [];
+  for (let at = 0; at < TITLES.length; at++) {
+    await expect(card.locator('h2')).toHaveText(TITLES[at]);
+    seen.push(await card.locator('h2').innerText());
+    if (at < TITLES.length - 1) await page.getByRole('button', { name: 'Next' }).click();
+  }
+  expect(seen).toEqual(TITLES);
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open workspace' })).toBeVisible();
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+test('"Create my first rule" opens the workspace on a new header rule', async () => {
+  const page = await openOnboarding();
+  await page.getByRole('button', { name: 'Browser Interceptor' }).click();
+  const arriving = context.waitForEvent('page', { timeout: 5_000 });
+  await page.getByRole('button', { name: 'Create my first rule' }).click();
+  const workspace = await arriving;
+  await expect(workspace).toHaveURL(/\/workbench\.html#\/ws\/[^/]+\/create\/header/, { timeout: 5_000 });
+  expect(errors).toEqual([]);
+  await workspace.close();
+  await page.close();
+});
+
+test("the popup's Shift+T opens the page in a tab of its own", async () => {
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await expect(popup.locator('.oh-home')).toBeVisible({ timeout: 5_000 });
+  const arriving = context.waitForEvent('page', { timeout: 5_000 });
+  await popup.keyboard.press('Shift+T');
+  const opened = await arriving;
+  await expect(opened).toHaveURL(onboardingUrl(), { timeout: 5_000 });
+  await expect(opened.locator('.onb-card h2')).toHaveText(TITLES[0], { timeout: 5_000 });
+  await opened.close();
+  await popup.close();
+});
+
+// Asked last: the install is long over, and every tab the legs above opened is closed.
+test('a build loaded from a folder opened no onboarding tab by itself', () => {
+  expect(context.pages().filter((page) => page.url() === onboardingUrl())).toHaveLength(0);
+});

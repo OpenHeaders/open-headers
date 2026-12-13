@@ -1399,6 +1399,14 @@ export interface Capabilities {
    * signal.
    */
   specRulesElsewhere?: () => boolean;
+
+  /**
+   * Open the page a new install of this host opens on, in a tab of its
+   * own. Registered only by a host that has such a page (the extension).
+   * Where it is absent shared UI draws no way to the page and the key
+   * for it is quiet.
+   */
+  onboardingPage?: () => void;
 }
 
 export type CapabilityName = keyof Capabilities;

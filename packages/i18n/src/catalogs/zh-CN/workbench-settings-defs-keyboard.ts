@@ -105,7 +105,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.label': '弹窗——切换界面（弹窗 ↔ 侧边栏）',
   'workbench.settings.def.keyboard.popup.toggleSurface.description': '从弹窗顶栏在弹窗和侧边栏布局之间切换。',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': '弹窗——打开导览',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description': '从任意弹窗标签页重放欢迎导览。',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': '在新标签页中打开导览。',
   'workbench.settings.def.keyboard.filter.matchCase.label': '区分大小写',
   'workbench.settings.def.keyboard.filter.matchCase.description': '在筛选输入框获得焦点时切换此匹配开关。',
   'workbench.settings.def.keyboard.filter.wholeWord.label': '全字匹配',

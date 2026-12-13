@@ -14,15 +14,20 @@ import { SettingsProvider } from '@openheaders/ui/workbench/settings';
 import type React from 'react';
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useOnboardingOffers } from './use-onboarding-offers';
 import { useToolbarPin } from './use-toolbar-pin';
 import '@openheaders/ui/onboarding/onboarding.css';
 
 eagerInitRendererMirrors();
 
-/** The page, with what only the browser can tell it: its tab's title and whether the button is pinned. */
+/**
+ * The page, with what only the host can tell it: its tab's title, whether
+ * the button is pinned, and what the person may make.
+ */
 const OnboardingPage: React.FC = () => {
   const t = useT();
   const pinned = useToolbarPin();
+  const offers = useOnboardingOffers();
   const title = t('onboarding.title');
   useEffect(() => {
     document.title = title;
@@ -31,7 +36,7 @@ const OnboardingPage: React.FC = () => {
   useEffect(() => {
     void hostStorage.set(UI.onboardingCompleted, true);
   }, []);
-  return <Onboarding pinned={pinned} />;
+  return <Onboarding pinned={pinned} offers={offers} />;
 };
 
 createRoot(document.getElementById('root')!).render(

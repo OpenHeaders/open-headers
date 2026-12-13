@@ -124,8 +124,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Aus der Kopfzeile des Popups zwischen den Layouts Popup und Seitenpanel wechseln.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Tour öffnen',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description':
-    'Die Willkommens-Tour aus jedem Popup-Tab erneut abspielen.',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': 'Die Tour in einem neuen Tab öffnen.',
   'workbench.settings.def.keyboard.filter.matchCase.label': 'Groß-/Kleinschreibung beachten',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     'Schaltet diesen Vergleichsschalter um, während ein Filterfeld den Fokus hat.',

@@ -122,8 +122,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Переключаться между компоновками всплывающего окна и боковой панели из заголовка всплывающего окна.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Всплывающее окно — Открыть экскурсию',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description':
-    'Повторить приветственную экскурсию с любой вкладки всплывающего окна.',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': 'Открыть экскурсию в новой вкладке.',
   'workbench.settings.def.keyboard.filter.matchCase.label': 'Учитывать регистр',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     'Переключает этот переключатель совпадения, пока поле фильтра в фокусе.',

@@ -125,6 +125,8 @@ function useOverlayColumns(t: Translate): OverlayColumns {
   const debugAvailable = hasCapability('cdpInspection');
   // Listed only where the header offers the switch.
   const surfaceSwitchAvailable = hasCapability('surfaceSwitch');
+  // Listed only where the host has an onboarding page for the key to open.
+  const onboardingAvailable = hasCapability('onboardingPage');
 
   return useMemo<OverlayColumns>(() => {
     const grouped: Record<PopupShortcutGroup, ShortcutEntry[]> = {
@@ -135,6 +137,7 @@ function useOverlayColumns(t: Translate): OverlayColumns {
     };
     for (const def of POPUP_SHORTCUTS) {
       if (def.id === 'toggle-surface' && !surfaceSwitchAvailable) continue;
+      if (def.id === 'open-tour-guide' && !onboardingAvailable) continue;
       const entry = buildEntryKeys(chords[def.id]);
       grouped[def.group].push({
         id: def.id,
@@ -157,7 +160,7 @@ function useOverlayColumns(t: Translate): OverlayColumns {
       description: t('popup.shortcuts.openExtension'),
     });
 
-    const groups: ShortcutGroup[] = GROUP_ORDER.map((group) => ({
+    const groups: ShortcutGroup[] = GROUP_ORDER.filter((group) => grouped[group].length > 0).map((group) => ({
       title: t(GROUP_TITLE_KEYS[group]),
       shortcuts: grouped[group],
       hint:
@@ -176,7 +179,7 @@ function useOverlayColumns(t: Translate): OverlayColumns {
       left: groups.filter((g) => leftTitles.has(g.title)),
       right: groups.filter((g) => !leftTitles.has(g.title)),
     };
-  }, [chords, debugChord, debugAvailable, surfaceSwitchAvailable, t]);
+  }, [chords, debugChord, debugAvailable, surfaceSwitchAvailable, onboardingAvailable, t]);
 }
 
 const Kbd: React.FC<{ children: string }> = ({ children }) => <span className="kbd-key">{children}</span>;

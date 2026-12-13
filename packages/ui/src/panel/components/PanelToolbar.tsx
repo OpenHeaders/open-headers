@@ -1,5 +1,6 @@
 import { LayoutOutlined } from '@ant-design/icons';
 import { hostAssets } from '@openheaders/core/assets';
+import { getCapability } from '@openheaders/core/capabilities';
 import type { Environment } from '@openheaders/core/types';
 import type { DockLayoutApi } from '@openheaders/ui/shared/dock-layout';
 import { LayoutMenuIcon, RegionToggle } from '@openheaders/ui/shared/dock-layout';
@@ -110,8 +111,6 @@ export interface PanelToolbarProps {
   environments: Environment[];
   activeEnvironmentId: string | null;
   onSwitchEnvironment: (uid: string | null) => void;
-  /** Replays the onboarding tour from the gear menu. */
-  onOpenTour: () => void;
 }
 
 export const PanelToolbar: React.FC<PanelToolbarProps> = ({
@@ -140,7 +139,6 @@ export const PanelToolbar: React.FC<PanelToolbarProps> = ({
   environments,
   activeEnvironmentId,
   onSwitchEnvironment,
-  onOpenTour,
 }) => {
   const { token } = theme.useToken();
   const t = useT();
@@ -487,7 +485,8 @@ export const PanelToolbar: React.FC<PanelToolbarProps> = ({
             </>
           )}
           <div className="dt-toolbar-separator" />
-          <SettingsGearMenu onOpenSettings={openSettings} onOpenTour={onOpenTour} />
+          {/* "Tour guide" is drawn where the host has an onboarding page to open. */}
+          <SettingsGearMenu onOpenSettings={openSettings} onOpenOnboarding={getCapability('onboardingPage')} />
           {settingsOpen && (
             <Suspense fallback={null}>
               <SettingsModalLazy

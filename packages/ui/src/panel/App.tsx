@@ -395,6 +395,9 @@ function PanelContent({ ownWindow, inspectedTabId }: { ownWindow?: boolean; insp
 /** No resource type picked: the Network list shows every type. */
 const NO_TYPES: ReadonlySet<string> = new Set();
 
+/** The tour comes up by itself on a first open: nothing here opens it again. */
+const tourClosed = (): void => {};
+
 function defaultColumns(): ReadonlySet<ColumnKey> {
   return new Set(DEFAULT_VISIBLE_COLUMNS);
 }
@@ -678,11 +681,6 @@ function PanelContentReady({
   const railsWidth = rails.left + rails.right;
   // biome-ignore lint/correctness/useExhaustiveDependencies: responsive.width IS getPanelSizes's input (window.innerWidth), read at call time
   const panelSizes = useMemo(() => getPanelSizes(paneShares, railsWidth), [responsive.width, paneShares, railsWidth]);
-
-  // ── Onboarding tour (null = self-gated; true = gear-menu replay) ──
-  const [tourOpen, setTourOpen] = useState<boolean | null>(null);
-  const handleTourClose = useCallback(() => setTourOpen(null), []);
-  const handleOpenTour = useCallback(() => setTourOpen(true), []);
 
   // ── Panel-level state: the window's own, kept on every tab it inspects ──
   const [filter, setFilter] = useWindowViewChoice('networkTypeFilter', NO_TYPES);
@@ -1533,7 +1531,6 @@ function PanelContentReady({
           environments={envApi.environments}
           activeEnvironmentId={envApi.activeEnvironmentId}
           onSwitchEnvironment={handlePanelSwitchEnv}
-          onOpenTour={handleOpenTour}
         />
 
         <ShellLayout<PanelToolWindowId>
@@ -1581,7 +1578,7 @@ function PanelContentReady({
           searchStatus={searchFooterStatus}
         />
 
-        <PanelOnboardingTour open={tourOpen} onClose={handleTourClose} />
+        <PanelOnboardingTour open={null} onClose={tourClosed} />
         <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
         <ReportIssueDialog />
         <HoverNames rootRef={shellRef} />

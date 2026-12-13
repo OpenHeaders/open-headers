@@ -33,6 +33,7 @@ import { inspectedTabId } from './inspected-tab-id';
 import { nmAutoPair } from './nm-auto-pair';
 import { nmHostPresence } from './nm-presence';
 import { openExternalUrl } from './open-external-url';
+import { openOnboardingPage } from './open-onboarding-page';
 import { pairWithCode } from './pair-with-code';
 
 registerCapability('getActiveWorkspaceId', () =>
@@ -107,6 +108,10 @@ registerCapability('notifyRulesChanged', () => hostBridge.call('rulesUpdated').t
 // the new tab inherits the user's session / cookies / extension trust
 // (shared impl — the workbench's curated entry registers it too).
 registerCapability('openExternalUrl', openExternalUrl);
+
+// The page a new install opens on, reopened from the popup's key and the
+// panel's gear menu.
+registerCapability('onboardingPage', openOnboardingPage);
 
 // Debug mode (opt-in CDP path) is registered by `install-cdp-capability`
 // imported above — gated on the runtime exposing the debugging protocol.

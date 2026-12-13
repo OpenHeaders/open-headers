@@ -23,7 +23,8 @@ interface UseKeyboardDispatchOptions {
   readActions: () => PopupKeyActions;
   onCycleTheme?: () => void;
   onToggleCompactMode?: () => void;
-  onOpenTour?: () => void;
+  /** Opens the host's onboarding page; left out where the host has none. */
+  onOpenOnboarding?: () => void;
 }
 
 function isInputFocused(): boolean {
@@ -53,7 +54,7 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
     readActions,
     onCycleTheme,
     onToggleCompactMode,
-    onOpenTour,
+    onOpenOnboarding,
   } = options;
 
   const handleKeyDown = useCallback(
@@ -103,9 +104,9 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
         actions.onToggleSurface();
         return;
       }
-      if (onOpenTour && matchesPopupShortcut(e, 'open-tour-guide')) {
+      if (onOpenOnboarding && matchesPopupShortcut(e, 'open-tour-guide')) {
         e.preventDefault();
-        onOpenTour();
+        onOpenOnboarding();
         return;
       }
 
@@ -159,7 +160,7 @@ export function useKeyboardDispatch(options: UseKeyboardDispatchOptions): void {
       readActions,
       onCycleTheme,
       onToggleCompactMode,
-      onOpenTour,
+      onOpenOnboarding,
       setIsShortcutsOverlayVisible,
     ],
   );

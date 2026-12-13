@@ -84,11 +84,12 @@
  * The popup and the side panel, each opened as a page, show the active
  * workspace by the same rule. Their home is launch points alone — it
  * writes nothing — so what a reader loses there is each way to make a
- * new thing: no New rule, no Add request, no plus beside Workflows, a
- * workspace list with no Import and a tour with no invitation to
- * migrate. Every way in stays, and the Active switch, a setting of this
- * device. An owner has each, and New rule opens its palette; a reader
- * again finds them gone.
+ * new thing: no New rule, no Add request, no plus beside Workflows and
+ * a workspace list with no Import. Every way in stays, and the Active
+ * switch, a setting of this device. An owner has each, and New rule
+ * opens its palette; a reader again finds them gone. The onboarding
+ * page, opened as a tab, holds the same: no create beside Next and no
+ * invitation to migrate, and the way to the workspace stays.
  *
  * The DevTools panel, opened as a page on a tab the debugger is attached
  * to, shows the active workspace too, and what it shares with the
@@ -447,9 +448,10 @@ const surfaceWorkspaceSearch = (surface: Page): Locator => surface.getByPlacehol
 /** An entry of a surface's open list, of workspaces or of environments: its accessible name leads with its icon's. */
 const surfaceListEntry = (surface: Page, label: string): Locator =>
   openMenus(surface).getByRole('menuitem', { name: new RegExp(`${label}$`) });
-const surfaceTour = (surface: Page): Locator => surface.locator('.ant-tour').filter({ visible: true });
-const surfaceMigrate = (surface: Page): Locator =>
-  surfaceTour(surface).getByRole('button', { name: MIGRATE, exact: true });
+const onboardingMigrate = (onboarding: Page): Locator => onboarding.getByRole('button', { name: MIGRATE, exact: true });
+/** A card's own way to make its thing, beside Next. */
+const onboardingCreate = (onboarding: Page): Locator =>
+  onboarding.locator('.onb-card').getByRole('button', { name: /^Create my first / });
 /** The panel's rows for what the playground's tab asked of its echo. */
 const panelRows = (): Locator => panel.locator('.dt-row').filter({ hasText: 'echo' });
 const panelRule = (name: string): Locator => panel.locator('.dt-matched-rule').filter({ hasText: name });
@@ -784,15 +786,14 @@ async function closeSurfaceWorkspaceList(surface: Page): Promise<void> {
   await expect(surfaceWorkspaceSearch(surface)).toBeHidden();
 }
 
-/** Open a surface's tour by its key, on its first step. */
-async function openSurfaceTour(surface: Page): Promise<void> {
-  await surface.keyboard.press('Shift+T');
-  await expect(surfaceTour(surface)).toContainText('Welcome to Open Headers');
-}
-
-async function closeSurfaceTour(surface: Page): Promise<void> {
-  await surfaceTour(surface).locator('.ant-tour-close').click();
-  await expect(surfaceTour(surface)).toHaveCount(0);
+/** Open the onboarding page as a tab of its own, on the card that offers a new rule. */
+async function openOnboardingOnRules(): Promise<Page> {
+  if (!session) throw new Error('the workbench is not open');
+  const onboarding = await session.context.newPage();
+  await onboarding.goto(`chrome-extension://${session.extensionId}/onboarding.html`);
+  await onboarding.getByRole('button', { name: 'Browser Interceptor' }).click();
+  await expect(onboarding.locator('.onb-card h2')).toHaveText('Rules change what a page sends and gets back');
+  return onboarding;
 }
 
 /**
@@ -804,7 +805,7 @@ async function expectSurfaceOnlyReads(surface: Page): Promise<void> {
   for (const area of ['Browser Interceptor', 'API Requests', 'Workflows']) {
     await expect(surfaceWayIn(surface, area), area).toBeVisible();
   }
-  await expect(surfaceHome(surface).getByRole('button', { name: /^Inspect/ })).toBeVisible();
+  await expect(surfaceHome(surface).getByRole('button', { name: /Inspect this tab/ })).toBeVisible();
   await expect(surfaceSideActions(surface)).toHaveCount(0);
   // The Active switch is a setting of this device: it stays, and can be moved.
   await expect(surfaceHome(surface).getByRole('switch')).toBeEnabled();
@@ -813,10 +814,19 @@ async function expectSurfaceOnlyReads(surface: Page): Promise<void> {
   await expect(surfaceListEntry(surface, 'Export')).toBeVisible();
   await expect(surfaceListEntry(surface, 'Import')).toHaveCount(0);
   await closeSurfaceWorkspaceList(surface);
+}
 
-  await openSurfaceTour(surface);
-  await expect(surfaceMigrate(surface)).toHaveCount(0);
-  await closeSurfaceTour(surface);
+/**
+ * The onboarding page as who may only read finds it. Its first frames are drawn as for anyone, so Next is
+ * asked first — it says the card is drawn — and each offer is then waited out.
+ */
+async function expectOnboardingOnlyReads(): Promise<void> {
+  const onboarding = await openOnboardingOnRules();
+  await expect(onboarding.getByRole('button', { name: 'Next' })).toBeVisible();
+  await expect(onboardingCreate(onboarding)).toHaveCount(0);
+  await expect(onboardingMigrate(onboarding)).toHaveCount(0);
+  await expect(onboarding.getByRole('button', { name: 'Skip to the workspace' })).toBeVisible();
+  await closeSurface(onboarding);
 }
 
 /** Ask the playground's echo from its own tab: a request the team's region rule matches. */
@@ -1491,12 +1501,13 @@ test("nothing around the workspace writes it: no Add in Settings' Workspace Cert
   await expect(headerValue()).toHaveText('one-two');
 });
 
-test('the popup and the side panel offer nothing to make: every way in and the Active switch, no New rule, no Add request, no plus beside Workflows, no Import in the workspace list, no invitation to migrate in the tour', async () => {
+test('the popup and the side panel offer nothing to make: every way in and the Active switch, no New rule, no Add request, no plus beside Workflows, no Import in the workspace list; the onboarding page no create and no invitation to migrate', async () => {
   for (const file of SURFACES) {
     const surface = await openSurface(file);
     await expectSurfaceOnlyReads(surface);
     await closeSurface(surface);
   }
+  await expectOnboardingOnlyReads();
 });
 
 test("the DevTools panel shares nothing that writes: no Import in its workspace list, no Create new environment in its environment list, no upload and no Clear all around Settings' Files, and on a rule's reference a card with the workspace's value greyed and no Save", async () => {
@@ -1827,7 +1838,7 @@ test("made an owner, what writes the workspace from around it is back: Add in Wo
   for (const control of ROW_WRITES) await expect(rowControl(teamRow(), control), control).toBeVisible();
 });
 
-test("made an owner, the popup's and the side panel's side actions are back: New rule, which opens its palette, Add request, the plus beside Workflows, Import in the workspace list, the tour's invitation to migrate", async () => {
+test("made an owner, the popup's and the side panel's side actions are back: New rule, which opens its palette, Add request, the plus beside Workflows, Import in the workspace list; the onboarding page's create and its invitation to migrate", async () => {
   for (const file of SURFACES) {
     const surface = await openSurface(file);
     await expect(surfaceNewRule(surface), file).toBeVisible();
@@ -1843,12 +1854,13 @@ test("made an owner, the popup's and the side panel's side actions are back: New
     await openSurfaceWorkspaceList(surface);
     await expect(surfaceListEntry(surface, 'Import'), file).toBeVisible();
     await closeSurfaceWorkspaceList(surface);
-
-    await openSurfaceTour(surface);
-    await expect(surfaceMigrate(surface), file).toBeVisible();
-    await closeSurfaceTour(surface);
     await closeSurface(surface);
   }
+
+  const onboarding = await openOnboardingOnRules();
+  await expect(onboardingCreate(onboarding)).toHaveText('Create my first rule');
+  await expect(onboardingMigrate(onboarding)).toBeVisible();
+  await closeSurface(onboarding);
 });
 
 test("made an owner, the DevTools panel's shared controls are back with no reload: Import, Create new environment, an upload and Clear all around Settings' Files with a name to edit and a bin on each file, and a card whose value can be typed over, with its Save", async () => {
@@ -2110,12 +2122,13 @@ test("a reader again, nothing around the workspace writes it: the team's row is 
   await closeSettingsWindow();
 });
 
-test('a reader again, the popup and the side panel offer nothing to make', async () => {
+test('a reader again, the popup, the side panel and the onboarding page offer nothing to make', async () => {
   for (const file of SURFACES) {
     const surface = await openSurface(file);
     await expectSurfaceOnlyReads(surface);
     await closeSurface(surface);
   }
+  await expectOnboardingOnlyReads();
 });
 
 test("a reader again, the DevTools panel's shared controls are gone with no reload: the owner's files listed with their Download, a plain name and no bin, and the card with the value the owner left, greyed, and no Save", async () => {

@@ -47,12 +47,10 @@ const { Content } = Layout;
 
 const THEME_CYCLE = ['light', 'dark', 'auto'] as const;
 
-interface AppInnerProps {
-  tourOpen: boolean | null;
-  onTourClose: () => void;
-}
+/** The tour comes up by itself on a first open: nothing here opens it again. */
+const tourClosed = (): void => {};
 
-const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
+const AppInner: React.FC = () => {
   const { isDarkMode } = useTheme();
   const surface = useSurface();
   const { isShortcutsOverlayVisible, setIsShortcutsOverlayVisible } = useKeyboardNav();
@@ -95,7 +93,7 @@ const AppInner: React.FC<AppInnerProps> = ({ tourOpen, onTourClose }) => {
         visible={isShortcutsOverlayVisible}
         onClose={() => setIsShortcutsOverlayVisible(false)}
       />
-      <OnboardingTour open={tourOpen} onClose={onTourClose} />
+      <OnboardingTour open={null} onClose={tourClosed} />
       <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
       <ReportIssueDialog />
     </div>
@@ -115,9 +113,8 @@ interface AppContentProps {
 const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
   const { themeMode, setThemeMode, toggleCompactMode } = useTheme();
   const surface = useSurface();
-  const [tourOpen, setTourOpen] = useState<boolean | null>(null);
-  const handleTourClose = useCallback(() => setTourOpen(null), []);
-  const handleOpenTour = useCallback(() => setTourOpen(true), []);
+  // The host's onboarding page, where it has one: the key for it is quiet elsewhere.
+  const openOnboarding = getCapability('onboardingPage');
 
   const cycleTheme = useCallback(() => {
     const currentIndex = THEME_CYCLE.indexOf(themeMode as (typeof THEME_CYCLE)[number]);
@@ -184,11 +181,11 @@ const AppContent: React.FC<AppContentProps> = ({ resolveIdentity }) => {
                               <KeyboardNavProvider
                                 onCycleTheme={cycleTheme}
                                 onToggleCompactMode={toggleCompactMode}
-                                onOpenTour={handleOpenTour}
+                                onOpenOnboarding={openOnboarding}
                               >
                                 <EnvSwitcherProvider>
                                   <VariablePopoverProvider>
-                                    <AppInner tourOpen={tourOpen} onTourClose={handleTourClose} />
+                                    <AppInner />
                                   </VariablePopoverProvider>
                                 </EnvSwitcherProvider>
                               </KeyboardNavProvider>

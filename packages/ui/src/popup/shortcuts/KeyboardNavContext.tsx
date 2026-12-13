@@ -20,14 +20,14 @@ const KeyboardNavContext = createContext<KeyboardNavContextValue | undefined>(un
 interface KeyboardNavProviderProps {
   onCycleTheme?: () => void;
   onToggleCompactMode?: () => void;
-  onOpenTour?: () => void;
+  onOpenOnboarding?: () => void;
   children: React.ReactNode;
 }
 
 export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
   onCycleTheme,
   onToggleCompactMode,
-  onOpenTour,
+  onOpenOnboarding,
   children,
 }) => {
   const [isShortcutsOverlayVisible, setIsShortcutsOverlayVisible] = useState(false);
@@ -56,7 +56,7 @@ export const KeyboardNavProvider: React.FC<KeyboardNavProviderProps> = ({
     readActions,
     onCycleTheme,
     onToggleCompactMode,
-    onOpenTour,
+    onOpenOnboarding,
   });
 
   const value = useMemo<KeyboardNavContextValue>(

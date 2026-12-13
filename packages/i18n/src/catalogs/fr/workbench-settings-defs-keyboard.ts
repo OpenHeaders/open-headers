@@ -121,8 +121,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     "Basculer entre les dispositions popup et panneau latéral depuis l'en-tête du popup.",
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Ouvrir la visite guidée',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description':
-    "Rejouer la visite de bienvenue depuis n'importe quel onglet du popup.",
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': 'Ouvrir la visite guidée dans un nouvel onglet.',
   'workbench.settings.def.keyboard.filter.matchCase.label': 'Respecter la casse',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     'Actionne cette bascule de correspondance quand un champ de filtre a le focus.',

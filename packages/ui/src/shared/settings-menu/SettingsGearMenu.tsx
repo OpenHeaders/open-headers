@@ -81,11 +81,11 @@ interface SettingsGearMenuProps {
   onOpenSettings: (target?: { settingKey?: string; categoryId?: string }) => void;
   /** Shortcut hint for the Settings item (from useShortcutLabel). */
   openSettingsLabel?: string | null;
-  /** Surfaces with an onboarding tour add a replay item; omit to hide. */
-  onOpenTour?: () => void;
+  /** Opens the host's onboarding page: the "Tour guide" item. Omit to hide it. */
+  onOpenOnboarding?: () => void;
 }
 
-const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, openSettingsLabel, onOpenTour }) => {
+const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, openSettingsLabel, onOpenOnboarding }) => {
   const t = useT();
   const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
@@ -243,7 +243,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
         },
       },
     ]);
-    if (onOpenTour) {
+    if (onOpenOnboarding) {
       out.push([
         {
           key: 'tour',
@@ -251,7 +251,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
           icon: <CompassOutlined />,
           run: () => {
             close();
-            onOpenTour();
+            onOpenOnboarding();
           },
         },
       ]);
@@ -282,7 +282,7 @@ const SettingsGearMenu: React.FC<SettingsGearMenuProps> = ({ onOpenSettings, ope
       ]);
     }
     return out;
-  }, [update, onOpenSettings, openSettingsLabel, onOpenTour, t]);
+  }, [update, onOpenSettings, openSettingsLabel, onOpenOnboarding, t]);
 
   const flat = useMemo(() => groups.flat(), [groups]);
   const trimmed = query.trim().toLowerCase();

@@ -258,16 +258,6 @@ test.describe("The popup's window", () => {
     expect(await bodyHeight()).toBe(378);
   });
 
-  test('is 600 tall while the tour is shown, and 378 again after', async () => {
-    await page.keyboard.press('Shift+T');
-    const tour = page.locator('.ant-tour').filter({ visible: true });
-    await expect(tour).toHaveCount(1);
-    expect(await bodyHeight()).toBe(600);
-    await tour.locator('.ant-tour-close').click();
-    await expect(tour).toHaveCount(0);
-    expect(await bodyHeight()).toBe(378);
-  });
-
   test('the System popover stays inside the window: its body scrolls under its title', async () => {
     await page.locator('.footer .footer-system-status').hover();
     const popover = page.locator('.ant-popover').filter({ visible: true });
@@ -323,6 +313,16 @@ test.describe('The tour', () => {
     if (!found) throw new Error(`${selector} is not drawn`);
     return found;
   };
+  /** The tour comes up by itself on a first open, and by nothing else: the popup opened as never met. */
+  const openAsFirstOpen = async (): Promise<void> => {
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          chrome.storage.local.remove('onboardingCompleted', () => resolve());
+        }),
+    );
+    await page.reload();
+  };
   const apart = (a: Box, b: Box): boolean =>
     a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
   /** The step's card is whole inside the popup's window, and leaves what it points at uncovered. */
@@ -345,7 +345,7 @@ test.describe('The tour', () => {
   });
 
   test('is four steps: the welcome with both pillars side by side, each pillar lit beside its step, then the workspace', async () => {
-    await page.keyboard.press('Shift+T');
+    await openAsFirstOpen();
     const title = tour().locator('.ant-tour-title');
     await expect(title).toHaveText('Welcome to Open Headers');
     await expect(tour()).toContainText('Step 1 of 4');
@@ -385,14 +385,8 @@ test.describe('The tour', () => {
   });
 
   test("a first open is drawn with the tour and at a dialog's height, and is the home's once the tour is closed", async () => {
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          chrome.storage.local.remove('onboardingCompleted', () => resolve());
-        }),
-    );
     try {
-      await page.reload();
+      await openAsFirstOpen();
       await expect(tour().locator('.ant-tour-title')).toHaveText('Welcome to Open Headers');
       expect(await marked()).toBe(true);
       expect(await bodyHeight()).toBe(600);

@@ -119,8 +119,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'ポップアップのヘッダーから、ポップアップとサイドパネルのレイアウトを切り替えます。',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'ポップアップ：ツアーガイドを開く',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description':
-    'どのポップアップタブからでもウェルカムツアーを再生します。',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': 'ツアーガイドを新しいタブで開きます。',
   'workbench.settings.def.keyboard.filter.matchCase.label': '大文字と小文字を区別',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     'フィルター入力にフォーカスがある間、この一致トグルを切り替えます。',

@@ -125,8 +125,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     'Cambiar entre las disposiciones de popup y panel lateral desde el encabezado del popup.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': 'Popup — Abrir la visita guiada',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description':
-    'Repetir la visita de bienvenida desde cualquier pestaña del popup.',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': 'Abrir la visita guiada en una pestaña nueva.',
   'workbench.settings.def.keyboard.filter.matchCase.label': 'Distinguir mayúsculas y minúsculas',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     'Activa o desactiva este conmutador de coincidencia mientras un campo de filtro tiene el foco.',

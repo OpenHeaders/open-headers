@@ -111,7 +111,7 @@ export const workbenchSettingsDefsKeyboard = {
   'workbench.settings.def.keyboard.popup.toggleSurface.description':
     '팝업 헤더에서 팝업과 사이드 패널 레이아웃을 전환합니다.',
   'workbench.settings.def.keyboard.popup.openTourGuide.label': '팝업: 투어 가이드 열기',
-  'workbench.settings.def.keyboard.popup.openTourGuide.description': '어느 팝업 탭에서든 환영 투어를 다시 재생합니다.',
+  'workbench.settings.def.keyboard.popup.openTourGuide.description': '투어 가이드를 새 탭에서 엽니다.',
   'workbench.settings.def.keyboard.filter.matchCase.label': '대소문자 구분',
   'workbench.settings.def.keyboard.filter.matchCase.description':
     '필터 입력에 포커스가 있는 동안 이 일치 토글을 전환합니다.',
