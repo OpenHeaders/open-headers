@@ -1,8 +1,8 @@
 /**
  * The other changes a server does not accept, on a served tab: a delete,
- * a new request and a new workspace, each made with the browser offline
- * and refused when it comes back. A spawned headless server serves the
- * built web app; one headless browser profile signs in to it.
+ * a new request, a move and a new workspace, each made with the browser
+ * offline and refused when it comes back. A spawned headless server
+ * serves the built web app; one headless browser profile signs in to it.
  *
  *   D1  An editor online deletes a request, and the server lets it go.
  *   D2  A delete made offline, the editor made a reader meanwhile: back
@@ -11,6 +11,10 @@
  *   N1  An editor online makes a request, and the server holds it.
  *   N2  A request made offline, the editor made a reader meanwhile: back
  *       online it is off the sidebar and kept on this device.
+ *   M1  A request dragged offline, the editor made a reader meanwhile:
+ *       back online it is in its old place and the move is kept as one
+ *       row, the request's own; an editor again, Apply again puts it
+ *       where it was dragged.
  *   S1  A person who may make workspaces makes one online, and the
  *       server holds it.
  *   S1b They make one offline and a collection inside it: back online
@@ -34,6 +38,7 @@ import { EXTENSION_WORKSPACE_GLOBAL_SCOPE } from '@openheaders/core/sync';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { type ServedServer, startServedServer } from './fixtures/served-server';
 import {
+  dragOnto,
   type InvitedPerson,
   openRequest,
   reloadOffline,
@@ -69,6 +74,7 @@ let page: Page;
 let workspaceId: string;
 let memberId: string;
 const saved = { sentDelete: '', heldDelete: '', stays: '' };
+let madeOnline: string;
 
 const sidebarRequest = (uid: string): Locator => page.locator(`[data-item-id="request-${uid}"]`);
 const sidebarRequests = (): Locator => page.locator('[data-item-id^="request-"]');
@@ -161,6 +167,12 @@ async function makeRequest(name: string): Promise<string> {
   const row = sidebarRequests().filter({ hasText: name });
   await expect(row).toHaveCount(1);
   return ((await row.getAttribute('data-item-id')) ?? '').replace(/^request-/, '');
+}
+
+/** The requests named, in the sidebar's order. */
+async function inSidebarOrder(uids: readonly string[]): Promise<string[]> {
+  const ids = await sidebarRequests().evaluateAll((rows) => rows.map((row) => row.getAttribute('data-item-id') ?? ''));
+  return ids.map((id) => id.replace(/^request-/, '')).filter((uid) => uids.includes(uid));
 }
 
 /** Open the switcher's list by the trigger's left edge — its centre is a badge, whose tooltip swallows the click. */
@@ -261,8 +273,8 @@ test('N1 — an editor online makes a request, and the server holds it', async (
   await grant('editor');
   await expect(page.getByTestId('sidebar-create-request')).toBeVisible({ timeout: 15_000 });
 
-  const uid = await makeRequest(REQUEST_SENT);
-  await expect.poll(() => heldAtTheServer(uid), { timeout: 10_000 }).toBe(true);
+  madeOnline = await makeRequest(REQUEST_SENT);
+  await expect.poll(() => heldAtTheServer(madeOnline), { timeout: 10_000 }).toBe(true);
 });
 
 test('N2 — a request made offline, made a reader meanwhile: back online it is off the sidebar, and Show opens it kept in Not accepted', async () => {
@@ -287,6 +299,44 @@ test('N2 — a request made offline, made a reader meanwhile: back online it is 
   await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
   await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
   await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+});
+
+test('M1 — a request dragged offline, made a reader meanwhile: back online it is in its old place, Show opens the move kept as one row of its own, and an editor again applies it again', async () => {
+  await grant('editor');
+  await expect(page.getByTestId('sidebar-create-request')).toBeVisible({ timeout: 15_000 });
+  const asLeft = [saved.stays, madeOnline];
+  const asDragged = [madeOnline, saved.stays];
+  await expect.poll(() => inSidebarOrder(asLeft)).toEqual(asLeft);
+
+  await page.context().setOffline(true);
+  await dragOnto(page, sidebarRequest(saved.stays), sidebarRequest(madeOnline), 0.8);
+  await expect.poll(() => inSidebarOrder(asLeft)).toEqual(asDragged);
+  await grant('viewer');
+
+  await comeBackOnline();
+
+  await expect(toldToast()).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => inSidebarOrder(asLeft)).toEqual(asLeft);
+
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await toldShow().click();
+  await expect(toldToast()).toHaveCount(0);
+  const kept = keptRequest(saved.stays);
+  await expect(kept.getByTestId('not-accepted-chip')).toHaveText('Edited');
+  await expect(keptRows().and(page.locator('[data-item^="request-collection:"]'))).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
+  await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-copy')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+
+  await grant('editor');
+  await expect(kept.getByTestId('not-accepted-apply-again')).toBeVisible({ timeout: 15_000 });
+  await kept.getByTestId('not-accepted-apply-again').click();
+
+  await expect(kept).toHaveCount(0);
+  await expect.poll(() => inSidebarOrder(asLeft)).toEqual(asDragged);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
 });
 
 test('S1 — a person who may make workspaces makes one online, and the server holds it', async () => {

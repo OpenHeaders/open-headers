@@ -1,7 +1,7 @@
 /**
  * The other changes a server does not accept, in the workbench: a rule's
- * delete, a new request and a new workspace, each made with the server's
- * row off and refused when John connects again.
+ * delete, a new request, a request's move and a new workspace, each made
+ * with the server's row off and refused when John connects again.
  *
  * John Doe owns the team's workspace and may make workspaces. Each road
  * is walked connected first, and the server takes it. Then, with the
@@ -12,6 +12,10 @@
  *     accepted, and Show opens the delete kept on this device;
  *   - he makes a request and is made a reader meanwhile: connected again
  *     it is off the sidebar and kept on this device;
+ *   - he drags a request and is made a reader meanwhile: connected again
+ *     it is in its old place and the move is kept as one row, the
+ *     request's own; an owner again, Apply again puts it where he
+ *     dragged it;
  *   - he makes a workspace and a collection inside it, still allowed to:
  *     connected again the server holds the workspace, the collection
  *     stands, and nothing is told as not accepted;
@@ -34,6 +38,7 @@ import {
   type WorkbenchSession,
 } from './fixtures/server-sign-in';
 import { startTeamServer, type TeamServer } from './fixtures/team-server';
+import { TreeRows } from './pages/tree-rows';
 import { WorkbenchPage } from './pages/workbench-page';
 
 const EXTENSION_PATH = path.resolve(__dirname, '../../dist/chrome');
@@ -59,9 +64,11 @@ let server: TeamServer;
 let session: WorkbenchSession | undefined;
 let page: Page;
 let workbench: WorkbenchPage;
+let rows: TreeRows;
 let teamWorkspaceId: string;
 let johnId: string;
 let standingRequestUid: string;
+let madeConnectedUid: string;
 const rules = { sentDelete: '', heldDelete: '' };
 
 const sidebarRule = (uid: string): Locator => page.locator(`[data-item-id="rule-${uid}"]`);
@@ -239,6 +246,7 @@ test("an owner connected to the server deletes the team's rule, and the server l
   session = await openWorkbench(EXTENSION_PATH);
   page = session.page;
   workbench = new WorkbenchPage(page);
+  rows = new TreeRows(page);
   await signInToServer(session, server.lanAddress, JOHN);
   await closeSettings(session);
   await switchToServerWorkspace(session);
@@ -281,8 +289,8 @@ test('an owner connected to the server makes a request, and the server holds it'
   await expect(page.getByTestId('sidebar-create-request')).toBeVisible({ timeout: 15_000 });
   await workbench.openRequest(standingRequestUid);
 
-  const uid = await makeRequest(REQUEST_SENT);
-  await expect.poll(() => requestAtTheServer(uid), { timeout: 10_000 }).toBe(true);
+  madeConnectedUid = await makeRequest(REQUEST_SENT);
+  await expect.poll(() => requestAtTheServer(madeConnectedUid), { timeout: 10_000 }).toBe(true);
 });
 
 test('a request made with the row off, made a reader meanwhile: connected again it is off the sidebar, and Show opens it kept in Not accepted', async () => {
@@ -307,6 +315,46 @@ test('a request made with the row off, made a reader meanwhile: connected again 
   await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
   await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
   await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+});
+
+test('a request dragged with the row off, made a reader meanwhile: connected again it is in its old place, Show opens the move kept as one row of its own, and an owner again applies it again', async () => {
+  await grant('owner');
+  await expect(page.getByTestId('sidebar-create-request')).toBeVisible({ timeout: 15_000 });
+  const stays = `request-${standingRequestUid}`;
+  const madeConnected = `request-${madeConnectedUid}`;
+  const asLeft = [stays, madeConnected];
+  const asDragged = [madeConnected, stays];
+  await expect.poll(() => rows.orderOf(asLeft)).toEqual(asLeft);
+
+  await turnTheRowOff();
+  await rows.drag(rows.row(stays), rows.row(madeConnected), 0.8);
+  await expect.poll(() => rows.orderOf(asLeft)).toEqual(asDragged);
+  await grant('viewer');
+
+  await connectAgain();
+
+  await expect(toldToast()).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => rows.orderOf(asLeft)).toEqual(asLeft);
+
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await toldShow().click();
+  await expect(toldToast()).toHaveCount(0);
+  const kept = keptItem(`request:${standingRequestUid}`);
+  await expect(kept.getByTestId('not-accepted-chip')).toHaveText('Edited');
+  await expect(keptRows().and(page.locator('[data-item^="request-collection:"]'))).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-discard')).toBeVisible();
+  await expect(kept.getByTestId('not-accepted-open')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-copy')).toHaveCount(0);
+  await expect(kept.getByTestId('not-accepted-apply-again')).toHaveCount(0);
+
+  await grant('owner');
+  await expect(kept.getByTestId('not-accepted-apply-again')).toBeVisible({ timeout: 15_000 });
+  await kept.getByTestId('not-accepted-apply-again').click();
+
+  await expect(kept).toHaveCount(0);
+  await expect.poll(() => rows.orderOf(asLeft)).toEqual(asDragged);
+  await page.waitForTimeout(TELLING_SETTLES_MS);
+  await expect(toasts().filter({ hasText: /not accepted/ })).toHaveCount(0);
 });
 
 test('an owner who may make workspaces makes one connected, and the server holds it', async () => {

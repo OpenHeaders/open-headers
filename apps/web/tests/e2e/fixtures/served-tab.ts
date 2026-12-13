@@ -8,7 +8,7 @@
  * one person on two devices.
  */
 
-import { type Browser, expect, type Page } from '@playwright/test';
+import { type Browser, expect, type Locator, type Page } from '@playwright/test';
 
 const EMAIL_INPUT = 'input[data-testid=login-gate-email], [data-testid=login-gate-email] input';
 const PASSWORD_INPUT = 'input[data-testid=login-gate-password], [data-testid=login-gate-password] input';
@@ -159,6 +159,31 @@ export async function openRequest(page: Page, uid: string): Promise<void> {
   await row.waitFor({ state: 'visible', timeout: 3_000 });
   await row.scrollIntoViewIfNeeded();
   await row.click();
+}
+
+async function boxOf(row: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await row.boundingBox();
+  if (box === null) throw new Error('the row has no box to drag by');
+  return box;
+}
+
+/**
+ * Drag a sidebar row onto another's band (0 its top edge, 1 its bottom) as a hand does: a press, a first move
+ * past the drag's threshold, a glide onto the band, and a last move to where the target stands once the rows
+ * have shifted under the pointer.
+ */
+export async function dragOnto(page: Page, source: Locator, target: Locator, band: number): Promise<void> {
+  await source.hover();
+  const from = await boxOf(source);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 12, { steps: 4 });
+  const to = await boxOf(target);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height * band, { steps: 8 });
+  await page.waitForTimeout(150);
+  const settled = await boxOf(target);
+  await page.mouse.move(settled.x + settled.width / 2 + 1, settled.y + settled.height * band, { steps: 3 });
+  await page.mouse.up();
 }
 
 /** Open the Workflows tool window, state-driven: the strip's tab, then its section. */
