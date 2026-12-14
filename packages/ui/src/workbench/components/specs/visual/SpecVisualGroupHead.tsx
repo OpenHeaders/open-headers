@@ -1,6 +1,8 @@
 /**
  * SpecVisualGroupHead — the heading of a group of a spec's page: its
  * name, how many rows it lists, and the Add that writes one under it.
+ * A group that stands under others of its list — a tag under its
+ * parents — leads its name with the way down to it (`SpecVisualWay`).
  *
  * A group of a kind of part is named as the sidebar names it. A group
  * that is a part itself — a path, with its operations as its rows — is
@@ -25,6 +27,7 @@ import type { SpecPageGroup } from '../spec-page';
 import { specPartUsers } from '../spec-part-users';
 import SpecVisualName from './SpecVisualName';
 import SpecVisualRowTools from './SpecVisualRowTools';
+import SpecVisualWay from './SpecVisualWay';
 
 const NO_USERS: readonly string[] = [];
 const PRESS_STYLE: React.CSSProperties = {
@@ -84,6 +87,7 @@ const SpecVisualGroupHead: React.FC<SpecVisualGroupHeadProps> = ({
   );
   const name = (
     <span style={{ fontWeight: 600, color: token.colorTextSecondary }}>
+      {group.way !== undefined && <SpecVisualWay way={group.way} />}
       {group.address === true ? <SpecCardTemplated text={label} /> : label}
     </span>
   );

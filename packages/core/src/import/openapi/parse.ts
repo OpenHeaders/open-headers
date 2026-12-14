@@ -6,6 +6,15 @@ import {
   openApiOperationPlaces,
   openApiOperationRule,
 } from '../../openapi-operations';
+import {
+  type OpenApiTagFault,
+  type OpenApiTags,
+  openApiGroupingTag,
+  openApiTagGroupedUnder,
+  openApiTagRule,
+  openApiTags,
+  openApiTagsWritten,
+} from '../../openapi-tags';
 import { HttpMethodSchema } from '../../schemas/request';
 import { numberedSpecVersion } from '../../spec-version';
 import type { AuthConfig, PathParam, QueryParam, RequestHeader } from '../../types/request';
@@ -21,6 +30,7 @@ import { createRefResolver, type RefFailure, type RefResolver } from './ref';
 import { buildSecuritySchemes, resolveSecurityRequirements, type SecuritySchemeTable } from './security';
 import type {
   OpenApiCollectionVariable,
+  OpenApiDocumentFault,
   OpenApiOperation,
   OpenApiParameter,
   OpenApiParsedFolder,
@@ -49,8 +59,10 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * variable, `paths` × operations become requests — the operations a
  * path item writes by the version the document declares
  * (`openapi-operations`), `QUERY` and any other method a request can
- * carry among them — first tags become
- * folders, and path templating (`{id}`) rewrites to the `:id` path
+ * carry among them — the first tag an operation names that lists
+ * operations becomes its folder, under the folders of that tag's
+ * parents (`openapi-tags`), and path templating (`{id}`) rewrites to
+ * the `:id` path
  * parameter segment with its `in: path` declaration as the request's
  * row. Bodies import per media type (`body.ts`), security
  * schemes map onto AuthConfig arms with document-level security
@@ -58,7 +70,9 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
  * documented responses mint Response Example payloads under
  * `options.responseExamples` (`examples.ts`). `options.choices`
  * reshapes the names, the folders, the optional rows, the deprecated
- * operations and where the authorization sits (`choices.ts`).
+ * operations and where the authorization sits (`choices.ts`). What the
+ * document says that it cannot mean is listed beside the collection
+ * (`faults`), whatever the choices.
  */
 export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): OpenApiParseResult {
   const doc = parseDocument(input);
@@ -98,10 +112,13 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   // Written on every request, the document's requirement is not also the collection's.
   const collectionAuth = choices.authorization === 'inherited' ? documentAuth : undefined;
 
+  const declared = numberedSpecVersion(doc.openapi);
+  const tags = openApiTags(openApiTagRule(declared), openApiTagsWritten(doc.tags));
   const assembly: Assembly = {
     report,
     resolver,
-    operationRule: openApiOperationRule(numberedSpecVersion(doc.openapi)),
+    operationRule: openApiOperationRule(declared),
+    tags,
     options,
     choices,
     securitySchemes,
@@ -142,6 +159,7 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
     folders: assembly.folders,
     requests: assembly.requests,
     report,
+    faults: tags.faults.map(tagFault),
   };
 }
 
@@ -234,6 +252,15 @@ function readTagDescriptions(rawTags: unknown): Map<string, string> {
   return descriptions;
 }
 
+/** A tag's parent that cannot be followed, as the document's fault: where it is written, and what is wrong there. */
+function tagFault({ kind, at, tag, parent }: OpenApiTagFault): OpenApiDocumentFault {
+  const wrong = kind === 'unknown-parent' ? 'which is no tag of this document' : 'which leads back to it';
+  return {
+    path: `tags[${at}].parent`,
+    reason: `Tag "${tag}" names the parent "${parent}", ${wrong} — the tag stays at the top level.`,
+  };
+}
+
 // ── Paths × operations ─────────────────────────────────────────────
 
 interface Assembly {
@@ -241,6 +268,8 @@ interface Assembly {
   resolver: RefResolver;
   /** How the document's path items write their operations: its version's way. */
   operationRule: OpenApiOperationRule;
+  /** Where the document's tags stand among one another: its version's way. */
+  tags: OpenApiTags;
   options: OpenApiParseOptions;
   choices: ResolvedSpecGenerationChoices;
   securitySchemes: SecuritySchemeTable;
@@ -248,7 +277,7 @@ interface Assembly {
   documentAuth: AuthConfig | undefined;
   variables: Map<string, OpenApiCollectionVariable>;
   folders: OpenApiParsedFolder[];
-  /** Folder paths already declared, each joined by `/`. */
+  /** Folder paths already declared: a path's steps joined by `/`, a tag's way down as its JSON. */
   folderKeys: Set<string>;
   tagDescriptions: Map<string, string>;
   requests: OpenApiParsedRequest[];
@@ -571,9 +600,13 @@ function ownAuthCopy(auth: AuthConfig): AuthConfig {
 
 /**
  * The folder an operation's request lives in, declared on first use.
- * By tag: the first tag — a request lives in one folder, so the others
- * are named in a transform. By path: a folder for each step of the
- * path, as the document writes it. None: the collection itself.
+ * By tag: the first tag it names that lists operations, under a folder
+ * for each parent of that tag that lists them too (`openapi-tags`) — a
+ * request lives in one folder, so the others are named in a transform,
+ * and so is an operation none of whose tags lists operations: its
+ * request stands in the collection itself. By path: a folder for each
+ * step of the path, as the document writes it. None: the collection
+ * itself.
  */
 function operationFolderPath(pathKey: string, op: OpenApiOperation, jsonPath: string, assembly: Assembly): string[] {
   if (assembly.choices.folders === 'none') return [];
@@ -592,23 +625,38 @@ function operationFolderPath(pathKey: string, op: OpenApiOperation, jsonPath: st
 
   const tags = Array.isArray(op.tags) ? op.tags.filter((t): t is string => typeof t === 'string' && t !== '') : [];
   if (tags.length === 0) return [];
-  if (!assembly.folderKeys.has(tags[0])) {
-    assembly.folderKeys.add(tags[0]);
-    const tagDescription = assembly.tagDescriptions.get(tags[0]);
-    assembly.folders.push({
-      path: [tags[0]],
-      ...(tagDescription !== undefined ? { description: tagDescription } : {}),
+  const filed = openApiGroupingTag(assembly.tags, tags);
+  if (filed === null) {
+    recordTransform(assembly.report, {
+      path: `${jsonPath}.tags`,
+      from: `tags ${tags.join(', ')}`,
+      to: 'no folder',
+      reason:
+        'None of these tags lists operations — each marks the operations that name it — so the request stands in the collection itself.',
     });
+    return [];
+  }
+  const way = [...openApiTagGroupedUnder(assembly.tags, filed), filed];
+  for (let depth = 1; depth <= way.length; depth++) {
+    const path = way.slice(0, depth);
+    const key = JSON.stringify(path);
+    if (assembly.folderKeys.has(key)) continue;
+    assembly.folderKeys.add(key);
+    const tagDescription = assembly.tagDescriptions.get(path[depth - 1]);
+    assembly.folders.push({ path, ...(tagDescription !== undefined ? { description: tagDescription } : {}) });
   }
   if (tags.length > 1) {
     recordTransform(assembly.report, {
       path: `${jsonPath}.tags`,
       from: `tags ${tags.join(', ')}`,
-      to: `folder "${tags[0]}"`,
-      reason: 'A request lives in one folder — the first tag became the folder; the others are not represented.',
+      to: `folder "${way.join(' / ')}"`,
+      reason:
+        filed === tags[0]
+          ? 'A request lives in one folder — the first tag became the folder; the others are not represented.'
+          : 'A request lives in one folder — the first tag that lists operations became the folder; the others are not represented.',
     });
   }
-  return [tags[0]];
+  return way;
 }
 
 /**

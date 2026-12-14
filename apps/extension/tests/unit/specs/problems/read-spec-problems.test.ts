@@ -62,6 +62,34 @@ describe('readSpecProblems — OpenAPI', () => {
     expect(countSpecProblems(problems, 'error')).toBe(0);
     expect(countSpecProblems(problems, 'warning')).toBe(1);
   });
+
+  const tagged = (version: string) =>
+    JSON.stringify({
+      openapi: version,
+      info: { title: 'Shop API', version: '1.0.0' },
+      tags: [
+        { name: 'plants', parent: 'nursery' },
+        { name: 'orders', parent: 'store' },
+        { name: 'store', parent: 'orders' },
+      ],
+      paths: { '/plants': { get: { tags: ['plants'], responses: { '200': { description: 'OK' } } } } },
+    });
+
+  it('lists a tag’s parent that is no tag, and one that leads back to it, as the document’s own warnings', () => {
+    const problems = readSpecProblems(tagged('3.2.0'), 'openapi-3.1');
+    expect(problems.map(({ severity, source, place }) => ({ severity, source, place }))).toEqual(
+      Array.from({ length: 3 }, () => ({ severity: 'warning', source: 'document', place: null })),
+    );
+    expect(problems.map((problem) => problem.message)).toEqual([
+      'tags[0].parent: Tag "plants" names the parent "nursery", which is no tag of this document — the tag stays at the top level.',
+      'tags[1].parent: Tag "orders" names the parent "store", which leads back to it — the tag stays at the top level.',
+      'tags[2].parent: Tag "store" names the parent "orders", which leads back to it — the tag stays at the top level.',
+    ]);
+  });
+
+  it('says nothing of a tag’s parent in a text before 3.2, which reads none', () => {
+    expect(readSpecProblems(tagged('3.1.0'), 'openapi-3.1')).toEqual([]);
+  });
 });
 
 describe('readSpecProblems — GraphQL', () => {

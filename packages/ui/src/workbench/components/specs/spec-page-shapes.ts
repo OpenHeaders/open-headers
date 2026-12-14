@@ -53,6 +53,12 @@ export interface SpecPageRow {
    */
   under?: string;
   chip?: string;
+  /**
+   * The rows of its section the row stands under, from the top one
+   * down, each by its name, where it stands under one: a tag under its
+   * parents. Its line leads with them.
+   */
+  way?: string[];
   /** The reusable part this one stands for, where the document wrote a reference. */
   ref?: SpecCardTypePart;
   /** One line, as the document wrote it. */
@@ -77,13 +83,23 @@ export interface SpecPageGroup {
   insert?: SpecInsertTarget;
   /** The group's name is an address — a path — which its head reads as one. */
   address?: true;
+  /** What the group's head reads where that is not its name: a tag's summary. */
+  heading?: string;
+  /**
+   * The groups of its list the group stands under, from the top one
+   * down, each as its own head reads, where it stands under one: a tag
+   * under its parents. Its head leads with them.
+   */
+  way?: string[];
 }
 
 /**
  * A section's rows listed by the tags they name: a group for each tag
- * one of them names, a row under every tag it names, then the rows that
- * name none. A group is no part: it goes by a key of its own, and its
- * name is the tag's.
+ * operations are listed under that one of them names, a row under every
+ * such tag it names, then the rows that name none. A tag's group
+ * follows its parent's, which is listed for it even with no row of its
+ * own, and says the way down to it. A group is no part: it goes by a
+ * key of its own, and its name is the tag's.
  */
 export interface SpecPageTagged {
   groups: SpecPageGroup[];

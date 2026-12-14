@@ -122,6 +122,16 @@ export interface OpenApiParseOptions {
  */
 export type OpenApiSpecFormat = 'openapi-3.0' | 'openapi-3.1';
 
+/**
+ * A spot where the document says what it cannot mean: where it is
+ * written, and what is wrong there. The document still reads, and what
+ * is wrong is not followed.
+ */
+export interface OpenApiDocumentFault {
+  path: string;
+  reason: string;
+}
+
 /** One OpenAPI document — maps onto one destination collection. */
 export interface OpenApiParseResult {
   collectionName: string;
@@ -137,6 +147,8 @@ export interface OpenApiParseResult {
   folders: OpenApiParsedFolder[];
   requests: OpenApiParsedRequest[];
   report: ImportReport;
+  /** What the document says that it cannot mean, in its own order: a tag's parent that is no tag, or leads back to it. */
+  faults: OpenApiDocumentFault[];
 }
 
 export class OpenApiParseError extends Error {

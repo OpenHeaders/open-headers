@@ -16,9 +16,14 @@
  * A section of paths whose operations name tags has at its head the
  * choice of how it lists them (`SpecVisualGroupBy`): under their paths,
  * as the text writes them, or under the tags they name — a heading a
- * tag, in the document's order, then one for the operations that name
- * none. A tag's heading is no part: it has a name and a count, and
- * takes no Add. An operation that names several tags is listed under
+ * tag, in the order the tags stand, a tag's heading after its parent's,
+ * read by the tag's summary where it says one and led by the way down
+ * to it (`SpecVisualWay`), then one for the operations no heading
+ * lists. A tag's row of the Tags section says the way down to it the
+ * same way (`SpecVisualRow`); nothing steps in. A tag's heading is no
+ * part: it has a name and a
+ * count, and takes no Add. An operation that names several tags is
+ * listed under
  * each; one listing is its own row, which the caret opens: the one a
  * press was last made on, else its first. The choice is the tab's to
  * keep (`spec-grouping`).
@@ -935,7 +940,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     const { groups, untagged } = section.tagged;
     const none: SpecPageGroup = { outlineKey: `${section.outlineKey}:untagged`, text: '', rows: untagged };
     return [
-      ...groups.map((group): TagList => ({ group, label: group.text, tag: group.text })),
+      ...groups.map((group): TagList => ({ group, label: group.heading ?? group.text, tag: group.text })),
       ...(untagged.length > 0
         ? [{ group: none, label: t('workbench.editors.spec.visual.untagged'), tag: null }]
         : []),

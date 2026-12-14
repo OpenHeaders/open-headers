@@ -25,6 +25,15 @@ export function specVersionText(version: SpecVersion): string {
   return version.minor === null ? String(version.major) : `${version.major}.${version.minor}`;
 }
 
+/**
+ * Whether a version is the one these two numbers say or a newer one. A
+ * version that gives one number is the oldest of that number's: `3` is
+ * not yet 3.2.
+ */
+export function specVersionAtLeast(version: SpecVersion, major: number, minor: number): boolean {
+  return version.major > major || (version.major === major && version.minor !== null && version.minor >= minor);
+}
+
 export function sameSpecVersion(a: SpecVersion | null, b: SpecVersion | null): boolean {
   if (a === null || b === null) return a === b;
   return a.major === b.major && a.minor === b.minor && a.edition === b.edition;

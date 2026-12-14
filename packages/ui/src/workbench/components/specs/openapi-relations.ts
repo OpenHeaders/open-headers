@@ -16,7 +16,8 @@
  * A reference to the part, or to anything written under it, is the
  * reader's to find (`spec-reading`). Two kinds of part are named by
  * their names and never by a reference: a tag by the operations that
- * list it, a security scheme by the requirements that ask for it — the
+ * list it and by the tags that say it as their parent (`openapi-tags`),
+ * a security scheme by the requirements that ask for it — the
  * document's own, said as its `security` section, and an operation's
  * (`openapi-security`).
  *
@@ -30,6 +31,7 @@ import type { OpenApiComponentKind } from './openapi-part-keys';
 import { type OpenApiHeld, openApiHeldAt } from './openapi-places';
 import type { OpenApiPart, OpenApiReading } from './openapi-reading';
 import { openApiSecurityAsksFor } from './openapi-security';
+import { openApiTagsOf } from './openapi-tags';
 import { isLocalRef, own, pointerOf, pointerSegments, text, valueAt } from './spec-doc-values';
 import type { SpecValuePart } from './spec-value-shapes';
 
@@ -88,9 +90,17 @@ function schemeUsers(reading: OpenApiReading, scheme: string): string[] {
   ];
 }
 
+/** What names a tag by its name: the operations that list it, then the tags that stand under it. */
+function tagUsers(reading: OpenApiReading, tag: string): string[] {
+  return [
+    ...openApiOperationsTagged(reading, tag).map(called),
+    ...(openApiTagsOf(reading).byName.get(tag)?.holds ?? []),
+  ];
+}
+
 /** What names a part by its name and by no reference; none for a part of a kind that only a reference names. */
 export function openApiNamedBy(reading: OpenApiReading, part: OpenApiPart): string[] {
-  if (part.kind === 'tags') return openApiOperationsTagged(reading, part.name).map(called);
+  if (part.kind === 'tags') return tagUsers(reading, part.name);
   return part.kind === 'securitySchemes' ? schemeUsers(reading, part.name) : [];
 }
 

@@ -8,4 +8,10 @@
 
 export { readDeclaredSpecVersion } from './read-declared-version';
 export { type SpecFamily, specFamilyOf } from './spec-family';
-export { numberedSpecVersion, type SpecVersion, sameSpecVersion, specVersionText } from './spec-version';
+export {
+  numberedSpecVersion,
+  type SpecVersion,
+  sameSpecVersion,
+  specVersionAtLeast,
+  specVersionText,
+} from './spec-version';

@@ -18,16 +18,92 @@
  * A text is read for them once. They stand in one order, a word before
  * every longer one that starts with it, as the members of the format's
  * other open sets do (`openapi-open-sets`).
+ *
+ * Where the tags stand among one another — a tag under its parent, a
+ * tag that lists operations and one that marks them — is the format's
+ * to say by the version the text declares
+ * (`@openheaders/core/openapi-tags`); this asks it of a text and of a
+ * reading, once for each, and says the tag a tag's `parent` can name.
  */
 
+import {
+  type OpenApiTagRule,
+  type OpenApiTags,
+  openApiTagRule,
+  openApiTags,
+  openApiTagsUnder,
+  openApiTagsWritten,
+} from '@openheaders/core/openapi-tags';
+import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import { openApiHeldAt } from './openapi-places';
-import type { OpenApiReading } from './openapi-reading';
+import type { OpenApiPart, OpenApiReading } from './openapi-reading';
 import { eachRecord, type Json, list, own, text } from './spec-doc-values';
-import type { SpecMemberPart } from './spec-value-shapes';
+import type { SpecMemberPart, SpecValuePart } from './spec-value-shapes';
 
 const TAGS = 'tags';
+const PARENT = 'parent';
 
 const knownBy = new WeakMap<OpenApiReading, readonly string[]>();
+const standingBy = new WeakMap<OpenApiReading, OpenApiTags>();
+
+/** What the tags of a text say of themselves: its declared version's way. */
+export function openApiTagRuleOf(content: string): OpenApiTagRule {
+  return openApiTagRule(readDeclaredSpecVersion(content, 'openapi'));
+}
+
+/** Where the tags a reading's document lists stand among one another. */
+export function openApiTagsOf(reading: OpenApiReading): OpenApiTags {
+  let standing = standingBy.get(reading);
+  if (standing === undefined) {
+    standing = openApiTags(reading.tagRule, openApiTagsWritten(reading.root[TAGS]));
+    standingBy.set(reading, standing);
+  }
+  return standing;
+}
+
+/** A tag the document lists, as it stands among the others. */
+export interface OpenApiTagStanding {
+  part: OpenApiPart;
+  /** The tags it stands under, from the top level down, each by its name. */
+  parents: readonly string[];
+  /** What the tag says it is for, where it says so. */
+  kind?: string;
+}
+
+/**
+ * The tags the document lists in the order they stand: a tag before the
+ * tags it holds. An entry that is no tag by its name — a second of one
+ * name, one that says none — stands after them, at the top level.
+ */
+export function openApiTagsStanding(reading: OpenApiReading): OpenApiTagStanding[] {
+  const partAt = new Map(reading.tags.map((part) => [part.path[1], part]));
+  const placed = openApiTagsOf(reading).places.flatMap((place): OpenApiTagStanding[] => {
+    const part = partAt.get(String(place.at));
+    if (part === undefined) return [];
+    partAt.delete(String(place.at));
+    return [{ part, parents: place.parents, ...(place.kind !== undefined ? { kind: place.kind } : {}) }];
+  });
+  return [...placed, ...[...partAt.values()].map((part) => ({ part, parents: [] }))];
+}
+
+/**
+ * The tags the parent written at a place can name, the one it names
+ * marked: every tag the document lists but the tag itself and the tags
+ * it holds, which would lead back to it. Null for a place that is no
+ * tag's parent, and in a text whose tags say none.
+ */
+export function openApiTagParentsAt(reading: OpenApiReading, at: readonly string[]): readonly SpecValuePart[] | null {
+  if (at.length !== 3 || at[0] !== TAGS || at[2] !== PARENT || !reading.tagRule.nests) return null;
+  const tags = openApiTagsOf(reading);
+  const tag = tags.places.find((place) => String(place.at) === at[1]);
+  if (tag === undefined) return null;
+  const said = text(own(list(reading.root[TAGS])[tag.at], PARENT));
+  const under = new Set([tag.name, ...openApiTagsUnder(tags, tag.name)]);
+  return [...tags.places]
+    .sort((a, b) => a.at - b.at)
+    .filter((place) => !under.has(place.name))
+    .map((place) => ({ written: place.name, name: place.name, said: place.name === said }));
+}
 
 /** Every tag a text says: the names its document lists a tag by, and the words its operations name. */
 function readKnown(root: Json): readonly string[] {

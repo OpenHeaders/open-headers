@@ -4,8 +4,10 @@
  *
  * OpenAPI runs the document through `parseOpenApi` in report-only
  * mode: a text that does not read, or reads as something else, is an
- * error; a document that reads lists the spots a generated collection
- * would not keep as warnings. Protobuf and AsyncAPI run their census
+ * error; a document that reads lists what it says that it cannot mean
+ * — a tag's parent that is no tag — and then the spots a generated
+ * collection would not keep, as warnings. Protobuf and AsyncAPI run
+ * their census
  * parsers: a failure is an error, and an AsyncAPI census's issues
  * (unresolved `$ref`s, unknown channels, malformed entries) are
  * warnings. GraphQL reads the root through the core schema model: a
@@ -88,14 +90,25 @@ function openApiProblems(content: string): SpecProblem[] {
     // (documentation exists, just no concrete example to mint), not a
     // document problem — the blank scaffold must read with no problem.
     const result = parseOpenApi(content, { responseExamples: true });
-    return result.report.drops
-      .filter((drop) => drop.path !== SCHEMA_ONLY_RESPONSES_DROP_PATH)
-      .map((drop) => ({
+    const faults = result.faults.map(
+      (fault): SpecProblem => ({
         severity: 'warning',
-        source: 'conversion',
-        message: `${drop.path}: ${drop.reason}`,
+        source: 'document',
+        message: `${fault.path}: ${fault.reason}`,
         place: null,
-      }));
+      }),
+    );
+    const notes = result.report.drops
+      .filter((drop) => drop.path !== SCHEMA_ONLY_RESPONSES_DROP_PATH)
+      .map(
+        (drop): SpecProblem => ({
+          severity: 'warning',
+          source: 'conversion',
+          message: `${drop.path}: ${drop.reason}`,
+          place: null,
+        }),
+      );
+    return [...faults, ...notes];
   } catch (err) {
     if (err instanceof OpenApiParseError) return [parseFailure(content, err.message, err.offset)];
     return [parseFailure(content, errorMessage(err), null)];

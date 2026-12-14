@@ -25,10 +25,13 @@
  *
  * Which operations a path item writes goes by the version the text
  * declares (`openapi-operations`): a row for each, under its verb or
- * under its method among the path item's other methods.
+ * under its method among the path item's other methods. Where a tag
+ * stands goes by it too (`openapi-tags`): a tag's row under its
+ * parent's, where the text's tags say one.
  */
 
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import { type OpenApiTagRule, type OpenApiTagWritten, openApiTags } from '@openheaders/core/openapi-tags';
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
@@ -52,6 +55,7 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiTagRuleOf } from './openapi-tags';
 import { isLocalRef, MAX_REFERENCE_HOPS, pointerSegments } from './spec-doc-values';
 import type { SpecOutlineKind, SpecOutlineNode } from './spec-outline';
 import { findPair, keyString, nodeRange, parseYamlRoot } from './yaml-insert';
@@ -140,18 +144,42 @@ function buildServers(pair: Pair | null): SpecOutlineNode {
   return group('servers', 'servers', pair, children, openApiSectionInsert('servers'));
 }
 
-function buildTags(pair: Pair | null): SpecOutlineNode {
-  const children = seqItems(pair).map((item, index): SpecOutlineNode => {
-    const name = scalarProp(item, 'name');
+/**
+ * The tags, a row each, a tag's row under its parent's where the text's
+ * tags say one (`openapi-tags`): the rows of a level stand in the
+ * order the list writes them. An entry that is no tag by its name — a
+ * second of one name, one that says none — is a row at the top level.
+ */
+function buildTags(rule: OpenApiTagRule, pair: Pair | null): SpecOutlineNode {
+  const items = seqItems(pair);
+  const names = items.map((item) => scalarProp(item, 'name'));
+  const tags = openApiTags(
+    rule,
+    items.flatMap((item, at): OpenApiTagWritten[] => {
+      const name = names[at];
+      if (name === null || name === '') return [];
+      const parent = scalarProp(item, 'parent');
+      return [{ at, name, ...(parent !== null && parent !== '' ? { parent } : {}) }];
+    }),
+  );
+  const rowOf = (index: number): SpecOutlineNode => {
+    const name = names[index];
+    const place = name === null ? undefined : tags.byName.get(name);
+    const holds = place?.at === index ? place.holds : [];
     return {
       key: openApiTagKey(name, index),
       label: name ?? `tags[${index}]`,
       kind: 'tag',
-      offset: nodeOffset(item),
-      ...endOf(nodeEnd(item)),
-      children: [],
+      offset: nodeOffset(items[index]),
+      ...endOf(nodeEnd(items[index])),
+      children: holds.flatMap((held) => {
+        const at = tags.byName.get(held)?.at;
+        return at === undefined ? [] : [rowOf(at)];
+      }),
     };
-  });
+  };
+  const under = new Set(tags.places.filter((place) => place.parents.length > 0).map((place) => place.at));
+  const children = items.flatMap((_item, index) => (under.has(index) ? [] : [rowOf(index)]));
   return group('tags', 'tags', pair, children, openApiSectionInsert('tags'));
 }
 
@@ -287,7 +315,7 @@ export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
     buildPaths(rule, root, findPair(root, 'paths')),
     ...buildWebhooks(rule, root, findPair(root, 'webhooks')),
     buildComponents(findPair(root, 'components')),
-    buildTags(findPair(root, 'tags')),
+    buildTags(openApiTagRuleOf(content), findPair(root, 'tags')),
     buildSecurity(findPair(root, 'security')),
   ];
 }

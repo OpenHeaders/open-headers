@@ -138,6 +138,7 @@ export {
 export {
   keptSpecGenerationChoices,
   type OpenApiCollectionVariable,
+  type OpenApiDocumentFault,
   type OpenApiParsedExample,
   type OpenApiParsedFolder,
   type OpenApiParsedRequest,

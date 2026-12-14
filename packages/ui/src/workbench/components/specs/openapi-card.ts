@@ -7,7 +7,8 @@
  * `openapi-operation-card`'s; what a request and a response carry —
  * bodies, examples, responses, links — `openapi-content-card`'s; a
  * parameter and a header `openapi-parameter-card`'s. The cards here are
- * the rest: a server its variables, a tag the operations that name it,
+ * the rest: a server its variables, a tag the tag it stands under, the
+ * tags it holds (`openapi-tags`) and the operations that name it,
  * a schema its JSON and its fields, a security scheme its flows, a security
  * requirement the one way to sign in it is (`openapi-security`).
  *
@@ -26,12 +27,14 @@ import { callbackCard, operationCard, pathItemCard } from './openapi-operation-c
 import { parameterCard } from './openapi-parameter-card';
 import type { OpenApiFollowed, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSecurityWay } from './openapi-security';
+import { openApiTagListed, openApiTagsOf } from './openapi-tags';
 import {
   fieldsSection,
   linksSection,
   plainField,
   readingsSection,
   type SpecCardBody,
+  type SpecCardField,
   type SpecCardLink,
   type SpecCardSection,
   waysSection,
@@ -48,6 +51,7 @@ import {
   linksIfAny,
   standsFor,
   unread,
+  writtenAt,
 } from './spec-reading-card';
 import { namedFields, schemaPartCard } from './spec-schema-card';
 
@@ -63,7 +67,9 @@ const HEAD_READ: ReadonlySet<string> = new Set([
   'security',
 ]);
 const SERVER_READ: ReadonlySet<string> = new Set(['url', 'description', 'variables']);
+const TAG_PARENT = 'parent';
 const TAG_READ: ReadonlySet<string> = new Set(['name', 'description']);
+const TAG_NESTED_READ: ReadonlySet<string> = new Set([...TAG_READ, TAG_PARENT]);
 const SCHEME_READ: ReadonlySet<string> = new Set(['type', 'description', 'flows']);
 const FLOW_READ: ReadonlySet<string> = new Set(['scopes']);
 
@@ -83,8 +89,45 @@ const serverCard: OpenApiPartCard = ({ reading, dialect }, base, _part, read) =>
   };
 };
 
+/**
+ * The tag a tag says it stands under, as a name that leads to it and
+ * says where it is written, for a page that names another in its place
+ * (`openApiTagParentsAt`); none for a tag that says no parent.
+ */
+function tagParent(reading: OpenApiReading, read: OpenApiFollowed): SpecCardField[] {
+  const parent = text(own(read.value, TAG_PARENT));
+  if (parent === undefined) return [];
+  const listed = openApiTagListed(reading, parent);
+  const at = writtenAt(reading, read, TAG_PARENT);
+  return [
+    plainField(TAG_PARENT, {
+      type: [
+        {
+          text: parent,
+          ...(listed !== undefined ? { outlineKey: listed.outlineKey } : {}),
+          ...(listed?.description !== undefined ? { detail: listed.description } : {}),
+          ...(at !== undefined ? { at } : {}),
+        },
+      ],
+    }),
+  ];
+}
+
+/** The tags a tag holds, each a name that leads to it, its summary beside. */
+function tagsHeld(reading: OpenApiReading, tag: string): SpecCardLink[] {
+  const tags = openApiTagsOf(reading);
+  return (tags.byName.get(tag)?.holds ?? []).flatMap((name): SpecCardLink[] => {
+    const listed = openApiTagListed(reading, name);
+    if (listed === undefined) return [];
+    const detail = tags.byName.get(name)?.summary;
+    return [{ label: name, outlineKey: listed.outlineKey, ...(detail !== undefined ? { detail } : {}) }];
+  });
+}
+
 const tagCard: OpenApiPartCard = ({ reading }, base, part, read) => {
-  const { fields, lines } = unread(reading, read, TAG_READ);
+  // A text whose tags say no parent reads the keyword as it reads any it has no reading of.
+  const { nests } = reading.tagRule;
+  const { fields, lines } = unread(reading, read, nests ? TAG_NESTED_READ : TAG_READ);
   const operations = openApiOperationsTagged(reading, part.name);
   return {
     ...base,
@@ -92,7 +135,8 @@ const tagCard: OpenApiPartCard = ({ reading }, base, part, read) => {
     ...lineFields(reading, read, ['name']),
     ...describedAt(reading, read),
     sections: [
-      ...fieldsIfAny(fields),
+      ...fieldsIfAny([...(nests ? tagParent(reading, read) : []), ...fields]),
+      ...linksIfAny(groupHeading('tags', 'tags'), tagsHeld(reading, part.name)),
       ...linksIfAny(
         { kind: 'label', label: 'operations' },
         operations.map((operation) => openApiOperationLink(reading, operation)),

@@ -33,6 +33,7 @@
  * group says so, for its head.
  */
 
+import { openApiTagGroupedUnder } from '@openheaders/core/openapi-tags';
 import { openApiHeadFacts } from './openapi-card';
 import { tagNames } from './openapi-card-readings';
 import {
@@ -44,6 +45,7 @@ import {
 import { OPENAPI_COMPONENT_KINDS, type OpenApiComponentKind, openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed, OpenApiPart, OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiNamedBy } from './openapi-relations';
+import { openApiTagsOf, openApiTagsStanding } from './openapi-tags';
 import type { SpecCardLink } from './spec-card-shapes';
 import { own, text } from './spec-doc-values';
 import type { SpecInsertTarget } from './spec-outline-insert';
@@ -89,9 +91,16 @@ const plainFacts: RowFacts = (_reading, _part, { value }) => {
   return { ...lineOf(value, 'summary', 'description'), ...(type !== undefined ? { chip: type } : {}) };
 };
 
+/** A tag: what it says it is for is its mark (`openapi-tags`). */
+const tagFacts: RowFacts = (reading, part, { value }) => {
+  const kind = openApiTagsOf(reading).byName.get(part.name)?.kind;
+  return { ...lineOf(value, 'summary', 'description'), ...(kind !== undefined ? { chip: kind } : {}) };
+};
+
 const ROW_FACTS: Partial<Record<OpenApiPartKind, RowFacts>> = {
   operations: operationFacts,
   parameters: parameterFacts,
+  tags: tagFacts,
 };
 
 /**
@@ -169,23 +178,63 @@ function holdersSection(
 }
 
 /**
+ * The tags, a row each, in the order they stand: a tag's row after its
+ * parent's, saying the tags it stands under (`openapi-tags`).
+ */
+function tagsSection(reading: OpenApiReading, kind: Listed): SpecPageSection {
+  const { parts, ...head } = kind;
+  const rows = openApiTagsStanding(reading).map(
+    ({ part, parents }): SpecPageRow => ({
+      ...rowOf(reading, part),
+      ...(parents.length > 0 ? { way: [...parents] } : {}),
+    }),
+  );
+  return { ...head, count: parts.length, rows, groups: [] };
+}
+
+/**
  * A section of paths with its operations by the tags they name too: a
- * group for each tag the document lists, in its order, then for each
- * name an operation says that the document lists none for; an operation
- * under every tag it names. None where no operation names a tag.
+ * group for each tag the document lists that operations are listed
+ * under (`openapi-tags`), in the order the tags stand — a tag's group
+ * after its parent's, read by the tag's summary and saying the way down
+ * to it as its parents' own heads read — then for each name an
+ * operation says that the document lists none for; an operation under
+ * every such tag it names. A tag no operation names is listed where a
+ * tag under it is. The operations under no group — those that name no
+ * tag, or only tags that mark them — are the rest. None where no
+ * operation names a tag that lists them.
  */
 function taggedBy(reading: OpenApiReading, section: SpecPageSection): SpecPageSection {
   const rows = section.groups.flatMap((group) => group.rows);
-  const names = new Set([
-    ...reading.tags.map((tag) => tag.name),
-    ...rows.flatMap((row) => row.relations.map((tag) => tag.label)),
-  ]);
-  const groups = [...names].flatMap((name): SpecPageGroup[] => {
-    const tagged = rows.filter((row) => row.relations.some((tag) => tag.label === name));
-    return tagged.length > 0 ? [{ outlineKey: `${section.outlineKey}:tag:${name}`, text: name, rows: tagged }] : [];
-  });
+  const tags = openApiTagsOf(reading);
+  const said = new Set(rows.flatMap((row) => row.relations.map((tag) => tag.label)));
+  const names = [
+    ...tags.places.filter((place) => place.groups).map((place) => place.name),
+    ...[...said].filter((name) => !tags.byName.has(name)),
+  ];
+  const taggedWith = (name: string) => rows.filter((row) => row.relations.some((tag) => tag.label === name));
+  const listed = new Set<string>();
+  for (const name of names) {
+    if (!said.has(name)) continue;
+    listed.add(name);
+    for (const parent of openApiTagGroupedUnder(tags, name)) listed.add(parent);
+  }
+  const groups = names
+    .filter((name) => listed.has(name))
+    .map((name): SpecPageGroup => {
+      const heading = tags.byName.get(name)?.summary;
+      const way = openApiTagGroupedUnder(tags, name).map((parent) => tags.byName.get(parent)?.summary ?? parent);
+      return {
+        outlineKey: `${section.outlineKey}:tag:${name}`,
+        text: name,
+        rows: taggedWith(name),
+        ...(heading !== undefined ? { heading } : {}),
+        ...(way.length > 0 ? { way } : {}),
+      };
+    });
   if (groups.length === 0) return section;
-  return { ...section, tagged: { groups, untagged: rows.filter((row) => row.relations.length === 0) } };
+  const grouped = new Set(groups.flatMap((group) => group.rows));
+  return { ...section, tagged: { groups, untagged: rows.filter((row) => !grouped.has(row)) } };
 }
 
 function componentKind(reading: OpenApiReading, kind: OpenApiComponentKind): Listed {
@@ -233,7 +282,8 @@ export function openApiPage(reading: OpenApiReading, label: string): SpecPageBod
       ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes, true))] : []),
       ...(held(webhooks) ? [holdersSection(reading, webhooks, () => undefined)] : []),
       ...componentsSection(reading, kinds),
-      ...[tags, security].filter(held).map((kind) => rowsSection(reading, kind)),
+      ...(held(tags) ? [tagsSection(reading, tags)] : []),
+      ...(held(security) ? [rowsSection(reading, security)] : []),
     ],
     lacks: lacksOf([servers, paths, ...kinds, tags, security]),
   };

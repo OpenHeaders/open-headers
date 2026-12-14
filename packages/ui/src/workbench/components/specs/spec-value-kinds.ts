@@ -25,6 +25,7 @@ import { openApiFieldValues } from './openapi-fields';
 import { openApiKnownAt } from './openapi-open-sets';
 import { openApiNamedAt } from './openapi-relations';
 import { openApiSchemaTypesAt } from './openapi-schemas';
+import { openApiTagParentsAt } from './openapi-tags';
 import type { SpecCardSource } from './spec-card';
 import type { SpecValueKind } from './spec-value-shapes';
 import { yamlPlain } from './yaml-value';
@@ -61,7 +62,8 @@ function asyncApiAddressAt(at: readonly string[]): boolean {
  * every format a reader reads. Of a string, an OpenAPI text says the
  * sets its parts' fields take one of (`openapi-fields`), a schema's
  * type (`openapi-schemas`), the parts a reference can name
- * (`openapi-relations`) and the known formats of a schema
+ * (`openapi-relations`), the tags a tag's parent can name
+ * (`openapi-tags`) and the known formats of a schema
  * (`openapi-open-sets`), and that a server's URL is an address. An
  * AsyncAPI text says the same of a server's host and pathname and of a
  * channel's address.
@@ -76,7 +78,7 @@ export function specValueKind(source: SpecCardSource, at: readonly string[]): Sp
   if (document.format === 'openapi') {
     const set = openApiFieldValues(document.reading, at) ?? openApiSchemaTypesAt(at);
     if (set !== null) return { kind: 'oneOf', values: set };
-    const named = openApiNamedAt(document.reading, at);
+    const named = openApiNamedAt(document.reading, at) ?? openApiTagParentsAt(document.reading, at);
     if (named !== null) return { kind: 'part', parts: named };
     return textOf(openApiKnownAt(document.reading, at), openApiServerUrlAt(at));
   }

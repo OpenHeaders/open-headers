@@ -15,7 +15,10 @@
  * draw the address a call goes to where the line holds it in its box;
  * a row whose line holds none — an operation under its path — has the
  * address at its body's top. Where the row says so (`folds`), the
- * card's parts start folded, each with how many it holds.
+ * card's parts start folded, each with how many it holds. A row that
+ * stands under others of its section — a tag under its parents — leads
+ * its name with the way down to it, quiet (`SpecVisualWay`), and stands
+ * where every other row does.
  *
  * The part's name is what its row is known by, so it takes its room on
  * the line first: the box takes what is left, then the summary, each one
@@ -99,6 +102,7 @@ import SpecVisualFields from './SpecVisualFields';
 import { DirectionMark, ProtocolMark, ReplyMark } from './SpecVisualMarks';
 import SpecVisualName from './SpecVisualName';
 import SpecVisualRowTools from './SpecVisualRowTools';
+import SpecVisualWay from './SpecVisualWay';
 import './spec-visual.css';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
@@ -245,6 +249,16 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
       {name}
     </b>
   );
+  // A row that stands under others of its section leads its name with the way down to it.
+  const led =
+    row.way !== undefined ? (
+      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <SpecVisualWay way={row.way} />
+        {named}
+      </span>
+    ) : (
+      named
+    );
   const relations = tag !== null ? row.relations.filter((relation) => relation.label !== tag) : row.relations;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   const lead = (
@@ -343,10 +357,10 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
           >
             <span style={LEAD_STYLE}>{lead}</span>
             {protocol === null ? (
-              named
+              led
             ) : (
               <span style={NAMED_STYLE}>
-                {named}
+                {led}
                 {protocol}
               </span>
             )}

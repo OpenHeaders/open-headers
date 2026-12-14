@@ -22,6 +22,7 @@ import {
   type SpecVersion,
   sameSpecVersion,
   specFamilyOf,
+  specVersionAtLeast,
   specVersionText,
 } from '@openheaders/core/spec-version';
 import { describe, expect, it } from 'vitest';
@@ -133,5 +134,19 @@ describe('two versions', () => {
     expect(sameSpecVersion(three, protobuf('syntax = "proto2";'))).toBe(false);
     expect(sameSpecVersion(three, null)).toBe(false);
     expect(sameSpecVersion(null, null)).toBe(true);
+  });
+
+  it('are one at least the other by their two numbers, one number being its oldest', () => {
+    const at = (text: string) => readDeclaredSpecVersion(text, 'openapi');
+    const atLeast32 = (text: string) => {
+      const version = at(text);
+      return version !== null && specVersionAtLeast(version, 3, 2);
+    };
+    expect(atLeast32('openapi: 3.2.0')).toBe(true);
+    expect(atLeast32('openapi: 3.10.1')).toBe(true);
+    expect(atLeast32('openapi: 4.0.0')).toBe(true);
+    expect(atLeast32('openapi: 3.1.2')).toBe(false);
+    expect(atLeast32('openapi: 3')).toBe(false);
+    expect(atLeast32('swagger: "2.0"')).toBe(false);
   });
 });

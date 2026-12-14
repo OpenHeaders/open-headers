@@ -43,6 +43,7 @@ export {
 export { parseOpenApi, SCHEMA_ONLY_RESPONSES_DROP_PATH } from './parse';
 export {
   type OpenApiCollectionVariable,
+  type OpenApiDocumentFault,
   type OpenApiParsedExample,
   type OpenApiParsedFolder,
   type OpenApiParsedRequest,

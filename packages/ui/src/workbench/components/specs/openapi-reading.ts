@@ -23,6 +23,7 @@
  */
 
 import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
+import type { OpenApiTagRule } from '@openheaders/core/openapi-tags';
 import type { Document } from 'yaml';
 import { openApiOperationRuleOf, openApiOperationsIn } from './openapi-operations';
 import {
@@ -37,6 +38,7 @@ import {
   openApiWebhookKey,
   openApiWebhookOperationKey,
 } from './openapi-part-keys';
+import { openApiTagRuleOf } from './openapi-tags';
 import { isRecord, type Json, list, own, valueAt } from './spec-doc-values';
 import type { SpecOutlineNode } from './spec-outline';
 import {
@@ -72,7 +74,10 @@ export type OpenApiUse = SpecUse<OpenApiPart>;
 export interface OpenApiReading extends SpecReading<OpenApiPart> {
   /** How the text's path items write their operations: its declared version's way. */
   operationRule: OpenApiOperationRule;
+  /** What the text's tags say of themselves: its declared version's way (`openapi-tags`). */
+  tagRule: OpenApiTagRule;
   servers: readonly OpenApiPart[];
+  /** The tags, in the order the document's list writes them. */
   tags: readonly OpenApiPart[];
   paths: readonly OpenApiPart[];
   webhooks: readonly OpenApiPart[];
@@ -94,6 +99,7 @@ function saidName(value: unknown): string | null {
 
 class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading {
   readonly operationRule: OpenApiOperationRule;
+  readonly tagRule: OpenApiTagRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -105,6 +111,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
     this.operationRule = openApiOperationRuleOf(content);
+    this.tagRule = openApiTagRuleOf(content);
     list(root.servers).forEach((server, index) => {
       const name = saidName(own(server, 'url')) ?? `servers[${index}]`;
       this.add(this.servers, {

@@ -556,6 +556,115 @@ describe('tags → folders', () => {
     const transform = result.report.transforms.find((t) => t.path === 'paths./x.get.tags');
     expect(transform?.to).toBe('folder "Users"');
   });
+
+  const SHOP_TAGS: Record<string, unknown>[] = [
+    { name: 'store', description: 'Everything the shop sells', kind: 'nav' },
+    { name: 'plants', parent: 'store', kind: 'nav' },
+    { name: 'photos', parent: 'plants' },
+    { name: 'care-guides', parent: 'store', kind: 'nav' },
+    { name: 'beta', kind: 'badge' },
+    { name: 'partner', kind: 'audience' },
+  ];
+  const shop = (version: string, tags = SHOP_TAGS) =>
+    doc({
+      openapi: version,
+      tags,
+      paths: {
+        '/plants': { get: { tags: ['plants', 'beta'] }, post: { tags: ['beta', 'plants'] } },
+        '/plants/{id}/photos': { get: { tags: ['photos'] } },
+        '/guides': { get: { tags: ['care-guides'] } },
+        '/flags': { get: { tags: ['beta', 'partner'] } },
+        '/stock': { get: { tags: ['warehouse'] } },
+      },
+    });
+  const filed = (result: ReturnType<typeof parseOpenApi>) =>
+    result.requests.map(
+      ({ folderPath, request }) => `${request.method} ${request.url.split('}}')[1]} ${folderPath.join('/')}`,
+    );
+
+  it('files a 3.2 request under its first tag that lists operations, under that tag’s parents', () => {
+    const result = parseOpenApi(shop('3.2.0'));
+    expect(filed(result)).toEqual([
+      'GET /plants store/plants',
+      'POST /plants store/plants',
+      'GET /plants/:id/photos store/plants/photos',
+      'GET /guides store/care-guides',
+      'GET /flags ',
+      'GET /stock warehouse',
+    ]);
+    expect(result.folders).toEqual([
+      { path: ['store'], description: 'Everything the shop sells' },
+      { path: ['store', 'plants'] },
+      { path: ['store', 'plants', 'photos'] },
+      { path: ['store', 'care-guides'] },
+      { path: ['warehouse'] },
+    ]);
+    expect(result.faults).toEqual([]);
+  });
+
+  it('says in a transform which tag became the folder, and that none did', () => {
+    const { transforms } = parseOpenApi(shop('3.2.0')).report;
+    const said = (path: string) => transforms.find((t) => t.path === path);
+    expect(said('paths./plants.get.tags')).toMatchObject({ from: 'tags plants, beta', to: 'folder "store / plants"' });
+    expect(said('paths./plants.get.tags')?.reason).toContain('the first tag became the folder');
+    expect(said('paths./plants.post.tags')).toMatchObject({ from: 'tags beta, plants', to: 'folder "store / plants"' });
+    expect(said('paths./plants.post.tags')?.reason).toContain('the first tag that lists operations');
+    expect(said('paths./flags.get.tags')).toMatchObject({ from: 'tags beta, partner', to: 'no folder' });
+    expect(said('paths./guides.get.tags')).toBeUndefined();
+  });
+
+  it('files the same tags flat in a text before 3.2: a folder a first tag, whatever it says of itself', () => {
+    const result = parseOpenApi(shop('3.1.0'));
+    expect(filed(result)).toEqual([
+      'GET /plants plants',
+      'POST /plants beta',
+      'GET /plants/:id/photos photos',
+      'GET /guides care-guides',
+      'GET /flags beta',
+      'GET /stock warehouse',
+    ]);
+    expect(result.folders.every((folder) => folder.path.length === 1)).toBe(true);
+    expect(result.faults).toEqual([]);
+  });
+
+  it('keeps a tag whose parent cannot be followed at the top level, and says the document’s fault', () => {
+    const result = parseOpenApi(
+      shop('3.2.0', [
+        { name: 'plants', parent: 'nursery' },
+        { name: 'photos', parent: 'care-guides' },
+        { name: 'care-guides', parent: 'photos' },
+      ]),
+    );
+    expect(filed(result).slice(0, 4)).toEqual([
+      'GET /plants plants',
+      'POST /plants beta',
+      'GET /plants/:id/photos photos',
+      'GET /guides care-guides',
+    ]);
+    expect(result.faults).toEqual([
+      {
+        path: 'tags[0].parent',
+        reason:
+          'Tag "plants" names the parent "nursery", which is no tag of this document — the tag stays at the top level.',
+      },
+      {
+        path: 'tags[1].parent',
+        reason: 'Tag "photos" names the parent "care-guides", which leads back to it — the tag stays at the top level.',
+      },
+      {
+        path: 'tags[2].parent',
+        reason: 'Tag "care-guides" names the parent "photos", which leads back to it — the tag stays at the top level.',
+      },
+    ]);
+    // A fault is the document's: it is no spot a generated collection loses.
+    expect(result.report.drops.some((drop) => drop.path.startsWith('tags'))).toBe(false);
+  });
+
+  it('nests no folder by tags where the folders are the paths’ or none', () => {
+    expect(parseOpenApi(shop('3.2.0'), { choices: { folders: 'none' } }).folders).toEqual([]);
+    const byPaths = parseOpenApi(shop('3.2.0'), { choices: { folders: 'paths' } });
+    expect(byPaths.folders.some((folder) => folder.path[0] === 'store')).toBe(false);
+  });
 });
 
 // ── $ref resolution ────────────────────────────────────────────────
