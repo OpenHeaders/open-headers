@@ -24,10 +24,13 @@
  * keep (`spec-grouping`).
  *
  * The page has one focus, the caret of the spec's tab. The row of the
- * caret's part is the open one and is brought into view, so a sidebar
- * row, a name in a card and a problem's row lead here as they lead the
- * text; a row's own press moves the caret to its part, or folds the row
- * it is in.
+ * caret's part opens and is brought into view, so a sidebar row, a name
+ * in a card and a problem's row lead here as they lead the text. A
+ * row's own press is the page's alone: it opens the row where it
+ * stands, or folds it, and moves no caret — the page stays where the
+ * eye is, and neither the sidebar nor the Spec Preview window follows.
+ * Any number of rows stand open: one folds at its own press alone,
+ * whatever part the caret reaches.
  *
  * The sections' tabs stand under the head and stay at the page's top
  * once the head has scrolled away (`SpecVisualStrip`). A section or a
@@ -69,9 +72,9 @@
  * same way where its part writes them: its own type and what it says
  * beside it first in its open row, a field's type and each fact that is
  * one value on the field's line. The caret goes to a value written
- * anew, so the head is then the focus and no row is open; the head is
- * brought to the page's top only when none of it shows, so a value
- * written in it stays under the eye.
+ * anew, so the head is then the focus; the head is brought to the
+ * page's top only when none of it shows, so a value written in it
+ * stays under the eye.
  *
  * A list of names an open row's part writes itself — the messages an
  * operation or its reply lists, the servers a channel is on, the traits
@@ -308,6 +311,8 @@ import { useSpecSectionInView } from './use-spec-section-in-view';
 import type { SpecVisual } from './use-spec-visual';
 
 const MONO = "'SF Mono', 'Fira Code', monospace";
+const NO_ROWS: ReadonlySet<string> = new Set();
+const NO_PRESSES: ReadonlyMap<string, string> = new Map();
 
 /** Whether a key lands in a field a text is typed in: the undo keys are that field's own. */
 function typesText(target: EventTarget): boolean {
@@ -810,30 +815,51 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     () => deepest(chain, (key) => (rowKeys.has(key) ? key : undefined)) ?? null,
     [chain, rowKeys],
   );
-  // A fold holds for the caret's part as it stood at the press: the chain is a new one once the caret
-  // reaches another part, and the row of the part it reaches opens.
-  const [folded, setFolded] = useState<readonly string[] | null>(null);
-  const openKey = folded === chain ? null : focusKey;
+  // The row a part asked for by its name stands in: its own, or the caret's once the caret is in the part.
+  const askedKey =
+    revealed === null
+      ? null
+      : rowKeys.has(revealed.outlineKey)
+        ? revealed.outlineKey
+        : chain.includes(revealed.outlineKey)
+          ? focusKey
+          : null;
+  // The rows that stand open, as many as were opened. One opens at its own press, when the caret reaches
+  // its part, and when its part is asked for by its name; it folds at its own press alone. The chain is
+  // a new one once the caret reaches another part, and an ask a new one every time, so a row folded
+  // under the caret stays folded until the caret comes to its part anew or the part is asked for.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => (focusKey === null ? NO_ROWS : new Set([focusKey])));
+  // What the page last followed, and whether following it opened a row that stood folded.
+  const [reached, setReached] = useState({ chain, focusKey, revealed, opens: focusKey !== null });
+  const arrives = reached.chain !== chain || reached.focusKey !== focusKey;
+  const asks = reached.revealed !== revealed;
+  if (arrives || asks) {
+    const next = new Set(opened);
+    if (arrives && focusKey !== null) next.add(focusKey);
+    if (asks && askedKey !== null) next.add(askedKey);
+    const opens = next.size !== opened.size;
+    setReached({ chain, focusKey, revealed, opens });
+    if (opens) setOpened(next);
+  }
   // The part the caret stands on itself: a group that is a part — a path — has its tools at its head then.
   const caretKey = chain[chain.length - 1] ?? null;
 
-  const handleToggle = useCallback(
-    (outlineKey: string) => {
-      if (outlineKey === openKey) {
-        setFolded(chain);
-        return;
-      }
-      setFolded(null);
-      onReveal(outlineKey);
-    },
-    [openKey, chain, onReveal],
-  );
+  // A row's own press is the page's alone: it moves no caret, so nothing beside the page follows it.
+  const handleToggle = useCallback((outlineKey: string) => {
+    setOpened((held) => {
+      const next = new Set(held);
+      if (!next.delete(outlineKey)) next.add(outlineKey);
+      return next;
+    });
+  }, []);
 
   // The focus brought into view: the caret's part, else the group it is in; the head for a caret above
   // every part. `page` is among the reasons so a text read anew is followed too — but a text read anew
   // under the focus it had leaves the page where the eye is while any of that focus shows: what was
-  // pressed, a field at the foot of a long row, is in it. The head is the page's top, and a value
-  // pressed in it makes it the focus: it is brought there only when none of it shows.
+  // pressed, a field at the foot of a long row, is in it. So does a caret that reaches a row which
+  // stood open: a value written in it took the caret there, and the row is under the eye. The head is
+  // the page's top, and a value pressed in it makes it the focus: it is brought there only when none of
+  // it shows.
   const broughtRef = useRef<Element | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a page read anew holds new rows to bring into view
   useEffect(() => {
@@ -852,14 +878,16 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     if (target === undefined) return;
     broughtRef.current = target;
     const top = partsTop(container, tabsRef.current);
-    if (target === was && shows(top, view.bottom, target)) return;
+    if ((target === was || !reached.opens) && shows(top, view.bottom, target)) return;
     const box = target.getBoundingClientRect();
     if (box.top < top || box.bottom > view.bottom) bringToTop(container, tabsRef.current, target);
   }, [chain, page]);
 
   // A section or a group asked for by its own name is brought to the top at every ask, in view or not,
-  // and its section is the one its tab then marks. A part's row is the caret's to bring, above. An ask
-  // that came before the page had read its text waits for it.
+  // and its section is the one its tab then marks. A part asked for by its name — a sidebar row, a name
+  // in a card — has its row brought to the top at every ask too, where the row does not show whole:
+  // open already or not, the caret already in it or not. An ask that came before the page had read its
+  // text waits for it, and one for a part inside a row waits for the caret to say which row.
   const headings = useMemo(() => {
     const sectionOf = new Map<string, string>();
     for (const section of page?.sections ?? []) {
@@ -873,22 +901,34 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
   useEffect(() => {
     const container = containerRef.current;
     if (revealed === null || revealed === answeredRef.current || page === null || container === null) return;
-    answeredRef.current = revealed;
     // The servers are the head's: asked for by their own name, the page's top.
     if (revealed.outlineKey === page.servers?.outlineKey) {
+      answeredRef.current = revealed;
       container.scrollTop = 0;
       return;
     }
+    const drawn = drawnParts(container);
     const section = headings.get(revealed.outlineKey);
-    const heading = drawnParts(container).get(revealed.outlineKey);
-    if (section === undefined || heading === undefined) return;
-    bringToTop(container, tabsRef.current, heading);
-    hold(section);
-  }, [revealed, page, headings, hold]);
+    if (section !== undefined) {
+      answeredRef.current = revealed;
+      const heading = drawn.get(revealed.outlineKey);
+      if (heading === undefined) return;
+      bringToTop(container, tabsRef.current, heading);
+      hold(section);
+      return;
+    }
+    const row = askedKey === null ? undefined : drawn.get(askedKey);
+    if (row === undefined) return;
+    answeredRef.current = revealed;
+    const box = row.getBoundingClientRect();
+    if (box.top < partsTop(container, tabsRef.current) || box.bottom > container.getBoundingClientRect().bottom) {
+      bringToTop(container, tabsRef.current, row);
+    }
+  }, [revealed, page, headings, hold, askedKey]);
 
   // A part listed under several tags has one row that is its own, the one the caret opens and the page
-  // brings into view: its listing under the heading a press was last made under, else its first.
-  const [pressedIn, setPressedIn] = useState<string | null>(null);
+  // brings into view: its listing under the heading a press was last made on it under, else its first.
+  const [pressedIn, setPressedIn] = useState<ReadonlyMap<string, string>>(NO_PRESSES);
   /** The headings a section's rows stand under by tags; null where the page lists it as the text writes it. */
   const tagLists = (section: SpecPageSection): TagList[] | null => {
     if (grouping !== 'tags' || section.tagged === undefined) return null;
@@ -906,7 +946,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     const own = new Map<string, string>();
     for (const { group } of lists) {
       for (const row of group.rows) {
-        const pressed = group.outlineKey === pressedIn && row.outlineKey === openKey;
+        const pressed = pressedIn.get(row.outlineKey) === group.outlineKey;
         if (pressed || !own.has(row.outlineKey)) own.set(row.outlineKey, group.outlineKey);
       }
     }
@@ -936,7 +976,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
         <SpecVisualRow
           key={item.outlineKey}
           row={item}
-          open={item.outlineKey === openKey && !also}
+          open={opened.has(item.outlineKey) && !also}
           source={source}
           fresh={item.outlineKey === added?.outlineKey}
           tagged={under !== undefined}
@@ -951,9 +991,9 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
             under === undefined
               ? handleToggle
               : (outlineKey) => {
-                  setPressedIn(under.list.group.outlineKey);
-                  // One more listing of the open part: it is now the part's own row, and the caret stays.
-                  if (also && outlineKey === openKey) return;
+                  setPressedIn(new Map(pressedIn).set(outlineKey, under.list.group.outlineKey));
+                  // One more listing of an open part: it is now the part's own row, and the caret stays.
+                  if (also && opened.has(outlineKey)) return;
                   handleToggle(outlineKey);
                 }
           }

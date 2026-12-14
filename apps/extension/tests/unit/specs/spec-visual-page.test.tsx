@@ -493,48 +493,88 @@ describe('SpecVisualPage', () => {
     const body = within(rowOf('asyncOperation:onNoteEvent')).getByTestId('spec-visual-row-body');
     expect(body.textContent).toContain('No message is listed, so every message of the channel applies.');
 
-    // The caret in another part: that row opens and the first folds.
+    // The caret in another part: that row opens too, and the first stays open.
     sayCaret('components', 'components:messages', 'message:NoteEvent');
-    expect(openRows()).toEqual(['message:NoteEvent']);
+    expect(openRows()).toEqual(['asyncOperation:onNoteEvent', 'message:NoteEvent']);
   });
 
   it('opens the channel’s row for a caret in one of its messages, and none for a caret on a group', () => {
     sayOutline();
     renderFace();
-    sayCaret('channels', 'channel:noteCommands', 'channel:noteCommands:message:createNote');
-    expect(openRows()).toEqual(['channel:noteCommands']);
     sayCaret('components', 'components:securitySchemes');
     expect(openRows()).toEqual([]);
+    sayCaret('channels', 'channel:noteCommands', 'channel:noteCommands:message:createNote');
+    expect(openRows()).toEqual(['channel:noteCommands']);
+    // The caret on a group folds none.
+    sayCaret('components', 'components:securitySchemes');
+    expect(openRows()).toEqual(['channel:noteCommands']);
   });
 
-  it('asks for the caret at a folded row’s press, and opens the row when the caret arrives', () => {
+  it('opens a folded row at its press and asks the tab for nothing: the caret stays where it stood', () => {
     sayOutline();
     const onReveal = renderFace();
     press('server:production');
-    expect(onReveal.mock.calls).toEqual([['server:production']]);
-    expect(openRows()).toEqual([]);
-    sayCaret('servers', 'server:production');
     expect(openRows()).toEqual(['server:production']);
+    expect(onReveal).not.toHaveBeenCalled();
   });
 
-  it('folds the open row at its press with no ask, keeps it folded, and opens it again at the next press', () => {
+  it('folds an open row at its press, keeps it folded, and opens it again at the next press, with no ask', () => {
     sayOutline();
     const onReveal = renderFace();
     sayCaret('servers', 'server:production');
     press('server:production');
     expect(openRows()).toEqual([]);
-    expect(onReveal).not.toHaveBeenCalled();
 
     // The caret in another part and back: the fold was of the caret as it stood.
-    sayCaret('servers', 'server:development');
+    sayCaret('channels', 'channel:noteCommands');
+    expect(openRows()).toEqual(['channel:noteCommands']);
     sayCaret('servers', 'server:production');
-    expect(openRows()).toEqual(['server:production']);
+    expect(openRows()).toEqual(['server:production', 'channel:noteCommands']);
 
     press('server:production');
-    expect(openRows()).toEqual([]);
+    expect(openRows()).toEqual(['channel:noteCommands']);
     press('server:production');
-    expect(onReveal.mock.calls).toEqual([['server:production']]);
+    expect(openRows()).toEqual(['server:production', 'channel:noteCommands']);
+    expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  it('keeps every row opened before open, as many as were pressed: a row folds at its own press alone', () => {
+    sayOutline();
+    const onReveal = renderFace();
+    const every = screen.getAllByTestId('spec-visual-row').map((row) => row.getAttribute('data-part-key') ?? '');
+    for (const outlineKey of every) press(outlineKey);
+    expect(openRows()).toEqual(every);
+    // The caret in a part, then in the head: none folds.
+    sayCaret('operations', 'asyncOperation:onNoteEvent');
+    sayCaret();
+    expect(openRows()).toEqual(every);
+    // A row folds at its press, and the others stay.
+    press('channel:noteCommands');
+    expect(openRows()).toEqual(every.filter((outlineKey) => outlineKey !== 'channel:noteCommands'));
+    expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  it('opens the row of a part asked for by its name, folded under the caret or not, and the row a part inside one is in', () => {
+    sayOutline();
+    const asked = asks();
+    const view = render(<Face {...asked} />);
+    const ask = (outlineKey: string) => view.rerender(<Face {...asked} revealed={{ outlineKey }} />);
+    sayCaret('servers', 'server:production');
+    press('server:production');
+    expect(openRows()).toEqual([]);
+    // The caret is in the part already and says nothing anew: the ask opens its row.
+    ask('server:production');
     expect(openRows()).toEqual(['server:production']);
+    // A part with a row of its own opens before the caret reaches it.
+    ask('channel:noteCommands');
+    expect(openRows()).toEqual(['server:production', 'channel:noteCommands']);
+    // A part inside a row: the caret says which row.
+    press('channel:noteCommands');
+    sayCaret('channels', 'channel:noteCommands', 'channel:noteCommands:message:createNote');
+    press('channel:noteCommands');
+    expect(openRows()).toEqual(['server:production']);
+    ask('channel:noteCommands:message:createNote');
+    expect(openRows()).toEqual(['server:production', 'channel:noteCommands']);
   });
 
   it('leads to a part named on a row, and in an open row’s card, without the row’s own press', () => {
@@ -1201,7 +1241,7 @@ describe('a Rename on an open row', () => {
     expect(fields()).toHaveLength(1);
     sayCaret('channels', 'channel:noteEvents');
     expect(fields()).toHaveLength(0);
-    expect(openRows()).toEqual(['channel:noteEvents']);
+    expect(openRows()).toEqual(['channel:noteEvents', 'channel:noteCommands']);
     sayCaret('channels', 'channel:noteCommands');
     expect(fields()).toHaveLength(0);
     expect(nameOf('channel:noteCommands')).toBe('noteCommands');
@@ -1388,6 +1428,7 @@ describe('a plain value of an open row', () => {
     ]);
     // A folded row reads nothing of its part: the rows' values are the open row's.
     expect(rowValues()).toHaveLength(4);
+    press(SERVER);
     sayCaret('operations', 'asyncOperation:onNoteEvent');
     expect(rowValues().map((value) => value.textContent)).toEqual(['A note changed']);
   });
@@ -1738,7 +1779,7 @@ describe('a plain value of the document’s head', () => {
     expect(asked.onReveal).not.toHaveBeenCalled();
   });
 
-  it('reads the text the tab then says; the caret stands in the head, so the row that was open folds', () => {
+  it('reads the text the tab then says; the caret stands in the head, and the row that was open stays open', () => {
     renderHead();
     sayCaret('servers', SERVER);
     expect(openRows()).toEqual([SERVER]);
@@ -1747,7 +1788,7 @@ describe('a plain value of the document’s head', () => {
     expect(written).not.toBe(NOTE_TOPICS);
     act(() => sayOutline(written));
     sayCaret();
-    expect(openRows()).toEqual([]);
+    expect(openRows()).toEqual([SERVER]);
     expect(title().textContent).toBe('Note Topics API');
     expect(document.activeElement).toBe(title());
   });
@@ -3858,6 +3899,7 @@ describe('a field’s description on the page', () => {
     const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];
     expect(asked.onValue.mock.calls).toEqual([[{ path: [...title, 'description'], text: 'A title', lines: true }]]);
     expect(openRows()).toEqual(['channel:notes']);
+    press('channel:notes');
     sayCaret('operations', 'asyncOperation:sendNote');
     expect(drawn('asyncOperation:sendNote', 'title')?.querySelector('em')?.textContent).toBe('title');
     expect(presses()).toEqual([]);
@@ -3873,6 +3915,7 @@ describe('a field’s description on the page', () => {
     expect(drawn(NOTE, 'many')?.textContent).toBe('5');
     expect(presses()).toEqual([pressOf(NOTE, 'id'), pressOf(NOTE, 'state')]);
     // The fields a part of a composition names are that schema's to change.
+    press(NOTE);
     sayCaret(...SCHEMAS, 'schema:Both');
     expect(drawn('schema:Both', 'id')?.querySelector('strong')?.textContent).toBe('number');
     expect(presses()).toEqual([]);
@@ -4056,9 +4099,9 @@ describe('what a field can also say, in its fold', () => {
   it('is closed again when its row is opened anew', () => {
     renderOpen(NOTE_SCHEMAS, ...SCHEMAS, NOTE);
     fireEvent.click(foldPress(NOTE, 'id'));
-    sayCaret(...SCHEMAS, 'schema:Count');
-    expect(openRows()).toEqual(['schema:Count']);
-    sayCaret(...SCHEMAS, NOTE);
+    press(NOTE);
+    expect(openRows()).toEqual([]);
+    press(NOTE);
     expect(openRows()).toEqual([NOTE]);
     expect(foldOf(NOTE, 'id').getAttribute('data-open')).toBe('false');
     expect(mores()).toEqual([]);
@@ -4071,6 +4114,7 @@ describe('what a field can also say, in its fold', () => {
     expect(within(fieldOf('schema:Names', 'items')).getByTestId('spec-visual-field-more-press').textContent).toBe(
       'More fields10',
     );
+    press('schema:Names');
     sayCaret('channels', 'channel:notes');
     fireEvent.click(foldPress('channel:notes', 'title'));
     fireEvent.click(keywordPress('channel:notes', 'title', 'format'));
@@ -4078,6 +4122,7 @@ describe('what a field can also say, in its fold', () => {
     expect(asked.onField.mock.calls).toEqual([[{ path: title, keyword: 'format' }]]);
     expect(openRows()).toEqual(['channel:notes']);
     // The message is its channel's to change.
+    press('channel:notes');
     sayCaret('operations', 'asyncOperation:sendNote');
     unfoldRow('asyncOperation:sendNote');
     expect(heldBy(fieldOf('asyncOperation:sendNote', 'title'))).toEqual([['spec-card-field-facts', 'maxLength: 120']]);
@@ -4297,7 +4342,7 @@ describe('the sections’ tabs on the page', () => {
     expect(marked()).toEqual(['channels']);
   });
 
-  it('bring a group’s heading the same way and mark its section, and leave a part’s row to the caret', () => {
+  it('bring a group’s heading the same way and mark its section', () => {
     sayOutline();
     const asked = asks();
     const view = render(<Face {...asked} />);
@@ -4306,8 +4351,6 @@ describe('the sections’ tabs on the page', () => {
     ask('components:messages');
     expect(container.scrollTop).toBe(862);
     expect(marked()).toEqual(['components']);
-    ask('server:production');
-    expect(container.scrollTop).toBe(862);
   });
 
   it('cover what stands behind them: the caret’s row is brought under them, and one that shows under them stays', () => {
@@ -4321,6 +4364,42 @@ describe('the sections’ tabs on the page', () => {
     vi.spyOn(rowOf('server:development'), 'getBoundingClientRect').mockReturnValue(box(31, 60));
     sayCaret('servers', 'server:development');
     expect(container.scrollTop).toBe(467);
+  });
+
+  it('leave the page where it stands for a row opened at its own press, and for a caret that reaches it open: a value written in it', () => {
+    sayOutline();
+    renderFace();
+    const container = layOut({});
+    container.scrollTop = 500;
+    // The row's foot stands under the page's room: brought, it would go to the top.
+    vi.spyOn(rowOf('channel:noteCommands'), 'getBoundingClientRect').mockReturnValue(box(300, 900));
+    press('channel:noteCommands');
+    expect(openRows()).toEqual(['channel:noteCommands']);
+    expect(container.scrollTop).toBe(500);
+    sayCaret('channels', 'channel:noteCommands');
+    expect(container.scrollTop).toBe(500);
+  });
+
+  it('bring the row the caret opens, and the row of a part asked for by its name at every ask, open already or not', () => {
+    sayOutline();
+    const asked = asks();
+    const view = render(<Face {...asked} />);
+    const ask = (outlineKey: string) => view.rerender(<Face {...asked} revealed={{ outlineKey }} />);
+    const container = layOut({});
+    container.scrollTop = 500;
+    vi.spyOn(rowOf('channel:noteCommands'), 'getBoundingClientRect').mockReturnValue(box(300, 900));
+    // The caret reaches a folded row: it opens, and stands under the tabs.
+    sayCaret('channels', 'channel:noteCommands');
+    expect(container.scrollTop).toBe(762);
+    // Scrolled away by hand, then asked for by its name with the caret where it was.
+    container.scrollTop = 500;
+    ask('channel:noteCommands');
+    expect(container.scrollTop).toBe(762);
+    // A row that shows whole stays where it is.
+    vi.spyOn(rowOf('channel:noteEvents'), 'getBoundingClientRect').mockReturnValue(box(60, 200));
+    ask('channel:noteEvents');
+    expect(openRows()).toEqual(['channel:noteEvents', 'channel:noteCommands']);
+    expect(container.scrollTop).toBe(762);
   });
 });
 
@@ -4432,7 +4511,7 @@ describe('an OpenAPI text on the page', () => {
       expect(shownServer().getAttribute('data-part-key')).toBe('server:1');
       // No row of the page opens for a server: the card is where it is read.
       sayCaret('servers', 'server:1');
-      expect(openRows()).toEqual([]);
+      expect(openRows()).toEqual(['tag:notes']);
     });
 
     it('writes a value of the shown server, adds one more and takes the shown one out, each asked of the tab', () => {
@@ -4635,9 +4714,11 @@ describe('an OpenAPI text on the page', () => {
       expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['false', 'true']);
       expect(listings(CREATE)[1].getAttribute('data-part-key')).toBe(CREATE);
       expect(listings(CREATE)[0].getAttribute('data-part-also')).toBe(CREATE);
-      // A press on a listing of a part the caret is not in asks the tab for the part.
+      // A press on a listing of a part the caret is not in opens it beside the first, and asks the tab for nothing.
       fireEvent.click(within(listings(LIST_NOTES)[0]).getByTestId('spec-visual-row-press'));
-      expect(asked.onReveal.mock.calls).toEqual([[LIST_NOTES]]);
+      expect(listings(LIST_NOTES)[0].getAttribute('data-open')).toBe('true');
+      expect(listings(CREATE).map((row) => row.getAttribute('data-open'))).toEqual(['false', 'true']);
+      expect(asked.onReveal).not.toHaveBeenCalled();
     });
 
     it('lists the operations that name no tag under a heading of their own, last', () => {
@@ -4905,6 +4986,8 @@ describe('an OpenAPI text on the page', () => {
     sayNotes();
     renderFace();
     expect(openRows()).toEqual([]);
+    sayCaret('paths', 'path:/notes');
+    expect(openRows()).toEqual([]);
     sayCaret('paths', 'path:/notes', LIST_NOTES);
     expect(openRows()).toEqual([LIST_NOTES]);
     // Its body is its card: what its line draws first — a keyword the page knows worded — then what a call carries
@@ -4913,18 +4996,17 @@ describe('an OpenAPI text on the page', () => {
     const body = within(rowOf(LIST_NOTES)).getByTestId('spec-visual-row-body');
     expect(body.textContent).toContain('One page of notes');
     sayCaret('webhooks', 'webhook:noteChanged', 'webhook:noteChanged:operation:post');
-    expect(openRows()).toEqual(['webhook:noteChanged:operation:post']);
-    sayCaret('paths', 'path:/notes');
-    expect(openRows()).toEqual([]);
+    expect(openRows()).toEqual([LIST_NOTES, 'webhook:noteChanged:operation:post']);
   });
 
-  it('asks for the caret at a folded row’s press, and leads to a tag an operation’s row names', () => {
+  it('leads to a tag an operation’s row names, and opens the row at its own press with no ask', () => {
     sayNotes();
     const onReveal = renderFace();
-    press(LIST_NOTES);
-    expect(onReveal.mock.calls).toEqual([[LIST_NOTES]]);
     fireEvent.click(within(rowOf(LIST_NOTES)).getByText('notes'));
-    expect(onReveal.mock.calls[1]).toEqual(['tag:notes']);
+    expect(onReveal.mock.calls).toEqual([['tag:notes']]);
+    press(LIST_NOTES);
+    expect(openRows()).toEqual([LIST_NOTES]);
+    expect(onReveal).toHaveBeenCalledTimes(1);
   });
 
   it('holds an Add at each head that takes a part, worded as the sidebar’s `+` is, and asks the tab for it', () => {
@@ -5294,6 +5376,7 @@ describe('an OpenAPI text on the page', () => {
     // response a status stands for after its arrow — each of the status shown. A header and an example
     // have no other to name here, and what stands under a response it names is that response's row's to
     // change.
+    press('schema:Note');
     sayCaret('paths', 'path:/notes', LIST_NOTES);
     const named = () => picks(LIST_NOTES).map((press) => press.getAttribute('aria-label'));
     expect(named()).toEqual(['limit', 'NotePage']);
@@ -5335,7 +5418,7 @@ describe('an OpenAPI text on the page', () => {
       { path: [...LIST, 'responses', '401', '$ref'], text: '#/components/responses/NotFound' },
     ]);
     // The row's own line names what its part stands for with no press: its values stand in its body.
-    sayCaret('paths', 'path:/me');
+    press(LIST_NOTES);
     expect(screen.queryAllByTestId('spec-visual-value-names')).toEqual([]);
   });
 
@@ -5589,7 +5672,7 @@ describe('an OpenAPI text on the page', () => {
       expect(within(tags(LIST_NOTES)).getAllByTestId('spec-card-mark')).toHaveLength(1);
       expect(within(tags(LIST_NOTES)).queryByTestId('spec-visual-members')).toBeNull();
       sayCaret('paths', 'path:/notes/{noteId}', DELETE_NOTE);
-      expect(openRows()).toEqual([DELETE_NOTE]);
+      expect(openRows()).toEqual([LIST_NOTES, DELETE_NOTE]);
       expect(tagsOf(DELETE_NOTE)).toBeUndefined();
     });
   });
