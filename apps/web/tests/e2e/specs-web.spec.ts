@@ -392,9 +392,9 @@ test('T1 — Specs with no spec holds the Rules file row alone; a spec from the 
   const specRowId = await specRow().getAttribute('data-item-id');
   await expect(page.locator(`[data-item-id^="${specRowId}:"]`).filter({ visible: true })).toHaveText([
     /^Servers$/,
-    /^Tags$/,
     /^Paths \/ Endpoints$/,
     /^Components$/,
+    /^Tags$/,
     /^Security$/,
     /^Files$/,
   ]);
@@ -4166,9 +4166,9 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(visual.getByTestId('spec-visual-title')).toHaveText('Notes API');
   await expect(strip.getByTestId('spec-visual-strip-section')).toHaveText([
     'Servers1',
-    'Tags1',
     'Paths / Endpoints2',
     'Components5',
+    'Tags1',
     'Security1',
   ]);
   await expect(openRows).toHaveCount(0);

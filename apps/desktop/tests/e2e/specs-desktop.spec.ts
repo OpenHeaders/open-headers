@@ -164,9 +164,9 @@ test('S1 — Specs with no spec holds the Rules file row alone; a spec from the 
   const specRowId = await specRow().getAttribute('data-item-id');
   await expect(page.locator(`[data-item-id^="${specRowId}:"]`).filter({ visible: true })).toHaveText([
     /^Servers$/,
-    /^Tags$/,
     /^Paths \/ Endpoints$/,
     /^Components$/,
+    /^Tags$/,
     /^Security$/,
     /^Files$/,
   ]);

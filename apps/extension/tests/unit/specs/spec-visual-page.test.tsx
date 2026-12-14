@@ -4227,14 +4227,14 @@ describe('an OpenAPI text on the page', () => {
     expect(screen.getByTestId('spec-visual-version').textContent).toBe('2.0.0');
     expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
       'Servers2',
-      'Tags2',
       'Paths / Endpoints3',
       'Webhooks1',
       'Components18',
+      'Tags2',
       'Security2',
     ]);
     expect(screen.getAllByTestId('spec-visual-section').map((section) => section.getAttribute('data-section'))).toEqual(
-      ['servers', 'tags', 'paths', 'webhooks', 'components', 'security'],
+      ['servers', 'paths', 'webhooks', 'components', 'tags', 'security'],
     );
     expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
   });
@@ -4503,15 +4503,15 @@ describe('an OpenAPI text on the page', () => {
     sayNotes();
     const asked = asks();
     render(<Face {...asked} />);
-    // Servers, Tags, Paths and each path that is no reference, the two kinds a text is first given, Security.
+    // Servers, Paths and each path that is no reference, the two kinds a text is first given, Tags, Security.
     expect(screen.getAllByTestId('spec-visual-add').map((add) => add.textContent)).toEqual([
       'Add server',
-      'Add tag',
       'Add path',
       'Add operation',
       'Add operation',
       'Add schema',
       'Add security scheme',
+      'Add tag',
       'Add security requirement',
     ]);
     const addOf = (outlineKey: string) =>
@@ -4536,13 +4536,13 @@ describe('an OpenAPI text on the page', () => {
     const lacks = screen.getAllByTestId('spec-visual-lack');
     expect(lacks.map((lack) => lack.textContent)).toEqual([
       'ServersWhere the application is reached: a host and its protocol.Add',
-      'TagsA name that groups operations.Add',
       'Paths / EndpointsAn address that calls go to, with the operations it takes.Add',
       'SchemasA data shape that payloads and headers refer to.Add',
       'Security SchemesHow a client proves who it is to a server.Add',
+      'TagsA name that groups operations.Add',
       'SecurityThe schemes every call must carry.Add',
     ]);
-    fireEvent.click(within(lacks[2]).getByTestId('spec-visual-lack-add'));
+    fireEvent.click(within(lacks[1]).getByTestId('spec-visual-lack-add'));
     expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'path' }]]);
   });
 

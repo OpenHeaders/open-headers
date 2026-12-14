@@ -79,16 +79,16 @@ describe('the sections of an OpenAPI page', () => {
     // Three paths hold five operations: Paths counts its paths. Components counts its parts, whatever their kind.
     expect(pageOf().sections.map(({ outlineKey, count }) => [outlineKey, count])).toEqual([
       ['servers', 2],
-      ['tags', 2],
       ['paths', 3],
       ['webhooks', 1],
       ['components', 18],
+      ['tags', 2],
       ['security', 2],
     ]);
   });
 
   it('lists a server, a tag and a requirement as rows of their section', () => {
-    const [servers, tags, , , , security] = pageOf().sections;
+    const [servers, , , , tags, security] = pageOf().sections;
     expect(servers.rows.map((row) => row.outlineKey)).toEqual(['server:0', 'server:1']);
     expect(tags.rows.map((row) => row.outlineKey)).toEqual(['tag:notes', 'tag:account']);
     expect(security.rows.map((row) => row.name)).toEqual(['bearerAuth', 'oauth2']);
@@ -96,7 +96,7 @@ describe('the sections of an OpenAPI page', () => {
   });
 
   it('lists a group for each path and each webhook, named as the text names it, its operations the rows', () => {
-    const [, , paths, webhooks] = pageOf().sections;
+    const [, paths, webhooks] = pageOf().sections;
     expect(paths.rows).toEqual([]);
     expect(
       paths.groups.map((group) => [group.outlineKey, group.text, group.rows.map((row) => row.outlineKey)]),
@@ -116,7 +116,7 @@ describe('the sections of an OpenAPI page', () => {
   });
 
   it('lists Components as a group for each kind the text holds, in the kinds’ own order', () => {
-    const components = pageOf().sections[4];
+    const components = pageOf().sections[3];
     expect(components.rows).toEqual([]);
     expect(components.groups.map((group) => [group.outlineKey, group.rows.map((row) => row.name)])).toEqual([
       ['components:schemas', ['NoteId', 'Note', 'NoteInput', 'NotePage', 'Problem', 'Unused']],
@@ -159,16 +159,16 @@ describe('what an Add writes at a head of an OpenAPI page', () => {
   it('is the section’s own part at a top section’s head, and nothing at the head of Webhooks or of Components', () => {
     expect(pageOf().sections.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
       ['servers', { kind: 'server' }],
-      ['tags', { kind: 'tag' }],
       ['paths', { kind: 'path' }],
       ['webhooks', undefined],
       ['components', undefined],
+      ['tags', { kind: 'tag' }],
       ['security', { kind: 'securityRequirement' }],
     ]);
   });
 
   it('is an operation at a path’s head, and nothing at the head of a path written as a reference or of a webhook', () => {
-    const [, , paths, webhooks] = pageOf().sections;
+    const [, paths, webhooks] = pageOf().sections;
     expect(paths.groups.map(({ outlineKey, insert }) => [outlineKey, insert])).toEqual([
       ['path:/notes', { kind: 'operation', pathKey: '/notes' }],
       ['path:/notes/{noteId}', { kind: 'operation', pathKey: '/notes/{noteId}' }],
@@ -179,7 +179,7 @@ describe('what an Add writes at a head of an OpenAPI page', () => {
 
   it('is a schema and a security scheme at their groups’ heads, and nothing at the head of any other kind', () => {
     const takes = pageOf()
-      .sections[4].groups.filter((group) => group.insert !== undefined)
+      .sections[3].groups.filter((group) => group.insert !== undefined)
       .map(({ outlineKey, insert }) => [outlineKey, insert]);
     expect(takes).toEqual([
       ['components:schemas', { kind: 'schema' }],
@@ -196,9 +196,9 @@ describe('what an OpenAPI text lacks', () => {
   it('is every section and kind that takes a part and holds none, in the order they would stand, each with its Add', () => {
     expect(pageOf(BARE).lacks).toEqual([
       { outlineKey: 'servers', text: 'servers', insert: { kind: 'server' } },
-      { outlineKey: 'tags', text: 'tags', insert: { kind: 'tag' } },
       { outlineKey: 'components:schemas', text: 'schemas', insert: { kind: 'schema' } },
       { outlineKey: 'components:securitySchemes', text: 'securitySchemes', insert: { kind: 'securityScheme' } },
+      { outlineKey: 'tags', text: 'tags', insert: { kind: 'tag' } },
       { outlineKey: 'security', text: 'security', insert: { kind: 'securityRequirement' } },
     ]);
     expect(pageOf('openapi: 3.1.0\n').lacks.map((lack) => lack.outlineKey)).toContain('paths');
@@ -231,7 +231,7 @@ describe('a part of an OpenAPI page that takes a name', () => {
   });
 
   it('is a path and a webhook, each a group that says so for its head, and no group of a kind', () => {
-    const [, , paths, webhooks, components] = pageOf().sections;
+    const [, paths, webhooks, components] = pageOf().sections;
     expect(paths.groups.map((group) => group.renames)).toEqual([true, true, true]);
     expect(webhooks.groups.map((group) => group.renames)).toEqual([true]);
     expect(components.groups.every((group) => group.renames === undefined)).toBe(true);

@@ -149,7 +149,7 @@ function labels(node: SpecOutlineNode): string[] {
 describe('buildOpenApiOutline', () => {
   it('derives the vendor groups from a YAML document', () => {
     const outline = buildOpenApiOutline(SAMPLE_YAML);
-    expect(outline?.map((group) => group.key)).toEqual(['servers', 'tags', 'paths', 'components', 'security']);
+    expect(outline?.map((group) => group.key)).toEqual(['servers', 'paths', 'components', 'tags', 'security']);
 
     expect(labels(groupOf(outline, 'servers'))).toEqual([
       'https://api.openheaders.io',
@@ -245,7 +245,7 @@ describe('buildOpenApiOutline', () => {
 
   it('lists the groups that take a part with none in them, at no place, and no other', () => {
     const outline = buildOpenApiOutline(EMPTY_YAML);
-    expect(outline?.map((group) => group.key)).toEqual(['servers', 'tags', 'paths', 'components', 'security']);
+    expect(outline?.map((group) => group.key)).toEqual(['servers', 'paths', 'components', 'tags', 'security']);
     expect(groupOf(outline, 'servers').children).toEqual([]);
     expect(groupOf(outline, 'servers').offset).toBeNull();
     expect(groupOf(outline, 'paths').children).toEqual([]);
@@ -320,10 +320,10 @@ describe('buildOpenApiOutline', () => {
     const outline = buildOpenApiOutline(FULL_YAML);
     expect(outline?.map((group) => group.key)).toEqual([
       'servers',
-      'tags',
       'paths',
       'webhooks',
       'components',
+      'tags',
       'security',
     ]);
     const webhooks = groupOf(outline, 'webhooks');

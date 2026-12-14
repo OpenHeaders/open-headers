@@ -52,12 +52,12 @@ describe('specOutlineSymbols', () => {
   it('lists the parts of an OpenAPI text, groups dissolved', () => {
     expect(shape(symbolsOf(OPENAPI_YAML, 'openapi-3.1'))).toEqual([
       { name: 'https://api.openheaders.io', detail: '', kind: 'server' },
-      { name: 'notes', detail: '', kind: 'tag' },
       { name: '/notes', detail: '', kind: 'path' },
       { name: 'GET /notes', detail: 'List notes', kind: 'operation' },
       { name: 'POST /notes', detail: '', kind: 'operation' },
       { name: 'Note', detail: '', kind: 'schema' },
       { name: 'bearer', detail: '', kind: 'securityScheme' },
+      { name: 'notes', detail: '', kind: 'tag' },
       { name: 'bearer', detail: '', kind: 'securityRequirement' },
     ]);
   });

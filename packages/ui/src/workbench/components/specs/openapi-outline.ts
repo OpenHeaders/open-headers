@@ -11,8 +11,8 @@
  * to a line via `getPositionAt`. The Files group is entity data
  * (`spec.files`), composed by the pane.
  *
- * The groups stand in vendor order: Servers / Tags / Paths / Webhooks /
- * Components / Security. A group that takes a new part — which does is
+ * The groups stand in one order: Servers / Paths / Webhooks /
+ * Components / Tags / Security. A group that takes a new part — which does is
  * `openapi-insert`'s to say — is listed with no part in it, at no place; Webhooks, and the kinds of
  * reusable part other than schemas and security schemes, are listed
  * where the text holds one.
@@ -275,10 +275,10 @@ export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
   if (root === null) return null;
   return [
     buildServers(findPair(root, 'servers')),
-    buildTags(findPair(root, 'tags')),
     buildPaths(root, findPair(root, 'paths')),
     ...buildWebhooks(root, findPair(root, 'webhooks')),
     buildComponents(findPair(root, 'components')),
+    buildTags(findPair(root, 'tags')),
     buildSecurity(findPair(root, 'security')),
   ];
 }

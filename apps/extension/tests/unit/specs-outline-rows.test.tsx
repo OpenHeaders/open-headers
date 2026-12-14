@@ -163,9 +163,9 @@ describe('a spec and its outline rows', () => {
     expect(nodes.map((node) => [node.label, node.depth, node.parentId, node.expandable])).toEqual([
       ['Notes API', 0, undefined, true],
       ['Servers', 1, SPEC_ID, true],
-      ['Tags', 1, SPEC_ID, true],
       ['Paths / Endpoints', 1, SPEC_ID, true],
       ['Components', 1, SPEC_ID, true],
+      ['Tags', 1, SPEC_ID, true],
       ['Security', 1, SPEC_ID, true],
       ['Files', 1, SPEC_ID, true],
     ]);
@@ -193,11 +193,11 @@ describe('a spec and its outline rows', () => {
     const { nodes } = nodesOf([makeSpec()], { expanded: [SPEC_ID, rowId('components')] });
     expect(nodes.slice(1).map((node) => [node.label, node.badge])).toEqual([
       ['Servers', undefined],
-      ['Tags', undefined],
       ['Paths / Endpoints', undefined],
       ['Components', undefined],
       ['Schemas', undefined],
       ['Security Schemes', undefined],
+      ['Tags', undefined],
       ['Security', undefined],
       ['Files', undefined],
     ]);
@@ -288,7 +288,6 @@ components:
     });
     expect(nodes.slice(1).map((node) => [textOf(node.icon), node.label, node.depth])).toEqual([
       ['', 'Servers', 1],
-      ['', 'Tags', 1],
       ['', 'Paths / Endpoints', 1],
       ['', '/me', 2],
       // A path written as a reference lists what its path item writes.
@@ -309,6 +308,7 @@ components:
       ['', 'Links', 2],
       ['', 'Callbacks', 2],
       ['', 'Path Items', 2],
+      ['', 'Tags', 1],
       ['', 'Security', 1],
       ['', 'Files', 1],
     ]);
@@ -357,12 +357,12 @@ components:
     const offers = nodes.filter((node) => node.canAddChild).map((node) => node.label);
     expect(offers).toEqual([
       'Servers',
-      'Tags',
       'Paths / Endpoints',
       '/notes',
       '/notes/{noteId}',
       'Schemas',
       'Security Schemes',
+      'Tags',
       'Security',
     ]);
 
@@ -601,13 +601,13 @@ components:
     expect(nodesOf(specs, { filterText: 'billing' }).nodes.map((node) => node.label)).toEqual([
       'Billing API',
       'Servers',
-      'Tags',
       'Paths / Endpoints',
       '/charges',
       'Refund a charge',
       'Components',
       'Schemas',
       'Security Schemes',
+      'Tags',
       'Security',
       'Files',
       'index.yaml',
@@ -747,7 +747,7 @@ describe('where the outline is read from', () => {
     expect(build).not.toHaveBeenCalled();
 
     const first = result.current(spec);
-    expect(first?.map((group) => group.key)).toEqual(['servers', 'tags', 'paths', 'components', 'security']);
+    expect(first?.map((group) => group.key)).toEqual(['servers', 'paths', 'components', 'tags', 'security']);
     expect(result.current(spec)).toBe(first);
     expect(build).toHaveBeenCalledTimes(1);
 
