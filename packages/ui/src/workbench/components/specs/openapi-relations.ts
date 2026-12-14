@@ -75,9 +75,7 @@ export function openApiNamedAt(reading: OpenApiReading, at: readonly string[]): 
 
 /** What a part goes by where another is said to name it. */
 function called(part: OpenApiPart): string {
-  return part.kind === 'operations' && part.under !== undefined
-    ? `${part.name.toUpperCase()} ${part.under.name}`
-    : part.name;
+  return part.method !== undefined && part.under !== undefined ? `${part.method} ${part.under.name}` : part.name;
 }
 
 /** What asks for a security scheme by its name: the document's own requirements, then each operation that writes one. */

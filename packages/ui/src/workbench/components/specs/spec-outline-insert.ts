@@ -26,6 +26,7 @@ import type { YAMLMap } from 'yaml';
 import { type AsyncApiInsertTarget, asyncApiInsertPlan } from './asyncapi-insert';
 import { type GraphqlInsertTarget, planGraphqlInsertion } from './graphql-insert';
 import { type OpenApiInsertTarget, openApiInsertPlan } from './openapi-insert';
+import { openApiOperationRuleOf } from './openapi-operations';
 import { type ProtoInsertTarget, planProtoInsertion } from './proto-insert';
 import type { SpecInsertion } from './spec-insertion';
 import { type SpecTextSyntax, specFormatHasTextSyntax } from './spec-text-syntax';
@@ -48,7 +49,7 @@ export function specAcceptsInserts(format: SpecFormat, syntax: SpecTextSyntax): 
   return !specFormatHasTextSyntax(format) || syntax === 'yaml';
 }
 
-function yamlInsertPlan(root: YAMLMap, target: YamlInsertTarget): YamlInsertPlan | null {
+function yamlInsertPlan(content: string, root: YAMLMap, target: YamlInsertTarget): YamlInsertPlan | null {
   switch (target.kind) {
     case 'asyncServer':
     case 'asyncChannel':
@@ -58,14 +59,14 @@ function yamlInsertPlan(root: YAMLMap, target: YamlInsertTarget): YamlInsertPlan
     case 'asyncComponent':
       return asyncApiInsertPlan(root, target);
     default:
-      return openApiInsertPlan(root, target);
+      return openApiInsertPlan(root, target, openApiOperationRuleOf(content));
   }
 }
 
 function planYamlInsertion(content: string, target: YamlInsertTarget): SpecInsertion | null {
   const root = parseYamlRoot(content);
   if (root === null) return null;
-  const plan = yamlInsertPlan(root, target);
+  const plan = yamlInsertPlan(content, root, target);
   return plan === null ? null : placeYamlSnippet(content, root, plan);
 }
 

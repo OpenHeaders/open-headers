@@ -2,9 +2,9 @@
  * A part of an OpenAPI document as a name that leads to it — said
  * once, for every card that names a part.
  *
- * An operation's own name is its verb alone, so it is drawn by its
- * method and the path or the webhook it is listed under, its summary
- * beside. Any other part is drawn by its name, with the section it is
+ * An operation's own name is what its path item writes it under, so it
+ * is drawn by its method and the path or the webhook it is listed
+ * under, its summary beside. Any other part is drawn by its name, with the section it is
  * of beside.
  */
 
@@ -22,7 +22,7 @@ export function openApiOperationLink(reading: OpenApiReading, operation: OpenApi
   return {
     label: operation.under?.name ?? operation.name,
     outlineKey: operation.outlineKey,
-    method: operation.name.toUpperCase(),
+    ...(operation.method !== undefined ? { method: operation.method } : {}),
     ...(summary !== undefined ? { detail: summary } : {}),
   };
 }

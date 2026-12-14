@@ -50,8 +50,8 @@
 import type { YAMLMap } from 'yaml';
 import { isScalar } from 'yaml';
 import { OPENAPI_EXAMPLE, OPENAPI_EXAMPLES, openApiExampleAt } from './openapi-examples';
-import { isOpenApiOperationVerb, OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
-import { openApiHeldAt } from './openapi-places';
+import { OPENAPI_COMPONENT_KINDS } from './openapi-part-keys';
+import { openApiHeldAt, openApiOperationHolder } from './openapi-places';
 import type { OpenApiPartKind, OpenApiReading } from './openapi-reading';
 import { openApiSchemaAt, openApiSchemaKeywords } from './openapi-schemas';
 import type { SchemaSaid } from './schema-keywords';
@@ -205,8 +205,8 @@ function kindAt(path: readonly string[]): OpenApiPartKind | null {
   if (path.length === 3 && path[0] === 'components') {
     return OPENAPI_COMPONENT_KINDS.find((kind) => kind === path[1]) ?? null;
   }
-  const verb = path[path.length - 1];
-  return verb !== undefined && isOpenApiOperationVerb(verb) && isPathItem(path.slice(0, -1)) ? 'operations' : null;
+  const holder = openApiOperationHolder(path);
+  return holder !== null && isPathItem(holder) ? 'operations' : null;
 }
 
 /** What the value written at a place says that its fields go by, and the version its text says it is of. */

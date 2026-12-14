@@ -34,7 +34,7 @@
  */
 
 import { isHttpHeaderName, OPENAPI_KNOWN_REQUEST_HEADERS } from './openapi-headers';
-import { openApiHeldAt } from './openapi-places';
+import { openApiHeldAt, openApiOperationHolder } from './openapi-places';
 import type { OpenApiReading } from './openapi-reading';
 import { list, own, pointerOf, text, valueAt } from './spec-doc-values';
 
@@ -55,7 +55,7 @@ export function openApiParametersAt(at: readonly string[]): boolean {
 /** The path item a list's holder is, or is an operation of: the names from the text's root down to it. */
 function pathItemOf(at: readonly string[]): readonly string[] {
   const holder = at.slice(0, -1);
-  return openApiHeldAt(holder) === 'operation' ? holder.slice(0, -1) : holder;
+  return openApiOperationHolder(holder) ?? holder;
 }
 
 /**

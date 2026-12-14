@@ -192,7 +192,8 @@ describe('the editor’s annotations', () => {
   it('are those of the version the text declares', () => {
     expect(annotatedFormatOf(v(3, 0), 'openapi-3.1')).toBe('openapi-3.0');
     expect(annotatedFormatOf(v(3, 1), 'openapi-3.0')).toBe('openapi-3.1');
-    expect(annotatedFormatOf(v(3, 2), 'openapi-3.0')).toBe('openapi-3.1');
+    expect(annotatedFormatOf(v(3, 2), 'openapi-3.0')).toBe('openapi-3.2');
+    expect(annotatedFormatOf(v(3, 3), 'openapi-3.0')).toBe('openapi-3.2');
   });
 
   it('are the spec’s own where the text declares no 3.x', () => {

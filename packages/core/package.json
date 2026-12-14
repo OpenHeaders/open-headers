@@ -272,6 +272,10 @@
       "import": "./src/spec-version/index.ts",
       "default": "./dist/spec-version/index.js"
     },
+    "./openapi-operations": {
+      "import": "./src/openapi-operations/index.ts",
+      "default": "./dist/openapi-operations/index.js"
+    },
     "./cli-config": {
       "import": "./src/cli-config/index.ts",
       "default": "./dist/cli-config/index.js"

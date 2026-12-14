@@ -22,7 +22,13 @@
  * text; the reusable item is one row, as every reusable part is. Such a
  * path takes no new operation: one written under it would stand beside
  * its reference.
+ *
+ * Which operations a path item writes goes by the version the text
+ * declares (`openapi-operations`): a row for each, under its verb or
+ * under its method among the path item's other methods.
  */
+
+import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 
 import type { Pair, YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
@@ -32,8 +38,8 @@ import {
   openApiPathInsert,
   openApiSectionInsert,
 } from './openapi-insert';
+import { openApiOperationRuleOf, openApiOperationsWritten } from './openapi-operations';
 import {
-  isOpenApiOperationVerb,
   OPENAPI_COMPONENT_KINDS,
   type OpenApiComponentKind,
   openApiComponentGroupKey,
@@ -173,31 +179,31 @@ function pathItemOf(root: YAMLMap, value: unknown): YAMLMap | null {
   return null;
 }
 
-/** The operations a path item writes, each a row keyed by its verb. */
-function buildOperations(pathItem: YAMLMap | null, keyOf: (verb: string) => string): SpecOutlineNode[] {
+/** The operations a path item writes, each a row keyed by the name it is written under. */
+function buildOperations(
+  rule: OpenApiOperationRule,
+  pathItem: YAMLMap | null,
+  keyOf: (name: string) => string,
+): SpecOutlineNode[] {
   if (pathItem === null) return [];
-  return pathItem.items.flatMap((pair): SpecOutlineNode[] => {
-    const verb = keyString(pair);
-    if (verb === null || !isOpenApiOperationVerb(verb)) return [];
-    return [
-      {
-        key: keyOf(verb),
-        label: scalarProp(pair.value, 'summary') ?? verb.toUpperCase(),
-        kind: 'operation',
-        offset: pairOffset(pair),
-        ...endOf(pairEnd(pair)),
-        method: verb.toUpperCase(),
-        children: [],
-      },
-    ];
-  });
+  return openApiOperationsWritten(rule, pathItem).map(
+    ({ name, method, pair }): SpecOutlineNode => ({
+      key: keyOf(name),
+      label: scalarProp(pair.value, 'summary') ?? method,
+      kind: 'operation',
+      offset: pairOffset(pair),
+      ...endOf(pairEnd(pair)),
+      method,
+      children: [],
+    }),
+  );
 }
 
 function isReference(value: unknown): boolean {
   return isMap(value) && referenceOf(value) !== null;
 }
 
-function buildPaths(root: YAMLMap, pair: Pair | null): SpecOutlineNode {
+function buildPaths(rule: OpenApiOperationRule, root: YAMLMap, pair: Pair | null): SpecOutlineNode {
   const children = mapEntries(pair).map(
     ({ name, entry }): SpecOutlineNode => ({
       key: openApiPathKey(name),
@@ -206,13 +212,13 @@ function buildPaths(root: YAMLMap, pair: Pair | null): SpecOutlineNode {
       offset: pairOffset(entry),
       ...endOf(pairEnd(entry)),
       ...(isReference(entry.value) ? {} : { insert: openApiPathInsert(name) }),
-      children: buildOperations(pathItemOf(root, entry.value), (verb) => openApiOperationKey(name, verb)),
+      children: buildOperations(rule, pathItemOf(root, entry.value), (written) => openApiOperationKey(name, written)),
     }),
   );
   return group('paths', 'paths', pair, children, openApiSectionInsert('paths'));
 }
 
-function buildWebhooks(root: YAMLMap, pair: Pair | null): SpecOutlineNode[] {
+function buildWebhooks(rule: OpenApiOperationRule, root: YAMLMap, pair: Pair | null): SpecOutlineNode[] {
   const children = mapEntries(pair).map(
     ({ name, entry }): SpecOutlineNode => ({
       key: openApiWebhookKey(name),
@@ -220,7 +226,9 @@ function buildWebhooks(root: YAMLMap, pair: Pair | null): SpecOutlineNode[] {
       kind: 'webhook',
       offset: pairOffset(entry),
       ...endOf(pairEnd(entry)),
-      children: buildOperations(pathItemOf(root, entry.value), (verb) => openApiWebhookOperationKey(name, verb)),
+      children: buildOperations(rule, pathItemOf(root, entry.value), (written) =>
+        openApiWebhookOperationKey(name, written),
+      ),
     }),
   );
   return children.length > 0 ? [group('webhooks', 'webhooks', pair, children)] : [];
@@ -273,10 +281,11 @@ function buildSecurity(pair: Pair | null): SpecOutlineNode {
 export function buildOpenApiOutline(content: string): SpecOutlineNode[] | null {
   const root = parseYamlRoot(content);
   if (root === null) return null;
+  const rule = openApiOperationRuleOf(content);
   return [
     buildServers(findPair(root, 'servers')),
-    buildPaths(root, findPair(root, 'paths')),
-    ...buildWebhooks(root, findPair(root, 'webhooks')),
+    buildPaths(rule, root, findPair(root, 'paths')),
+    ...buildWebhooks(rule, root, findPair(root, 'webhooks')),
     buildComponents(findPair(root, 'components')),
     buildTags(findPair(root, 'tags')),
     buildSecurity(findPair(root, 'security')),

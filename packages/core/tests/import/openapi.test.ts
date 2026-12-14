@@ -209,6 +209,67 @@ describe('operations → requests', () => {
     expect(drop?.tracking).toContain('PERMANENT');
   });
 
+  it('imports a 3.2 text’s QUERY operation as a request that carries its body', () => {
+    const result = parseOpenApi(
+      doc({
+        openapi: '3.2.0',
+        paths: {
+          '/notes': {
+            query: {
+              summary: 'Search notes',
+              requestBody: { content: { 'application/json': { example: { text: 'milk' } } } },
+            },
+          },
+        },
+      }),
+    );
+    expect(result.requests).toHaveLength(1);
+    const { request } = result.requests[0];
+    expect(request.method).toBe('QUERY');
+    expect(request.name).toBe('Search notes');
+    expect(request.url).toBe('{{baseUrl}}/notes');
+    expect(request.body).toEqual({ type: 'json', content: '{\n  "text": "milk"\n}' });
+    expect(result.report.drops).toEqual([]);
+  });
+
+  it('imports a 3.2 text’s other methods under additionalOperations, each as its key is written', () => {
+    const result = parseOpenApi(
+      doc({
+        openapi: '3.2.0',
+        paths: { '/notes': { get: {}, additionalOperations: { COPY: { summary: 'Copy notes' }, PURGE: {} } } },
+      }),
+    );
+    expect(result.requests.map((r) => r.request.method)).toEqual(['GET', 'COPY', 'PURGE']);
+    expect(result.requests.map((r) => r.request.name)).toEqual(['GET /notes', 'Copy notes', 'PURGE /notes']);
+  });
+
+  it('says a method under additionalOperations that a request cannot carry, and leaves it out', () => {
+    const result = parseOpenApi(
+      doc({ openapi: '3.2.0', paths: { '/notes': { additionalOperations: { Copy: {}, CONNECT: {}, LINK: {} } } } }),
+    );
+    expect(result.requests.map((r) => r.request.method)).toEqual(['LINK']);
+    const reasons = Object.fromEntries(result.report.drops.map((drop) => [drop.path, drop.reason]));
+    expect(reasons['paths./notes.additionalOperations.Copy']).toContain('cannot carry the method "Copy"');
+    expect(reasons['paths./notes.additionalOperations.CONNECT']).toContain('cannot carry the method "CONNECT"');
+  });
+
+  it('says an entry of additionalOperations under a method the path item has a verb for, and reads none there', () => {
+    const result = parseOpenApi(
+      doc({ openapi: '3.2.0', paths: { '/notes': { additionalOperations: { POST: { summary: 'Misplaced' } } } } }),
+    );
+    expect(result.requests).toEqual([]);
+    const drop = result.report.drops.find((d) => d.path === 'paths./notes.additionalOperations.POST');
+    expect(drop?.reason).toContain('under `post`');
+  });
+
+  it('reads neither `query` nor additionalOperations in a text that declares a version before 3.2', () => {
+    const result = parseOpenApi(
+      doc({ openapi: '3.1.0', paths: { '/notes': { get: {}, query: {}, additionalOperations: { COPY: {} } } } }),
+    );
+    expect(result.requests.map((r) => r.request.method)).toEqual(['GET']);
+    expect(result.report.drops).toEqual([]);
+  });
+
   it('rewrites path templating to :name path parameter segments with a transform', () => {
     const result = parseOpenApi(doc({ paths: { '/users/{userId}/posts/{postId}': { get: {} } } }));
     expect(result.requests[0].request.url).toBe('{{baseUrl}}/users/:userId/posts/:postId');

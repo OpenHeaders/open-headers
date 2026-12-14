@@ -5,8 +5,9 @@
  * is the reader's (`openapi-reading`).
  *
  * The way is the format's own, walked from the document's root by what
- * each object holds: a path or a webhook its operations and its
- * parameters; an operation its parameters, its request body, its
+ * each object holds: a path or a webhook its operations — each under
+ * its verb, or under its method among the path item's other methods —
+ * and its parameters; an operation its parameters, its request body, its
  * responses and its callbacks; a callback a path item under each
  * address; a parameter and a header a schema, or a body under a content
  * type, and the examples each gives by name; a request body and a
@@ -19,9 +20,13 @@
  *
  * A place is a place of the text as written: a part named by a
  * reference is that part's to say, at its own place.
+ *
+ * The way is every version's at once: a place is asked of what a text
+ * holds, and which operations a text holds is its reader's to say by
+ * the version it declares.
  */
 
-import { isOpenApiOperationVerb } from './openapi-part-keys';
+import { OPENAPI_NEWEST_OPERATION_RULE, openApiOperationStep } from '@openheaders/core/openapi-operations';
 import { leadsToSchema } from './schema-places';
 
 /** What an object of the document is, by the way that leads to it. */
@@ -74,11 +79,13 @@ function start(at: readonly string[]): Step | null {
 function next(held: OpenApiHeld, names: readonly string[]): Step | null {
   const [first] = names;
   switch (held) {
-    case 'pathItem':
+    case 'pathItem': {
+      const operation = openApiOperationStep(OPENAPI_NEWEST_OPERATION_RULE, names);
       return (
         entry(names, 'parameters', 'parameter') ??
-        (first !== undefined && isOpenApiOperationVerb(first) ? { takes: 1, held: 'operation' } : null)
+        (operation !== null ? { takes: operation.names.length, held: 'operation' } : null)
       );
+    }
     case 'operation':
       return (
         entry(names, 'parameters', 'parameter') ??
@@ -106,6 +113,19 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
   }
 }
 
+/** The way as far as it goes toward a place: the names it takes, what its last step ends on, and the names taken before that step. */
+function wayTo(at: readonly string[]): { taken: number; held: OpenApiHeld | null; before: number } {
+  let taken = 0;
+  let before = 0;
+  let held: OpenApiHeld | null = null;
+  for (let step = start(at); step !== null; step = next(step.held, at.slice(taken))) {
+    before = taken;
+    taken += step.takes;
+    held = step.held;
+  }
+  return { taken, held, before };
+}
+
 /**
  * What stands at a place: the object the way ends on where every name
  * of the place is one of the way's, and a schema where the names past
@@ -114,14 +134,19 @@ function next(held: OpenApiHeld, names: readonly string[]): Step | null {
  * itself.
  */
 export function openApiHeldAt(at: readonly string[]): OpenApiHeld | null {
-  let taken = 0;
-  let held: OpenApiHeld | null = null;
-  for (let step = start(at); step !== null; step = next(step.held, at.slice(taken))) {
-    taken += step.takes;
-    held = step.held;
-  }
+  const { taken, held } = wayTo(at);
   if (taken === at.length) return held;
   return held === 'schema' && leadsToSchema(at.slice(taken)) ? 'schema' : null;
+}
+
+/**
+ * The path item an operation is written under: the names down to it,
+ * where `at` is where an operation is written; null for any other
+ * place.
+ */
+export function openApiOperationHolder(at: readonly string[]): readonly string[] | null {
+  const { taken, held, before } = wayTo(at);
+  return taken === at.length && held === 'operation' ? at.slice(0, before) : null;
 }
 
 /**

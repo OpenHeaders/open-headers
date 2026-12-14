@@ -16,6 +16,7 @@ const METHOD_TAGS: Record<string, string> = {
   DELETE: 'DEL',
   OPTIONS: 'OPT',
   PATCH: 'PTCH',
+  QUERY: 'QRY',
   TRACE: 'TRCE',
   CONNECT: 'CONN',
 };
@@ -42,6 +43,7 @@ export const METHOD_COLORS: Record<string, string> = {
   DELETE: 'var(--oh-method-delete, #a4271c)',
   HEAD: 'var(--oh-method-head, #0f766e)',
   OPTIONS: 'var(--oh-method-options, #a12363)',
+  QUERY: 'var(--oh-method-query, #4d7c0f)',
 };
 
 /** Compact method tag used as the leaf "icon" in the API Requests

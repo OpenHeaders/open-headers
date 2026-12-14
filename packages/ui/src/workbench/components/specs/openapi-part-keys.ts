@@ -6,17 +6,10 @@
  *
  * A part a list holds — a server, a security requirement — goes by
  * where it stands in its list; a tag by its name, since that is what an
- * operation names it by.
+ * operation names it by. An operation goes by the name its path item
+ * writes it under: its verb, or its method where it is written among
+ * the path item's other methods (`openapi-operations`).
  */
-
-/** The verbs a path item writes an operation under, in the order the format lists them. */
-export const OPENAPI_OPERATION_VERBS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
-
-export type OpenApiOperationVerb = (typeof OPENAPI_OPERATION_VERBS)[number];
-
-export function isOpenApiOperationVerb(key: string): key is OpenApiOperationVerb {
-  return OPENAPI_OPERATION_VERBS.some((verb) => verb === key);
-}
 
 /**
  * Every kind of reusable part, by its section of `components`, in the
@@ -51,8 +44,8 @@ export function openApiPathKey(path: string): string {
   return `path:${path}`;
 }
 
-export function openApiOperationKey(path: string, verb: string): string {
-  return `operation:${path}:${verb}`;
+export function openApiOperationKey(path: string, name: string): string {
+  return `operation:${path}:${name}`;
 }
 
 export function openApiWebhookKey(name: string): string {
@@ -60,8 +53,8 @@ export function openApiWebhookKey(name: string): string {
 }
 
 /** An operation as its webhook lists it. */
-export function openApiWebhookOperationKey(webhook: string, verb: string): string {
-  return `${openApiWebhookKey(webhook)}:operation:${verb}`;
+export function openApiWebhookOperationKey(webhook: string, name: string): string {
+  return `${openApiWebhookKey(webhook)}:operation:${name}`;
 }
 
 export function openApiComponentGroupKey(kind: OpenApiComponentKind): string {

@@ -13,20 +13,45 @@
  * match wins — the catalog orders specific before generic.
  */
 
+import {
+  OPENAPI_ADDITIONAL_OPERATIONS,
+  type OpenApiOperationRule,
+  openApiOperationRule,
+} from '@openheaders/core/openapi-operations';
 import type { SpecVersion } from '@openheaders/core/spec-version';
 import type { SpecDocSegment } from './spec-doc-path';
 
-/** The OpenAPI formats the catalog annotates (protobuf has none). */
-export type AnnotatedSpecFormat = 'openapi-3.0' | 'openapi-3.1';
+/** The formats a spec the catalog annotates is made as (protobuf has none). */
+export type AnnotatedSpecMadeAs = 'openapi-3.0' | 'openapi-3.1';
+
+/** The OpenAPI versions the catalog annotates: those a spec is made as, and the one a text has since declared. */
+export type AnnotatedSpecFormat = AnnotatedSpecMadeAs | 'openapi-3.2';
 
 /**
  * The catalog's entries for a text by the version it declares: 3.0's
- * for a 3.0 text, 3.1's for every later 3.x — and, where the text
- * declares no 3.x, those of the format the spec was made as.
+ * for a 3.0 text, 3.1's for a 3.1 text, 3.2's for every later 3.x —
+ * and, where the text declares no 3.x, those of the format the spec was
+ * made as.
  */
-export function annotatedFormatOf(declared: SpecVersion | null, madeAs: AnnotatedSpecFormat): AnnotatedSpecFormat {
+export function annotatedFormatOf(declared: SpecVersion | null, madeAs: AnnotatedSpecMadeAs): AnnotatedSpecFormat {
   if (declared === null || declared.major !== 3 || declared.minor === null) return madeAs;
-  return declared.minor === 0 ? 'openapi-3.0' : 'openapi-3.1';
+  if (declared.minor === 0) return 'openapi-3.0';
+  return declared.minor === 1 ? 'openapi-3.1' : 'openapi-3.2';
+}
+
+/** The version each of the catalog's formats is of. */
+const VERSIONS: Readonly<Record<AnnotatedSpecFormat, SpecVersion>> = {
+  'openapi-3.0': { major: 3, minor: 0, edition: false },
+  'openapi-3.1': { major: 3, minor: 1, edition: false },
+  'openapi-3.2': { major: 3, minor: 2, edition: false },
+};
+
+const FORMATS = Object.keys(VERSIONS) as AnnotatedSpecFormat[];
+const FROM_3_1 = FORMATS.filter((format) => format !== 'openapi-3.0');
+
+/** The formats whose path items write their operations a given way. */
+function formatsWhere(writes: (rule: OpenApiOperationRule) => boolean): AnnotatedSpecFormat[] {
+  return FORMATS.filter((format) => writes(openApiOperationRule(VERSIONS[format])));
 }
 
 interface SpecAnnotation {
@@ -34,18 +59,48 @@ interface SpecAnnotation {
   pattern: string[];
   /** Match the path's tail instead of anchoring at the root. */
   floating?: boolean;
-  /** Restrict to one format — absent annotates both. */
+  /** The formats it is of — absent annotates every one. */
   formats?: AnnotatedSpecFormat[];
   text: string;
 }
 
-const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+/** What an operation says of itself, by its keyword. */
+const OPERATION_FIELDS: readonly (readonly [keyword: string, text: string])[] = [
+  ['summary', 'A short summary of what the operation does.'],
+  ['description', 'A verbose explanation of the operation behavior. CommonMark syntax MAY be used.'],
+  ['operationId', 'A unique string used to identify the operation. MUST be unique among all operations in the API.'],
+  ['tags', 'A list of tags for API documentation control.'],
+  ['deprecated', 'Declares this operation to be deprecated.'],
+  ['security', 'A declaration of which security mechanisms can be used for this operation.'],
+];
 
+/**
+ * A path's operations, each in the formats whose path items write it
+ * (`openapi-operations`): one under each verb, and under each method of
+ * `additionalOperations`.
+ */
 function operationEntries(): SpecAnnotation[] {
-  return HTTP_METHODS.map((method) => ({
-    pattern: ['paths', '*', method],
-    text: `A definition of a ${method.toUpperCase()} operation on this path.`,
-  }));
+  const additional = formatsWhere((rule) => rule.additional);
+  const other = ['paths', '*', OPENAPI_ADDITIONAL_OPERATIONS];
+  return [
+    ...openApiOperationRule(null).verbs.map((verb) => ({
+      pattern: ['paths', '*', verb],
+      formats: formatsWhere((rule) => rule.verbs.includes(verb)),
+      text: `A definition of a ${verb.toUpperCase()} operation on this path.`,
+    })),
+    {
+      pattern: other,
+      formats: additional,
+      text: 'A map of any additional operations on this path. The map key is the HTTP method with the same capitalization that is to be sent in the request.',
+    },
+    {
+      pattern: [...other, '*'],
+      formats: additional,
+      text: 'A definition of an operation of this method on this path.',
+    },
+    ...OPERATION_FIELDS.map(([keyword, text]) => ({ pattern: ['paths', '*', '*', keyword], text })),
+    ...OPERATION_FIELDS.map(([keyword, text]) => ({ pattern: [...other, '*', keyword], formats: additional, text })),
+  ];
 }
 
 /** Root-anchored entries — document positions. */
@@ -53,7 +108,7 @@ const ANCHORED: SpecAnnotation[] = [
   { pattern: ['openapi'], text: 'The version number of the OpenAPI Specification that this document uses.' },
   { pattern: ['info'], text: 'Metadata about the API, available for tooling and display.' },
   { pattern: ['info', 'title'], text: 'The title of the API.' },
-  { pattern: ['info', 'summary'], formats: ['openapi-3.1'], text: 'A short summary of the API.' },
+  { pattern: ['info', 'summary'], formats: FROM_3_1, text: 'A short summary of the API.' },
   { pattern: ['info', 'description'], text: 'A description of the API. CommonMark syntax MAY be used.' },
   {
     pattern: ['info', 'termsOfService'],
@@ -67,14 +122,14 @@ const ANCHORED: SpecAnnotation[] = [
   { pattern: ['info', 'license', 'name'], text: 'The license name used for the API.' },
   {
     pattern: ['info', 'license', 'identifier'],
-    formats: ['openapi-3.1'],
+    formats: FROM_3_1,
     text: 'An SPDX license expression for the API. Mutually exclusive with the url field.',
   },
   { pattern: ['info', 'license', 'url'], text: 'The URL pointing to the license.' },
   { pattern: ['info', 'version'], text: 'The version of this OpenAPI document, distinct from the API version.' },
   {
     pattern: ['jsonSchemaDialect'],
-    formats: ['openapi-3.1'],
+    formats: FROM_3_1,
     text: 'The default value for the $schema keyword within Schema Objects in this document.',
   },
   { pattern: ['servers'], text: 'An array of Server Objects providing connectivity information to a target server.' },
@@ -88,24 +143,9 @@ const ANCHORED: SpecAnnotation[] = [
     pattern: ['paths', '*', 'parameters'],
     text: 'A list of parameters applicable to every operation described under this path.',
   },
-  { pattern: ['paths', '*', '*', 'summary'], text: 'A short summary of what the operation does.' },
-  {
-    pattern: ['paths', '*', '*', 'description'],
-    text: 'A verbose explanation of the operation behavior. CommonMark syntax MAY be used.',
-  },
-  {
-    pattern: ['paths', '*', '*', 'operationId'],
-    text: 'A unique string used to identify the operation. MUST be unique among all operations in the API.',
-  },
-  { pattern: ['paths', '*', '*', 'tags'], text: 'A list of tags for API documentation control.' },
-  { pattern: ['paths', '*', '*', 'deprecated'], text: 'Declares this operation to be deprecated.' },
-  {
-    pattern: ['paths', '*', '*', 'security'],
-    text: 'A declaration of which security mechanisms can be used for this operation.',
-  },
   {
     pattern: ['webhooks'],
-    formats: ['openapi-3.1'],
+    formats: FROM_3_1,
     text: 'Incoming webhooks the API consumer may receive, described as Path Item Objects.',
   },
   { pattern: ['components'], text: 'An element to hold various reusable objects for the specification.' },
@@ -120,7 +160,7 @@ const ANCHORED: SpecAnnotation[] = [
   { pattern: ['components', 'callbacks'], text: 'An object to hold reusable Callback Objects.' },
   {
     pattern: ['components', 'pathItems'],
-    formats: ['openapi-3.1'],
+    formats: FROM_3_1,
     text: 'An object to hold reusable Path Item Objects.',
   },
   {

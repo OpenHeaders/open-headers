@@ -30,7 +30,7 @@ import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type * as monaco from 'monaco-editor';
 import type { Document } from 'yaml';
-import { type AnnotatedSpecFormat, annotatedFormatOf, lookupSpecAnnotation } from './openapi-annotations';
+import { type AnnotatedSpecMadeAs, annotatedFormatOf, lookupSpecAnnotation } from './openapi-annotations';
 import { collectSpecRefs, parseSpecDocument, resolveSpecPointer, specPathAtOffset } from './spec-doc-path';
 import { specFormatLabel } from './spec-format-labels';
 import { type SpecSymbol, specOutlineSymbols } from './spec-symbols';
@@ -44,7 +44,7 @@ const REF_LINK_SCHEME = 'openheaders-spec';
 
 interface SpecModelEntry {
   /** The format the spec was made as: what its hover says where its text declares no version. */
-  format: AnnotatedSpecFormat;
+  format: AnnotatedSpecMadeAs;
   /** The mounted editor — the link opener jumps through it. */
   editor: monaco.editor.IStandaloneCodeEditor;
 }

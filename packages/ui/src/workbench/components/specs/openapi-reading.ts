@@ -13,16 +13,19 @@
  * webhook, or — where that is written as a reference — under the
  * reusable path item the reference names, which is where the operation
  * is then written. It says the path or the webhook it is listed under,
- * since its own place does not.
+ * since its own place does not. Which operations a path item writes,
+ * and the method a call of each is sent with, go by the version the
+ * text declares (`openapi-operations`).
  *
  * What refers to a part is said of the innermost part the reference is
  * written in: an operation before its path, a reusable part before
  * nothing.
  */
 
+import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { Document } from 'yaml';
+import { openApiOperationRuleOf, openApiOperationsIn } from './openapi-operations';
 import {
-  isOpenApiOperationVerb,
   OPENAPI_COMPONENT_KINDS,
   type OpenApiComponentKind,
   openApiComponentKey,
@@ -56,8 +59,10 @@ export type OpenApiPartKind =
   | OpenApiComponentKind;
 
 export interface OpenApiPart extends SpecPart<OpenApiPartKind> {
-  /** The path or the webhook an operation is listed under; its name is the operation's verb. */
+  /** The path or the webhook an operation is listed under; its name is what its path item writes it under. */
   under?: OpenApiPart;
+  /** The method a call of an operation is sent with. */
+  method?: string;
 }
 
 export type OpenApiFollowed = SpecFollowed;
@@ -65,6 +70,8 @@ export type OpenApiFollowed = SpecFollowed;
 export type OpenApiUse = SpecUse<OpenApiPart>;
 
 export interface OpenApiReading extends SpecReading<OpenApiPart> {
+  /** How the text's path items write their operations: its declared version's way. */
+  operationRule: OpenApiOperationRule;
   servers: readonly OpenApiPart[];
   tags: readonly OpenApiPart[];
   paths: readonly OpenApiPart[];
@@ -86,6 +93,7 @@ function saidName(value: unknown): string | null {
 }
 
 class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading {
+  readonly operationRule: OpenApiOperationRule;
   readonly servers: OpenApiPart[] = [];
   readonly tags: OpenApiPart[] = [];
   readonly paths: OpenApiPart[] = [];
@@ -96,6 +104,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
 
   constructor(doc: Document, content: string, root: Json, held: ReadonlySet<string>) {
     super(doc, content, root, held);
+    this.operationRule = openApiOperationRuleOf(content);
     list(root.servers).forEach((server, index) => {
       const name = saidName(own(server, 'url')) ?? `servers[${index}]`;
       this.add(this.servers, {
@@ -117,7 +126,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
     });
     for (const name of entryNames(root.paths)) {
       const path: OpenApiPart = { kind: 'paths', name, path: ['paths', name], outlineKey: openApiPathKey(name) };
-      this.addPathItem(this.paths, path, (verb) => openApiOperationKey(name, verb));
+      this.addPathItem(this.paths, path, (written) => openApiOperationKey(name, written));
     }
     for (const name of entryNames(root.webhooks)) {
       const webhook: OpenApiPart = {
@@ -126,7 +135,7 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
         path: ['webhooks', name],
         outlineKey: openApiWebhookKey(name),
       };
-      this.addPathItem(this.webhooks, webhook, (verb) => openApiWebhookOperationKey(name, verb));
+      this.addPathItem(this.webhooks, webhook, (written) => openApiWebhookOperationKey(name, written));
     }
     for (const kind of OPENAPI_COMPONENT_KINDS) {
       const listed: OpenApiPart[] = [];
@@ -162,18 +171,19 @@ class Reading extends SpecDocumentReading<OpenApiPart> implements OpenApiReading
   }
 
   /** A path or a webhook, and the operations the path item it is — or names by a reference — writes. */
-  private addPathItem(listed: OpenApiPart[], holder: OpenApiPart, operationKey: (verb: string) => string): void {
+  private addPathItem(listed: OpenApiPart[], holder: OpenApiPart, operationKey: (name: string) => string): void {
     if (!this.add(listed, holder)) return;
     const item = this.follow(valueAt(this.root, holder.path), holder.path);
     const operations: OpenApiPart[] = [];
-    for (const verb of entryNames(item.value)) {
-      if (!isOpenApiOperationVerb(verb)) continue;
+    for (const { names, method } of openApiOperationsIn(this.operationRule, item.value)) {
+      const name = names[names.length - 1];
       const operation: OpenApiPart = {
         kind: 'operations',
-        name: verb,
-        path: [...item.path, verb],
-        outlineKey: operationKey(verb),
+        name,
+        path: [...item.path, ...names],
+        outlineKey: operationKey(name),
         under: holder,
+        method,
       };
       this.add(operations, operation);
     }

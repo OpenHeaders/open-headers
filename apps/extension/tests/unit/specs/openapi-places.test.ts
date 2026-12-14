@@ -18,7 +18,11 @@
  * that is no map of such entries says none.
  */
 
-import { openApiHeldAt, openApiHeldUnder } from '@openheaders/ui/workbench/components/specs/openapi-places';
+import {
+  openApiHeldAt,
+  openApiHeldUnder,
+  openApiOperationHolder,
+} from '@openheaders/ui/workbench/components/specs/openapi-places';
 import { describe, expect, it } from 'vitest';
 
 const held = (pointer: string) => openApiHeldAt(pointer.split(' '));
@@ -40,6 +44,32 @@ describe('what stands at a place of an OpenAPI document', () => {
     expect(held('paths /notes/{noteId} parameters 0')).toBe('parameter');
     expect(held('paths /notes get parameters 1')).toBe('parameter');
     expect(held('components parameters limit')).toBe('parameter');
+  });
+
+  it('is an operation under `query`, and under a method of the path item’s other methods', () => {
+    expect(held('paths /notes query')).toBe('operation');
+    expect(held('paths /notes additionalOperations COPY')).toBe('operation');
+    expect(held('paths /notes additionalOperations COPY responses 200')).toBe('response');
+    expect(held('paths /notes additionalOperations COPY parameters 0')).toBe('parameter');
+    // The map is no operation, nor is an entry under a method the path item has a verb for.
+    expect(held('paths /notes additionalOperations')).toBeNull();
+    expect(held('paths /notes additionalOperations POST')).toBeNull();
+    expect(under('paths /notes additionalOperations')).toBe('operation');
+    // A reusable path item may go by that very name: the way is walked from the root.
+    expect(held('components pathItems additionalOperations get')).toBe('operation');
+  });
+
+  it('says the path item an operation is written under, however many names lead to the operation', () => {
+    const holder = (pointer: string) => openApiOperationHolder(pointer.split(' '));
+    expect(holder('paths /notes get')).toEqual(['paths', '/notes']);
+    expect(holder('paths /notes additionalOperations COPY')).toEqual(['paths', '/notes']);
+    expect(holder('components pathItems additionalOperations get')).toEqual([
+      'components',
+      'pathItems',
+      'additionalOperations',
+    ]);
+    expect(holder('paths /notes')).toBeNull();
+    expect(holder('paths /notes get responses 200')).toBeNull();
   });
 
   it('is what an operation holds: its request body, a response by its status, a callback by its name', () => {

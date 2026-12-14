@@ -5,8 +5,9 @@
  *
  * Inserted names mint a uniqueness suffix so a second click never
  * creates a duplicate key; an operation takes the path's first free
- * verb. No plan for a path the text no longer holds, or one with no
- * free verb left.
+ * verb, of those the text's version writes one under
+ * (`openapi-operations`). No plan for a path the text no longer holds,
+ * or one with no free verb left.
  *
  * Which head takes what is said here once, for the outline's rows and
  * for the page's heads: a top section its own part, a path an operation,
@@ -46,6 +47,7 @@
  * read off the items as the text writes them.
  */
 
+import type { OpenApiOperationRule } from '@openheaders/core/openapi-operations';
 import type { YAMLMap } from 'yaml';
 import { isMap, isScalar, isSeq } from 'yaml';
 import { openApiFieldSnippet } from './openapi-fields';
@@ -99,7 +101,8 @@ export function openApiPathInsert(pathKey: string): OpenApiInsertTarget {
   return { kind: 'operation', pathKey };
 }
 
-const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
+/** The verbs an Add writes an operation under, the likeliest first. */
+const OPERATION_VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'query'];
 
 const SECTIONS: Record<Exclude<OpenApiInsertTarget['kind'], 'operation'>, YamlSection> = {
   server: { path: ['servers'], seq: true },
@@ -142,12 +145,12 @@ function pathSnippet(root: YAMLMap): SpecSnippet {
   return { lines: [`${token}:`, ...operationLines('get').map((line) => `  ${line}`)], token };
 }
 
-function operationSnippet(root: YAMLMap, pathKey: string): SpecSnippet | null {
+function operationSnippet(root: YAMLMap, pathKey: string, rule: OpenApiOperationRule): SpecSnippet | null {
   const paths = mapAt(root, SECTIONS.path.path);
   const pathPair = paths ? findPair(paths, pathKey) : null;
   if (!pathPair) return null;
   const taken = isMap(pathPair.value) ? mapKeys(pathPair.value) : new Set<string>();
-  const verb = OPERATION_VERBS.find((candidate) => !taken.has(candidate));
+  const verb = OPERATION_VERBS.find((candidate) => rule.verbs.includes(candidate) && !taken.has(candidate));
   return verb === undefined ? null : { lines: operationLines(verb), token: 'New operation' };
 }
 
@@ -169,8 +172,16 @@ function securityRequirementSnippet(root: YAMLMap): SpecSnippet {
   return { lines: [`${token}: []`], token };
 }
 
-/** What a target writes into the OpenAPI text whose root mapping is `root`, and where; null where it has nothing to write. */
-export function openApiInsertPlan(root: YAMLMap, target: OpenApiInsertTarget): YamlInsertPlan | null {
+/**
+ * What a target writes into the OpenAPI text whose root mapping is
+ * `root`, and where; null where it has nothing to write. `operations`
+ * is how the text's path items write theirs.
+ */
+export function openApiInsertPlan(
+  root: YAMLMap,
+  target: OpenApiInsertTarget,
+  operations: OpenApiOperationRule,
+): YamlInsertPlan | null {
   switch (target.kind) {
     case 'server':
       return { snippet: serverSnippet(), section: SECTIONS.server };
@@ -185,7 +196,7 @@ export function openApiInsertPlan(root: YAMLMap, target: OpenApiInsertTarget): Y
     case 'securityRequirement':
       return { snippet: securityRequirementSnippet(root), section: SECTIONS.securityRequirement };
     case 'operation': {
-      const snippet = operationSnippet(root, target.pathKey);
+      const snippet = operationSnippet(root, target.pathKey, operations);
       return snippet === null
         ? null
         : { snippet, section: { path: [...SECTIONS.path.path, target.pathKey], seq: false } };

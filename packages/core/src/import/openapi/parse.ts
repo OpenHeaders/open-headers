@@ -1,4 +1,13 @@
+import * as v from 'valibot';
 import { parse as parseYaml, YAMLParseError } from 'yaml';
+import {
+  OPENAPI_ADDITIONAL_OPERATIONS,
+  type OpenApiOperationRule,
+  openApiOperationPlaces,
+  openApiOperationRule,
+} from '../../openapi-operations';
+import { HttpMethodSchema } from '../../schemas/request';
+import { numberedSpecVersion } from '../../spec-version';
 import type { AuthConfig, PathParam, QueryParam, RequestHeader } from '../../types/request';
 import { parsePathParamNames } from '../../utils/url';
 import { generateUid } from '../../utils/workspace';
@@ -37,7 +46,10 @@ export const SCHEMA_ONLY_RESPONSES_DROP_PATH = 'paths[operations with schema-onl
 /**
  * Parse an OpenAPI 3.x document (JSON or YAML) into one collection of
  * requests: `servers[0]` becomes the `{{baseUrl}}` collection
- * variable, `paths` × operations become requests, first tags become
+ * variable, `paths` × operations become requests — the operations a
+ * path item writes by the version the document declares
+ * (`openapi-operations`), `QUERY` and any other method a request can
+ * carry among them — first tags become
  * folders, and path templating (`{id}`) rewrites to the `:id` path
  * parameter segment with its `in: path` declaration as the request's
  * row. Bodies import per media type (`body.ts`), security
@@ -89,6 +101,7 @@ export function parseOpenApi(input: string, options: OpenApiParseOptions = {}): 
   const assembly: Assembly = {
     report,
     resolver,
+    operationRule: openApiOperationRule(numberedSpecVersion(doc.openapi)),
     options,
     choices,
     securitySchemes,
@@ -226,6 +239,8 @@ function readTagDescriptions(rawTags: unknown): Map<string, string> {
 interface Assembly {
   report: ImportReport;
   resolver: RefResolver;
+  /** How the document's path items write their operations: its version's way. */
+  operationRule: OpenApiOperationRule;
   options: OpenApiParseOptions;
   choices: ResolvedSpecGenerationChoices;
   securitySchemes: SecuritySchemeTable;
@@ -247,7 +262,11 @@ interface Assembly {
   callbacks: number;
 }
 
-const METHOD_KEYS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
+/** Why a request cannot carry a method, in the request's own words; undefined for one it can. */
+function methodRefusal(method: string): string | undefined {
+  const judged = v.safeParse(HttpMethodSchema, method);
+  return judged.success ? undefined : judged.issues[0].message;
+}
 
 function refDropReason(failure: RefFailure): string {
   switch (failure.kind) {
@@ -276,19 +295,32 @@ function walkPathItem(pathKey: string, rawItem: unknown, assembly: Assembly): vo
   const pathParameters = readParameters(item.parameters, `${jsonPath}.parameters`, assembly);
   const pathServers = Array.isArray(item.servers) ? item.servers.filter(isRecord) : [];
 
-  for (const key of Object.keys(item)) {
-    if (!METHOD_KEYS.has(key)) continue;
-    const method = key.toUpperCase();
-    const opPath = `${jsonPath}.${key}`;
-    if (key === 'trace') {
+  const { operationRule } = assembly;
+  const others = isRecord(item[OPENAPI_ADDITIONAL_OPERATIONS]) ? item[OPENAPI_ADDITIONAL_OPERATIONS] : {};
+  const places = openApiOperationPlaces(operationRule, Object.keys(item), Object.keys(others));
+  if (operationRule.additional) {
+    const read = new Set(places.map(({ method }) => method));
+    for (const method of Object.keys(others)) {
+      if (read.has(method)) continue;
+      recordDrop(report, {
+        path: `${jsonPath}.${OPENAPI_ADDITIONAL_OPERATIONS}.${method}`,
+        reason: `Operation not imported — a path item writes its ${method.toUpperCase()} operation under \`${method.toLowerCase()}\`, not under ${OPENAPI_ADDITIONAL_OPERATIONS}.`,
+      });
+    }
+  }
+
+  for (const { names, method } of places) {
+    const opPath = `${jsonPath}.${names.join('.')}`;
+    const refusal = methodRefusal(method);
+    if (refusal !== undefined) {
       recordDrop(report, {
         path: opPath,
-        reason: 'TRACE operation not imported — browsers refuse to send TRACE requests.',
-        tracking: 'PERMANENT: fetch() forbids TRACE',
+        reason: `Operation not imported — a request cannot carry the method "${method}": ${refusal}.`,
+        tracking: 'PERMANENT: a method a request cannot carry',
       });
       continue;
     }
-    const rawOp = item[key];
+    const rawOp = names.length === 1 ? item[names[0]] : others[method];
     if (!isRecord(rawOp)) {
       recordDrop(report, { path: opPath, reason: 'Operation is not an object — skipped.' });
       continue;

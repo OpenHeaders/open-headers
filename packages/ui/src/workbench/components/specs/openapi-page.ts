@@ -67,7 +67,7 @@ const operationFacts: RowFacts = (reading, part, read) => {
   const summary = text(own(read.value, 'summary'));
   return {
     name: summary ?? part.under?.name ?? part.name,
-    method: part.name.toUpperCase(),
+    ...(part.method !== undefined ? { method: part.method } : {}),
     // The path it is written under: what leads its row under a tag, and its name where it says no summary.
     ...(part.under?.kind === 'paths' ? { under: part.under.name } : {}),
     ...lineOf(read.value, 'description'),

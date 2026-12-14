@@ -14,9 +14,10 @@
  * used, for a page that ticks it (`openapi-flags`).
  *
  * A path item — a path, a webhook, a reusable one — says its own
- * parameters and its operations: a name that leads to each the outline
- * lists, and one the outline does not list in place, under a heading of
- * its own.
+ * parameters and its operations, those the text's version has it write
+ * (`openapi-operations`): a name that leads to each the outline lists,
+ * and one the outline does not list in place, under a heading of its
+ * own.
  *
  * A callback an operation names by a reference is a name that leads to
  * it; one it writes itself is said in place, as a reusable callback's
@@ -38,8 +39,9 @@ import {
 } from './openapi-card-readings';
 import { requestBodySection, responsesSection } from './openapi-content-card';
 import { openApiOperationLink } from './openapi-links';
+import { openApiOperationKeys, openApiOperationsIn } from './openapi-operations';
 import { operationParameterSections, parameterSections } from './openapi-parameter-card';
-import { isOpenApiOperationVerb, OPENAPI_OPERATION_VERBS, openApiComponentGroupKey } from './openapi-part-keys';
+import { openApiComponentGroupKey } from './openapi-part-keys';
 import type { OpenApiFollowed } from './openapi-reading';
 import {
   fieldsSection,
@@ -51,7 +53,7 @@ import {
   type SpecCardLink,
   type SpecCardSection,
 } from './spec-card-shapes';
-import { isRecord, list, own, text } from './spec-doc-values';
+import { isRecord, list, own, text, valueAt } from './spec-doc-values';
 import { heldBy } from './spec-reading';
 import {
   described,
@@ -78,12 +80,8 @@ const OPERATION_READ: ReadonlySet<string> = new Set([
 ]);
 /** An operation's own card draws its id as its quiet line and strikes a deprecated one's name. */
 const OPERATION_CARD_READ: ReadonlySet<string> = new Set([...OPERATION_READ, 'operationId', 'deprecated']);
-const PATH_ITEM_READ: ReadonlySet<string> = new Set([
-  'description',
-  'parameters',
-  'servers',
-  ...OPENAPI_OPERATION_VERBS,
-]);
+/** What a path item's sections read beside its operations. */
+const PATH_ITEM_READ = ['description', 'parameters', 'servers'];
 
 /** The servers a part writes for itself, in place of the document's. */
 function ownServers(read: OpenApiFollowed): SpecCardSection[] {
@@ -110,21 +108,20 @@ function operationsOf(reader: OpenApiCardReader, item: OpenApiFollowed, address?
   const { reading } = reader;
   const listed: SpecCardLink[] = [];
   const written: SpecCardSection[] = [];
-  for (const verb of isRecord(item.value) ? Object.keys(item.value) : []) {
-    if (!isOpenApiOperationVerb(verb)) continue;
-    const path = [...item.path, verb];
+  for (const { names, method } of openApiOperationsIn(reading.operationRule, item.value)) {
+    const path = [...item.path, ...names];
     const part = reading.partAt(path);
     if (part !== undefined) {
       listed.push(openApiOperationLink(reading, part));
       continue;
     }
-    const operation = heldBy(item, { value: own(item.value, verb), path });
+    const operation = heldBy(item, { value: isRecord(item.value) ? valueAt(item.value, names) : undefined, path });
     const summary = text(own(operation.value, 'summary'));
     // An operation in place is named by the address it is called at, its method beside; by its method where it has none.
-    const heading: SpecCardHeading = { kind: 'text', text: address ?? verb.toUpperCase() };
+    const heading: SpecCardHeading = { kind: 'text', text: address ?? method };
     written.push(
       partsSection(heading, operationSections(reader, operation, item, OPERATION_READ), {
-        ...(address !== undefined ? { chips: [verb.toUpperCase()] } : {}),
+        ...(address !== undefined ? { chips: [method] } : {}),
         ...(summary !== undefined ? { summary } : {}),
         ...describedAt(reading, operation),
       }),
@@ -216,7 +213,11 @@ export const operationCard: OpenApiPartCard = (reader, base, part, read) => {
 /** A path's card, a webhook's and a reusable path item's; the reusable one says what refers to it. */
 export const pathItemCard: OpenApiPartCard = (reader, base, part, read) => {
   const { reading } = reader;
-  const { fields, lines } = unread(reading, read, PATH_ITEM_READ);
+  const { fields, lines } = unread(
+    reading,
+    read,
+    new Set([...PATH_ITEM_READ, ...openApiOperationKeys(reading.operationRule)]),
+  );
   return {
     ...base,
     ...describedAt(reading, read),

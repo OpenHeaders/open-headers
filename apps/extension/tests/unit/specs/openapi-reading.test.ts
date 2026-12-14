@@ -79,6 +79,7 @@ describe('the parts of an OpenAPI document', () => {
         path: ['paths', '/notes', 'get'],
         outlineKey: 'operation:/notes:get',
         under: notes,
+        method: 'GET',
       },
       {
         kind: 'operations',
@@ -86,6 +87,7 @@ describe('the parts of an OpenAPI document', () => {
         path: ['paths', '/notes', 'post'],
         outlineKey: 'operation:/notes:post',
         under: notes,
+        method: 'POST',
       },
     ]);
     // A path item's own entries that are no verb — its summary, its parameters — are no operation.
@@ -106,6 +108,7 @@ describe('the parts of an OpenAPI document', () => {
         path: ['components', 'pathItems', 'me', 'get'],
         outlineKey: 'operation:/me:get',
         under: me,
+        method: 'GET',
       },
     ]);
     // The reusable path item is one part; the operation is the path's.
@@ -129,6 +132,7 @@ describe('the parts of an OpenAPI document', () => {
         path: ['webhooks', 'noteChanged', 'post'],
         outlineKey: 'webhook:noteChanged:operation:post',
         under: changed,
+        method: 'POST',
       },
     ]);
   });
