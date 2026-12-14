@@ -216,6 +216,38 @@ describe('createConnectionHandshake', () => {
     expect(onTellsActs).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])('fires onServesPublicCopies with %s when the WELCOME says so', async (said) => {
+    const onServesPublicCopies = vi.fn();
+    const { deps } = makeDeps({ onServesPublicCopies });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({ ...welcomeAccept, servesPublicCopies: said });
+    expect(onServesPublicCopies).toHaveBeenCalledExactlyOnceWith(said);
+  });
+
+  it('fires onServesPublicCopies with null when the WELCOME does not say', async () => {
+    const onServesPublicCopies = vi.fn();
+    const { deps } = makeDeps({ onServesPublicCopies });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle(welcomeAccept);
+    expect(onServesPublicCopies).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('a rejected WELCOME says nothing about public links', async () => {
+    const onServesPublicCopies = vi.fn();
+    const { deps } = makeDeps({ onServesPublicCopies });
+    const handshake = createConnectionHandshake(deps);
+    await handshake.start();
+    await handshake.handle({
+      type: SYNC_WELCOME_TYPE,
+      accepted: false,
+      reason: HANDSHAKE_REJECT_REASONS.AUTH_REQUIRED,
+      protocolVersion: PROTOCOL_VERSION,
+    });
+    expect(onServesPublicCopies).not.toHaveBeenCalled();
+  });
+
   it('times out when WELCOME never arrives', async () => {
     let fired: (() => void) | null = null;
     const setTimer = vi.fn((fn: () => void) => {

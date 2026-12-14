@@ -36,6 +36,7 @@ import {
   snapshotAwarenessPresence,
 } from '@openheaders/oracle/sync';
 import { heedWelcomeTellsActs } from '@openheaders/oracle/sync/client/acts-receiver';
+import { heedWelcomeServesPublicCopies } from '@openheaders/oracle/sync/client/public-copies-welcome';
 import { foldScopeGitHead } from '@openheaders/oracle/sync/client/scope-git-head-tracker';
 import type { InitiatorState } from '@openheaders/oracle/sync/client/sync-handshake-initiator';
 import { createSyncHandshakeInitiator } from '@openheaders/oracle/sync/client/sync-handshake-initiator';
@@ -214,6 +215,7 @@ export function installDaemonWire(): DaemonWire {
       logger.warn(SCOPE, `handshake rejected: ${reason}${detail ? ` — ${detail}` : ''}`);
     },
     onTellsActs: (tells) => heedWelcomeTellsActs(WEB_DAEMON_BACKEND_ID, tells),
+    onServesPublicCopies: (serves) => heedWelcomeServesPublicCopies(WEB_DAEMON_BACKEND_ID, serves),
     // First-join only — a reconnect must not re-adopt over a local
     // active-workspace switch the user made since. The WELCOME pointer
     // is the operator's host-global active — a HINT, not the target

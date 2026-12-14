@@ -170,6 +170,12 @@ export interface EvaluateHelloOptions {
    * or false → the WELCOME says nothing and the joiner keeps nothing.
    */
   readonly tellsActs?: boolean;
+  /**
+   * Whether this host serves a published copy to anyone with its link.
+   * Stamped onto the WELCOME as it is given, on or off; omitted → the
+   * WELCOME says nothing and the joiner keeps nothing.
+   */
+  readonly servesPublicCopies?: boolean;
 }
 
 /**
@@ -299,6 +305,7 @@ export async function evaluateHello(
     ...(options.maxFrameBytes !== undefined ? { maxFrameBytes: options.maxFrameBytes } : {}),
     ...(options.runsMocks === true ? { runsMocks: true } : {}),
     ...(options.tellsActs === true ? { tellsActs: true } : {}),
+    ...(options.servesPublicCopies !== undefined ? { servesPublicCopies: options.servesPublicCopies } : {}),
   };
   return { kind: 'accept', hello, welcome, tokenId, claims };
 }

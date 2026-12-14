@@ -6,6 +6,7 @@
  */
 
 import type { Act } from '@openheaders/core/identity';
+import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import type { RolesView } from '../../schema/roles';
 import RolesByRoleCards from './RolesByRoleCards';
@@ -29,26 +30,27 @@ interface RolesSideProps<A extends Act> {
   views: RolesSideViews<A>;
   /** The ids of the roles the reader holds. */
   mine: ReadonlySet<string>;
-  withLink?: boolean;
+  /** The one line of "Anyone with the link", on the side that has that column. */
+  linkLine?: MessageKey;
 }
 
-function RolesSide<A extends Act>({ side, view, views, mine, withLink }: RolesSideProps<A>): React.ReactElement {
+function RolesSide<A extends Act>({ side, view, views, mine, linkLine }: RolesSideProps<A>): React.ReactElement {
   switch (view) {
     case 'summary':
       return (
-        <RolesSummaryTable summary={views.summary} mine={mine} withLink={withLink} testId={`roles-summary-${side}`} />
+        <RolesSummaryTable summary={views.summary} mine={mine} linkLine={linkLine} testId={`roles-summary-${side}`} />
       );
     case 'permissions':
       return (
         <RolesPermissionsTable
           permissions={views.permissions}
           mine={mine}
-          withLink={withLink}
+          linkLine={linkLine}
           testId={`roles-permissions-${side}`}
         />
       );
     case 'byRole':
-      return <RolesByRoleCards cards={views.cards} mine={mine} withLink={withLink} testId={`roles-by-role-${side}`} />;
+      return <RolesByRoleCards cards={views.cards} mine={mine} linkLine={linkLine} testId={`roles-by-role-${side}`} />;
   }
 }
 

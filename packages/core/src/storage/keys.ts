@@ -596,6 +596,15 @@ export const OH = {
    */
   backendActs: storageKey<Record<string, KeptActs>>('oh.backendActs'),
   /**
+   * Whether each backend's server serves a published copy to anyone
+   * with its link, by the id of the wire whose handshake WELCOME said it
+   * — on or off. Durable, as {@link OH.backendActs} is: the word stands
+   * across a disconnect and a restart, a WELCOME that does not say it
+   * clears the entry, and removing the record drops it. The writer lives
+   * in `@openheaders/core/backends` (`public-copies.ts`).
+   */
+  backendPublicCopies: storageKey<Record<string, boolean>>('oh.backendPublicCopies'),
+  /**
    * Per-workspace script execution mode — `workspaceId → 'safe' |
    * 'developer'`. Deliberately a HOST-LOCAL global slot (not a
    * workspace-scoped synced key): the mode is a trust decision about

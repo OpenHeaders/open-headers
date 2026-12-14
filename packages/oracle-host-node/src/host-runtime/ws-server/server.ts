@@ -185,6 +185,7 @@ export async function startOracleWsServer(options: OracleWsServerOptions): Promi
       maxFrameBytes: MAX_INBOUND_FRAME_BYTES,
       runsMocks: options.runsMocks === true,
       tellsActs: options.tellsActs === true,
+      servesPublicCopies: options.servesPublicCopies,
       classifyLoopback,
       admission: options.admission,
       peerRpc: options.peerRpc,

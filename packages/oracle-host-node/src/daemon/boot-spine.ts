@@ -1810,6 +1810,8 @@ export async function bootDaemonSpine(config: DaemonSpineConfig): Promise<Daemon
       runsMocks: mockDoor !== null,
       // Every host this spine boots tells acts; the teller is wired below.
       tellsActs: true,
+      // The switch the public route and the publish call are gated on, said on or off.
+      servesPublicCopies: publicWorkspacesEnabled,
       httpRequestHandler: admission.wrapHttpHandler(
         (req, res) =>
           healthzHandler(req, res) ||

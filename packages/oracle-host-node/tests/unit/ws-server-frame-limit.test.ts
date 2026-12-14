@@ -8,6 +8,8 @@
  *   - an ordinary disconnect carries no cause
  *   - the WELCOME of a host that runs mocks says so, and of one that
  *     runs none says nothing
+ *   - the WELCOME of a host that knows its public-links switch says it,
+ *     on or off, and of one that is given none says nothing
  *
  * Runs under Electron's Node ABI via this package's test script, like
  * the other real-server suites.
@@ -192,5 +194,21 @@ describe('OracleWsServer — a host that runs mocks', () => {
     server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY });
     const { welcome } = await connectWelcomed(port);
     expect('runsMocks' in welcome).toBe(false);
+  });
+});
+
+describe('OracleWsServer — a host that knows its public-links switch', () => {
+  it.each([true, false])('says %s on the WELCOME as it is given', async (servesPublicCopies) => {
+    const port = await freePort();
+    server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY, servesPublicCopies });
+    const { welcome } = await connectWelcomed(port);
+    expect(welcome.servesPublicCopies).toBe(servesPublicCopies);
+  });
+
+  it('a host that is given none says nothing', async () => {
+    const port = await freePort();
+    server = await startOracleWsServer({ host: '127.0.0.1', port, handshakeIdentity: IDENTITY });
+    const { welcome } = await connectWelcomed(port);
+    expect('servesPublicCopies' in welcome).toBe(false);
   });
 });

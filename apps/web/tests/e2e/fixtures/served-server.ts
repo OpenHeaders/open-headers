@@ -61,6 +61,8 @@ export interface ServedServer {
   admin(call: Record<string, unknown>): Promise<AdminAnswer>;
   /** Stop, merge `values` into what the server stores, and start again on them. */
   restartWith(values: Record<string, unknown>): Promise<void>;
+  /** Stop, and start again as an operator who set the public-links switch on or off would. */
+  restartWithPublicLinks(on: boolean): Promise<void>;
   /** SIGTERM, and the exit awaited. */
   stop(): Promise<void>;
   /** Everything the server wrote to its output so far. */
@@ -98,6 +100,8 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
   const output: string[] = [];
   let daemon: ChildProcess | undefined;
   let exited: Promise<void> = Promise.resolve();
+  // The operator's public-links switch; null leaves the server at its own default.
+  let publicLinks: boolean | null = null;
 
   const start = async (): Promise<void> => {
     const child = spawn(
@@ -114,7 +118,13 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
         '--web-root',
         WEB_DIST,
       ],
-      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
+      {
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          ...(publicLinks === null ? {} : { OH_PUBLIC_WORKSPACES: publicLinks ? '1' : '0' }),
+        },
+      },
     );
     for (const stream of [child.stdout, child.stderr]) {
       stream?.on('data', (chunk: Buffer) => output.push(chunk.toString()));
@@ -223,6 +233,21 @@ export async function startServedServer({ port, label }: ServedServerOptions): P
     await start();
   };
 
+  const restartWithPublicLinks: ServedServer['restartWithPublicLinks'] = async (on) => {
+    await stop();
+    publicLinks = on;
+    await start();
+  };
+
   await start();
-  return { origin, callTool, adminOverWire, admin, restartWith, stop, log: () => output.join('') };
+  return {
+    origin,
+    callTool,
+    adminOverWire,
+    admin,
+    restartWith,
+    restartWithPublicLinks,
+    stop,
+    log: () => output.join(''),
+  };
 }

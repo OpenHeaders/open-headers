@@ -130,6 +130,13 @@ export interface OracleWsServerOptions {
    */
   tellsActs?: boolean;
   /**
+   * Whether this host serves a published copy to anyone with its link —
+   * stated to each peer on its WELCOME, on or off. Set only by a host
+   * that knows its own switch; absent = the WELCOME says nothing and a
+   * peer keeps none.
+   */
+  servesPublicCopies?: boolean;
+  /**
    * Override the per-connection loopback classification. Defaults to
    * `isLoopbackRemote` over the socket's remote address. A real
    * bind always sees `127.0.0.1` for same-host clients, so this seam

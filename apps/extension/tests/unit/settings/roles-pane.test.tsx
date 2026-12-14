@@ -10,7 +10,9 @@
  *     first line and by a "You" on its column;
  *   - a standing that is no role's bundle, or one not known yet, gets no
  *     line and no mark, and the table reads the same;
- *   - "Anyone with the link" has one line, on the workspace's row;
+ *   - "Anyone with the link" has one line, on the workspace's row: what a
+ *     visitor reads, or that public links are off where the server of the
+ *     shown workspace's place said so, in every view;
  *   - "On this server" is folded at first, and marks the columns the
  *     person holds on the server that speaks for the workspace's place;
  *   - the "View" switch stands at the end of the first line with the
@@ -46,9 +48,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aPersonWhoHolds } from '../../helpers/held-acts';
 
-const { mockHeldActs, mockHeldServerActs } = vi.hoisted(() => ({
+const { mockHeldActs, mockHeldServerActs, mockServesPublicCopies } = vi.hoisted(() => ({
   mockHeldActs: vi.fn(),
   mockHeldServerActs: vi.fn(),
+  mockServesPublicCopies: vi.fn(),
 }));
 
 const ACTIVE = 'ws-active';
@@ -62,6 +65,10 @@ vi.mock('@openheaders/ui/shared/permissions/useHeldActs', () => ({
 
 vi.mock('@openheaders/ui/shared/permissions/useHeldServerActs', () => ({
   useHeldServerActs: () => mockHeldServerActs(),
+}));
+
+vi.mock('@openheaders/ui/shared/workspace-org/use-org-public-copies', () => ({
+  useOrgServesPublicCopies: (orgId: string | null) => mockServesPublicCopies(orgId),
 }));
 
 vi.mock('@openheaders/ui/shared/hooks/readers/useActiveWorkspaceId', () => ({
@@ -129,6 +136,8 @@ beforeEach(async () => {
   mockHeldServerActs.mockReset();
   mockHeldActs.mockReturnValue(aPersonWhoHolds([...workspaceActsOfRole('editor')]));
   mockHeldServerActs.mockReturnValue(onServer([], SHOWN_ORG));
+  mockServesPublicCopies.mockReset();
+  mockServesPublicCopies.mockReturnValue(null);
 });
 
 afterEach(cleanup);
@@ -195,6 +204,34 @@ describe('the Roles and permissions page, for the workspace the workbench shows'
     expect(cell(table, 'rule', 'link').textContent).toBe('–');
     expect(cell(table, 'git', 'link').textContent).toBe('–');
     expect(cell(table, 'rule', 'link').closest('[data-mine]')).toBeNull();
+  });
+
+  it("asks the server of the shown workspace's place whether it serves a published copy", () => {
+    renderPane();
+
+    expect(mockServesPublicCopies).toHaveBeenCalledWith(SHOWN_ORG);
+    expect(mockServesPublicCopies).not.toHaveBeenCalledWith(OTHER_ORG);
+  });
+
+  it.each([
+    ['said its public links are on', true],
+    ['said nothing of them', null],
+  ] as const)('reads what a visitor reads where the server %s', (_said, serves) => {
+    mockServesPublicCopies.mockReturnValue(serves);
+    renderPane();
+
+    expect(cell(workspaceTable(), 'workspace', 'link').textContent).toBe('Reads the published copy');
+  });
+
+  it('says public links are off where the server said so, on the same one line', () => {
+    mockServesPublicCopies.mockReturnValue(false);
+    renderPane();
+
+    const table = workspaceTable();
+    expect(within(table).getByRole('columnheader', { name: 'Anyone with the link' })).toBeTruthy();
+    expect(cell(table, 'workspace', 'link').textContent).toBe('Public links are off on this server');
+    expect(cell(table, 'rule', 'link').textContent).toBe('–');
+    expect(table.textContent).not.toContain('Reads the published copy');
   });
 });
 
@@ -340,6 +377,21 @@ describe('the "View" switch', () => {
     expect(card('owner').querySelector('[data-thing="member"]')?.textContent).toBe('MembersAdd, change, remove');
     expect(rolesOf(cards, '[data-mine]')).toEqual(['editor']);
     expect(card('link').textContent).toBe('Anyone with the linkReads the published copy');
+  });
+
+  it('says public links are off in the other two views too, where the server said so', () => {
+    mockServesPublicCopies.mockReturnValue(false);
+    renderPane();
+
+    press('Every permission');
+    const table = screen.getByTestId('roles-permissions-workspace');
+    const first = table.querySelector<HTMLElement>('[role="row"][data-act="workspace:read"] [data-column="link"]');
+    expect(first?.textContent).toBe('Public links are off on this server');
+    expect(table.textContent).not.toContain('Reads the published copy');
+
+    press('By role');
+    const link = screen.getByTestId('roles-by-role-workspace').querySelector<HTMLElement>('[data-role="link"]');
+    expect(link?.textContent).toBe('Anyone with the linkPublic links are off on this server');
   });
 
   it("shows the server's side in the same view", () => {

@@ -817,6 +817,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': '在此服务器上',
   'workbench.settings.rolesPane.anyoneWithLink': '知道链接的任何人',
   'workbench.settings.rolesPane.readsPublishedCopy': '读取已发布的副本',
+  'workbench.settings.rolesPane.publicLinksOff': '此服务器已关闭公开链接',
   'workbench.settings.rolesPane.permission.seeWorkspace': '查看工作区及其中所有内容',
   'workbench.settings.rolesPane.permission.changeWorkspace': '更改其名称、颜色、图标和在列表中的位置',
   'workbench.settings.rolesPane.permission.deleteIt': '删除',

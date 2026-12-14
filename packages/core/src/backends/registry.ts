@@ -31,6 +31,7 @@ import { uuidv7 } from '../utils/uuidv7';
 import { clearBackendActs } from './acts';
 import { dismissBackendIdentityChange } from './identity-changes';
 import { pruneBackendOrgConflictsForBackend } from './org-conflicts';
+import { setBackendServesPublicCopies } from './public-copies';
 
 let current: readonly BackendConnection[] = [];
 const listeners = new Set<() => void>();
@@ -176,6 +177,7 @@ export async function removeBackend(id: string): Promise<boolean> {
   await pruneBackendOrgConflictsForBackend(id);
   await dismissBackendIdentityChange(id);
   await clearBackendActs(id);
+  await setBackendServesPublicCopies(id, null);
   return true;
 }
 

@@ -6,8 +6,10 @@
  *
  *   R1 — an editor opens the page from the group's own page: the first
  *        line names the workspace and says Editor, the Editor column is
- *        theirs, a cell says in words what a role does with a thing, and
- *        "On this server" is folded with no column of theirs.
+ *        theirs, a cell says in words what a role does with a thing,
+ *        "Anyone with the link" says public links are off (a server starts
+ *        with them off), and "On this server" is folded with no column of
+ *        theirs.
  *   R2 — made a viewer while the page stands open: the line and the
  *        column follow, with no reload.
  *   R3 — an owner who administers the server: Owner, and under "On this
@@ -19,6 +21,8 @@
  *   R5 — the Members window's last line, pressed by an owner from the
  *        workspace list: the window closes and Settings opens on the
  *        page.
+ *   R6 — the operator turns public links on and restarts the server: the
+ *        page, left open, says what a visitor reads, with no reload.
  *
  * Requires builds: `pnpm turbo build --filter=@openheaders/daemon` and
  * `pnpm turbo build --filter=@openheaders/web`. It dials no playground.
@@ -37,6 +41,8 @@ const JANE: InvitedPerson = { name: 'Jane Doe', email: 'jane.doe@openheaders.io'
 const TEAM_WORKSPACE = 'Workspace';
 /** Where a tab keeps the person's own settings. */
 const OWN_SETTINGS = 'oh.settings.user';
+/** Where a tab keeps what its server said of its public links. */
+const PUBLIC_COPIES = 'oh.backendPublicCopies';
 
 let server: ServedServer;
 let page: Page;
@@ -105,7 +111,7 @@ test('R1 — an editor opens the page: their role is said from the acts the serv
   await expect(cell(table, 'workspace', 'owner')).toHaveText(
     'See everything in it, rename, recolor, move, delete, change who sees it, publish a link',
   );
-  await expect(cell(table, 'workspace', 'link')).toHaveText('Reads the published copy');
+  await expect(cell(table, 'workspace', 'link')).toHaveText('Public links are off on this server');
   await expect(table.locator('[role="row"][data-thing]')).toHaveCount(15);
 
   await expect(serverRoles(page)).toHaveCount(0);
@@ -214,4 +220,15 @@ test("R5 — the Members window's last line: a press closes the window and Setti
   await expect(owners.locator('.settings-shell h2').first()).toContainText('Roles and permissions');
   await expect(ownRole(owners)).toHaveText(`Your role in "${TEAM_WORKSPACE}":Owner`);
   await owners.context().close();
+});
+
+test('R6 — the operator turns public links on and restarts: the page, left open, says what a visitor reads', async () => {
+  const link = byRole(page).locator('[data-role="link"]');
+  await expect(link).toHaveText('Anyone with the linkPublic links are off on this server');
+
+  await server.restartWithPublicLinks(true);
+
+  await expect(link).toHaveText('Anyone with the linkReads the published copy', { timeout: 20_000 });
+  const [kept] = (await storedInTab(page, [PUBLIC_COPIES])) as Array<Record<string, boolean> | null>;
+  expect(Object.values(kept ?? {})).toEqual([true]);
 });

@@ -134,6 +134,15 @@ describe('SyncWelcomeMessageSchema', () => {
     expect(() => v.parse(SyncWelcomeMessageSchema, { ...accept, tellsActs: 'yes' })).toThrow();
   });
 
+  it('round-trips an accept saying its public links are on or off, and reads neither where none is said', () => {
+    const on = { ...accept, servesPublicCopies: true };
+    const off = { ...accept, servesPublicCopies: false };
+    expect(v.parse(SyncWelcomeMessageSchema, on)).toEqual(on);
+    expect(v.parse(SyncWelcomeMessageSchema, off)).toEqual(off);
+    expect(v.parse(SyncWelcomeMessageSchema, accept)).not.toHaveProperty('servesPublicCopies');
+    expect(() => v.parse(SyncWelcomeMessageSchema, { ...accept, servesPublicCopies: 'off' })).toThrow();
+  });
+
   it('takes an accept carrying a key this build does not know, the key dropped', () => {
     expect(v.parse(SyncWelcomeMessageSchema, { ...accept, saysSomethingLater: true })).toEqual(accept);
   });

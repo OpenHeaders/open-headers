@@ -227,6 +227,15 @@ describe('createSyncHandshakeInitiator — WELCOME → __global__ catch-up', () 
     expect(onTellsActs).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it('WELCOME (accept) hands the wiring what the backend says of its public links', async () => {
+    const onServesPublicCopies = vi.fn();
+    const { deps } = makeDeps({ onServesPublicCopies });
+    const initiator = createSyncHandshakeInitiator(deps);
+    await initiator.start();
+    await initiator.handle({ ...welcomeAccept, servesPublicCopies: false });
+    expect(onServesPublicCopies).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('WELCOME (reject) transitions to rejected + fires onRejected with the reason', async () => {
     const { deps, onRejected } = makeDeps();
     const initiator = createSyncHandshakeInitiator(deps);

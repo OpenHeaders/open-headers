@@ -970,6 +970,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': 'На этом сервере',
   'workbench.settings.rolesPane.anyoneWithLink': 'Все, у кого есть ссылка',
   'workbench.settings.rolesPane.readsPublishedCopy': 'Читает опубликованную копию',
+  'workbench.settings.rolesPane.publicLinksOff': 'Публичные ссылки на этом сервере выключены',
   'workbench.settings.rolesPane.permission.seeWorkspace': 'Видеть рабочее пространство и всё его содержимое',
   'workbench.settings.rolesPane.permission.changeWorkspace': 'Менять его имя, цвет, значок и место в списке',
   'workbench.settings.rolesPane.permission.deleteIt': 'Удалять его',

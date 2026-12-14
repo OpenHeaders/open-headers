@@ -23,6 +23,7 @@ import { readWorkspaceStateVector } from '../state-vector-reader';
 import { heedWelcomeTellsActs } from './acts-receiver';
 import { type BackendWireHandle, setBackendMaxFrameBytes } from './backend-connection-manager';
 import { applyPeerStateVectorToPendingOut, flushPendingOutToBackend } from './mutation-forwarder';
+import { heedWelcomeServesPublicCopies } from './public-copies-welcome';
 import { foldScopeGitHead, type ScopeGitHeadChange } from './scope-git-head-tracker';
 import { createSyncHandshakeInitiator } from './sync-handshake-initiator';
 import { reportBackendSyncStatus } from './sync-status-aggregate';
@@ -220,6 +221,7 @@ export function createSyncHandshakeForWire(
       );
     },
     onTellsActs: (tells) => heedWelcomeTellsActs(wire.backendId, tells),
+    onServesPublicCopies: (serves) => heedWelcomeServesPublicCopies(wire.backendId, serves),
     // First-join only — a reconnect must NOT re-adopt, otherwise the
     // re-sent WELCOME would overwrite a local active-workspace switch
     // the user made since.

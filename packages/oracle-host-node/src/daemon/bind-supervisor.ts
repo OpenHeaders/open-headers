@@ -107,6 +107,12 @@ interface SupervisorOptions {
    */
   tellsActs?: OracleWsServerOptions['tellsActs'];
   /**
+   * Whether this host serves a published copy to anyone with its link —
+   * stated on every WELCOME, on or off. Passes straight through to
+   * `startOracleWsServer` on every bind the supervisor opens.
+   */
+  servesPublicCopies?: OracleWsServerOptions['servesPublicCopies'];
+  /**
    * Receives every up-to-date server handle (or null while a rebind is
    * in flight). Wires onto `setMutationForwarderWsServer` and the
    * boot-wiring's local `wsServer` reference.
@@ -198,6 +204,7 @@ export async function startDaemonBindSupervisor(options: SupervisorOptions): Pro
         scopeGitHead: options.scopeGitHead,
         runsMocks: options.runsMocks,
         tellsActs: options.tellsActs,
+        servesPublicCopies: options.servesPublicCopies,
       });
       if (disposed) {
         await next.close().catch(() => undefined);

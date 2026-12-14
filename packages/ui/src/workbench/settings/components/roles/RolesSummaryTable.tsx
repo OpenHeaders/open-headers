@@ -5,11 +5,12 @@
  * and a "You" tag; where a role does nothing with a thing the cell holds
  * a faint dash.
  *
- * `withLink` adds a last column, "Anyone with the link". It is no role
- * of the table: it has one line of its own, on the first row.
+ * `linkLine` adds a last column, "Anyone with the link". It is no role
+ * of the table: it has that one line of its own, on the first row.
  */
 
 import type { Act } from '@openheaders/core/identity';
+import type { MessageKey } from '@openheaders/i18n';
 import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
@@ -27,14 +28,15 @@ interface RolesSummaryTableProps<A extends Act> {
   summary: RolesSummary<A>;
   /** The ids of the columns the reader holds. */
   mine: ReadonlySet<string>;
-  withLink?: boolean;
+  /** The one line of the "Anyone with the link" column; without it the column is absent. */
+  linkLine?: MessageKey;
   testId: string;
 }
 
 function RolesSummaryTable<A extends Act>({
   summary,
   mine,
-  withLink = false,
+  linkLine,
   testId,
 }: RolesSummaryTableProps<A>): React.ReactElement {
   const { token } = theme.useToken();
@@ -48,7 +50,12 @@ function RolesSummaryTable<A extends Act>({
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   } as const;
   const dash = <RoleDash />;
-  const columns = [THING_COLUMN, ...summary.columns.map(() => ROLE_COLUMN), ...(withLink ? [LINK_COLUMN] : [])];
+  const linkText = linkLine === undefined ? null : t(linkLine);
+  const columns = [
+    THING_COLUMN,
+    ...summary.columns.map(() => ROLE_COLUMN),
+    ...(linkText !== null ? [LINK_COLUMN] : []),
+  ];
 
   return (
     <div
@@ -57,7 +64,7 @@ function RolesSummaryTable<A extends Act>({
       style={{
         display: 'grid',
         gridTemplateColumns: columns.join(' '),
-        maxWidth: withLink ? 1010 : 760,
+        maxWidth: linkText !== null ? 1010 : 760,
         fontSize: 13,
         color: token.colorText,
       }}
@@ -76,7 +83,7 @@ function RolesSummaryTable<A extends Act>({
             {mine.has(column.id) && <RoleTag>{t('workbench.settings.rolesPane.you')}</RoleTag>}
           </div>
         ))}
-        {withLink && (
+        {linkText !== null && (
           <div role="columnheader" data-column="link" style={head}>
             {t('workbench.settings.rolesPane.anyoneWithLink')}
           </div>
@@ -105,13 +112,13 @@ function RolesSummaryTable<A extends Act>({
               </div>
             );
           })}
-          {withLink && (
+          {linkText !== null && (
             <div
               role="cell"
               data-column="link"
               style={{ padding: '5px 8px', fontSize: 12, color: token.colorTextSecondary }}
             >
-              {at === 0 ? t('workbench.settings.rolesPane.readsPublishedCopy') : dash}
+              {at === 0 ? linkText : dash}
             </div>
           )}
         </div>

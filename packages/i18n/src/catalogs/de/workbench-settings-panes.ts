@@ -997,6 +997,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': 'Auf diesem Server',
   'workbench.settings.rolesPane.anyoneWithLink': 'Alle mit dem Link',
   'workbench.settings.rolesPane.readsPublishedCopy': 'Liest die veröffentlichte Kopie',
+  'workbench.settings.rolesPane.publicLinksOff': 'Öffentliche Links sind auf diesem Server aus',
   'workbench.settings.rolesPane.permission.seeWorkspace': 'Den Arbeitsbereich und alles darin sehen',
   'workbench.settings.rolesPane.permission.changeWorkspace': 'Namen, Farbe, Symbol und Platz in der Liste ändern',
   'workbench.settings.rolesPane.permission.deleteIt': 'Ihn löschen',

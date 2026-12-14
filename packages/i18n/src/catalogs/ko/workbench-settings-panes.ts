@@ -883,6 +883,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': '이 서버에서',
   'workbench.settings.rolesPane.anyoneWithLink': '링크가 있는 모든 사용자',
   'workbench.settings.rolesPane.readsPublishedCopy': '게시된 사본을 읽음',
+  'workbench.settings.rolesPane.publicLinksOff': '이 서버에서는 공개 링크가 꺼져 있습니다',
   'workbench.settings.rolesPane.permission.seeWorkspace': '워크스페이스와 그 안의 모든 내용 보기',
   'workbench.settings.rolesPane.permission.changeWorkspace': '이름·색·아이콘·목록 내 위치 변경',
   'workbench.settings.rolesPane.permission.deleteIt': '삭제',

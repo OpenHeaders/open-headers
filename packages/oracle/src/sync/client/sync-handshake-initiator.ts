@@ -115,6 +115,8 @@ export interface SyncHandshakeInitiatorDeps {
   readonly onRunsMocks?: (runs: boolean) => void;
   /** Whether the backend said it tells acts — see the connection handshake. */
   readonly onTellsActs?: (tells: boolean) => void;
+  /** Whether the backend said it serves a published copy by link — see the connection handshake. */
+  readonly onServesPublicCopies?: (serves: boolean | null) => void;
   /**
    * U6.4 — enumerates the workspace ids whose `orgId` is a *consumed*
    * Org. Read once after the `__global__` scope's SYNCED (the backend's
@@ -246,6 +248,7 @@ export function createSyncHandshakeInitiator(deps: SyncHandshakeInitiatorDeps): 
     onMaxFrameBytes: deps.onMaxFrameBytes,
     onRunsMocks: deps.onRunsMocks,
     onTellsActs: deps.onTellsActs,
+    onServesPublicCopies: deps.onServesPublicCopies,
     onRejected: deps.onRejected,
     // U6.3 — the socket is open + authenticated: catch up the
     // `__global__` workspace-list scope so the backend's workspaces

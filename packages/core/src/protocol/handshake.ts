@@ -313,6 +313,16 @@ export interface SyncWelcomeAccept {
    * integer stays.
    */
   tellsActs?: boolean;
+  /**
+   * Whether this backend serves a workspace's published copy to anyone
+   * with its link — its public-links switch. Said both ways, on or off,
+   * by a host that knows its own switch, because off is where a host
+   * starts; a joiner keeps the word and a WELCOME without it means "not
+   * said" — nothing kept, and a page reads as it did before any backend
+   * said it. Absent from a responder that predates the field. Additive —
+   * the protocol integer stays.
+   */
+  servesPublicCopies?: boolean;
 }
 
 /** The person a WELCOME names — display fields only, never an id or a credential. */
@@ -351,6 +361,7 @@ const SyncWelcomeAcceptSchema = v.object({
   maxFrameBytes: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   runsMocks: v.optional(v.boolean()),
   tellsActs: v.optional(v.boolean()),
+  servesPublicCopies: v.optional(v.boolean()),
 }) satisfies v.GenericSchema<SyncWelcomeAccept>;
 
 const SyncWelcomeRejectSchema = v.object({

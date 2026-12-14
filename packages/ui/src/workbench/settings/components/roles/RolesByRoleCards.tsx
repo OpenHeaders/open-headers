@@ -5,10 +5,11 @@
  * its card says only what it adds, under a sentence naming that role. A
  * card of the reader's own carries a faint wash and a "Your role" tag.
  *
- * `withLink` adds a last card, "Anyone with the link". It is no role of
- * the table: it has one line of its own.
+ * `linkLine` adds a last card, "Anyone with the link". It is no role of
+ * the table: it has that one line of its own.
  */
 
+import type { MessageKey } from '@openheaders/i18n';
 import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
@@ -26,11 +27,12 @@ interface RolesByRoleCardsProps {
   cards: readonly RoleCard[];
   /** The ids of the roles the reader holds. */
   mine: ReadonlySet<string>;
-  withLink?: boolean;
+  /** The one line of the "Anyone with the link" card; without it the card is absent. */
+  linkLine?: MessageKey;
   testId: string;
 }
 
-const RolesByRoleCards: React.FC<RolesByRoleCardsProps> = ({ cards, mine, withLink = false, testId }) => {
+const RolesByRoleCards: React.FC<RolesByRoleCardsProps> = ({ cards, mine, linkLine, testId }) => {
   const { token } = theme.useToken();
   const { t, locale } = useLocale();
   const wash = useRoleWash();
@@ -49,7 +51,7 @@ const RolesByRoleCards: React.FC<RolesByRoleCardsProps> = ({ cards, mine, withLi
         flexWrap: 'wrap',
         alignItems: 'flex-start',
         gap: 12,
-        maxWidth: withLink ? 1040 : 700,
+        maxWidth: linkLine !== undefined ? 1040 : 700,
         fontSize: 13,
         color: token.colorText,
       }}
@@ -92,11 +94,11 @@ const RolesByRoleCards: React.FC<RolesByRoleCardsProps> = ({ cards, mine, withLi
           </dl>
         </section>
       ))}
-      {withLink && (
+      {linkLine !== undefined && (
         <section className="settings-card" data-role="link" style={{ ...card, ...LINK_CARD }}>
           <h4 style={{ ...TITLE, margin: 0, fontSize: 13 }}>{t('workbench.settings.rolesPane.anyoneWithLink')}</h4>
           <div style={NO_SENTENCE} />
-          <div style={{ color: token.colorTextSecondary }}>{t('workbench.settings.rolesPane.readsPublishedCopy')}</div>
+          <div style={{ color: token.colorTextSecondary }}>{t(linkLine)}</div>
         </section>
       )}
     </div>

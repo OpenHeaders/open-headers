@@ -6,12 +6,13 @@
  * in sight while the rows scroll. A column of the reader's own carries a
  * faint wash and a "You" tag.
  *
- * `withLink` adds a last column, "Anyone with the link". It is no role
- * of the table: it has one line of its own, on the first row.
+ * `linkLine` adds a last column, "Anyone with the link". It is no role
+ * of the table: it has that one line of its own, on the first row.
  */
 
 import { CheckOutlined } from '@ant-design/icons';
 import type { Act } from '@openheaders/core/identity';
+import type { MessageKey } from '@openheaders/i18n';
 import { theme } from 'antd';
 import type React from 'react';
 import { useLocale } from '@openheaders/ui/context/LocaleContext';
@@ -30,14 +31,15 @@ interface RolesPermissionsTableProps<A extends Act> {
   permissions: RolesPermissions<A>;
   /** The ids of the columns the reader holds. */
   mine: ReadonlySet<string>;
-  withLink?: boolean;
+  /** The one line of the "Anyone with the link" column; without it the column is absent. */
+  linkLine?: MessageKey;
   testId: string;
 }
 
 function RolesPermissionsTable<A extends Act>({
   permissions,
   mine,
-  withLink = false,
+  linkLine,
   testId,
 }: RolesPermissionsTableProps<A>): React.ReactElement {
   const { token } = theme.useToken();
@@ -55,8 +57,13 @@ function RolesPermissionsTable<A extends Act>({
     borderBottom: `1px solid ${token.colorBorderSecondary}`,
   } as const;
   const mark = { padding: '4px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
-  const roleColumn = withLink ? ROLE_COLUMN_BESIDE_LINK : ROLE_COLUMN;
-  const columns = [PERMISSION_COLUMN, ...permissions.columns.map(() => roleColumn), ...(withLink ? [LINK_COLUMN] : [])];
+  const linkText = linkLine === undefined ? null : t(linkLine);
+  const roleColumn = linkText !== null ? ROLE_COLUMN_BESIDE_LINK : ROLE_COLUMN;
+  const columns = [
+    PERMISSION_COLUMN,
+    ...permissions.columns.map(() => roleColumn),
+    ...(linkText !== null ? [LINK_COLUMN] : []),
+  ];
 
   return (
     <div
@@ -93,7 +100,7 @@ function RolesPermissionsTable<A extends Act>({
             {mine.has(column.id) && <RoleTag>{t('workbench.settings.rolesPane.you')}</RoleTag>}
           </div>
         ))}
-        {withLink && (
+        {linkText !== null && (
           <div role="columnheader" data-column="link" style={head}>
             {t('workbench.settings.rolesPane.anyoneWithLink')}
           </div>
@@ -108,7 +115,7 @@ function RolesPermissionsTable<A extends Act>({
             {permissions.columns.map((column) => (
               <div key={column.id} role="cell" style={{ background: washOf(column.id) }} />
             ))}
-            {withLink && <div role="cell" />}
+            {linkText !== null && <div role="cell" />}
           </div>
           {group.rows.map((row, rowAt) => (
             <div key={row.act} role="row" data-act={row.act} style={ROW}>
@@ -133,13 +140,13 @@ function RolesPermissionsTable<A extends Act>({
                   )}
                 </div>
               ))}
-              {withLink && (
+              {linkText !== null && (
                 <div
                   role="cell"
                   data-column="link"
                   style={{ padding: '4px 8px', fontSize: 12, color: token.colorTextSecondary }}
                 >
-                  {groupAt === 0 && rowAt === 0 ? t('workbench.settings.rolesPane.readsPublishedCopy') : <RoleDash />}
+                  {groupAt === 0 && rowAt === 0 ? linkText : <RoleDash />}
                 </div>
               )}
             </div>

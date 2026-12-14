@@ -975,6 +975,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': 'Pe acest server',
   'workbench.settings.rolesPane.anyoneWithLink': 'Oricine are linkul',
   'workbench.settings.rolesPane.readsPublishedCopy': 'Citește copia publicată',
+  'workbench.settings.rolesPane.publicLinksOff': 'Linkurile publice sunt oprite pe acest server',
   'workbench.settings.rolesPane.permission.seeWorkspace': 'Vizualizarea spațiului de lucru și a întregului conținut',
   'workbench.settings.rolesPane.permission.changeWorkspace':
     'Schimbarea numelui, a culorii, a pictogramei și a locului în listă',

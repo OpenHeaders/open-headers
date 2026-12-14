@@ -21,6 +21,7 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useWorkspaces } from '@openheaders/ui/shared/hooks/readers/useWorkspaces';
 import { useHeldActs } from '@openheaders/ui/shared/permissions/useHeldActs';
 import { useHeldServerActs } from '@openheaders/ui/shared/permissions/useHeldServerActs';
+import { useOrgServesPublicCopies } from '@openheaders/ui/shared/workspace-org/use-org-public-copies';
 import { useWorkbenchEditingScopeWorkspaceId } from '../../../hooks/EditingScopeWorkspaceContext';
 import { useSetting } from '../../hooks';
 import type { CategoryPaneProps } from '../../types';
@@ -29,6 +30,7 @@ import RoleTag from './RoleTag';
 import RolesSide, { type RolesSideViews } from './RolesSide';
 import RolesViewSwitch from './RolesViewSwitch';
 import { columnsHeldWhole, SERVER_ROLE_COLUMNS, WORKSPACE_ROLE_COLUMNS } from './role-columns';
+import { linkLineKey } from './role-link';
 import { SERVER_ROLE_CARDS, WORKSPACE_ROLE_CARDS } from './roles-by-role';
 import { SERVER_ROLES_PERMISSIONS, WORKSPACE_ROLES_PERMISSIONS } from './roles-permissions';
 import { SERVER_ROLES_SUMMARY, WORKSPACE_ROLES_SUMMARY } from './roles-summary';
@@ -63,6 +65,7 @@ const RolesPane: React.FC<CategoryPaneProps> = ({ category }) => {
   const ownColumn = WORKSPACE_ROLE_COLUMNS.find((column) => column.id === ownRole) ?? null;
   const ownColumns = useMemo(() => (ownRole === null ? NO_COLUMN : new Set<string>([ownRole])), [ownRole]);
   const orgId = workspace?.orgId ?? null;
+  const servesPublicCopies = useOrgServesPublicCopies(orgId);
   const ownServerColumns = useMemo(
     () =>
       orgId === null || !heldOnServer.known
@@ -102,7 +105,13 @@ const RolesPane: React.FC<CategoryPaneProps> = ({ category }) => {
         collapsed={workspaceFolded}
         onToggle={() => setWorkspaceFolded((folded) => !folded)}
       >
-        <RolesSide side="workspace" view={view} views={WORKSPACE_VIEWS} mine={ownColumns} withLink />
+        <RolesSide
+          side="workspace"
+          view={view}
+          views={WORKSPACE_VIEWS}
+          mine={ownColumns}
+          linkLine={linkLineKey(servesPublicCopies)}
+        />
       </PaneSection>
 
       <PaneSection

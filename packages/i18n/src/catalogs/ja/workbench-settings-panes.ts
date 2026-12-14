@@ -905,6 +905,7 @@ export const workbenchSettingsPanes = {
   'workbench.settings.rolesPane.onServer': 'このサーバー上',
   'workbench.settings.rolesPane.anyoneWithLink': 'リンクを知っている全員',
   'workbench.settings.rolesPane.readsPublishedCopy': '公開されたコピーを閲覧',
+  'workbench.settings.rolesPane.publicLinksOff': 'このサーバーでは公開リンクがオフです',
   'workbench.settings.rolesPane.permission.seeWorkspace': 'ワークスペースとその中身をすべて表示',
   'workbench.settings.rolesPane.permission.changeWorkspace': '名前・色・アイコン・一覧での位置の変更',
   'workbench.settings.rolesPane.permission.deleteIt': '削除',

@@ -25,6 +25,7 @@ export {
   type RecordBackendOrgConflictInput,
   recordBackendOrgConflict,
 } from './org-conflicts';
+export { type BackendPublicCopies, setBackendServesPublicCopies } from './public-copies';
 export { resetBackendReach, setBackendReach, widestBackendReach } from './reach';
 export {
   __clearBackendsForTests,
