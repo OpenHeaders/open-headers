@@ -4,7 +4,6 @@
  * start every other card is built on.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import {
   linksSection,
   type SpecCardBody,
@@ -12,7 +11,6 @@ import {
   type SpecCardLink,
   type SpecCardSection,
 } from './spec-card-shapes';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 import type { SpecOutlineNode } from './spec-outline';
 
 export interface OutlineStep {
@@ -93,8 +91,8 @@ export function outlineCard(node: SpecOutlineNode, parentLabel: string): SpecCar
   };
 }
 
-/** The document's head where no reader reads it: the groups the text holds. */
-export function outlineHeadCard(format: SpecFormat, groups: readonly SpecOutlineNode[]): SpecCardBody {
+/** The document's head where no reader reads it: its format as `label` says it, and the groups the text holds. */
+export function outlineHeadCard(label: string, groups: readonly SpecOutlineNode[]): SpecCardBody {
   const links = groups
     .filter((group) => group.offset !== null)
     .map((group) => ({
@@ -103,7 +101,7 @@ export function outlineHeadCard(format: SpecFormat, groups: readonly SpecOutline
     }));
   return {
     title: '',
-    chip: SPEC_FORMAT_LABELS[format],
+    chip: label,
     deprecated: false,
     sections: links.length > 0 ? [linksSection(null, links)] : [],
   };

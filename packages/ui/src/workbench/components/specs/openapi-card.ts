@@ -19,7 +19,6 @@
  * reusable part it stands for.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import { authorizationSection, type OpenApiPartCard, openApiCardReader, usedBySection } from './openapi-card-readings';
 import { exampleCard, linkCard, requestBodyCard, responseCard } from './openapi-content-card';
 import { openApiOperationLink, openApiOperationsTagged } from './openapi-links';
@@ -181,16 +180,16 @@ const PART_CARDS: Record<OpenApiPartKind, OpenApiPartCard> = {
 };
 
 /** What the document's head says of itself (`headFacts`). */
-export function openApiHeadFacts(reading: OpenApiReading, format: SpecFormat): SpecCardBody {
-  return headFacts(reading, format, { info: INFO_READ, root: HEAD_READ });
+export function openApiHeadFacts(reading: OpenApiReading, label: string): SpecCardBody {
+  return headFacts(reading, label, { info: INFO_READ, root: HEAD_READ });
 }
 
 /**
  * The head's card: what the document says of itself, then its servers
  * as names that lead to them and the ways every call may sign in.
  */
-export function openApiHeadCard(reading: OpenApiReading, format: SpecFormat): SpecCardBody {
-  const facts = openApiHeadFacts(reading, format);
+export function openApiHeadCard(reading: OpenApiReading, label: string): SpecCardBody {
+  const facts = openApiHeadFacts(reading, label);
   return {
     ...facts,
     sections: [

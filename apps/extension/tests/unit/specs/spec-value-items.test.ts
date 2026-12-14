@@ -92,7 +92,7 @@ describe('what the name of a parameter more of a list can be written as', () => 
     if (!json.ok) throw new Error('the fixture does not convert');
     expect(specValueNewItem(sourceOf(json.text), LISTED)).toBeNull();
     expect(specValueNewItem(sourceOf(NOTE_TOPICS, 'asyncapi'), ['channels', 'notes', 'parameters'])).toBeNull();
-    expect(specValueNewItem({ format: 'graphql', groups: [], document: null }, LISTED)).toBeNull();
+    expect(specValueNewItem({ format: 'graphql', label: 'GraphQL', groups: [], document: null }, LISTED)).toBeNull();
   });
 });
 

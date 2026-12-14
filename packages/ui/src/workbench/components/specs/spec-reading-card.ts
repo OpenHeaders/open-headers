@@ -18,7 +18,6 @@
  * written, where a format's cards say the text takes another there.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import {
   factsSection,
   linesSection,
@@ -32,7 +31,6 @@ import {
   type SpecCardTypePart,
 } from './spec-card-shapes';
 import { isLocalRef, isRecord, list, own, pointerSegments, refOf, text } from './spec-doc-values';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 import { namedAt, type SpecFollowed, type SpecReading, writesItself } from './spec-reading';
 
 /** A reference as a name, leading to its part where the text holds one. */
@@ -266,7 +264,7 @@ export function namedParty(info: SpecFollowed, keyword: string): SpecCardField[]
  */
 export function headFacts(
   reading: SpecReading,
-  format: SpecFormat,
+  label: string,
   read: { info: ReadonlySet<string>; root: ReadonlySet<string> },
   more: SpecCardField[] = [],
 ): SpecCardBody {
@@ -288,7 +286,7 @@ export function headFacts(
   return {
     title: title ?? '',
     ...(titleAt !== undefined ? { titleAt } : {}),
-    chip: SPEC_FORMAT_LABELS[format],
+    chip: label,
     deprecated: false,
     ...(subtitle !== undefined ? { subtitle } : {}),
     ...(subtitleAt !== undefined ? { subtitleAt } : {}),

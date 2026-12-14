@@ -13,10 +13,21 @@
  * match wins — the catalog orders specific before generic.
  */
 
+import type { SpecVersion } from '@openheaders/core/spec-version';
 import type { SpecDocSegment } from './spec-doc-path';
 
 /** The OpenAPI formats the catalog annotates (protobuf has none). */
 export type AnnotatedSpecFormat = 'openapi-3.0' | 'openapi-3.1';
+
+/**
+ * The catalog's entries for a text by the version it declares: 3.0's
+ * for a 3.0 text, 3.1's for every later 3.x — and, where the text
+ * declares no 3.x, those of the format the spec was made as.
+ */
+export function annotatedFormatOf(declared: SpecVersion | null, madeAs: AnnotatedSpecFormat): AnnotatedSpecFormat {
+  if (declared === null || declared.major !== 3 || declared.minor === null) return madeAs;
+  return declared.minor === 0 ? 'openapi-3.0' : 'openapi-3.1';
+}
 
 interface SpecAnnotation {
   /** Path segments; `'*'` matches any single key or index. */

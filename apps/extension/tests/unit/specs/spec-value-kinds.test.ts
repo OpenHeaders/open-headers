@@ -183,7 +183,7 @@ describe('what a plain value can be written as', () => {
     expect(kindAt(NOTE_TOPICS, 'operations', 'onNoteEvent', 'channel')).toEqual(TEXT);
     expect(kindAt(NOTE_TOPICS, 'operations', 'nowhere', 'action')).toEqual(TEXT);
     const groups = buildSpecOutlineGroups(NOTE_TOPICS, 'asyncapi') ?? [];
-    const outlineOnly = { format: 'asyncapi' as const, groups, document: null };
+    const outlineOnly = { format: 'asyncapi' as const, label: 'AsyncAPI 3.0', groups, document: null };
     expect(specValueKind(outlineOnly, ['operations', 'onNoteEvent', 'action'])).toEqual(TEXT);
     const old = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
     expect(kindAt(old, 'info', 'title')).toEqual(TEXT);

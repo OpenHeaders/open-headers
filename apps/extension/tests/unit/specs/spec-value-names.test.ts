@@ -155,7 +155,7 @@ describe('what the content type a body is written under can be written as', () =
     expect(nameAt(json.text, WEBHOOK)).toBeNull();
     expect(nameAt(NOTE_TOPICS, ['channels', 'noteCommands'], 'asyncapi')).toBeNull();
     const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1') ?? [];
-    expect(specValueName({ format: 'openapi-3.1', groups, document: null }, WEBHOOK)).toBeNull();
+    expect(specValueName({ format: 'openapi-3.1', label: 'OpenAPI 3.1', groups, document: null }, WEBHOOK)).toBeNull();
   });
 });
 
@@ -417,6 +417,8 @@ describe('what the name of an entry more of a map can be written as', () => {
     expect(newNameUnder(json.text, ['paths', '/notes/{noteId}', 'delete', 'responses', '204', 'content'])).toBeNull();
     expect(newNameUnder(NOTE_TOPICS, ['channels'], 'asyncapi')).toBeNull();
     const groups = buildSpecOutlineGroups(NOTES_HTTP, 'openapi-3.1') ?? [];
-    expect(specValueNewName({ format: 'openapi-3.1', groups, document: null }, RESPONSES)).toBeNull();
+    expect(
+      specValueNewName({ format: 'openapi-3.1', label: 'OpenAPI 3.1', groups, document: null }, RESPONSES),
+    ).toBeNull();
   });
 });

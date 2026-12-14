@@ -14,7 +14,8 @@ import { useT } from '@openheaders/ui/context/LocaleContext';
 import { Select, Tag, Typography } from 'antd';
 import type React from 'react';
 import SpecEmptyCta from '../shared/SpecEmptyCta';
-import { SPEC_FORMAT_LABELS } from '../specs/spec-format-labels';
+import { specFormatLabel } from '../specs/spec-format-labels';
+import { specSavedLabel } from '../specs/spec-said-version';
 import type { GraphqlSpecBindingState } from './useGraphqlSpecBinding';
 
 const { Text } = Typography;
@@ -34,7 +35,7 @@ const GraphqlSpecTab: React.FC<GraphqlSpecTabProps> = ({ specs, specLink, onSpec
 
   const picker =
     graphqlSpecs.length === 0 ? (
-      <SpecEmptyCta format={SPEC_FORMAT_LABELS.graphql} testid="graphql-spec-empty" />
+      <SpecEmptyCta format={specFormatLabel('graphql', null)} testid="graphql-spec-empty" />
     ) : (
       <div>
         <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 4 }}>
@@ -71,7 +72,7 @@ const GraphqlSpecTab: React.FC<GraphqlSpecTabProps> = ({ specs, specLink, onSpec
           <Text style={{ fontSize: 12 }} data-testid="graphql-spec-name">
             {binding.spec.name}
           </Text>
-          <Tag style={{ margin: 0, fontSize: 11 }}>{SPEC_FORMAT_LABELS[binding.spec.format]}</Tag>
+          <Tag style={{ margin: 0, fontSize: 11 }}>{specSavedLabel(binding.spec)}</Tag>
           {binding.collection !== null && (
             <Text type="secondary" style={{ fontSize: 11 }} data-testid="graphql-spec-from-collection">
               {t('workbench.editors.request.spec.fromCollection', { name: binding.collection.name })}

@@ -15,7 +15,7 @@ import { Button, Select, Tag, Typography } from 'antd';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import SpecEmptyCta from '../shared/SpecEmptyCta';
-import { SPEC_FORMAT_LABELS } from '../specs/spec-format-labels';
+import { specSavedLabel } from '../specs/spec-said-version';
 import type { SpecChangedField } from '../specs/spec-update-plan';
 import type { Draft } from './draft';
 import { applySpecOperation, type RequestSpecOperation } from './request-spec-binding';
@@ -133,7 +133,7 @@ const SpecTab: React.FC<SpecTabProps> = ({ workspaceId, collection, requestName,
           </Text>
         )}
         {binding.kind !== 'missing' && (
-          <Tag style={{ margin: 0, fontSize: 11 }}>{SPEC_FORMAT_LABELS[binding.spec.format]}</Tag>
+          <Tag style={{ margin: 0, fontSize: 11 }}>{specSavedLabel(binding.spec)}</Tag>
         )}
         {inherited && (
           <Text type="secondary" style={{ fontSize: 11 }}>

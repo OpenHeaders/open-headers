@@ -1779,7 +1779,7 @@ test("made an owner, three pages' controls are back: New live variable, Refresh 
 
   await page.getByTestId('sidebar-create-spec').click();
   await openMenus()
-    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1/ })
     .click();
   await nameAsMade(/^New Specification/, SPEC_NAME);
   await fillCode(SPEC_TEXT);

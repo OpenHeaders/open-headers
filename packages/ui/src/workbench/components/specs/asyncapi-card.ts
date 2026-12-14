@@ -47,7 +47,6 @@
  */
 
 import { synthesizeExamplePayload } from '@openheaders/core/asyncapi';
-import type { SpecFormat } from '@openheaders/core/types';
 import { actionOf, operationLink, operationsOn } from './asyncapi-links';
 import { type AsyncApiComponentKind, asyncApiComponentGroupKey } from './asyncapi-part-keys';
 import type { AsyncApiFollowed, AsyncApiPart, AsyncApiReading } from './asyncapi-reading';
@@ -562,14 +561,14 @@ const PART_CARDS: Partial<Record<AsyncApiComponentKind, PartCard>> = {
 };
 
 /** What the document's head says of itself (`headFacts`), its tags after its plain facts. */
-export function asyncApiHeadFacts(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
+export function asyncApiHeadFacts(reading: AsyncApiReading, label: string): SpecCardBody {
   const info: AsyncApiFollowed = { value: reading.root.info, path: ['info'] };
-  return headFacts(reading, format, { info: INFO_READ, root: HEAD_READ }, tagsField(asyncApiReader(reading), info));
+  return headFacts(reading, label, { info: INFO_READ, root: HEAD_READ }, tagsField(asyncApiReader(reading), info));
 }
 
 /** The head's card: what it says of itself, then its servers and its operations as names that lead to them. */
-export function asyncApiHeadCard(reading: AsyncApiReading, format: SpecFormat): SpecCardBody {
-  const facts = asyncApiHeadFacts(reading, format);
+export function asyncApiHeadCard(reading: AsyncApiReading, label: string): SpecCardBody {
+  const facts = asyncApiHeadFacts(reading, label);
   return {
     ...facts,
     sections: [

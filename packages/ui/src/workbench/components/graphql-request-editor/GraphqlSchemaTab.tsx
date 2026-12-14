@@ -19,7 +19,8 @@ import { Button, Select, Tag, Typography } from 'antd';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import SpecEmptyCta from '../shared/SpecEmptyCta';
-import { SPEC_FORMAT_LABELS } from '../specs/spec-format-labels';
+import { specFormatLabel } from '../specs/spec-format-labels';
+import { specSavedLabel } from '../specs/spec-said-version';
 import type { GraphqlSchemaSourceChoice, GraphqlSchemaState } from './use-graphql-schema';
 import type { GraphqlSpecBindingState } from './useGraphqlSpecBinding';
 
@@ -143,7 +144,7 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
       {choice === 'spec' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="graphql-schema-spec">
           {binding.kind === 'unlinked' && graphqlSpecs.length === 0 ? (
-            <SpecEmptyCta format={SPEC_FORMAT_LABELS.graphql} testid="graphql-schema-spec-empty" />
+            <SpecEmptyCta format={specFormatLabel('graphql', null)} testid="graphql-schema-spec-empty" />
           ) : binding.kind === 'unlinked' ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <Text type="secondary" style={{ fontSize: 12 }}>
@@ -166,7 +167,7 @@ const GraphqlSchemaTab: React.FC<GraphqlSchemaTabProps> = ({
                   <Text style={{ fontSize: 12 }} data-testid="graphql-schema-spec-name">
                     {binding.spec.name}
                   </Text>
-                  <Tag style={{ margin: 0, fontSize: 11 }}>{SPEC_FORMAT_LABELS[binding.spec.format]}</Tag>
+                  <Tag style={{ margin: 0, fontSize: 11 }}>{specSavedLabel(binding.spec)}</Tag>
                   {binding.collection !== null && (
                     <Text type="secondary" style={{ fontSize: 11 }}>
                       {t('workbench.editors.request.spec.fromCollection', { name: binding.collection.name })}

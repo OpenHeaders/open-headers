@@ -34,6 +34,7 @@ import { METHOD_COLORS, mockDot } from '../sidebar/icons';
 import { scopeBadge } from '../shared/scope-colors';
 import { renderTwoToneIcon } from '../shared/TwoToneIconPicker';
 import { RulesFileIcon } from '../specs/rules-file/rules-file-icon';
+import { SpecTabMark } from '../specs/SpecTabMark';
 
 // ── Icon helper ─────────────────────────────────────────────────────
 
@@ -112,7 +113,13 @@ export function tabIcon(
   if (tab.mode === 'workspace-manager') return <AppstoreOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'server-admin') return <TeamOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'env-edit') return scopeBadge('environment');
-  if (tab.mode === 'spec-edit') return <FileTextOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
+  if (tab.mode === 'spec-edit')
+    return (
+      <SpecTabMark
+        specUid={tab.specUid}
+        whileUnknown={<FileTextOutlined style={{ fontSize: 12, color: TAB_ICON_GRAY }} />}
+      />
+    );
   if (tab.mode === 'rules-file') return <RulesFileIcon style={{ fontSize: 12, color: TAB_ICON_GRAY }} />;
   if (tab.mode === 'mock-edit') return tab.mockUid ? <MockTabDot mockUid={tab.mockUid} /> : mockDot();
   if (tab.mode === 'workspace-vars') return scopeBadge('workspace');

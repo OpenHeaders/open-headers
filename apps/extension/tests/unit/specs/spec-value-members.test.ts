@@ -88,7 +88,7 @@ describe('what a list of plain values holds', () => {
     expect(json.text).toContain('"enum": [');
     expect(membersAt(json.text, ...STATE)).toBeNull();
     const groups = buildSpecOutlineGroups(NOTE_SCHEMAS, 'asyncapi') ?? [];
-    expect(specValueMembers({ format: 'asyncapi', groups, document: null }, STATE)).toBeNull();
+    expect(specValueMembers({ format: 'asyncapi', label: 'AsyncAPI 3.0', groups, document: null }, STATE)).toBeNull();
   });
 });
 

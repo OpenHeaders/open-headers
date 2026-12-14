@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 /**
  * The sidebar SPECS header's `+` menu: one row per request kind a spec
- * feeds (HTTP / gRPC / WS / MQTT / GQL), led by the same code badge the
- * New Request menu teaches — the menu reads as a mapping, not a
- * glossary of spec formats. AsyncAPI feeds two kinds, so it has two
- * rows, and each row creates its own kind's spec.
+ * feeds, read as the sidebar row it makes — the format's mark (its word
+ * and version), its name, and at the row's end the kind it feeds
+ * (HTTP / gRPC / WS / MQTT / GQL). AsyncAPI feeds two kinds, so it has
+ * two rows; rows of one spec type stand together, set off from the
+ * other types by a divider. Each row creates its own kind's spec.
  */
 
 import SpecsSection from '@openheaders/ui/workbench/components/sidebar/SpecsSection';
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 describe('specs section create menu', () => {
-  it('offers one row per request kind, led by its badge, and creates that kind', async () => {
+  it('offers one row per request kind — mark, name, kind — with a spec type’s rows set off, and creates that kind', async () => {
     const createNewSpec = vi.fn(async () => undefined);
     render(
       <SpecsSection
@@ -43,8 +44,23 @@ describe('specs section create menu', () => {
     );
     fireEvent.click(screen.getByTestId('sidebar-create-spec'));
     const items = await screen.findAllByRole('menuitem');
-    const rows = items.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
-    expect(rows).toEqual(['HTTPOpenAPI 3.1', 'gRPCProtobuf 3', 'WSAsyncAPI 3.0', 'MQTTAsyncAPI 3.0', 'GQLGraphQL']);
+    const rows = [...(items[0].parentElement?.children ?? [])].map((row) => {
+      if (row.getAttribute('role') === 'separator') return '—';
+      const mark = row.querySelector('[data-testid="spec-format-tag"]');
+      const feeds = row.querySelector('.ant-dropdown-menu-item-extra');
+      const name = feeds?.previousSibling;
+      return [[...(mark?.children ?? [])].map((part) => part.textContent), name?.textContent, feeds?.textContent];
+    });
+    expect(rows).toEqual([
+      [['OAS', '3.1'], 'OpenAPI 3.1', 'HTTP'],
+      [['PROTO', '3'], 'Protobuf 3', 'gRPC'],
+      '—',
+      [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'WS'],
+      [['ASYNC', '3.0'], 'AsyncAPI 3.0', 'MQTT'],
+      '—',
+      [['GQL'], 'GraphQL', 'GQL'],
+    ]);
+    expect(items[2].querySelector('.ant-dropdown-menu-item-extra span')?.getAttribute('title')).toBe('WebSocket');
     fireEvent.click(items[3]);
     expect(createNewSpec).toHaveBeenCalledWith('mqtt');
   });

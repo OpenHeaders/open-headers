@@ -111,6 +111,7 @@ import { attachSpecEditorServices } from './spec-editor-services';
 import SpecEditorToolbar from './SpecEditorToolbar';
 import SpecFaceSwitch from './SpecFaceSwitch';
 import { setSpecFace, specFormatHasVisual, useSpecFace } from './spec-face';
+import { specFormatLabel } from './spec-format-labels';
 import { setSpecGrouping, useSpecGrouping } from './spec-grouping';
 import { publishSpecLiveCaret, retractSpecLiveCaret } from './spec-live-caret';
 import { publishSpecLiveOutline, retractSpecLiveOutline } from './spec-live-outline';
@@ -227,6 +228,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
     outlineText,
     outlineBehind,
     syntax,
+    version,
     readNext,
   } = useSpecAnalysis(analysisContent, specFormat, specFileNameSyntax(rootFile?.fileName ?? ''));
 
@@ -248,10 +250,11 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
       groups: outline,
       syntax,
       format: specFormat,
+      version,
       text: outlineText,
       behind: outlineBehind,
     });
-  }, [specUid, outline, outlineText, outlineBehind, syntax, specFormat]);
+  }, [specUid, outline, outlineText, outlineBehind, syntax, version, specFormat]);
   useEffect(() => () => retractSpecLiveOutline(specUid), [specUid]);
 
   // Generate Collection (Phase E). Linked collections derive from the
@@ -1266,7 +1269,7 @@ const SpecEditorTab: React.FC<SpecEditorTabProps> = ({
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: 8 }}>
           {face !== 'visual' && (
             <SpecEditorToolbar
-              format={spec.format}
+              formatLabel={specFormatLabel(spec.format, version)}
               syntaxLabel={syntaxLabel}
               syntax={textSyntax}
               onConvert={handleConvert}

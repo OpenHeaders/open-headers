@@ -45,7 +45,7 @@ import type { MessageKey } from '@openheaders/i18n';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { type Translate, useT } from '@openheaders/ui/context/LocaleContext';
-import { SPEC_FORMAT_LABELS } from '../specs/spec-format-labels';
+import { specTextLabel } from '../specs/spec-said-version';
 import ImportReportPanel from './ImportReportPanel';
 import { landSectionedCollections, type SectionedCollection } from './land-collections';
 import ReimportDiffPanel from './ReimportDiffPanel';
@@ -716,7 +716,7 @@ const ImportSectionedModal: React.FC<ImportSectionedModalProps> = ({
                 <Space size={6} wrap>
                   {stage.result.specs.map((s, i) => (
                     <Tag key={i} icon={<FileTextOutlined />} data-testid="import-sectioned-spec">
-                      {s.name} · {SPEC_FORMAT_LABELS[s.format]}
+                      {s.name} · {specTextLabel(s.content, s.format)}
                     </Tag>
                   ))}
                 </Space>

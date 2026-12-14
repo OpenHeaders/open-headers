@@ -33,7 +33,6 @@
  * group says so, for its head.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import { openApiHeadFacts } from './openapi-card';
 import { tagNames } from './openapi-card-readings';
 import {
@@ -216,7 +215,7 @@ function componentsSection(reading: OpenApiReading, kinds: readonly Listed[]): S
   ];
 }
 
-export function openApiPage(reading: OpenApiReading, format: SpecFormat): SpecPageBody {
+export function openApiPage(reading: OpenApiReading, label: string): SpecPageBody {
   const servers = topSection(reading, 'servers');
   const tags = topSection(reading, 'tags');
   const paths = topSection(reading, 'paths');
@@ -227,7 +226,7 @@ export function openApiPage(reading: OpenApiReading, format: SpecFormat): SpecPa
   const pathTakes = (path: OpenApiPart) =>
     reading.read(path).ref === undefined ? openApiPathInsert(path.name) : undefined;
   return {
-    head: openApiHeadFacts(reading, format),
+    head: openApiHeadFacts(reading, label),
     // The head holds the servers: where a call goes is said beside what the document says of itself.
     ...(held(servers) ? { servers: rowsSection(reading, servers) } : {}),
     sections: [

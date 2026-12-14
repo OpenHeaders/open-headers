@@ -134,6 +134,7 @@ const liveOutline = (groups: SpecOutlineNode[], syntax: SpecTextSyntax): SpecLiv
   groups,
   syntax,
   format: 'openapi-3.1',
+  version: { major: 3, minor: 1, edition: false },
   text: OPENAPI_31_SCAFFOLD,
   behind: false,
 });
@@ -171,22 +172,68 @@ describe('a spec and its outline rows', () => {
     ]);
   });
 
-  it('a spec leads with its format’s word and version, named whole at a hover; GraphQL with its word alone', () => {
-    const marks = (['openapi-3.1', 'openapi-3.0', 'protobuf', 'asyncapi', 'graphql'] as const).map((format) => {
-      const { nodes } = nodesOf([makeSpec({ format })]);
-      const { container, unmount } = render(<span>{nodes[0].icon}</span>);
-      const tag = container.querySelector('[data-testid="spec-format-tag"]');
-      const read = [[...(tag?.children ?? [])].map((part) => part.textContent), tag?.getAttribute('title')];
-      unmount();
-      return read;
-    });
-    expect(marks).toEqual([
+  const markOf = (node: TreeNode) => {
+    const { container, unmount } = render(<span>{node.icon}</span>);
+    const tag = container.querySelector('[data-testid="spec-format-tag"]');
+    const read = [[...(tag?.children ?? [])].map((part) => part.textContent), tag?.getAttribute('title')];
+    unmount();
+    return read;
+  };
+  const rowMark = (format: Spec['format'], content: string) =>
+    markOf(nodesOf([makeSpec({ format, files: [{ ...ROOT, content }] })]).nodes[0]);
+
+  it('a spec leads with its format’s word and the version its text declares, named whole at a hover; GraphQL with its word alone', () => {
+    expect([
+      rowMark('openapi-3.1', OPENAPI_31_SCAFFOLD),
+      rowMark('openapi-3.1', 'openapi: 3.2.0\ninfo:\n  title: Notes\n'),
+      rowMark('openapi-3.1', 'openapi: 3.0.3\n'),
+      rowMark('openapi-3.0', 'swagger: "2.0"\n'),
+      rowMark('asyncapi', ASYNCAPI_30_MQTT_SCAFFOLD),
+      rowMark('asyncapi', 'asyncapi: 2.6.0\n'),
+      rowMark('asyncapi', '{ "asyncapi": "3.1.0" }'),
+      rowMark('protobuf', PROTO3_SCAFFOLD),
+      rowMark('protobuf', 'syntax = "proto2";\n'),
+      rowMark('protobuf', 'edition = "2023";\n'),
+      rowMark('graphql', GRAPHQL_SDL_SCAFFOLD),
+    ]).toEqual([
       [['OAS', '3.1'], 'OpenAPI 3.1'],
+      [['OAS', '3.2'], 'OpenAPI 3.2'],
       [['OAS', '3.0'], 'OpenAPI 3.0'],
-      [['PROTO', '3'], 'Protobuf 3'],
+      [['OAS', '2.0'], 'OpenAPI 2.0'],
       [['ASYNC', '3.0'], 'AsyncAPI 3.0'],
+      [['ASYNC', '2.6'], 'AsyncAPI 2.6'],
+      [['ASYNC', '3.1'], 'AsyncAPI 3.1'],
+      [['PROTO', '3'], 'Protobuf 3'],
+      [['PROTO', '2'], 'Protobuf 2'],
+      [['PROTO', '2023'], 'Protobuf Edition 2023'],
       [['GQL'], 'GraphQL'],
     ]);
+  });
+
+  it('a spec whose text declares no version says the one it was made as', () => {
+    expect([
+      rowMark('openapi-3.1', ''),
+      rowMark('openapi-3.0', 'info:\n  title: Notes\n'),
+      rowMark('asyncapi', 'asyncapi:\n'),
+      rowMark('protobuf', '// nothing yet\n'),
+    ]).toEqual([
+      [['OAS', '3.1'], 'OpenAPI 3.1'],
+      [['OAS', '3.0'], 'OpenAPI 3.0'],
+      [['ASYNC', '3.0'], 'AsyncAPI 3.0'],
+      [['PROTO', '3'], 'Protobuf 3'],
+    ]);
+  });
+
+  it('a spec with an open tab says the version that tab last read, and its saved text’s once the tab closes', () => {
+    const spec = makeSpec();
+    const groups = specValidation.buildSpecOutlineGroups(OPENAPI_31_SCAFFOLD, 'openapi-3.1') ?? [];
+    publishSpecLiveOutline('spc00001', {
+      ...liveOutline(groups, 'yaml'),
+      version: { major: 3, minor: 2, edition: false },
+    });
+    expect(markOf(nodesOf([spec]).nodes[0])).toEqual([['OAS', '3.2'], 'OpenAPI 3.2']);
+    retractSpecLiveOutline('spc00001');
+    expect(markOf(nodesOf([spec]).nodes[0])).toEqual([['OAS', '3.1'], 'OpenAPI 3.1']);
   });
 
   it('no group ends with a count of what it holds, Files neither, and every group leads with a glyph', () => {

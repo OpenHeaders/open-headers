@@ -16,11 +16,14 @@
  * A Protobuf or GraphQL root's syntax derives from the file extension
  * (invariant #15) — the `specFileLanguage` / `specFileSyntaxLabel`
  * pair. An OpenAPI or AsyncAPI text says its own (`spec-text-syntax`),
- * told with the same idle tick.
+ * told with the same idle tick — as is the version the text declares
+ * (`@openheaders/core/spec-version`), kept through a text that declares
+ * none so a line being rewritten never flips what the spec says.
  */
 
 import { isGraphqlSdlFileName } from '@openheaders/core/graphql';
 import { readSpecProblems, type SpecProblem } from '@openheaders/core/spec-problems';
+import { readDeclaredSpecVersion, type SpecVersion, specFamilyOf } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguageId } from '../../languages/registry';
@@ -81,6 +84,8 @@ export interface SpecAnalysis {
   /** What the text is written in — the root file name's syntax until a
    *  text says its own. Read only for a format written in YAML or JSON. */
   syntax: SpecTextSyntax;
+  /** The version the text declares — the last one a text declared; null until one has. */
+  version: SpecVersion | null;
 }
 
 export interface SpecAnalysisReader extends SpecAnalysis {
@@ -92,9 +97,14 @@ function tellSyntax(content: string, format: SpecFormat, held: SpecTextSyntax): 
   return specFormatHasTextSyntax(format) ? specTextSyntax(content, held) : held;
 }
 
+function tellVersion(content: string, format: SpecFormat, held: SpecVersion | null): SpecVersion | null {
+  return readDeclaredSpecVersion(content, specFamilyOf(format)) ?? held;
+}
+
 /**
- * Debounced analysis of the live buffer — problems, outline and the
- * text's syntax from one idle tick, never per keystroke.
+ * Debounced analysis of the live buffer — problems, outline, the
+ * text's syntax and the version it declares from one idle tick, never
+ * per keystroke.
  */
 export function useSpecAnalysis(
   content: string | null,
@@ -116,6 +126,7 @@ export function useSpecAnalysis(
         outlineText: null,
         outlineBehind: false,
         syntax: nameSyntax,
+        version: null,
       };
     }
     const outline = buildSpecOutlineGroups(content, format);
@@ -126,6 +137,7 @@ export function useSpecAnalysis(
       outlineText: outline !== null ? content : null,
       outlineBehind: false,
       syntax: tellSyntax(content, format, nameSyntax),
+      version: tellVersion(content, format, null),
     };
   });
   // Last content actually analyzed; null until the first real content.
@@ -153,6 +165,7 @@ export function useSpecAnalysis(
         outlineText: outline !== null ? content : prev.outlineText,
         outlineBehind: outline === null && prev.outline !== null,
         syntax: tellSyntax(content, format, first ? nameSyntaxRef.current : prev.syntax),
+        version: tellVersion(content, format, prev.version),
       }));
     };
     if (analyzedRef.current === null || atOnceRef.current) {

@@ -124,7 +124,7 @@ function sayOutline(
 ): void {
   const groups = buildSpecOutlineGroups(text, format);
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline(SPEC, { groups, syntax, format, text, behind });
+  publishSpecLiveOutline(SPEC, { groups, syntax, format, version: null, text, behind });
 }
 
 const sayCaret = (...chain: string[]) => act(() => publishSpecLiveCaret(SPEC, chain));
@@ -4219,7 +4219,14 @@ describe('what an open tab’s readers read from', () => {
     const groups = buildSpecOutlineGroups(NOTE_TOPICS, 'asyncapi');
     if (groups === null) throw new Error('the fixture does not parse');
     const read = vi.spyOn(specCard, 'readSpecCardSource');
-    const said = { groups, syntax: 'yaml', format: 'asyncapi', text: NOTE_TOPICS, behind: false } as const;
+    const said = {
+      groups,
+      syntax: 'yaml',
+      format: 'asyncapi',
+      version: null,
+      text: NOTE_TOPICS,
+      behind: false,
+    } as const;
     const first = specLiveSource(said);
     // The same text said again, as a tab says it when its text stops parsing.
     expect(specLiveSource({ ...said, behind: true })).toBe(first);

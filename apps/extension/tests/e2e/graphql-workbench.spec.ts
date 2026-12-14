@@ -510,7 +510,7 @@ test('E9 — a GraphQL spec from the SPECS menu outlines its SDL, and the reques
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
-    .getByRole('menuitem', { name: /GraphQL$/ })
+    .getByRole('menuitem', { name: /GraphQL/ })
     .first()
     .click();
   await commitAutoRename(/^New Specification/, SPEC_NAME);
@@ -1373,7 +1373,7 @@ test('E23 — a spec’s tab names the spec; its toolbar row formats YAML, copie
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
-    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1/ })
     .first()
     .click();
   await commitAutoRename(/^New Specification/, OPENAPI_SPEC_NAME);

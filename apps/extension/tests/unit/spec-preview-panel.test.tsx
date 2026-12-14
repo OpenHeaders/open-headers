@@ -101,13 +101,20 @@ const RULE_TAB: WorkbenchTab = { id: 'edit-rul00001', label: 'A rule', ruleType:
 function sayOutline(behind = false, text = NOTES_API): void {
   const groups = buildSpecOutlineGroups(text, 'openapi-3.1');
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', text, behind });
+  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'openapi-3.1', version: null, text, behind });
 }
 
 function sayAsyncOutline(text = NOTE_TOPICS): void {
   const groups = buildSpecOutlineGroups(text, 'asyncapi');
   if (groups === null) throw new Error('the fixture does not parse');
-  publishSpecLiveOutline('spc00001', { groups, syntax: 'yaml', format: 'asyncapi', text, behind: false });
+  publishSpecLiveOutline('spc00001', {
+    groups,
+    syntax: 'yaml',
+    format: 'asyncapi',
+    version: null,
+    text,
+    behind: false,
+  });
 }
 
 function renderPanel(activeTab: WorkbenchTab | null, active = true) {

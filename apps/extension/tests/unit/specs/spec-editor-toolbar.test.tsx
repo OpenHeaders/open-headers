@@ -50,7 +50,7 @@ function renderToolbar(overrides: Partial<React.ComponentProps<typeof SpecEditor
   const onConvert = vi.fn();
   const view = render(
     <SpecEditorToolbar
-      format="openapi-3.1"
+      formatLabel="OpenAPI 3.1"
       syntaxLabel="YAML"
       syntax="yaml"
       onConvert={onConvert}
@@ -79,15 +79,15 @@ async function openSyntaxPicker(): Promise<void> {
 }
 
 describe('SpecEditorToolbar', () => {
-  it('shows the format as a mark and what the text is written in on the picker', () => {
-    renderToolbar();
-    expect(screen.getByTestId('spec-format').textContent).toBe('OpenAPI 3.1');
+  it('shows the format as its tab says it, as a mark, and what the text is written in on the picker', () => {
+    renderToolbar({ formatLabel: 'OpenAPI 3.2' });
+    expect(screen.getByTestId('spec-format').textContent).toBe('OpenAPI 3.2');
     expect(screen.getByTestId('spec-syntax').tagName).toBe('BUTTON');
     expect(screen.getByTestId('spec-syntax-label').textContent).toBe('YAML');
   });
 
   it('a root whose syntax is its file’s keeps the plain mark', () => {
-    renderToolbar({ format: 'protobuf', syntaxLabel: 'PROTO', syntax: null, language: 'protobuf' });
+    renderToolbar({ formatLabel: 'Protobuf 3', syntaxLabel: 'PROTO', syntax: null, language: 'protobuf' });
     const mark = screen.getByTestId('spec-syntax');
     expect(mark.tagName).not.toBe('BUTTON');
     expect(mark.textContent).toBe('PROTO');

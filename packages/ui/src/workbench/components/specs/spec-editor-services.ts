@@ -26,12 +26,13 @@
  */
 
 import type { Monaco } from '@monaco-editor/react';
+import { readDeclaredSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type * as monaco from 'monaco-editor';
 import type { Document } from 'yaml';
-import { type AnnotatedSpecFormat, lookupSpecAnnotation } from './openapi-annotations';
+import { type AnnotatedSpecFormat, annotatedFormatOf, lookupSpecAnnotation } from './openapi-annotations';
 import { collectSpecRefs, parseSpecDocument, resolveSpecPointer, specPathAtOffset } from './spec-doc-path';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
+import { specFormatLabel } from './spec-format-labels';
 import { type SpecSymbol, specOutlineSymbols } from './spec-symbols';
 import { buildSpecOutlineGroups } from './spec-validation';
 
@@ -42,6 +43,7 @@ const SPEC_LANGUAGES: ReadonlyArray<string> = ['yaml', 'json'];
 const REF_LINK_SCHEME = 'openheaders-spec';
 
 interface SpecModelEntry {
+  /** The format the spec was made as: what its hover says where its text declares no version. */
   format: AnnotatedSpecFormat;
   /** The mounted editor — the link opener jumps through it. */
   editor: monaco.editor.IStandaloneCodeEditor;
@@ -85,11 +87,12 @@ function provideSpecHover(model: monaco.editor.ITextModel, position: monaco.Posi
   if (doc === null) return null;
   const hit = specPathAtOffset(doc, model.getOffsetAt(position));
   if (hit === null) return null;
-  const text = lookupSpecAnnotation(hit.path, entry.format);
+  const declared = readDeclaredSpecVersion(model.getValue(), 'openapi');
+  const text = lookupSpecAnnotation(hit.path, annotatedFormatOf(declared, entry.format));
   if (text === null) return null;
   return {
     range: rangeOf(model, hit.start, hit.end),
-    contents: [{ value: `**${SPEC_FORMAT_LABELS[entry.format]}**` }, { value: text }],
+    contents: [{ value: `**${specFormatLabel(entry.format, declared)}**` }, { value: text }],
   };
 }
 
@@ -232,7 +235,7 @@ function registerSpecSymbols(
   format: SpecFormat,
 ): monaco.IDisposable {
   const provider: monaco.languages.DocumentSymbolProvider = {
-    displayName: SPEC_FORMAT_LABELS[format],
+    displayName: specFormatLabel(format, null),
     provideDocumentSymbols: (asked) => {
       const groups = buildSpecOutlineGroups(asked.getValue(), format);
       return groups === null

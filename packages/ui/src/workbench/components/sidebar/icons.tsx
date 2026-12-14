@@ -304,19 +304,26 @@ const SPEC_MARK_WIDTH = 47;
  * create menus' hue-less fill — a request's tag is coloured, a
  * document's is not — and the format's version quiet beside it.
  * Right-aligned in a column of its own width so the specs' names line
- * up whatever each is written in. `title` is the format's full name.
+ * up whatever each is written in; where it stands alone, on a spec's
+ * tab, `inColumn` is false and it takes its own width. `title` is the
+ * format's full name, said at a hover where one is given.
  */
-export function specFormatTag(word: string, version: string | null, title: string): React.ReactNode {
+export function specFormatTag(
+  word: string,
+  version: string | null,
+  title: string | null,
+  inColumn = true,
+): React.ReactNode {
   const text = { fontSize: 9, fontFamily: "'SF Mono', monospace" };
   return createElement(
     'span',
     {
       key: 'spec-format',
-      title,
+      title: title ?? undefined,
       'data-testid': 'spec-format-tag',
       style: {
         display: 'inline-flex',
-        minWidth: SPEC_MARK_WIDTH,
+        minWidth: inColumn ? SPEC_MARK_WIDTH : undefined,
         justifyContent: 'flex-end',
         alignItems: 'baseline',
         gap: 3,

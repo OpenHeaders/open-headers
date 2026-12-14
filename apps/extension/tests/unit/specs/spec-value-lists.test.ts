@@ -116,7 +116,7 @@ describe('what a list of names holds and can hold', () => {
 
   it('is none in a text no reader reads', () => {
     const groups = buildSpecOutlineGroups(NOTE_TOPICS, 'asyncapi') ?? [];
-    expect(specValueList({ format: 'asyncapi', groups, document: null }, SEND)).toBeNull();
+    expect(specValueList({ format: 'asyncapi', label: 'AsyncAPI 3.0', groups, document: null }, SEND)).toBeNull();
     const old = 'asyncapi: 2.6.0\ninfo:\n  title: Old\n  version: 1.0.0\nchannels: {}\n';
     expect(listAt(old, 'channels', 'notes', 'servers')).toBeNull();
   });

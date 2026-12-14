@@ -12,7 +12,6 @@
  * other one converts the text.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { GoToIcon } from '@openheaders/ui/shared/icons';
 import { Button, Tag } from 'antd';
@@ -20,7 +19,6 @@ import type React from 'react';
 import type { LanguageId } from '../../languages/registry';
 import type { CodeEditorActionsTarget } from '../shared/CodeEditorActions';
 import { EncodingPicker, type EncodingPickerOption } from '../shared/EncodingPicker';
-import { SPEC_FORMAT_LABELS } from './spec-format-labels';
 import { SPEC_TEXT_SYNTAX_LABELS, type SpecTextSyntax } from './spec-text-syntax';
 import TextToolbarButtons from './TextToolbarButtons';
 
@@ -32,7 +30,8 @@ const SYNTAX_OPTIONS: ReadonlyArray<EncodingPickerOption<SpecTextSyntax>> = [
 ];
 
 interface SpecEditorToolbarProps {
-  format: SpecFormat;
+  /** The spec's format as its text says it: its family's name and the version the text declares. */
+  formatLabel: string;
   /** The plain syntax mark — a root whose syntax is its file's. */
   syntaxLabel: string;
   /** What the text is written in, where the text says: the mark is then
@@ -51,7 +50,7 @@ interface SpecEditorToolbarProps {
 }
 
 const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
-  format,
+  formatLabel,
   syntaxLabel,
   syntax,
   onConvert,
@@ -70,7 +69,7 @@ const SpecEditorToolbar: React.FC<SpecEditorToolbarProps> = ({
       data-testid="spec-toolbar"
     >
       <Tag style={MARK_STYLE} data-testid="spec-format">
-        {SPEC_FORMAT_LABELS[format]}
+        {formatLabel}
       </Tag>
       {syntax === null ? (
         <Tag style={MARK_STYLE} data-testid="spec-syntax">

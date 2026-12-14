@@ -3,9 +3,10 @@ import type { Spec, SpecFile } from '@openheaders/core/types';
 import { useT } from '@openheaders/ui/context/LocaleContext';
 import { useMemo, useSyncExternalStore } from 'react';
 import { postSpecEditorCommand } from '../specs/spec-editor-commands';
-import { SPEC_FORMAT_LABELS, SPEC_FORMAT_MARKS } from '../specs/spec-format-labels';
+import { specFormatLabel, specFormatMark } from '../specs/spec-format-labels';
 import { getSpecLiveOutlines, subscribeSpecLiveOutlines } from '../specs/spec-live-outline';
 import { specRequestKinds } from '../specs/spec-request-kinds';
+import { specSaidVersion } from '../specs/spec-said-version';
 import type { RowOffers } from '../../offers/row-offers';
 import { requestKindMeta } from '../../request-kind-menu';
 import { composeBadge, specFormatTag } from './icons';
@@ -44,9 +45,10 @@ interface UseSpecNodesParams {
 const QUIET = 'var(--ant-color-text-tertiary, #999)';
 
 /**
- * A row a spec, led by its format's word and version and ended, in the
- * quiet text of a row's own facts, by the request kinds it feeds; under
- * it the spec's outline (`spec-outline-rows`).
+ * A row a spec, led by its format's word and the version its text
+ * declares and ended, in the quiet text of a row's own facts, by the
+ * request kinds it feeds; under it the spec's outline
+ * (`spec-outline-rows`).
  * Opening a spec's row opens its tab and toggles its outline — the idiom
  * of a mock and its routes. The filter keeps a spec by its name with
  * every row, or by a part's name with that part alone.
@@ -66,17 +68,15 @@ export function useSpecNodes(p: UseSpecNodesParams): TreeNode[] {
       const expandable = spec.files.length > 0;
       const openSpec = () => p.onSelectSpec?.(spec.uid, spec.name);
       const kinds = p.sectionOpen ? specRequestKinds(spec.format, () => p.outlineOf(spec)).map(requestKindMeta) : [];
+      const version = specSaidVersion(spec, live.get(spec.uid));
+      const mark = specFormatMark(spec.format, version);
       items.push({
         id,
         kind: 'leaf',
         label: spec.name,
         depth: 0,
         expandable,
-        icon: specFormatTag(
-          SPEC_FORMAT_MARKS[spec.format].word,
-          SPEC_FORMAT_MARKS[spec.format].version,
-          SPEC_FORMAT_LABELS[spec.format],
-        ),
+        icon: specFormatTag(mark.word, mark.version, specFormatLabel(spec.format, version)),
         badge: composeBadge(
           p.driftedSpecUids.has(spec.uid)
             ? { label: t('workbench.sidebar.badge.specDrift'), color: 'var(--ant-color-warning, #faad14)' }

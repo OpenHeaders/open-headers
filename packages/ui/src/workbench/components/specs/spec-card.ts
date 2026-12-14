@@ -20,6 +20,7 @@ import { findOutlineChain, type OutlineStep, outlineCard, outlineHeadCard, walkO
 import type { SpecCard, SpecCardBody, SpecCardCrumb, SpecCardSection } from './spec-card-shapes';
 import { parseSpecDocument } from './spec-doc-path';
 import type { SpecOutlineNode } from './spec-outline';
+import { specTextLabel } from './spec-said-version';
 
 export type {
   SpecCard,
@@ -46,6 +47,8 @@ export type SpecCardDocument =
 
 export interface SpecCardSource {
   format: SpecFormat;
+  /** The format as the text says it: its family's name and the version the text declares. */
+  label: string;
   groups: readonly SpecOutlineNode[];
   /** Null for a format whose cards read the outline alone, and for a text no reader reads. */
   document: SpecCardDocument | null;
@@ -82,14 +85,19 @@ export function readSpecCardSource(
   format: SpecFormat,
   groups: readonly SpecOutlineNode[],
 ): SpecCardSource {
-  return { format, groups, document: readDocument(content, format, groups) };
+  return {
+    format,
+    label: specTextLabel(content, format),
+    groups,
+    document: readDocument(content, format, groups),
+  };
 }
 
-function headCard({ format, groups, document }: SpecCardSource): SpecCardBody {
-  if (document === null) return outlineHeadCard(format, groups);
+function headCard({ label, groups, document }: SpecCardSource): SpecCardBody {
+  if (document === null) return outlineHeadCard(label, groups);
   return document.format === 'openapi'
-    ? openApiHeadCard(document.reading, format)
-    : asyncApiHeadCard(document.reading, format);
+    ? openApiHeadCard(document.reading, label)
+    : asyncApiHeadCard(document.reading, label);
 }
 
 function partCard({ document }: SpecCardSource, steps: readonly OutlineStep[]): SpecCardBody {

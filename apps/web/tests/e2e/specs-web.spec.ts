@@ -223,6 +223,9 @@
  *       first; by tags a heading a tag with its count and no Add, a row
  *       led by its path and ended by its name; the choice kept over the
  *       text's face, and by paths again at a press.
+ *   T31 A spec says the version its text declares: its tab, its sidebar
+ *       row and its toolbar follow the text's own first line, to a
+ *       later minor and to an earlier one than the spec was made as.
  *
  * Deliberately NOT here (the extension's `graphql-workbench.spec.ts`
  * holds them where the rules run): a rule's finding in the list, a
@@ -386,7 +389,7 @@ test('T1 — Specs with no spec holds the Rules file row alone; a spec from the 
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
-    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1/ })
     .first()
     .click();
   // The create gesture's rename arrives focused with the default label selected.
@@ -662,7 +665,7 @@ async function createSpec(menuRow: RegExp, name: string) {
 test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writes it into the text with its name selected, and one undo takes it back', async () => {
   const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
   // The first AsyncAPI row of the create menu is the WebSocket starter.
-  const { row, plus, add, feeds } = await createSpec(/AsyncAPI 3\.0$/, 'Note Events');
+  const { row, plus, add, feeds } = await createSpec(/AsyncAPI 3\.0/, 'Note Events');
   // The row ends with the kind its servers speak, which its format's word does not say.
   await expect(feeds).toHaveText('WS');
 
@@ -697,7 +700,7 @@ test('T4 — an AsyncAPI spec’s groups offer their part on +; Add channel writ
 });
 
 test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written before its type’s closing brace, and Scalars a scalar at the text’s end', async () => {
-  const { row, plus, add, feeds } = await createSpec(/GraphQL$/, 'Notes Schema');
+  const { row, plus, add, feeds } = await createSpec(/GraphQL/, 'Notes Schema');
   await expect(feeds).toHaveText('GQL');
   // A format with no page to read has no face switch.
   await expect(page.getByTestId('spec-face').filter({ visible: true })).toHaveCount(0);
@@ -728,7 +731,7 @@ test('T5 — a GraphQL schema’s groups offer theirs: Query a field, written be
 });
 
 test('T6 — a Protobuf document’s groups offer theirs, and a service’s own row an rpc, written before the service’s closing brace', async () => {
-  const { row, plus, add, feeds } = await createSpec(/Protobuf 3$/, 'Notes Proto');
+  const { row, plus, add, feeds } = await createSpec(/Protobuf 3/, 'Notes Proto');
   await expect(feeds).toHaveText('gRPC');
   const service = 'service:sample.notes.v1.NotesService';
   const rpcRow = (name: string) => row(`rpc:sample.notes.v1.NotesService.${name}`);
@@ -759,7 +762,7 @@ test('T6 — a Protobuf document’s groups offer theirs, and a service’s own 
 // ── T7: an AsyncAPI part read in Spec Preview ───────────────────────
 
 test('T7 — Spec Preview reads an AsyncAPI part from the document: an operation’s direction, channel and messages; a name in the card leads to its part; a reusable message says its payload, an example and what refers to it', async () => {
-  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Cards');
+  const { row } = await createSpec(/AsyncAPI 3\.0/, 'Note Cards');
   const preview = page.getByTestId('spec-preview').filter({ visible: true });
   await page.getByTestId('spec-preview-open').filter({ visible: true }).click();
   await expect(preview).toHaveCount(1);
@@ -807,7 +810,7 @@ test('T7 — Spec Preview reads an AsyncAPI part from the document: an operation
 // ── T8: an AsyncAPI spec's Visual face ──────────────────────────────
 
 test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of its row of marks and buttons: the sections’ tabs in the page, a sidebar row and a name leading the page as they lead the caret, a section’s tab bringing it to the top and the tab marked following the view, Spec Preview following, the face kept by spec, and Code back on the same part', async () => {
-  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Page');
+  const { row } = await createSpec(/AsyncAPI 3\.0/, 'Note Page');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
   const toolbar = page.getByTestId('spec-toolbar').filter({ visible: true });
@@ -984,7 +987,7 @@ test('T8 — Visual reads an AsyncAPI text as a page in place of the text and of
 
 test('T9 — Visual adds a part where its kind stands: at a section’s head, at a group’s head, and from the fold of the kinds the text lacks; the new part opens in view with its name a field; the sidebar’s + names its part the same way; one undo in the text takes the last part back', async () => {
   const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
-  const { row, add } = await createSpec(/AsyncAPI 3\.0$/, 'Note Adds');
+  const { row, add } = await createSpec(/AsyncAPI 3\.0/, 'Note Adds');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -1080,7 +1083,7 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Deletes');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Deletes');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -1178,7 +1181,7 @@ test('T11 — Visual lists what an open part can also say behind one closed fold
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
   const server = 'server:production';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Fields');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Fields');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const row = visual.locator(`[data-testid="spec-visual-row"][data-part-key="${server}"]`);
   const rowPress = row.getByTestId('spec-visual-row-press');
@@ -1278,7 +1281,7 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
   const WAS = 'Follow the notes carrying a tag';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Values');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Values');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -1379,7 +1382,7 @@ test('T12 — Visual makes a plain value of an open row a field at its press: En
 
 test('T13 — Visual lists in an open row the values its line draws as its mark and its box, each under its own keyword and a field at its press: a host that starts with a variable is written quoted and the box reads it; a protocol’s field holds it as the text writes it while the mark reads it in capitals; a pathname More fields wrote joins the box; a channel’s address is read by the lines of the operations on it, whose own rows list none; the line stays one press; the page’s undo and redo keys take a value back and write it again; Spec Preview says them in its box and its mark alone', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Lines');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -1512,7 +1515,7 @@ test('T14 — Visual makes the document’s own values a field at their press, w
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Head');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Head');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
 
   // The document's id typed as the text's second line: the starter's head says no plain fact of its own.
@@ -1632,7 +1635,7 @@ test('T14 — Visual makes the document’s own values a field at their press, w
 // ── T15: a row's name beside a box longer than the line ─────────────
 
 test('T15 — Visual gives a row’s name its room on the line: beside a host and pathname longer than the line the name reads whole on one line, folded and open, and the box is one line cut short that says its whole text on hover; in a narrower window too; the open row’s body lists the values whole', async () => {
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Room');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Room');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const server = visual.locator('[data-testid="spec-visual-row"][data-part-key="server:production"]');
   const place = server.getByTestId('spec-visual-row-place');
@@ -1716,7 +1719,7 @@ test('T16 — Visual draws a value by what it can be written as: an operation’
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Kinds');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Kinds');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -1956,7 +1959,7 @@ test('T17 — Visual lets a part name another: the channel an operation is on re
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Relations');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Relations');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -2109,7 +2112,7 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  const { row } = await createSpec(/AsyncAPI 3\.0$/, 'Note Lists');
+  const { row } = await createSpec(/AsyncAPI 3\.0/, 'Note Lists');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -2307,7 +2310,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Traits');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Traits');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -2487,7 +2490,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
 
 test('T20 — Visual lets a value of an open set be typed with its known members under it: a server’s protocol opens as a field over the list of protocols, the one the text says marked; a typed text a member starts with marks that member and Enter writes it, the focus back on the value; a text no member starts with is written as typed and joins the list of the text’s other server; the arrow keys and a press take a member; Escape writes nothing and a field left for another control writes what was typed; the page’s undo and redo keys step it from the value; a content type More fields wrote lists the format’s one and what the text says; Spec Preview says the protocol in its mark alone', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Sets');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Sets');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -2658,7 +2661,7 @@ test('T21 — Visual lets a description be typed as markdown: the document’s o
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const WAS = 'Live changes to notes, over WebSocket';
   const PICTURE = '![the logo](https://openheaders.io/logo.png) and the [docs](https://openheaders.io/docs)';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Words');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Words');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const head = visual.getByTestId('spec-visual-head');
@@ -2788,7 +2791,7 @@ const ONE_LINE_TEXT =
 
 test('T22 — Visual renames a part from its open row: Rename makes the row’s name a field and asks nothing; Enter writes the name and every reference to the part as one edit, so the operations on a channel still read its address, the row stays open under its new name and the page holds the focus; one undo takes the name and its references back and redo writes them again; a part whose references stand above it opens under its new name; a name that holds a slash is written in a reference as a pointer writes it; a name its section holds and Escape write nothing; a field left for another control writes', async () => {
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Names');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Names');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -2949,7 +2952,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Schemas');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Schemas');
   const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
@@ -3168,7 +3171,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Marks');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Marks');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -3360,7 +3363,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Values');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Values');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -3594,7 +3597,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Texts');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Texts');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -3819,7 +3822,7 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const undo = `${mod}+Z`;
   const redo = `${mod}+Shift+Z`;
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Keywords');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Keywords');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -4093,7 +4096,7 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
 // ── T28: the page's layout ──────────────────────────────────────────
 
 test('T28 — Visual lays a part out to be read down: what the document says of itself stands in a box beside its name and description, and under them in a narrow window, each label in one column and each value in the next; a part is a box of its own, and an open one is marked by its body alone, with its tools at the end of its own line; a schema’s fields stand in columns, so every type, every mark and every fold starts where the one above it does', async () => {
-  await createSpec(/AsyncAPI 3\.0$/, 'Note Layout');
+  await createSpec(/AsyncAPI 3\.0/, 'Note Layout');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const visualRow = (outlineKey: string) =>
     visual.locator(`[data-testid="spec-visual-row"][data-part-key="${outlineKey}"]`);
@@ -4204,7 +4207,7 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   const undo = process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z';
   // The leg drives the whole page, more than a leg's usual budget holds in the slower engine.
   test.setTimeout(60_000);
-  const { row } = await createSpec(/OpenAPI 3\.1$/, 'Notes Page');
+  const { row } = await createSpec(/OpenAPI 3\.1/, 'Notes Page');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const editor = page.locator('.monaco-editor').filter({ visible: true });
   const strip = visual.getByTestId('spec-visual-strip');
@@ -5155,7 +5158,7 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
 });
 
 test('T30 — Visual lists the operations of the paths by the tags they name: the choice stands at the head of Paths / Endpoints, by paths at first; by tags a heading is a tag with how many operations it lists and takes no Add, a row leads with its path and ends with its name; the choice is kept over the text’s face, and a press lists by paths again', async () => {
-  await createSpec(/OpenAPI 3\.1$/, 'Notes By Tag');
+  await createSpec(/OpenAPI 3\.1/, 'Notes By Tag');
   const visual = page.getByTestId('spec-visual').filter({ visible: true });
   const groupBy = visual.getByTestId('spec-visual-group-by');
   const groups = visual.locator(
@@ -5206,4 +5209,45 @@ test('T30 — Visual lists the operations of the paths by the tags they name: th
   await expect(groupBy).toHaveAttribute('data-grouping', 'paths');
   await expect(heads).toHaveText(['/notes2Add operation', '/notes/{noteId}2Add operation']);
   await expect(visual.getByTestId('spec-visual-row-under')).toHaveCount(0);
+});
+
+// ── T31: a spec says the version its text declares ──────────────────
+
+test('T31 — a spec says the version its text declares: its tab, its sidebar row and its toolbar follow the text’s own first line', async () => {
+  const NAME = 'Notes Version';
+  await createSpec(/OpenAPI 3\.1/, NAME);
+  const markOn = (holder: Locator) => holder.getByTestId('spec-format-tag');
+  const row = page.locator('[data-item-id^="spec-"]').filter({ hasText: NAME }).filter({ visible: true }).first();
+  const tab = page.locator('.rules-tab.active').filter({ visible: true });
+  const format = page.getByTestId('spec-toolbar').filter({ visible: true }).getByTestId('spec-format');
+
+  await expect(format).toHaveText('OpenAPI 3.1');
+  await expect(markOn(tab)).toHaveText('OAS3.1');
+  await expect(markOn(row)).toHaveText('OAS3.1');
+
+  // The starter's first line is its declaration, `openapi: '3.1.0'`: the caret is set before its closing quote.
+  const lines = page.locator('.monaco-editor').filter({ visible: true }).locator('.view-lines');
+  const rewriteVersionEnd = async (end: string) => {
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+    await page.keyboard.type(end);
+  };
+  await lines.click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+
+  // A later minor: every place that names the format says it, the row at a hover in full.
+  await rewriteVersionEnd('2.0');
+  await expect(lines).toContainText("'3.2.0'");
+  await expect(format).toHaveText('OpenAPI 3.2');
+  await expect(markOn(tab)).toHaveText('OAS3.2');
+  await expect(markOn(row)).toHaveText('OAS3.2');
+  await expect(markOn(row)).toHaveAttribute('title', 'OpenAPI 3.2');
+
+  // An earlier one, the spec having been made as 3.1.
+  await rewriteVersionEnd('0.3');
+  await expect(lines).toContainText("'3.0.3'");
+  await expect(format).toHaveText('OpenAPI 3.0');
+  await expect(markOn(tab)).toHaveText('OAS3.0');
+  await expect(markOn(row)).toHaveText('OAS3.0');
 });

@@ -17,7 +17,6 @@
  * holds none of is listed as a lack, with the Add that writes its first.
  */
 
-import type { SpecFormat } from '@openheaders/core/types';
 import { asyncApiHeadFacts } from './asyncapi-card';
 import { type AsyncApiTopSection, asyncApiComponentInsert, asyncApiSectionInsert } from './asyncapi-insert';
 import { actionOf } from './asyncapi-links';
@@ -107,7 +106,7 @@ function lackOf({ outlineKey, text, insert }: Listed): SpecPageLack {
   return { outlineKey, text, insert };
 }
 
-export function asyncApiPage(reading: AsyncApiReading, format: SpecFormat): SpecPageBody {
+export function asyncApiPage(reading: AsyncApiReading, label: string): SpecPageBody {
   const top = TOP_SECTIONS.map((section) =>
     listed(reading, section, section, asyncApiSectionInsert(section), reading[section]),
   );
@@ -129,7 +128,7 @@ export function asyncApiPage(reading: AsyncApiReading, format: SpecFormat): Spec
           },
         ];
   return {
-    head: asyncApiHeadFacts(reading, format),
+    head: asyncApiHeadFacts(reading, label),
     sections: [
       ...top.filter(held).map((section): SpecPageSection => ({ ...section, count: section.rows.length, groups: [] })),
       ...components,

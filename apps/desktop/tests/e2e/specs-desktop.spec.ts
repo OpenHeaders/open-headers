@@ -124,7 +124,7 @@ test('S1 — Specs with no spec holds the Rules file row alone; a spec from the 
   await page
     .locator('.ant-dropdown')
     .filter({ visible: true })
-    .getByRole('menuitem', { name: /OpenAPI 3\.1$/ })
+    .getByRole('menuitem', { name: /OpenAPI 3\.1/ })
     .first()
     .click();
   // The create gesture's rename arrives focused with the default label selected.

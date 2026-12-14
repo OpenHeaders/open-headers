@@ -29,10 +29,10 @@ export type {
 } from './spec-page-shapes';
 
 export function buildSpecPage(source: SpecCardSource): SpecPage | null {
-  const { document, format } = source;
+  const { document, label } = source;
   if (document === null) return null;
   const { head, ...body } =
-    document.format === 'asyncapi' ? asyncApiPage(document.reading, format) : openApiPage(document.reading, format);
+    document.format === 'asyncapi' ? asyncApiPage(document.reading, label) : openApiPage(document.reading, label);
   return { head: { where: [], ...head, external: namesAnotherFile(head) }, ...body };
 }
 

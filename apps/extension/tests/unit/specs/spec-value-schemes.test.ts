@@ -75,6 +75,8 @@ describe('the schemes a way to sign in can be given', () => {
   it('are none in a format that says no such list, and in a text no reader reads', () => {
     expect(schemesAt(NOTE_TOPICS, 'asyncapi', 'security')).toBeNull();
     expect(schemesAt(NOTE_TOPICS, 'asyncapi', 'security', '0')).toBeNull();
-    expect(specValueSchemes({ format: 'openapi-3.1', groups: [], document: null }, ['security'])).toBeNull();
+    expect(
+      specValueSchemes({ format: 'openapi-3.1', label: 'OpenAPI 3.1', groups: [], document: null }, ['security']),
+    ).toBeNull();
   });
 });

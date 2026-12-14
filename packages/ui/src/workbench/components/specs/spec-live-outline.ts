@@ -5,12 +5,14 @@
  *
  * The tab publishes what its own parse-on-idle tick produced — the
  * groups, the text they were read from, what that text is written in,
- * and whether the text on screen has since stopped parsing — and
+ * the version it declares, and whether the text on screen has since
+ * stopped parsing — and
  * retracts it when it closes; a spec with no tab has no entry and its
  * rows derive from the saved text. Nothing is stored: the map lives for
  * the page and holds what the open tabs last said.
  */
 
+import { type SpecVersion, sameSpecVersion } from '@openheaders/core/spec-version';
 import type { SpecFormat } from '@openheaders/core/types';
 import type { SpecOutlineNode } from './spec-outline';
 import type { SpecTextSyntax } from './spec-text-syntax';
@@ -19,6 +21,8 @@ export interface SpecLiveOutline {
   groups: SpecOutlineNode[];
   syntax: SpecTextSyntax;
   format: SpecFormat;
+  /** The version the tab's text declares, as the tab last read one; null where it has declared none. */
+  version: SpecVersion | null;
   /** The text the groups were read from: a place in them is a place in it. */
   text: string;
   /** The tab's text no longer parses — the groups are those of the last text that did. */
@@ -35,7 +39,13 @@ function replace(next: Map<string, SpecLiveOutline>): void {
 
 /** Groups are read anew with every text that parses, so the same groups are the same text. */
 function sameOutline(a: SpecLiveOutline, b: SpecLiveOutline): boolean {
-  return a.groups === b.groups && a.syntax === b.syntax && a.format === b.format && a.behind === b.behind;
+  return (
+    a.groups === b.groups &&
+    a.syntax === b.syntax &&
+    a.format === b.format &&
+    a.behind === b.behind &&
+    sameSpecVersion(a.version, b.version)
+  );
 }
 
 export function publishSpecLiveOutline(specUid: string, outline: SpecLiveOutline): void {
