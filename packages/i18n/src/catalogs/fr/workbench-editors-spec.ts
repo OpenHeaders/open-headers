@@ -236,6 +236,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.groupBy.paths': 'Paths',
   'workbench.editors.spec.visual.groupBy.tags': 'Tags',
   'workbench.editors.spec.visual.untagged': 'Sans tag',
+  'workbench.editors.spec.visual.info': 'Infos',
+  'workbench.editors.spec.visual.server': 'Serveur {n}',
   'workbench.editors.spec.visual.more.kinds': 'Autres types',
   'workbench.editors.spec.visual.more.kindsNote': 'absents de ce texte',
   'workbench.editors.spec.visual.more.fields': 'Autres champs',

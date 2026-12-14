@@ -6,9 +6,12 @@
  * text no page reads says one quiet sentence: which document its
  * format's page reads, or that it cannot read this one.
  * The head reads in two: the document's name and its description, and
- * beside them, in a box of their own, what else the document says of
- * itself; the box stands under them where the tab is too narrow for
- * both.
+ * beside them two cards (`SpecVisualHeadCard`), which stand under them
+ * where the tab is too narrow for both. The first holds the servers,
+ * where the page says the head holds them (`SpecVisualServers`): a tab
+ * a server, the one shown read and written as an open row's part is.
+ * The second holds what else the document says of itself, under a
+ * heading that folds it.
  *
  * A section of paths whose operations name tags has at its head the
  * choice of how it lists them (`SpecVisualGroupBy`): under their paths,
@@ -282,6 +285,7 @@ import SpecVisualFieldMore from './SpecVisualFieldMore';
 import SpecVisualFields from './SpecVisualFields';
 import SpecVisualGroupBy from './SpecVisualGroupBy';
 import SpecVisualGroupHead from './SpecVisualGroupHead';
+import SpecVisualHeadCard from './SpecVisualHeadCard';
 import SpecVisualKnown from './SpecVisualKnown';
 import SpecVisualList from './SpecVisualList';
 import SpecVisualMark from './SpecVisualMark';
@@ -291,6 +295,7 @@ import SpecVisualOut from './SpecVisualOut';
 import SpecVisualPick from './SpecVisualPick';
 import SpecVisualRow from './SpecVisualRow';
 import SpecVisualSchemeAdd from './SpecVisualSchemeAdd';
+import SpecVisualServers from './SpecVisualServers';
 import SpecVisualShared from './SpecVisualShared';
 import SpecVisualStrip from './SpecVisualStrip';
 import SpecVisualText from './SpecVisualText';
@@ -869,6 +874,11 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     const container = containerRef.current;
     if (revealed === null || revealed === answeredRef.current || page === null || container === null) return;
     answeredRef.current = revealed;
+    // The servers are the head's: asked for by their own name, the page's top.
+    if (revealed.outlineKey === page.servers?.outlineKey) {
+      container.scrollTop = 0;
+      return;
+    }
     const section = headings.get(revealed.outlineKey);
     const heading = drawnParts(container).get(revealed.outlineKey);
     if (section === undefined || heading === undefined) return;
@@ -903,6 +913,22 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
     return own;
   };
 
+  /** How the page draws what a card holds: an open row's, and the head's shown server's. */
+  const draws = {
+    drawValue,
+    drawList,
+    drawText,
+    drawMark,
+    drawFlag,
+    drawMore,
+    drawWays,
+    drawName,
+    drawEntries,
+    drawData,
+    drawShared,
+  };
+  /** The head holds a card of what else the document says of itself. */
+  const says = page !== null && (page.head.sections.length > 0 || page.head.external);
   const rowsOf = (rows: readonly SpecPageRow[], under?: { list: TagList; own: ReadonlyMap<string, string> }) =>
     rows.map((item) => {
       const also = under !== undefined && under.own.get(item.outlineKey) !== under.list.group.outlineKey;
@@ -937,17 +963,7 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
           onShowCode={onShowCode}
           onRemove={takesParts ? handleRemove : null}
           onField={takesParts ? handleField : null}
-          drawValue={drawValue}
-          drawList={drawList}
-          drawText={drawText}
-          drawMark={drawMark}
-          drawFlag={drawFlag}
-          drawMore={drawMore}
-          drawWays={drawWays}
-          drawName={drawName}
-          drawEntries={drawEntries}
-          drawData={drawData}
-          drawShared={drawShared}
+          {...draws}
         />
       );
     });
@@ -1031,18 +1047,39 @@ const SpecVisualPage: React.FC<SpecVisualPageProps> = ({
               </div>
               <SpecCardText card={page.head} drawText={drawText} />
             </div>
-            {(page.head.sections.length > 0 || page.head.external) && (
+            {(page.servers !== undefined || says) && (
               <div
-                style={{
-                  flex: '0 1 400px',
-                  minWidth: 0,
-                  border: `1px solid ${token.colorSplit}`,
-                  borderRadius: 8,
-                  padding: '8px 14px 10px',
-                }}
-                data-testid="spec-visual-head-facts"
+                style={{ flex: '0 1 400px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}
+                data-testid="spec-visual-head-cards"
               >
-                <SpecCardParts card={page.head} onReveal={onReveal} drawValue={drawValue} drawText={drawText} flush />
+                {page.servers !== undefined && (
+                  <SpecVisualServers
+                    servers={page.servers}
+                    chain={chain}
+                    source={source}
+                    add={headAdd(page.servers.insert)}
+                    onReveal={onReveal}
+                    onShowCode={onShowCode}
+                    onRemove={takesParts ? handleRemove : null}
+                    onField={takesParts ? handleField : null}
+                    {...draws}
+                  />
+                )}
+                {says && (
+                  <SpecVisualHeadCard
+                    heading={t('workbench.editors.spec.visual.info')}
+                    folds
+                    testId="spec-visual-head-facts"
+                  >
+                    <SpecCardParts
+                      card={page.head}
+                      onReveal={onReveal}
+                      drawValue={drawValue}
+                      drawText={drawText}
+                      flush
+                    />
+                  </SpecVisualHeadCard>
+                )}
               </div>
             )}
           </div>

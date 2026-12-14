@@ -214,8 +214,10 @@
  *       the path's name a field at its head, which holds its Add of an
  *       operation and, while the caret stands on it, its Delete; a tag
  *       operations list is taken out after a confirm that names them, a
- *       server — an item of a list — at once, its section into the
- *       fold; the page's undo key brings each back.
+ *       server — an item of a list — at once, from the card of the
+ *       head that holds the servers over what the document says of
+ *       itself, which folds under "Info"; the page's undo key brings
+ *       each back.
  *   T30 Visual lists the operations of the paths by the tags they
  *       name: the choice at the head of Paths / Endpoints, by paths at
  *       first; by tags a heading a tag with its count and no Add, a row
@@ -4170,7 +4172,6 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(editor).toHaveCount(0);
   await expect(visual.getByTestId('spec-visual-title')).toHaveText('Notes API');
   await expect(strip.getByTestId('spec-visual-strip-section')).toHaveText([
-    'Servers1',
     'Paths / Endpoints2',
     'Components5',
     'Tags1',
@@ -5062,21 +5063,40 @@ test('T29 — Visual reads an OpenAPI text as a page and writes it: the sidebar�
   await expect(tag).toHaveCount(1);
   await expect(visual.getByTestId('spec-visual-more')).toHaveCount(0);
 
-  // A server is an item of a list: nothing names it, so it goes at the press, its list's key with it.
-  await visualRow('server:0').getByTestId('spec-visual-row-press').click();
-  await expect(visualRow('server:0')).toHaveAttribute('data-open', 'true');
-  await visualRow('server:0').getByTestId('spec-visual-row-delete').click();
-  await expect(visualRow('server:0')).toHaveCount(0);
+  // The servers are the head's: a card of their own over what the document says of itself, a tab a
+  // server, the one shown read there. No section and no tab of the page lists them.
+  const servers = visual.getByTestId('spec-visual-servers');
+  const shownServer = servers.getByTestId('spec-visual-server');
   await expect(stripSection('servers')).toHaveCount(0);
+  await expect(servers.getByTestId('spec-visual-head-card-heading')).toHaveText('ServersAdd server');
+  await expect(servers.getByTestId('spec-visual-server-turn')).toHaveText(['Server 1']);
+  await expect(shownServer).toHaveAttribute('data-part-key', 'server:0');
+  await expect(shownServer).toContainText('https://api.openheaders.com/v1');
+  const card = await servers.boundingBox();
+  const info = await visual.getByTestId('spec-visual-head-facts').boundingBox();
+  if (card === null || info === null) throw new Error('the head draws no two cards');
+  expect(card.y + card.height).toBeLessThanOrEqual(info.y);
+
+  // What the document says of itself folds at its heading, "Info", and opens again.
+  const facts = visual.getByTestId('spec-visual-head-facts');
+  await expect(facts.getByTestId('spec-visual-head-card-heading')).toHaveText('Info');
+  await facts.getByTestId('spec-card-fold').click();
+  await expect(facts.getByTestId('spec-card-field').first()).toBeHidden();
+  await facts.getByTestId('spec-card-fold').click();
+  await expect(facts.getByTestId('spec-card-field').first()).toBeVisible();
+
+  // A server is an item of a list: nothing names it, so it goes at the press, the card with the last.
+  await servers.getByTestId('spec-visual-row-delete').click();
+  await expect(servers).toHaveCount(0);
   await page.keyboard.press(undo);
-  await expect(visualRow('server:0')).toHaveCount(1);
+  await expect(servers).toHaveCount(1);
 
   // "Show in code" leads to the part in the text, which holds what the page wrote. The sidebar's row
-  // opens the server's row wherever the undo left the caret.
+  // shows the server in the card wherever the undo left the caret.
   await row('servers').click();
   await row('server:0').click();
-  await expect(visualRow('server:0')).toHaveAttribute('data-open', 'true');
-  await visualRow('server:0').getByTestId('spec-visual-row-code').click();
+  await expect(shownServer).toHaveAttribute('data-part-key', 'server:0');
+  await servers.getByTestId('spec-visual-row-code').click();
   await expect(visual).toHaveCount(0);
   await expect(editor).toHaveCount(1);
   await expect(editor.locator('.view-lines')).toContainText('url: https://api.openheaders.com/v1');

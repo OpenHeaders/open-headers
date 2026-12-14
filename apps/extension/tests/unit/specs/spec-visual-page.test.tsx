@@ -533,13 +533,17 @@ describe('how the page lays a part out', () => {
     return asked;
   }
 
-  it('stands what the document says of itself in a box of its own, beside its name and its description', () => {
+  it('stands what the document says of itself in a card of its own, beside its name and its description', () => {
     sayOutline();
     renderFace();
     const head = screen.getByTestId('spec-visual-head');
     const box = within(head).getByTestId('spec-visual-head-facts');
+    const cards = within(head).getByTestId('spec-visual-head-cards');
     expect(head.children).toHaveLength(2);
-    expect(head.lastElementChild).toBe(box);
+    expect(head.lastElementChild).toBe(cards);
+    // An AsyncAPI page lists its servers as a section: the head holds the one card.
+    expect([...cards.children]).toEqual([box]);
+    expect(within(box).getByTestId('spec-visual-head-card-heading').textContent).toBe('Info');
     expect(box.contains(screen.getByTestId('spec-visual-title'))).toBe(false);
     expect(box.contains(within(head).getByTestId('spec-card-description'))).toBe(false);
     const facts = within(head).getAllByTestId('spec-card-field');
@@ -549,6 +553,22 @@ describe('how the page lays a part out', () => {
     expect(facts.every((fact) => box.contains(fact))).toBe(true);
     // The first thing in the box starts at its top.
     expect((box.firstElementChild as HTMLElement).style.marginTop).toBe('0px');
+  });
+
+  it('folds what the document says of itself at its heading, and keeps it for the press that opens it again', () => {
+    sayOutline();
+    renderFace();
+    const box = screen.getByTestId('spec-visual-head-facts');
+    const body = box.querySelector('.oh-spec-card-headed-body') as HTMLElement;
+    const fold = within(box).getByTestId('spec-card-fold');
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(body.hidden).toBe(false);
+    fireEvent.click(fold);
+    expect(within(box).getByTestId('spec-card-fold').getAttribute('aria-expanded')).toBe('false');
+    expect(body.hidden).toBe(true);
+    expect(within(box).getAllByTestId('spec-card-field').length).toBeGreaterThan(0);
+    fireEvent.click(within(box).getByTestId('spec-card-fold'));
+    expect(body.hidden).toBe(false);
   });
 
   it('words a keyword it knows and reads any other as the document wrote it', () => {
@@ -4232,7 +4252,6 @@ describe('an OpenAPI text on the page', () => {
     expect(screen.getByTestId('spec-visual-title').textContent).toBe('Notes API');
     expect(screen.getByTestId('spec-visual-version').textContent).toBe('2.0.0');
     expect(screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.textContent)).toEqual([
-      'Servers2',
       'Paths / Endpoints3',
       'Webhooks1',
       'Components18',
@@ -4240,9 +4259,113 @@ describe('an OpenAPI text on the page', () => {
       'Security2',
     ]);
     expect(screen.getAllByTestId('spec-visual-section').map((section) => section.getAttribute('data-section'))).toEqual(
-      ['servers', 'paths', 'webhooks', 'components', 'tags', 'security'],
+      ['paths', 'webhooks', 'components', 'tags', 'security'],
     );
-    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
+    // The two servers are the head's: no row of the page.
+    expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(28);
+  });
+
+  /** The server the head's card shows: where it is read and written. */
+  const shownServer = () => screen.getByTestId('spec-visual-server');
+  const serverValue = (keyword: string) => {
+    const field = within(shownServer())
+      .queryAllByTestId('spec-card-field')
+      .find((el) => el.getAttribute('data-field') === keyword);
+    if (field === undefined) throw new Error(`the shown server draws no ${keyword}`);
+    return within(field).getByTestId('spec-visual-value');
+  };
+
+  describe('the servers, in a card of the head', () => {
+    const card = () => screen.getByTestId('spec-visual-servers');
+    const turns = () => within(card()).getAllByTestId('spec-visual-server-turn');
+
+    it('stands over what the document says of itself, a tab a server, the first shown, the Add at its heading’s end', () => {
+      sayNotes();
+      renderFace();
+      const cards = screen.getByTestId('spec-visual-head-cards');
+      expect([...cards.children]).toEqual([card(), screen.getByTestId('spec-visual-head-facts')]);
+      expect(within(card()).getByTestId('spec-visual-head-card-heading').textContent).toBe('ServersAdd server');
+      expect(turns().map((turn) => [turn.textContent, turn.getAttribute('data-on'), turn.title])).toEqual([
+        ['Server 1', 'true', 'https://{region}.api.openheaders.io/v2'],
+        ['Server 2', 'false', 'http://localhost:3000/v2'],
+      ]);
+      expect(shownServer().getAttribute('data-part-key')).toBe('server:0');
+      expect(serverValue('url').textContent).toBe('https://{region}.api.openheaders.io/v2');
+      expect(within(shownServer()).getByTestId('spec-card-description').textContent).toContain(
+        'Production, one a region',
+      );
+      // The servers' own name leads to the card's heading; the page lists them in no section and no tab.
+      expect(within(card()).getByTestId('spec-visual-head-card-heading').getAttribute('data-part-key')).toBe('servers');
+      expect(
+        screen.getAllByTestId('spec-visual-strip-section').map((tab) => tab.getAttribute('data-section')),
+      ).not.toContain('servers');
+    });
+
+    it('starts what the shown server folds folded, and opens it at its own press', () => {
+      sayNotes();
+      renderFace();
+      const variables = shownServer().querySelector('.oh-spec-card-headed') as HTMLElement;
+      expect(variables.getAttribute('data-folded')).toBe('true');
+      fireEvent.click(within(variables).getByTestId('spec-card-fold'));
+      expect(variables.getAttribute('data-folded')).toBe('false');
+      expect(
+        within(variables)
+          .getAllByTestId('spec-card-field')
+          .map((field) => field.getAttribute('data-field')),
+      ).toEqual(['region']);
+    });
+
+    it('asks the tab for a server at its tab’s press, shows the caret’s server, and keeps it once the caret has left', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      fireEvent.click(turns()[1]);
+      expect(asked.onReveal.mock.calls).toEqual([['server:1']]);
+      expect(shownServer().getAttribute('data-part-key')).toBe('server:1');
+      // A sidebar row leads here as it leads the text: the caret's server is the one shown.
+      sayCaret('servers', 'server:0');
+      expect(turns().map((turn) => turn.getAttribute('data-on'))).toEqual(['true', 'false']);
+      sayCaret('servers', 'server:1');
+      expect(serverValue('url').textContent).toBe('http://localhost:3000/v2');
+      sayCaret('tags', 'tag:notes');
+      expect(shownServer().getAttribute('data-part-key')).toBe('server:1');
+      // No row of the page opens for a server: the card is where it is read.
+      sayCaret('servers', 'server:1');
+      expect(openRows()).toEqual([]);
+    });
+
+    it('writes a value of the shown server, adds one more and takes the shown one out, each asked of the tab', () => {
+      sayNotes();
+      const asked = asks();
+      render(<Face {...asked} />);
+      fireEvent.click(serverValue('url'));
+      const field = within(shownServer()).getByTestId('spec-visual-value-input') as HTMLInputElement;
+      fireEvent.change(field, { target: { value: 'https://api.openheaders.io/v3' } });
+      fireEvent.keyDown(field, { key: 'Enter', code: 'Enter', keyCode: 13 });
+      expect(asked.onValue.mock.calls).toEqual([
+        [{ path: ['servers', '0', 'url'], text: 'https://api.openheaders.io/v3' }],
+      ]);
+      fireEvent.click(within(card()).getByTestId('spec-visual-add'));
+      expect(asked.onInsert.mock.calls).toEqual([[{ kind: 'server' }]]);
+      fireEvent.click(within(card()).getByTestId('spec-visual-row-code'));
+      expect(asked.onShowCode.mock.calls).toEqual([['server:0']]);
+      fireEvent.click(within(card()).getByTestId('spec-visual-row-delete'));
+      expect(asked.onRemove.mock.calls).toEqual([['server:0']]);
+    });
+
+    it('is drawn for no text that holds no server: the head then holds the one card', () => {
+      sayOutline(
+        'openapi: 3.1.0\ninfo:\n  title: Plain\n  version: 1.0.0\n  summary: One line\npaths: {}\n',
+        false,
+        'yaml',
+        'openapi-3.1',
+      );
+      renderFace();
+      expect(screen.queryByTestId('spec-visual-servers')).toBeNull();
+      expect([...screen.getByTestId('spec-visual-head-cards').children]).toEqual([
+        screen.getByTestId('spec-visual-head-facts'),
+      ]);
+    });
   });
 
   describe('the operations of the paths by the tags they name', () => {
@@ -4310,7 +4433,7 @@ describe('an OpenAPI text on the page', () => {
           .map((add) => add.textContent),
       ).toEqual(['Add path']);
       // The webhooks stay as the text writes them, and every row of the page is still one row.
-      expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(30);
+      expect(screen.getAllByTestId('spec-visual-row')).toHaveLength(28);
     });
 
     it('leads a row under a tag with the path it is written under, its name at the line’s end, the tag left off', () => {
@@ -4416,7 +4539,7 @@ describe('an OpenAPI text on the page', () => {
     expect(within(rowOf('operation:/notes/{noteId}:delete')).getByTestId('spec-visual-row-method').textContent).toBe(
       'DEL',
     );
-    expect(within(rowOf('server:0')).queryByTestId('spec-visual-row-method')).toBeNull();
+    expect(within(rowOf('tag:notes')).queryByTestId('spec-visual-row-method')).toBeNull();
   });
 
   it('stands what comes back from a call beside what the call sends, each section under a heading that folds it', () => {
@@ -4714,6 +4837,12 @@ describe('an OpenAPI text on the page', () => {
       return asked;
     }
 
+    /** What is done with the server the head shows, at the end of its tabs. */
+    const serverTools = () =>
+      ['spec-visual-row-code', 'spec-visual-row-rename', 'spec-visual-row-delete'].map(
+        (tool) => within(screen.getByTestId('spec-visual-servers')).queryByTestId(tool)?.textContent ?? null,
+      );
+
     it('is Rename where the part goes by a name the text can write anew, and Delete everywhere', () => {
       renderOpen('components', 'components:schemas', 'schema:Note');
       expect(tools('schema:Note')).toEqual(['Show in code', 'Rename', 'Delete']);
@@ -4721,7 +4850,7 @@ describe('an OpenAPI text on the page', () => {
       sayCaret('paths', 'path:/notes', LIST_NOTES);
       expect(tools(LIST_NOTES)).toEqual(['Show in code', null, 'Delete']);
       sayCaret('servers', 'server:0');
-      expect(tools('server:0')).toEqual(['Show in code', null, 'Delete']);
+      expect(serverTools()).toEqual(['Show in code', null, 'Delete']);
       sayCaret('tags', 'tag:notes');
       expect(tools('tag:notes')).toEqual(['Show in code', null, 'Delete']);
       // A requirement asks for this scheme by its name, which no rename would follow.
@@ -4731,7 +4860,7 @@ describe('an OpenAPI text on the page', () => {
 
     it('takes out at the press a part nothing names, and asks first where one names it by its name', async () => {
       const asked = renderOpen('servers', 'server:1');
-      fireEvent.click(within(rowOf('server:1')).getByTestId('spec-visual-row-delete'));
+      fireEvent.click(within(screen.getByTestId('spec-visual-servers')).getByTestId('spec-visual-row-delete'));
       expect(asked.onRemove.mock.calls).toEqual([['server:1']]);
       sayCaret('tags', 'tag:account');
       fireEvent.click(within(rowOf('tag:account')).getByTestId('spec-visual-row-delete'));
@@ -4842,9 +4971,9 @@ describe('an OpenAPI text on the page', () => {
     expect(asked.onValue.mock.calls).toEqual([
       [{ path: ['paths', '/notes', 'get', 'summary'], text: 'List every note' }],
     ]);
-    // A server's name is its URL, and a tag's the one it says: each a value of its open row.
+    // A server's name is its URL, a value of the head's card of it; a tag's the one it says, of its open row.
     sayCaret('servers', 'server:1');
-    expect(valuePress('server:1', 'url').textContent).toBe('http://localhost:3000/v2');
+    expect(serverValue('url').textContent).toBe('http://localhost:3000/v2');
     sayCaret('tags', 'tag:account');
     expect(valuePress('tag:account', 'name').textContent).toBe('account');
   });
@@ -7426,7 +7555,8 @@ describe('an OpenAPI text on the page', () => {
     expect(screen.queryAllByTestId('spec-visual-add')).toEqual([]);
     expect(screen.queryByTestId('spec-visual-row-rename')).toBeNull();
     expect(screen.queryByTestId('spec-visual-row-delete')).toBeNull();
-    expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(1);
+    // "Show in code" stays: for the path the caret stands on, and for the server the head shows.
+    expect(screen.getAllByTestId('spec-visual-row-code')).toHaveLength(2);
     expect(headValues()).toEqual([]);
   });
 

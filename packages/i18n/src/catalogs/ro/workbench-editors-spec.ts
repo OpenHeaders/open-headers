@@ -240,6 +240,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.groupBy.paths': 'Paths',
   'workbench.editors.spec.visual.groupBy.tags': 'Tags',
   'workbench.editors.spec.visual.untagged': 'Fără tag',
+  'workbench.editors.spec.visual.info': 'Informații',
+  'workbench.editors.spec.visual.server': 'Server {n}',
   'workbench.editors.spec.visual.more.kinds': 'Mai multe tipuri',
   'workbench.editors.spec.visual.more.kindsNote': 'nu sunt în acest text',
   'workbench.editors.spec.visual.more.fields': 'Mai multe câmpuri',

@@ -1,9 +1,10 @@
 /**
  * OpenAPI's page — an OpenAPI document as rows, read through its reader
- * (`openapi-reading`): its servers, its paths and its webhooks — a
- * group for each, its operations the rows — its reusable parts, a group
- * for each kind the text holds, its tags, then the schemes every call
- * must carry. The sections stand in the order the sidebar lists
+ * (`openapi-reading`): its paths and its webhooks — a group for each,
+ * its operations the rows — its reusable parts, a group for each kind
+ * the text holds, its tags, then the schemes every call must carry. Its
+ * servers are the head's, not a section: a page shows them beside what
+ * the document says of itself. The sections stand in the order the sidebar lists
  * them, and one the text holds no part of is left out. The section of
  * paths says its operations a second way, by the tags they name, where
  * one names a tag.
@@ -225,8 +226,9 @@ export function openApiPage(reading: OpenApiReading, format: SpecFormat): SpecPa
     reading.read(path).ref === undefined ? openApiPathInsert(path.name) : undefined;
   return {
     head: openApiHeadFacts(reading, format),
+    // The head holds the servers: where a call goes is said beside what the document says of itself.
+    ...(held(servers) ? { servers: rowsSection(reading, servers) } : {}),
     sections: [
-      ...(held(servers) ? [rowsSection(reading, servers)] : []),
       ...(held(paths) ? [taggedBy(reading, holdersSection(reading, paths, pathTakes))] : []),
       ...(held(webhooks) ? [holdersSection(reading, webhooks, () => undefined)] : []),
       ...componentsSection(reading, kinds),

@@ -108,6 +108,12 @@ export interface SpecPageLack {
 export interface SpecPage {
   /** What the document says of itself; its lists are the sections. */
   head: SpecCard;
+  /**
+   * The servers, where the page's head holds them beside what the
+   * document says of itself: one shown at a time, each read and written
+   * there as an open row's part is. They are then no section.
+   */
+  servers?: SpecPageSection;
   /** The sections that hold a part, none for one the text lacks. */
   sections: SpecPageSection[];
   /** What the text lacks, in the order its sections would stand. */

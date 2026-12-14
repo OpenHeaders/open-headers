@@ -223,6 +223,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.groupBy.paths': 'Paths',
   'workbench.editors.spec.visual.groupBy.tags': 'Tags',
   'workbench.editors.spec.visual.untagged': 'タグなし',
+  'workbench.editors.spec.visual.info': '情報',
+  'workbench.editors.spec.visual.server': 'サーバー {n}',
   'workbench.editors.spec.visual.more.kinds': 'その他の種類',
   'workbench.editors.spec.visual.more.kindsNote': 'このテキストにないもの',
   'workbench.editors.spec.visual.more.fields': 'その他のフィールド',

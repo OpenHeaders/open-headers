@@ -221,6 +221,8 @@ export const workbenchEditorsSpec = {
   'workbench.editors.spec.visual.groupBy.paths': 'Paths',
   'workbench.editors.spec.visual.groupBy.tags': 'Tags',
   'workbench.editors.spec.visual.untagged': '태그 없음',
+  'workbench.editors.spec.visual.info': '정보',
+  'workbench.editors.spec.visual.server': '서버 {n}',
   'workbench.editors.spec.visual.more.kinds': '다른 종류',
   'workbench.editors.spec.visual.more.kindsNote': '이 텍스트에 없음',
   'workbench.editors.spec.visual.more.fields': '다른 필드',

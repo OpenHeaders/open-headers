@@ -476,6 +476,8 @@ interface SectionProps extends SpecCardDraws {
   flush?: boolean;
   /** The section is a box of its own, where it has a head to be one under. */
   box?: SectionBox;
+  /** A section that folds starts folded: its host has no room to start it open. */
+  closed?: boolean;
   /** What stands in the heading's place: the strip the section was picked by. */
   strip?: React.ReactNode;
   /**
@@ -609,6 +611,7 @@ const Section: React.FC<SectionProps> = ({
   onReveal,
   flush = false,
   box,
+  closed = false,
   strip,
   listed = false,
   show,
@@ -685,7 +688,7 @@ const Section: React.FC<SectionProps> = ({
   const boxed = box !== undefined && heading !== null;
   const folds = boxed && box === 'fold';
   // Ways the part takes from the document start folded, where the head's own line says whose they are.
-  const startsFolded = whose === 'document' && choice !== null;
+  const startsFolded = closed || (whose === 'document' && choice !== null);
   const open = !(folds && (folded ?? startsFolded));
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   /** What a field says by sections of its own, for its row to stand in its fold. */
@@ -968,8 +971,8 @@ export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; flush
 
 /** Sections one under another, each with a heading a box of its own that folds. */
 const SectionList: React.FC<
-  { sections: readonly SpecCardSection[]; onReveal: Reveal; flush: boolean } & SpecCardDraws
-> = ({ sections, onReveal, flush, ...draws }) => (
+  { sections: readonly SpecCardSection[]; onReveal: Reveal; flush: boolean; closed?: boolean } & SpecCardDraws
+> = ({ sections, onReveal, flush, closed = false, ...draws }) => (
   <>
     {sections.map((section, index) => (
       <Section
@@ -979,6 +982,7 @@ const SectionList: React.FC<
         onReveal={onReveal}
         flush={flush && index === 0}
         box="fold"
+        closed={closed}
         {...draws}
       />
     ))}
@@ -1003,16 +1007,14 @@ const ElsewhereNote: React.FC<{ card: SpecCard }> = ({ card }) => {
 /**
  * A card's sections, and the line for a reference to another file.
  * `flush` where they stand in a box of their own: the first starts at
- * the box's top.
+ * the box's top. `closed` where that box has no room to start a section
+ * that folds open: each starts folded, and opens at its own press.
  */
-export const SpecCardParts: React.FC<{ card: SpecCard; onReveal: Reveal; flush?: boolean } & SpecCardDraws> = ({
-  card,
-  onReveal,
-  flush = false,
-  ...draws
-}) => (
+export const SpecCardParts: React.FC<
+  { card: SpecCard; onReveal: Reveal; flush?: boolean; closed?: boolean } & SpecCardDraws
+> = ({ card, onReveal, flush = false, closed = false, ...draws }) => (
   <>
-    <SectionList sections={card.sections} onReveal={onReveal} flush={flush} {...draws} />
+    <SectionList sections={card.sections} onReveal={onReveal} flush={flush} closed={closed} {...draws} />
     <ElsewhereNote card={card} />
   </>
 );
