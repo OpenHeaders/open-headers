@@ -294,6 +294,12 @@
 
 /* The type of the schema a section says, in a quiet word beside its
  * heading. */
+/* How many a folded section holds, beside its heading: a quiet number. */
+.oh-spec-card-count {
+  color: var(--ant-color-text-tertiary);
+  font-weight: 400;
+}
+
 .oh-spec-card-typed {
   font-family: 'SF Mono', 'Fira Code', monospace;
   font-size: var(--oh-spec-small);

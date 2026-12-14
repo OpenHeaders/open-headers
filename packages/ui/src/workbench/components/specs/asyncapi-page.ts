@@ -8,7 +8,9 @@
  * server its host and its protocol, a channel its address, an operation
  * its direction, its channel's address and that it says a reply. Any
  * other part its summary and the type it says. A part's card is read
- * when its row is opened, not here.
+ * when its row is opened, not here. A server's, a channel's and an
+ * operation's parts start folded there (`folds`), each saying how many
+ * it holds: those say more than a row's body has the room to start open.
  *
  * A section and a group say what an Add at their head writes
  * (`asyncapi-insert`); a section or a kind of reusable part the text
@@ -62,6 +64,7 @@ const plainFacts: RowFacts = (_reading, _part, { value }) => {
   return { ...(summary !== undefined ? { summary } : {}), ...(type !== undefined ? { chip: type } : {}) };
 };
 
+/** What a server, a channel and an operation say on their line: the parts of each start folded in its open row. */
 const ROW_FACTS: Partial<Record<AsyncApiComponentKind, RowFacts>> = {
   servers: serverFacts,
   channels: channelFacts,
@@ -77,6 +80,7 @@ function rowOf(reading: AsyncApiReading, part: AsyncApiPart): SpecPageRow {
     renames: true,
     relations: [],
     ...(read.ref !== undefined ? { ref: namePart(reading, read.ref) } : {}),
+    ...(ROW_FACTS[part.kind] !== undefined ? { folds: true } : {}),
     ...(ROW_FACTS[part.kind] ?? plainFacts)(reading, part, read),
   };
 }

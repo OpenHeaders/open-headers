@@ -262,6 +262,15 @@ const focused = () => page.evaluate(() => document.activeElement?.getAttribute('
 const copiedText = () => page.evaluate(() => (window as unknown as { __ohCopiedText?: string }).__ohCopiedText ?? '');
 
 /**
+ * Opens every part of an open row that stands folded: a server's, a channel's and an operation's start
+ * folded, and what a part holds is there to press once it is open.
+ */
+async function unfoldParts(row: Locator): Promise<void> {
+  const folded = row.locator('[data-testid="spec-card-fold"][aria-expanded="false"]');
+  while ((await folded.count()) > 0) await folded.first().click();
+}
+
+/**
  * Presses open every closed fold of a field in what a card is drawn in — an open row, the Spec Preview
  * window: what a field says beyond its line and its description is drawn once its "Properties" is pressed.
  */
@@ -1026,6 +1035,7 @@ test('T10 — Visual deletes a part from its open row: at once where nothing ref
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const remove = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-delete');
@@ -2091,6 +2101,7 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await operation.getByTestId('spec-visual-row-press').click();
   await expect(operation).toHaveAttribute('data-open', 'true');
+  await unfoldParts(operation);
   await expect(partsOf(OPERATION)).toHaveText(['subscribe', 'noteEvent']);
   await expect(tickOf(OPERATION, SUBSCRIBE)).not.toBeChecked();
   await expect(tickOf(OPERATION, NOTE_EVENT)).not.toBeChecked();
@@ -2187,6 +2198,7 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   // A tick writes the list as the channel's last lines; the row stays open and the tick holds the focus.
   await channel.getByTestId('spec-visual-row-press').click();
   await expect(channel).toHaveAttribute('data-open', 'true');
+  await unfoldParts(channel);
   await expect(partsOf(CHANNEL)).toHaveText(['production', 'development']);
   await expect(noteOf(CHANNEL)).toHaveText('On every server of the document.');
   await tickOf(CHANNEL, DEVELOPMENT).click();
@@ -2239,9 +2251,11 @@ test('T18 — Visual lets a part list the parts it names: an operation that list
   await expect(visual.locator('[data-testid="spec-visual-row"][data-open="true"]')).toHaveCount(0);
   await presence.getByTestId('spec-visual-row-press').click();
   await expect(presence).toHaveAttribute('data-open', 'true');
+  await unfoldParts(presence);
   await tickOf(PRESENCE, '#/servers/production').click();
   await expect(tickOf(PRESENCE, '#/servers/production')).toBeChecked();
   await expect(presence).toHaveAttribute('data-open', 'true');
+  await unfoldParts(presence);
   await tickOf(PRESENCE, '#/servers/production').click();
   await expect(presence).toHaveAttribute('data-open', 'true');
   await expect(noteOf(PRESENCE)).toHaveText('On every server of the document.');
@@ -2277,7 +2291,8 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   const traitsOf = (outlineKey: string) =>
     visualRow(outlineKey)
       .locator('section')
-      .filter({ has: page.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits$/ }) });
+      // A part that starts folded says how many it holds after its words.
+      .filter({ has: page.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits\d*$/ }) });
   const traitTick = (outlineKey: string) =>
     traitsOf(outlineKey)
       .locator(`[data-testid="spec-visual-list-part"][data-value="${TRAIT}"]`)
@@ -2295,6 +2310,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await page.getByTestId('spec-face-visual').filter({ visible: true }).click();
   await operation.getByTestId('spec-visual-row-press').click();
   await expect(operation).toHaveAttribute('data-open', 'true');
+  await unfoldParts(operation);
   await expect(traitsOf(OPERATION)).toHaveCount(0);
   await expect(operation.getByTestId('spec-visual-list')).toHaveCount(1);
 
@@ -2307,6 +2323,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   await expect(visual.getByTestId('spec-visual-row-name-input')).toHaveCount(0);
   await operation.getByTestId('spec-visual-row-press').click();
   await expect(operation).toHaveAttribute('data-open', 'true');
+  await unfoldParts(operation);
   await expect(traitsOf(OPERATION).getByTestId('spec-visual-list-part')).toHaveText(['newOperationTrait']);
   await expect(traitTick(OPERATION)).not.toBeChecked();
   await expect(traitTick(OPERATION)).toHaveAttribute('aria-label', 'newOperationTrait');
@@ -2409,6 +2426,7 @@ test('T19 — Visual lets a reply list its messages and a part its traits: an op
   // An operation that takes no trait: the page draws the tick it could mark, Spec Preview no traits at all.
   await other.getByTestId('spec-visual-row-press').click();
   await expect(other).toHaveAttribute('data-open', 'true');
+  await unfoldParts(other);
   await expect(traitTick(OTHER)).not.toBeChecked();
   await expect(preview.getByTestId('spec-card').getByTestId('spec-card-title')).toHaveText('onNoteEvent');
   await expect(preview.getByTestId('spec-card-heading').filter({ hasText: /^Operation Traits$/ })).toHaveCount(0);
@@ -2754,6 +2772,7 @@ test('T22 — Visual renames a part from its open row: Rename makes the row’s 
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const rename = (outlineKey: string) => visualRow(outlineKey).getByTestId('spec-visual-row-rename');
@@ -2913,6 +2932,7 @@ test('T23 — Visual makes a schema’s plain values a press where its row reads
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
@@ -3130,6 +3150,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
@@ -3257,6 +3278,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   // The channel's row ticks its own message's field: the name is written between the list's brackets.
   await showPage();
   await expect(presence).toHaveAttribute('data-open', 'true');
+  await unfoldParts(presence);
   await unfoldFields(presence);
   await expect(tickOf(PRESENCE, 'op')).not.toBeChecked();
   await tickOf(PRESENCE, 'op').click();
@@ -3277,6 +3299,7 @@ test('T24 — Visual marks a field its schema requires with a tick: every proper
   // The mark pressed takes the list's only name, and its key's line with it.
   await showPage();
   await expect(presence).toHaveAttribute('data-open', 'true');
+  await unfoldParts(presence);
   await unfoldFields(presence);
   await tickOf(PRESENCE, 'op').click();
   await expect(tickOf(PRESENCE, 'op')).not.toBeChecked();
@@ -3319,6 +3342,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
@@ -3507,6 +3531,7 @@ test('T25 — Visual lists the values a schema allows as chips: a chip’s press
   await expect(cleanStrip()).toHaveText('No problems found');
   await showPage();
   await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await unfoldParts(visualRow(PRESENCE));
   await unfoldFields(visualRow(PRESENCE));
   await expect(chipsOf(PRESENCE, 'op')).toHaveText(['ping', 'pong']);
   await takeOf(PRESENCE, 'op', 'pong').click();
@@ -3551,6 +3576,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();
@@ -3724,6 +3750,7 @@ test('T26 — Visual reads a field’s own description as markdown under its lin
   await expect(cleanStrip()).toHaveText('No problems found');
   await showPage();
   await expect(visualRow(PRESENCE)).toHaveAttribute('data-open', 'true');
+  await unfoldParts(visualRow(PRESENCE));
   await expect(markdownOf(PRESENCE, 'op').locator('code')).toHaveText('ping');
   await pressOf(PRESENCE, 'op').click();
   await expect(field).toHaveValue('Always `ping`');
@@ -3774,6 +3801,7 @@ test('T27 — Visual lists what a schema can also say by the type it says: a fie
   const open = async (outlineKey: string) => {
     await visualRow(outlineKey).getByTestId('spec-visual-row-press').click();
     await expect(visualRow(outlineKey)).toHaveAttribute('data-open', 'true');
+    await unfoldParts(visualRow(outlineKey));
     await unfoldFields(visualRow(outlineKey));
   };
   const showPage = () => page.getByTestId('spec-face-visual').filter({ visible: true }).click();

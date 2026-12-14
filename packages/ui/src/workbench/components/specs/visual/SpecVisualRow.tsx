@@ -14,7 +14,8 @@
  * so the body draws no quiet line: it would say them twice. Nor does it
  * draw the address a call goes to where the line holds it in its box;
  * a row whose line holds none — an operation under its path — has the
- * address at its body's top.
+ * address at its body's top. Where the row says so (`folds`), the
+ * card's parts start folded, each with how many it holds.
  *
  * The part's name is what its row is known by, so it takes its room on
  * the line first: the box takes what is left, then the summary, each one
@@ -396,6 +397,7 @@ const SpecVisualRow: React.FC<SpecVisualRowProps> = ({
             onReveal={onReveal}
             // A line that holds the box of where its part is reached has said the address.
             addressSaid={row.place !== undefined}
+            folded={row.folds === true}
             drawValue={drawValue}
             drawList={drawList}
             drawText={drawText}

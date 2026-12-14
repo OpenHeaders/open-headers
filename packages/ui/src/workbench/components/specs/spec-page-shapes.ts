@@ -36,6 +36,11 @@ export interface SpecPageRow {
   reply?: true;
   /** A server's protocol, as the document wrote it: its row says it after its name. */
   protocol?: string;
+  /**
+   * Open, the row's parts start folded, each saying how many it holds:
+   * the part says more than a row's body has the room to start open.
+   */
+  folds?: true;
   /** The document says the part is no longer to be used. */
   deprecated?: true;
   /** Where the part is reached, as the document wrote it: an address, a host. */

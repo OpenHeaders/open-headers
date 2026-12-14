@@ -279,6 +279,22 @@ function rowOf(outlineKey: string): HTMLElement {
   return row;
 }
 
+/** A card's heading as its words: the number a folded section says beside them is no part of them. */
+const headingWords = (heading: Element): string => {
+  const said = heading.cloneNode(true) as Element;
+  said.querySelector('[data-testid="spec-card-count"]')?.remove();
+  return said.textContent ?? '';
+};
+
+/** Opens every part of the open rows that stands folded: what a part holds is then there to press. */
+function unfoldParts(): void {
+  for (const row of screen.getAllByTestId('spec-visual-row')) {
+    for (const fold of within(row).queryAllByTestId('spec-card-fold')) {
+      if (fold.getAttribute('aria-expanded') === 'false') fireEvent.click(fold);
+    }
+  }
+}
+
 const openRows = (): Array<string | null> =>
   screen
     .getAllByTestId('spec-visual-row')
@@ -688,6 +704,42 @@ describe('how the page lays a part out', () => {
     expect(field('id').firstElementChild?.textContent).toBe('id');
   });
 
+  it('starts the parts of an open server, channel and operation folded, each with how many it holds, and opens one at its press', () => {
+    renderOpen('servers', 'server:production');
+    const server = within(rowOf('server:production'));
+    const said = () =>
+      server
+        .getAllByTestId('spec-card-heading')
+        .map((heading) => [
+          headingWords(heading),
+          within(heading).queryByTestId('spec-card-count')?.textContent ?? null,
+          heading.closest('section')?.getAttribute('data-folded'),
+        ]);
+    expect(said()).toEqual([
+      ['Authorization', '1', 'true'],
+      ['Variables', '1', 'true'],
+      // Lines of the file say no number: they are no list of names or of fields.
+      ['bindings', null, 'true'],
+      ['Channels', '3', 'true'],
+    ]);
+    // A folded part keeps what it holds, out of sight; its heading's press opens it, and it alone.
+    const variables = server.getAllByTestId('spec-card-heading')[1];
+    const held = variables.closest('section')?.querySelector('.oh-spec-card-headed-body');
+    expect(held?.hasAttribute('hidden')).toBe(true);
+    fireEvent.click(within(variables).getByTestId('spec-card-fold'));
+    expect(held?.hasAttribute('hidden')).toBe(false);
+    expect(said().map(([, , folded]) => folded)).toEqual(['true', 'false', 'true', 'true']);
+    // The part's own facts stand open over them: they are under no heading.
+    expect(fieldsOf('server:production')[0]).toContain('Host');
+  });
+
+  it('leaves the parts of any other open row as they were: open, and with no number', () => {
+    renderOpen('components', 'components:schemas', 'schema:Note');
+    const schema = within(rowOf('schema:Note'));
+    expect(schema.queryAllByTestId('spec-card-count')).toEqual([]);
+    expect(rowOf('schema:Note').querySelector('section[data-folded="true"]')).toBeNull();
+  });
+
   it('marks an open row by its body alone, and draws a heading that leads to its part in the colour of its words', () => {
     renderOpen('channels', 'channel:noteEvents');
     const open = rowOf('channel:noteEvents');
@@ -699,7 +751,7 @@ describe('how the page lays a part out', () => {
     const quiet = (link: Element | null | undefined) => link?.classList.contains('oh-spec-card-quiet-link');
     const heading = within(open)
       .getAllByTestId('spec-card-heading')
-      .find((el) => el.textContent === 'Operations');
+      .find((el) => headingWords(el) === 'Operations');
     expect(quiet(heading?.querySelector('a'))).toBe(true);
     // A name among the card's own lines stays a link in a link's colour.
     const listed = within(open).getAllByTestId('spec-card-link')[0];
@@ -2472,12 +2524,15 @@ describe('a list of names of an open row', () => {
     const asked = asks();
     render(<Face {...asked} />);
     sayCaret(...chain);
+    unfoldParts();
     return asked;
   }
 
   /** The heading of the card's section a list stands in. */
-  const headingOver = (list: HTMLElement) =>
-    list.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent ?? null;
+  const headingOver = (list: HTMLElement) => {
+    const heading = list.closest('section')?.querySelector('[data-testid="spec-card-heading"]');
+    return heading ? headingWords(heading) : null;
+  };
   /** The lists an open row draws; under one heading of its card where one is said. */
   const listsOf = (outlineKey: string, heading?: string): HTMLElement[] =>
     within(rowOf(outlineKey))
@@ -2513,9 +2568,7 @@ describe('a list of names of an open row', () => {
     return within(item).getByRole<HTMLInputElement>('checkbox');
   }
   const headings = (outlineKey: string) =>
-    within(rowOf(outlineKey))
-      .queryAllByTestId('spec-card-heading')
-      .map((heading) => heading.textContent);
+    within(rowOf(outlineKey)).queryAllByTestId('spec-card-heading').map(headingWords);
   const linkRows = (outlineKey: string) =>
     within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-link')
@@ -2534,9 +2587,7 @@ describe('a list of names of an open row', () => {
       'production',
       'spec-visual-list-tick',
     ]);
-    expect(listOf(EVENTS)?.closest('section')?.querySelector('[data-testid="spec-card-heading"]')?.textContent).toBe(
-      'Servers',
-    );
+    expect(headingOver(listOf(EVENTS) as HTMLElement)).toBe('Servers');
     expect(linkRows(EVENTS)).not.toContain('production');
     expect(within(rowOf(EVENTS)).queryByTestId('spec-card-note')).toBeNull();
   });
@@ -2549,6 +2600,7 @@ describe('a list of names of an open row', () => {
     ]);
     expect(within(rowOf(COMMANDS)).getByTestId('spec-card-note').textContent).toBe('On every server of the document.');
     sayCaret('operations', RECEIVE);
+    unfoldParts();
     expect(parts(RECEIVE, 'Messages')).toEqual([['#/channels/noteEvents/messages/noteEvent', 'noteEvent', false]]);
     expect(within(rowOf(RECEIVE)).getByTestId('spec-card-note').textContent).toBe(
       'No message is listed, so every message of the channel applies.',
@@ -2737,6 +2789,7 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
     const asked = asks();
     render(<Face {...asked} />);
     sayCaret(...chain);
+    unfoldParts();
     return asked;
   }
 
@@ -2744,15 +2797,13 @@ describe('a reply’s messages and a part’s traits of an open row', () => {
   function sectionOf(outlineKey: string, heading: string): HTMLElement {
     const section = within(rowOf(outlineKey))
       .queryAllByTestId('spec-card-heading')
-      .find((el) => el.textContent === heading)
+      .find((el) => headingWords(el) === heading)
       ?.closest('section');
     if (!(section instanceof HTMLElement)) throw new Error(`the row ${outlineKey} draws no ${heading}`);
     return section;
   }
   const headings = (outlineKey: string) =>
-    within(rowOf(outlineKey))
-      .queryAllByTestId('spec-card-heading')
-      .map((heading) => heading.textContent);
+    within(rowOf(outlineKey)).queryAllByTestId('spec-card-heading').map(headingWords);
   const listIn = (outlineKey: string, heading: string) =>
     within(sectionOf(outlineKey, heading)).queryByTestId('spec-visual-list');
   /** What a section's list draws: each part's reference, name and mark, then each stray's text and whether it is ruled out. */
@@ -3634,6 +3685,8 @@ describe('the values a schema allows, on the page', () => {
     );
     expect(text).not.toBe(NOTE_SCHEMAS);
     const asked = renderOpen(text, 'channels', 'channel:notes');
+    // A channel's parts start folded: its message's fields are pressed once it is open.
+    unfoldParts();
     expect(chips('channel:notes', 'title')).toEqual(['draft', 'final']);
     fireEvent.click(takeOf('channel:notes', 'title', 'draft'));
     const title = ['channels', 'notes', 'messages', 'created', 'payload', 'properties', 'title'];

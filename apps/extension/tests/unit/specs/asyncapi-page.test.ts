@@ -188,6 +188,7 @@ describe('a row of an AsyncAPI page', () => {
       renames: true,
       place: '{region}.mqtt.openheaders.io:8883/v2',
       protocol: 'mqtts',
+      folds: true,
       relations: [],
     });
   });
@@ -199,6 +200,7 @@ describe('a row of an AsyncAPI page', () => {
       renames: true,
       place: 'localhost:1883',
       protocol: 'mqtt',
+      folds: true,
       ref: { text: 'local', outlineKey: 'component:servers:local' },
       relations: [],
     });
@@ -210,6 +212,7 @@ describe('a row of an AsyncAPI page', () => {
       name: 'noteEvents',
       renames: true,
       place: 'notes/{noteId}/events',
+      folds: true,
       relations: [],
     });
   });
@@ -221,6 +224,7 @@ describe('a row of an AsyncAPI page', () => {
       renames: true,
       action: 'receive',
       place: 'notes/{noteId}/events',
+      folds: true,
       relations: [],
     });
   });
@@ -233,9 +237,16 @@ describe('a row of an AsyncAPI page', () => {
       action: 'send',
       reply: true,
       place: 'notes/commands',
+      folds: true,
       relations: [],
     });
     expect(rowOf('asyncOperation:onNoteEvent').reply).toBeUndefined();
+  });
+
+  it('says of a server, a channel and an operation, reusable ones too, that their parts start folded, and of no other part', () => {
+    expect(rowOf('component:servers:local').folds).toBe(true);
+    expect(rowOf('schema:Note').folds).toBeUndefined();
+    expect(rowOf('component:securitySchemes:userPassword').folds).toBeUndefined();
   });
 
   it('marks any other part with the type it says, and with nothing where it says none', () => {

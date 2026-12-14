@@ -478,6 +478,8 @@ interface SectionProps extends SpecCardDraws {
   box?: SectionBox;
   /** A section that folds starts folded: its host has no room to start it open. */
   closed?: boolean;
+  /** A section that folds says how many it holds beside its heading: its host starts them folded. */
+  counted?: boolean;
   /** What stands in the heading's place: the strip the section was picked by. */
   strip?: React.ReactNode;
   /**
@@ -612,6 +614,7 @@ const Section: React.FC<SectionProps> = ({
   flush = false,
   box,
   closed = false,
+  counted = false,
   strip,
   listed = false,
   show,
@@ -690,6 +693,8 @@ const Section: React.FC<SectionProps> = ({
   // Ways the part takes from the document start folded, where the head's own line says whose they are.
   const startsFolded = closed || (whose === 'document' && choice !== null);
   const open = !(folds && (folded ?? startsFolded));
+  // What a folded section holds is said by its number: the names it lists, the fields it says.
+  const holds = !(counted && folds) ? 0 : section.kind === 'links' ? section.links.length : fields.length;
   const Caret = open ? CaretDownOutlined : CaretRightOutlined;
   /** What a field says by sections of its own, for its row to stand in its fold. */
   const underOf = (field: SpecCardField): React.ReactNode =>
@@ -920,6 +925,12 @@ const Section: React.FC<SectionProps> = ({
               <TypeText parts={section.of} onReveal={onReveal} drawValue={drawValue} />
             </span>
           )}
+          {/* After all the heading says of the section: its name, what it stands for, whose fields it lists. */}
+          {holds > 0 && (
+            <span className="oh-spec-card-count" data-testid="spec-card-count">
+              {holds}
+            </span>
+          )}
           {choice !== null && <span style={{ fontWeight: 400 }}>{choice}</span>}
           {pick !== null && (
             <span className="oh-spec-card-head-end" data-testid="spec-card-reading">
@@ -971,8 +982,14 @@ export const SpecCardText: React.FC<{ card: SpecCard; drawText?: DrawText; flush
 
 /** Sections one under another, each with a heading a box of its own that folds. */
 const SectionList: React.FC<
-  { sections: readonly SpecCardSection[]; onReveal: Reveal; flush: boolean; closed?: boolean } & SpecCardDraws
-> = ({ sections, onReveal, flush, closed = false, ...draws }) => (
+  {
+    sections: readonly SpecCardSection[];
+    onReveal: Reveal;
+    flush: boolean;
+    closed?: boolean;
+    counted?: boolean;
+  } & SpecCardDraws
+> = ({ sections, onReveal, flush, closed = false, counted = false, ...draws }) => (
   <>
     {sections.map((section, index) => (
       <Section
@@ -983,6 +1000,7 @@ const SectionList: React.FC<
         flush={flush && index === 0}
         box="fold"
         closed={closed}
+        counted={counted}
         {...draws}
       />
     ))}
@@ -1008,13 +1026,21 @@ const ElsewhereNote: React.FC<{ card: SpecCard }> = ({ card }) => {
  * A card's sections, and the line for a reference to another file.
  * `flush` where they stand in a box of their own: the first starts at
  * the box's top. `closed` where that box has no room to start a section
- * that folds open: each starts folded, and opens at its own press.
+ * that folds open: each starts folded, and opens at its own press;
+ * `counted` where each then says how many it holds.
  */
 export const SpecCardParts: React.FC<
-  { card: SpecCard; onReveal: Reveal; flush?: boolean; closed?: boolean } & SpecCardDraws
-> = ({ card, onReveal, flush = false, closed = false, ...draws }) => (
+  { card: SpecCard; onReveal: Reveal; flush?: boolean; closed?: boolean; counted?: boolean } & SpecCardDraws
+> = ({ card, onReveal, flush = false, closed = false, counted = false, ...draws }) => (
   <>
-    <SectionList sections={card.sections} onReveal={onReveal} flush={flush} closed={closed} {...draws} />
+    <SectionList
+      sections={card.sections}
+      onReveal={onReveal}
+      flush={flush}
+      closed={closed}
+      counted={counted}
+      {...draws}
+    />
     <ElsewhereNote card={card} />
   </>
 );
@@ -1037,11 +1063,13 @@ export const SpecCardParts: React.FC<
  * The address a call goes to leads what the card says, in a box of its
  * own (`SpecCardAddress`) — at the top of what the call sends, where
  * the card stands in two. A host whose own line says the address says
- * so (`addressSaid`), and the card draws none.
+ * so (`addressSaid`), and the card draws none. A host that starts a
+ * card's sections folded, each with how many it holds, says so too
+ * (`folded`): of a card that stands in one column.
  */
 export const SpecCardSections: React.FC<
-  { card: SpecCard; onReveal: Reveal; addressSaid?: boolean } & SpecCardDraws
-> = ({ card, onReveal, addressSaid = false, ...draws }) => {
+  { card: SpecCard; onReveal: Reveal; addressSaid?: boolean; folded?: boolean } & SpecCardDraws
+> = ({ card, onReveal, addressSaid = false, folded = false, ...draws }) => {
   const address = addressSaid ? undefined : card.url;
   const back = card.sections.filter((section) => section.back === true);
   if (back.length === 0) {
@@ -1049,7 +1077,7 @@ export const SpecCardSections: React.FC<
       <SpecCardReadingScope>
         {address !== undefined && <SpecCardAddress address={address} />}
         <SpecCardText card={card} drawText={draws.drawText} />
-        <SpecCardParts card={card} onReveal={onReveal} {...draws} />
+        <SpecCardParts card={card} onReveal={onReveal} closed={folded} counted={folded} {...draws} />
       </SpecCardReadingScope>
     );
   }
